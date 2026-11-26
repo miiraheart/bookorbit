@@ -8596,7 +8596,8 @@
             "lowDisk": "Il faut environ {needed} d'espace de travail sur le worker, qui dispose de {free} libres.",
             "processingNote": "S'exécute en arrière-plan. Un long livre audio peut prendre des heures, et la première exécution pour une langue télécharge son modèle.",
             "start": "Démarrer",
-            "starting": "Démarrage..."
+            "starting": "Démarrage...",
+            "fromLibrary": "de {library}"
           },
           "devices": {
             "cpu": "S'exécute sur le processeur",
@@ -8654,7 +8655,8 @@
             "cancelPrompt": "Annuler la création ?",
             "keepRunning": "Continuer",
             "warnings": "Avertissements",
-            "live": "Lecture synchronisée : {status}"
+            "live": "Lecture synchronisée : {status}",
+            "textFrom": "Texte de {title}"
           },
           "stageDetail": {
             "file": "Fichier {current} sur {total}",
@@ -8818,7 +8820,8 @@
               "discarded": "La lecture synchronisée a été abandonnée lors de la revue.",
               "cancelled": "La tâche a été annulée.",
               "unknown": "Un problème est survenu lors de la création de la lecture synchronisée."
-            }
+            },
+            "pairChanged": "Ce livre audio a été associé à un autre livre numérique après la création de cette lecture synchronisée. Choisissez Publier quand même pour l'ajouter, ou supprimez-la."
           },
           "findEbook": "Trouver le livre numérique"
         },
@@ -17191,7 +17194,8 @@
         "stale": "Ce livre audio a une lecture synchronisée faite avec un autre livre numérique. La refaire ?",
         "dismissPrevious": "Ne plus suggérer le livre numérique précédent",
         "language": "Langue",
-        "languageAuto": "Automatique"
+        "languageAuto": "Automatique",
+        "hiddenEbook": "un livre numérique auquel vous n'avez pas accès"
       },
       "actions": {
         "pair": "Associer",
@@ -17229,6 +17233,11 @@
         "dismiss": "Ce livre numérique n'a pas pu être mis à jour.",
         "acceptExact": "Les correspondances exactes n'ont pas pu être associées.",
         "deleteReadAlong": "La lecture synchronisée n'a pas pu être supprimée."
+      },
+      "ebookMenu": {
+        "heading": "Association au livre audio",
+        "open": "Ouvrir le livre audio {title}",
+        "readAlong": "Lecture synchronisée"
       }
     },
     "chapterHealth": {
