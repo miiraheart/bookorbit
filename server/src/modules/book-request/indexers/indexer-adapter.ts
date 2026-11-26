@@ -120,7 +120,7 @@ export interface ReleaseCandidate {
   /** A full-cast or dramatized production rather than a reading. */
   dramatized?: boolean;
   /** Completed downloads, where the indexer counts them. Breaks ties after seeders, never scored. */
-  grabs?: number;
+  grabs?: number | null;
   /**
    * The cover on the source, as the adapter read it. Never handed to a client: it may need the
    * indexer's credential, so it is only ever fetched through the adapter's own `fetchCover`.

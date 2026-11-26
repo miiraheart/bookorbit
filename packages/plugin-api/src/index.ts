@@ -138,7 +138,7 @@ export interface PluginReleaseCandidate {
    * How many downloads of the release completed, where the source counts them. Shown, and breaks a
    * tie between equal scores and seeders. Ignored by hosts older than the field.
    */
-  grabs?: number;
+  grabs?: number | null;
   /**
    * The release's cover image on the source. Never handed to a client: the host fetches it through
    * `fetchCover`, so it may be an address that needs the indexer's credential. Ignored by hosts
