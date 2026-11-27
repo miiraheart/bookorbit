@@ -406,6 +406,7 @@ function sanitizeCandidate(raw: PluginReleaseCandidate, indexerId: number): Rele
     ...editionFields(raw),
     ...optional('isbn', text(raw.isbn, MAX_PLUGIN_TEXT_LENGTH)),
     ...optional('publishedAt', text(raw.publishedAt, MAX_PLUGIN_TEXT_LENGTH)),
+    ...(raw.publishedPrecision === 'year' ? { publishedPrecision: 'year' as const } : {}),
     freeleech: raw.freeleech === true,
     alreadyGrabbed: raw.alreadyGrabbed === true,
     vipOnly: raw.vipOnly === true,

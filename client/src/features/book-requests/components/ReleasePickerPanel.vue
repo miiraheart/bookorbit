@@ -45,7 +45,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { formatChipStyle } from '@/features/book/lib/format-colors'
-import { formatConjunctionList, formatDate, formatLanguageName, formatList, formatNumber } from '@/i18n/formatters'
+import { formatConjunctionList, formatLanguageName, formatList, formatNumber } from '@/i18n/formatters'
 import { formatBytes } from '@/lib/formatting'
 import GrabReleaseDialog from './GrabReleaseDialog.vue'
 import ReleaseCoverLightbox from './ReleaseCoverLightbox.vue'
@@ -59,6 +59,7 @@ import RequestEmptyState from './RequestEmptyState.vue'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { fulfilmentBase } from '../fulfilmentBase'
 import { formatKey, formatKeys, isSingleSeriesPosition, languageKey, seriesLabel } from '../releaseFacets'
+import { releaseDateText } from '../releasePopularity'
 import { REQUEST_DRAWER } from '../requestDrawerContext'
 import { requestFailureText } from '../requestOutcome'
 import { scoreStyle } from '../releaseScoreColor'
@@ -839,15 +840,15 @@ function narratorNames(release: ReleaseCandidateItem, shown: number): string {
 /** When it was added, how many finished downloading it, and whether the best match was a tie. */
 function detailFacts(release: ReleaseCandidateItem, index: number): string[] {
   const facts: string[] = []
-  const added = addedDate(release)
-  if (added) facts.push(t('bookRequests.releases.addedOn', { date: added }))
+  const date = releaseDateText(release, t)?.long
+  if (date) facts.push(date)
   if (release.grabs !== null) facts.push(t('bookRequests.releases.grabCount', { count: release.grabs }))
   if (isBest(index) && tiedWithBest.value > 0) facts.push(t('bookRequests.releases.tiedWithBest', { count: tiedWithBest.value }))
   return facts
 }
 
 function addedDate(release: ReleaseCandidateItem): string | null {
-  return release.publishedAt ? formatDate(new Date(release.publishedAt), { dateStyle: 'medium' }) : null
+  return releaseDateText(release, t)?.short ?? null
 }
 
 /** A swarm's health in its colour: enough seeders to rely on, a thin swarm, or none at all. */
