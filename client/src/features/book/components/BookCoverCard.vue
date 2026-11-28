@@ -3,6 +3,7 @@ import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } f
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import BookCardFormatList from './BookCardFormatList.vue'
+import BookMediaMarks from './BookMediaMarks.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
@@ -554,6 +555,14 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           >
             <component :is="STATUS_ICONS[localReadStatus!]" :size="12" :class="STATUS_COLORS[localReadStatus!]" />
           </div>
+
+          <BookMediaMarks
+            v-if="!selectionMode"
+            :book="book"
+            variant="cover"
+            class="absolute top-1.5 z-20"
+            :class="showReadBadge && !isMissing ? 'left-7' : 'left-1.5'"
+          />
 
           <!-- Top-right overlay container: lock status (above) + series position (below) -->
           <div class="absolute top-1.5 right-1.5 z-10 flex flex-col items-end gap-1 pointer-events-none">

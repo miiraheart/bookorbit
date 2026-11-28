@@ -43,7 +43,7 @@ vi.mock('@/features/book/lib/book-card-mapper', () => ({
 
 const mockHasPermission = vi.fn<() => boolean>().mockReturnValue(true)
 vi.mock('@/features/auth/composables/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: mockHasPermission, isSuperuser: ref(false) }),
+  usePermissions: () => ({ hasPermission: mockHasPermission, isSuperuser: ref(false), isDemoRestrictedAccount: ref(false) }),
 }))
 vi.mock('@/features/library/composables/useLibraries', () => ({
   useLibraries: () => ({ libraries: ref([{ id: 7, accessLevel: 'editor' }]) }),

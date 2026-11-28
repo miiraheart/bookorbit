@@ -41,6 +41,7 @@ import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { displayPublishedDate } from '../lib/published-date'
 import { bookFormatEntries, formatKeyCode, type BookFormatEntry } from '@/features/book/lib/book-formats'
 import { formatChipStyle } from '@/features/book/lib/format-colors'
+import BookMediaMarks from './BookMediaMarks.vue'
 import ActivateLink from '@/components/ActivateLink.vue'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 
@@ -421,6 +422,8 @@ function handleRowAuxClick(event: MouseEvent) {
           <TooltipContent>{{ t('book.actions.rate', { star }) }}</TooltipContent>
         </Tooltip>
       </div>
+
+      <BookMediaMarks v-if="!isMissing" :book="book" variant="row" />
 
       <!-- Format badges -->
       <div class="flex items-center gap-1">

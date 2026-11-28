@@ -2,6 +2,7 @@ import type { GroupRule, Rule, RuleField, RuleOperator, SortField } from '@booko
 import { isReadAlongFormatKey, parseCustomRuleFieldId, parseCustomSortFieldId, PLAIN_EPUB_FILTER_FORMAT } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { activeCustomFieldLabel } from '@/features/book/composables/useActiveCustomFields'
+import { installReadAlongMarksMessages, readAlongFilterValueKey } from '@/features/read-along-pairs/i18n'
 import { providerShortLabel } from '@/lib/provider-colors'
 import { formatBytes } from '@/lib/formatting'
 import { formatKeyName } from './book-formats'
@@ -10,6 +11,8 @@ import { formatKeyName } from './book-formats'
 // outside a component setup (useViewSort, plain computeds). Composer.t tracks the active locale,
 // so computeds and templates calling these still re-evaluate on a language change.
 const t = i18n.global.t
+
+installReadAlongMarksMessages()
 
 export function sortFieldLabel(field: SortField): string {
   const customFieldId = parseCustomSortFieldId(field)
@@ -47,6 +50,8 @@ const NO_VALUE_OPS: RuleOperator[] = [
   'isFalse',
 ]
 
+const TRANSLATED_VALUE_FIELDS: ReadonlySet<RuleField> = new Set<RuleField>(['authorGender', 'mediaKinds', 'readAlongState'])
+
 function communityRatingProviderLabel(rule: Rule): string {
   if (rule.field !== 'communityRating' && rule.field !== 'communityRatingCount') return ''
   const provider = rule.provider ?? 'any'
@@ -70,7 +75,7 @@ export function ruleToParts(rule: Rule): { field: string; operator: string; valu
   }
   const values = Array.isArray(rule.value) ? (rule.value as string[]) : null
   const val = values
-    ? values.map((value) => (rule.field === 'authorGender' ? filterValueLabel(rule.field, value) : value)).join(', ')
+    ? values.map((value) => (TRANSLATED_VALUE_FIELDS.has(rule.field) ? filterValueLabel(rule.field, value) : value)).join(', ')
     : String(rule.value ?? '')
   return { field, operator, value: rule.valueTo !== undefined ? `${val} - ${rule.valueTo}` : val }
 }
@@ -84,6 +89,7 @@ export function filterValueLabel(field: Rule['field'], value: string): string {
     return label === key ? value : label
   }
   if (field === 'format') return formatFilterValueLabel(value)
+  if (field === 'mediaKinds' || field === 'readAlongState') return t(readAlongFilterValueKey(field, value))
   return value
 }
 

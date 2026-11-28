@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import {
   Barcode,
+  BookHeadphones,
   BookMarked,
   Building,
   Calendar,
@@ -20,6 +21,7 @@ import {
   Layers,
   Library,
   LibraryBig,
+  Link2,
   ListOrdered,
   Lock,
   MessageSquareText,
@@ -80,6 +82,8 @@ export const FILTER_FIELD_KINDS: Record<StaticRuleField, FilterKind> = {
   communityRatingCount: 'number',
   metadataScore: 'number',
   lockStatus: 'choice',
+  mediaKinds: 'list',
+  readAlongState: 'list',
 }
 
 export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
@@ -117,6 +121,8 @@ export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
   communityRatingCount: MessageSquareText,
   metadataScore: Sparkles,
   lockStatus: Lock,
+  mediaKinds: BookHeadphones,
+  readAlongState: Link2,
 }
 
 export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fields: StaticRuleField[] }[] = [
@@ -127,7 +133,19 @@ export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fiel
   { key: 'reading', fields: ['readStatus', 'readProgress', 'rating', 'startedAt', 'finishedAt', 'seriesStatus'] },
   {
     key: 'library',
-    fields: ['library', 'collection', 'format', 'fileSize', 'pageCount', 'addedAt', 'fileAvailability', 'cover', 'audioCover'],
+    fields: [
+      'library',
+      'collection',
+      'format',
+      'mediaKinds',
+      'readAlongState',
+      'fileSize',
+      'pageCount',
+      'addedAt',
+      'fileAvailability',
+      'cover',
+      'audioCover',
+    ],
   },
   {
     key: 'metadata',
