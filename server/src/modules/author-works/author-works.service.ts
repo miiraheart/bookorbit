@@ -15,7 +15,7 @@ import { LibraryService } from '../library/library.service';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { ProviderConfigService } from '../metadata-preferences/provider-config.service';
 import { personTokenKey } from '../read-aloud-pairs/read-aloud-match-keys';
-import { filterAuthorWorks, ownedLanguages } from './author-works-filter';
+import { filterAuthorWorks, ownedLanguages, preferredLanguage } from './author-works-filter';
 import {
   authorNameVariants,
   matchOwnedWorks,
@@ -93,9 +93,11 @@ export class AuthorWorksService {
       libraryIds,
     );
 
+    const ownedIn = books.map((book) => book.language);
+    const allowed = ownedLanguages(ownedIn);
     let resolved: ResolvedAuthor;
     try {
-      resolved = await this.resolve(author.name, names, books, apiKey);
+      resolved = await this.resolve(author.name, names, books, [...allowed].sort(), apiKey);
     } catch (err) {
       if (err instanceof ProviderThrottleError) return empty('provider_throttled');
       if (err instanceof HardcoverUnavailableError) return empty('provider_unavailable');
@@ -104,7 +106,7 @@ export class AuthorWorksService {
     const { candidate, editions } = resolved;
     if (!candidate) return empty('author_unresolved');
 
-    const { kept } = filterAuthorWorks([...candidate.works, ...candidate.more], ownedLanguages(books.map((book) => book.language)));
+    const { kept, foreign } = filterAuthorWorks([...candidate.works, ...candidate.more], allowed);
     const identities = workIdentities(kept, candidate.aliases);
     const { owned } = matchOwnedWorks(identities, books, editions);
     const [availability, ownRequests] = await Promise.all([
@@ -114,6 +116,7 @@ export class AuthorWorksService {
         kept.map((book) => book.slug),
       ),
     ]);
+    const language = preferredLanguage(ownedIn);
     const topReaders = kept.reduce((top, book) => Math.max(top, book.users_count ?? 0), 0);
 
     return {
@@ -123,13 +126,14 @@ export class AuthorWorksService {
       reason: null,
       works: kept.map((book) => {
         const found = availability.get(book.id);
-        return toAuthorWork(
-          book,
-          candidate.name,
+        return toAuthorWork(book, {
+          fallbackAuthor: candidate.name,
           topReaders,
-          [...(owned.get(book.id) ?? []), ...(found?.ownedBookIds ?? [])],
-          mergeRequests(ownRequests.get(book.slug), found?.active),
-        );
+          language,
+          foreign: foreign.has(book.id),
+          ownedBookIds: [...(owned.get(book.id) ?? []), ...(found?.ownedBookIds ?? [])],
+          requests: mergeRequests(ownRequests.get(book.slug), found?.active),
+        });
       }),
     };
   }
@@ -163,15 +167,15 @@ export class AuthorWorksService {
     return foldAvailability(index, await this.requests.checkAvailability(queries, user));
   }
 
-  /** The Hardcover author behind a local one, cached with their works. A failed call is never cached. */
-  private async resolve(name: string, names: string[], books: LocalAuthorBook[], apiKey: string): Promise<ResolvedAuthor> {
-    const key = personTokenKey(name) || `raw:${name.trim().toLowerCase()}`;
+  /** The Hardcover author behind a local one, cached with their works per set of owned languages. A failed call is never cached. */
+  private async resolve(name: string, names: string[], books: LocalAuthorBook[], languages: string[], apiKey: string): Promise<ResolvedAuthor> {
+    const key = `${personTokenKey(name) || `raw:${name.trim().toLowerCase()}`}|${languages.join(',')}`;
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached;
 
     const startedAt = Date.now();
     const ownedBooks = await this.ownedBooks(books, apiKey);
-    const candidate = (await this.fromOwnedBooks(names, ownedBooks, apiKey)) ?? (await this.fromName(names, books, apiKey));
+    const candidate = (await this.fromOwnedBooks(names, ownedBooks, languages, apiKey)) ?? (await this.fromName(names, books, languages, apiKey));
     const resolved: ResolvedAuthor = { candidate, editions: ownedEditionIndex(ownedBooks) };
     this.cache.delete(key);
     if (this.cache.size >= MAX_CACHED_AUTHORS) {
@@ -193,19 +197,24 @@ export class AuthorWorksService {
     return (await this.hardcover.ownedBooks(isbns, slugs, apiKey)) ?? [];
   }
 
-  private async fromOwnedBooks(names: string[], ownedBooks: HardcoverOwnedBook[], apiKey: string): Promise<HardcoverAuthorCandidate | null> {
+  private async fromOwnedBooks(
+    names: string[],
+    ownedBooks: HardcoverOwnedBook[],
+    languages: string[],
+    apiKey: string,
+  ): Promise<HardcoverAuthorCandidate | null> {
     const id = pickContributor(
       ownedBooks.flatMap((book) => book.contributions),
       names,
     );
     if (id === null) return null;
-    const found = await this.hardcover.authors({ id: { _eq: id } }, apiKey);
+    const found = await this.hardcover.authors({ id: { _eq: id } }, languages, apiKey);
     if (!found) throw new HardcoverUnavailableError();
     return found[0] ?? null;
   }
 
-  private async fromName(names: string[], books: LocalAuthorBook[], apiKey: string): Promise<HardcoverAuthorCandidate | null> {
-    const found = await this.hardcover.authors({ name: { _in: authorNameVariants(names) } }, apiKey);
+  private async fromName(names: string[], books: LocalAuthorBook[], languages: string[], apiKey: string): Promise<HardcoverAuthorCandidate | null> {
+    const found = await this.hardcover.authors({ name: { _in: authorNameVariants(names) } }, languages, apiKey);
     if (!found) throw new HardcoverUnavailableError();
     return pickCandidate(found, books);
   }

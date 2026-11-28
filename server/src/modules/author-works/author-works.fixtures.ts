@@ -24,6 +24,7 @@ export function hardcoverBook(overrides: Partial<HardcoverAuthorBook> = {}): Har
     default_ebook_edition: null,
     default_physical_edition: null,
     languages: [{ language: { code2: 'en' } }],
+    local: [],
     ...overrides,
   };
 }

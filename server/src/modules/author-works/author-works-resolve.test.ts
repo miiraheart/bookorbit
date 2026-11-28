@@ -76,7 +76,7 @@ describe('matchOwnedWorks', () => {
     [{ book: { title: 'Octubre', canonical_id: 3 } }, { book: { title: 'Orphan', canonical_id: 99 } }, { book: null }],
   );
 
-  it('matches by ISBN or Hardcover slug before any title', () => {
+  it('matches by ISBN or Hardcover slug, whatever the title', () => {
     const byIsbn = localBook({ title: 'PSS (retail)', isbn13: '9780330467193' });
     const bySlug = localBook({ title: 'Whatever', hardcoverSlug: 'perdido-street-station' });
     const { owned, unmatched } = matchOwnedWorks(works, [byIsbn, bySlug]);
@@ -102,6 +102,27 @@ describe('matchOwnedWorks', () => {
     const { owned } = matchOwnedWorks(works, [pauper, october, octubre]);
     expect(owned.get(2)).toEqual([pauper.id]);
     expect(owned.get(3)).toEqual([october.id, octubre.id]);
+  });
+
+  it('still matches by title when the ISBN points at another work', () => {
+    const mislabelled = localBook({ title: 'Legends II', isbn13: '9780330467193' });
+    const { owned } = matchOwnedWorks(works, [mislabelled]);
+    expect(owned.get(1)).toEqual([mislabelled.id]);
+    expect(owned.get(4)).toEqual([mislabelled.id]);
+  });
+
+  it('matches a copy owned under the title of an edition in her language', () => {
+    const orient = hardcoverBook({
+      id: 9,
+      title: 'Murder on the Orient Express',
+      subtitle: 'A Hercule Poirot Mystery',
+      local: [
+        { title: "Le Crime de l'Orient-Express", language: { code2: 'fr' } },
+        { title: null, language: { code2: 'fr' } },
+      ],
+    });
+    const french = localBook({ title: "Le crime de l'Orient-Express", language: 'fr' });
+    expect(matchOwnedWorks(workIdentities([orient], []), [french]).owned.get(9)).toEqual([french.id]);
   });
 
   it('never matches a near title, and reports the local books nothing answers to', () => {

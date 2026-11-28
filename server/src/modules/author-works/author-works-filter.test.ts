@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterAuthorWorks, isMinorWork, languageAllowed, noiseReason, ownedLanguages } from './author-works-filter';
+import {
+  filterAuthorWorks,
+  isMinorWork,
+  languageAllowed,
+  noiseReason,
+  ownedLanguages,
+  preferredLanguage,
+  writesInTranslation,
+} from './author-works-filter';
 import { contributor, entry, hardcoverBook } from './author-works.fixtures';
 
 const ANY = new Set<string>();
@@ -55,6 +63,16 @@ describe('noiseReason', () => {
     ]) {
       expect(noiseReason(entry({ title })), title).toBe('title_noise');
     }
+  });
+
+  it('ignores the subtitle field, where Hardcover keeps edition blurbs', () => {
+    const styles = entry({ title: 'The Mysterious Affair at Styles', subtitle: 'An Audible Original Full Cast Audio Drama' });
+    expect(noiseReason(styles)).toBeNull();
+  });
+
+  it('keeps a translated record when told the author is read in translation', () => {
+    const translated = entry({ title: 'The Yellow Dog', contributions: [contributor('Georges Simenon'), contributor('Linda Asher', 'Translator')] });
+    expect(noiseReason(translated, false)).toBeNull();
   });
 
   it('drops a contribution whose book is gone', () => {
@@ -114,9 +132,47 @@ describe('filterAuthorWorks', () => {
     expect(kept).toHaveLength(2);
   });
 
+  it('keeps the canonical records of an author read in translation, and flags the well read foreign ones', () => {
+    const translator = contributor('Someone', 'Translator');
+    const { kept, foreign, dropped } = filterAuthorWorks(
+      [
+        entry({ id: 901, title: 'The Yellow Dog', users_count: 33, contributions: [contributor('Georges Simenon'), translator] }),
+        entry({ id: 902, title: 'La camera azzurra', users_count: 28, languages: [{ language: { code2: 'it' } }] }),
+        entry({ id: 903, title: 'O Quarto Azul', users_count: 2, languages: [{ language: { code2: 'pt' } }] }),
+      ],
+      new Set(['fr', 'en']),
+    );
+
+    expect(kept.map((book) => book.title)).toEqual(['The Yellow Dog', 'La camera azzurra']);
+    expect([...foreign]).toEqual([902]);
+    expect(dropped.map((drop) => drop.reason)).toEqual(['language']);
+  });
+
   it('counts a book returned on both pages once', () => {
     const twice = entry({ title: 'Kraken' });
     expect(filterAuthorWorks([twice, twice], ANY).kept).toHaveLength(1);
+  });
+});
+
+describe('writesInTranslation', () => {
+  const translated = () => entry({ contributions: [contributor('Georges Simenon'), contributor('Someone', 'Translator')] });
+
+  it("is true once a tenth of the author's own records credit a translator", () => {
+    expect(writesInTranslation([translated(), ...Array.from({ length: 9 }, () => entry())])).toBe(true);
+    expect(writesInTranslation([translated(), ...Array.from({ length: 10 }, () => entry())])).toBe(false);
+    expect(writesInTranslation([])).toBe(false);
+  });
+
+  it('does not count books the author only contributed to', () => {
+    const anthologies = Array.from({ length: 20 }, () => entry({}, 'Contributor'));
+    expect(writesInTranslation([translated(), entry(), ...anthologies])).toBe(true);
+  });
+});
+
+describe('preferredLanguage', () => {
+  it('is the language most owned books are in', () => {
+    expect(preferredLanguage(['fr', 'French', 'en', 'eee', null])).toBe('fr');
+    expect(preferredLanguage(['eee', null])).toBeNull();
   });
 });
 

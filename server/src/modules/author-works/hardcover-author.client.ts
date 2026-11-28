@@ -28,6 +28,8 @@ export interface HardcoverAuthorBook {
   default_ebook_edition: { isbn_13: string | null } | null;
   default_physical_edition: { isbn_13: string | null } | null;
   languages: { language: { code2: string | null } | null }[];
+  /** The most used editions in the languages asked for: their titles are the work's titles in those languages. */
+  local: { title: string | null; language: { code2: string | null } | null }[];
 }
 
 /** A Hardcover book found from an ISBN or slug this user owns; `workId` is the work it is an edition or a translation of. */
@@ -64,6 +66,7 @@ const BOOK_FIELDS = `
   default_ebook_edition { isbn_13 }
   default_physical_edition { isbn_13 }
   languages: editions(distinct_on: [language_id], limit: 40) { language { code2 } }
+  local: editions(where: { language: { code2: { _in: $langs } } }, order_by: { users_count: desc }, limit: 8) { title language { code2 } }
 `;
 
 // Hardcover answers at most 100 contributions per field and in no order, so the works are asked
@@ -72,7 +75,7 @@ const BOOK_FIELDS = `
 const WORKS = `where: { contributable_type: { _eq: "Book" }, book: { canonical_id: { _is_null: true }, compilation: { _eq: false } } }, order_by: { book: { users_count: desc } }`;
 
 const AUTHORS_QUERY = `
-  query AuthorWorks($where: authors_bool_exp!) {
+  query AuthorWorks($where: authors_bool_exp!, $langs: [String!]!) {
     authors(where: $where, order_by: { users_count: desc }, limit: 5) {
       id name users_count
       works: contributions(${WORKS}, limit: 100) { contribution book { ${BOOK_FIELDS} } }
@@ -115,9 +118,9 @@ export class HardcoverAuthorClient {
   private readonly logger = new Logger(HardcoverAuthorClient.name);
   private nextAllowedTime = 0;
 
-  /** Author records matching a Hardcover filter, each with its works. Null when the answer is unusable. */
-  async authors(where: Record<string, unknown>, apiKey: string): Promise<HardcoverAuthorCandidate[] | null> {
-    const data = await this.post<{ authors?: HardcoverAuthorCandidate[] }>('author-works', AUTHORS_QUERY, { where }, apiKey);
+  /** Author records matching a Hardcover filter, each with its works and their titles in `languages`. Null when the answer is unusable. */
+  async authors(where: Record<string, unknown>, languages: string[], apiKey: string): Promise<HardcoverAuthorCandidate[] | null> {
+    const data = await this.post<{ authors?: HardcoverAuthorCandidate[] }>('author-works', AUTHORS_QUERY, { where, langs: languages }, apiKey);
     return Array.isArray(data?.authors) ? data.authors : null;
   }
 
