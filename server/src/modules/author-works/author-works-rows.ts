@@ -1,5 +1,7 @@
 import {
   BOOK_REQUEST_MEDIA_KINDS,
+  normalizeReadAlongLanguage,
+  normalizeWorkToken,
   type AuthorWork,
   type BookRequestAvailability,
   type BookRequestMediaKind,
@@ -48,21 +50,44 @@ export function mergeRequests(own: GoodreadsRequests | undefined, active: Goodre
   return merged;
 }
 
-export function toAuthorWork(
-  book: HardcoverAuthorBook,
-  fallbackAuthor: string,
-  topReaders: number,
-  ownedBookIds: readonly number[],
-  requests: GoodreadsRequests,
-): AuthorWork {
+/**
+ * The title in the language this user reads the author in: the most common spelling among the
+ * work's editions in that language. Hardcover's own title stands when it is already in it.
+ */
+export function displayTitle(book: Pick<HardcoverAuthorBook, 'title' | 'local'>, language: string | null): string {
+  const titles = book.local.flatMap((edition) =>
+    edition.title?.trim() && normalizeReadAlongLanguage(edition.language?.code2) === language ? [edition.title.trim()] : [],
+  );
+  const own = normalizeWorkToken(book.title);
+  if (!language || titles.length === 0 || titles.some((title) => normalizeWorkToken(title) === own)) return book.title;
+  const spellings = new Map<string, { title: string; count: number }>();
+  for (const title of titles) {
+    const spelling = spellings.get(normalizeWorkToken(title)) ?? { title, count: 0 };
+    spelling.count += 1;
+    spellings.set(normalizeWorkToken(title), spelling);
+  }
+  return [...spellings.values()].sort((a, b) => b.count - a.count)[0].title;
+}
+
+export interface AuthorWorkContext {
+  fallbackAuthor: string;
+  topReaders: number;
+  language: string | null;
+  /** No edition in a language this user reads: held back with the barely read works. */
+  foreign: boolean;
+  ownedBookIds: readonly number[];
+  requests: GoodreadsRequests;
+}
+
+export function toAuthorWork(book: HardcoverAuthorBook, context: AuthorWorkContext): AuthorWork {
   const authors = mainAuthors(book.contributions);
   const readers = book.users_count ?? 0;
   const ratingCount = book.ratings_count ?? 0;
   return {
     hardcoverId: book.id,
     slug: book.slug,
-    title: book.title,
-    authors: authors.length > 0 ? authors : [fallbackAuthor],
+    title: displayTitle(book, context.language),
+    authors: authors.length > 0 ? authors : [context.fallbackAuthor],
     coverUrl: book.image?.url ?? null,
     rating: ratingCount > 0 && book.rating != null ? Math.round(book.rating * 100) / 100 : null,
     ratingCount,
@@ -70,8 +95,8 @@ export function toAuthorWork(
     year: book.release_year ?? null,
     seriesName: book.featured_book_series?.series?.name ?? null,
     seriesPosition: book.featured_book_series?.position ?? null,
-    ownedBookIds: [...new Set(ownedBookIds)],
-    requests,
-    minor: isMinorWork(readers, topReaders),
+    ownedBookIds: [...new Set(context.ownedBookIds)],
+    requests: context.requests,
+    minor: context.foreign || isMinorWork(readers, context.topReaders),
   };
 }

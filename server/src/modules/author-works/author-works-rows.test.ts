@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookRequestAvailability } from '@bookorbit/types';
 
-import { foldAvailability, mergeRequests, toAuthorWork } from './author-works-rows';
+import { displayTitle, foldAvailability, mergeRequests, toAuthorWork } from './author-works-rows';
 import { contributor, hardcoverBook } from './author-works.fixtures';
 
 function answer(overrides: Partial<BookRequestAvailability> = {}): BookRequestAvailability {
@@ -44,6 +44,37 @@ describe('mergeRequests', () => {
   });
 });
 
+const CONTEXT = { fallbackAuthor: 'Fallback', topReaders: 2016, language: null, foreign: false, ownedBookIds: [], requests: {} };
+
+describe('displayTitle', () => {
+  const orient = hardcoverBook({
+    title: 'Murder on the Orient Express',
+    local: [
+      { title: 'Radiant, Tome 14', language: { code2: 'fr' } },
+      { title: "Le Crime de l'Orient-Express", language: { code2: 'fr' } },
+      { title: "Le crime de l'Orient Express ", language: { code2: 'fr' } },
+      { title: 'Asesinato en el Orient Express', language: { code2: 'es' } },
+    ],
+  });
+
+  it('shows the most common title among the editions in her language', () => {
+    expect(displayTitle(orient, 'fr')).toBe("Le Crime de l'Orient-Express");
+  });
+
+  it('keeps the Hardcover title with no language, no edition in it, or when it is already in it', () => {
+    expect(displayTitle(orient, null)).toBe('Murder on the Orient Express');
+    expect(displayTitle(orient, 'de')).toBe('Murder on the Orient Express');
+    const scar = hardcoverBook({
+      title: 'The Scar',
+      local: [
+        { title: 'The Scar: A Bas-Lag Novel', language: { code2: 'en' } },
+        { title: 'The Scar', language: { code2: 'en' } },
+      ],
+    });
+    expect(displayTitle(scar, 'en')).toBe('The Scar');
+  });
+});
+
 describe('toAuthorWork', () => {
   it('maps a Hardcover book to a row', () => {
     const book = hardcoverBook({
@@ -59,7 +90,7 @@ describe('toAuthorWork', () => {
       featured_book_series: { position: 2, series: { name: 'Bas-Lag' } },
     });
 
-    expect(toAuthorWork(book, 'Fallback', 2016, [5, 5, 6], { ebook: { id: 1, status: 'pending' } })).toEqual({
+    expect(toAuthorWork(book, { ...CONTEXT, ownedBookIds: [5, 5, 6], requests: { ebook: { id: 1, status: 'pending' } } })).toEqual({
       hardcoverId: 77,
       slug: 'the-scar',
       title: 'The Scar',
@@ -79,11 +110,17 @@ describe('toAuthorWork', () => {
 
   it('falls back to the author name, hides an unrated average and flags a barely read work', () => {
     const book = hardcoverBook({ users_count: null, ratings_count: 0, rating: 5, contributions: [], image: null, release_year: null });
-    const row = toAuthorWork(book, 'Kate Brian', 77, [], {});
+    const row = toAuthorWork(book, { ...CONTEXT, fallbackAuthor: 'Kate Brian', topReaders: 77 });
     expect(row.authors).toEqual(['Kate Brian']);
     expect(row.rating).toBeNull();
     expect(row.readers).toBe(0);
     expect(row.minor).toBe(true);
     expect(row.coverUrl).toBeNull();
+  });
+
+  it('holds back a well read work with no edition in her language, under its title in that language when there is one', () => {
+    const book = hardcoverBook({ title: 'Death on the Nile', users_count: 1495, local: [{ title: 'Mort sur le Nil', language: { code2: 'fr' } }] });
+    expect(toAuthorWork(book, { ...CONTEXT, foreign: true }).minor).toBe(true);
+    expect(toAuthorWork(book, { ...CONTEXT, language: 'fr' })).toMatchObject({ title: 'Mort sur le Nil', minor: false });
   });
 });

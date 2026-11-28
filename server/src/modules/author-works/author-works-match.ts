@@ -59,7 +59,11 @@ export function titlesMatch(left: readonly ReadAlongTitleKeys[], right: readonly
   );
 }
 
-/** A work answers to its own title and to the titles of its translations and duplicate records. */
+/**
+ * A work answers to its own title, to the titles of its translations and duplicate records, and
+ * to the titles of its editions in the languages this user reads. Hardcover's subtitle field is
+ * left out: it holds edition blurbs ("A BBC Radio 4 Full-Cast Dramatisation") more often than a subtitle.
+ */
 export function workIdentities(books: readonly HardcoverAuthorBook[], aliases: readonly HardcoverAuthorAlias[]): WorkIdentity[] {
   const aliasTitles = new Map<number, string[]>();
   for (const alias of aliases) {
@@ -67,12 +71,15 @@ export function workIdentities(books: readonly HardcoverAuthorBook[], aliases: r
     if (!alias.book || canonical == null) continue;
     aliasTitles.set(canonical, [...(aliasTitles.get(canonical) ?? []), alias.book.title]);
   }
-  return books.map((book) => ({
-    id: book.id,
-    slug: book.slug,
-    titles: [workTitleKeys(book.title, book.subtitle), ...(aliasTitles.get(book.id) ?? []).map((title) => workTitleKeys(title))],
-    isbn13s: [book.default_ebook_edition?.isbn_13, book.default_physical_edition?.isbn_13].filter((isbn): isbn is string => !!isbn),
-  }));
+  return books.map((book) => {
+    const others = [...(aliasTitles.get(book.id) ?? []), ...book.local.flatMap((edition) => (edition.title ? [edition.title] : []))];
+    return {
+      id: book.id,
+      slug: book.slug,
+      titles: [book.title, ...new Set(others)].map((title) => workTitleKeys(title)),
+      isbn13s: [book.default_ebook_edition?.isbn_13, book.default_physical_edition?.isbn_13].filter((isbn): isbn is string => !!isbn),
+    };
+  });
 }
 
 /** Which work an owned ISBN or slug belongs to, as Hardcover answered for the books this user holds. */
@@ -98,7 +105,11 @@ function exactWork(work: WorkIdentity, book: LocalAuthorBook, editions: OwnedEdi
   return book.hardcoverSlug !== null && (work.slug === book.hardcoverSlug || editions.bySlug.get(book.hardcoverSlug) === work.id);
 }
 
-/** Owned copies per work: by ISBN or Hardcover slug first, then by title. `unmatched` are local books no work answers to. */
+/**
+ * Owned copies per work, by ISBN, Hardcover slug or title. Every way counts: a wrong ISBN on a local
+ * book must not hide the work its title names, since a work wrongly shown as missing gets requested twice.
+ * `unmatched` are local books no work answers to.
+ */
 export function matchOwnedWorks(
   works: readonly WorkIdentity[],
   books: readonly LocalAuthorBook[],
@@ -108,8 +119,7 @@ export function matchOwnedWorks(
   const unmatched: LocalAuthorBook[] = [];
   for (const book of books) {
     const keys = localTitleKeys(book);
-    const exact = works.filter((work) => exactWork(work, book, editions));
-    const hits = exact.length > 0 ? exact : works.filter((work) => titlesMatch(keys, work.titles));
+    const hits = works.filter((work) => exactWork(work, book, editions) || titlesMatch(keys, work.titles));
     if (hits.length === 0) unmatched.push(book);
     for (const work of hits) owned.set(work.id, [...(owned.get(work.id) ?? []), book.id]);
   }
