@@ -15,7 +15,8 @@ function render(clause: SQL | undefined): { sql: string; params: unknown[] } {
   return { sql: query.sql.replace(/\s+/g, ' '), params: query.params };
 }
 
-const SNAPSHOT_SET = /"books"\."id" = ANY\(ARRAY\( SELECT jsonb_array_elements_text\(rabs\.value::jsonb -> \$\d+\)::int FROM app_settings rabs WHERE rabs\.key = \$\d+ \)\)/;
+const SNAPSHOT_SET =
+  /"books"\."id" = ANY\(ARRAY\( SELECT jsonb_array_elements_text\(rabs\.value::jsonb -> \$\d+\)::int FROM app_settings rabs WHERE rabs\.key = \$\d+ \)\)/;
 
 function group(field: 'mediaKinds' | 'readAlongState', operator: string, value?: string[]): GroupRule {
   return { type: 'group', join: 'AND', rules: [{ type: 'rule', field, operator, value } as never] };
