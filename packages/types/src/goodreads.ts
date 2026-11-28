@@ -46,6 +46,8 @@ export interface GoodreadsShelfItem {
   shelves: string[];
   /** Owned copies in this library, empty when the book is not owned. */
   bookIds: number[];
+  /** Set on a row that is not from Goodreads: its requests are filed under this provider, with `key` as the id. */
+  providerKey?: string;
 }
 
 /** An item as stored: which source it came from and when that source first listed it. */
