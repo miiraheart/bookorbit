@@ -21,7 +21,8 @@ async function fetchOnce(): Promise<void> {
   do {
     again = false
     try {
-      snapshot.value = await fetchReadAlongBookStates()
+      const loaded = await fetchReadAlongBookStates()
+      snapshot.value = { states: loaded.states ?? {}, both: loaded.both ?? [], pairWith: loaded.pairWith ?? {} }
     } catch {
       // A failed read keeps the marks already shown; the next interval tries again.
     }
