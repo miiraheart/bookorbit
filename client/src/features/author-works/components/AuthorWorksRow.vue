@@ -14,7 +14,8 @@ installAuthorWorksMessages()
 
 /**
  * The author's works that are not in the library: dimmed covers, most read first, each with its
- * requests in the kebab. The barely read ones wait behind "Show all".
+ * requests in the kebab. The title and kebab sit under the cover whatever the display setting, so
+ * a request never needs a hover. The barely read works wait behind "Show all".
  */
 const props = withDefaults(defineProps<{ state: AuthorWorksState; layout?: 'strip' | 'grid'; size?: 'md' | 'lg' }>(), {
   layout: 'strip',
@@ -27,8 +28,7 @@ function at(key: string, params: Record<string, unknown> = {}): string {
 }
 
 const NO_CARDS: BookCard[] = []
-const { portraitCoverSize, portraitGridGap, cardInfoMode } = useDisplaySettings()
-const showLabel = computed(() => cardInfoMode.value === 'below-cover')
+const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
 const entries = computed(() => props.state.visible.map((work) => ({ work, row: toShelfRow(work) })))
 const listStyle = computed(() =>
   props.layout === 'grid'
@@ -88,7 +88,7 @@ function handleToggleAll() {
           :row="entry.row"
           :can-request="state.canRequest"
           :busy="state.requestingSlug !== null"
-          :show-label="showLabel"
+          show-label
           :read-along-access="state.readAlongAccess"
           @open="handleOpen(entry.work)"
           @request="handleRequest(entry.work, $event)"
