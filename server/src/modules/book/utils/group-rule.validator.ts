@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 import {
   AUTHOR_GENDERS,
+  MEDIA_KIND_FILTER_VALUES,
+  READ_ALONG_BOOK_STATES,
   isMetadataProviderKeySyntax,
   CUSTOM_FIELD_OPERATORS,
   FIELD_OPERATORS,
@@ -19,6 +21,10 @@ import { isDateKey } from '../../../common/utils/timezone.utils';
 
 const DATE_VALUE_FIELDS = new Set<StaticRuleField>(['addedAt', 'startedAt', 'finishedAt', 'publishedDate']);
 const AUTHOR_GENDER_SET = new Set<string>(AUTHOR_GENDERS);
+const FIXED_LIST_VALUES: Partial<Record<StaticRuleField, ReadonlySet<string>>> = {
+  mediaKinds: new Set<string>(MEDIA_KIND_FILTER_VALUES),
+  readAlongState: new Set<string>(READ_ALONG_BOOK_STATES),
+};
 const DATE_VALUE_OPERATORS = new Set<RuleOperator>(['before', 'after', 'between']);
 const RELATIVE_DATE_OPERATORS = new Set<RuleOperator>(['moreThanAgo']);
 const CUSTOM_NUMERIC_OPERATORS = new Set<RuleOperator>(['gt', 'gte', 'lt', 'lte']);
@@ -125,6 +131,10 @@ const ruleSchema: z.ZodType<Rule> = z
       if (!Array.isArray(rule.value) || rule.value.some((value) => typeof value !== 'string' || !AUTHOR_GENDER_SET.has(value))) {
         ctx.addIssue({ code: 'custom', message: 'Unknown author gender', path: ['value'] });
       }
+    }
+    const fixedValues = FIXED_LIST_VALUES[rule.field as StaticRuleField];
+    if (fixedValues && (!Array.isArray(rule.value) || rule.value.some((value) => typeof value !== 'string' || !fixedValues.has(value)))) {
+      ctx.addIssue({ code: 'custom', message: `Unknown ${rule.field} value`, path: ['value'] });
     }
     if (DATE_VALUE_FIELDS.has(rule.field as StaticRuleField) && DATE_VALUE_OPERATORS.has(rule.operator as RuleOperator)) {
       if (!isValidRuleDateValue(rule.value)) {

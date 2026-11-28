@@ -25,6 +25,12 @@ import { validateGroupRule, groupRuleSchema } from './group-rule.validator';
  */
 const DATE_FIELDS: RuleField[] = ['addedAt', 'startedAt', 'finishedAt', 'publishedDate'];
 
+const LIST_SAMPLE_VALUES: Partial<Record<RuleField, string[]>> = {
+  authorGender: ['female'],
+  mediaKinds: ['both'],
+  readAlongState: ['ready'],
+};
+
 function validRuleValue(operator: RuleOperator, field: RuleField): { value?: unknown; valueTo?: unknown } {
   switch (operator) {
     case 'isEmpty':
@@ -62,7 +68,7 @@ function validRuleValue(operator: RuleOperator, field: RuleField): { value?: unk
     case 'includesAny':
     case 'includesAll':
     case 'excludesAll':
-      return { value: field === 'authorGender' ? ['female'] : ['test'] };
+      return { value: LIST_SAMPLE_VALUES[field] ?? ['test'] };
     default: {
       const _exhaustive: never = operator;
       return _exhaustive;

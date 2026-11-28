@@ -27,6 +27,8 @@ import type { CommunityRatingProviderKey } from "./metadata-fetch";
  * - `audioCover` - books whose cover media include audio, by whether their audio cover slot is filled
  * - `lockStatus` - derived from `book_metadata.locked_fields` (non-empty array = locked)
  * - `seriesStatus` - computed per-user: "up next in series" (next unstarted book whose earlier series entries are all finished)
+ * - `mediaKinds` - ebook or audio content files, and `both` across records joined by a read-along pair or exact match
+ * - `readAlongState` - read from the read-along book states snapshot in `app_settings`
  *
  * User-defined custom metadata fields are filterable too, as `CustomRuleField`.
  */
@@ -64,7 +66,9 @@ export type StaticRuleField =
   | "cover"
   | "audioCover"
   | "lockStatus"
-  | "seriesStatus";
+  | "seriesStatus"
+  | "mediaKinds"
+  | "readAlongState";
 
 /**
  * A user-defined custom metadata field, referenced by its numeric id.
@@ -146,6 +150,8 @@ export const FIELD_OPERATORS: Record<StaticRuleField, RuleOperator[]> = {
   audioCover: ["isMissing", "isPresent"],
   lockStatus: ["isLocked", "isUnlocked"],
   seriesStatus: ["isUpNext"],
+  mediaKinds: ["includesAny", "excludesAll"],
+  readAlongState: ["includesAny", "excludesAll"],
 };
 
 export const RULE_FIELDS = Object.keys(FIELD_OPERATORS) as StaticRuleField[];

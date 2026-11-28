@@ -30,6 +30,7 @@ import { compareSeriesIndexSql, seriesIndexSortKey, seriesIndexSortKeySql } from
 import * as schema from '../../db/schema';
 import { activeCoverSlotSql, coverMediaSql } from '../book-cover-store/book-cover-store.repository';
 import { BookSortBuilder, customMetadataValueColumn, resolveRandomSortSeed, type BookSortContext } from './book-sort-builder.service';
+import { mediaKindsRuleToSql, readAlongStateRuleToSql } from './book-media-rules';
 import {
   audiobookProgress,
   aiArtifacts,
@@ -221,6 +222,10 @@ export class BookQueryBuilder {
         return this.formatRuleToSql(operator, value as string[]);
       case 'storyGuide':
         return this.storyGuideRuleToSql(operator);
+      case 'mediaKinds':
+        return mediaKindsRuleToSql(operator, value as string[] | undefined);
+      case 'readAlongState':
+        return readAlongStateRuleToSql(operator, value as string[] | undefined);
       case 'fileSize':
         return this.numericRuleToSql(
           sql<number>`(SELECT ${bookFiles.sizeBytes} FROM ${bookFiles} WHERE ${bookFiles.id} = ${books.primaryFileId})`,

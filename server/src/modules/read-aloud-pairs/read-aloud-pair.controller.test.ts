@@ -33,7 +33,8 @@ describe('ReadAloudPairController', () => {
       candidates: vi.fn(() => Promise.resolve('candidates')),
       acceptExact: vi.fn(() => Promise.resolve('accept')),
     };
-    const controller = new ReadAloudPairController(pairs as never, list as never);
+    const states = { forUser: vi.fn(() => Promise.resolve('states')) };
+    const controller = new ReadAloudPairController(pairs as never, list as never, states as never);
 
     await controller.listPairs({ page: 1, pageSize: 50 }, EDITOR);
     await controller.acceptExact({ libraryId: 14 }, EDITOR);
@@ -42,6 +43,7 @@ describe('ReadAloudPairController', () => {
     await controller.unpair(2238, EDITOR);
     await controller.dismiss(2238, { ebookBookId: 2614 }, EDITOR);
     await controller.undismiss(2238, { ebookBookId: 2614 }, EDITOR);
+    await expect(controller.bookStates(EDITOR)).resolves.toBe('states');
 
     expect(list.list).toHaveBeenCalledWith({ page: 1, pageSize: 50 }, EDITOR);
     expect(list.acceptExact).toHaveBeenCalledWith(14, EDITOR, false);
@@ -50,6 +52,7 @@ describe('ReadAloudPairController', () => {
     expect(pairs.unpair).toHaveBeenCalledWith(2238, EDITOR);
     expect(pairs.dismiss).toHaveBeenCalledWith(2238, 2614, EDITOR);
     expect(pairs.undismiss).toHaveBeenCalledWith(2238, 2614, EDITOR);
+    expect(states.forUser).toHaveBeenCalledWith(EDITOR);
   });
 
   it('resolves every provider of the module from what its imports export', async () => {
