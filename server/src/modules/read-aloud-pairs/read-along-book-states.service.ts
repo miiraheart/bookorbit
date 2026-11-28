@@ -1,0 +1,100 @@
+import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { CronExpression } from '@nestjs/schedule';
+import type { ReadAlongBookStatesResponse } from '@bookorbit/types';
+
+import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import type { RequestUser } from '../../common/types/request-user';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { LibraryService } from '../library/library.service';
+import { ReadAlongMatchIndex } from './read-aloud-match-index';
+import { ReadAloudMatchIndexRepository } from './read-aloud-match-index.repository';
+import { evaluateReadAlong } from './read-aloud-pair-evaluate';
+import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
+import { buildReadAlongBookStates, readAlongStatesForUser } from './read-along-book-states.builder';
+import { ReadAlongBookStatesRepository } from './read-along-book-states.repository';
+
+export const READ_ALONG_BOOK_STATES_BOOT_DELAY_MS = 30_000;
+
+/**
+ * Keeps the read-along state of every book in `app_settings`, where library filters read it in SQL.
+ * Refreshed after boot, every five minutes and after every pair write; a refresh asked for while
+ * one runs makes that one run once more, and a failed one keeps the last snapshot.
+ */
+@Injectable()
+export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(ReadAlongBookStatesService.name);
+  private running: Promise<void> | null = null;
+  private again = false;
+  private bootTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopListening: (() => void) | null = null;
+
+  constructor(
+    private readonly pairs: ReadAloudPairsRepository,
+    private readonly index: ReadAlongMatchIndex,
+    private readonly files: ReadAloudMatchIndexRepository,
+    private readonly store: ReadAlongBookStatesRepository,
+    private readonly libraries: LibraryService,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    this.stopListening = this.index.onInvalidate(() => void this.refresh());
+    this.bootTimer = setTimeout(() => void this.refresh(), READ_ALONG_BOOK_STATES_BOOT_DELAY_MS);
+    this.bootTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.bootTimer) clearTimeout(this.bootTimer);
+    this.stopListening?.();
+  }
+
+  @SystemCron(CronExpression.EVERY_5_MINUTES)
+  scheduledRefresh(): Promise<void> {
+    return this.refresh();
+  }
+
+  refresh(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = this.drain().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  /** Waits for a refresh in flight, so a read right after a pair write sees it. */
+  async forUser(user: RequestUser): Promise<ReadAlongBookStatesResponse> {
+    if (this.running) await this.running;
+    const libraryIds = await this.libraries.findAccessibleLibraryIds(user);
+    const [snapshot, visible] = await Promise.all([this.store.read(), this.files.visibleBookIds(user, libraryIds)]);
+    return readAlongStatesForUser(snapshot, visible);
+  }
+
+  private async drain(): Promise<void> {
+    do {
+      this.again = false;
+      await this.refreshOnce();
+    } while (this.again);
+  }
+
+  private async refreshOnce(): Promise<void> {
+    const event = 'read_aloud.book_states';
+    const startedAt = Date.now();
+    try {
+      const view = await this.index.forAll();
+      const [resolved, evaluated] = await Promise.all([this.pairs.resolvePairs(), evaluateReadAlong(this.pairs, this.files, view, view.audio)]);
+      const snapshot = buildReadAlongBookStates(resolved, evaluated);
+      await this.store.write(snapshot);
+      this.logger.debug(
+        `[${event}] [end] durationMs=${Date.now() - startedAt} paired=${snapshot.paired.length} ready=${snapshot.ready.length} pairable=${snapshot.pairable.length} - read-along book states refreshed`,
+      );
+    } catch (err) {
+      const errorClass = err instanceof Error ? err.name : 'Error';
+      const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
+      this.logger.warn(
+        `[${event}] [fail] durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - kept the last read-along book states`,
+      );
+    }
+  }
+}

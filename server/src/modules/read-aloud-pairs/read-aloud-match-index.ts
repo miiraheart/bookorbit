@@ -191,6 +191,7 @@ export class ReadAlongIndexView {
 @Injectable()
 export class ReadAlongMatchIndex {
   private cached: { at: number; corpus: Promise<Corpus> } | null = null;
+  private readonly listeners = new Set<() => void>();
 
   constructor(
     private readonly repo: ReadAloudMatchIndexRepository,
@@ -199,6 +200,19 @@ export class ReadAlongMatchIndex {
 
   invalidate(): void {
     this.cached = null;
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Called after every pair or dismissal write. */
+  onInvalidate(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Every record, for state computed once for all users. */
+  async forAll(): Promise<ReadAlongIndexView> {
+    const corpus = await this.corpus();
+    return new ReadAlongIndexView(corpus, new Set([...corpus.audio, ...corpus.ebooks].map((book) => book.bookId)));
   }
 
   async forUser(user: RequestUser): Promise<ReadAlongIndexView> {

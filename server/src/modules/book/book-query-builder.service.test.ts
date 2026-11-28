@@ -5,6 +5,7 @@ vi.mock('drizzle-orm', () => {
       raw: vi.fn((value: string) => ({ type: 'raw', value })),
       join: vi.fn((chunks: unknown[]) => ({ type: 'join', chunks })),
       identifier: vi.fn((value: string) => ({ type: 'identifier', value })),
+      param: vi.fn((value: unknown) => ({ type: 'param', value })),
     },
   );
 
@@ -156,6 +157,12 @@ const USER_CTX = { accessibleLibraryIds: [1] as number[], userId: 10 };
  * The exhaustive `never` default ensures TypeScript raises a compile error when a
  * new operator is added to RuleOperator but not handled here.
  */
+const LIST_SAMPLE_VALUES: Partial<Record<RuleField, string[]>> = {
+  authorGender: ['female'],
+  mediaKinds: ['both'],
+  readAlongState: ['ready'],
+};
+
 function buildValueFor(operator: RuleOperator, field: RuleField): { value?: unknown; valueTo?: unknown } {
   const numericFields: RuleField[] = [
     'publishedYear',
@@ -211,7 +218,7 @@ function buildValueFor(operator: RuleOperator, field: RuleField): { value?: unkn
     case 'includesAny':
     case 'includesAll':
     case 'excludesAll':
-      return { value: field === 'authorGender' ? ['female'] : ['test'] };
+      return { value: LIST_SAMPLE_VALUES[field] ?? ['test'] };
     default: {
       const _exhaustive: never = operator;
       return _exhaustive;

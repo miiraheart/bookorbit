@@ -9,6 +9,7 @@ import { ListReadAlongQueryDto, ReadAlongCandidatesQueryDto } from './dto/list-r
 import { AcceptExactDto, DismissCandidateDto, PairEbookDto } from './dto/pair-ebook.dto';
 import { ReadAloudPairListService } from './read-aloud-pair-list.service';
 import { ReadAloudPairService } from './read-aloud-pair.service';
+import { ReadAlongBookStatesService } from './read-along-book-states.service';
 
 /** Gated like generating a read-along; each book is checked for access in the services. */
 @Controller()
@@ -18,7 +19,13 @@ export class ReadAloudPairController {
   constructor(
     private readonly pairs: ReadAloudPairService,
     private readonly list: ReadAloudPairListService,
+    private readonly states: ReadAlongBookStatesService,
   ) {}
+
+  @Get('read-aloud/book-states')
+  bookStates(@CurrentUser() user: RequestUser) {
+    return this.states.forUser(user);
+  }
 
   @Get('read-aloud/pairs')
   listPairs(@Query() query: ListReadAlongQueryDto, @CurrentUser() user: RequestUser) {
