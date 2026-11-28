@@ -103,7 +103,7 @@ describe('ReadAlongBookStatesService', () => {
     expect(result).toEqual({ states: { 2254: 'ready' }, both: [], pairWith: {} });
   });
 
-  it('refreshes after boot and on every pair write, without blocking startup', async () => {
+  it('refreshes after boot and on every pair write, without blocking startup', () => {
     vi.useFakeTimers();
     const index = new ReadAlongMatchIndex({} as never, {} as never);
     const service = new ReadAlongBookStatesService({} as never, index, {} as never, {} as never, {} as never);
