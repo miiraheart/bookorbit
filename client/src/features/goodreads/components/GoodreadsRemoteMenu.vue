@@ -20,6 +20,8 @@ const props = defineProps<{
   selected?: boolean
   readAlongAccess?: ReadAlongAccess | null
   variant: MenuVariant
+  /** A row outside a shelf: nothing to select. */
+  plain?: boolean
 }>()
 
 const emit = defineEmits<{ request: [kind: BookRequestMediaKind]; readAlong: []; info: []; toggle: [] }>()
@@ -91,7 +93,7 @@ function handleView(kind: BookRequestMediaKind) {
         <Info class="size-4 mr-2" aria-hidden="true" />
         {{ gt('bookInfo') }}
       </DropdownMenuItem>
-      <DropdownMenuItem data-testid="goodreads-menu-select" @click="emit('toggle')">
+      <DropdownMenuItem v-if="!plain" data-testid="goodreads-menu-select" @click="emit('toggle')">
         <ListChecks class="size-4 mr-2" aria-hidden="true" />
         {{ gt(selected ? 'deselect' : 'select') }}
       </DropdownMenuItem>

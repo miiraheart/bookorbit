@@ -72,7 +72,7 @@ interface CreatedRequest {
   request?: { id?: number; status?: BookRequestStatus }
 }
 
-/** The work as every request from this page describes it, filed under the Goodreads id, without the series tag. */
+/** The work as every request from a row describes it, without the series tag: filed under the Goodreads id, or under the row's own provider. */
 export function goodreadsWork(item: GoodreadsShelfItem, language: string | null) {
   return {
     title: titleWithoutSeries(item.title),
@@ -80,7 +80,7 @@ export function goodreadsWork(item: GoodreadsShelfItem, language: string | null)
     ...(item.isbn13 ? { isbn13: item.isbn13 } : {}),
     ...(item.coverUrl ? { coverUrl: item.coverUrl } : {}),
     ...(language ? { language } : {}),
-    providerKey: GOODREADS_PROVIDER_KEY,
+    providerKey: item.providerKey ?? GOODREADS_PROVIDER_KEY,
     providerId: item.goodreadsId ?? item.key,
   }
 }
