@@ -7,6 +7,8 @@ import type { BookRecommendation, SeriesBookRecommendation } from '@bookorbit/ty
 import { api } from '@/lib/api'
 import BookCarousel from '@/features/book/components/detail/BookCarousel.vue'
 import EditionsTable from '@/features/book/components/link/EditionsTable.vue'
+import AuthorWorksSection from '@/features/author-works/components/AuthorWorksSection.vue'
+import { useAuthorWorks } from '@/features/author-works/composables/useAuthorWorks'
 import type { EditionEntry } from '@/features/book/lib/book-editions'
 import { formatNumber } from '@/i18n/formatters'
 
@@ -58,6 +60,7 @@ const hasEditions = computed(() => props.editions.length > 1)
 const editionsPill = ref<HTMLButtonElement | null>(null)
 
 const activeSection = ref<Section | null>(null)
+const authorWorks = useAuthorWorks(() => (props.authorCount > 0 ? { bookId: props.bookId } : null))
 
 const seriesCarouselRef = ref<InstanceType<typeof BookCarousel> | null>(null)
 const authorCarouselRef = ref<InstanceType<typeof BookCarousel> | null>(null)
@@ -90,7 +93,7 @@ const availablePills = computed<Section[]>(() => {
   const pills: Section[] = []
   if (hasEditions.value) pills.push('editions')
   if (filteredSeriesBooks.value.length > 0) pills.push('series')
-  if (authorBooks.value.length > 0) pills.push('author')
+  if (authorBooks.value.length > 0 || authorWorks.remote.length > 0) pills.push('author')
   if (filteredSimilar.value.length > 0) pills.push('similar')
   return pills
 })
@@ -180,7 +183,8 @@ async function initSection() {
   candidates.push('similar')
   await Promise.all(candidates.map((s) => fetchSection(s)))
   // A tab picked while the shelves loaded, or the Editions tab, stays.
-  if (activeSection.value === null) activeSection.value = candidates.find((s) => booksForSection(s).length > 0) ?? null
+  if (activeSection.value !== null) return
+  activeSection.value = candidates.find((s) => booksForSection(s).length > 0) ?? (authorWorks.remote.length > 0 ? 'author' : null)
 }
 
 onMounted(initSection)
@@ -196,6 +200,14 @@ watch(
     loading.value = { series: false, author: false, similar: false }
     activeSection.value = null
     await initSection()
+  },
+)
+
+// A book whose author has nothing else in the library still gets its "By author" tab, once the works arrive.
+watch(
+  () => authorWorks.remote.length,
+  (count) => {
+    if (count > 0 && activeSection.value === null && !Object.values(loading.value).some(Boolean)) activeSection.value = 'author'
   },
 )
 
@@ -295,14 +307,9 @@ const editionCount = computed(() => formatNumber(props.editions.length))
           :show-series-index="true"
           :show-header="false"
         />
-        <BookCarousel
-          :size="size"
-          v-else-if="activeSection === 'author'"
-          ref="authorCarouselRef"
-          :books="booksForSection('author')"
-          :loading="loading.author"
-          :show-header="false"
-        />
+        <AuthorWorksSection v-else-if="activeSection === 'author'" :state="authorWorks" :has-owned="authorBooks.length > 0" :size="size">
+          <BookCarousel :size="size" ref="authorCarouselRef" :books="booksForSection('author')" :loading="loading.author" :show-header="false" />
+        </AuthorWorksSection>
         <BookCarousel
           :size="size"
           v-else-if="activeSection === 'similar'"

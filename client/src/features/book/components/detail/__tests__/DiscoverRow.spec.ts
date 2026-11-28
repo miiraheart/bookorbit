@@ -6,6 +6,8 @@ import type { EditionEntry } from '@/features/book/lib/book-editions'
 
 const mocks = vi.hoisted(() => ({ api: vi.fn<(input: string) => Promise<Response>>() }))
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
+vi.mock('@/features/author-works/composables/useAuthorWorks', () => ({ useAuthorWorks: () => ({ remote: [] }) }))
+vi.mock('@/features/author-works/components/AuthorWorksSection.vue', () => ({ default: { template: '<div><slot /></div>' } }))
 
 const DiscoverRow = (await import('../DiscoverRow.vue')).default
 

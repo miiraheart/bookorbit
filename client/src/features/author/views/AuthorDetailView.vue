@@ -25,6 +25,7 @@ import AuthorHeader from '../components/AuthorHeader.vue'
 import AuthorConfirmDialog from '../components/AuthorConfirmDialog.vue'
 import AuthorFactsFields from '../components/AuthorFactsFields.vue'
 import AuthorMatchSheet from '../components/AuthorMatchSheet.vue'
+import AuthorWorksPanel from '@/features/author-works/components/AuthorWorksPanel.vue'
 import { authorFactsDraft, authorFactsPayload, sameFactsDraft, type AuthorFactsDraft, type AuthorFactsField } from '../lib/author-facts'
 import {
   deleteAuthorImage,
@@ -864,6 +865,8 @@ defineOptions({ name: 'AuthorDetailView' })
             }}</span>
           </div>
         </section>
+
+        <AuthorWorksPanel :author-id="authorId" />
       </template>
     </main>
 

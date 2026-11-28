@@ -22,6 +22,8 @@ const props = defineProps<{
   selectionMode?: boolean
   selected?: boolean
   readAlongAccess?: ReadAlongAccess | null
+  /** A card outside a shelf: no selection box, NEW badge or own rating under it. */
+  plain?: boolean
 }>()
 
 const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind]; readAlong: []; toggle: [] }>()
@@ -155,6 +157,7 @@ function handleToggle() {
                   :busy="busy"
                   :selected="selected"
                   :read-along-access="readAlongAccess"
+                  :plain="plain"
                   @request="handleRequest"
                   @read-along="handleReadAlong"
                   @info="handleOpen"
@@ -176,6 +179,7 @@ function handleToggle() {
             :busy="busy"
             :selected="selected"
             :read-along-access="readAlongAccess"
+            :plain="plain"
             @request="handleRequest"
             @read-along="handleReadAlong"
             @info="handleOpen"
@@ -186,7 +190,7 @@ function handleToggle() {
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div v-if="!plain" class="flex flex-wrap items-center gap-1.5">
       <input
         type="checkbox"
         class="size-4 cursor-pointer rounded-xs border-border accent-primary"
