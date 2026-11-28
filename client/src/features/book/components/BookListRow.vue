@@ -51,6 +51,7 @@ import { displayPublishedDate } from '../lib/published-date'
 import { bookFormatEntries, formatKeyCode, formatKeyName, type BookFormatEntry } from '@/features/book/lib/book-formats'
 import BookCreateMenuItems from './BookCreateMenuItems.vue'
 import { formatChipStyle } from '@/features/book/lib/format-colors'
+import BookMediaMarks from './BookMediaMarks.vue'
 import ActivateLink from '@/components/ActivateLink.vue'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
@@ -464,6 +465,8 @@ function handleRowAuxClick(event: MouseEvent) {
       <div class="hidden sm:flex items-center">
         <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="12" @rate="setRating" />
       </div>
+
+      <BookMediaMarks v-if="!isMissing" :book="book" variant="row" />
 
       <!-- Format badges -->
       <div class="flex items-center gap-1">

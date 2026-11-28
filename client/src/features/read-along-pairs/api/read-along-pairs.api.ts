@@ -4,6 +4,7 @@ import type {
   PairEbookResponse,
   ReadAlongCandidatesResponse,
   ReadAlongDismissalsResponse,
+  ReadAlongBookStatesResponse,
   ReadAlongListResponse,
   ReadAlongMatchTier,
   ReadAlongPairedAudiobooksResponse,
@@ -14,6 +15,21 @@ import type {
 import { apiJson, apiSend, jsonBody } from '@/lib/api-json'
 
 const ERRORS = 'tools.readAlong.errors'
+
+const pairWriteListeners = new Set<() => void>()
+
+/** Called after every pair, unpair, dismissal and accept-exact the server took, whoever made it. */
+export function onReadAlongPairWrite(listener: () => void): () => void {
+  pairWriteListeners.add(listener)
+  return () => pairWriteListeners.delete(listener)
+}
+
+function afterPairWrite<T>(request: Promise<T>): Promise<T> {
+  return request.then((response) => {
+    for (const listener of pairWriteListeners) listener()
+    return response
+  })
+}
 
 function withQuery(query: URLSearchParams): string {
   const text = query.toString()
@@ -50,25 +66,26 @@ export function fetchCandidates(bookId: number, options: { q?: string; showDismi
 }
 
 export function pairEbook(bookId: number, body: PairEbookRequest): Promise<PairEbookResponse> {
-  return apiJson(`/api/v1/books/${bookId}/read-aloud/pair`, jsonBody('PUT', body), `${ERRORS}.pair`)
+  return afterPairWrite(apiJson(`/api/v1/books/${bookId}/read-aloud/pair`, jsonBody('PUT', body), `${ERRORS}.pair`))
 }
 
 export function unpairEbook(bookId: number): Promise<UnpairEbookResponse> {
-  return apiJson(`/api/v1/books/${bookId}/read-aloud/pair`, { method: 'DELETE' }, `${ERRORS}.unpair`)
+  return afterPairWrite(apiJson(`/api/v1/books/${bookId}/read-aloud/pair`, { method: 'DELETE' }, `${ERRORS}.unpair`))
 }
 
 export function dismissCandidate(bookId: number, ebookBookId: number): Promise<ReadAlongDismissalsResponse> {
-  return apiJson(`/api/v1/books/${bookId}/read-aloud/candidates/dismiss`, jsonBody('POST', { ebookBookId }), `${ERRORS}.dismiss`)
+  return afterPairWrite(apiJson(`/api/v1/books/${bookId}/read-aloud/candidates/dismiss`, jsonBody('POST', { ebookBookId }), `${ERRORS}.dismiss`))
 }
 
 export function undismissCandidate(bookId: number, ebookBookId: number): Promise<ReadAlongDismissalsResponse> {
-  return apiJson(`/api/v1/books/${bookId}/read-aloud/candidates/undismiss`, jsonBody('POST', { ebookBookId }), `${ERRORS}.dismiss`)
+  return afterPairWrite(apiJson(`/api/v1/books/${bookId}/read-aloud/candidates/undismiss`, jsonBody('POST', { ebookBookId }), `${ERRORS}.dismiss`))
 }
 
 /** `dryRun` counts what the server would pair, with the same rules, and pairs nothing. */
 export function acceptExact(libraryId?: number, dryRun = false): Promise<AcceptExactResponse> {
   const body = { ...(libraryId === undefined ? {} : { libraryId }), ...(dryRun ? { dryRun } : {}) }
-  return apiJson('/api/v1/read-aloud/pairs/accept-exact', jsonBody('POST', body), `${ERRORS}.acceptExact`)
+  const request = apiJson<AcceptExactResponse>('/api/v1/read-aloud/pairs/accept-exact', jsonBody('POST', body), `${ERRORS}.acceptExact`)
+  return dryRun ? request : afterPairWrite(request)
 }
 
 export function fetchPairedAudiobooks(ebookBookId: number): Promise<ReadAlongPairedAudiobooksResponse> {
@@ -78,4 +95,8 @@ export function fetchPairedAudiobooks(ebookBookId: number): Promise<ReadAlongPai
 /** The same file delete the Files tab uses; it needs the delete-books permission on the server. */
 export function deleteReadAlongFile(fileId: number): Promise<void> {
   return apiSend(`/api/v1/books/files/${fileId}`, { method: 'DELETE' }, `${ERRORS}.deleteReadAlong`)
+}
+
+export function fetchReadAlongBookStates(): Promise<ReadAlongBookStatesResponse> {
+  return apiJson('/api/v1/read-aloud/book-states', undefined, `${ERRORS}.list`)
 }
