@@ -1,6 +1,13 @@
 import { basename } from 'path';
 
-import type { BookCard, BookMetadataLockField, CollapsedSeriesInfo, CustomMetadataBookValue, UserBookStatus } from '@bookorbit/types';
+import type {
+  BookCard,
+  BookCardPublicRating,
+  BookMetadataLockField,
+  CollapsedSeriesInfo,
+  CustomMetadataBookValue,
+  UserBookStatus,
+} from '@bookorbit/types';
 import { BOOK_METADATA_LOCK_FIELDS, compareSeriesIndices, isContentBookFile, normalizeCoverAspectRatio } from '@bookorbit/types';
 import { mediaOverlayCapabilityFromFields } from '../../reader/epub/epub-media-overlay-capability';
 
@@ -28,6 +35,7 @@ type BookRow = {
   publishedYear: number | null;
   language: string | null;
   rating: number | null;
+  publicRating?: BookCardPublicRating | null;
   metadataScore?: number | null;
   coverSource: string | null;
   lockedFields: string[] | null;
@@ -235,6 +243,7 @@ export function assembleBookCards(
       language: row.language ?? null,
       genres: genresByBook.get(row.id) ?? [],
       rating: row.rating ?? null,
+      publicRating: row.publicRating ?? null,
       readingProgress,
       readStatus: statusByBookId.get(row.id) ?? null,
       addedAt: row.addedAt.toISOString(),

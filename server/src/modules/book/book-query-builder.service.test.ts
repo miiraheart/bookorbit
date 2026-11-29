@@ -2208,6 +2208,14 @@ describe('BookQueryBuilder.buildCollapseOrderBy', () => {
     expect(collapseOrderBy([{ field: 'collectionOrder', dir: 'desc' }], 1)).toBe('sort_collection_position DESC NULLS LAST, r.id ASC');
   });
 
+  it('orders by the public rating of the representative book, nulls last in both directions', () => {
+    for (const dir of ['asc', 'desc'] as const) {
+      const result = collapseOrderBy([{ field: 'communityRating', dir }], 1).replace(/\s+/g, ' ');
+      expect(result).toContain('FROM book_community_ratings bcr WHERE bcr.book_id = r.id');
+      expect(result).toContain(`LIMIT 1 ) ${dir.toUpperCase()} NULLS LAST, r.id ASC`);
+    }
+  });
+
   it('generates seriesIndex with sort_title fallback when series is not in sort', () => {
     const result = collapseOrderBy([{ field: 'seriesIndex', dir: 'asc' }], 1);
     expect(result).toContain("split_part(series_index::text, '.', 1)::numeric");

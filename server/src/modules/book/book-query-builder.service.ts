@@ -23,6 +23,7 @@ import type {
 } from '@bookorbit/types';
 import { DB } from '../../db';
 import { bookLastReadAtSql } from '../../db/book-last-read';
+import { bookPublicRatingSql } from '../../db/book-public-rating';
 import { isDateKey, resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { accentInsensitiveIlike, buildSearchPattern, escapeLikePattern } from '../../common/utils/accent-insensitive-search.utils';
@@ -1273,6 +1274,9 @@ export class BookQueryBuilder {
           break;
         case 'rating':
           parts.push(`rating ${D} NULLS LAST`);
+          break;
+        case 'communityRating':
+          parts.push(sql`${bookPublicRatingSql(sql.raw('r.id'))} ${sql.raw(D)} NULLS LAST`);
           break;
         case 'publisher':
           parts.push(`publisher ${D} NULLS LAST`);

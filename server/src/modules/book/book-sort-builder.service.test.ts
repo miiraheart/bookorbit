@@ -239,6 +239,20 @@ describe('BookSortBuilder', () => {
     expect(() => service.build([{ field: 'rating', dir: 'asc' }])).toThrow(new BadRequestException('rating sort requires an authenticated user'));
   });
 
+  it('builds communityRating sort from the public rating, nulls last in both directions, without a user', () => {
+    const raw = (sql as unknown as { raw: vi.Mock }).raw;
+
+    for (const dir of ['asc', 'desc'] as const) {
+      const result = service.build([{ field: 'communityRating', dir }]);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toMatchObject({ type: 'sql', text: expect.stringContaining(' NULLS LAST') });
+      expect(result[0]?.values[0]).toMatchObject({ type: 'sql', text: expect.stringContaining('FROM book_community_ratings bcr') });
+      expect(raw).toHaveBeenCalledWith('books.id');
+      expect(raw).toHaveBeenCalledWith(dir.toUpperCase());
+    }
+  });
+
   it('throws for readStatus sort without userId', () => {
     expect(() => service.build([{ field: 'readStatus', dir: 'asc' }])).toThrow(
       new BadRequestException('readStatus sort requires an authenticated user'),

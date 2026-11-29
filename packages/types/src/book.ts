@@ -202,6 +202,12 @@ export type BookSeriesMembership = {
   expectedBookCount: number | null;
 };
 
+export type BookCardPublicRating = {
+  provider: MetadataProviderKey;
+  rating: number;
+  ratingCount: number | null;
+};
+
 export type BookCard = {
   id: number;
   libraryId?: number;
@@ -220,6 +226,7 @@ export type BookCard = {
   language: string | null;
   genres: string[];
   rating: number | null;
+  publicRating?: BookCardPublicRating | null;
   readingProgress: number | null;
   readStatus: UserBookStatus | null;
   addedAt: string;

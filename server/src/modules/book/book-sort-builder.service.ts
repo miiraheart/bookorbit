@@ -4,6 +4,7 @@ import { AnyColumn, SQL, sql } from 'drizzle-orm';
 import { MAX_RANDOM_SORT_SEED, parseCustomSortFieldId } from '@bookorbit/types';
 import type { CustomMetadataFieldType, CustomMetadataFieldTypeMap, SortField, SortSpec } from '@bookorbit/types';
 import { bookLastReadAtSql } from '../../db/book-last-read';
+import { bookPublicRatingSql } from '../../db/book-public-rating';
 import {
   authors,
   bookAuthors,
@@ -144,6 +145,9 @@ export class BookSortBuilder {
         result.push(
           sql`(SELECT ubr.rating FROM user_book_ratings ubr WHERE ubr.book_id = books.id AND ubr.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
         );
+        break;
+      case 'communityRating':
+        result.push(sql`${bookPublicRatingSql(sql.raw('books.id'))} ${sql.raw(D)} NULLS LAST`);
         break;
       case 'collectionOrder': {
         const collectionId = context?.defaultCollectionId;

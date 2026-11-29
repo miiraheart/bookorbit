@@ -255,14 +255,16 @@ describe('BookRepository', () => {
         .mockReturnValueOnce(makeSelectChain('where', statusRows))
         .mockReturnValueOnce(makeSelectChain('where', fileProgressRows))
         .mockReturnValueOnce(makeSelectChain('where', [])),
+      execute: vi.fn().mockResolvedValue({ rows: [{ book_id: 10, provider: 'goodreads', rating: 4.1, rating_count: 53000 }] }),
     };
     const repo = new BookRepository(db as never);
 
     const result = await repo.findCards({ where: undefined as never, orderBy: [] as never, limit: 25, offset: 0, userId: 7 });
 
     expect(db.select).toHaveBeenNthCalledWith(1, expect.objectContaining({ hardcoverId: expect.anything(), hardcoverEditionId: expect.anything() }));
+    expect(new PgDialect().sqlToQuery(db.execute.mock.calls[0]![0]).sql).toContain('DISTINCT ON (bcr.book_id)');
     expect(result).toEqual({
-      rows,
+      rows: [{ ...rows[0], publicRating: { provider: 'goodreads', rating: 4.1, ratingCount: 53000 } }],
       authorRows,
       fileRows,
       genreRows,
@@ -293,6 +295,7 @@ describe('BookRepository', () => {
         .mockReturnValueOnce(makeSelectChain('where', []))
         .mockReturnValueOnce(makeSelectChain('where', readingProgressRows))
         .mockReturnValueOnce(makeSelectChain('where', audiobookProgressRows)),
+      execute: vi.fn().mockResolvedValue({ rows: [] }),
     };
     const repo = new BookRepository(db as never);
 
@@ -322,6 +325,7 @@ describe('BookRepository', () => {
         .mockReturnValueOnce(tracked('where', 2))
         .mockReturnValueOnce(tracked('where', 2))
         .mockReturnValueOnce(tracked('where', 2)),
+      execute: vi.fn().mockResolvedValue({ rows: [] }),
     };
     const repo = new BookRepository(db as never);
 
@@ -334,7 +338,7 @@ describe('BookRepository', () => {
     await vi.waitFor(() => expect(started).toBe(9));
     gates[2].resolve();
 
-    await expect(result).resolves.toMatchObject({ rows, total: 1 });
+    await expect(result).resolves.toMatchObject({ rows: [{ ...rows[0], publicRating: null }], total: 1 });
   });
 
   it('findCardsByBookIds returns empty payload when no ids are requested', async () => {

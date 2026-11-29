@@ -283,6 +283,7 @@ export type StaticSortField =
   | "originalPublishedYear"
   | "pageCount"
   | "rating"
+  | "communityRating"
   | "publisher"
   | "fileSize"
   | "readProgress"
@@ -323,6 +324,7 @@ export const SORT_FIELDS: StaticSortField[] = [
   "originalPublishedYear",
   "pageCount",
   "rating",
+  "communityRating",
   "publisher",
   "fileSize",
   "readProgress",
