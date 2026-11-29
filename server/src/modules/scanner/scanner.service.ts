@@ -1266,10 +1266,11 @@ export class ScannerService implements OnApplicationBootstrap {
           buildSingleBookCandidate(dirPath, libraryFolder.path, settings.excludePatterns, walkLogger),
           findBookCandidates(dirPath, settings.excludePatterns, walkLogger, undefined, ownedElsewhere),
         ]);
-        const nestedCandidates = walkResult.candidates.filter(
-          (candidate) =>
-            !(candidate.files.length === 1 && candidate.files[0].absolutePath === candidate.folderPath && dirname(candidate.folderPath) === dirPath),
-        );
+        const nestedCandidates = walkResult.candidates.filter((candidate) => {
+          const looseInDir = dirname(candidate.folderPath) === dirPath && candidate.files.some((file) => file.absolutePath === candidate.folderPath);
+          if (!looseInDir) return true;
+          return !singleCandidate && candidate.files.length > 1;
+        });
         candidates = singleCandidate ? [singleCandidate, ...nestedCandidates] : nestedCandidates;
         skippedDirs = walkResult.skippedDirs;
       }
