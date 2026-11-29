@@ -1291,7 +1291,7 @@ export class ScannerService implements OnApplicationBootstrap {
         const nestedCandidates = isLibraryRoot
           ? walkResult.candidates
           : walkResult.candidates.filter(
-              (candidate) => candidate.files[0]?.absolutePath !== candidate.folderPath || dirname(candidate.folderPath) !== dirPath,
+              (candidate) => dirname(candidate.folderPath) !== dirPath || !candidate.files.some((file) => file.absolutePath === candidate.folderPath),
             );
         candidates = singleCandidate ? [singleCandidate, ...nestedCandidates] : nestedCandidates;
         skippedDirs = walkResult.skippedDirs;
