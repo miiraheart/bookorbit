@@ -36,6 +36,20 @@ describe('foldWorks', () => {
     expect(foldWorks(lowest, 10)[0]!.bookId).toBe(4);
   });
 
+  it('opens a never-read work at its audiobook, but the edition read last still wins', () => {
+    const unread = [row(1, 'g1', { leadBookId: 1, primaryFormat: 'epub' }), row(2, 'g1', { leadBookId: 1, primaryFormat: 'M4B' })];
+    expect(foldWorks(unread, 10)[0]!.bookId).toBe(2);
+
+    const readEbook = [
+      row(1, 'g1', { leadBookId: 1, primaryFormat: 'epub', lastReadAt: '2026-11-02T00:00:00Z' }),
+      row(2, 'g1', { leadBookId: 1, primaryFormat: 'm4b' }),
+    ];
+    expect(foldWorks(readEbook, 10)[0]!.bookId).toBe(1);
+
+    const noAudio = [row(1, 'g1', { leadBookId: 3, primaryFormat: 'epub' }), row(3, 'g1', { leadBookId: 3, primaryFormat: 'pdf' })];
+    expect(foldWorks(noAudio, 10)[0]!.bookId).toBe(3);
+  });
+
   it('stops at the limit of works but still lets a later edition replace a kept one', () => {
     const rows = [row(1, 'g1', { leadBookId: 3 }), row(2, 'b2'), row(9, 'b9'), row(3, 'g1', { leadBookId: 3 })];
     expect(foldWorks(rows, 2).map((r) => r.bookId)).toEqual([3, 2]);

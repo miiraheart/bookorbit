@@ -1,3 +1,5 @@
+import { isAudioFormat } from '@bookorbit/types';
+
 /** The fields that decide which edition of a work a shelf shows. */
 export interface WorkFoldRow {
   bookId: number;
@@ -6,6 +8,7 @@ export interface WorkFoldRow {
   status: string | null;
   lastReadAt: Date | string | null;
   leadBookId: number | null;
+  primaryFormat?: string | null;
 }
 
 /**
@@ -26,6 +29,7 @@ function prefers(candidate: WorkFoldRow, current: WorkFoldRow, openBookId: numbe
     row.bookId === openBookId ? 0 : 1,
     row.status === 'present' ? 0 : 1,
     -readTime(row.lastReadAt),
+    row.primaryFormat != null && isAudioFormat(row.primaryFormat) ? 0 : 1,
     row.bookId === row.leadBookId ? 0 : 1,
     row.bookId,
   ];
