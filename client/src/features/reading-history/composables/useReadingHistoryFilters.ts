@@ -90,6 +90,7 @@ export function useReadingHistoryFilters(currentYear = new Date().getFullYear())
   let searchTimer: ReturnType<typeof setTimeout> | null = null
 
   function write() {
+    if (route.name !== 'reading-history') return
     const next = queryFromFilters(filters, currentYear)
     if (sameQuery(next, route.query)) return
     void router.replace({ query: next })

@@ -15934,6 +15934,35 @@
       "goalReads": "Voir {count, plural, one {la lecture} other {les # lectures} many {les # lectures}}",
       "bookReads": "Voir toutes les lectures dans l'historique",
       "chartHint": "Sélectionnez un mois pour voir ses lectures dans l'historique"
+    },
+    "views": {
+      "label": "Vue de l'historique",
+      "books": "Livres",
+      "sessions": "Sessions"
+    },
+    "sessions": {
+      "listLabel": "Sessions de lecture, les plus récentes d'abord",
+      "total": "{count, plural, one {# session} other {# sessions}}",
+      "loadMore": "Afficher plus de sessions",
+      "error": "Impossible de charger vos sessions de lecture.",
+      "progressTitle": "Position dans le livre à la fin de la session",
+      "kind": {
+        "read": "Lecture",
+        "listen": "Écoute",
+        "tts": "Lecture à voix haute"
+      },
+      "filters": {
+        "kind": "Lecture ou écoute",
+        "allKinds": "Tout",
+        "read": "Lecture",
+        "listen": "Écoute",
+        "source": "Application ou appareil",
+        "allSources": "Toutes les applications et appareils"
+      },
+      "empty": {
+        "title": "Aucune session de lecture pour le moment",
+        "filteredTitle": "Aucune session ne correspond à ces filtres"
+      }
     }
   },
   "scanner": {
@@ -18075,6 +18104,7 @@
     "bookRequestReleases": "Choisir une release",
     "tts": "Synthèse vocale",
     "readAlong": "Lecture synchronisée",
+    "readingSessions": "Sessions de lecture",
     "chapterHealth": "Santé des chapitres",
     "readingHistory": "Historique de lecture",
     "aiActivity": "Activité IA",

@@ -168,7 +168,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     icon: History,
     zone: 'reading',
     to: { name: 'reading-history' },
-    isActive: (route) => route.name === 'reading-history',
+    isActive: (route) => route.name === 'reading-history' || route.name === 'reading-sessions',
   },
   {
     id: 'achievements',

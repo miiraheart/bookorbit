@@ -16445,6 +16445,35 @@
       "goalReads": "See {count, plural, one {the # read} other {all # reads}}",
       "bookReads": "See every read in History",
       "chartHint": "Select a month to see its reads in History"
+    },
+    "views": {
+      "label": "History view",
+      "books": "Books",
+      "sessions": "Sessions"
+    },
+    "sessions": {
+      "listLabel": "Reading sessions, newest first",
+      "total": "{count, plural, one {# session} other {# sessions}}",
+      "loadMore": "Show more sessions",
+      "error": "Your reading sessions could not load.",
+      "progressTitle": "Where the session ended in the book",
+      "kind": {
+        "read": "Read",
+        "listen": "Listen",
+        "tts": "Read aloud"
+      },
+      "filters": {
+        "kind": "Reading or listening",
+        "allKinds": "All",
+        "read": "Reading",
+        "listen": "Listening",
+        "source": "App or device",
+        "allSources": "All apps and devices"
+      },
+      "empty": {
+        "title": "No reading sessions yet",
+        "filteredTitle": "No sessions match these filters"
+      }
     }
   },
   "scanner": {
@@ -18612,6 +18641,7 @@
     "aiStoryGuides": "Story guides",
     "jobs": "Jobs",
     "readAlong": "Read-along",
+    "readingSessions": "Reading sessions",
     "importedGuides": "Imported story guides"
   },
   "tts": {

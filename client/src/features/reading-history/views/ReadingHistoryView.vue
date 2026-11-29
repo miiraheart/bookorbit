@@ -9,6 +9,7 @@ import type { ReadingAttemptOutcome, ReadingHistoryItem, ReadingHistorySort } fr
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import HistoryCoverWall from '../components/HistoryCoverWall.vue'
+import HistoryViewSwitch from '../components/HistoryViewSwitch.vue'
 import HistoryList from '../components/HistoryList.vue'
 import HistoryPeriodPicker from '../components/HistoryPeriodPicker.vue'
 import HistoryRail from '../components/HistoryRail.vue'
@@ -244,6 +245,7 @@ function refreshHistory() {
       </template>
       <template #actions>
         <div class="flex shrink-0 items-center gap-2">
+          <HistoryViewSwitch current="books" />
           <button
             type="button"
             class="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-foreground transition-colors hover:bg-accent max-sm:size-8 max-sm:justify-center max-sm:px-0"

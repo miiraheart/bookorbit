@@ -640,6 +640,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t('titles.readingHistory') },
       },
       {
+        path: '/history/sessions',
+        name: 'reading-sessions',
+        component: () => import('@/features/reading-history/views/ReadingSessionsView.vue'),
+        meta: { titleRow: true, title: () => t('titles.readingSessions') },
+      },
+      {
         path: '/achievements',
         name: 'achievements',
         component: () => import('@/views/AchievementsView.vue'),
