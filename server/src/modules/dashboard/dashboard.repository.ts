@@ -280,6 +280,53 @@ export class DashboardRepository {
     return rows.map((row) => Number(row.id));
   }
 
+  async countFinishedBooks(accessibleLibraryIds: number[], userId: number, contentFilters?: ContentFilterRules): Promise<number> {
+    if (accessibleLibraryIds.length === 0) return 0;
+    const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
+    const rows = await this.db
+      .select({ value: sql<number>`count(distinct ${workKeySql(books.id)})::int` })
+      .from(books)
+      .innerJoin(userBookStatus, and(eq(userBookStatus.bookId, books.id), eq(userBookStatus.userId, userId)))
+      .where(and(inArray(books.libraryId, accessibleLibraryIds), eq(books.status, 'present'), eq(userBookStatus.status, 'read'), ...cfClauses));
+
+    return rows[0]?.value ?? 0;
+  }
+
+  async findFinishedBookIds(
+    accessibleLibraryIds: number[],
+    userId: number,
+    limit: number,
+    contentFilters?: ContentFilterRules,
+    options: ScrollerSelectionOptions = {},
+  ): Promise<number[]> {
+    if (accessibleLibraryIds.length === 0) return [];
+
+    const cfClauses = [...(contentFilters ? buildContentFilterClauses(contentFilters, this.db) : []), ...selectionClauses(options)];
+    // Two finished editions of one work show once, as the one finished most recently.
+    const finished = this.db
+      .select({
+        id: sql<number>`${books.id}`.as('id'),
+        finishedAt: sql<Date | null>`${userBookStatus.finishedAt}`.as('finished_at'),
+        updatedAt: sql<Date>`${userBookStatus.updatedAt}`.as('updated_at'),
+        workRank:
+          sql<number>`row_number() over (partition by ${workKeySql(books.id)} order by ${userBookStatus.finishedAt} desc nulls last, ${userBookStatus.updatedAt} desc, ${books.id} desc)`.as(
+            'work_rank',
+          ),
+      })
+      .from(books)
+      .innerJoin(userBookStatus, and(eq(userBookStatus.bookId, books.id), eq(userBookStatus.userId, userId)))
+      .where(and(inArray(books.libraryId, accessibleLibraryIds), eq(books.status, 'present'), eq(userBookStatus.status, 'read'), ...cfClauses))
+      .as('finished');
+    const rows = await this.db
+      .select({ id: finished.id })
+      .from(finished)
+      .where(sql`${finished.workRank} = 1`)
+      .orderBy(sql`${finished.finishedAt} desc nulls last`, desc(finished.updatedAt), desc(finished.id))
+      .limit(limit);
+
+    return rows.map((row) => Number(row.id));
+  }
+
   async findUpNextInSeriesBookIds(
     accessibleLibraryIds: number[],
     userId: number,

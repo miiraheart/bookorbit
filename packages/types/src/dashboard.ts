@@ -5,6 +5,7 @@ export const SCROLLER_TYPE = {
   CONTINUE_READING: "continue-reading",
   CONTINUE_LISTENING: "continue-listening",
   WANT_TO_READ: "want-to-read",
+  FINISHED: "finished",
   UP_NEXT_IN_SERIES: "up-next-in-series",
   RANDOM: "random",
   SMART_SCOPE: "smart-scope",
