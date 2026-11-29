@@ -2282,6 +2282,7 @@ describe('BookQueryBuilder.buildCollapseOrderBy', () => {
   it('orders by the public rating of the representative book, nulls last in both directions', () => {
     for (const dir of ['asc', 'desc'] as const) {
       const result = collapseOrderBy([{ field: 'communityRating', dir }], 1).replace(/\s+/g, ' ');
+      expect(result).toContain('(coalesce(bcr.rating_count, 0) * bcr.rating + 50 * 3.8) / (coalesce(bcr.rating_count, 0) + 50)');
       expect(result).toContain('FROM book_community_ratings bcr WHERE bcr.book_id = r.id');
       expect(result).toContain(`LIMIT 1 ) ${dir.toUpperCase()} NULLS LAST, r.id ASC`);
     }

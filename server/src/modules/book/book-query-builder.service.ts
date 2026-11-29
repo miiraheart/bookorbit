@@ -25,7 +25,7 @@ import type {
 import { DB } from '../../db';
 import { bookLastReadAtSql } from '../../db/book-last-read';
 import { seriesHasGapsSql } from '../../db/series-gaps-sql';
-import { bookPublicRatingSql } from '../../db/book-public-rating';
+import { bookPublicRatingSortSql } from '../../db/book-public-rating';
 import { isDateKey, resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 import { excludeAudioOnlyBooks } from '../../common/utils/audio-only-book-sql.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
@@ -1410,7 +1410,7 @@ export class BookQueryBuilder {
           parts.push(`rating ${D} NULLS LAST`);
           break;
         case 'communityRating':
-          parts.push(sql`${bookPublicRatingSql(sql.raw('r.id'))} ${sql.raw(D)} NULLS LAST`);
+          parts.push(sql`${bookPublicRatingSortSql(sql.raw('r.id'))} ${sql.raw(D)} NULLS LAST`);
           break;
         case 'publisher':
           parts.push(`publisher ${D} NULLS LAST`);

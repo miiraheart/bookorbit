@@ -9,12 +9,25 @@ const PUBLIC_RATING_ORDER = 'coalesce(bcr.rating_count, 0) DESC, bcr.provider AS
 
 export type BookPublicRatingRow = { book_id: number; provider: string; rating: number; rating_count: number | null };
 
-export function bookPublicRatingSql(bookId: SQLWrapper): SQL<number | null> {
+const SORT_PRIOR_VOTES = 50;
+const SORT_PRIOR_RATING = 3.8;
+const WEIGHTED_RATING = `(coalesce(bcr.rating_count, 0) * bcr.rating + ${SORT_PRIOR_VOTES} * ${SORT_PRIOR_RATING}) / (coalesce(bcr.rating_count, 0) + ${SORT_PRIOR_VOTES})`;
+
+function publicRatingRowSql(bookId: SQLWrapper, value: string): SQL<number | null> {
   return sql<number | null>`(
-    SELECT bcr.rating FROM book_community_ratings bcr
+    SELECT ${sql.raw(value)} FROM book_community_ratings bcr
     WHERE bcr.book_id = ${bookId} AND ${sql.raw(PUBLIC_RATING_WHERE)}
     ORDER BY ${sql.raw(PUBLIC_RATING_ORDER)} LIMIT 1
   )`;
+}
+
+export function bookPublicRatingSql(bookId: SQLWrapper): SQL<number | null> {
+  return publicRatingRowSql(bookId, 'bcr.rating');
+}
+
+/** Sorts on the public rating pulled toward a prior by its vote count, so a 5.0 from one vote does not lead. */
+export function bookPublicRatingSortSql(bookId: SQLWrapper): SQL<number | null> {
+  return publicRatingRowSql(bookId, WEIGHTED_RATING);
 }
 
 export function bookPublicRatingRowsSql(bookIds: number[]): SQL {
