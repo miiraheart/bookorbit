@@ -33,7 +33,7 @@ function scanRow(overrides: Record<string, unknown> = {}) {
 function setup(accessibleLibraryIds = [2]) {
   const repo = {
     markInterruptedScansFailed: vi.fn().mockResolvedValue(undefined),
-    findActiveForUser: vi.fn().mockResolvedValue(null),
+    findLatestForUser: vi.fn().mockResolvedValue(null),
     createScanUnlessActive: vi.fn().mockResolvedValue(scanRow()),
     findScan: vi.fn().mockResolvedValue(scanRow()),
     countScopedBooks: vi.fn().mockResolvedValue(0),
@@ -107,10 +107,10 @@ describe('BookDuplicatesService', () => {
 
   it('returns the active scan for page reload recovery', async () => {
     const { service, repo } = setup();
-    repo.findActiveForUser.mockResolvedValue(scanRow({ status: 'running', totalBooks: 20, processedBooks: 10 }));
+    repo.findLatestForUser.mockResolvedValue(scanRow({ status: 'running', totalBooks: 20, processedBooks: 10 }));
 
     await expect(service.getActiveScan(user)).resolves.toEqual(expect.objectContaining({ id: 11, status: 'running', progressPercent: 50 }));
-    expect(repo.findActiveForUser).toHaveBeenCalledWith(7);
+    expect(repo.findLatestForUser).toHaveBeenCalledWith(7);
   });
 
   it('returns null when the user has no active scan', async () => {

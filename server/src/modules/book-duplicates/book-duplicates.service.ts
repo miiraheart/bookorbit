@@ -189,7 +189,7 @@ export class BookDuplicatesService implements OnApplicationBootstrap {
   }
 
   async getActiveScan(user: RequestUser): Promise<BookDuplicateScan | null> {
-    const scan = await this.repo.findActiveForUser(user.id);
+    const scan = await this.repo.findLatestForUser(user.id);
     return scan ? this.toScan(scan) : null;
   }
 

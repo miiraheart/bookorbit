@@ -122,6 +122,16 @@ describe('BookDuplicatesView', () => {
     vi.mocked(getBookDuplicateGroups).mockReset()
   })
 
+  it('restores the similarity and library of the last scan', async () => {
+    vi.mocked(getActiveBookDuplicateScan).mockResolvedValue({ ...scan, similarityPercent: 92, requestedLibraryId: 2 })
+    const wrapper = mountView()
+    await flushPromises()
+
+    const strip = wrapper.findComponent({ name: 'DuplicateScanStrip' })
+    expect(strip.props('similarityPercent')).toBe(92)
+    expect(strip.props('libraryId')).toBe('2')
+  })
+
   it('lists Other editions after Same book, other format, with its pair count', async () => {
     const wrapper = mountView()
     await flushPromises()

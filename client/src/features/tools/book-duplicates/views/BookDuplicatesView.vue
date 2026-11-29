@@ -63,8 +63,16 @@ const sorts: BookDuplicateGroupSort[] = ['reclaimable', 'copies', 'confidence', 
 
 onMounted(() => {
   if (!canUseTool.value) return
-  void Promise.all([fetchLibraries(), duplicates.resumeActiveScan(), duplicates.fetchDismissals()])
+  void Promise.all([fetchLibraries(), restoreLastScan(), duplicates.fetchDismissals()])
 })
+
+async function restoreLastScan(): Promise<void> {
+  await duplicates.resumeActiveScan()
+  const scan = duplicates.scan.value
+  if (!scan) return
+  similarityPercent.value = scan.similarityPercent
+  selectedLibraryId.value = scan.requestedLibraryId == null ? '' : String(scan.requestedLibraryId)
+}
 
 function handleStartScan(): void {
   const libraryId = selectedLibraryId.value ? Number(selectedLibraryId.value) : undefined
