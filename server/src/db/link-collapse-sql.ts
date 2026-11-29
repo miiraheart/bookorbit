@@ -1,6 +1,12 @@
+import { AUDIO_FORMAT_LIST } from '@bookorbit/types';
 import { sql, type SQL } from 'drizzle-orm';
 
 import { bookLastReadAtSql, bookLastReadJoinSql } from './book-last-read';
+
+const PRIMARY_IS_AUDIO_RANK = sql`CASE WHEN (SELECT lower(pf.format) FROM book_files pf WHERE pf.id = books.primary_file_id) IN (${sql.join(
+  AUDIO_FORMAT_LIST.map((format) => sql`${format}`),
+  sql`, `,
+)}) THEN 0 ELSE 1 END`;
 
 /**
  * Linked books that match a listing, as a `link_members` CTE (trailing comma included). It starts
@@ -8,7 +14,7 @@ import { bookLastReadAtSql, bookLastReadJoinSql } from './book-last-read';
  *
  * - `matched_members`: members of the group that match. Only groups with two or more fold.
  * - `pref_rn`: 1 for the group's representative: present before missing, then the edition this
- *   viewer read last, then the lead, then the lowest id. The sort plays no part, so selection ids
+ *   viewer read last, then an audiobook (so a work never opened starts as one), then the lead, then the lowest id. The sort plays no part, so selection ids
  *   stay stable when only the sort changes; another user's reading never moves it.
  * - `sort_rn` (only with `orderBy`): 1 for the member the listing sorts first, which places the
  *   group's card at its best position.
@@ -25,6 +31,7 @@ export function linkMembersCte(visibleWhere: SQL, userId: number, orderBy?: SQL[
           PARTITION BY bl.group_id
           ORDER BY CASE WHEN books.status = 'present' THEN 0 ELSE 1 END,
             ${bookLastReadAtSql()} DESC NULLS LAST,
+            ${PRIMARY_IS_AUDIO_RANK},
             CASE WHEN books.id = g.lead_book_id THEN 0 ELSE 1 END,
             books.id
         ) AS pref_rn
