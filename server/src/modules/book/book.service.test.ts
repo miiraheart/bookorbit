@@ -3659,6 +3659,53 @@ describe('BookService', () => {
         expect(bookRepo.syncKoboReadingStateFromProgress).toHaveBeenCalledWith(user.id, 8, expect.closeTo(0.85, 5), null, null, null, null);
       });
 
+      // A word-level read-along whose clips add up to 27181 s of a 48712 s audiobook, with a phone
+      // that counts its seconds along the audio. Read as narration seconds it was past the end.
+      it('keeps the client figure when its seconds run past the narration and the sentence agrees with it', async () => {
+        const audiobookEbookProgressSync = {
+          narrationClockPosition: vi.fn().mockResolvedValue({ seconds: 20300, totalSeconds: 27181 }),
+          syncFromEbookProgress: vi.fn().mockResolvedValue(false),
+          advanceNarrationToText: vi.fn().mockResolvedValue(false),
+        };
+        const made = makeService({ audiobookEbookProgressSync });
+        const user = makeUser({ permissions: [] });
+        made.bookRepo.findFileById.mockResolvedValue({ ...readAlongFile, mediaOverlayDurationSeconds: 27181 });
+        made.bookRepo.upsertProgress.mockResolvedValue(undefined);
+        made.bookRepo.findProgress.mockResolvedValue({ percentage: 73, cfi: 'epubcfi(/6/40)', pageNumber: null });
+        made.libraryService.verifyAccess.mockResolvedValue(undefined);
+        made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
+        const dto = {
+          percentage: 74.2,
+          source: 'narration',
+          positionSeconds: 36066.79,
+          mediaOverlayFragment: 'ch24.xhtml#s15-w22',
+          mediaOverlaySectionIndex: 29,
+        };
+
+        await made.service.saveProgress(user.id, 8, dto as never, user);
+
+        expect(audiobookEbookProgressSync.narrationClockPosition).toHaveBeenCalledWith({
+          bookId: 11,
+          bookFileId: 8,
+          positionSeconds: 36066.79,
+          mediaOverlayFragment: 'ch24.xhtml#s15-w22',
+          mediaOverlaySectionIndex: 29,
+        });
+        const [, , , , percentage, , , , , , , , , narration] = made.bookRepo.upsertProgress.mock.calls[0] as unknown[];
+        expect(percentage).toBe(74.2);
+        expect(narration).toEqual({ percentage: 74.2, updatedAt: expect.any(Date) });
+      });
+
+      it('keeps the client figure when its seconds run past the narration and the file cannot be read', async () => {
+        const { service, bookRepo, user } = narrationSetup(0);
+        bookRepo.findFileById.mockResolvedValue(readAlongFile);
+
+        await service.saveProgress(user.id, 8, { percentage: 40, source: 'narration', positionSeconds: 1500 } as never, user);
+
+        const [, , , , percentage] = bookRepo.upsertProgress.mock.calls[0] as unknown[];
+        expect(percentage).toBe(40);
+      });
+
       it('keeps a client figure within a few points of the narration position', async () => {
         const { service, bookRepo, user } = narrationSetup(0);
         bookRepo.findFileById.mockResolvedValue(readAlongFile);

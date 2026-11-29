@@ -324,6 +324,48 @@ describe('AudiobookEbookProgressSyncService', () => {
     expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 500, 50, SOURCE_TIME);
   });
 
+  // A phone that counts narration seconds along the audio: 950 s into a track whose spoken clips add up to 300 s.
+  it('places a marker by its sentence when its seconds were counted along the audio', async () => {
+    mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+    const { service, bookRepo } = makeFixture(1000);
+
+    await expect(
+      service.syncFromEbookProgress({
+        userId: 7,
+        bookId: 5,
+        bookFileId: 30,
+        percentage: 95,
+        positionSeconds: 950,
+        mediaOverlayFragment: 'OPS/chapter.xhtml#c',
+        mediaOverlaySectionIndex: 0,
+        sourceUpdatedAt: SOURCE_TIME,
+        syncSiblingEpubs: false,
+      }),
+    ).resolves.toBe(true);
+
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 900, 90, SOURCE_TIME);
+  });
+
+  it('reports a marker on the narration clock by the sentence it names', async () => {
+    mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+    const { service } = makeFixture(1000);
+    const marker = { bookId: 5, bookFileId: 30, mediaOverlaySectionIndex: 0 };
+
+    await expect(service.narrationClockPosition({ ...marker, positionSeconds: 950, mediaOverlayFragment: 'OPS/chapter.xhtml#c' })).resolves.toEqual({
+      seconds: 200,
+      totalSeconds: 300,
+    });
+    await expect(service.narrationClockPosition({ ...marker, positionSeconds: 510, mediaOverlayFragment: 'OPS/chapter.xhtml#b' })).resolves.toEqual({
+      seconds: 100,
+      totalSeconds: 300,
+    });
+    await expect(service.narrationClockPosition({ ...marker, positionSeconds: 150, mediaOverlayFragment: 'OPS/chapter.xhtml#b' })).resolves.toEqual({
+      seconds: 150,
+      totalSeconds: 300,
+    });
+    await expect(service.narrationClockPosition({ ...marker, bookFileId: 20, positionSeconds: 150 })).resolves.toBeNull();
+  });
+
   it('skips a zero-length clip when propagating an EPUB narration position to a sibling', async () => {
     const { service, bookRepo, positionConverter } = makeFixture();
     mockBuildPlaylist.mockResolvedValueOnce(makePlaylistWithZeroLengthClip());

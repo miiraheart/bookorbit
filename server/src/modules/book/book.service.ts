@@ -2645,21 +2645,44 @@ export class BookService {
    * start after a reset sent its old 85% with it, and every device showed 85%. A client's figure
    * within a few points stands, since its total for the narration can differ a little from ours.
    */
-  private withNarrationPercentage(
-    file: { mediaOverlayAvailable?: boolean | null; mediaOverlayDurationSeconds?: number | null },
+  private async withNarrationPercentage(
+    file: { id: number; bookId: number; mediaOverlayAvailable?: boolean | null; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
-  ): SaveProgressDto {
+  ): Promise<SaveProgressDto> {
+    if (dto.source !== 'narration' || file.mediaOverlayAvailable !== true) return dto;
+    const clock = await this.narrationClock(file, dto);
+    if (!clock) return dto;
+    const narrated = Math.min(100, Math.max(0, (clock.seconds / clock.totalSeconds) * 100));
+    return Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE ? { ...dto, percentage: narrated } : dto;
+  }
+
+  /**
+   * The marker on the narration clock, placed by the sentence it names when the file can be read.
+   * Otherwise its own seconds, unless they run past the narration's length: those were counted on
+   * another clock, and the client's percentage is all there is to go by.
+   */
+  private async narrationClock(
+    file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
+    dto: SaveProgressDto,
+  ): Promise<{ seconds: number; totalSeconds: number } | null> {
+    const placed = await this.audiobookEbookProgressSync?.narrationClockPosition({
+      bookId: file.bookId,
+      bookFileId: file.id,
+      positionSeconds: dto.positionSeconds ?? null,
+      mediaOverlayFragment: dto.mediaOverlayFragment ?? null,
+      mediaOverlaySectionIndex: dto.mediaOverlaySectionIndex ?? null,
+    });
+    if (placed) return placed;
     const total = file.mediaOverlayDurationSeconds;
     const position = dto.positionSeconds;
-    if (dto.source !== 'narration' || file.mediaOverlayAvailable !== true || typeof position !== 'number' || !Number.isFinite(position)) return dto;
-    if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0) return dto;
-    const narrated = Math.min(100, Math.max(0, (position / total) * 100));
-    return Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE ? { ...dto, percentage: narrated } : dto;
+    if (typeof position !== 'number' || !Number.isFinite(position)) return null;
+    if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0 || position > total) return null;
+    return { seconds: position, totalSeconds: total };
   }
 
   async saveProgress(userId: number, fileId: number, request: SaveProgressDto, user: RequestUser) {
     const file = await this.verifyFileAccess(fileId, user);
-    const dto = this.withNarrationPercentage(file, request);
+    const dto = await this.withNarrationPercentage(file, request);
     const previous = await this.bookRepo.findProgress(userId, fileId);
     const now = new Date();
     const text = await this.resolveTextPosition(fileId, dto, previous ?? null);
