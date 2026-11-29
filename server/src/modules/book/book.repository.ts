@@ -16,7 +16,7 @@ import type {
   TemporalJumpBucketPrecision,
   TemporalJumpBucketUnit,
 } from '@bookorbit/types';
-import type { BookCardLinkInfo, UnscopedBookRecommendation } from '@bookorbit/types';
+import type { BookCardLinkInfo, BookCardPublicRating, MetadataProviderKey, UnscopedBookRecommendation } from '@bookorbit/types';
 import {
   PLAIN_EPUB_FILTER_FORMAT,
   READ_ALONG_FORMAT_PRIORITY,
@@ -45,6 +45,7 @@ import { preserveOutgoingChapters } from '../../db/preserve-audiobook-revision';
 import { DB } from '../../db';
 import { bookLastReadAtSql, bookLastReadJoinSql, bookLastReadOnSql, bookLastReadRowsSql } from '../../db/book-last-read';
 import { workCountSql } from '../../db/book-work-key';
+import { bookPublicRatingRowsSql, type BookPublicRatingRow } from '../../db/book-public-rating';
 import * as schema from '../../db/schema';
 import {
   authors,
@@ -631,7 +632,23 @@ export class BookRepository {
     const bookRefs = rows.map((r) => ({ id: r.id, primaryFileId: r.primaryFileId ?? null }));
     const enrichment = await this.enrichBookIds(bookRefs, userId);
 
-    return { rows, ...enrichment, total: Number(total) };
+    return { rows: await this.withPublicRatings(rows), ...enrichment, total: Number(total) };
+  }
+
+  private async withPublicRatings<T extends { id: number }>(rows: T[]): Promise<Array<T & { publicRating: BookCardPublicRating | null }>> {
+    if (rows.length === 0) return [];
+    const result = await this.db.execute<BookPublicRatingRow>(bookPublicRatingRowsSql(rows.map((row) => row.id)));
+    const byBookId = new Map<number, BookCardPublicRating>(
+      result.rows.map((row) => [
+        Number(row.book_id),
+        {
+          provider: row.provider as MetadataProviderKey,
+          rating: Number(row.rating),
+          ratingCount: row.rating_count == null ? null : Number(row.rating_count),
+        },
+      ]),
+    );
+    return rows.map((row) => ({ ...row, publicRating: byBookId.get(row.id) ?? null }));
   }
 
   /**
@@ -1023,6 +1040,7 @@ export class BookRepository {
       language: string | null;
       rating: number | null;
       ratingExact?: number | null;
+      publicRating: BookCardPublicRating | null;
       metadataScore: number | null;
       coverSource: string | null;
       lockedFields: string[] | null;
@@ -1385,7 +1403,7 @@ export class BookRepository {
     const bookRefs = mappedRows.map((row) => ({ id: row.id, primaryFileId: row.primaryFileId ?? null }));
     const enrichment = await this.enrichBookIds(bookRefs, userId);
 
-    return { rows: mappedRows, ...enrichment, total, workTotal, bookTotal };
+    return { rows: await this.withPublicRatings(mappedRows), ...enrichment, total, workTotal, bookTotal };
   }
 
   async findJumpBuckets(opts: {
