@@ -31,12 +31,14 @@ function makeService() {
     findContinueReadingBookIds: vi.fn(),
     findContinueListeningBookIds: vi.fn(),
     findWantToReadBookIds: vi.fn(),
+    findFinishedBookIds: vi.fn(),
     findUpNextInSeriesBookIds: vi.fn(),
     findRandomBookIds: vi.fn(),
     countBooksAddedThisMonth: vi.fn().mockResolvedValue(0),
     countContinueReadingBooks: vi.fn().mockResolvedValue(0),
     countContinueListeningBooks: vi.fn().mockResolvedValue(0),
     countWantToReadBooks: vi.fn().mockResolvedValue(0),
+    countFinishedBooks: vi.fn().mockResolvedValue(0),
   };
   const bookReadService = {
     findCardsByBookIds: vi.fn(),
@@ -235,6 +237,22 @@ describe('DashboardService', () => {
 
     expect(dashboardRepo.findWantToReadBookIds).toHaveBeenCalledWith([404], 21, 7, EMPTY_CONTENT_FILTER_RULES, {});
     expect(result.books.map((card) => card.id)).toEqual([31, 22]);
+  });
+
+  it('routes finished requests to repository, preserves response order and counts finished works', async () => {
+    const { service, dashboardRepo, bookReadService, libraryService } = makeService();
+    const user = makeUser({ id: 21 });
+    libraryService.findAccessibleLibraryIds.mockResolvedValue([404]);
+    dashboardRepo.findFinishedBookIds.mockResolvedValue([31, 22]);
+    dashboardRepo.countFinishedBooks.mockResolvedValue(57);
+    bookReadService.findCardsByBookIds.mockResolvedValue(makeFindCardsResult([22, 31]));
+
+    const result = await service.getScroller(ScrollerType.FINISHED, user, 7);
+
+    expect(dashboardRepo.findFinishedBookIds).toHaveBeenCalledWith([404], 21, 7, EMPTY_CONTENT_FILTER_RULES, {});
+    expect(dashboardRepo.countFinishedBooks).toHaveBeenCalledWith([404], 21, EMPTY_CONTENT_FILTER_RULES);
+    expect(result.books.map((card) => card.id)).toEqual([31, 22]);
+    expect(result.total).toBe(57);
   });
 
   it('routes up-next-in-series requests to repository and preserves response order', async () => {

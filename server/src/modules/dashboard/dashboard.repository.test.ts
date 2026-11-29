@@ -69,6 +69,8 @@ describe('DashboardRepository', () => {
     await expect(repo.findContinueReadingBookIds([], 1, 20)).resolves.toEqual([]);
     await expect(repo.findContinueListeningBookIds([], 1, 20)).resolves.toEqual([]);
     await expect(repo.findWantToReadBookIds([], 1, 20)).resolves.toEqual([]);
+    await expect(repo.findFinishedBookIds([], 1, 20)).resolves.toEqual([]);
+    await expect(repo.countFinishedBooks([], 1)).resolves.toBe(0);
     await expect(repo.findUpNextInSeriesBookIds([], 1, 20)).resolves.toEqual([]);
     await expect(repo.findRandomBookIds([], 1, 20)).resolves.toEqual([]);
     expect(db.select).not.toHaveBeenCalled();
@@ -182,6 +184,32 @@ describe('DashboardRepository', () => {
     expect(compileSql(listChain.where.mock.calls[0]?.[0])).toBe('work_rank = 1');
     expect(listChain.leftJoin).not.toHaveBeenCalled();
     expect(listChain.orderBy).toHaveBeenCalledTimes(1);
+    expect(listChain.limit).toHaveBeenCalledWith(6);
+  });
+
+  it('maps finished rows to id list, newest finish first, keeping one edition per work', async () => {
+    const finished = { id: sql`id`, finishedAt: sql`finished_at`, updatedAt: sql`updated_at`, workRank: sql`work_rank` };
+    const finishedChain = { ...makeLimitChain([]), as: vi.fn().mockReturnValue(finished) };
+    finishedChain.from.mockReturnValue(finishedChain);
+    finishedChain.innerJoin.mockReturnValue(finishedChain);
+    finishedChain.where.mockReturnValue(finishedChain);
+    const listChain = makeLimitChain([{ id: 9 }, { id: 4 }]);
+    const db = { select: vi.fn().mockReturnValueOnce(finishedChain).mockReturnValue(listChain) };
+    const repo = new DashboardRepository(db as never);
+
+    const result = await repo.findFinishedBookIds([12], 55, 6);
+
+    expect(result).toEqual([9, 4]);
+    expect(finishedChain.innerJoin.mock.calls[0]?.[0]).toBe(userBookStatus);
+    const where = new PgDialect().sqlToQuery(finishedChain.where.mock.calls[0]?.[0] as SQL);
+    expect(where.params).toContain('read');
+    expect(where.params).not.toContain('want_to_read');
+    const workRank = compileSql((db.select.mock.calls[0]?.[0] as { workRank: { sql: SQL } }).workRank.sql);
+    expect(workRank).toContain("partition by coalesce('g' || (SELECT bl.group_id FROM book_links bl");
+    expect(workRank).toContain('"user_book_status"."finished_at" desc nulls last, "user_book_status"."updated_at" desc, "books"."id" desc');
+    expect(compileSql(listChain.where.mock.calls[0]?.[0])).toBe('work_rank = 1');
+    expect(compileSql(listChain.orderBy.mock.calls[0]?.[0])).toBe('finished_at desc nulls last');
+    expect(listChain.orderBy.mock.calls[0]).toHaveLength(3);
     expect(listChain.limit).toHaveBeenCalledWith(6);
   });
 

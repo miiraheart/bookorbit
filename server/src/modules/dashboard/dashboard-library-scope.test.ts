@@ -42,7 +42,7 @@ describe('dashboard library scope', () => {
     },
   );
 
-  it.each(['recently-added', 'want-to-read'] as const)('keeps hidden libraries on the %s shelf', (type) => {
+  it.each(['recently-added', 'want-to-read', 'finished'] as const)('keeps hidden libraries on the %s shelf', (type) => {
     const user = makeUser({ settings: { libraryVisibility: { hidden: { shelves: [3] } } } });
 
     expect(scrollerLibraryIds(type, [1, 3, 5], user)).toEqual([1, 3, 5]);
