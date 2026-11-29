@@ -8,6 +8,7 @@ import { Download, History, Image } from '@lucide/vue'
 import type { ReadingAttemptOutcome, ReadingHistorySort } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import HistoryCoverWall from '../components/HistoryCoverWall.vue'
+import HistoryViewSwitch from '../components/HistoryViewSwitch.vue'
 import HistoryList from '../components/HistoryList.vue'
 import HistoryPeriodPicker from '../components/HistoryPeriodPicker.vue'
 import HistoryRail from '../components/HistoryRail.vue'
@@ -197,6 +198,7 @@ function handleRetry() {
       </template>
       <template #actions>
         <div class="flex shrink-0 items-center gap-2">
+          <HistoryViewSwitch current="books" />
           <button
             type="button"
             class="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-foreground transition-colors hover:bg-accent max-sm:size-8 max-sm:justify-center max-sm:px-0"
