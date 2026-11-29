@@ -483,6 +483,52 @@ export class AudiobookEbookProgressSyncService {
     return total > 0 ? total : null;
   }
 
+  /**
+   * Where a narration marker sits on the narration clock, and how long that clock runs. Null when
+   * the file has no narration to place it on.
+   */
+  async narrationClockPosition(params: {
+    bookId: number;
+    bookFileId: number;
+    positionSeconds?: number | null;
+    mediaOverlayFragment?: string | null;
+    mediaOverlaySectionIndex?: number | null;
+  }): Promise<{ seconds: number; totalSeconds: number } | null> {
+    try {
+      const syncFiles = await this.bookRepo.findAudioEbookProgressSyncFiles(params.bookId);
+      const file = syncFiles?.files.find((candidate) => candidate.id === params.bookFileId && candidate.mediaOverlayAvailable === true);
+      if (!file) return null;
+      const playlist = await this.getPlaylist(file, params.bookId);
+      if (playlist.items.length === 0 || !this.isPositiveFinite(playlist.durationSeconds)) return null;
+      if (!this.isNonNegativeFinite(params.positionSeconds) && !params.mediaOverlayFragment) return null;
+      const seconds = this.markerClockSeconds(playlist, playlist.durationSeconds, params);
+      return { seconds, totalSeconds: playlist.durationSeconds };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * A marker's seconds on the narration clock. The sentence it names decides where it is: a player
+   * can count its seconds along the audio instead, which runs longer by every pause between clips,
+   * so seconds that fall well outside the named sentence are not this clock's and its start stands.
+   */
+  private markerClockSeconds(
+    playlist: EpubMediaOverlayPlaylist,
+    totalSeconds: number,
+    marker: { positionSeconds?: number | null; mediaOverlayFragment?: string | null; mediaOverlaySectionIndex?: number | null },
+  ): number {
+    const seconds = this.isNonNegativeFinite(marker.positionSeconds) ? marker.positionSeconds : null;
+    const named = marker.mediaOverlayFragment
+      ? this.findItemStartByFragment(playlist, marker.mediaOverlayFragment, marker.mediaOverlaySectionIndex ?? null)
+      : null;
+    if (!named) return Math.max(0, Math.min(totalSeconds, seconds ?? 0));
+    if (seconds === null) return named.startSeconds;
+    const end = named.startSeconds + (this.isPositiveFinite(named.item.durationSeconds) ? named.item.durationSeconds : 0);
+    const inside = seconds >= named.startSeconds - NARRATION_PAGE_SECONDS && seconds <= end + NARRATION_PAGE_SECONDS;
+    return inside ? Math.min(totalSeconds, seconds) : named.startSeconds;
+  }
+
   private timelineOf(playlist: EpubMediaOverlayPlaylist): AudioTimeline | null {
     if (!this.timelines.has(playlist)) this.timelines.set(playlist, buildAudioTimeline(playlist.items));
     return this.timelines.get(playlist) ?? null;
@@ -531,7 +577,7 @@ export class AudiobookEbookProgressSyncService {
       (params.mediaOverlayFragment || params.mediaOverlaySectionIndex != null) &&
       playlist.durationSeconds != null
     ) {
-      return Math.max(0, Math.min(playlist.durationSeconds, params.positionSeconds));
+      return this.markerClockSeconds(playlist, playlist.durationSeconds, params);
     }
 
     if (hasNarration && params.mediaOverlayFragment) {
