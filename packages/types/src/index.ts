@@ -83,6 +83,7 @@ export * from "./reading-history";
 export * from "./reading-progress";
 export * from "./reading-session";
 export * from "./reading-session-source-bucket";
+export * from "./reading-session-list";
 export * from "./shared-reading-insights";
 export * from "./annotation";
 export * from "./book-journal";

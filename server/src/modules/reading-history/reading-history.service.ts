@@ -1,7 +1,13 @@
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { visibleIdsOrAllForPlace } from '../../common/library-visibility/library-visibility';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import type { ReadingHistoryMarks, ReadingHistoryPage, ReadingHistoryRatingResponse, ReadingHistorySummary } from '@bookorbit/types';
+import type {
+  ReadingHistoryMarks,
+  ReadingHistoryPage,
+  ReadingHistoryRatingResponse,
+  ReadingHistorySummary,
+  ReadingSessionListPage,
+} from '@bookorbit/types';
 
 import { StatsCache } from '../../common/cache/stats-cache';
 import { principalCacheKey, type RequestUser } from '../../common/types/request-user';
@@ -14,9 +20,12 @@ import {
   type ReadingAttemptChangedPayload,
 } from '../user-book-status/reading-attempt-events.service';
 import type { ReadingHistoryPeriodQueryDto, ReadingHistoryQueryDto } from './dto/reading-history-query.dto';
+import type { ReadingSessionListQueryDto } from './dto/reading-session-list-query.dto';
 import { ReadingHistoryRepository, type ReadingHistoryPeriod, type ReadingHistoryScope } from './reading-history.repository';
+import { ReadingSessionListRepository } from './reading-session-list.repository';
 
 const DEFAULT_PAGE_SIZE = 100;
+const DEFAULT_SESSION_PAGE_SIZE = 50;
 const SUMMARY_TTL_MS = 60_000;
 const MARKS_PREVIEW = { highlights: 3, journal: 2 };
 
@@ -32,6 +41,7 @@ export class ReadingHistoryService implements OnModuleInit, OnModuleDestroy {
     private readonly bookService: BookService,
     private readonly readingAttemptEvents: ReadingAttemptEventsService,
     private readonly libraryScope: LibraryScopeService,
+    private readonly sessionList: ReadingSessionListRepository,
   ) {}
 
   private readonly onReadingAttemptChanged = ({ userId }: ReadingAttemptChangedPayload): void => {
@@ -84,6 +94,15 @@ export class ReadingHistoryService implements OnModuleInit, OnModuleDestroy {
       offset === 0 ? this.repo.months(scope, filter) : Promise.resolve(null),
     ]);
     return { items, offset, limit, total, months };
+  }
+
+  async sessions(user: RequestUser, query: ReadingSessionListQueryDto): Promise<ReadingSessionListPage> {
+    const scope = await this.scope(user);
+    const filter = { source: query.source ?? null, kind: query.kind ?? null };
+    const offset = query.offset ?? 0;
+    const limit = query.limit ?? DEFAULT_SESSION_PAGE_SIZE;
+    const [items, total] = await Promise.all([this.sessionList.list(scope, filter, offset, limit), this.sessionList.count(scope, filter)]);
+    return { items, offset, limit, total };
   }
 
   async summary(user: RequestUser, query: ReadingHistoryPeriodQueryDto): Promise<ReadingHistorySummary> {
