@@ -248,6 +248,7 @@ describe('BookSortBuilder', () => {
       expect(result).toHaveLength(2);
       expect(result[0]).toMatchObject({ type: 'sql', text: expect.stringContaining(' NULLS LAST') });
       expect(result[0]?.values[0]).toMatchObject({ type: 'sql', text: expect.stringContaining('FROM book_community_ratings bcr') });
+      expect(raw).toHaveBeenCalledWith(expect.stringContaining('* bcr.rating + 50 * 3.8'));
       expect(raw).toHaveBeenCalledWith('books.id');
       expect(raw).toHaveBeenCalledWith(dir.toUpperCase());
     }

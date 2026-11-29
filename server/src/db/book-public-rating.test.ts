@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
-import { bookPublicRatingRowsSql, bookPublicRatingSql } from './book-public-rating';
+import { bookPublicRatingRowsSql, bookPublicRatingSortSql, bookPublicRatingSql } from './book-public-rating';
 
 const RANKING = 'ORDER BY coalesce(bcr.rating_count, 0) DESC, bcr.provider ASC';
 
@@ -15,6 +15,18 @@ describe('bookPublicRatingSql', () => {
     const { text, params } = render(bookPublicRatingSql(sql.raw('books.id')));
 
     expect(text).toBe(`( SELECT bcr.rating FROM book_community_ratings bcr WHERE bcr.book_id = books.id AND bcr.rating > 0 ${RANKING} LIMIT 1 )`);
+    expect(params).toEqual([]);
+  });
+});
+
+describe('bookPublicRatingSortSql', () => {
+  it('weights the most voted rating by its vote count toward a 3.8 prior of 50 votes', () => {
+    const { text, params } = render(bookPublicRatingSortSql(sql.raw('r.id')));
+
+    expect(text).toBe(
+      '( SELECT (coalesce(bcr.rating_count, 0) * bcr.rating + 50 * 3.8) / (coalesce(bcr.rating_count, 0) + 50) ' +
+        `FROM book_community_ratings bcr WHERE bcr.book_id = r.id AND bcr.rating > 0 ${RANKING} LIMIT 1 )`,
+    );
     expect(params).toEqual([]);
   });
 });
