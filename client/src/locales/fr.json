@@ -6007,7 +6007,8 @@
       "readCount": "{count} lire"
     },
     "card": {
-      "missing": "Manquant"
+      "missing": "Manquant",
+      "publicRating": "Note du public {rating} sur {provider}"
     },
     "file": {
       "primary": "Principal",
@@ -6112,7 +6113,8 @@
         "publishedDate": "Date de publication",
         "publishedYear": "Année de publication",
         "pageCount": "Nombre de pages",
-        "rating": "Note",
+        "rating": "Ma note",
+        "communityRating": "Note du public",
         "publisher": "Éditeur",
         "fileSize": "Taille du fichier",
         "readProgress": "Progression de lecture",
@@ -6650,7 +6652,8 @@
         "onDisk": "Sur le disque",
         "detailsHeading": "Détails",
         "percentUnderOne": "<1%",
-        "percentOverNinetyNine": ">99%"
+        "percentOverNinetyNine": ">99%",
+        "publicRatings": "Notes du public"
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {pas de champs} one {un champ} other {# champs} many {# champs}}",

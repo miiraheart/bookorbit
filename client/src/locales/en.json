@@ -7070,7 +7070,8 @@
     },
     "card": {
       "missing": "Missing",
-      "moreActions": "More actions for {title}"
+      "moreActions": "More actions for {title}",
+      "publicRating": "Public rating {rating} on {provider}"
     },
     "file": {
       "primary": "Primary",
@@ -7197,7 +7198,8 @@
         "publishedYear": "Published Year",
         "originalPublishedYear": "First published",
         "pageCount": "Page Count",
-        "rating": "Rating",
+        "rating": "My Rating",
+        "communityRating": "Public Rating",
         "publisher": "Publisher",
         "fileSize": "File Size",
         "readProgress": "Read Progress",
@@ -7969,7 +7971,8 @@
         "onDisk": "On disk",
         "detailsHeading": "Details",
         "percentUnderOne": "<1%",
-        "percentOverNinetyNine": ">99%"
+        "percentOverNinetyNine": ">99%",
+        "publicRatings": "Public ratings"
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {no fields} one {one field} other {# fields}}",

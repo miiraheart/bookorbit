@@ -484,6 +484,37 @@ describe('BookCoverCard - present state', () => {
   })
 })
 
+describe('BookCoverCard - rating overlay', () => {
+  const publicRating: BookCard['publicRating'] = { provider: 'goodreads', rating: 4.06, ratingCount: 53000 }
+
+  it("shows the reader's own stars when they rated the book", () => {
+    cardOverlays.value = ['rating']
+
+    const wrapper = mountCard({ ...presentBook, rating: 4, publicRating })
+
+    expect(wrapper.get('[data-test="own-rating-overlay"]').text()).toBe('4')
+    expect(wrapper.find('[data-test="public-rating-overlay"]').exists()).toBe(false)
+  })
+
+  it('falls back to the public rating, with one decimal, when the reader has not rated the book', () => {
+    cardOverlays.value = ['rating']
+
+    const wrapper = mountCard({ ...presentBook, publicRating })
+
+    expect(wrapper.get('[data-test="public-rating-overlay"]').text()).toBe('4.1')
+    expect(wrapper.find('[data-test="own-rating-overlay"]').exists()).toBe(false)
+  })
+
+  it('shows nothing without either rating or when the rating overlay is off', () => {
+    cardOverlays.value = ['rating']
+    expect(mountCard(presentBook).find('[data-test="public-rating-overlay"]').exists()).toBe(false)
+
+    cardOverlays.value = ['format']
+    const wrapper = mountCard({ ...presentBook, publicRating })
+    expect(wrapper.find('[data-test="public-rating-overlay"]').exists()).toBe(false)
+  })
+})
+
 describe('BookCoverCard — cover style preferences', () => {
   it('applies the reusable cover surface class to the main cover container', () => {
     const wrapper = mountCard(presentBook)

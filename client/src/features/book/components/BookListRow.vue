@@ -27,6 +27,7 @@ import {
   Star,
   Trash2,
   TriangleAlert,
+  Users,
 } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -38,6 +39,7 @@ import { useLibraryPermissions } from '@/features/library/composables/useLibrary
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import { RATING_STARS, getRatingStarClass } from '@/features/book/lib/rating-stars'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { providerShortLabel } from '@/lib/provider-colors'
 import { displayPublishedDate } from '../lib/published-date'
 import { bookFormatEntries, formatKeyCode, type BookFormatEntry } from '@/features/book/lib/book-formats'
 import { formatChipStyle } from '@/features/book/lib/format-colors'
@@ -122,6 +124,12 @@ const visibleTags = computed(() => props.book.genres.slice(0, 2))
 const localRating = ref<number | null>(props.book.rating)
 const hoverRating = ref<number | null>(null)
 const displayRating = computed(() => hoverRating.value ?? localRating.value)
+const publicRating = computed(() => {
+  const rating = props.book.publicRating
+  if (!rating || rating.rating <= 0) return null
+  const score = rating.rating.toFixed(1)
+  return { score, title: t('book.card.publicRating', { rating: score, provider: providerShortLabel(rating.provider) }) }
+})
 
 watch(
   () => props.book.rating,
@@ -422,6 +430,15 @@ function handleRowAuxClick(event: MouseEvent) {
           <TooltipContent>{{ t('book.actions.rate', { star }) }}</TooltipContent>
         </Tooltip>
       </div>
+      <span
+        v-if="publicRating"
+        data-test="list-public-rating"
+        class="hidden sm:inline-flex items-center gap-0.5 text-[10px] text-muted-foreground"
+        :title="publicRating.title"
+      >
+        <Users class="size-3" aria-hidden="true" />
+        {{ publicRating.score }}
+      </span>
 
       <BookMediaMarks v-if="!isMissing" :book="book" variant="row" />
 

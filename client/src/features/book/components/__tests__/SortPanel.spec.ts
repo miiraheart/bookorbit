@@ -59,7 +59,7 @@ describe('SortPanel', () => {
     ])
 
     expect(wrapper.findAll('[role="option"]').some((item) => item.text().trim() === 'Author')).toBe(false)
-    await option(wrapper, 'Rating').trigger('click')
+    await option(wrapper, 'My Rating').trigger('click')
 
     expect(lastSort(wrapper)).toEqual([
       { field: 'rating', dir: 'desc' },
