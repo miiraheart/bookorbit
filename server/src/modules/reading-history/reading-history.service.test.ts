@@ -42,11 +42,32 @@ function setup() {
   };
   const bookService = { bulkSetRating: vi.fn(() => Promise.resolve(undefined)) };
   const events = { on: vi.fn(), removeListener: vi.fn() };
-  const service = new ReadingHistoryService(repo as never, bookService as never, events as never, libraryScope as never);
-  return { service, repo, bookService };
+  const sessionList = { list: vi.fn(() => Promise.resolve([])), count: vi.fn(() => Promise.resolve(0)) };
+  const service = new ReadingHistoryService(repo as never, bookService as never, events as never, libraryScope as never, sessionList as never);
+  return { service, repo, bookService, sessionList };
 }
 
 describe('ReadingHistoryService', () => {
+  it('lists every session of the reader in their visible libraries, 50 at a time unless asked', async () => {
+    const { service, sessionList } = setup();
+    sessionList.count.mockResolvedValue(557);
+
+    await expect(service.sessions(user, {})).resolves.toEqual({ items: [], offset: 0, limit: 50, total: 557 });
+    const [scope, filter, offset, limit] = sessionList.list.mock.calls[0] as unknown as [
+      { userId: number; libraryIds: number[] },
+      unknown,
+      number,
+      number,
+    ];
+    expect(scope).toMatchObject({ userId: 7, libraryIds: [1, 2] });
+    expect(filter).toEqual({ source: null, kind: null });
+    expect([offset, limit]).toEqual([0, 50]);
+
+    await service.sessions(user, { source: 'audiobookshelf', kind: 'listen', offset: 50, limit: 25 });
+    expect(sessionList.list).toHaveBeenLastCalledWith(expect.anything(), { source: 'audiobookshelf', kind: 'listen' }, 50, 25);
+    expect(sessionList.count).toHaveBeenLastCalledWith(expect.anything(), { source: 'audiobookshelf', kind: 'listen' });
+  });
+
   it('lists finished reads in the reader zone, completed only unless asked, and lays out months on the first page', async () => {
     const { service, repo } = setup();
     await service.list(user, { year: 2026, quarter: 4 });

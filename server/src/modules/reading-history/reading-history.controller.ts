@@ -3,6 +3,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPip
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { ReadingHistoryPeriodQueryDto, ReadingHistoryQueryDto, UpdateReadRatingDto } from './dto/reading-history-query.dto';
+import { ReadingSessionListQueryDto } from './dto/reading-session-list-query.dto';
 import { ReadingHistoryService } from './reading-history.service';
 
 /** A reader's own finished reads. Everything here is scoped to the signed-in user. */
@@ -18,6 +19,11 @@ export class ReadingHistoryController {
   @Get('summary')
   summary(@CurrentUser() user: RequestUser, @Query() query: ReadingHistoryPeriodQueryDto) {
     return this.service.summary(user, query);
+  }
+
+  @Get('sessions')
+  sessions(@CurrentUser() user: RequestUser, @Query() query: ReadingSessionListQueryDto) {
+    return this.service.sessions(user, query);
   }
 
   @Get(':attemptId/marks')
