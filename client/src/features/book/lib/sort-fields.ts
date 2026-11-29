@@ -27,6 +27,7 @@ import {
   ToggleLeft,
   Type,
   User,
+  Users,
 } from '@lucide/vue'
 import type { CustomMetadataFieldType, SortSpec, StaticSortField } from '@bookorbit/types'
 
@@ -48,6 +49,7 @@ export const SORT_FIELD_KINDS: Record<BrowseSortField, SortKind> = {
   addedAt: 'date',
   lastReadAt: 'date',
   rating: 'number',
+  communityRating: 'number',
   readStatus: 'status',
   readProgress: 'number',
   startedAt: 'date',
@@ -74,6 +76,7 @@ export const SORT_FIELD_ICONS: Record<BrowseSortField, Component> = {
   addedAt: CalendarPlus,
   lastReadAt: Clock,
   rating: Star,
+  communityRating: Users,
   readStatus: CircleDashed,
   readProgress: Percent,
   startedAt: CalendarClock,
@@ -95,7 +98,7 @@ export const SORT_FIELD_ICONS: Record<BrowseSortField, Component> = {
 
 /** The sort list's sections, most used first. A collection's own order leads Common inside a collection. */
 export const SORT_FIELD_GROUPS: { key: Exclude<SortGroupKey, 'custom'>; fields: BrowseSortField[] }[] = [
-  { key: 'common', fields: ['collectionOrder', 'title', 'author', 'series', 'addedAt', 'lastReadAt', 'rating'] },
+  { key: 'common', fields: ['collectionOrder', 'title', 'author', 'series', 'addedAt', 'lastReadAt', 'rating', 'communityRating'] },
   { key: 'reading', fields: ['readStatus', 'readProgress', 'startedAt', 'finishedAt'] },
   { key: 'details', fields: ['seriesIndex', 'publishedDate', 'publishedYear', 'originalPublishedYear', 'publisher', 'language', 'pageCount'] },
   { key: 'files', fields: ['format', 'fileSize', 'updatedAt', 'metadataScore'] },

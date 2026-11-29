@@ -7311,6 +7311,7 @@
       "missing": "Missing",
       "selectBook": "Select {title}",
       "moreActions": "More actions for {title}",
+      "publicRating": "Public rating {rating} on {provider}",
       "dock": {
         "continue": "Continue",
         "resume": "Resume",
@@ -7534,7 +7535,8 @@
         "publishedYear": "Published Year",
         "originalPublishedYear": "First published",
         "pageCount": "Page Count",
-        "rating": "Rating",
+        "rating": "My Rating",
+        "communityRating": "Public Rating",
         "publisher": "Publisher",
         "fileSize": "File Size",
         "readProgress": "Read Progress",
@@ -8317,6 +8319,7 @@
         "detailsHeading": "Details",
         "percentUnderOne": "<1%",
         "percentOverNinetyNine": ">99%",
+        "publicRatings": "Public ratings",
         "heroProgress": "{percent} read"
       },
       "editMetadata": {

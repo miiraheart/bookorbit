@@ -193,7 +193,11 @@ const showSendDialog = ref(false)
 const hasProgress = computed(() => props.book.readingProgress != null && props.book.readingProgress > 0)
 const showProgressBar = computed(() => cardOverlays.value.includes('progress-bar') && hasProgress.value)
 const showFormatOverlay = computed(() => cardOverlays.value.includes('format') && hasFormatBadges.value)
-const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && props.book.rating != null)
+const publicRatingScore = computed(() => {
+  const rating = props.book.publicRating?.rating
+  return props.book.rating == null && rating != null && rating > 0 ? rating.toFixed(1) : null
+})
+const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && (props.book.rating != null || publicRatingScore.value != null))
 const showLockStatusPill = computed(() => cardOverlays.value.includes('lock-status') && !props.selectionMode && !isMissing.value)
 const metadataLocked = computed(() => props.book.hasMetadataLocks)
 
@@ -693,8 +697,14 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 bg-black/60 rounded-full px-1.5 py-0.5 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
-            <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-            <span class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
+            <template v-if="book.rating != null">
+              <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
+              <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
+            </template>
+            <template v-else>
+              <Star class="size-3 text-white/80" />
+              <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
+            </template>
           </div>
 
           <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->

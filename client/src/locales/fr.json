@@ -7156,6 +7156,7 @@
     },
     "card": {
       "missing": "Manquant",
+      "publicRating": "Note du public {rating} sur {provider}",
       "moreActions": "Plus d'actions pour {title}",
       "dock": {
         "continue": "Continuer",
@@ -7289,7 +7290,8 @@
         "publishedYear": "Année de publication",
         "originalPublishedYear": "Première publication",
         "pageCount": "Nombre de pages",
-        "rating": "Note",
+        "rating": "Ma note",
+        "communityRating": "Note du public",
         "publisher": "Éditeur",
         "fileSize": "Taille du fichier",
         "readProgress": "Progression de lecture",
@@ -8066,6 +8068,7 @@
         "detailsHeading": "Détails",
         "percentUnderOne": "<1%",
         "percentOverNinetyNine": ">99%",
+        "publicRatings": "Notes du public",
         "heroProgress": "Lu à {percent}"
       },
       "editMetadata": {
@@ -11613,7 +11616,7 @@
       "seederCountPlural": "{count, plural, one {# seeder} other {# seeders} many {# seeders}}",
       "seederCountUnknown": "Seeders inconnus",
       "downloadCountPlural": "{count, plural, one {# téléchargement} other {# téléchargements} many {# téléchargements}}",
-      "addedOn": "Ajouté le {date}",
+      "addedOn": "Ajoutée le {date}",
       "publishedYear": "Publié en {year}",
       "format": "Format",
       "files": "Fichiers",
@@ -11682,7 +11685,6 @@
       "published": "Publiée",
       "scoreLabel": "Score de correspondance : {score} sur 100",
       "scoreBreakdown": "Comment cette release a été notée",
-      "addedOn": "Ajoutée le {date}",
       "whyThisScore": "Pourquoi ce score",
       "failures": {
         "unauthorized": "connexion expirée",
@@ -11885,7 +11887,12 @@
       }
     },
     "nextStep": {
-      "alreadyOwned": "Vous l'avez déjà dans votre bibliothèque"
+      "needsRelease": "Release à trouver",
+      "approve": "Approuver",
+      "approveBoth": "Approuver les deux",
+      "pick": "Choisir une release",
+      "pickBoth": "Choisir les releases",
+      "review": "À vérifier"
     },
     "handback": {
       "AUTOMATION_DISABLED": "La récupération automatique est désactivée : celle-ci a besoin d'une release choisie à la main",
@@ -12104,14 +12111,6 @@
       "needsPick": "{count, plural, one {# demande approuvée attend qu'une release soit choisie à la main.} other {# demandes approuvées attendent qu'une release soit choisie à la main.} many {# demandes approuvées attendent qu'une release soit choisie à la main.}}",
       "pick": "Choisir les releases",
       "settings": "Paramètres des demandes"
-    },
-    "nextStep": {
-      "needsRelease": "Release à trouver",
-      "approve": "Approuver",
-      "approveBoth": "Approuver les deux",
-      "pick": "Choisir une release",
-      "pickBoth": "Choisir les releases",
-      "review": "À vérifier"
     },
     "rowMenu": {
       "label": "Plus d'actions pour {title}",

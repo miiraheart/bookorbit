@@ -254,6 +254,18 @@ describe('BookListRow - present state', () => {
     expect(wrapper.findAll('.fill-lime-400')).toHaveLength(4)
   })
 
+  it('shows the public rating next to the stars with one decimal and its provider', () => {
+    const wrapper = mount(BookListRow, {
+      props: { book: { ...presentBook, publicRating: { provider: 'goodreads', rating: 4.06, ratingCount: 53000 } } },
+      global: globalStubs,
+    })
+
+    const publicRating = wrapper.get('[data-test="list-public-rating"]')
+    expect(publicRating.text()).toBe('4.1')
+    expect(publicRating.attributes('title')).toBe('Public rating 4.1 on Goodreads')
+    expect(mount(BookListRow, { props: { book: presentBook }, global: globalStubs }).find('[data-test="list-public-rating"]').exists()).toBe(false)
+  })
+
   it('forces spine overlay off for audiobook rows even when global spine mode is enabled', () => {
     bookSpineOverlay.value = 'strong'
     const wrapper = mount(BookListRow, {

@@ -103,6 +103,7 @@ import HeroReadingProgress from '@/features/book/components/detail/details/HeroR
 import BookReadingActivityCard from '@/features/book/components/detail/details/BookReadingActivityCard.vue'
 import PersonalReviewToggle from '@/features/book/components/detail/details/PersonalReviewToggle.vue'
 import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAloudSyncMeter.vue'
+import PublicRatingsLine from '@/features/book/components/detail/details/PublicRatingsLine.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
 import { useBookReadingLog } from '@/features/book/composables/useBookReadingLog'
@@ -977,6 +978,8 @@ const communityRatingBadges = computed(() => {
         fallback: label.slice(0, 2).toUpperCase(),
         iconUrl: link?.iconUrl ?? providerIconPathSafe(rating.provider),
         url: link?.url ?? null,
+        rating: rating.rating,
+        ratingCount: rating.ratingCount,
         score: meta?.score ?? '',
         tooltip: meta?.tooltip ?? '',
       }
@@ -1921,6 +1924,7 @@ watch(
             @toggle="togglePersonalReview"
           />
         </div>
+        <PublicRatingsLine :ratings="communityRatingBadges" />
       </div>
 
       <!-- Format badges + provider links -->
