@@ -199,12 +199,13 @@ describe('useDashboardConfig', () => {
       ['continue-listening', 'Continue Listening', true, 4],
       ['want-to-read', 'Want to Read', false, 5],
       ['up-next-in-series', 'Up Next in Series', false, 6],
+      ['finished', 'Finished', false, 7],
     ])
 
     addScroller('smart-scope')
 
-    expect(scrollers.value).toHaveLength(7)
-    expect(DEFAULT_SCROLLERS).toHaveLength(6)
+    expect(scrollers.value).toHaveLength(8)
+    expect(DEFAULT_SCROLLERS).toHaveLength(7)
   })
 
   it('drops stored shelves of a type this client no longer has and never writes them back', async () => {
@@ -412,11 +413,27 @@ describe('useDashboardConfig', () => {
     ])
   })
 
+  it('keeps a stored config as it is when it lacks the finished shelf, and lets the user add it', async () => {
+    const stored = [
+      { id: '2', type: 'recently-added', label: 'Recently Added', enabled: true, order: 1, limit: 20, rows: 1 },
+      { id: '6', type: 'want-to-read', label: 'Want to Read', enabled: true, order: 2, limit: 20, rows: 2 },
+    ]
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ scrollers: stored, shelfLayout: 'wide' }))
+    const { useDashboardConfig } = await import('../useDashboardConfig')
+    const { scrollers, addScroller } = useDashboardConfig()
+
+    expect(scrollers.value.map((scroller) => scroller.type)).toEqual(['recently-added', 'want-to-read'])
+
+    addScroller('finished')
+
+    expect(scrollers.value.at(-1)).toMatchObject({ id: '7', type: 'finished', label: 'Finished', enabled: true, order: 3, rows: 1 })
+  })
+
   it('defaults every shelf to a single row', async () => {
     const { DEFAULT_SCROLLERS, useDashboardConfig } = await import('../useDashboardConfig')
     const { scrollers, addScroller } = useDashboardConfig()
 
-    expect(DEFAULT_SCROLLERS.map((scroller) => scroller.rows)).toEqual([1, 1, 1, 1, 1, 1])
+    expect(DEFAULT_SCROLLERS.map((scroller) => scroller.rows)).toEqual([1, 1, 1, 1, 1, 1, 1])
 
     addScroller('random')
 

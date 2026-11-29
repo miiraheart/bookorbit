@@ -65,6 +65,7 @@ const SHELF_KEY_BY_TYPE: Record<ScrollerType, string> = {
   'continue-reading': 'continueReading',
   'continue-listening': 'continueListening',
   'want-to-read': 'wantToRead',
+  finished: 'finished',
   'up-next-in-series': 'upNextInSeries',
   random: 'random',
   'smart-scope': 'smartScope',

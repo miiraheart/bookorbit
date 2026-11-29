@@ -28,6 +28,7 @@ export const DEFAULT_SCROLLERS: ScrollerConfig[] = [
   { id: '5', type: 'continue-listening', label: 'Continue Listening', enabled: true, order: 4, limit: 20, rows: 1 },
   { id: '6', type: 'want-to-read', label: 'Want to Read', enabled: false, order: 5, limit: 20, rows: 1 },
   { id: '4', type: 'up-next-in-series', label: 'Up Next in Series', enabled: false, order: 6, limit: 20, rows: 1 },
+  { id: '7', type: 'finished', label: 'Finished', enabled: false, order: 7, limit: 20, rows: 1 },
 ]
 
 // Persisted-only. Shelf headings and the type selector resolve their text from the active
@@ -36,6 +37,7 @@ export const SCROLLER_LABELS: Record<ScrollerType, string> = {
   'continue-reading': 'Continue Reading',
   'continue-listening': 'Continue Listening',
   'want-to-read': 'Want to Read',
+  finished: 'Finished',
   'up-next-in-series': 'Up Next in Series',
   'recently-added': 'Recently Added',
   random: 'Discover Something New',

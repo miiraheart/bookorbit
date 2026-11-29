@@ -298,7 +298,7 @@ describe('DashboardSettingsSheet', () => {
     expect(wrapper.text()).toContain(en.dashboard.settings.libraryScope.required)
   })
 
-  it('includes continue-listening and want-to-read in the shelf selector', async () => {
+  it('includes continue-listening, want-to-read and finished in the shelf selector', async () => {
     const wrapper = await openSheet()
     await openShelvesTab(wrapper)
 
@@ -306,6 +306,7 @@ describe('DashboardSettingsSheet', () => {
 
     expect(optionLabels).toContain(en.dashboard.settings.shelfNames.continueListening)
     expect(optionLabels).toContain(en.dashboard.settings.shelfNames.wantToRead)
+    expect(optionLabels).toContain(en.dashboard.settings.shelfNames.finished)
   })
 
   it('lists every shelf type in the selector using catalog names', async () => {
@@ -392,7 +393,7 @@ describe('DashboardSettingsSheet', () => {
     await saveButton?.trigger('click')
 
     expect(storedRows()[0]).toBe(2)
-    expect(storedRows().slice(1)).toEqual([1, 1, 1, 1, 1])
+    expect(storedRows().slice(1)).toEqual([1, 1, 1, 1, 1, 1])
   })
 
   it('discards a row change when the sheet is cancelled and reopened', async () => {

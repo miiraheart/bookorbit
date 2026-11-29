@@ -13367,6 +13367,7 @@
         "continueReading": "No books in progress yet. Start reading one to see it here.",
         "continueListening": "No audiobooks in progress yet. Start listening to one to see it here.",
         "wantToRead": "No books marked want to read yet.",
+        "finished": "No finished books yet.",
         "upNextInSeries": "No next-in-series picks yet. Finish a volume to surface the next one.",
         "recentlyAdded": "No books in your library yet.",
         "smartScope": "No books match this smartScope.",
@@ -13399,6 +13400,7 @@
         "continueReading": "Continue Reading",
         "continueListening": "Continue Listening",
         "wantToRead": "Want to Read",
+        "finished": "Finished",
         "upNextInSeries": "Up Next in Series",
         "random": "Discover Something New",
         "smartScope": "Smart Scope"
