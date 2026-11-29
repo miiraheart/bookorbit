@@ -198,11 +198,11 @@ export class BookDuplicatesRepository {
     });
   }
 
-  async findActiveForUser(userId: number): Promise<ScanRow | null> {
+  async findLatestForUser(userId: number): Promise<ScanRow | null> {
     const [row] = await this.db
       .select()
       .from(bookDuplicateScans)
-      .where(and(eq(bookDuplicateScans.userId, userId), inArray(bookDuplicateScans.status, ['queued', 'running'])))
+      .where(and(eq(bookDuplicateScans.userId, userId), inArray(bookDuplicateScans.status, ['queued', 'running', 'completed'])))
       .orderBy(desc(bookDuplicateScans.createdAt))
       .limit(1);
     return row ?? null;

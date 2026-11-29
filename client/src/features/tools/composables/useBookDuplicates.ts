@@ -231,7 +231,8 @@ export function useBookDuplicates() {
       if (!activeScan || disposed) return
       scan.value = activeScan
       error.value = null
-      schedulePoll()
+      if (activeScan.status === 'completed') await fetchGroups()
+      else schedulePoll()
     } catch {
       error.value = t('tools.bookDuplicates.errors.status')
     } finally {

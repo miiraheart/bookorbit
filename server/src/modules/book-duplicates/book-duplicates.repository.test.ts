@@ -261,13 +261,27 @@ describe('BookDuplicatesRepository', () => {
     expect(rendered.params).not.toContain('other_format');
   });
 
+  it('returns the newest queued, running or completed scan so a finished scan survives leaving the page', async () => {
+    const completed = { id: 12, userId: 7, status: 'completed' };
+    const db = mockDb({ selectResults: [[completed]] });
+    const repo = new BookDuplicatesRepository(db as never);
+
+    await expect(repo.findLatestForUser(7)).resolves.toEqual(completed);
+
+    const builder = (db.select as ReturnType<typeof vi.fn>).mock.results[0]!.value as Record<string, ReturnType<typeof vi.fn>>;
+    const where = renderSql(builder.where.mock.calls[0]![0]);
+    expect(where.params).toEqual([7, 'queued', 'running', 'completed']);
+    expect(renderSql(builder.orderBy.mock.calls[0]![0]).sql).toContain('desc');
+    expect(builder.limit).toHaveBeenCalledWith(1);
+  });
+
   it('persists and retrieves user scan lifecycle state atomically', async () => {
     const created = { id: 9, userId: 7 };
     const db = mockDb({ selectResults: [[], [created], [created], [{ count: 3 }]], insertResults: [[created]] });
     const repo = new BookDuplicatesRepository(db as never);
 
     await expect(repo.createScanUnlessActive({ userId: 7, libraryIds: [2], requestedLibraryId: 2, similarityPercent: 85 })).resolves.toEqual(created);
-    await expect(repo.findActiveForUser(7)).resolves.toEqual(created);
+    await expect(repo.findLatestForUser(7)).resolves.toEqual(created);
     await expect(repo.findScan(9)).resolves.toEqual(created);
     await expect(repo.countScopedBooks([2], { id: 7, isSuperuser: true, contentFilters: EMPTY_CONTENT_FILTER_RULES } as never)).resolves.toBe(3);
     await repo.updateScan(9, { status: 'running' });

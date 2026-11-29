@@ -241,6 +241,26 @@ describe('useBookDuplicates', () => {
     expect(vi.getTimerCount()).toBe(1)
   })
 
+  it('restores the last completed scan and its groups without polling', async () => {
+    vi.mocked(getActiveBookDuplicateScan).mockResolvedValue(completedScan)
+    vi.mocked(getBookDuplicateGroups).mockResolvedValue({
+      groups: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      kindTotals: { duplicate: 0, other_format: 0, other_edition: 0 },
+    })
+    const { duplicates } = mountComposable()
+
+    await duplicates.resumeActiveScan()
+
+    expect(duplicates.scan.value).toEqual(completedScan)
+    expect(duplicates.scanning.value).toBe(false)
+    expect(duplicates.scanFinished.value).toBe(true)
+    expect(getBookDuplicateGroups).toHaveBeenCalledWith(11, expect.objectContaining({ page: 1, kind: 'duplicate' }))
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('moves back to the last populated page when results shrink', async () => {
     vi.mocked(getBookDuplicateGroups)
       .mockResolvedValueOnce({ groups: [], total: 1, page: 2, pageSize: 20, kindTotals: { duplicate: 1, other_format: 0, other_edition: 0 } })
