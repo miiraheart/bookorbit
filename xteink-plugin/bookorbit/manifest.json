@@ -1,0 +1,13 @@
+{
+  "name": "bookorbit",
+  "title": "BookOrbit",
+  "description": "Browse and download your BookOrbit library and log reading time.",
+  "author": "miira",
+  "version": "0.1.0",
+  "mount": "settings",
+  "files": [
+    "manifest.json",
+    "device.json",
+    "README.md"
+  ]
+}
