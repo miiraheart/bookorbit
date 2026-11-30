@@ -903,6 +903,41 @@ describe('OpdsBookService', () => {
     expect(where.params).toContain('epub');
   });
 
+  // A search builds its author subquery with the db first, so the id query comes one select later.
+  async function rankingFor(filters: Record<string, unknown>, idQueryIndex = 0) {
+    const { service, db } = makeService([...Array.from({ length: idQueryIndex }, () => []), [], [{ total: 0 }]]);
+    vi.spyOn(service, 'getAccessibleLibraryIds').mockResolvedValueOnce([1, 2]);
+
+    await service.getBooksPage(7, 'marked', 1, 8, { readStatus: 'want_to_read', format: 'epub', ...filters });
+
+    const ids = selectChains(db)[idQueryIndex];
+    const where = new PgDialect().sqlToQuery((ids!.where as ReturnType<typeof vi.fn>).mock.calls[0]![0] as SQL);
+    const text = where.sql.replace(/\s+/g, ' ');
+    const ranking = text.match(/SELECT ubs\.book_id, row_number\(\).*?\) ranked/)![0];
+    return { text, ranking, params: where.params };
+  }
+
+  it('picks the edition inside the requested library, so a sibling marked later in another library does not hide the work', async () => {
+    const { ranking, params } = await rankingFor({ libraryId: 2 });
+
+    expect(ranking).toMatch(/"books"\."library_id" = \$\d+/);
+    expect(params).toContain(2);
+  });
+
+  it('picks the edition among the editions matching the search, judged on each edition own metadata', async () => {
+    const { ranking } = await rankingFor({ q: 'dune' }, 1);
+
+    expect(ranking).toContain('LEFT JOIN "book_metadata" ON "book_metadata"."book_id" = "books"."id"');
+    expect(ranking).toContain('"book_metadata"."title"');
+  });
+
+  it('keeps the device exclusion out of the edition pick, so a work already on the device is not offered again as a sibling', async () => {
+    const { text, ranking } = await rankingFor({ excludeIds: [9, 10] });
+
+    expect(ranking).not.toContain('<> ALL(');
+    expect(text).toContain('"books"."id" <> ALL(');
+  });
+
   it.each([
     ['marked', '"user_book_status"."updated_at" DESC NULLS LAST, "books"."id" DESC'],
     ['finished', '"user_book_status"."finished_at" DESC NULLS LAST, "user_book_status"."updated_at" DESC NULLS LAST, "books"."id" DESC'],
