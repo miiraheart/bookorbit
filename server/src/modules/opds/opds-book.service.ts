@@ -28,6 +28,7 @@ import { rankFileRowsByBook, rankFilesByFormatPriority } from '../../common/util
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { excludeAudioOnlyBooks } from '../../common/utils/audio-only-book-sql.utils';
 import { seriesIndexOrderBy } from '../../common/utils/series-index-sql.utils';
+import { workKeySql } from '../../db/book-work-key';
 import { OpdsCollectionRepository } from './opds-collection.repository';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -40,7 +41,7 @@ type OpdsBookFilters = {
   series?: string;
   seriesId?: number;
   q?: string;
-  readStatus?: 'unread' | 'reading' | 'finished';
+  readStatus?: CatalogReadStatusFilter;
   format?: string;
   ids?: number[];
   // Books to leave out however many there are, such as those already on a reader's device.
@@ -75,6 +76,10 @@ type OpdsSortOrder =
   | 'updated_asc'
   | 'recently_read'
   | 'recently_read_asc'
+  | 'marked'
+  | 'marked_asc'
+  | 'finished'
+  | 'finished_asc'
   | 'last_read'
   | 'last_read_asc'
   | 'title_asc'
@@ -96,6 +101,10 @@ const OPDS_SORT_MAP: Record<Exclude<OpdsSortOrder, LastReadSortOrder>, SQL[]> = 
   updated_asc: [sql`${books.updatedAt} ASC`, sql`${books.id} ASC`],
   recently_read: [sql`${userBookStatus.updatedAt} DESC NULLS LAST`, sql`${books.id} ASC`],
   recently_read_asc: [sql`${userBookStatus.updatedAt} ASC NULLS LAST`, sql`${books.id} ASC`],
+  marked: [sql`${userBookStatus.updatedAt} DESC NULLS LAST`, sql`${books.id} DESC`],
+  marked_asc: [sql`${userBookStatus.updatedAt} ASC NULLS LAST`, sql`${books.id} ASC`],
+  finished: [sql`${userBookStatus.finishedAt} DESC NULLS LAST`, sql`${userBookStatus.updatedAt} DESC NULLS LAST`, sql`${books.id} DESC`],
+  finished_asc: [sql`${userBookStatus.finishedAt} ASC NULLS LAST`, sql`${userBookStatus.updatedAt} ASC NULLS LAST`, sql`${books.id} ASC`],
   title_asc: [sql`${bookMetadata.title} ASC NULLS LAST`, sql`${books.id} ASC`],
   title_desc: [sql`${bookMetadata.title} DESC NULLS LAST`, sql`${books.id} ASC`],
   author_asc: [sql`${books.primaryAuthorSortName} ASC NULLS LAST`, sql`${bookMetadata.title} ASC NULLS LAST`, sql`${books.id} ASC`],
@@ -128,6 +137,26 @@ const READ_STATUS_BUCKETS = {
 } as const;
 
 const ACTIVE_READ_STATUSES = [...READ_STATUS_BUCKETS.reading, ...READ_STATUS_BUCKETS.finished];
+
+/**
+ * Filters on one exact status, listed one edition per work like the home shelves of the same
+ * name: `want_to_read` keeps the edition marked last, `read` the one finished last.
+ */
+const EXACT_STATUS_EDITION_ORDER = {
+  want_to_read: sql`ubs.updated_at DESC, ubs.book_id DESC`,
+  read: sql`ubs.finished_at DESC NULLS LAST, ubs.updated_at DESC, ubs.book_id DESC`,
+} as const;
+
+export type CatalogReadStatusFilter = 'unread' | 'reading' | 'finished' | keyof typeof EXACT_STATUS_EDITION_ORDER;
+
+const STATUS_JOIN_SORT_ORDERS: ReadonlySet<OpdsSortOrder> = new Set<OpdsSortOrder>([
+  'recently_read',
+  'recently_read_asc',
+  'marked',
+  'marked_asc',
+  'finished',
+  'finished_asc',
+]);
 
 const CATALOG_PREVIEW_LIMIT = 3;
 const SERIES_MEMBER_STATE_LIMIT = 40;
@@ -419,7 +448,7 @@ export class OpdsBookService {
     }
 
     if (filters?.readStatus) {
-      clauses.push(this.buildReadStatusClause(userId, filters.readStatus));
+      clauses.push(this.buildReadStatusClause(userId, filters.readStatus, accessibleIds));
     }
 
     if (filters?.q) {
@@ -573,12 +602,27 @@ export class OpdsBookService {
       .sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0));
   }
 
-  private buildReadStatusClause(userId: number, readStatus: 'unread' | 'reading' | 'finished'): SQL {
+  private buildReadStatusClause(userId: number, readStatus: CatalogReadStatusFilter, accessibleIds?: readonly number[]): SQL {
+    if (readStatus === 'want_to_read' || readStatus === 'read') return this.buildExactStatusClause(userId, readStatus, accessibleIds);
     if (readStatus === 'unread') {
       return sql`${books.id} NOT IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${ACTIVE_READ_STATUSES})`;
     }
     const statuses = READ_STATUS_BUCKETS[readStatus];
     return sql`${books.id} IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${statuses})`;
+  }
+
+  private buildExactStatusClause(userId: number, status: keyof typeof EXACT_STATUS_EDITION_ORDER, accessibleIds?: readonly number[]): SQL {
+    const libraryClause = accessibleIds?.length ? sql`AND b.library_id IN ${[...accessibleIds]}` : sql``;
+    return sql`${books.id} IN (
+      SELECT ranked.book_id FROM (
+        SELECT ubs.book_id,
+          row_number() OVER (PARTITION BY ${workKeySql(sql`ubs.book_id`)} ORDER BY ${EXACT_STATUS_EDITION_ORDER[status]}) AS work_rank
+        FROM ${userBookStatus} ubs
+        INNER JOIN ${books} b ON b.id = ubs.book_id
+        WHERE ubs.user_id = ${userId} AND ubs.status = ${status} AND b.status = 'present' ${libraryClause}
+      ) ranked
+      WHERE ranked.work_rank = 1
+    )`;
   }
 
   private buildCatalogSearchClause(q: string): SQL | undefined {
@@ -1432,7 +1476,7 @@ export class OpdsBookService {
   ): Promise<{ entries: OpdsBookEntry[]; total: number }> {
     const offset = options.offset ?? (page - 1) * size;
     const byLastRead = sortOrder === 'last_read' || sortOrder === 'last_read_asc';
-    const needsStatusJoin = (sortOrder === 'recently_read' || sortOrder === 'recently_read_asc' || byLastRead) && userId !== undefined;
+    const needsStatusJoin = (STATUS_JOIN_SORT_ORDERS.has(sortOrder) || byLastRead) && userId !== undefined;
     const needsContextSeriesJoin = options.contextSeries !== undefined && (sortOrder === 'series_asc' || sortOrder === 'series_desc');
     const lastRead = byLastRead && userId !== undefined ? this.lastReadByBook(userId) : undefined;
     const orderClauses = needsContextSeriesJoin ? this.buildContextSeriesOrder(sortOrder) : this.sortClauses(sortOrder, lastRead);

@@ -25,6 +25,7 @@ import { KoreaderAuthGuard } from './koreader-auth.guard';
 import { KoreaderCatalogService } from './koreader-catalog.service';
 import {
   KoreaderCatalogBookDetailQueryDto,
+  KoreaderCatalogBookDownloadQueryDto,
   KoreaderCatalogDownloadQueryDto,
   KoreaderCatalogBooksQueryDto,
   KoreaderCatalogBooksSearchDto,
@@ -130,6 +131,16 @@ export class KoreaderCatalogController {
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
     return this.catalogService.streamAuthorPhoto(user, authorId, reply, ifNoneMatch);
+  }
+
+  @Get('books/:bookId/download')
+  downloadBook(
+    @CurrentUser() user: RequestUser,
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Res() reply: FastifyReply,
+    @Query() query: KoreaderCatalogBookDownloadQueryDto = {},
+  ) {
+    return this.catalogService.streamBookFile(user, bookId, reply, query.format ?? 'epub');
   }
 
   @Get('files/:fileId/download')

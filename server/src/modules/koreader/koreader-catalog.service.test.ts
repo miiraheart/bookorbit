@@ -2377,6 +2377,84 @@ describe('KoreaderCatalogService', () => {
   });
 });
 
+describe('KoreaderCatalogService.streamBookFile', () => {
+  const epubFile = (id: number, mediaOverlay: unknown = null, role = 'content') => ({
+    id,
+    format: 'epub',
+    role,
+    sizeBytes: 1,
+    absolutePath: `/books/${id}.epub`,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    filename: `${id}.epub`,
+    durationSeconds: null,
+    mediaOverlay,
+  });
+  const readAlong = { available: true };
+
+  it('serves the plain EPUB when the book also has a read-along one', async () => {
+    const { service, bookService } = makeService();
+    bookService.getDetail.mockResolvedValueOnce(makeDetail({ files: [epubFile(200, readAlong, 'primary'), epubFile(201)] }));
+    const streamFile = vi.spyOn(service, 'streamFile').mockResolvedValue(undefined);
+    const user = makeUser({ id: 7 });
+    const reply = makeReply();
+
+    await service.streamBookFile(user, 10, reply as never);
+
+    expect(bookService.getDetail).toHaveBeenCalledWith(10, user);
+    expect(streamFile).toHaveBeenCalledWith(user, 201, reply);
+  });
+
+  it('falls back to the read-along EPUB when it is the only one, which streamFile sends without audio', async () => {
+    const { service, bookService } = makeService();
+    bookService.getDetail.mockResolvedValueOnce(
+      makeDetail({ files: [{ ...epubFile(300), format: 'pdf' }, epubFile(301, readAlong, 'primary'), { ...epubFile(302), format: 'm4b' }] }),
+    );
+    const streamFile = vi.spyOn(service, 'streamFile').mockResolvedValue(undefined);
+
+    await service.streamBookFile(makeUser({ id: 7 }), 10, makeReply() as never);
+
+    expect(streamFile).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), 301, expect.anything());
+  });
+
+  it('answers 404 when the book has no EPUB at all', async () => {
+    const { service, bookService } = makeService();
+    bookService.getDetail.mockResolvedValueOnce(makeDetail({ files: [{ ...epubFile(400), format: 'pdf' }] }));
+    const streamFile = vi.spyOn(service, 'streamFile');
+
+    await expect(service.streamBookFile(makeUser({ id: 7 }), 10, makeReply() as never)).rejects.toBeInstanceOf(NotFoundException);
+    expect(streamFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('KoreaderCatalogService exact-status lists', () => {
+  it.each([
+    ['recently_marked', undefined, 'marked'],
+    ['recently_marked', 'asc', 'marked_asc'],
+    ['recently_finished', undefined, 'finished'],
+    ['recently_finished', 'asc', 'finished_asc'],
+  ] as const)('maps sort %s (order %s) to the %s book order', async (sort, order, expected) => {
+    const { service, opdsBookService } = makeService();
+    const user = makeUser({ id: 4 });
+
+    await service.getBooksPage(user, makeQuery({ sort, ...(order ? { order } : {}), readStatus: 'want_to_read', page: 1, size: 8 }) as never);
+
+    expect(opdsBookService.getBooksPage).toHaveBeenCalledWith(4, expected, 1, 8, { readStatus: 'want_to_read' }, false, user.contentFilters);
+  });
+
+  it('passes the read filter through and names each item for a FAT card', async () => {
+    const { service, opdsBookService } = makeService();
+    const user = makeUser({ id: 4 });
+
+    const page = await service.getBooksPage(user, makeQuery({ readStatus: 'read', sort: 'recently_finished', page: 1, size: 8 }) as never);
+
+    expect(opdsBookService.getBooksPage).toHaveBeenCalledWith(4, 'finished', 1, 8, { readStatus: 'read' }, false, user.contentFilters);
+    for (const item of page.items) {
+      expect(item.epubFileName).toMatch(/ \(\d+\)\.epub$/);
+      expect(item.epubFileName).not.toContain('..');
+    }
+  });
+});
+
 describe('KoreaderCatalogService for a reader hiding audiobook-only books', () => {
   const NARROWED = { excludeAudioOnly: true };
 

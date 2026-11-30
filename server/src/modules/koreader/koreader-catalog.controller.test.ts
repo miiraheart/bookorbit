@@ -21,6 +21,7 @@ function makeController() {
     streamThumbnail: vi.fn().mockResolvedValue(undefined),
     streamAuthorPhoto: vi.fn().mockResolvedValue(undefined),
     streamFile: vi.fn().mockResolvedValue(undefined),
+    streamBookFile: vi.fn().mockResolvedValue(undefined),
   };
   return { controller: new KoreaderCatalogController(catalogService as never), catalogService };
 }
@@ -51,6 +52,8 @@ describe('KoreaderCatalogController', () => {
     await controller.thumbnail(user, 10, reply, '"etag"');
     await controller.authorPhoto(user, 134, reply, '"photo-etag"');
     await controller.download(user, 100, reply);
+    await controller.downloadBook(user, 10, reply);
+    await controller.downloadBook(user, 11, reply, { format: 'epub' });
 
     expect(catalogService.getDashboard).toHaveBeenCalledWith(user, undefined);
     expect(catalogService.getSectionEntries).toHaveBeenCalledWith(user, 'libraries', sectionQuery);
@@ -62,6 +65,8 @@ describe('KoreaderCatalogController', () => {
     expect(catalogService.streamThumbnail).toHaveBeenCalledWith(user, 10, reply, '"etag"');
     expect(catalogService.streamAuthorPhoto).toHaveBeenCalledWith(user, 134, reply, '"photo-etag"');
     expect(catalogService.streamFile).toHaveBeenCalledWith(user, 100, reply, undefined, undefined);
+    expect(catalogService.streamBookFile).toHaveBeenCalledWith(user, 10, reply, 'epub');
+    expect(catalogService.streamBookFile).toHaveBeenCalledWith(user, 11, reply, 'epub');
   });
 
   it('answers a list query sent as a body with 200, like the GET list', async () => {

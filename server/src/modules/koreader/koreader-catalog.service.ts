@@ -40,6 +40,7 @@ import type {
   KoreaderCatalogPreviewBook,
   KoreaderCatalogProgress,
   KoreaderCatalogRatingResult,
+  KoreaderCatalogReadStatusFilter,
   KoreaderCatalogReadStatusResult,
   KoreaderCatalogRelatedBook,
   KoreaderCatalogRelatedSection,
@@ -58,6 +59,7 @@ import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { imageContentTypeFromPath } from '../../common/image-content-type';
 import type { RequestUser } from '../../common/types/request-user';
 import { contentDispositionHeader } from '../../common/utils/content-disposition.utils';
+import { deviceEpubFileName } from './device-epub-file-name';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { DeliverySelectionService } from '../book/delivery-selection.service';
 import type { ReadAloudDeliveryVariant } from '@bookorbit/types';
@@ -81,7 +83,12 @@ import type {
 } from '../opds/opds-book.service';
 import { RecommendationService } from '../recommendation/recommendation.service';
 import { UserBookStatusService } from '../user-book-status/user-book-status.service';
-import { KoreaderCatalogBooksQueryDto, KoreaderCatalogBooksSearchDto, KoreaderCatalogManifestQueryDto } from './dto/koreader-catalog-query.dto';
+import {
+  KoreaderCatalogBooksQueryDto,
+  KoreaderCatalogBooksSearchDto,
+  KoreaderCatalogManifestQueryDto,
+  type KoreaderCatalogBookDownloadFormat,
+} from './dto/koreader-catalog-query.dto';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { KoreaderPluginService } from './koreader-plugin.service';
 import { KoreaderService } from './koreader.service';
@@ -158,6 +165,8 @@ const NATURAL_SORT_ORDER: Record<KoreaderCatalogSort, KoreaderCatalogSortOrder> 
   recently_added: 'desc',
   recently_updated: 'desc',
   recently_read: 'desc',
+  recently_marked: 'desc',
+  recently_finished: 'desc',
 };
 
 const ROOT_SECTIONS: KoreaderCatalogEntry[] = [
@@ -839,6 +848,20 @@ export class KoreaderCatalogService {
     }
   }
 
+  /**
+   * A book's EPUB for a device that only knows the book id. A plain EPUB wins over a read-along
+   * one, which is only sent (rebuilt without its audio) when it is the book's only EPUB.
+   */
+  async streamBookFile(user: RequestUser, bookId: number, reply: FastifyReply, format: KoreaderCatalogBookDownloadFormat = 'epub'): Promise<void> {
+    const detail = await this.bookService.getDetail(bookId, user);
+    const candidates = detail.files.filter(
+      (file) => (file.role === 'primary' || file.role === 'content') && this.normalizeFormat(file.format) === format,
+    );
+    const file = candidates.find((candidate) => candidate.mediaOverlay?.available !== true) ?? candidates[0];
+    if (!file) throw new NotFoundException(`No ${format} file for this book`);
+    return this.streamFile(user, file.id, reply);
+  }
+
   private async getLibraryEntries(user: RequestUser, visibility: CatalogVisibility): Promise<KoreaderCatalogEntry[]> {
     const accessible = await this.opdsBookService.getAccessibleLibraries(user.id, user.isSuperuser);
     // A library of nothing but audiobooks would only ever open empty, so it goes too.
@@ -1150,7 +1173,7 @@ export class KoreaderCatalogService {
       collectionId?: number;
       series?: string;
       seriesId?: number;
-      readStatus?: 'unread' | 'reading' | 'finished';
+      readStatus?: KoreaderCatalogReadStatusFilter;
     },
     visibility: CatalogVisibility,
   ): Promise<number> {
@@ -1162,15 +1185,21 @@ export class KoreaderCatalogService {
   // status filter. One query covers all three.
   private async computeSeriesSummary(user: RequestUser, filters: CatalogBookFilters): Promise<KoreaderCatalogSeriesSummary> {
     const { readStatus, ...scope } = filters;
-    const summary = await this.opdsBookService.summarizeBooks(user.id, scope, 0, user.isSuperuser, user.contentFilters);
+    const exactStatus = readStatus === 'want_to_read' || readStatus === 'read';
+    const [summary, exactTotal] = await Promise.all([
+      this.opdsBookService.summarizeBooks(user.id, scope, 0, user.isSuperuser, user.contentFilters),
+      exactStatus ? this.opdsBookService.countBooks(user.id, filters, user.isSuperuser, user.contentFilters) : Promise.resolve(null),
+    ]);
     const total =
-      readStatus === 'reading'
-        ? summary.reading
-        : readStatus === 'finished'
-          ? summary.finished
-          : readStatus === 'unread'
-            ? summary.total - summary.reading - summary.finished
-            : summary.total;
+      exactTotal !== null
+        ? exactTotal
+        : readStatus === 'reading'
+          ? summary.reading
+          : readStatus === 'finished'
+            ? summary.finished
+            : readStatus === 'unread'
+              ? summary.total - summary.reading - summary.finished
+              : summary.total;
     return { total, finished: summary.finished, reading: summary.reading };
   }
 
@@ -1192,6 +1221,7 @@ export class KoreaderCatalogService {
       detailUrl: `${CATALOG_BASE}/books/${entry.id}`,
       addedAt: entry.addedAt.toISOString(),
       updatedAt: entry.updatedAt.toISOString(),
+      epubFileName: deviceEpubFileName(entry.id, entry.title, entry.authors),
     };
   }
 
@@ -1516,7 +1546,7 @@ export class KoreaderCatalogService {
     series?: string;
     seriesId?: number;
     q?: string;
-    readStatus?: 'unread' | 'reading' | 'finished';
+    readStatus?: KoreaderCatalogReadStatusFilter;
     format?: string;
     ids?: number[];
     excludeIds?: number[];
@@ -1552,6 +1582,10 @@ export class KoreaderCatalogService {
         return descending ? 'updated' : 'updated_asc';
       case 'recently_read':
         return descending ? 'last_read' : 'last_read_asc';
+      case 'recently_marked':
+        return descending ? 'marked' : 'marked_asc';
+      case 'recently_finished':
+        return descending ? 'finished' : 'finished_asc';
       case 'series':
         return descending ? 'series_desc' : 'series_asc';
       case 'recently_added':

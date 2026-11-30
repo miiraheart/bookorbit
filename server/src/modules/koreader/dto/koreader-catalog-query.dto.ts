@@ -21,12 +21,20 @@ export const KOREADER_CATALOG_SORTS = [
   'recently_added',
   'recently_updated',
   'recently_read',
+  'recently_marked',
+  'recently_finished',
   'series',
 ] as const satisfies readonly KoreaderCatalogSort[];
 
 export const KOREADER_CATALOG_SORT_ORDERS = ['asc', 'desc'] as const satisfies readonly KoreaderCatalogSortOrder[];
 
-export const KOREADER_CATALOG_READ_STATUS_FILTERS = ['unread', 'reading', 'finished'] as const satisfies readonly KoreaderCatalogReadStatusFilter[];
+export const KOREADER_CATALOG_READ_STATUS_FILTERS = [
+  'unread',
+  'reading',
+  'finished',
+  'want_to_read',
+  'read',
+] as const satisfies readonly KoreaderCatalogReadStatusFilter[];
 
 export const KOREADER_CATALOG_SECTION_SORTS = ['name', 'name_desc', 'books'] as const satisfies readonly KoreaderCatalogSectionSort[];
 
@@ -332,6 +340,15 @@ export class KoreaderCatalogSetRatingDto {
   @Min(0)
   @Max(5)
   rating?: number | null;
+}
+
+export const KOREADER_CATALOG_BOOK_DOWNLOAD_FORMATS = ['epub'] as const;
+export type KoreaderCatalogBookDownloadFormat = (typeof KOREADER_CATALOG_BOOK_DOWNLOAD_FORMATS)[number];
+
+export class KoreaderCatalogBookDownloadQueryDto {
+  @IsOptional()
+  @IsIn(KOREADER_CATALOG_BOOK_DOWNLOAD_FORMATS)
+  format?: KoreaderCatalogBookDownloadFormat;
 }
 
 export class KoreaderCatalogDownloadQueryDto {
