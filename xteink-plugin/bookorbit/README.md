@@ -65,6 +65,7 @@ Only books with an EPUB are listed. BookOrbit matches the reader's books by file
 - **Connect Wi-Fi once before reading.** The reader only records a reading session when its clock is trusted, and the clock is set over the network. Without it, reading time is not recorded, with no error shown.
 - **Pointing Sync Server at BookOrbit stops progress sync for books from other servers.** CrossInk has one sync server. Books from Kavita or another OPDS source are unknown to BookOrbit, so their progress no longer syncs anywhere.
 - **The config file holds a usable credential.** The `key` in `/.bookorbit/config.json` is accepted by BookOrbit as your KOReader password. While File Transfer runs, anyone on the same network can read that file through the reader's web page. Only run File Transfer on networks you trust. Changing the KOReader password in BookOrbit makes a leaked key useless (then update the config and the Sync Server login).
+- **A config value BookOrbit rejects stops all reading-time uploads, with no message.** For example a `device_id` with characters other than letters, digits, `-` and `_`. CrossInk keeps a failed event in its queue and holds every later one behind it, so fix the config and the queue drains on the next connection.
 - The "reading time sent" message only means BookOrbit answered. A session for a book BookOrbit does not know is accepted and ignored.
 - A dropped Wi-Fi connection restarts a download from the beginning.
 
