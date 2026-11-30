@@ -1,9 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
-import type { SQL } from 'drizzle-orm';
+import { inArray, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
-import { authors, bookSeries, bookSeriesMemberships } from '../../../db/schema';
+import { authors, bookSeries, bookSeriesMemberships, books } from '../../../db/schema';
 import { OpdsBookService, readStatusBucket } from '../opds-book.service';
 import { OpdsCollectionRepository } from '../opds-collection.repository';
 import { LibraryScopeService } from '../../../common/library-scope/library-scope.service';
@@ -12,7 +12,7 @@ type BookPageResult = { entries: unknown[]; total: number };
 
 type TestableOpdsBookService = {
   buildCatalogSearchClause(q: string): unknown;
-  buildReadStatusClause(userId: number, status: 'unread' | 'reading' | 'finished' | 'want_to_read' | 'read', accessibleIds?: number[]): unknown;
+  buildReadStatusClause(userId: number, status: 'unread' | 'reading' | 'finished' | 'want_to_read' | 'read', editionClauses?: SQL[]): unknown;
   fetchBookEntries(bookIds: number[], options?: unknown): Promise<unknown[]>;
   buildSmartScopeWhere(userId: number, smartScopeId: number, accessibleIds: number[], contentFilters?: unknown, q?: string): Promise<unknown>;
   fetchManifestRows(bookIds: number[]): Promise<unknown[]>;
@@ -875,17 +875,32 @@ describe('OpdsBookService', () => {
   ] as const)('filters %s on that exact status, one edition per work, inside the visible libraries', (status, editionOrder) => {
     const { service } = makeService();
 
-    const clause = testable(service).buildReadStatusClause(7, status, [1, 2]);
+    const clause = testable(service).buildReadStatusClause(7, status, [inArray(books.libraryId, [1, 2])]);
     const { sql: text, params } = new PgDialect().sqlToQuery(clause as SQL);
     const compact = text.replace(/\s+/g, ' ');
 
     expect(compact).toContain(
       `PARTITION BY coalesce('g' || (SELECT bl.group_id FROM book_links bl WHERE bl.book_id = ubs.book_id), 'b' || ubs.book_id) ORDER BY ${editionOrder}`,
     );
-    expect(compact).toContain("b.status = 'present' AND b.library_id IN (");
+    expect(compact).toContain('INNER JOIN "books" ON "books"."id" = ubs.book_id');
+    expect(compact).toContain('("books"."status" = $3 and "books"."library_id" in ($4, $5))');
     expect(compact).toContain('WHERE ranked.work_rank = 1');
-    expect(params).toEqual([7, status, 1, 2]);
+    expect(params).toEqual([7, status, 'present', 1, 2]);
     expect(params).not.toContain('skimmed');
+  });
+
+  it('picks the edition a work shows as among the editions with an EPUB, so an audiobook marked later does not hide the work', async () => {
+    const { service, db } = makeService([[], [{ total: 0 }]]);
+    vi.spyOn(service, 'getAccessibleLibraryIds').mockResolvedValueOnce([1]);
+
+    await service.getBooksPage(7, 'marked', 1, 8, { readStatus: 'want_to_read', format: 'EPUB', excludeAudioOnly: true });
+
+    const [ids] = selectChains(db);
+    const where = new PgDialect().sqlToQuery((ids!.where as ReturnType<typeof vi.fn>).mock.calls[0]![0] as SQL);
+    const ranking = where.sql.replace(/\s+/g, ' ').match(/SELECT ubs\.book_id, row_number\(\).*?\) ranked/)![0];
+    expect(ranking).toContain(`"book_files"."role" = 'content' AND lower("book_files"."format") =`);
+    expect(ranking).toContain('audio_only_content_file');
+    expect(where.params).toContain('epub');
   });
 
   it.each([
