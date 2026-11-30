@@ -209,11 +209,23 @@ export interface TestKoreaderConnectionResult {
 export type KoreaderCatalogSection =
   "libraries" | "collections" | "smart-scopes" | "authors" | "series" | "search" | "recent" | "all-books" | "continue-reading";
 
-export type KoreaderCatalogSort = "title" | "author" | "published" | "recently_added" | "recently_updated" | "recently_read" | "series";
+// recently_marked orders by when the book's read status last changed, recently_finished by its finish date.
+export type KoreaderCatalogSort =
+  | "title"
+  | "author"
+  | "published"
+  | "recently_added"
+  | "recently_updated"
+  | "recently_read"
+  | "recently_marked"
+  | "recently_finished"
+  | "series";
 
 export type KoreaderCatalogSortOrder = "asc" | "desc";
 
-export type KoreaderCatalogReadStatusFilter = "unread" | "reading" | "finished";
+// "finished" is the wide bucket (read, skimmed, abandoned). "want_to_read" and "read" match one exact
+// status each and list one edition per work, like the home shelves of the same name.
+export type KoreaderCatalogReadStatusFilter = "unread" | "reading" | "finished" | "want_to_read" | "read";
 
 // Read statuses the catalog detail page can set on a book. A subset of the
 // full ReadStatus enum, chosen for reading-device ergonomics. "unread" is the
@@ -338,6 +350,8 @@ export interface KoreaderCatalogBookListItem {
   detailUrl: string;
   addedAt: string;
   updatedAt: string;
+  /** A FAT-safe name for the book's EPUB on a device card: title, author and id, with no reserved characters or "..". */
+  epubFileName?: string;
   /** Only on the dashboard's finishedThisYear entries: the reader's local day the book was finished. */
   finishedOn?: string | null;
 }

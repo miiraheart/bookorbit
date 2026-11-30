@@ -6,12 +6,37 @@ import { validate } from 'class-validator';
 import {
   KOREADER_CATALOG_MAX_EXCLUDED_IDS,
   KOREADER_CATALOG_SETTABLE_READ_STATUSES,
+  KoreaderCatalogBookDownloadQueryDto,
   KoreaderCatalogBooksQueryDto,
   KoreaderCatalogBooksSearchDto,
   KoreaderCatalogDashboardQueryDto,
   KoreaderCatalogSectionQueryDto,
   KoreaderCatalogSetReadStatusDto,
 } from './koreader-catalog-query.dto';
+
+describe('exact-status lists and the whole-book download', () => {
+  it('accepts the want-to-read and read filters with their sorts, and keeps the wide finished bucket', async () => {
+    for (const [readStatus, sort] of [
+      ['want_to_read', 'recently_marked'],
+      ['read', 'recently_finished'],
+      ['finished', 'recently_read'],
+    ]) {
+      const dto = plainToInstance(KoreaderCatalogBooksQueryDto, { readStatus, sort, order: 'desc', format: 'epub', page: '1', size: '8' });
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    }
+  });
+
+  it('rejects unknown filters and sorts', async () => {
+    await expect(validate(plainToInstance(KoreaderCatalogBooksQueryDto, { readStatus: 'skimmed' }))).resolves.not.toHaveLength(0);
+    await expect(validate(plainToInstance(KoreaderCatalogBooksQueryDto, { sort: 'marked' }))).resolves.not.toHaveLength(0);
+  });
+
+  it('downloads EPUB only', async () => {
+    await expect(validate(plainToInstance(KoreaderCatalogBookDownloadQueryDto, { format: 'epub' }))).resolves.toHaveLength(0);
+    await expect(validate(plainToInstance(KoreaderCatalogBookDownloadQueryDto, {}))).resolves.toHaveLength(0);
+    await expect(validate(plainToInstance(KoreaderCatalogBookDownloadQueryDto, { format: 'pdf' }))).resolves.not.toHaveLength(0);
+  });
+});
 
 // The current plugin builds its dashboard shelves from the ordinary catalog
 // endpoints and no longer sends this parameter, but devices still on 1.4.x do,

@@ -12,7 +12,7 @@ type BookPageResult = { entries: unknown[]; total: number };
 
 type TestableOpdsBookService = {
   buildCatalogSearchClause(q: string): unknown;
-  buildReadStatusClause(userId: number, status: 'unread' | 'reading' | 'finished'): unknown;
+  buildReadStatusClause(userId: number, status: 'unread' | 'reading' | 'finished' | 'want_to_read' | 'read', accessibleIds?: number[]): unknown;
   fetchBookEntries(bookIds: number[], options?: unknown): Promise<unknown[]>;
   buildSmartScopeWhere(userId: number, smartScopeId: number, accessibleIds: number[], contentFilters?: unknown, q?: string): Promise<unknown>;
   fetchManifestRows(bookIds: number[]): Promise<unknown[]>;
@@ -866,6 +866,38 @@ describe('OpdsBookService', () => {
     expect(collectValues(unreadClause)).toEqual(expect.arrayContaining([7, 'read', 'skimmed', 'abandoned']));
   });
 
+  it.each([
+    ['want_to_read', 'ubs.updated_at DESC, ubs.book_id DESC'],
+    ['read', 'ubs.finished_at DESC NULLS LAST, ubs.updated_at DESC, ubs.book_id DESC'],
+  ] as const)('filters %s on that exact status, one edition per work, inside the visible libraries', (status, editionOrder) => {
+    const { service } = makeService();
+
+    const clause = testable(service).buildReadStatusClause(7, status, [1, 2]);
+    const { sql: text, params } = new PgDialect().sqlToQuery(clause as SQL);
+    const compact = text.replace(/\s+/g, ' ');
+
+    expect(compact).toContain(
+      `PARTITION BY coalesce('g' || (SELECT bl.group_id FROM book_links bl WHERE bl.book_id = ubs.book_id), 'b' || ubs.book_id) ORDER BY ${editionOrder}`,
+    );
+    expect(compact).toContain("b.status = 'present' AND b.library_id IN (");
+    expect(compact).toContain('WHERE ranked.work_rank = 1');
+    expect(params).toEqual([7, status, 1, 2]);
+    expect(params).not.toContain('skimmed');
+  });
+
+  it.each([
+    ['marked', '"user_book_status"."updated_at" DESC NULLS LAST, "books"."id" DESC'],
+    ['finished', '"user_book_status"."finished_at" DESC NULLS LAST, "user_book_status"."updated_at" DESC NULLS LAST, "books"."id" DESC'],
+  ] as const)('sorts %s by the reader status row, joined in', async (sortOrder, expected) => {
+    const { service, db } = makeService([[], [{ total: 0 }]]);
+
+    await testable(service).paginatedBookQuery({ kind: 'where' }, sortOrder, 1, 8, 7);
+
+    const [ids] = selectChains(db);
+    expect(ids!.leftJoin).toHaveBeenCalledTimes(2);
+    expect(orderText(ids!)).toBe(expected);
+  });
+
   it('every sort order includes a books.id tiebreaker as its final ORDER BY clause', async () => {
     const sortOrders = [
       'recent',
@@ -874,6 +906,10 @@ describe('OpdsBookService', () => {
       'updated_asc',
       'recently_read',
       'recently_read_asc',
+      'marked',
+      'marked_asc',
+      'finished',
+      'finished_asc',
       'last_read',
       'last_read_asc',
       'title_asc',
