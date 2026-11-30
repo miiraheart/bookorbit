@@ -6,6 +6,8 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Test } from '@nestjs/testing';
 import type { FastifyReply } from 'fastify';
 
+import type { KoreaderCatalogBookListItem } from '@bookorbit/types';
+
 import type { RequestUser } from '../../common/types/request-user';
 import { KoreaderAnnotationExchangeService } from './koreader-annotation-exchange.service';
 import { KoreaderAuthGuard } from './koreader-auth.guard';
@@ -21,13 +23,46 @@ import { KoreaderStatsService } from './koreader-stats.service';
 type Request = { url: string; method?: string; headers?: Record<string, string>; body?: string };
 type DeviceManifest = {
   config: { file: string };
-  browse: { url: string; headers: Record<string, string>; lists: { title: string; url: string }[]; search: { url: string }; page_size: number };
+  browse: {
+    url: string;
+    headers: Record<string, string>;
+    items: string;
+    fields: Record<'title' | 'author' | 'id' | 'url', string>;
+    lists: { title: string; url: string }[];
+    search: { url: string };
+    page_size: number;
+  };
   download: { url: string; headers: Record<string, string> };
   events: Record<string, { request: Request }>;
 };
 
 const device = JSON.parse(readFileSync(resolve(__dirname, '../../../../xteink-plugin/bookorbit/device.json'), 'utf8')) as DeviceManifest;
 const reader = { id: 1, username: 'mira', isSuperuser: false, permissions: [] } as unknown as RequestUser;
+
+const listItem: KoreaderCatalogBookListItem = {
+  id: 6498,
+  title: 'The September House',
+  authors: ['Carissa Orlando', 'Second Author'],
+  seriesId: null,
+  seriesName: null,
+  seriesIndex: null,
+  progressPercentage: 51,
+  lastReadAt: '2026-11-28T22:17:26.012Z',
+  readStatus: 'reading',
+  formats: ['epub', 'm4b'],
+  hasCover: true,
+  thumbnailUrl: '/api/v1/koreader/plugin/catalog/books/6498/thumbnail',
+  detailUrl: '/api/v1/koreader/plugin/catalog/books/6498',
+  addedAt: '2026-11-20T10:00:00.000Z',
+  updatedAt: '2026-11-28T10:47:17.908Z',
+  epubFileName: 'The September House - Carissa Orlando (6498).epub',
+};
+
+// The firmware's JSON list selectors: dotted paths with numeric array indexes, an empty path for the root.
+function resolvePath(value: unknown, path: string): unknown {
+  if (!path) return value;
+  return path.split('.').reduce<unknown>((node, key) => (node == null ? undefined : (node as Record<string, unknown>)[key]), value);
+}
 
 // What CrossInk substitutes into the templates: the config file, the page, the item and the session event.
 const SAMPLE_VALUES: Record<string, string> = {
@@ -73,7 +108,7 @@ const browseUrls = [
 describe('xteink-plugin/bookorbit/device.json against the real request validation', () => {
   let app: NestFastifyApplication;
   const catalogService = {
-    getBooksPage: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, size: 8 }),
+    getBooksPage: vi.fn().mockResolvedValue({ items: [listItem], total: 1, page: 1, size: 8 }),
     streamBookFile: vi.fn((_user: RequestUser, _bookId: number, reply: FastifyReply) => reply.send('epub')),
   };
   const statsService = { uploadPageStats: vi.fn().mockResolvedValue({ accepted: 2, unmatched: [] }) };
@@ -130,6 +165,18 @@ describe('xteink-plugin/bookorbit/device.json against the real request validatio
 
     expect(response.statusCode).toBe(400);
     expect(catalogService.getBooksPage).not.toHaveBeenCalled();
+  });
+
+  it('reads each row with the manifest selectors the way the firmware list parser does', async () => {
+    const response = await app.inject({ method: 'GET', url: fill(device.browse.url), headers: browseHeaders() });
+    const rows = resolvePath(response.json(), device.browse.items) as unknown[];
+
+    expect(rows).toHaveLength(1);
+    const { fields } = device.browse;
+    expect(resolvePath(rows[0], fields.title)).toBe('The September House');
+    expect(resolvePath(rows[0], fields.author)).toBe('Carissa Orlando');
+    expect(String(resolvePath(rows[0], fields.id))).toBe('6498');
+    expect(resolvePath(rows[0], fields.url)).toBe('The September House - Carissa Orlando (6498).epub');
   });
 
   it('sends Want to read and Finished as the exact-status lists in their home shelf order', async () => {
