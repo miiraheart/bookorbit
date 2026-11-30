@@ -409,8 +409,6 @@ export class OpdsBookService {
 
     if (filters?.ids) clauses.push(inArray(books.id, filters.ids));
 
-    if (filters?.excludeIds?.length) clauses.push(this.excludeBookIdsClause(filters.excludeIds));
-
     if (filters?.collectionId) {
       clauses.push(
         sql`${books.id} IN (SELECT ${collectionBooks.bookId} FROM ${collectionBooks} WHERE ${collectionBooks.collectionId} = ${filters.collectionId})`,
@@ -427,22 +425,10 @@ export class OpdsBookService {
     if (seriesFilter) clauses.push(this.buildSeriesMembershipClause(seriesFilter));
 
     const format = filters?.format?.trim().toLowerCase();
-    const formatClause = format
-      ? sql`${books.id} IN (SELECT ${bookFiles.bookId} FROM ${bookFiles} WHERE ${bookFiles.role} = 'content' AND lower(${bookFiles.format}) = ${format})`
-      : undefined;
-    if (formatClause) clauses.push(formatClause);
-
-    const contentFilterClauses = !isSuperuser && contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
-
-    if (filters?.readStatus) {
-      // The edition a work shows as is picked among the editions this list could show at all.
-      const editionClauses = [
-        inArray(books.libraryId, accessibleIds),
-        ...(formatClause ? [formatClause] : []),
-        ...contentFilterClauses,
-        ...(filters.excludeAudioOnly ? [excludeAudioOnlyBooks()] : []),
-      ];
-      clauses.push(this.buildReadStatusClause(userId, filters.readStatus, editionClauses));
+    if (format) {
+      clauses.push(
+        sql`${books.id} IN (SELECT ${bookFiles.bookId} FROM ${bookFiles} WHERE ${bookFiles.role} = 'content' AND lower(${bookFiles.format}) = ${format})`,
+      );
     }
 
     if (filters?.q) {
@@ -450,11 +436,18 @@ export class OpdsBookService {
       if (searchClause) clauses.push(searchClause);
     }
 
-    clauses.push(...contentFilterClauses);
+    if (!isSuperuser && contentFilters) clauses.push(...buildContentFilterClauses(contentFilters, this.db));
 
     if (filters?.excludeAudioOnly) clauses.push(excludeAudioOnlyBooks());
 
-    return { where: and(...clauses)!, contextSeries: seriesFilter };
+    // A work's edition is picked among the editions every other filter of this list keeps, so a
+    // library, search or series filter never hides a work through a sibling outside it. The device
+    // exclusion is left out on purpose: a work whose picked edition is already on the device is
+    // already there, and offering a sibling edition instead would add a second copy of it.
+    const statusClauses = filters?.readStatus ? [this.buildReadStatusClause(userId, filters.readStatus, [...clauses])] : [];
+    const excludeClauses = filters?.excludeIds?.length ? [this.excludeBookIdsClause(filters.excludeIds)] : [];
+
+    return { where: and(...clauses, ...statusClauses, ...excludeClauses)!, contextSeries: seriesFilter };
   }
 
   // One bound array however long the list: a parameter per id would run into Postgres's
@@ -599,8 +592,8 @@ export class OpdsBookService {
     return sql`${books.id} IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${statuses})`;
   }
 
-  // The inner `books` shadows the outer one, so `editionClauses` written against `books` judge each
-  // candidate edition rather than the row the outer query is filtering.
+  // The inner `books` and `book_metadata` shadow the outer ones, so `editionClauses` written against
+  // them judge each candidate edition rather than the row the outer query is filtering.
   private buildExactStatusClause(userId: number, status: keyof typeof EXACT_STATUS_EDITION_ORDER, editionClauses: SQL[]): SQL {
     const candidate = and(eq(books.status, 'present'), ...editionClauses)!;
     return sql`${books.id} IN (
@@ -609,6 +602,7 @@ export class OpdsBookService {
           row_number() OVER (PARTITION BY ${workKeySql(sql`ubs.book_id`)} ORDER BY ${EXACT_STATUS_EDITION_ORDER[status]}) AS work_rank
         FROM ${userBookStatus} ubs
         INNER JOIN ${books} ON ${books.id} = ubs.book_id
+        LEFT JOIN ${bookMetadata} ON ${bookMetadata.bookId} = ${books.id}
         WHERE ubs.user_id = ${userId} AND ubs.status = ${status} AND ${candidate}
       ) ranked
       WHERE ranked.work_rank = 1
