@@ -1,0 +1,7 @@
+{
+  "server": "https://your-bookorbit-host.example",
+  "user": "<your BookOrbit KOReader username>",
+  "key": "<md5 of your BookOrbit KOReader password>",
+  "device_id": "xteink-x3",
+  "dest_dir": "/Books/BookOrbit"
+}
