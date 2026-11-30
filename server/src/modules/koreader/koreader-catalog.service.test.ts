@@ -2445,13 +2445,32 @@ describe('KoreaderCatalogService exact-status lists', () => {
     const { service, opdsBookService } = makeService();
     const user = makeUser({ id: 4 });
 
+    const entry = (id: number, title: string, authors: string[]) => ({
+      id,
+      title,
+      folderPath: `/books/${id}`,
+      addedAt: new Date('2026-01-05T00:00:00.000Z'),
+      updatedAt: new Date('2026-02-05T00:00:00.000Z'),
+      description: null,
+      seriesId: null,
+      seriesName: null,
+      seriesIndex: null,
+      language: 'fr',
+      publisher: null,
+      isbn13: null,
+      hasCover: false,
+      authors,
+      files: [{ id: id * 10, format: 'epub' }],
+    });
+    opdsBookService.getBooksPage.mockResolvedValueOnce({
+      total: 2,
+      entries: [entry(31, '7 ans après...', ['Guillaume Musso']), entry(32, 'Who: are "you"?', [])],
+    });
+
     const page = await service.getBooksPage(user, makeQuery({ readStatus: 'read', sort: 'recently_finished', page: 1, size: 8 }) as never);
 
     expect(opdsBookService.getBooksPage).toHaveBeenCalledWith(4, 'finished', 1, 8, { readStatus: 'read' }, false, user.contentFilters);
-    for (const item of page.items) {
-      expect(item.epubFileName).toMatch(/ \(\d+\)\.epub$/);
-      expect(item.epubFileName).not.toContain('..');
-    }
+    expect(page.items.map((item) => item.epubFileName)).toEqual(['7 ans après. - Guillaume Musso (31).epub', 'Who_ are _you__ (32).epub']);
   });
 });
 

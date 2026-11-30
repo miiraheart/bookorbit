@@ -25,6 +25,13 @@ describe('deviceEpubFileName', () => {
     expect(name).toMatch(/[^ .] \(123456\)\.epub$/);
   });
 
+  it('turns braces into parentheses, so CrossInk never reads part of the name as a template token', () => {
+    const name = deviceEpubFileName(8, 'The {title_enc} Affair {id}', ['{author}']);
+
+    expect(name).toBe('The (title_enc) Affair (id) - (author) (8).epub');
+    expect(name).not.toMatch(/[{}]/);
+  });
+
   it('falls back to a placeholder when the title has nothing usable', () => {
     expect(deviceEpubFileName(5, '...', [])).toBe('_ (5).epub');
     expect(deviceEpubFileName(5, '', [' '])).toBe('_ (5).epub');

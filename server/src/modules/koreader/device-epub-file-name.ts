@@ -6,6 +6,11 @@ function withoutControlCharacters(value: string): string {
   return Array.from(value, (char) => (char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 ? ' ' : char)).join('');
 }
 
+// CrossInk expands `{title_enc}` and the like after it has put this name into the filename template.
+function withoutTemplateBraces(value: string): string {
+  return value.replace(/\{/g, '(').replace(/\}/g, ')');
+}
+
 function truncateToBytes(value: string, maxBytes: number): string {
   let out = '';
   let bytes = 0;
@@ -26,7 +31,7 @@ function truncateToBytes(value: string, maxBytes: number): string {
 export function deviceEpubFileName(bookId: number, title: string, authors: readonly string[]): string {
   const author = authors.find((name) => name.trim().length > 0)?.trim();
   const label = author ? `${title.trim()} - ${author}` : title.trim();
-  const cleaned = sanitizePathSegment(withoutControlCharacters(label).replace(/\.{2,}/g, '.'));
+  const cleaned = sanitizePathSegment(withoutTemplateBraces(withoutControlCharacters(label)).replace(/\.{2,}/g, '.'));
   const stem = truncateToBytes(cleaned, MAX_STEM_BYTES).replace(/[ .]+$/, '');
   return `${stem || 'book'} (${bookId}).epub`;
 }
