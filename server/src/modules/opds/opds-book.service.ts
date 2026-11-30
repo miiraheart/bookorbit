@@ -426,17 +426,23 @@ export class OpdsBookService {
     const seriesFilter = this.resolveSeriesFilter(filters);
     if (seriesFilter) clauses.push(this.buildSeriesMembershipClause(seriesFilter));
 
-    if (filters?.format) {
-      const format = filters.format.trim().toLowerCase();
-      if (format) {
-        clauses.push(
-          sql`${books.id} IN (SELECT ${bookFiles.bookId} FROM ${bookFiles} WHERE ${bookFiles.role} = 'content' AND lower(${bookFiles.format}) = ${format})`,
-        );
-      }
-    }
+    const format = filters?.format?.trim().toLowerCase();
+    const formatClause = format
+      ? sql`${books.id} IN (SELECT ${bookFiles.bookId} FROM ${bookFiles} WHERE ${bookFiles.role} = 'content' AND lower(${bookFiles.format}) = ${format})`
+      : undefined;
+    if (formatClause) clauses.push(formatClause);
+
+    const contentFilterClauses = !isSuperuser && contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
 
     if (filters?.readStatus) {
-      clauses.push(this.buildReadStatusClause(userId, filters.readStatus, accessibleIds));
+      // The edition a work shows as is picked among the editions this list could show at all.
+      const editionClauses = [
+        inArray(books.libraryId, accessibleIds),
+        ...(formatClause ? [formatClause] : []),
+        ...contentFilterClauses,
+        ...(filters.excludeAudioOnly ? [excludeAudioOnlyBooks()] : []),
+      ];
+      clauses.push(this.buildReadStatusClause(userId, filters.readStatus, editionClauses));
     }
 
     if (filters?.q) {
@@ -444,9 +450,7 @@ export class OpdsBookService {
       if (searchClause) clauses.push(searchClause);
     }
 
-    if (!isSuperuser && contentFilters) {
-      clauses.push(...buildContentFilterClauses(contentFilters, this.db));
-    }
+    clauses.push(...contentFilterClauses);
 
     if (filters?.excludeAudioOnly) clauses.push(excludeAudioOnlyBooks());
 
@@ -586,8 +590,8 @@ export class OpdsBookService {
       .sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0));
   }
 
-  private buildReadStatusClause(userId: number, readStatus: CatalogReadStatusFilter, accessibleIds?: readonly number[]): SQL {
-    if (readStatus === 'want_to_read' || readStatus === 'read') return this.buildExactStatusClause(userId, readStatus, accessibleIds);
+  private buildReadStatusClause(userId: number, readStatus: CatalogReadStatusFilter, editionClauses: SQL[] = []): SQL {
+    if (readStatus === 'want_to_read' || readStatus === 'read') return this.buildExactStatusClause(userId, readStatus, editionClauses);
     if (readStatus === 'unread') {
       return sql`${books.id} NOT IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${ACTIVE_READ_STATUSES})`;
     }
@@ -595,15 +599,17 @@ export class OpdsBookService {
     return sql`${books.id} IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${statuses})`;
   }
 
-  private buildExactStatusClause(userId: number, status: keyof typeof EXACT_STATUS_EDITION_ORDER, accessibleIds?: readonly number[]): SQL {
-    const libraryClause = accessibleIds?.length ? sql`AND b.library_id IN ${[...accessibleIds]}` : sql``;
+  // The inner `books` shadows the outer one, so `editionClauses` written against `books` judge each
+  // candidate edition rather than the row the outer query is filtering.
+  private buildExactStatusClause(userId: number, status: keyof typeof EXACT_STATUS_EDITION_ORDER, editionClauses: SQL[]): SQL {
+    const candidate = and(eq(books.status, 'present'), ...editionClauses)!;
     return sql`${books.id} IN (
       SELECT ranked.book_id FROM (
         SELECT ubs.book_id,
           row_number() OVER (PARTITION BY ${workKeySql(sql`ubs.book_id`)} ORDER BY ${EXACT_STATUS_EDITION_ORDER[status]}) AS work_rank
         FROM ${userBookStatus} ubs
-        INNER JOIN ${books} b ON b.id = ubs.book_id
-        WHERE ubs.user_id = ${userId} AND ubs.status = ${status} AND b.status = 'present' ${libraryClause}
+        INNER JOIN ${books} ON ${books.id} = ubs.book_id
+        WHERE ubs.user_id = ${userId} AND ubs.status = ${status} AND ${candidate}
       ) ranked
       WHERE ranked.work_rank = 1
     )`;
