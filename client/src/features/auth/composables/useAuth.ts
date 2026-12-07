@@ -25,6 +25,7 @@ import { resetWhatsNew } from '@/features/whats-new/composables/useWhatsNew'
 import { resetLibraries } from '@/features/library/composables/useLibraries'
 import { resetSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import { resetCollections } from '@/features/collection/composables/useCollections'
+import { resetNextUp } from '@/features/next-up/composables/useNextUp'
 import { resetBrowseCounts } from '@/composables/useBrowseCounts'
 import { resetBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { clearReleaseSearchCache } from '@/features/book-requests/composables/useReleasePicker'
@@ -76,6 +77,7 @@ function clearAuth() {
   resetLibraries()
   resetSmartScopes()
   resetCollections()
+  resetNextUp()
   resetBrowseCounts()
   resetBookRequestSummary()
   clearReleaseSearchCache()

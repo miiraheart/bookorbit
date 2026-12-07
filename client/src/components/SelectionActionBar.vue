@@ -15,6 +15,7 @@ import {
   FolderPlus,
   ImageDown,
   ImageUp,
+  ListEnd,
   Lock,
   Loader2,
   Mail,
@@ -84,6 +85,8 @@ const props = withDefaults(
     count: number
     visible: boolean
     inCollection?: boolean
+    /** Offers "Add to Next Up" for the selected books. */
+    offerNextUp?: boolean
     allowGeneration?: boolean
     inFlight?: BulkRunInFlight | null
     // Selection is query-scoped (all matching across pages), so individual ids aren't enumerable.
@@ -105,6 +108,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'add-to-collection': []
+  'add-to-next-up': []
   'remove-from-collection': []
   edit: []
   'edit-individually': []
@@ -579,6 +583,21 @@ watch(
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top">{{ t('components.selectionActionBar.addToCollection') }}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip v-if="offerNextUp">
+              <TooltipTrigger as-child>
+                <button
+                  data-testid="action-add-to-next-up"
+                  :disabled="count === 0"
+                  :class="[BTN_ICON, count > 0 ? BTN_PRIMARY : BTN_DISABLED]"
+                  :aria-label="t('components.selectionActionBar.addToNextUp')"
+                  @click="emit('add-to-next-up')"
+                >
+                  <ListEnd :size="ICON_SIZE" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{{ t('components.selectionActionBar.addToNextUp') }}</TooltipContent>
             </Tooltip>
 
             <Tooltip v-if="inCollection">

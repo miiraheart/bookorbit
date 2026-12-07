@@ -5,6 +5,7 @@ import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
 import BookMediaMarks from './BookMediaMarks.vue'
+import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
@@ -884,6 +885,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                     <FolderPlus class="size-4 mr-2" />
                     {{ t('book.actions.addToCollection') }}
                   </DropdownMenuItem>
+                  <NextUpMenuItems :book-id="book.id" />
                   <DropdownMenuSub v-if="canEditMetadata">
                     <DropdownMenuSubTrigger data-testid="book-menu-metadata">
                       <Pencil class="size-4 mr-2" />
@@ -1041,6 +1043,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               <FolderPlus class="size-4 mr-2" />
               {{ t('book.actions.addToCollection') }}
             </DropdownMenuItem>
+            <NextUpMenuItems :book-id="book.id" />
             <DropdownMenuSub v-if="canEditMetadata">
               <DropdownMenuSubTrigger data-testid="book-menu-metadata">
                 <Pencil class="size-4 mr-2" />

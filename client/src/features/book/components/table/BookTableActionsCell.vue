@@ -22,6 +22,7 @@ import { useRefreshingBooks } from '@/features/book/composables/useRefreshingBoo
 import { detectChangedColumns, mergeBookCardWithDetail } from '@/features/book/lib/book-card-mapper'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import BookCreateMenuItems from '../BookCreateMenuItems.vue'
+import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { useBookCreateActions } from '../../composables/useBookCreateActions'
 import type { BookCard } from '@bookorbit/types'
 
@@ -117,6 +118,7 @@ async function handleRefresh() {
           <FolderPlus :size="13" class="mr-2" />
           {{ t('book.table.actions.addToCollection') }}
         </DropdownMenuItem>
+        <NextUpMenuItems :book-id="book.id" />
         <DropdownMenuSub v-if="canEditMetadata">
           <DropdownMenuSubTrigger data-testid="book-menu-metadata">
             <Pencil :size="13" class="mr-2" />

@@ -8,6 +8,7 @@ import MetadataExportDialog from '@/features/book/components/MetadataExportDialo
 import MoveToLibrarySheet from '@/features/book/components/MoveToLibrarySheet.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
+import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import GoodreadsOwnedSheet from './GoodreadsOwnedSheet.vue'
 import type { GoodreadsLibrary } from '../composables/useGoodreadsLibrary'
 
@@ -18,7 +19,13 @@ const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/compon
  * The library's selection bar and book sheets for owned Goodreads copies, the same set BookListDialogs
  * mounts. That one needs a whole library listing page; this page has a shell and no listing scope.
  */
-defineProps<{ library: GoodreadsLibrary }>()
+const props = defineProps<{ library: GoodreadsLibrary }>()
+
+const nextUp = useNextUp()
+
+function handleAddToNextUp() {
+  void nextUp.add({ bookIds: [...props.library.selectedIds] })
+}
 </script>
 
 <template>
@@ -51,7 +58,9 @@ defineProps<{ library: GoodreadsLibrary }>()
     @send="library.openSendBook"
     @download="library.handleDownloadFiles"
     @export-metadata="library.openMetadataExport"
+    offer-next-up
     @add-to-collection="library.openAddToCollection"
+    @add-to-next-up="handleAddToNextUp"
     @edit="library.handleEditSelected"
     @edit-individually="library.handleEditIndividually"
     @refresh-metadata="library.handleBulkRefreshMetadata"

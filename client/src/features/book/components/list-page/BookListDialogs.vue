@@ -9,6 +9,7 @@ import MetadataExportDialog from '@/features/book/components/MetadataExportDialo
 import MoveToLibrarySheet from '@/features/book/components/MoveToLibrarySheet.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
+import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import type { BookListPage } from '@/features/book/composables/useBookListPage'
 
 const BookGenerationDialog = defineAsyncComponent(() => import('@/features/book-generation/components/BookGenerationDialog.vue'))
@@ -29,6 +30,12 @@ const emit = defineEmits<{ removeFromCollection: [] }>()
 
 function handleRemoveFromCollection() {
   emit('removeFromCollection')
+}
+
+const nextUp = useNextUp()
+
+function handleAddToNextUp() {
+  void nextUp.add({ bookIds: [...props.page.selectedIds] })
 }
 </script>
 
@@ -58,7 +65,9 @@ function handleRemoveFromCollection() {
     @download="page.handleDownloadFiles"
     @export-metadata="page.openMetadataExport"
     @export-story-guides="page.openStoryGuideExport"
+    offer-next-up
     @add-to-collection="page.openAddToCollection"
+    @add-to-next-up="handleAddToNextUp"
     @remove-from-collection="handleRemoveFromCollection"
     @edit="page.handleEditSelected"
     @edit-individually="page.handleEditIndividually"

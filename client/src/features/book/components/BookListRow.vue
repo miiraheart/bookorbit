@@ -54,6 +54,7 @@ import { bookFormatEntries, formatKeyCode, formatKeyName, type BookFormatEntry }
 import BookCreateMenuItems from './BookCreateMenuItems.vue'
 import { formatChipStyle } from '@/features/book/lib/format-colors'
 import BookMediaMarks from './BookMediaMarks.vue'
+import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import ActivateLink from '@/components/ActivateLink.vue'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
@@ -576,6 +577,7 @@ function handleRowAuxClick(event: MouseEvent) {
             <FolderPlus class="size-4 mr-2" />
             {{ t('book.actions.addToCollection') }}
           </DropdownMenuItem>
+          <NextUpMenuItems :book-id="book.id" />
           <DropdownMenuSub v-if="canEditMetadata">
             <DropdownMenuSubTrigger data-testid="book-menu-metadata">
               <Pencil class="size-4 mr-2" />

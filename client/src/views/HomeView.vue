@@ -32,6 +32,7 @@ import BookUploadModal from '@/features/library/components/BookUploadModal.vue'
 import { useBookGenerationSelection } from '@/features/book-generation/composables/useBookGeneration'
 import SelectionActionBar from '@/components/SelectionActionBar.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
+import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import MoveToLibrarySheet from '@/features/book/components/MoveToLibrarySheet.vue'
 import { useMoveToLibraryTarget } from '@/features/book/composables/useMoveToLibraryTarget'
 import BulkEditMetadataDialog from '@/features/book/components/BulkEditMetadataDialog.vue'
@@ -809,6 +810,12 @@ async function handleCollapseSeriesUpdate(next: boolean) {
 }
 
 defineOptions({ name: 'HomeView' })
+
+const nextUp = useNextUp()
+
+function handleAddToNextUp() {
+  void nextUp.add(getSelectionPayload())
+}
 </script>
 
 <template>
@@ -1153,7 +1160,9 @@ defineOptions({ name: 'HomeView' })
       @download="handleDownloadFiles"
       @export-metadata="openMetadataExport(querySelection ? 'all-matching' : 'selected')"
       @export-story-guides="openStoryGuideExport"
+      offer-next-up
       @add-to-collection="addToCollectionOpen = true"
+      @add-to-next-up="handleAddToNextUp"
       :merge="mergeSelection"
       :link="linkSelection"
       :linked-selected="selectionHasLinked"

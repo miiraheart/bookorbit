@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { BookOpen, ExternalLink, Eye, Folder, FolderPlus, Headphones, Pencil, Trash2, X } from '@lucide/vue'
+import { BookOpen, ExternalLink, Eye, Folder, FolderPlus, Headphones, ListEnd, ListMinus, ListStart, Pencil, Trash2, X } from '@lucide/vue'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,6 +10,7 @@ import { formatBytes } from '@/lib/formatting'
 import { getProviderColor } from '@/lib/provider-colors'
 import { createBookProviderLinks } from '@/features/book/lib/provider-links'
 import { useBookDetail } from '../composables/useBookDetail'
+import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { useCoverVersions } from '../composables/useCoverVersions'
 import BookFormatChip from './BookFormatChip.vue'
 import { bookFormatEntries, fileFormatKey } from '../lib/book-formats'
@@ -165,6 +166,27 @@ function openDetails() {
 
 function toggleGenres() {
   genresExpanded.value = !genresExpanded.value
+}
+
+const nextUp = useNextUp()
+const queuedNext = computed(() => props.bookId !== null && nextUp.isQueued(props.bookId))
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) void nextUp.ensureLoaded()
+  },
+  { immediate: true },
+)
+
+function handlePlayNext() {
+  if (props.bookId !== null) void nextUp.add({ bookIds: [props.bookId] }, 'next')
+}
+
+function handleToggleNextUp() {
+  if (props.bookId === null) return
+  if (queuedNext.value) void nextUp.remove([props.bookId])
+  else void nextUp.add({ bookIds: [props.bookId] }, 'end')
 }
 
 function handleAddToCollection() {
@@ -444,6 +466,33 @@ function handleDelete() {
                 </button>
               </TooltipTrigger>
               <TooltipContent>{{ t('book.actions.addToCollection') }}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <button
+                  data-testid="quick-view-action-play-next"
+                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
+                  :aria-label="t('book.actions.playNext')"
+                  @click="handlePlayNext"
+                >
+                  <ListStart class="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{{ t('book.actions.playNext') }}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <button
+                  data-testid="quick-view-action-next-up"
+                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
+                  :aria-label="queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp')"
+                  @click="handleToggleNextUp"
+                >
+                  <ListMinus v-if="queuedNext" class="size-3.5" />
+                  <ListEnd v-else class="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{{ queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp') }}</TooltipContent>
             </Tooltip>
             <Tooltip v-if="canDeleteBook">
               <TooltipTrigger as-child>
