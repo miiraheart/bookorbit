@@ -6,6 +6,9 @@ import { personTokenKey } from '../../read-aloud-pairs/read-aloud-match-keys';
 import type { BookIdentity } from '../book-request.repository';
 import { isbn13ToIsbn10, isEditionIdProvider, providerIdColumn, sameFullTitle, workKeys, workTitleKey } from '../../work-match/work-match-keys';
 
+/** Fields that are a list and never null; every other field a lookup leaves is cleared with null. */
+const LIST_FIELDS: ReadonlySet<string> = new Set(['authors', 'narrators', 'genres', 'tags']);
+
 /**
  * Who a request import is filed as: the request's own title, author and work id, with the
  * file's embedded tags standing in for any of them the request lacks. Fields neither side has are
@@ -34,10 +37,11 @@ export function requestImportIdentity(
   // describe that other edition too. Nothing it found is kept: the file's own values stay.
   const disagrees = lookupDisagrees(request, embedded, fetched, source);
   const found = disagrees ? normalizeBookDockMetadata(fetched) : null;
+  const file = found ? normalizeBookDockMetadata(embedded) : null;
   for (const [field, value] of Object.entries(found ?? {})) {
     if (value === undefined) continue;
-    const own = embedded?.[field as keyof BookDockMetadata];
-    (identity as Record<string, unknown>)[field] = own !== undefined ? own : Array.isArray(value) ? [] : null;
+    const own = file?.[field as keyof BookDockMetadata];
+    (identity as Record<string, unknown>)[field] = own !== undefined ? own : LIST_FIELDS.has(field) ? [] : null;
   }
 
   const title = request.title.trim() || embedded?.title?.trim();

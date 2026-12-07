@@ -136,17 +136,27 @@ describe('requestImportIdentity', () => {
       subtitle: null,
       seriesName: null,
       seriesIndex: null,
-      seriesMemberships: [],
+      seriesMemberships: null,
       genres: [],
       abridged: null,
       pageCount: null,
       durationSeconds: null,
-      communityRatings: [],
+      communityRatings: null,
       publisher: 'Echo Point',
       publishedYear: null,
       description: null,
       isbn13: null,
     });
+  });
+
+  it("clears a wrong lookup's chapters rather than filing an empty list, and keeps the file's own duration however it was tagged", () => {
+    const lookup = { ...HARPMAN_LOOKUP, chapters: [{ title: 'One', startMs: 0 }], durationSeconds: 21600 } as BookDockMetadata;
+    const tags = { ...HARPMAN_TAGS, duration: 18000 } as unknown as BookDockMetadata;
+
+    const identity = requestImportIdentity(HARPMAN_REQUEST, tags, lookup);
+
+    expect(identity.chapters).toBeNull();
+    expect(identity.durationSeconds).toBe(18000);
   });
 
   it("drops a lookup that found another title by other people, even for a request made from the book's page", () => {
