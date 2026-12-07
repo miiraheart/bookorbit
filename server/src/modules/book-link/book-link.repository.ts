@@ -46,7 +46,7 @@ export class BookLinkRepository {
     return tx.select({ bookId: schema.books.id, libraryId: schema.books.libraryId }).from(schema.books).where(inArray(schema.books.id, bookIds));
   }
 
-  async createGroup(tx: LinkTx, leadBookId: number, userId: number): Promise<number> {
+  async createGroup(tx: LinkTx, leadBookId: number, userId: number | null): Promise<number> {
     const [row] = await tx.insert(schema.bookLinkGroups).values({ leadBookId, createdByUserId: userId }).returning({ id: schema.bookLinkGroups.id });
     return row.id;
   }
@@ -58,7 +58,7 @@ export class BookLinkRepository {
     await tx.delete(schema.bookLinkGroups).where(and(inArray(schema.bookLinkGroups.id, otherGroupIds), ne(schema.bookLinkGroups.id, groupId)));
   }
 
-  async addMembers(tx: LinkTx, groupId: number, bookIds: number[], userId: number): Promise<void> {
+  async addMembers(tx: LinkTx, groupId: number, bookIds: number[], userId: number | null): Promise<void> {
     if (bookIds.length === 0) return;
     await tx
       .insert(schema.bookLinks)

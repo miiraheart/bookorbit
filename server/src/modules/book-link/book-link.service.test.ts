@@ -171,6 +171,15 @@ describe('BookLinkService.linkSameWork', () => {
     expect(repository.absorbGroups).not.toHaveBeenCalled();
   });
 
+  it('records no user for a link the system makes on its own', async () => {
+    const { service, repository } = makeService();
+
+    await expect(service.linkSameWork(2588, 6618, null)).resolves.toBe('linked');
+
+    expect(repository.createGroup).toHaveBeenCalledWith({}, 2588, null);
+    expect(repository.addMembers).toHaveBeenCalledWith({}, 40, [2588, 6618], null);
+  });
+
   it('leaves a full group alone', async () => {
     const { service, repository } = makeService();
     repository.findMemberships.mockResolvedValue([{ bookId: 2588, groupId: 270, leadBookId: 2588 }]);

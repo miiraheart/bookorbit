@@ -91,9 +91,10 @@ export class BookLinkService {
    * rather than a person's: there is no access check, so the caller decides whose view it acts
    * for. The new book joins the shelf book's group, or a new group led by the shelf book. Nothing
    * changes when the two are already linked, when the new book is already in another group (two
-   * groups are never merged without a person), or when the group is full.
+   * groups are never merged without a person), or when the group is full. A null user records a
+   * link nobody asked for, such as one the scanner makes.
    */
-  async linkSameWork(shelfBookId: number, newBookId: number, userId: number): Promise<SameWorkLinkOutcome> {
+  async linkSameWork(shelfBookId: number, newBookId: number, userId: number | null): Promise<SameWorkLinkOutcome> {
     const outcome = await this.repository.transaction(async (tx): Promise<{ kind: SameWorkLinkOutcome; groupId?: number; members?: number[] }> => {
       const memberships = await this.repository.findMemberships([shelfBookId, newBookId], tx);
       const shelf = memberships.find((row) => row.bookId === shelfBookId);
