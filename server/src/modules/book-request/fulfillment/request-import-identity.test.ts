@@ -82,6 +82,25 @@ describe('requestImportIdentity', () => {
     ).toMatchObject({ coverUrl: null, description: 'From the tags.', language: 'en' });
   });
 
+  it("keeps the language, cover, blurb and own ISBN of the audiobook a lookup found for a request made from the ebook's page", () => {
+    const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'] };
+    const audiobook = { ...HARPMAN_LOOKUP, coverUrl: 'https://covers.example/audio.jpg', language: 'en' } as BookDockMetadata;
+
+    expect(filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, audiobook, ebook)).toMatchObject({
+      coverUrl: 'https://covers.example/audio.jpg',
+      description: 'A woman in a cage.',
+      language: 'en',
+      isbn13: '9781945492624',
+    });
+    const otherAuthor = { ...audiobook, authors: ['Jacqueline Wilson'] } as BookDockMetadata;
+    expect(filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, otherAuthor, ebook)).toMatchObject({
+      coverUrl: null,
+      description: null,
+      language: null,
+      isbn13: null,
+    });
+  });
+
   it("drops the cover, blurb and language of a lookup whose authors share no surname with the request's", () => {
     const filed = filedAs({ ...HARPMAN_REQUEST, isbn13: null }, HARPMAN_TAGS, {
       ...HARPMAN_LOOKUP,

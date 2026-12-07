@@ -34,7 +34,7 @@ export function requestImportIdentity(
   // A lookup that found another work would leave its provider ids on the book, and the next
   // metadata refresh would fetch that record again; its cover, blurb and language describe that
   // other edition too. The file's own values stay.
-  const disagrees = lookupDisagrees(request, fetched);
+  const disagrees = lookupDisagrees(request, fetched, source);
   if (disagrees) {
     for (const column of [...Object.values(PROVIDER_ID_COLUMNS), 'hardcoverEditionId', ...EDITION_DESCRIPTION_FIELDS] as const) {
       if (fetched?.[column]) identity[column] = embedded?.[column] ?? null;
@@ -99,10 +99,15 @@ function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadat
   return [...workKeys({ isbns: [fetched.isbn13, fetched.isbn10] }).isbn13s].some((isbn) => own.has(isbn));
 }
 
-/** The lookup names an ISBN the request never listed, or authors who share no surname with the request's. */
+/**
+ * The lookup names an ISBN the request never listed, or authors who share no surname with the
+ * request's. A request made from a book lists only that book's ISBN, the other format's, so there
+ * the file's own edition is expected to carry another one and only the authors can tell.
+ */
 function lookupDisagrees(
   request: Pick<BookRequestRow, 'authors' | 'isbn10' | 'isbn13' | 'metadataSources'>,
   fetched: BookDockMetadata | null,
+  source: BookIdentity | null,
 ): boolean {
   if (!fetched) return false;
   const requested = workKeys({
@@ -110,7 +115,8 @@ function lookupDisagrees(
     authors: request.authors,
   });
   const found = workKeys({ isbns: [fetched.isbn13, fetched.isbn10], authors: fetched.authors });
-  const isbnDiffers = requested.isbn13s.size > 0 && found.isbn13s.size > 0 && ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn));
+  const isbnDiffers =
+    !source && requested.isbn13s.size > 0 && found.isbn13s.size > 0 && ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn));
   const authorsDiffer =
     requested.surnames.size > 0 && found.surnames.size > 0 && ![...found.surnames].some((surname) => requested.surnames.has(surname));
   return isbnDiffers || authorsDiffer;

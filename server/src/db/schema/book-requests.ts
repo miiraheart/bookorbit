@@ -138,6 +138,13 @@ export const bookRequests = pgTable(
      */
     targetBookId: integer('target_book_id').references(() => books.id, { onDelete: 'set null' }),
 
+    /**
+     * The book whose page the request was made from, for its other format, whether or not the files
+     * can join it. Unlike `targetBookId` it is never cleared, so an import filed as a book of its own,
+     * in a library that refuses this format, is still linked to it as the same work.
+     */
+    sourceBookId: integer('source_book_id').references(() => books.id, { onDelete: 'set null' }),
+
     dedupeKey: varchar('dedupe_key', { length: 500 }).notNull(),
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -172,6 +179,9 @@ export const bookRequests = pgTable(
     index('book_requests_target_book_id_idx')
       .on(t.targetBookId)
       .where(sql`${t.targetBookId} is not null`),
+    index('book_requests_source_book_id_idx')
+      .on(t.sourceBookId)
+      .where(sql`${t.sourceBookId} is not null`),
     index('book_requests_self_serve_idx')
       .on(t.selfServe, t.status, t.createdAt)
       .where(sql`${t.selfServe}`),

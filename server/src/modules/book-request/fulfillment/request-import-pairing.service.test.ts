@@ -132,7 +132,7 @@ describe('RequestImportPairingService', () => {
     expect(linkRepo.transaction).not.toHaveBeenCalled();
   });
 
-  it('does not link on the request ISBN when the imported file does not say its language', async () => {
+  it('does not link on the request ISBN alone when the imported file does not say its language and the request names no book', async () => {
     const { service, linkRepo } = setup([EBOOK_2588, { ...AUDIOBOOK_6618, language: 'und' }]);
 
     await expect(service.pairImported({ ...HARPMAN_REQUEST, language: 'en' } as BookRequestRow, 6618)).resolves.toEqual({
@@ -140,6 +140,84 @@ describe('RequestImportPairingService', () => {
       bookIds: [2588],
     });
     expect(linkRepo.transaction).not.toHaveBeenCalled();
+  });
+
+  describe('an audiobook asked for from the page of an ebook in the Requests library, filed as a book of its own', () => {
+    /** The ebook she pressed Get audiobook on: library 19 takes ebooks only, so the import cannot join it. */
+    const pageEbook: WorkBookRow = { ...EBOOK_2588, bookId: 501, libraryId: 19 };
+    /** The import, which carries its own edition's ISBN, not the ebook's. */
+    const imported: WorkBookRow = { ...AUDIOBOOK_6618, bookId: 900, authors: ['Jacqueline Harpman'], providerIds: [] };
+    const fromPage = { ...HARPMAN_REQUEST, sourceBookId: 501, targetBookId: null, providerKey: null, providerId: null } as unknown as BookRequestRow;
+
+    it.each([
+      ['both in English', 'en', 'en'],
+      ['the ebook in English and the import silent', 'en', null],
+      ['both silent', 'eee', 'und'],
+      ['the ebook silent and the import in English', null, 'en'],
+    ])('links it to that ebook with %s', async (_case, ebookLanguage, importLanguage) => {
+      const { service, linkRepo } = setup(
+        [
+          { ...pageEbook, language: ebookLanguage },
+          { ...imported, language: importLanguage },
+        ],
+        {
+          libraryIds: [14, 19],
+        },
+      );
+
+      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'linked', bookId: 501 });
+      expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [501, 900], 1);
+    });
+
+    it('links it even when neither ISBN nor title ties the two, since she named the ebook', async () => {
+      const renamed = { ...pageEbook, isbn13: null, title: 'Je qui n’ai pas connu les hommes', language: null };
+      const { service } = setup([renamed, { ...imported, isbn13: '9781945492624' }], { libraryIds: [14, 19] });
+
+      await expect(service.pairImported({ ...fromPage, isbn13: null } as BookRequestRow, 900)).resolves.toEqual({ kind: 'linked', bookId: 501 });
+    });
+
+    it('only suggests it when the ebook is French and the import English', async () => {
+      const { service, linkRepo, store } = setup([{ ...pageEbook, language: 'fr' }, imported], { libraryIds: [14, 19] });
+
+      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'suggested', bookIds: [501] });
+      expect(linkRepo.transaction).not.toHaveBeenCalled();
+      expect(store.suggested).toEqual({ '900': [501] });
+    });
+
+    it('only suggests it when the import is abridged and the ebook says it is whole', async () => {
+      const { service, linkRepo } = setup(
+        [
+          { ...pageEbook, title: 'I Who Have Never Known Men (Unabridged)' },
+          { ...imported, title: 'I Who Have Never Known Men (Abridged)' },
+        ],
+        { libraryIds: [14, 19] },
+      );
+
+      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'suggested', bookIds: [501] });
+      expect(linkRepo.transaction).not.toHaveBeenCalled();
+    });
+
+    it('does not reach an ebook the requester cannot see', async () => {
+      const { service, linkRepo } = setup([pageEbook, imported], { libraryIds: [14] });
+
+      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'none' });
+      expect(linkRepo.transaction).not.toHaveBeenCalled();
+    });
+
+    it('also links to the book a join that fell through was pointed at, as a held import filed later still names it', async () => {
+      const { service } = setup(
+        [
+          { ...pageEbook, language: null },
+          { ...imported, language: null },
+        ],
+        { libraryIds: [14, 19] },
+      );
+
+      await expect(service.pairImported({ ...fromPage, sourceBookId: null, targetBookId: 501 } as BookRequestRow, 900)).resolves.toEqual({
+        kind: 'linked',
+        bookId: 501,
+      });
+    });
   });
 
   it('looks under the requester view: their libraries and their content filters', async () => {

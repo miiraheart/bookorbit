@@ -71,6 +71,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'email_send_log.book_id': 'repoint',
   'book_requests.matched_book_id': 'repoint',
   'book_requests.target_book_id': 'repoint',
+  'book_requests.source_book_id': 'repoint',
   'upload_sessions.target_book_id': 'repoint',
   'upload_sessions.result_book_id': 'repoint',
   'book_dock_kept_files.book_id': 'repoint',
@@ -92,6 +93,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
 export const BOOK_MERGE_SET_NULL_COLUMNS = [
   'book_requests.matched_book_id',
   'book_requests.target_book_id',
+  'book_requests.source_book_id',
   'email_send_log.book_id',
   'upload_sessions.target_book_id',
   'upload_sessions.result_book_id',

@@ -242,7 +242,8 @@ export class RequestVerificationService implements OnModuleInit {
     if (folderId === null) return { ok: false, reason: 'the destination library has no folder to file the book into' };
 
     // The book the request was made from, whose edition the lookup may have found instead of the file's.
-    const source = request.targetBookId === null ? null : ((await this.requests.findBookIdentity(request.targetBookId)) ?? null);
+    const sourceBookId = request.sourceBookId ?? request.targetBookId ?? null;
+    const source = sourceBookId === null ? null : ((await this.requests.findBookIdentity(sourceBookId)) ?? null);
     const result = await this.finalizeService.finalizeManagedFile(file.id, {
       libraryId: libraryId ?? undefined,
       folderId,

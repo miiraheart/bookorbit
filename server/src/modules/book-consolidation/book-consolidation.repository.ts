@@ -692,6 +692,7 @@ export class BookConsolidationRepository {
     const keep = hiddenRequestIds.length > 0 ? sql`and id not in ${hiddenRequestIds}` : sql``;
     await tx.execute(sql`update book_requests set matched_book_id = ${k}, updated_at = now() where matched_book_id = ${s} ${keep}`);
     await tx.execute(sql`update book_requests set target_book_id = ${k}, updated_at = now() where target_book_id = ${s} ${keep}`);
+    await tx.execute(sql`update book_requests set source_book_id = ${k}, updated_at = now() where source_book_id = ${s} ${keep}`);
     await tx.execute(sql`update upload_sessions set target_book_id = ${k}, updated_at = now() where target_book_id = ${s}`);
     await tx.execute(sql`update upload_sessions set result_book_id = ${k}, updated_at = now() where result_book_id = ${s}`);
     // A kept Book Dock original follows the book its copy now belongs to.

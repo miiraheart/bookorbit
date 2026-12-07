@@ -647,6 +647,18 @@ export class BookRequestRepository {
     return rows.length > 0;
   }
 
+  /** Names the book a request was made from, unless one is already named or the request has already landed. */
+  async setSourceBookIfUnset(id: number, bookId: number): Promise<boolean> {
+    const rows = await this.db
+      .update(bookRequests)
+      .set({ sourceBookId: bookId })
+      .where(
+        and(eq(bookRequests.id, id), isNull(bookRequests.sourceBookId), inArray(bookRequests.status, [...WORKER_WRITABLE_BOOK_REQUEST_STATUSES])),
+      )
+      .returning({ id: bookRequests.id });
+    return rows.length > 0;
+  }
+
   /** Where a book lives, or undefined when it is gone. */
   async findBookPlacement(bookId: number): Promise<BookPlacement | undefined> {
     const [row] = await this.db

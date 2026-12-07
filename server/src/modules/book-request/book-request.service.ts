@@ -196,6 +196,8 @@ interface PlanBase {
   selfServe: boolean;
   /** The book this half's files should join when they arrive, when there is one to join. */
   joinsBook: BookPlacement | null;
+  /** The book a missing format was requested from, joined or not. */
+  sourceBookId: number | null;
 }
 
 /** A submission that folds into a request somebody already made. */
@@ -348,7 +350,14 @@ export class BookRequestService {
         }
         try {
           return await this.joinPlanned(
-            { kind: 'join', existing: winner, work: plan.work, selfServe: plan.selfServe, joinsBook: plan.joinsBook },
+            {
+              kind: 'join',
+              existing: winner,
+              work: plan.work,
+              selfServe: plan.selfServe,
+              joinsBook: plan.joinsBook,
+              sourceBookId: plan.sourceBookId,
+            },
             subject,
           );
         } catch (joinError: unknown) {
@@ -531,6 +540,7 @@ export class BookRequestService {
     // A loose-file library cannot hold two formats as one book, and a library limited to other
     // formats would refuse the files, so there the request lands the way any other does and
     // becomes a book of its own.
+    const sourceBookId = half.targetBook?.bookId ?? null;
     const joinsBook =
       half.targetBook !== null &&
       half.targetBook.organizationMode === 'book_per_folder' &&
@@ -542,7 +552,7 @@ export class BookRequestService {
     // same torrent is exactly what the dedupe claim exists to prevent, so even a self-server is
     // folded - but folded as the person who is going to fulfil it, not as a bystander.
     const existing = await this.dedupe.findActiveRequestFor(work);
-    if (existing) return { kind: 'join', existing, selfServe, work, joinsBook };
+    if (existing) return { kind: 'join', existing, selfServe, work, joinsBook, sourceBookId };
 
     // Every requester is told about a copy they can already see. Content filters still apply, so a
     // request never reveals a book hidden from them; only a requester exempted from the filters for
@@ -636,6 +646,7 @@ export class BookRequestService {
       targetFolderId,
       matchedBookId: existingBookId,
       targetBookId: availableOnCreate ? null : (joinsBook?.bookId ?? null),
+      sourceBookId,
       dedupeKey: primaryDedupeKey(work),
       decidedByUserId: approvedOnCreate ? subject.id : null,
       decidedAt: approvedOnCreate ? new Date() : null,
@@ -653,6 +664,7 @@ export class BookRequestService {
       availableOnCreate,
       settledOnCreate,
       joinsBook,
+      sourceBookId,
       possiblyOwned,
     };
   }
@@ -667,6 +679,7 @@ export class BookRequestService {
     if (plan.joinsBook && plan.existing.targetLibraryId === plan.joinsBook.libraryId) {
       await this.repo.setTargetBookIfUnset(plan.existing.id, plan.joinsBook.bookId);
     }
+    if (plan.sourceBookId !== null) await this.repo.setSourceBookIfUnset(plan.existing.id, plan.sourceBookId);
     return result;
   }
 

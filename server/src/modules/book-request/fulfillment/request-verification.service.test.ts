@@ -971,6 +971,23 @@ describe('RequestVerificationService review surface', () => {
       expect(override.identity).toMatchObject({ isbn13: null, isbn10: null });
     });
 
+    it('still pairs the import with the ebook it was asked for from once the fallback clears the join', async () => {
+      const { service, pairing, requests } = pinnedImport({ sourceBookId: 42 });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(requests.updateIf).toHaveBeenCalledWith(7, expect.any(Array), expect.objectContaining({ targetBookId: null }));
+      expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7, sourceBookId: 42 }), 55);
+    });
+
+    it('reads the ebook a request that never joined it was made from', async () => {
+      const { service, requests } = makeService({ requestRow: { mediaKind: 'audiobook', targetBookId: null, sourceBookId: 42 } });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(requests.findBookIdentity).toHaveBeenCalledWith(42);
+    });
+
     it('keeps a compatible destination already chosen at approval', async () => {
       const { service, finalizeService, settings } = pinnedImport({ targetLibraryId: 5, targetFolderId: 6 });
 

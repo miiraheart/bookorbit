@@ -21,9 +21,10 @@ export type ImportPairingOutcome =
  * in the other medium, so an audiobook request meets the ebook in another library and the reverse.
  *
  * Only books the requester can see are considered: the libraries they reach, under their content
- * filters. A certain match (shared ISBN, edition id or existing link, in the imported book's own
- * stated language with alike editions) is linked; anything weaker is only put forward on the
- * read-along page. Never fails the import.
+ * filters. A certain match is linked; anything weaker is only put forward on the read-along page.
+ * The book the request was made from, or the book its companion landed as, was named by the
+ * requester, so it is linked unless the two editions conflict (another stated language, another
+ * volume, abridged against unabridged). Never fails the import.
  */
 @Injectable()
 export class RequestImportPairingService {
@@ -64,12 +65,18 @@ export class RequestImportPairingService {
     const visibility = workVisibilityFor(requester, await this.libraries.findAccessibleLibraryIds(requester));
     // The language the request asked for says nothing about what was downloaded: only the imported
     // book's own counts, so an English file grabbed for a French request is never linked as certain.
+    const named = [...new Set([request.sourceBookId, request.targetBookId])].filter((id): id is number => id != null);
     const matches = await this.works.findSameWorkBooks(
-      { identity: { ...requestWorkIdentity(request), language: null }, fromBookIds: [bookId], medium: OTHER_MEDIUM[request.mediaKind] },
+      {
+        identity: { ...requestWorkIdentity(request), language: null },
+        fromBookIds: [bookId],
+        namedBookIds: named,
+        medium: OTHER_MEDIUM[request.mediaKind],
+      },
       visibility,
     );
 
-    // The matcher's order: certain first, then ISBN over provider id over link, then the lowest id.
+    // The matcher's order: certain first, then the named book, ISBN, provider id, link, then the lowest id.
     const certain = matches.find((match) => match.confidence === 'certain');
     if (certain) return { kind: await this.links.linkSameWork(certain.bookId, bookId, request.userId), bookId: certain.bookId };
 

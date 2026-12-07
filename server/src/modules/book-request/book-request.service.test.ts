@@ -5,14 +5,21 @@ import {
   NotificationType,
   Permission,
   withRequiredPermissions,
+  type BookDockMetadata,
 } from '@bookorbit/types';
 
+import type { BookRequestRow } from '../../db/schema';
+import { mergeBookDockMetadata } from '../book-dock/book-dock-finalize.service';
+import { BookLinkService } from '../book-link/book-link.service';
+import { emptyReadAlongPairsStore } from '../read-aloud-pairs/read-aloud-pairs-store';
 import { WorkMatchService, type WorkVisibility } from '../work-match/work-match.service';
 import type { WorkBookRow, WorkMatchRepository } from '../work-match/work-match.repository';
 import { BookRequestAttributionService } from './book-request-attribution.service';
 import { BookRequestDedupeService } from './book-request-dedupe.service';
 import { BookRequestNotifier } from './book-request-notifier.service';
 import { BookRequestService } from './book-request.service';
+import { requestImportIdentity } from './fulfillment/request-import-identity';
+import { RequestImportPairingService } from './fulfillment/request-import-pairing.service';
 import type { RequestUser } from '../../common/types/request-user';
 
 /**
@@ -133,6 +140,7 @@ function makeService(
     createPair: vi.fn().mockResolvedValue([]),
     linkCompanions: vi.fn().mockResolvedValue(true),
     setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
+    setSourceBookIfUnset: vi.fn().mockResolvedValue(true),
     findByIds: vi.fn().mockResolvedValue([]),
     findBookPlacement: vi.fn().mockResolvedValue(undefined),
     findBookMediaKinds: vi.fn().mockResolvedValue(new Set()),
@@ -2475,7 +2483,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
 
     expect(automationSettings.resolveDestinationFor).toHaveBeenCalledWith('ebook');
     expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ targetBookId: null, targetLibraryId: 7, targetFolderId: 21 }),
+      expect.objectContaining({ targetBookId: null, sourceBookId: 42, targetLibraryId: 7, targetFolderId: 21 }),
       expect.any(Array),
     );
   });
@@ -2532,6 +2540,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
 
     expect(result.subscribed).toBe(true);
     expect(repo.setTargetBookIfUnset).toHaveBeenCalledWith(7, 42);
+    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(7, 42);
   });
 
   it("leaves a request it joins unpinned when the book's library keeps that format out", async () => {
@@ -2550,6 +2559,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
 
     expect(result.subscribed).toBe(true);
     expect(repo.setTargetBookIfUnset).not.toHaveBeenCalled();
+    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(7, 42);
   });
 });
 
@@ -3141,5 +3151,183 @@ describe('BookRequestService.submit already-owned check', () => {
     await service.submit({ ...ebookRequest, mediaKind: 'audiobook', targetLibraryId: 14 }, user());
 
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+  });
+});
+
+/**
+ * The whole chain behind "I cannot get the audiobook from the book page": an EPUB with no stated
+ * language, in the Requests library, which takes ebooks only, so the audiobook becomes a book of its own.
+ */
+describe('an audiobook asked for from the page of an EPUB that states no language', () => {
+  const ISBN_EPUB = '9781473570801';
+  const ISBN_AUDIO = '9781945492624';
+  const title = 'I Who Have Never Known Men';
+  const authors = ['Jacqueline Harpman'];
+
+  function chain() {
+    const shelf: WorkBookRow[] = [
+      {
+        bookId: 501,
+        libraryId: 19,
+        title,
+        authors,
+        subtitle: null,
+        language: 'eee',
+        abridged: false,
+        isbn10: null,
+        isbn13: ISBN_EPUB,
+        providerIds: [],
+        formats: ['epub'],
+        linkGroupId: null,
+      },
+    ];
+    const visible = (visibility: WorkVisibility, row: WorkBookRow) =>
+      visibility === null || visibility.libraryIds === null || visibility.libraryIds.includes(row.libraryId);
+    const shelfRepo = {
+      findBooks: vi.fn((ids: number[], visibility: WorkVisibility) =>
+        Promise.resolve(shelf.filter((row) => ids.includes(row.bookId) && visible(visibility, row))),
+      ),
+      findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => Promise.resolve(shelf.filter((row) => visible(visibility, row)))),
+      findLinkMembers: vi.fn((groupIds: number[], visibility: WorkVisibility) =>
+        Promise.resolve(shelf.filter((row) => row.linkGroupId !== null && groupIds.includes(row.linkGroupId) && visible(visibility, row))),
+      ),
+    };
+    const works = new WorkMatchService(shelfRepo as unknown as WorkMatchRepository);
+    const dedupe = new BookRequestDedupeService(
+      { findActiveByDedupeKeys: vi.fn().mockResolvedValue(new Map()), findSubscribedRequestIds: vi.fn().mockResolvedValue(new Set()) } as never,
+      works,
+    );
+
+    // The link store is the shelf itself, so a link the pairing makes is what the matcher reads next.
+    const linkRepo = {
+      transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work({})),
+      findMemberships: vi.fn((ids: number[]) =>
+        Promise.resolve(
+          shelf
+            .filter((row) => ids.includes(row.bookId) && row.linkGroupId !== null)
+            .map((row) => ({ bookId: row.bookId, groupId: row.linkGroupId!, leadBookId: null })),
+        ),
+      ),
+      findMemberIds: vi.fn((groupIds: number[]) =>
+        Promise.resolve(shelf.filter((row) => row.linkGroupId !== null && groupIds.includes(row.linkGroupId)).map((row) => row.bookId)),
+      ),
+      findBookLibraries: vi.fn().mockResolvedValue([]),
+      createGroup: vi.fn().mockResolvedValue(40),
+      addMembers: vi.fn((_tx: unknown, groupId: number, bookIds: number[]) => {
+        for (const row of shelf) if (bookIds.includes(row.bookId)) row.linkGroupId = groupId;
+        return Promise.resolve();
+      }),
+    };
+    const links = new BookLinkService(
+      linkRepo as never,
+      {} as never,
+      { emitBookLinksChanged: vi.fn() } as never,
+      { notifyChanged: vi.fn() } as never,
+    );
+    const readAlong = {
+      update: vi.fn((apply: (store: ReturnType<typeof emptyReadAlongPairsStore>) => unknown) => Promise.resolve(apply(emptyReadAlongPairsStore()))),
+    };
+    const pairing = new RequestImportPairingService(
+      { findActingUser: vi.fn().mockResolvedValue(user()) } as never,
+      { findAccessibleLibraryIds: vi.fn().mockResolvedValue([14, 19]) } as never,
+      works,
+      links,
+      readAlong as never,
+    );
+
+    const fixture = makeService({
+      dedupe: {
+        findOwnedBookFor: dedupe.findOwnedBookFor.bind(dedupe),
+        ownedHint: dedupe.ownedHint.bind(dedupe),
+        findActiveRequestFor: dedupe.findActiveRequestFor.bind(dedupe),
+      },
+      repo: {
+        findBookPlacement: vi.fn().mockResolvedValue({
+          bookId: 501,
+          libraryId: 19,
+          libraryFolderId: 3,
+          folderPath: '/requests/harpman',
+          status: 'present',
+          organizationMode: 'book_per_folder',
+          allowedFormats: ['epub'],
+        }),
+        findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
+      },
+      automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 14, folderId: 21 }) },
+      libraryService: { findAccessibleLibraryIds: vi.fn().mockResolvedValue([14, 19]) },
+    });
+    return { ...fixture, shelf, dedupe, pairing, linkRepo };
+  }
+
+  // What the book page sends: the EPUB's own title, authors and ISBN, and its (missing) language.
+  const fromPage = { title, authors, isbn13: ISBN_EPUB, mediaKind: 'audiobook' as const, targetBookId: 501 };
+
+  it('ends as one link group, owned on the EPUB page, and asking again downloads nothing', async () => {
+    const { service, repo, shelf, dedupe, pairing } = chain();
+
+    // 1. The request remembers the page's book although the files cannot join it.
+    await service.submit(fromPage, user());
+    const [insert] = repo.create.mock.calls[0] as [Record<string, unknown>];
+    expect(insert).toMatchObject({ status: 'pending', targetBookId: null, sourceBookId: 501, targetLibraryId: 14 });
+    const request = { ...insert, id: 300, companionRequestId: null } as unknown as BookRequestRow;
+
+    // 2. The import: the m4b says nothing, the lookup found the audiobook edition with its own ISBN.
+    const tags = { title: `${title} (Unabridged)`, authors } as BookDockMetadata;
+    const lookup = { title, authors, isbn13: ISBN_AUDIO, language: 'en', coverUrl: 'https://covers.example/audio.jpg' } as BookDockMetadata;
+    const identity = requestImportIdentity(request, tags, lookup, { isbn13: ISBN_EPUB, isbn10: null, authors });
+    const filed = mergeBookDockMetadata(tags, mergeBookDockMetadata(lookup, identity, null), null);
+    expect(filed).toMatchObject({ language: 'en', isbn13: ISBN_AUDIO, coverUrl: 'https://covers.example/audio.jpg' });
+    shelf.push({
+      bookId: 900,
+      libraryId: 14,
+      title: filed!.title ?? title,
+      authors: filed!.authors ?? authors,
+      subtitle: null,
+      language: filed!.language ?? null,
+      abridged: false,
+      isbn10: null,
+      isbn13: filed!.isbn13 ?? null,
+      providerIds: [],
+      formats: ['m4b'],
+      linkGroupId: null,
+    });
+
+    // 3. Pairing links it to the EPUB she asked from.
+    await expect(pairing.pairImported(request, 900)).resolves.toEqual({ kind: 'linked', bookId: 501 });
+    expect(shelf.map((row) => row.linkGroupId)).toEqual([40, 40]);
+
+    // 4. The EPUB page now says the audiobook is in the library.
+    const [availability] = await dedupe.checkAvailability(
+      [{ title, author: authors[0], isbn13: ISBN_EPUB, mediaKind: 'audiobook', bookId: 501 }],
+      1,
+      { libraryIds: [14, 19] },
+    );
+    expect(availability).toMatchObject({ ownedBookId: 900, possiblyOwnedBookId: null });
+
+    // 5. Pressing the button anyway settles on the copy she has instead of downloading a second one.
+    await service.submit(fromPage, user());
+    expect(repo.create).toHaveBeenCalledTimes(2);
+    expect(repo.create.mock.calls[1]![0]).toMatchObject({ status: 'available', matchedBookId: 900 });
+  });
+
+  it.each([
+    ['states no language', 'eee', { ownedBookId: 900, possiblyOwnedBookId: null }, 'available'],
+    ['is in another stated language', 'fr', { ownedBookId: null, possiblyOwnedBookId: 900 }, 'pending'],
+  ])('weighs an audiobook she linked to the EPUB by hand that %s', async (_case, language, answer, status) => {
+    const { service, repo, shelf, dedupe } = chain();
+    shelf[0]!.language = 'en';
+    shelf[0]!.linkGroupId = 40;
+    shelf.push({ ...shelf[0]!, bookId: 900, libraryId: 14, language, isbn13: null, formats: ['m4b'] });
+
+    const [availability] = await dedupe.checkAvailability(
+      [{ title, author: authors[0], isbn13: ISBN_EPUB, mediaKind: 'audiobook', bookId: 501, language: 'en' }],
+      1,
+      { libraryIds: [14, 19] },
+    );
+    expect(availability).toMatchObject(answer);
+
+    await service.submit({ ...fromPage, language: 'en' }, user());
+    expect(repo.create.mock.calls[0]![0]).toMatchObject({ status });
+    expect(shelf.map((row) => row.linkGroupId)).toEqual([40, 40]);
   });
 });
