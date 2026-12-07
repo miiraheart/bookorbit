@@ -17,12 +17,18 @@ export type ReadAlongPairsStore = {
   version: typeof READ_ALOUD_PAIRS_STORE_VERSION;
   pairs: Record<string, ReadAlongPairEntry>;
   dismissed: Record<string, number[]>;
+  /**
+   * Ebooks put forward for an audiobook by something other than the live matcher, such as a request
+   * import that found the same title by an author of the same surname. Shown as candidates until
+   * the audiobook is paired or the ebook dismissed.
+   */
+  suggested: Record<string, number[]>;
   /** Entries this version cannot read, kept as stored and written back unchanged. */
-  unreadable?: { pairs: Record<string, unknown>; dismissed: Record<string, unknown> };
+  unreadable?: { pairs: Record<string, unknown>; dismissed: Record<string, unknown>; suggested?: Record<string, unknown> };
 };
 
 export function emptyReadAlongPairsStore(): ReadAlongPairsStore {
-  return { version: READ_ALOUD_PAIRS_STORE_VERSION, pairs: {}, dismissed: {} };
+  return { version: READ_ALOUD_PAIRS_STORE_VERSION, pairs: {}, dismissed: {}, suggested: {} };
 }
 
 function isPositiveInt(value: unknown): value is number {
@@ -57,24 +63,30 @@ export function parseReadAlongPairsStore(raw: string | null | undefined): ReadAl
     throw new Error(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${String(value.version)}`);
 
   const store = emptyReadAlongPairsStore();
-  const unreadable = { pairs: {} as Record<string, unknown>, dismissed: {} as Record<string, unknown> };
+  const unreadable = { pairs: {} as Record<string, unknown>, dismissed: {} as Record<string, unknown>, suggested: {} as Record<string, unknown> };
   for (const [audioId, entry] of Object.entries((value.pairs ?? {}) as Record<string, unknown>)) {
     const parsedEntry = parseEntry(entry);
     if (isPositiveInt(Number(audioId)) && parsedEntry) store.pairs[audioId] = parsedEntry;
     else unreadable.pairs[audioId] = entry;
   }
-  for (const [audioId, ids] of Object.entries((value.dismissed ?? {}) as Record<string, unknown>)) {
-    const list = Array.isArray(ids) ? [...new Set(ids.filter(isPositiveInt))] : [];
-    if (isPositiveInt(Number(audioId)) && list.length > 0) store.dismissed[audioId] = list;
-    else if (!Array.isArray(ids) || !isPositiveInt(Number(audioId))) unreadable.dismissed[audioId] = ids;
+  for (const field of ['dismissed', 'suggested'] as const) {
+    for (const [audioId, ids] of Object.entries((value[field] ?? {}) as Record<string, unknown>)) {
+      const list = Array.isArray(ids) ? [...new Set(ids.filter(isPositiveInt))] : [];
+      if (isPositiveInt(Number(audioId)) && list.length > 0) store[field][audioId] = list;
+      else if (!Array.isArray(ids) || !isPositiveInt(Number(audioId))) unreadable[field][audioId] = ids;
+    }
   }
-  if (Object.keys(unreadable.pairs).length > 0 || Object.keys(unreadable.dismissed).length > 0) store.unreadable = unreadable;
+  if (Object.values(unreadable).some((entries) => Object.keys(entries).length > 0)) store.unreadable = unreadable;
   return store;
 }
 
 /** The keys a read set aside, for a warning. */
 export function unreadableKeys(store: ReadAlongPairsStore): string[] {
-  return [...Object.keys(store.unreadable?.pairs ?? {}), ...Object.keys(store.unreadable?.dismissed ?? {}).map((key) => `dismissed:${key}`)];
+  return [
+    ...Object.keys(store.unreadable?.pairs ?? {}),
+    ...Object.keys(store.unreadable?.dismissed ?? {}).map((key) => `dismissed:${key}`),
+    ...Object.keys(store.unreadable?.suggested ?? {}).map((key) => `suggested:${key}`),
+  ];
 }
 
 export function serializeReadAlongPairsStore(store: ReadAlongPairsStore): string {
@@ -83,6 +95,7 @@ export function serializeReadAlongPairsStore(store: ReadAlongPairsStore): string
     version: store.version,
     pairs: { ...kept.pairs, ...store.pairs },
     dismissed: { ...kept.dismissed, ...store.dismissed },
+    suggested: { ...kept.suggested, ...store.suggested },
   });
 }
 
@@ -128,4 +141,17 @@ export function undismissReadAlongCandidate(store: ReadAlongPairsStore, audioboo
 
 export function dismissedFor(store: ReadAlongPairsStore, audiobookBookId: number): number[] {
   return store.dismissed[String(audiobookBookId)] ?? [];
+}
+
+/** Puts an ebook forward for an audiobook. False when it is already put forward or was dismissed. */
+export function suggestReadAlongCandidate(store: ReadAlongPairsStore, audiobookBookId: number, ebookBookId: number): boolean {
+  const key = String(audiobookBookId);
+  const current = store.suggested[key] ?? [];
+  if (current.includes(ebookBookId) || dismissedFor(store, audiobookBookId).includes(ebookBookId)) return false;
+  store.suggested[key] = [...current, ebookBookId];
+  return true;
+}
+
+export function suggestedFor(store: ReadAlongPairsStore, audiobookBookId: number): number[] {
+  return store.suggested[String(audiobookBookId)] ?? [];
 }

@@ -3,7 +3,7 @@ import type { ReadAlongCandidate, ReadAlongPair, ReadAlongPairStatus, ReadAlongR
 import type { ReadAlongIndexedAudio, ReadAlongIndexView } from './read-aloud-match-index';
 import { madeFromPair, type ReadAloudMatchIndexRepository, type ReadAlongOutputFile } from './read-aloud-match-index.repository';
 import { readAlongStatus } from './read-aloud-match-score';
-import { dismissedFor } from './read-aloud-pairs-store';
+import { dismissedFor, suggestedFor } from './read-aloud-pairs-store';
 import type { ReadAloudPairsRepository, ResolvedReadAlongPair } from './read-aloud-pairs.repository';
 
 export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: ReadAlongRow };
@@ -31,7 +31,10 @@ export async function evaluateReadAlong(
   for (const output of outputs) outputsById.set(output.bookId, [...(outputsById.get(output.bookId) ?? []), output]);
 
   return audio.map((book) => {
-    const candidates = view.candidatesFor(book, { dismissedEbookBookIds: dismissedFor(store, book.bookId) });
+    const candidates = view.candidatesFor(book, {
+      dismissedEbookBookIds: dismissedFor(store, book.bookId),
+      suggestedEbookBookIds: suggestedFor(store, book.bookId),
+    });
     const resolvedPair = pairById.get(book.bookId);
     const pair = visiblePair(view, resolvedPair?.pair);
     return {

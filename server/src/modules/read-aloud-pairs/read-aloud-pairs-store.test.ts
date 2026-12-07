@@ -6,6 +6,8 @@ import {
   removeReadAlongPair,
   serializeReadAlongPairsStore,
   setReadAlongPair,
+  suggestedFor,
+  suggestReadAlongCandidate,
   toReadAlongPair,
   undismissReadAlongCandidate,
 } from './read-aloud-pairs-store';
@@ -67,6 +69,26 @@ describe('read-along pairs store', () => {
     expect(store.dismissed).toEqual({ '2238': [1] });
     const written = JSON.parse(serializeReadAlongPairsStore(store));
     expect(written.pairs).toMatchObject({ '9': { ebookBookId: 'x' }, abc: entry });
+  });
+
+  it('round trips suggestions, once each, and never puts forward a dismissed ebook', () => {
+    const store = emptyReadAlongPairsStore();
+    expect(suggestReadAlongCandidate(store, 6618, 2588)).toBe(true);
+    expect(suggestReadAlongCandidate(store, 6618, 2588)).toBe(false);
+    dismissReadAlongCandidate(store, 6618, 5281);
+    expect(suggestReadAlongCandidate(store, 6618, 5281)).toBe(false);
+
+    const back = parseReadAlongPairsStore(serializeReadAlongPairsStore(store));
+    expect(back).toEqual(store);
+    expect(suggestedFor(back, 6618)).toEqual([2588]);
+    expect(suggestedFor(back, 1)).toEqual([]);
+  });
+
+  it('reads a store written before suggestions existed and keeps a malformed suggestion as stored', () => {
+    expect(parseReadAlongPairsStore(JSON.stringify({ version: 1, pairs: {}, dismissed: {} })).suggested).toEqual({});
+    const store = parseReadAlongPairsStore(JSON.stringify({ version: 1, pairs: {}, dismissed: {}, suggested: { '6618': [2588], abc: [1] } }));
+    expect(store.suggested).toEqual({ '6618': [2588] });
+    expect(JSON.parse(serializeReadAlongPairsStore(store)).suggested).toEqual({ '6618': [2588], abc: [1] });
   });
 
   it('throws on unreadable JSON or an unknown version so a write never wipes the pairs', () => {

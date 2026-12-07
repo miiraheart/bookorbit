@@ -19,7 +19,7 @@ import { ReadAlongMatchIndex, type ReadAlongIndexedAudio, type ReadAlongIndexVie
 import { madeFromPair, ReadAloudMatchIndexRepository } from './read-aloud-match-index.repository';
 import { evaluateReadAlong, visiblePair, type EvaluatedReadAlong } from './read-aloud-pair-evaluate';
 import { buildPairEntry, isPlainEpubContent, pairLanguage } from './read-aloud-pair.service';
-import { dismissedFor, setReadAlongPair, type ReadAlongPairsStore } from './read-aloud-pairs-store';
+import { dismissedFor, setReadAlongPair, suggestedFor, type ReadAlongPairsStore } from './read-aloud-pairs-store';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 
 export type ListReadAlongQuery = {
@@ -100,7 +100,7 @@ export class ReadAloudPairListService {
     const dismissed = dismissedFor(store, bookId);
     const pair = visiblePair(view, resolved?.pair);
 
-    const suggested = view.candidatesFor(audio, { dismissedEbookBookIds: dismissed });
+    const suggested = view.candidatesFor(audio, { dismissedEbookBookIds: dismissed, suggestedEbookBookIds: suggestedFor(store, bookId) });
     const searched = options.q ? view.search(audio, options.q, dismissed) : [];
     const seen = new Set(suggested.flatMap(coveredIds));
     const candidates = [...suggested, ...searched.filter((candidate) => !coveredIds(candidate).some((id) => seen.has(id)))];

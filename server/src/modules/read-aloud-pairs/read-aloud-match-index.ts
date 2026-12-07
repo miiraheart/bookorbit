@@ -152,12 +152,23 @@ export class ReadAlongIndexView {
     return this.visible.has(bookId);
   }
 
-  candidatesFor(audio: ReadAlongAudioBook, options: RankReadAlongOptions = {}): ReadAlongCandidate[] {
+  /**
+   * The matcher's candidates, then any ebook stored as a suggestion for this audiobook that the
+   * matcher left out (scored like the hand search, since the keys missed it), unless dismissed.
+   */
+  candidatesFor(audio: ReadAlongAudioBook, options: RankReadAlongOptions & { suggestedEbookBookIds?: readonly number[] } = {}): ReadAlongCandidate[] {
     const pool = new Set<ReadAlongEbookBook>();
     for (const key of readAlongBucketKeys(audio)) {
       for (const ebook of this.corpus.buckets.get(key) ?? []) if (this.visible.has(ebook.bookId)) pool.add(ebook);
     }
-    return rankReadAlongCandidates(audio, [...pool], options);
+    const ranked = rankReadAlongCandidates(audio, [...pool], options);
+    const covered = new Set(ranked.flatMap((candidate) => [candidate.ebookBookId, ...candidate.otherCopies.map((copy) => copy.ebookBookId)]));
+    const dismissed = new Set(options.dismissedEbookBookIds ?? []);
+    const suggested = (options.suggestedEbookBookIds ?? [])
+      .filter((id) => !covered.has(id) && !dismissed.has(id))
+      .map((id) => this.ebookById.get(id))
+      .filter((book): book is ReadAlongEbookBook => book !== undefined && book.bookId !== audio.bookId);
+    return [...ranked, ...rankReadAlongCandidates(audio, suggested, { includeHidden: true })];
   }
 
   /**

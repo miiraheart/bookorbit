@@ -81,7 +81,7 @@ const hashRow = (id: number, bookId: number, libraryId: number) => ({
 const origin = (libraryId: number | null, mergedInto: number | null = null) => ({ id: 2614, library_id: libraryId, merged_into: mergedInto });
 
 function storedValue(pairs: Record<number, ReadAlongPairEntry>): string {
-  const store = { version: 1 as const, pairs: {}, dismissed: {} };
+  const store = { version: 1 as const, pairs: {}, dismissed: {}, suggested: {} };
   for (const [id, value] of Object.entries(pairs)) setReadAlongPair(store, Number(id), value);
   return JSON.stringify(store);
 }
@@ -91,7 +91,7 @@ describe('ReadAloudPairsRepository storage', () => {
     const { db, state } = makeDb();
     const repo = new ReadAloudPairsRepository(db as never);
     await repo.update((store) => setReadAlongPair(store, 2238, entry));
-    expect(JSON.parse(state.value!)).toEqual({ version: 1, pairs: { '2238': entry }, dismissed: {} });
+    expect(JSON.parse(state.value!)).toEqual({ version: 1, pairs: { '2238': entry }, dismissed: {}, suggested: {} });
     expect((await repo.read()).pairs['2238'].ebookFileId).toBe(11728);
   });
 

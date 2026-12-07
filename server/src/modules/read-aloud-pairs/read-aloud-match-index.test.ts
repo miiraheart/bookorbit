@@ -76,6 +76,28 @@ describe('ReadAlongIndexView', () => {
     ]);
   });
 
+  it('adds a stored suggestion the matcher leaves out, after its own candidates, unless dismissed or hidden', () => {
+    const rows = [
+      ...CORPUS,
+      audioRow(6618, 'I Who Have Never Known Men', ['Jacqueline Harpman']),
+      epubRow(2588, 16, 'I Who Have Never Known Men', ['J. Harpman'], { language: 'en' }),
+    ];
+    const view = new ReadAlongIndexView(buildReadAlongCorpus(rows), allIds(rows));
+    const harpman = view.findAudio(6618)!;
+    expect(view.candidatesFor(harpman)).toEqual([]);
+
+    expect(view.candidatesFor(harpman, { suggestedEbookBookIds: [2588] }).map((candidate) => candidate.ebookBookId)).toEqual([2588]);
+    expect(view.candidatesFor(harpman, { suggestedEbookBookIds: [2588], dismissedEbookBookIds: [2588] })).toEqual([]);
+    const hidden = new ReadAlongIndexView(buildReadAlongCorpus(rows), new Set([...allIds(rows)].filter((id) => id !== 2588)));
+    expect(hidden.candidatesFor(hidden.findAudio(6618)!, { suggestedEbookBookIds: [2588] })).toEqual([]);
+  });
+
+  it('does not list a suggested ebook twice when the matcher already offers it', () => {
+    const view = new ReadAlongIndexView(corpus, allIds());
+    const circe = view.findAudio(2238)!;
+    expect(view.candidatesFor(circe, { suggestedEbookBookIds: [2614, 2712] })).toEqual(view.candidatesFor(circe));
+  });
+
   it('leaves dismissed ebooks out of the hand search and scores them only on request', () => {
     const view = new ReadAlongIndexView(corpus, allIds());
     const circe = view.findAudio(2238)!;
