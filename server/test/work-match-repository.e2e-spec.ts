@@ -165,7 +165,10 @@ describe('Work matcher queries (e2e)', { timeout: 60_000 }, () => {
     const shown = await seed({ title: `Kindred ${run}`, authors: ['Octavia Butler'] });
     const hidden = await seed({ title: `Kindred ${run}`, authors: ['Octavia Butler'] });
     const elsewhere = await seed({ title: `Kindred ${run}`, authors: ['Octavia Butler'], libraryId: downloads.libraryId });
-    const [tag] = await db.insert(schema.tags).values({ name: `hidden-${run}` }).returning({ id: schema.tags.id });
+    const [tag] = await db
+      .insert(schema.tags)
+      .values({ name: `hidden-${run}` })
+      .returning({ id: schema.tags.id });
     await db.insert(schema.bookTags).values({ bookId: hidden, tagId: tag.id });
     const [group] = await db.insert(schema.bookLinkGroups).values({ leadBookId: shown }).returning({ id: schema.bookLinkGroups.id });
     await db.insert(schema.bookLinks).values([
