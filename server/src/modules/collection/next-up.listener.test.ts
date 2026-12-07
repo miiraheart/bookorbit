@@ -1,6 +1,10 @@
+import { Test } from '@nestjs/testing';
+
 import { ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, AchievementEventsService } from '../achievement/achievement-events.service';
+import { ReadingAttemptEventsModule } from '../user-book-status/reading-attempt-events.module';
 import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
 import { NextUpListener } from './next-up.listener';
+import { NextUpService } from './next-up.service';
 
 describe('NextUpListener', () => {
   function setup() {
@@ -34,5 +38,19 @@ describe('NextUpListener', () => {
     readingAttemptEvents.notifyFinished(1, [5, 6]);
 
     expect(nextUp.removeFinished).toHaveBeenCalledExactlyOnceWith(1, [5, 6]);
+  });
+
+  it('gets the finished-books announcements through the module the collection module imports', async () => {
+    const nextUp = { removeFinished: vi.fn().mockResolvedValue(undefined) };
+    const moduleRef = await Test.createTestingModule({
+      imports: [ReadingAttemptEventsModule],
+      providers: [NextUpListener, AchievementEventsService, { provide: NextUpService, useValue: nextUp }],
+    }).compile();
+    await moduleRef.init();
+
+    moduleRef.get(ReadingAttemptEventsService).notifyFinished(1, [5]);
+
+    expect(nextUp.removeFinished).toHaveBeenCalledExactlyOnceWith(1, [5]);
+    await moduleRef.close();
   });
 });

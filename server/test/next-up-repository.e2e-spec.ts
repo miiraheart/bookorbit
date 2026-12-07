@@ -231,6 +231,25 @@ describe('Next Up queries (e2e)', { timeout: 60_000 }, () => {
       await vi.waitFor(async () => expect(await queue(user)).toEqual([b]));
     });
 
+    it('when the Hardcover import marks it read, and not for the reads it imports before that', async () => {
+      const user = await reader();
+      const [a, b] = await books(2);
+      await nextUp.addBooks({ bookIds: [a, b] }, 'end', user);
+
+      await attempts.importExternalRead(user.id, a, {
+        provider: 'hardcover',
+        externalId: `hc-${run}`,
+        startedOn: '2026-01-01',
+        endedOn: '2026-01-20',
+      });
+      expect(await statuses.findOne(user.id, a)).toBeNull();
+      expect(await queue(user)).toEqual([a, b]);
+
+      await statuses.updateManual(user.id, a, { status: 'read' });
+
+      await vi.waitFor(async () => expect(await queue(user)).toEqual([b]));
+    });
+
     it('when an import writes it as read, and not when a newer local status wins', async () => {
       const user = await reader();
       const [a, b] = await books(2);

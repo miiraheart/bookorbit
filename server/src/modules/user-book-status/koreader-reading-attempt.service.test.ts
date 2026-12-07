@@ -1,10 +1,9 @@
-import { AchievementEventsService } from '../achievement/achievement-events.service';
-import { NextUpListener } from '../collection/next-up.listener';
+import { ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, AchievementEventsService } from '../achievement/achievement-events.service';
 import { KoreaderReadingAttemptService } from './koreader-reading-attempt.service';
 import { ReadingAttemptEventsService } from './reading-attempt-events.service';
 
 describe('KoreaderReadingAttemptService', () => {
-  it('announces a reread that KOReader stats finish as read, which takes the book out of Next Up', async () => {
+  it('announces a reread that KOReader stats finish as read, the status change Next Up listens for', async () => {
     const tx = {};
     const reread = { id: 2, userId: 1, bookId: 10, startedOn: '2026-03-01', endedOn: null, outcome: null, origin: 'koreader' };
     const repo = {
@@ -19,8 +18,8 @@ describe('KoreaderReadingAttemptService', () => {
     };
     const achievements = new AchievementEventsService();
     const attemptEvents = new ReadingAttemptEventsService();
-    const nextUp = { removeFinished: vi.fn().mockResolvedValue(undefined) };
-    new NextUpListener(achievements, attemptEvents, nextUp as never).onModuleInit();
+    const statusChanged = vi.fn();
+    achievements.on(ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, statusChanged);
     const service = new KoreaderReadingAttemptService(repo as never, attemptEvents, achievements);
     const session = {
       sessionId: 's1',
@@ -37,6 +36,6 @@ describe('KoreaderReadingAttemptService', () => {
     );
 
     expect(repo.project).toHaveBeenCalledWith(tx, 1, 10, expect.objectContaining({ status: 'read' }));
-    expect(nextUp.removeFinished).toHaveBeenCalledExactlyOnceWith(1, [10]);
+    expect(statusChanged).toHaveBeenCalledExactlyOnceWith({ userId: 1, bookId: 10, previousStatus: 'rereading', newStatus: 'read' });
   });
 });

@@ -13,6 +13,7 @@ import { NextUpController } from './next-up.controller';
 import { NextUpListener } from './next-up.listener';
 import { NextUpRepository } from './next-up.repository';
 import { NextUpService } from './next-up.service';
+import { ReadingAttemptEventsModule } from '../user-book-status/reading-attempt-events.module';
 
 describe('CollectionModule', () => {
   it('registers collection controller and providers', () => {
@@ -21,5 +22,6 @@ describe('CollectionModule', () => {
 
     expect(controllers).toEqual([CollectionController, NextUpController]);
     expect(providers).toEqual(expect.arrayContaining([CollectionService, CollectionRepository, NextUpService, NextUpRepository, NextUpListener]));
+    expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, CollectionModule)).toContain(ReadingAttemptEventsModule);
   });
 });
