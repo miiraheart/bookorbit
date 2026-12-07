@@ -134,6 +134,8 @@ export function useRequestSubmission() {
 
   /** Claimed keys, in flight or already answered, so a candidate is never asked about twice. */
   let claimed = new Set<string>()
+  /** Every candidate asked about since the question last changed, to ask again in another language. */
+  let askedAbout: MetadataCandidate[] = []
   let queue: MetadataCandidate[] = []
   let coalesceHandle: ReturnType<typeof setTimeout> | null = null
   let draining = false
@@ -149,6 +151,7 @@ export function useRequestSubmission() {
       const key = candidateKey(candidate)
       if (!candidateTitle(candidate) || claimed.has(key)) continue
       claimed.add(key)
+      askedAbout.push(candidate)
       queue.push(candidate)
     }
     if (queue.length === 0 || coalesceHandle !== null) return
@@ -221,14 +224,24 @@ export function useRequestSubmission() {
     }
   }
 
-  /** A different medium or language is a different question, so every annotation is recomputed. */
-  watch([mediaKind, pairMode, language], () => {
+  function forgetAnswers(): void {
     generation += 1
     availability.value = {}
     claimed = new Set()
+    askedAbout = []
     queue = []
     if (coalesceHandle !== null) clearTimeout(coalesceHandle)
     coalesceHandle = null
+  }
+
+  /** A different medium is a different question, and the search that follows asks it again. */
+  watch([mediaKind, pairMode], forgetAnswers)
+
+  /** A different language is too, but nothing searches again, so the candidates on screen are asked about again here. */
+  watch(language, () => {
+    const again = askedAbout
+    forgetAnswers()
+    annotate(again)
   })
 
   onUnmounted(() => {

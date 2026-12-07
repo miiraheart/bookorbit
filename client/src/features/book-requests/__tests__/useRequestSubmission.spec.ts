@@ -225,7 +225,7 @@ describe('useRequestSubmission for a pair', () => {
     }
   })
 
-  it('asks in the chosen language, and asks again from scratch when the language changes', async () => {
+  it('asks in the chosen language, and asks again about the same candidates when the language changes', async () => {
     vi.useFakeTimers()
     try {
       const answer = (possiblyOwnedBookId: number | null) =>
@@ -247,9 +247,10 @@ describe('useRequestSubmission for a pair', () => {
       state.language.value = 'en'
       await Promise.resolve()
       expect(state.getAvailability(dune)).toBeNull()
-      state.annotate([dune])
       await vi.runAllTimersAsync()
+      expect(api).toHaveBeenCalledTimes(2)
       expect(JSON.parse(api.mock.calls[1]![1]!.body as string).items[0]).toMatchObject({ language: 'en' })
+      expect(state.getAvailability(dune)?.possiblyOwnedBookId).toBeNull()
       scope.stop()
     } finally {
       vi.useRealTimers()
