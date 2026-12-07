@@ -512,6 +512,12 @@ watch(
 const showReadBadge = computed(
   () => cardOverlays.value.includes('read-status') && localReadStatus.value != null && localReadStatus.value !== 'unread' && !props.selectionMode,
 )
+/** The media marks stop short of the top-right badges and wrap below their own row instead. */
+const mediaMarksEdgeClass = computed(() => {
+  const start = showReadBadge.value && !isMissing.value ? 'left-7' : 'left-1.5'
+  const topRightTaken = showLockStatusPill.value || showSeriesPositionBadge.value || showEditionsPill.value || isMissing.value
+  return [start, topRightTaken ? 'right-10' : 'right-1.5']
+})
 
 async function handleSetStatus(status: ReadStatus) {
   const prev = localReadStatus.value
@@ -657,7 +663,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             :book="book"
             variant="cover"
             class="absolute top-1.5 z-30"
-            :class="showReadBadge && !isMissing ? 'left-7' : 'left-1.5'"
+            :class="mediaMarksEdgeClass"
           />
 
           <!-- Top-right overlay container: lock status (above) + series position (below) -->

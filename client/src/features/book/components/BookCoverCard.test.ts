@@ -901,6 +901,18 @@ describe('BookCoverCard', () => {
       expect(wrapper.text()).not.toContain('Dune #3')
     })
 
+    it('keeps the media marks short of the series badge, so they wrap instead of running under it', () => {
+      const files = [makeFile({ id: 20, format: 'epub', role: 'content' }), makeFile({ id: 21, format: 'm4b', role: 'content' })]
+      mockCardOverlays.value = ['series-position']
+      const beside = mountCard({ book: makeBook({ seriesIndex: '5', seriesName: 'Court', files }) }).get('[data-testid="book-media-marks"]')
+      expect(beside.classes()).toEqual(expect.arrayContaining(['left-1.5', 'right-10', 'flex-wrap']))
+
+      mockCardOverlays.value = []
+      const alone = mountCard({ book: makeBook({ seriesIndex: '5', seriesName: 'Court', files }) }).get('[data-testid="book-media-marks"]')
+      expect(alone.classes()).toContain('right-1.5')
+      expect(alone.classes()).not.toContain('right-10')
+    })
+
     it('shows #1.5 badge when seriesIndex is 1.5', () => {
       mockCardOverlays.value = ['series-position']
       const wrapper = mountCard({ book: makeBook({ seriesIndex: '1.5', seriesName: 'Dune' }) })

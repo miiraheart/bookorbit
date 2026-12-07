@@ -11,7 +11,9 @@ import { readAlongMarkKey } from '@/features/read-along-pairs/i18n'
  * Ebook, audiobook and read-along marks for a cover or a list row. A kind kept in another record
  * that reads along with this one shows outlined; a book that can be paired links to the pair sheet.
  * The read-along mark says its state in words wherever there is room, since a tooltip never shows
- * on touch; on a cover that is once the cover is wide enough to fit it.
+ * on touch; on a cover that is once the cover is wide enough to fit it on one line beside the other
+ * marks and the series badge, and an icon with its tooltip below that. On a narrow cover the marks
+ * wrap to a second line rather than run under the badges on the right.
  */
 const props = defineProps<{
   book: BookCard
@@ -51,9 +53,9 @@ const markClass = computed(() =>
 )
 const elsewhereClass = computed(() => (cover.value ? 'outline-1 outline-dashed outline-white/70 opacity-80' : 'outline-1 outline-dashed outline-border'))
 const iconSize = computed(() => (cover.value ? 12 : 13))
-const coverTextClass = 'hidden @min-[8rem]:inline'
+const coverTextClass = 'hidden whitespace-nowrap @min-[12.5rem]:inline'
 const stateTextClass = computed(() =>
-  cover.value ? 'gap-0.5 text-[9px] leading-none font-bold @min-[8rem]:px-1.5' : 'gap-1 text-[10px] font-semibold whitespace-nowrap',
+  cover.value ? 'gap-0.5 text-[9px] leading-none font-bold @min-[12.5rem]:px-1.5' : 'gap-1 text-[10px] font-semibold whitespace-nowrap',
 )
 const stateClass = computed(() => {
   if (state.value === 'ready') return cover.value ? 'bg-emerald-600/90 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
@@ -68,6 +70,7 @@ const stateClass = computed(() => {
     data-testid="book-media-marks"
     :data-variant="variant"
     class="flex items-center gap-1"
+    :class="cover ? 'flex-wrap' : ''"
     role="group"
     :aria-label="label('group')"
   >
@@ -98,7 +101,7 @@ const stateClass = computed(() => {
       @click.stop
     >
       <Link2 :size="iconSize - 2" aria-hidden="true" />
-      <span>{{ label('pair') }}</span>
+      <span data-testid="media-mark-read-along-text" :class="cover ? coverTextClass : ''">{{ label('pair') }}</span>
     </RouterLink>
     <span
       v-else-if="state"

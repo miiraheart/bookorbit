@@ -77,11 +77,20 @@ describe('BookMediaMarks', () => {
     expect(mark.attributes('title')).toBe(full)
   })
 
-  it('shows the state word on a cover only once the cover is wide enough', () => {
+  it('shows the state word on a cover only once the cover is wide enough, and then on one line', () => {
     reset({ states: { 8: 'ready' } })
     const text = render(book(8, ['m4b', 'epub'])).get('[data-testid="media-mark-read-along-text"]')
     expect(text.text()).toBe('Read-along')
-    expect(text.classes()).toEqual(expect.arrayContaining(['hidden', '@min-[8rem]:inline']))
+    expect(text.classes()).toEqual(expect.arrayContaining(['hidden', 'whitespace-nowrap', '@min-[12.5rem]:inline']))
+  })
+
+  it('keeps Pair to its icon on a narrow cover, with the hint as its tooltip, and lets the marks wrap', () => {
+    reset({ states: { 5: 'pairable' }, pairWith: { 5: 9 } })
+    const wrapper = render(book(5, ['epub']))
+    const link = wrapper.findComponent(RouterLinkStub)
+    expect(link.get('[data-testid="media-mark-read-along-text"]').classes()).toEqual(expect.arrayContaining(['hidden', 'whitespace-nowrap']))
+    expect(link.attributes('title')).toBe('Pair in Tools, Read-along')
+    expect(wrapper.get('[data-testid="book-media-marks"]').classes()).toContain('flex-wrap')
   })
 
   it('lets the pointer reach cover marks so their tooltips show on hover', () => {
