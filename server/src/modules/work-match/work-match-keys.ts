@@ -52,6 +52,11 @@ const EDITION_ID_PROVIDERS: ReadonlySet<string> = new Set([
   MetadataProviderKey.COMICVINE,
 ]);
 
+/** Whether a provider's id names one edition rather than the work. */
+export function isEditionIdProvider(provider: string): boolean {
+  return EDITION_ID_PROVIDERS.has(provider);
+}
+
 /** What is known about a work, from a request, a search result or a book on the shelf. Every field is optional. */
 export interface WorkIdentityInput {
   /** ISBN-10 or ISBN-13, any spelling. Invalid ones are ignored. */

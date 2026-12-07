@@ -1,13 +1,13 @@
 import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
-import { isbn13ToIsbn10, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
+import { isbn13ToIsbn10, isEditionIdProvider, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
 
 /** What a lookup says about the one edition it found, which is wrong for the file when that is another edition. */
 const EDITION_DESCRIPTION_FIELDS = ['coverUrl', 'description', 'language'] as const;
 
 /**
- * Who a request import is filed as: the request's own title, authors and provider id, with the
+ * Who a request import is filed as: the request's own title, authors and work id, with the
  * file's embedded tags standing in for any of them the request lacks. Fields neither side has are
  * left out, so the unattended metadata lookup still fills them, along with everything else it found
  * (description, cover, series), unless it found another edition or work.
@@ -57,7 +57,10 @@ export function requestImportIdentity(
     identity.isbn10 = null;
   }
 
-  const column = request.providerKey ? providerIdColumn(request.providerKey) : null;
+  // An edition id (an ASIN, a Google volume) names the edition the request was picked from, often
+  // the print book or the other format, so like its ISBN it stays on the request as a key. A work
+  // id is the same for every edition and holds for the file too.
+  const column = request.providerKey && !isEditionIdProvider(request.providerKey) ? providerIdColumn(request.providerKey) : null;
   const providerId = request.providerId?.trim();
   if (column && providerId) identity[column] = providerId;
 

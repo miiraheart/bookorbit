@@ -48,8 +48,8 @@ describe('requestImportIdentity', () => {
       authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
       isbn13: null,
       isbn10: null,
-      amazonId: 'B09QJ8L8FF',
     });
+    expect(filed?.amazonId ?? null).toBeNull();
   });
 
   it("never files the request's ISBN as the file's own: an audiobook asked for from an ebook carries the ebook's", () => {
@@ -92,7 +92,7 @@ describe('requestImportIdentity', () => {
 
     expect(filed?.googleBooksId).toBeNull();
     expect(filed?.hardcoverId).toBeNull();
-    expect(filed?.amazonId).toBe('B09QJ8L8FF');
+    expect(filed?.amazonId ?? null).toBeNull();
   });
 
   it("drops the provider ids of a lookup whose authors share no surname with the request's", () => {
@@ -150,6 +150,20 @@ describe('requestImportIdentity', () => {
     const filed = filedAs({ ...HARPMAN_REQUEST, isbn13: null }, HARPMAN_TAGS, HARPMAN_LOOKUP);
 
     expect(filed).toMatchObject({ authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'], isbn13: '9781945492624' });
+  });
+
+  it("never files the request's edition id as the file's own: a print ASIN or a Google volume names another edition", () => {
+    expect(requestImportIdentity(HARPMAN_REQUEST, HARPMAN_TAGS)).not.toHaveProperty('amazonId');
+    expect(requestImportIdentity({ ...HARPMAN_REQUEST, providerKey: 'google', providerId: 'KNpezwEACAAJ' }, HARPMAN_TAGS)).not.toHaveProperty(
+      'googleBooksId',
+    );
+    expect(filedAs(HARPMAN_REQUEST, { ...HARPMAN_TAGS, amazonId: 'B0AUDIOBOOK' } as BookDockMetadata, null)?.amazonId).toBe('B0AUDIOBOOK');
+  });
+
+  it("files the request's work id, which every edition shares", () => {
+    expect(requestImportIdentity({ ...HARPMAN_REQUEST, providerKey: 'hardcover', providerId: 'i-who-have-never-known-men' }, null)).toMatchObject({
+      hardcoverId: 'i-who-have-never-known-men',
+    });
   });
 
   it('ignores a provider key no book column stores', () => {
