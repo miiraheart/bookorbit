@@ -83,8 +83,10 @@ function mergeAvailability(
   if (known.length === 0) return null
 
   const requested = known.find((entry) => entry.existingRequestId !== null)
+  const ownedBookId = known.find((entry) => entry.ownedBookId !== null)?.ownedBookId ?? null
   return {
-    ownedBookId: known.find((entry) => entry.ownedBookId !== null)?.ownedBookId ?? null,
+    ownedBookId,
+    possiblyOwnedBookId: ownedBookId === null ? (known.find((entry) => entry.possiblyOwnedBookId)?.possiblyOwnedBookId ?? null) : null,
     existingRequestId: requested?.existingRequestId ?? null,
     existingRequestStatus: requested?.existingRequestStatus ?? null,
     alreadySubscribed: known.some((entry) => entry.alreadySubscribed),

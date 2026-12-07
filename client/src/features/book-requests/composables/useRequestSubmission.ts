@@ -105,6 +105,8 @@ interface WorkExtras {
   providerKey?: string | null
   providerId?: string | null
   metadataSources?: BookRequestMetadataSource[]
+  /** Ask even though a copy on the shelf is certain to be this work. */
+  requestAnyway?: boolean
 }
 
 export function useRequestSubmission() {
@@ -124,6 +126,11 @@ export function useRequestSubmission() {
    */
   const pairMode = ref(false)
   const annotatedKinds = computed<BookRequestMediaKind[]>(() => (pairMode.value ? [...BOOK_REQUEST_MEDIA_KINDS] : [mediaKind.value]))
+  /**
+   * The language being asked for. The server only calls a copy on the shelf certain when it is in
+   * the language asked for, so a different language is a different question.
+   */
+  const language = ref<string | null>(null)
 
   /** Claimed keys, in flight or already answered, so a candidate is never asked about twice. */
   let claimed = new Set<string>()
@@ -196,6 +203,7 @@ export function useRequestSubmission() {
               providerKey: c.provider,
               providerId: c.providerId,
               mediaKind: kind,
+              ...(language.value ? { language: language.value } : {}),
             })),
           ),
         }),
@@ -213,8 +221,8 @@ export function useRequestSubmission() {
     }
   }
 
-  /** A different medium is a different question, so every annotation is recomputed. */
-  watch([mediaKind, pairMode], () => {
+  /** A different medium or language is a different question, so every annotation is recomputed. */
+  watch([mediaKind, pairMode, language], () => {
     generation += 1
     availability.value = {}
     claimed = new Set()
@@ -252,6 +260,7 @@ export function useRequestSubmission() {
       providerId: extra.providerId !== undefined ? extra.providerId : candidate.providerId,
       metadataSources: extra.metadataSources ?? [],
       note: extra.note ?? null,
+      ...(extra.requestAnyway ? { requestAnyway: true } : {}),
     }
   }
 
@@ -262,6 +271,7 @@ export function useRequestSubmission() {
       ...availability.value,
       [availabilityKey(kind, candidate)]: {
         ownedBookId: getAvailability(candidate, kind)?.ownedBookId ?? null,
+        possiblyOwnedBookId: result.possiblyOwned?.bookId ?? getAvailability(candidate, kind)?.possiblyOwnedBookId ?? null,
         existingRequestId: result.request.id,
         existingRequestStatus: result.request.status,
         alreadySubscribed: true,
@@ -354,7 +364,16 @@ export function useRequestSubmission() {
       const res = await api('/api/v1/book-requests/availability', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: [{ title, mediaKind: mediaKind.value, ...(work.author?.trim() ? { author: work.author.trim() } : {}) }] }),
+        body: JSON.stringify({
+          items: [
+            {
+              title,
+              mediaKind: mediaKind.value,
+              ...(work.author?.trim() ? { author: work.author.trim() } : {}),
+              ...(language.value ? { language: language.value } : {}),
+            },
+          ],
+        }),
       })
       if (!res.ok) return null
       const [first] = (await res.json()) as BookRequestAvailability[]
@@ -431,6 +450,7 @@ export function useRequestSubmission() {
     submitting,
     mediaKind,
     pairMode,
+    language,
     annotate,
     getAvailability,
     submit,

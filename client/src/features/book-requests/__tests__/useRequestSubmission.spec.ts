@@ -225,6 +225,56 @@ describe('useRequestSubmission for a pair', () => {
     }
   })
 
+  it('asks in the chosen language, and asks again from scratch when the language changes', async () => {
+    vi.useFakeTimers()
+    try {
+      const answer = (possiblyOwnedBookId: number | null) =>
+        ({
+          ok: true,
+          json: async () => [{ ownedBookId: null, possiblyOwnedBookId, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }],
+        }) as Response
+      api.mockResolvedValueOnce(answer(7)).mockResolvedValueOnce(answer(null))
+      const scope = effectScope()
+      const state = scope.run(() => useRequestSubmission())!
+      state.language.value = 'fr'
+      await Promise.resolve()
+
+      state.annotate([dune])
+      await vi.runAllTimersAsync()
+      expect(JSON.parse(api.mock.calls[0]![1]!.body as string).items[0]).toMatchObject({ language: 'fr' })
+      expect(state.getAvailability(dune)?.possiblyOwnedBookId).toBe(7)
+
+      state.language.value = 'en'
+      await Promise.resolve()
+      expect(state.getAvailability(dune)).toBeNull()
+      state.annotate([dune])
+      await vi.runAllTimersAsync()
+      expect(JSON.parse(api.mock.calls[1]![1]!.body as string).items[0]).toMatchObject({ language: 'en' })
+      scope.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sends request anyway only when asked, and keeps the hint the server answered with', async () => {
+    api
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ request: { id: 12, status: 'available' }, subscribed: false }) } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ request: { id: 13, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 7, title: 'Dune' } }),
+      } as Response)
+    const scope = effectScope()
+    const state = scope.run(() => useRequestSubmission())!
+
+    await state.submit(dune, {})
+    await state.submit(dune, { requestAnyway: true })
+
+    expect(JSON.parse(api.mock.calls[0]![1]!.body as string)).not.toHaveProperty('requestAnyway')
+    expect(JSON.parse(api.mock.calls[1]![1]!.body as string)).toMatchObject({ requestAnyway: true })
+    expect(state.getAvailability(dune)?.possiblyOwnedBookId).toBe(7)
+    scope.stop()
+  })
+
   it('submits both halves in one call, each with its own destination, formats and cover', async () => {
     api.mockResolvedValueOnce({
       ok: true,

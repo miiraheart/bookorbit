@@ -71,30 +71,21 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
   })
 
   /**
-   * A linked edition already holding the missing format, known without asking the server. The
-   * server's answer covers links too, along with ISBNs, provider ids and title plus author surname.
+   * Owned only on the server's word that it is certain: a shared ISBN, edition id or link, in this
+   * book's language and edition. A linked edition is not enough on its own, since a link joins the
+   * French and the English edition of one work alike; the server weighs links with the rest.
    */
-  const linkedHolder = computed(() => {
-    const mediaKind = missing.value
-    if (!mediaKind) return null
-    const formats = BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[mediaKind]
-    return (
-      book.value?.linkedBooks?.find((linked) => linked.status === 'present' && linked.formats.some((format) => formats.includes(format.toLowerCase()))) ??
-      null
-    )
-  })
-  const linkedHolderId = computed<number | null>(() => linkedHolder.value?.bookId ?? null)
-
   const state = computed<MissingFormatState>(() => {
-    if (linkedHolderId.value !== null) return 'owned'
     if (checking.value && !availability.value) return 'checking'
     const half = pairHalfState(availability.value)
     return half === 'new' && tracked.value?.status === 'failed' ? 'failed' : half
   })
   const requestId = computed(() => tracked.value?.id ?? availability.value?.existingRequestId ?? null)
   const requestStatus = computed<BookRequestStatus | null>(() => tracked.value?.status ?? availability.value?.existingRequestStatus ?? null)
-  const ownedBookId = computed(() => linkedHolderId.value ?? availability.value?.ownedBookId ?? null)
-  const ownedLibraryName = computed(() => linkedHolder.value?.libraryName ?? null)
+  const ownedBookId = computed(() => availability.value?.ownedBookId ?? null)
+  /** A copy that may be the missing format, shown beside the request action rather than instead of it. */
+  const possiblyOwnedBookId = computed(() => (state.value === 'owned' ? null : (availability.value?.possiblyOwnedBookId ?? null)))
+  const ownedLibraryName = computed(() => book.value?.linkedBooks?.find((linked) => linked.bookId === ownedBookId.value)?.libraryName ?? null)
 
   /**
    * A request this person follows says where it is going. Before there is one, the same rule the
@@ -161,7 +152,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
     availability.value = null
     tracked.value = null
     const asked = ++generation
-    if (!current || !mediaKind || !enabled.value || linkedHolderId.value !== null) return
+    if (!current || !mediaKind || !enabled.value) return
 
     const work = workFor(current, mediaKind)
     if (!work.title) return
@@ -179,6 +170,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
               title: work.title,
               mediaKind,
               bookId: current.id,
+              ...(current.language ? { language: current.language } : {}),
               ...(work.author ? { author: work.author } : {}),
               ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
             },
@@ -202,9 +194,12 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
 
   /**
    * Files the request, or joins the one somebody already made. Resolves to the server's answer so
-   * the caller can say which happened, or to the refusal body when there was one.
+   * the caller can say which happened, or to the refusal body when there was one. `requestAnyway`
+   * asks even though a copy on the shelf is certain to be this format.
    */
-  async function request(): Promise<{ result: BookRequestSubmitResult | null; failure: SubmitFailure | null }> {
+  async function request(
+    options: { requestAnyway?: boolean } = {},
+  ): Promise<{ result: BookRequestSubmitResult | null; failure: SubmitFailure | null }> {
     const current = book.value
     const mediaKind = missing.value
     if (!current || !mediaKind) return { result: null, failure: null }
@@ -221,6 +216,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
       // The book on the shelf says what language it is in, and the other format of it should match.
       language: current.language,
       targetBookId: current.id,
+      ...(options.requestAnyway ? { requestAnyway: true } : {}),
     }
 
     submitting.value = true
@@ -237,6 +233,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
       tracked.value = result.request
       availability.value = {
         ownedBookId: null,
+        possiblyOwnedBookId: result.possiblyOwned?.bookId ?? null,
         existingRequestId: result.request.id,
         existingRequestStatus: result.request.status,
         alreadySubscribed: true,
@@ -249,7 +246,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
     }
   }
 
-  watch([() => book.value?.id, missing, enabled, linkedHolderId], () => void check(), { immediate: true })
+  watch([() => book.value?.id, missing, enabled], () => void check(), { immediate: true })
 
   return {
     missing,
@@ -257,6 +254,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
     requestId,
     requestStatus,
     ownedBookId,
+    possiblyOwnedBookId,
     ownedLibraryName,
     destination,
     availability,

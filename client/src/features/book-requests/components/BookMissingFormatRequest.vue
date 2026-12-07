@@ -14,7 +14,8 @@ import { submitFailureText } from '../composables/useRequestSubmission'
  * audiobook, or an audiobook's missing ebook. Requesting it here names this book, so when the new
  * format arrives it joins the book rather than becoming a second one beside it, wherever the
  * book's library can hold that format. The action says where it will land, follows the request
- * once made, and points at a linked edition that already holds the format.
+ * once made, and points at a copy that already holds the format: in place of the action only when
+ * the server is certain of it, and beside the action when it is only a likely match.
  */
 const props = defineProps<{ book: BookDetail }>()
 
@@ -23,10 +24,8 @@ const { hasPermission } = usePermissions()
 const { showBookRequests } = useBookRequestVisibility()
 
 const enabled = computed(() => hasPermission(Permission.BookRequestAccess) && showBookRequests.value)
-const { missing, state, requestId, requestStatus, ownedBookId, ownedLibraryName, destination, submitting, request } = useMissingFormatRequest(
-  toRef(props, 'book'),
-  enabled,
-)
+const { missing, state, requestId, requestStatus, ownedBookId, possiblyOwnedBookId, ownedLibraryName, destination, submitting, request } =
+  useMissingFormatRequest(toRef(props, 'book'), enabled)
 
 const visible = computed(() => enabled.value && missing.value !== null)
 const audio = computed(() => missing.value === 'audiobook')
@@ -69,14 +68,27 @@ const destinationText = computed(() => {
 })
 
 const failed = computed(() => state.value === 'failed')
+const possiblyOwnedText = computed(() =>
+  audio.value ? t('bookRequests.missingFormat.possiblyOwnedAudiobook') : t('bookRequests.missingFormat.possiblyOwnedEbook'),
+)
 
-async function handleRequest() {
-  const { result, failure } = await request()
+async function handleRequest(requestAnyway = false) {
+  const { result, failure } = await request({ requestAnyway })
   if (!result) {
     toast.error(t('bookRequests.search.submitFailed'), { description: submitFailureText(failure, t) ?? undefined })
     return
   }
-  toast.success(t(result.subscribed ? 'bookRequests.search.joinedExisting' : 'bookRequests.search.submitted'))
+  // The server settled it on a copy it is sure of; another edition may still be wanted on purpose.
+  if (!result.subscribed && result.request.status === 'available' && !requestAnyway) {
+    toast.success(t('bookRequests.search.alreadyInLibrary'), {
+      action: { label: t('bookRequests.search.requestAnywayAction'), onClick: () => void handleRequest(true) },
+    })
+    return
+  }
+  const message = t(result.subscribed ? 'bookRequests.search.joinedExisting' : 'bookRequests.search.submitted')
+  const hint = result.possiblyOwned
+  if (hint) toast.success(message, { description: t('bookRequests.search.possiblyOwned', { title: hint.title?.trim() || possiblyOwnedText.value }) })
+  else toast.success(message)
 }
 </script>
 
@@ -110,15 +122,32 @@ async function handleRequest() {
         </RouterLink>
       </div>
 
+      <div
+        v-if="canAct && possiblyOwnedBookId !== null"
+        class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
+        :class="statusText ? 'mt-2' : ''"
+        role="status"
+        data-test="missing-format-hint"
+      >
+        <Library :size="13" class="shrink-0" aria-hidden="true" />
+        <span class="min-w-0 flex-1 truncate">{{ possiblyOwnedText }}</span>
+        <RouterLink
+          :to="{ name: 'book-detail', params: { bookId: possiblyOwnedBookId } }"
+          class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {{ t('bookRequests.missingFormat.open') }}
+        </RouterLink>
+      </div>
+
       <button
         v-if="canAct"
         type="button"
         data-test="missing-format-action"
         class="group/request relative isolate flex h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-md border border-primary/45 bg-linear-to-br from-primary/12 to-card px-3 text-sm font-medium text-foreground shadow-[0_0_12px_color-mix(in_oklch,var(--primary)_22%,transparent)] transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none disabled:shadow-none disabled:opacity-60 after:pointer-events-none after:absolute after:-inset-y-2 after:-start-[70%] after:z-0 after:w-2/5 after:rotate-24 after:bg-linear-to-r after:from-transparent after:via-primary/22 after:to-transparent after:content-[''] motion-safe:enabled:hover:after:animate-[request-shimmer_700ms_ease-out] motion-safe:enabled:focus-visible:after:animate-[request-shimmer_700ms_ease-out] disabled:after:hidden motion-reduce:transition-none"
-        :class="statusText ? 'mt-2' : ''"
+        :class="statusText || possiblyOwnedBookId !== null ? 'mt-2' : ''"
         :disabled="submitting"
         :aria-label="actionAriaLabel"
-        @click="handleRequest"
+        @click="handleRequest()"
       >
         <Loader2 v-if="submitting" :size="15" class="relative z-10 motion-safe:animate-spin" aria-hidden="true" />
         <component :is="icon" v-else :size="15" class="relative z-10 text-primary" aria-hidden="true" />

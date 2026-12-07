@@ -229,9 +229,27 @@ describe('useCandidateGroups', () => {
 
     expect(groups[0]!.availability).toEqual({
       ownedBookId: null,
+      possiblyOwnedBookId: null,
       existingRequestId: 12,
       existingRequestStatus: 'pending',
       alreadySubscribed: true,
+    })
+  })
+
+  it('carries a possible copy across the group only while no record is certain of one', () => {
+    const answers = {
+      'goodreads:gr1': { ownedBookId: null, possiblyOwnedBookId: 7, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false },
+      'amazon:az1': { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false },
+    }
+    const members = [
+      candidate({ provider: MetadataProviderKey.GOODREADS, providerId: 'gr1' }),
+      candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'az1' }),
+    ]
+
+    expect(groupsFor(members, answers)[0]!.availability).toMatchObject({ ownedBookId: null, possiblyOwnedBookId: 7 })
+    expect(groupsFor(members, { ...answers, 'amazon:az1': { ...answers['amazon:az1'], ownedBookId: 42 } })[0]!.availability).toMatchObject({
+      ownedBookId: 42,
+      possiblyOwnedBookId: null,
     })
   })
 

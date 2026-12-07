@@ -116,6 +116,7 @@ vi.mock('../composables/useRequestSubmission', async (importOriginal) => {
       submitting: ref(null),
       mediaKind: state.mediaKind,
       pairMode: state.pairMode,
+      language: ref<string | null>(null),
       annotate: vi.fn<() => void>(),
       getAvailability: vi.fn<() => null>().mockReturnValue(null),
       submit: state.submit,
@@ -847,6 +848,16 @@ describe('RequestSearchPanel free-text fallback', () => {
 
     expect(wrapper.text()).toContain('Already in your library')
     expect(state.submitFreeText).not.toHaveBeenCalled()
+  })
+
+  it('says the library may already have it when the server is not certain, and still lets the request through', async () => {
+    state.checkFreeText.mockResolvedValue({ ownedBookId: null, possiblyOwnedBookId: 12, existingRequestId: null, alreadySubscribed: false })
+
+    const wrapper = await typeTitle(await render())
+    await settleHint(wrapper)
+
+    expect(wrapper.text()).toContain('Possibly in your library')
+    expect(wrapper.text()).not.toContain('Already in your library')
   })
 
   /**

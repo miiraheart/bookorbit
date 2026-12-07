@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   api: vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(),
   hasPermission: vi.fn<(permission: string) => boolean>(),
   showBookRequests: true,
-  toastSuccess: vi.fn<(message: string) => void>(),
+  toastSuccess: vi.fn<(message: string, options?: { description?: string; action?: { label: string; onClick: () => void } }) => void>(),
   toastError: vi.fn<(message: string) => void>(),
   libraries: [] as { id: number; organizationMode: string; allowedFormats: string[] }[],
 }))
@@ -108,7 +108,13 @@ describe('BookMissingFormatRequest', () => {
 
     expect(wrapper.get('[data-test="missing-format-action"]').text()).toBe('Get audiobook')
     const [[, init]] = callsTo('/api/v1/book-requests/availability')
-    expect(JSON.parse(init!.body as string).items[0]).toMatchObject({ title: 'Dune', mediaKind: 'audiobook', isbn13: '9780441013593', bookId: 42 })
+    expect(JSON.parse(init!.body as string).items[0]).toMatchObject({
+      title: 'Dune',
+      mediaKind: 'audiobook',
+      isbn13: '9780441013593',
+      bookId: 42,
+      language: 'en',
+    })
   })
 
   it('says the audiobook will join this book when its library keeps one folder per book', async () => {
@@ -249,13 +255,57 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.get('[data-test="missing-format-action"]').attributes('aria-label')).toBe('Join the audiobook request')
   })
 
-  it('points at a linked edition that holds the missing format, naming its library', async () => {
+  it('says In your library only when the server is certain, naming the linked edition library', async () => {
+    server.availability = { ...NOTHING, ownedBookId: 7 }
     const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
 
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook in your library, in Audiobooks')
     expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-detail', params: { bookId: 7 } })
     expect(wrapper.find('[data-test="missing-format-action"]').exists()).toBe(false)
-    expect(state.api).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="missing-format-hint"]').exists()).toBe(false)
+  })
+
+  it('keeps the request beside a linked edition the server is not certain of, such as one in another language', async () => {
+    server.availability = { ...NOTHING, possiblyOwnedBookId: 7 }
+    const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
+
+    expect(callsTo('/api/v1/book-requests/availability')).toHaveLength(1)
+    expect(wrapper.get('[data-test="missing-format-hint"]').text()).toContain('You may already have the audiobook')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-detail', params: { bookId: 7 } })
+    expect(wrapper.get('[data-test="missing-format-action"]').text()).toBe('Get audiobook')
+    expect(wrapper.find('[data-test="missing-format-status"]').exists()).toBe(false)
+  })
+
+  it('names the copy the request may duplicate once it is made', async () => {
+    const wrapper = await render(['epub'])
+    server.submit = json({ request: requestItem(), subscribed: false, possiblyOwned: { bookId: 7, title: 'Dune (Abridged)' } })
+
+    await wrapper.get('[data-test="missing-format-action"]').trigger('click')
+    await flushPromises()
+
+    expect(state.toastSuccess).toHaveBeenCalledWith('Request submitted', { description: 'You may already have this: Dune (Abridged)' })
+  })
+
+  it('offers Request anyway when the server settles the request on a copy it is certain of', async () => {
+    const wrapper = await render(['epub'])
+    server.submit = json({ request: requestItem({ status: 'available', targetBookId: null }), subscribed: false })
+
+    await wrapper.get('[data-test="missing-format-action"]').trigger('click')
+    await flushPromises()
+
+    const [message, options] = state.toastSuccess.mock.calls[0]!
+    expect(message).toBe('Already in your library')
+    expect(options?.action?.label).toBe('Request anyway')
+
+    server.submit = json({ request: requestItem({ id: 79 }), subscribed: false })
+    options!.action!.onClick()
+    await flushPromises()
+
+    const posts = state.api.mock.calls.filter(([path, call]) => path === '/api/v1/book-requests' && call?.method === 'POST')
+    expect(posts).toHaveLength(2)
+    expect(JSON.parse(posts[0]![1]!.body as string)).not.toHaveProperty('requestAnyway')
+    expect(JSON.parse(posts[1]![1]!.body as string)).toMatchObject({ requestAnyway: true, targetBookId: 42 })
+    expect(state.toastSuccess).toHaveBeenLastCalledWith('Request submitted')
   })
 
   it('still offers the request when the linked edition is missing or holds another format', async () => {

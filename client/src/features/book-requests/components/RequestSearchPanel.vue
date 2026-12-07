@@ -30,6 +30,7 @@ import {
 import type {
   BookRequestMediaKind,
   BookRequestMetadataSource,
+  BookRequestOwnedHint,
   BookRequestPairSubmitResult,
   BookRequestSubmitResult,
   MetadataCandidate,
@@ -91,6 +92,7 @@ const {
   submitting,
   mediaKind,
   pairMode,
+  language: availabilityLanguage,
   annotate,
   getAvailability,
   submit,
@@ -126,6 +128,7 @@ const author = ref('')
 const searchCard = ref<HTMLElement | null>(null)
 const authorInput = ref<HTMLInputElement | null>(null)
 const language = ref<string | null>(null)
+watch(language, (value) => (availabilityLanguage.value = value), { immediate: true })
 /**
  * A preference, not a filter: a release in another format still appears, it simply scores lower.
  * Kept per medium, because "epub" means nothing to an audiobook search and clearing the whole set
@@ -642,6 +645,7 @@ watch([offersTypedRequest, title, author, mediaKind], () => {
     const found = await checkFreeText({ title: title.value, author: author.value })
     if (generation !== hintGeneration) return
     if (found?.ownedBookId) freeTextNotice.value = t('bookRequests.search.alreadyInLibrary')
+    else if (found?.possiblyOwnedBookId) freeTextNotice.value = t('bookRequests.search.possiblyInLibrary')
     else if (found?.existingRequestId) freeTextNotice.value = t('bookRequests.search.alreadyRequested')
   }, FREE_TEXT_HINT_DEBOUNCE_MS)
 })
@@ -658,15 +662,34 @@ onUnmounted(() => {
  * submission collides with an undriven request takes that row on rather than queueing behind it.
  * Opening the picker therefore requires both manual intent and a request this person can drive.
  */
-async function afterSubmit(result: BookRequestSubmitResult, openPicker: boolean, searchIsbn?: string | null): Promise<void> {
+async function afterSubmit(
+  result: BookRequestSubmitResult,
+  openPicker: boolean,
+  searchIsbn?: string | null,
+  requestAnyway?: () => Promise<void>,
+): Promise<void> {
   const mine = isBookRequestFulfiller(result.request, user.value?.id)
   if (openPicker && mine && isGrabbableBookRequestStatus(result.request.status)) {
     await router.push({ name: 'book-request-releases', params: { id: result.request.id }, query: releasesQuery(searchIsbn) })
     return
   }
 
-  toast.success(result.subscribed ? t('bookRequests.search.joinedExisting') : t('bookRequests.search.submitted'))
+  // Settled on a copy the server is sure of: say so, and let the requester ask for another one anyway.
+  if (!result.subscribed && result.request.status === 'available' && requestAnyway) {
+    toast.success(t('bookRequests.search.alreadyInLibrary'), {
+      action: { label: t('bookRequests.search.requestAnywayAction'), onClick: () => void requestAnyway() },
+    })
+  } else if (result.possiblyOwned) {
+    toast.success(t('bookRequests.search.submitted'), { description: possiblyOwnedText(result.possiblyOwned) })
+  } else {
+    toast.success(result.subscribed ? t('bookRequests.search.joinedExisting') : t('bookRequests.search.submitted'))
+  }
   emit('submitted')
+}
+
+/** "You may already have this", naming the book the server matched on less than certain evidence. */
+function possiblyOwnedText(hint: BookRequestOwnedHint): string {
+  return t('bookRequests.search.possiblyOwned', { title: hint.title?.trim() || t('bookRequests.search.possiblyInLibrary') })
 }
 
 /**
@@ -745,7 +768,13 @@ async function requestTitleAuthor(group: CandidateGroup): Promise<void> {
   await requestGroupChoice(group, group.candidate, null, true)
 }
 
-async function requestGroupChoice(group: CandidateGroup, candidate: MetadataCandidate, isbn: string | null, openPicker = true): Promise<void> {
+async function requestGroupChoice(
+  group: CandidateGroup,
+  candidate: MetadataCandidate,
+  isbn: string | null,
+  openPicker = true,
+  requestAnyway = false,
+): Promise<void> {
   const hasSelectedCover = Object.prototype.hasOwnProperty.call(activeCoverUrls.value, group.key)
   const result = await submit(candidate, {
     targetLibraryId: targetLibraryId.value,
@@ -758,13 +787,14 @@ async function requestGroupChoice(group: CandidateGroup, candidate: MetadataCand
     providerKey: candidate.provider,
     providerId: candidate.providerId,
     metadataSources: requestMetadataSources(group, candidate),
+    requestAnyway,
     ...requestExtras(),
   })
   if (!result) {
     toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
     return
   }
-  await afterSubmit(result, openPicker, isbn)
+  await afterSubmit(result, openPicker, isbn, requestAnyway ? undefined : () => requestGroupChoice(group, candidate, isbn, openPicker, true))
 }
 
 /** Where each half of a pair lands and what it prefers, read off the two halves of the form. */
@@ -860,13 +890,15 @@ async function afterPairSubmit(result: BookRequestPairSubmitResult, openPicker: 
   }
 
   const joined = halves.filter((half) => half.subscribed).length
-  toast.success(
+  const message =
     joined === halves.length
       ? t('bookRequests.search.joinedExisting')
       : joined > 0
         ? t('bookRequests.search.pair.submittedPartlyJoined')
-        : t('bookRequests.search.pair.submitted'),
-  )
+        : t('bookRequests.search.pair.submitted')
+  const hint = halves.find((half) => half.possiblyOwned)?.possiblyOwned
+  if (hint) toast.success(message, { description: possiblyOwnedText(hint) })
+  else toast.success(message)
   emit('submitted')
 }
 
@@ -1297,6 +1329,16 @@ function mediaIconFor(kind: BookRequestMediaKind) {
               <span class="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-success">
                 <Library :size="12" aria-hidden="true" />
                 {{ t('bookRequests.search.alreadyInLibrary') }}
+              </span>
+            </template>
+            <template v-else-if="group.availability?.possiblyOwnedBookId">
+              <span class="size-[3px] rounded-full bg-border" aria-hidden="true"></span>
+              <span
+                class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-muted-foreground"
+                data-test="possibly-owned"
+              >
+                <Library :size="12" aria-hidden="true" />
+                {{ t('bookRequests.search.possiblyInLibrary') }}
               </span>
             </template>
             <template v-else-if="group.availability?.existingRequestId">
