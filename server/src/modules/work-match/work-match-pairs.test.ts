@@ -5,7 +5,10 @@ function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow
   return {
     libraryId: 1,
     title: null,
+    subtitle: null,
     authors: [],
+    language: null,
+    abridged: false,
     isbn10: null,
     isbn13: null,
     providerIds: [],
@@ -15,8 +18,8 @@ function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow
   };
 }
 
-const ebook = (overrides: Partial<WorkBookRow> & { bookId: number }) => book({ formats: ['epub'], ...overrides });
-const audiobook = (overrides: Partial<WorkBookRow> & { bookId: number }) => book({ formats: ['m4b'], libraryId: 2, ...overrides });
+const ebook = (overrides: Partial<WorkBookRow> & { bookId: number }) => book({ formats: ['epub'], language: 'en', ...overrides });
+const audiobook = (overrides: Partial<WorkBookRow> & { bookId: number }) => book({ formats: ['m4b'], libraryId: 2, language: 'eng', ...overrides });
 
 function summary(rows: WorkBookRow[]) {
   return findUnlinkedWorkPairs(rows).map((pair) => [pair.audiobook.bookId, pair.ebook.bookId, pair.confidence, pair.matchedOn]);
@@ -32,14 +35,41 @@ describe('findUnlinkedWorkPairs', () => {
     ).toEqual([[2, 1, 'certain', 'isbn']]);
   });
 
-  it('pairs by a shared provider id as certain, but not the same id under another provider', () => {
+  it('pairs by a shared edition id as certain, but not the same id under another provider', () => {
+    expect(
+      summary([
+        ebook({ bookId: 1, providerIds: [{ provider: 'goodreads', id: '60811826' }] }),
+        audiobook({ bookId: 2, providerIds: [{ provider: 'goodreads', id: '60811826' }] }),
+        audiobook({ bookId: 3, providerIds: [{ provider: 'amazon', id: '60811826' }] }),
+      ]),
+    ).toEqual([[2, 1, 'certain', 'provider']]);
+  });
+
+  it('pairs a shared Hardcover or Open Library work id only as probable, since translations share it', () => {
     expect(
       summary([
         ebook({ bookId: 1, providerIds: [{ provider: 'hardcover', id: 'i-who-have' }] }),
         audiobook({ bookId: 2, providerIds: [{ provider: 'hardcover', id: 'i-who-have' }] }),
-        audiobook({ bookId: 3, providerIds: [{ provider: 'goodreads', id: 'i-who-have' }] }),
+        ebook({ bookId: 3, providerIds: [{ provider: 'openLibrary', id: 'OL45804W' }] }),
+        audiobook({ bookId: 4, providerIds: [{ provider: 'openLibrary', id: 'OL45804W' }] }),
       ]),
-    ).toEqual([[2, 1, 'certain', 'provider']]);
+    ).toEqual([
+      [2, 1, 'probable', 'work'],
+      [4, 3, 'probable', 'work'],
+    ]);
+  });
+
+  it('pairs a shared ISBN only as probable when a language is unknown or the languages differ', () => {
+    expect(
+      summary([
+        ebook({ bookId: 1, isbn13: '9780441013593', language: 'fr' }),
+        audiobook({ bookId: 2, isbn13: '9780441013593', language: 'en' }),
+        audiobook({ bookId: 3, isbn13: '9780441013593', language: 'und' }),
+      ]),
+    ).toEqual([
+      [2, 1, 'probable', 'isbn'],
+      [3, 1, 'probable', 'isbn'],
+    ]);
   });
 
   it('pairs by title and a shared surname as probable', () => {
@@ -51,14 +81,15 @@ describe('findUnlinkedWorkPairs', () => {
     ).toEqual([[6618, 2588, 'probable', 'title']]);
   });
 
-  it('matches a subtitled title against the bare title, never two different subtitles', () => {
+  it('never matches a subtitled title against the bare title, nor two different subtitles', () => {
     expect(
       summary([
         ebook({ bookId: 1, title: 'Dune: House Atreides', authors: ['Brian Herbert'] }),
         audiobook({ bookId: 2, title: 'Dune: House Harkonnen', authors: ['Brian Herbert'] }),
-        audiobook({ bookId: 3, title: 'Dune', authors: ['Brian Herbert'] }),
+        audiobook({ bookId: 3, title: 'Dune', authors: ['Frank Herbert'] }),
+        audiobook({ bookId: 4, title: 'Dune', subtitle: 'House Atreides', authors: ['Brian Herbert'] }),
       ]),
-    ).toEqual([[3, 1, 'probable', 'title']]);
+    ).toEqual([[4, 1, 'probable', 'title']]);
   });
 
   it('does not pair a title without a shared surname or without authors', () => {

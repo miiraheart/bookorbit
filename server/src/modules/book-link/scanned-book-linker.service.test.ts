@@ -6,7 +6,20 @@ import { BookLinkService } from './book-link.service';
 import { ScannedBookLinker } from './scanned-book-linker.service';
 
 function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow {
-  return { libraryId: 16, title: null, authors: [], isbn10: null, isbn13: null, providerIds: [], formats: ['epub'], linkGroupId: null, ...overrides };
+  return {
+    libraryId: 16,
+    title: null,
+    subtitle: null,
+    authors: [],
+    language: 'en',
+    abridged: false,
+    isbn10: null,
+    isbn13: null,
+    providerIds: [],
+    formats: ['epub'],
+    linkGroupId: null,
+    ...overrides,
+  };
 }
 
 /** The Harpman ebook already in the English library. */

@@ -1,4 +1,4 @@
-import { compareWorkKeys, type WorkKeys } from './work-match-keys';
+import { compareWorkKeys, editionAgreement, type WorkKeys } from './work-match-keys';
 import type { WorkBookRow } from './work-match.repository';
 import { confidenceOf, mediaOf, rowKeys, type WorkMatchConfidence, type WorkMatchReason } from './work-match.service';
 
@@ -6,19 +6,19 @@ import { confidenceOf, mediaOf, rowKeys, type WorkMatchConfidence, type WorkMatc
 export interface UnlinkedWorkPair {
   ebook: WorkBookRow;
   audiobook: WorkBookRow;
-  /** `certain`: shared ISBN or provider id. `probable`: same title and a shared author surname only. */
+  /** As the matcher grades it: `certain` needs a shared ISBN or edition id with one stated language and alike editions. */
   confidence: WorkMatchConfidence;
   matchedOn: Exclude<WorkMatchReason, 'link'>;
 }
 
-const REASON_ORDER = { isbn: 0, provider: 1, title: 2 } as const;
+const REASON_ORDER = { isbn: 0, provider: 1, work: 2, title: 3 } as const;
 
-/** Every key a match could rest on, so only books sharing one are compared. Titles go in by whole title and by head. */
+/** Every key a match could rest on, so only books sharing one are compared. */
 function bucketKeys(keys: WorkKeys): string[] {
   return [
     ...[...keys.isbn13s].map((isbn) => `isbn:${isbn}`),
-    ...[...keys.providerIds].map((id) => `provider:${id}`),
-    ...(keys.title ? [`title:${keys.title.full}`, ...(keys.title.head ? [`title:${keys.title.head}`] : [])] : []),
+    ...[...keys.providerIds, ...keys.workIds].map((id) => `provider:${id}`),
+    ...(keys.title ? [`title:${keys.title.full}`] : []),
   ];
 }
 
@@ -54,8 +54,10 @@ export function findUnlinkedWorkPairs(rows: ReadonlyArray<WorkBookRow>): Unlinke
       if (audiobook.linkGroupId !== null && audiobook.linkGroupId === ebook.linkGroupId) continue;
       const pairKey = [audiobook.bookId, ebook.bookId].sort((left, right) => left - right).join(':');
       if (pairs.has(pairKey)) continue;
-      const matchedOn = compareWorkKeys(audiobookKeys, keys.get(ebook.bookId)!);
-      if (matchedOn) pairs.set(pairKey, { ebook, audiobook, confidence: confidenceOf(matchedOn), matchedOn });
+      const ebookKeys = keys.get(ebook.bookId)!;
+      const matchedOn = compareWorkKeys(audiobookKeys, ebookKeys);
+      if (matchedOn)
+        pairs.set(pairKey, { ebook, audiobook, confidence: confidenceOf(matchedOn, editionAgreement(audiobookKeys, ebookKeys)), matchedOn });
     }
   }
   return [...pairs.values()].sort(comparePairs);

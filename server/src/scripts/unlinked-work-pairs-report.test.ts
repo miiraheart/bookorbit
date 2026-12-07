@@ -6,7 +6,10 @@ function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow
   return {
     libraryId: 1,
     title: null,
+    subtitle: null,
     authors: [],
+    language: null,
+    abridged: false,
     isbn10: null,
     isbn13: null,
     providerIds: [],
@@ -24,6 +27,7 @@ const rows = [
     authors: ['Jacqueline Harpman'],
     formats: ['epub'],
     isbn13: '9781945492624',
+    language: 'en',
   }),
   book({
     bookId: 6618,
@@ -32,6 +36,7 @@ const rows = [
     authors: ['TRN Harpman'],
     formats: ['m4b'],
     isbn13: '9781945492624',
+    language: 'en',
     linkGroupId: 12,
   }),
   book({ bookId: 7, title: 'Pipes | and\nlines', authors: ['Ann Smith', 'Bob Jones'], formats: ['epub'] }),
@@ -56,9 +61,11 @@ describe('renderUnlinkedPairsReport', () => {
   it('writes the totals and one table per confidence', () => {
     const report = render();
     expect(report).toContain('- Present books read: 5 (3 with an ebook, 2 with an audiobook)');
-    expect(report).toContain('- 2 unlinked pairs: 1 certain (1 by ISBN, 0 by provider id), 1 probable (title and author surname)');
-    expect(report).toContain('## Certain (shared ISBN or provider id): 1');
-    expect(report).toContain('## Probable (same title and an author surname only): 1');
+    expect(report).toContain(
+      '- 2 unlinked pairs: 1 certain (1 by ISBN, 0 by edition id), 1 probable (0 by ISBN or edition id without one proven language and edition, 0 by work id, 1 by title and author surname)',
+    );
+    expect(report).toContain('## Certain (shared ISBN or edition id, one stated language, alike editions): 1');
+    expect(report).toContain('## Probable (work id, title and author surname, or an unproven language or edition): 1');
   });
 
   it('gives both books with ids, libraries, titles, authors, ISBNs and link groups', () => {
@@ -75,8 +82,10 @@ describe('renderUnlinkedPairsReport', () => {
 
   it('says None for an empty table', () => {
     const report = renderUnlinkedPairsReport({ pairs: [], rows: [], libraryNames, generatedAt: new Date() });
-    expect(report).toContain('## Certain (shared ISBN or provider id): 0\n\nNone.');
-    expect(summarizeUnlinkedPairs([])).toBe('0 unlinked pairs: 0 certain (0 by ISBN, 0 by provider id), 0 probable (title and author surname)');
+    expect(report).toContain('## Certain (shared ISBN or edition id, one stated language, alike editions): 0\n\nNone.');
+    expect(summarizeUnlinkedPairs([])).toBe(
+      '0 unlinked pairs: 0 certain (0 by ISBN, 0 by edition id), 0 probable (0 by ISBN or edition id without one proven language and edition, 0 by work id, 0 by title and author surname)',
+    );
   });
 });
 

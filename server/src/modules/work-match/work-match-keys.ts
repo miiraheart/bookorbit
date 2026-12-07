@@ -1,7 +1,13 @@
-import { MetadataProviderKey, normalizeWorkToken } from '@bookorbit/types';
+import { MetadataProviderKey, normalizeReadAlongLanguage, normalizeWorkToken, readAlongTitleFlags } from '@bookorbit/types';
 
 import { canonicalizeIsbn, normalizeIsbn } from '../book-duplicates/book-duplicate-normalize';
-import { cleanReadAlongTitle, personAuthors, personSurname } from '../read-aloud-pairs/read-aloud-match-keys';
+import {
+  cleanReadAlongTitle,
+  LEADING_SERIES_BOOK_PATTERN,
+  personAuthors,
+  personSurname,
+  TRAILING_SERIES_BOOK_PATTERN,
+} from '../read-aloud-pairs/read-aloud-match-keys';
 
 /** The `book_metadata` column that stores each provider's id for a book. */
 export const PROVIDER_ID_COLUMNS = {
@@ -27,6 +33,25 @@ export function providerIdColumn(provider: string): ProviderIdColumn | null {
   return Object.hasOwn(PROVIDER_ID_COLUMNS, provider) ? PROVIDER_ID_COLUMNS[provider as ProviderIdProvider] : null;
 }
 
+/**
+ * Providers whose id names one edition, read from each provider's mapper: a Google Books volume,
+ * a Goodreads book page (its work is a separate record), an Amazon, Audible or Apple id, a Kobo
+ * product, a Libro.fm ISBN and a Comic Vine issue. Every other provider's id is treated as naming
+ * the work, shared by its editions and translations: Hardcover's book slug (editions carry a
+ * separate edition id), Open Library's `/works/` key, RanobeDB's book (its releases are the
+ * editions), and the providers with no mapper here to prove otherwise.
+ */
+const EDITION_ID_PROVIDERS: ReadonlySet<string> = new Set([
+  MetadataProviderKey.GOOGLE,
+  MetadataProviderKey.GOODREADS,
+  MetadataProviderKey.AMAZON,
+  MetadataProviderKey.AUDIBLE,
+  MetadataProviderKey.ITUNES,
+  MetadataProviderKey.KOBO,
+  MetadataProviderKey.LIBROFM,
+  MetadataProviderKey.COMICVINE,
+]);
+
 /** What is known about a work, from a request, a search result or a book on the shelf. Every field is optional. */
 export interface WorkIdentityInput {
   /** ISBN-10 or ISBN-13, any spelling. Invalid ones are ignored. */
@@ -34,7 +59,12 @@ export interface WorkIdentityInput {
   /** Provider ids, keyed by metadata provider (`google`, `goodreads`, `hardcover`, `openLibrary`, ...). */
   providerIds?: ReadonlyArray<{ provider: string; id: string | null | undefined }>;
   title?: string | null;
+  /** Joins the title, so "Dune" with the subtitle "House Atreides" reads as "Dune: House Atreides". */
+  subtitle?: string | null;
   authors?: ReadonlyArray<string> | null;
+  /** Any spelling: "fr", "fre", "French", "en-US". Placeholders such as "und" count as unknown. */
+  language?: string | null;
+  abridged?: boolean | null;
 }
 
 export interface WorkTitleKey {
@@ -46,13 +76,32 @@ export interface WorkTitleKey {
 /** A work identity reduced to the keys two records are compared on. */
 export interface WorkKeys {
   isbn13s: Set<string>;
-  /** `provider:id`, the provider being a key of `PROVIDER_ID_COLUMNS`. */
+  /** `provider:id` for providers whose id names one edition, the provider being a key of `PROVIDER_ID_COLUMNS`. */
   providerIds: Set<string>;
+  /** `provider:id` for providers whose id names the work, shared across its editions and translations. */
+  workIds: Set<string>;
   title: WorkTitleKey | null;
   surnames: Set<string>;
+  /** Two-letter codes; empty when no side said. A merged identity can hold more than one. */
+  languages: Set<string>;
+  /** What sets one edition of a title apart from another; null without a title. */
+  edition: WorkEditionKey | null;
 }
 
-export type WorkMatchedOn = 'isbn' | 'provider' | 'title';
+/** Volume and part numbers and edition flags, read from the raw title before any of it is stripped. */
+export interface WorkEditionKey {
+  volumes: string;
+  flags: string;
+}
+
+export type WorkMatchedOn = 'isbn' | 'provider' | 'work' | 'title';
+
+/**
+ * How two identities' languages and editions compare. `same`: both state a language and it is the
+ * same, and nothing sets the editions apart. `unknown`: a side does not say its language.
+ * `conflict`: different languages, or a different volume, part, abridgement or omnibus.
+ */
+export type EditionAgreement = 'same' | 'unknown' | 'conflict';
 
 function canonicalIsbn13(value: string | null | undefined): string | null {
   const normalized = normalizeIsbn(value ?? null);
@@ -74,8 +123,8 @@ export function isbn13ToIsbn10(isbn13: string): string | null {
  * Lower-cased, accents and punctuation removed, with what an audiobook edition adds ("(Unabridged)",
  * bracketed notes, "Book 2") taken off. The head is what comes before a ':' subtitle.
  */
-export function workTitleKey(title: string | null | undefined): WorkTitleKey | null {
-  const cleaned = cleanReadAlongTitle(title ?? '');
+export function workTitleKey(title: string | null | undefined, subtitle?: string | null): WorkTitleKey | null {
+  const cleaned = cleanReadAlongTitle(subtitle?.trim() ? `${title ?? ''}: ${subtitle}` : (title ?? ''));
   const full = normalizeWorkToken(cleaned);
   if (!full) return null;
   const colon = cleaned.indexOf(':');
@@ -94,6 +143,136 @@ export function sameWorkTitle(left: WorkTitleKey | null, right: WorkTitleKey | n
   return Boolean(right.head && !left.head && right.head === left.full);
 }
 
+/** The whole title, subtitle included: "Dune: House Atreides" is not "Dune", and "Dune: Deluxe Edition" is not either. */
+export function sameFullTitle(left: WorkTitleKey | null, right: WorkTitleKey | null): boolean {
+  return Boolean(left && right && left.full === right.full);
+}
+
+const SERIES_LABEL_BRACKET = /\([^()]*(?:#\s*\d|,\s*(?:book|volume|vol|tome)\.?\s+\S+)[^()]*\)/g;
+const VOLUME_MARKER = '(?:parts?|partie|volumes?|vol|books?|tomes?|livre|episode)';
+const MARKER_THEN_WORD = new RegExp(`\\b${VOLUME_MARKER}\\.?\\s+([a-z]+)\\b`, 'g');
+const WORD_THEN_MARKER = new RegExp(`\\b([a-z]+)\\s+${VOLUME_MARKER}\\b`, 'g');
+const ROMAN_NUMERAL = /^(?:x{0,3})(?:ix|iv|v?i{0,3})$/;
+const ORDINAL_WORDS: Readonly<Record<string, number>> = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+  premier: 1,
+  premiere: 1,
+  seconde: 2,
+  deuxieme: 2,
+  troisieme: 3,
+  quatrieme: 4,
+  cinquieme: 5,
+};
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
+  ...ORDINAL_WORDS,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  un: 1,
+  une: 1,
+  deux: 2,
+  trois: 3,
+  quatre: 4,
+  cinq: 5,
+  sept: 7,
+  huit: 8,
+  neuf: 9,
+  dix: 10,
+};
+const FRENCH_ABRIDGED_PATTERN = /\babregee?\b/;
+const FRENCH_OMNIBUS_PATTERN = /\bcoffret\b/;
+
+function plainText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function romanValue(token: string): number | null {
+  if (!ROMAN_NUMERAL.test(token)) return null;
+  const values: Record<string, number> = { i: 1, v: 5, x: 10 };
+  let total = 0;
+  for (let index = 0; index < token.length; index += 1) {
+    const value = values[token[index]!]!;
+    const next = values[token[index + 1] ?? ''] ?? 0;
+    total += value < next ? -value : value;
+  }
+  return total || null;
+}
+
+/**
+ * Every volume or part number a title states: digits, and after a marker word ("Part One", "Book II",
+ * "Tome III") number words and roman numerals, and an ordinal before one ("Première partie"). A bare roman numeral of two letters
+ * or more counts too; a lone "I" does not, or "I, Robot" would be volume one. A series position the
+ * title only carries as a label ("(Dune Chronicles, #1)", "Series Book 2 - Title") is left out.
+ */
+export function titleVolumes(title: string | null | undefined): string {
+  const text = plainText(title ?? '')
+    .replace(SERIES_LABEL_BRACKET, ' ')
+    .replace(LEADING_SERIES_BOOK_PATTERN, '')
+    .replace(TRAILING_SERIES_BOOK_PATTERN, '');
+  const numbers = new Set<number>();
+  for (const [digits] of text.matchAll(/\d+/g)) numbers.add(Number(digits));
+  for (const [, word] of text.matchAll(MARKER_THEN_WORD)) {
+    const value = NUMBER_WORDS[word!] ?? romanValue(word!);
+    if (value) numbers.add(value);
+  }
+  for (const [, word] of text.matchAll(WORD_THEN_MARKER)) {
+    const value = ORDINAL_WORDS[word!];
+    if (value) numbers.add(value);
+  }
+  for (const [token] of text.matchAll(/\b[ivx]{2,6}\b/g)) {
+    const value = romanValue(token);
+    if (value) numbers.add(value);
+  }
+  return [...numbers].sort((left, right) => left - right).join(' ');
+}
+
+/** Abridged, summary, omnibus, part-of and dramatized, read the way the read-along scorer reads them, plus the French spellings. */
+function editionFlags(input: WorkIdentityInput): string {
+  const flags = new Set<string>(
+    readAlongTitleFlags({ title: input.title, subtitle: input.subtitle, abridged: input.abridged, authors: input.authors ?? [] }, 'audio').map(
+      (flag) => (flag === 'omnibus_audio' ? 'omnibus' : flag),
+    ),
+  );
+  const text = plainText([input.title ?? '', input.subtitle ?? ''].join(' '));
+  if (FRENCH_ABRIDGED_PATTERN.test(text)) flags.add('abridged');
+  if (FRENCH_OMNIBUS_PATTERN.test(plainText(input.title ?? ''))) flags.add('omnibus');
+  return [...flags].sort().join(' ');
+}
+
+function sameSet(left: Set<string>, right: Set<string>): boolean {
+  return left.size === right.size && [...left].every((value) => right.has(value));
+}
+
+/** See `EditionAgreement`. A side that states no title says nothing about its edition. */
+export function editionAgreement(left: WorkKeys, right: WorkKeys): EditionAgreement {
+  if (left.edition && right.edition && (left.edition.volumes !== right.edition.volumes || left.edition.flags !== right.edition.flags)) {
+    return 'conflict';
+  }
+  if (left.languages.size === 0 || right.languages.size === 0) return 'unknown';
+  return sameSet(left.languages, right.languages) ? 'same' : 'conflict';
+}
+
 /** Family names of the people among the authors: the last word, or what precedes the comma in "Harpman, Jacqueline". */
 export function authorSurnames(authors: ReadonlyArray<string> | null | undefined): Set<string> {
   return new Set(
@@ -106,20 +285,38 @@ export function authorSurnames(authors: ReadonlyArray<string> | null | undefined
 export function workKeys(input: WorkIdentityInput): WorkKeys {
   const isbn13s = new Set((input.isbns ?? []).map(canonicalIsbn13).filter((isbn): isbn is string => isbn !== null));
   const providerIds = new Set<string>();
+  const workIds = new Set<string>();
   for (const { provider, id } of input.providerIds ?? []) {
     const trimmed = id?.trim();
-    if (trimmed && providerIdColumn(provider)) providerIds.add(`${provider}:${trimmed}`);
+    if (trimmed && providerIdColumn(provider)) (EDITION_ID_PROVIDERS.has(provider) ? providerIds : workIds).add(`${provider}:${trimmed}`);
   }
-  return { isbn13s, providerIds, title: workTitleKey(input.title), surnames: authorSurnames(input.authors) };
+  const title = workTitleKey(input.title, input.subtitle);
+  const language = normalizeReadAlongLanguage(input.language);
+  return {
+    isbn13s,
+    providerIds,
+    workIds,
+    title,
+    surnames: authorSurnames(input.authors),
+    languages: new Set(language ? [language] : []),
+    edition: title ? { volumes: titleVolumes(input.title), flags: editionFlags(input) } : null,
+  };
 }
 
-/** Folds several identities of one work (a request and the book it was asked from) into one. */
+/**
+ * Folds several identities of one work (a request and the book it was asked from) into one. Every
+ * language either side states is kept, so a request for French asked from an English book is in
+ * conflict with both, never quietly one of them.
+ */
 export function mergeWorkKeys(base: WorkKeys, extra: WorkKeys): WorkKeys {
   return {
     isbn13s: new Set([...base.isbn13s, ...extra.isbn13s]),
     providerIds: new Set([...base.providerIds, ...extra.providerIds]),
+    workIds: new Set([...base.workIds, ...extra.workIds]),
     title: base.title ?? extra.title,
     surnames: new Set([...base.surnames, ...extra.surnames]),
+    languages: new Set([...base.languages, ...extra.languages]),
+    edition: base.title ? base.edition : extra.edition,
   };
 }
 
@@ -129,14 +326,17 @@ function shares(left: Set<string>, right: Set<string>): boolean {
 }
 
 /**
- * Why two records are the same work, strongest reason first, or null when they are not known to be.
- * A shared ISBN or provider id settles it; otherwise the titles must agree and at least one author
- * surname must be shared, which survives "TRN Harpman" against "Jacqueline Harpman".
+ * Why two records may be the same work, strongest reason first, or null when nothing ties them.
+ * A shared ISBN, edition id or work id ties them whatever else they say; how sure that is depends
+ * on `editionAgreement`. Otherwise the whole titles, subtitle included, must be equal, at least one
+ * author surname shared (which survives "TRN Harpman" against "Jacqueline Harpman"), and nothing may
+ * set the two apart: another language, volume, part, abridgement or omnibus.
  */
 export function compareWorkKeys(left: WorkKeys, right: WorkKeys): WorkMatchedOn | null {
   if (shares(left.isbn13s, right.isbn13s)) return 'isbn';
   if (shares(left.providerIds, right.providerIds)) return 'provider';
-  if (sameWorkTitle(left.title, right.title) && shares(left.surnames, right.surnames)) return 'title';
+  if (shares(left.workIds, right.workIds)) return 'work';
+  if (sameFullTitle(left.title, right.title) && shares(left.surnames, right.surnames) && editionAgreement(left, right) !== 'conflict') return 'title';
   return null;
 }
 
@@ -154,7 +354,7 @@ export function workProbe(keys: ReadonlyArray<WorkKeys>): WorkProbe {
   const surnames = new Set<string>();
   for (const key of keys) {
     key.isbn13s.forEach((isbn) => isbn13s.add(isbn));
-    for (const entry of key.providerIds) {
+    for (const entry of [...key.providerIds, ...key.workIds]) {
       const separator = entry.indexOf(':');
       const column = providerIdColumn(entry.slice(0, separator));
       if (column) providerIds.set(column, (providerIds.get(column) ?? new Set()).add(entry.slice(separator + 1)));

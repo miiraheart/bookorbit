@@ -24,7 +24,10 @@ export interface WorkBookRow {
   bookId: number;
   libraryId: number;
   title: string | null;
+  subtitle: string | null;
   authors: string[];
+  language: string | null;
+  abridged: boolean;
   isbn10: string | null;
   isbn13: string | null;
   providerIds: { provider: string; id: string | null }[];
@@ -92,6 +95,9 @@ export class WorkMatchRepository {
         bookId: books.id,
         libraryId: books.libraryId,
         title: bookMetadata.title,
+        subtitle: bookMetadata.subtitle,
+        language: bookMetadata.language,
+        abridged: bookMetadata.abridged,
         isbn10: bookMetadata.isbn10,
         isbn13: bookMetadata.isbn13,
         linkGroupId: bookLinks.groupId,
@@ -110,7 +116,10 @@ export class WorkMatchRepository {
         bookId: row.bookId,
         libraryId: row.libraryId,
         title: row.title,
+        subtitle: row.subtitle,
         authors: row.authors ?? [],
+        language: row.language,
+        abridged: row.abridged ?? false,
         isbn10: row.isbn10,
         isbn13: row.isbn13,
         providerIds: PROVIDER_ENTRIES.map(([provider]) => ({ provider, id: values[provider] ?? null })).filter((entry) => entry.id),

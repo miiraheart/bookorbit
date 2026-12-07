@@ -74,9 +74,10 @@ export interface UnlinkedPairsReportInput {
 
 /** One-line totals, for the console and the top of the report. */
 export function summarizeUnlinkedPairs(pairs: UnlinkedWorkPair[]): string {
-  const count = (matchedOn: UnlinkedWorkPair['matchedOn']) => pairs.filter((pair) => pair.matchedOn === matchedOn).length;
-  const certain = count('isbn') + count('provider');
-  return `${pairs.length} unlinked pairs: ${certain} certain (${count('isbn')} by ISBN, ${count('provider')} by provider id), ${count('title')} probable (title and author surname)`;
+  const certain = pairs.filter((pair) => pair.confidence === 'certain');
+  const probable = pairs.filter((pair) => pair.confidence === 'probable');
+  const count = (list: UnlinkedWorkPair[], matchedOn: UnlinkedWorkPair['matchedOn']) => list.filter((pair) => pair.matchedOn === matchedOn).length;
+  return `${pairs.length} unlinked pairs: ${certain.length} certain (${count(certain, 'isbn')} by ISBN, ${count(certain, 'provider')} by edition id), ${probable.length} probable (${count(probable, 'isbn') + count(probable, 'provider')} by ISBN or edition id without one proven language and edition, ${count(probable, 'work')} by work id, ${count(probable, 'title')} by title and author surname)`;
 }
 
 /** The markdown report: the read-only notice first, then the totals, then one table per confidence. */
@@ -98,11 +99,11 @@ export function renderUnlinkedPairsReport({ pairs, rows, libraryNames, generated
     `- Audiobooks paired with more than one ebook: ${countBy(pairs, 'audiobook')}`,
     `- Ebooks paired with more than one audiobook: ${countBy(pairs, 'ebook')}`,
     '',
-    `## Certain (shared ISBN or provider id): ${certain.length}`,
+    `## Certain (shared ISBN or edition id, one stated language, alike editions): ${certain.length}`,
     '',
     ...pairTable(certain, libraryNames),
     '',
-    `## Probable (same title and an author surname only): ${probable.length}`,
+    `## Probable (work id, title and author surname, or an unproven language or edition): ${probable.length}`,
     '',
     ...pairTable(probable, libraryNames),
     '',

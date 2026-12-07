@@ -2,14 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { BOOK_REQUEST_FORMATS_BY_MEDIA_KIND, BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type ContentFilterRules } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { compareWorkKeys, mergeWorkKeys, workKeys, workProbe, type WorkIdentityInput, type WorkKeys } from './work-match-keys';
+import {
+  compareWorkKeys,
+  editionAgreement,
+  mergeWorkKeys,
+  workKeys,
+  workProbe,
+  type EditionAgreement,
+  type WorkIdentityInput,
+  type WorkKeys,
+} from './work-match-keys';
 import { WorkMatchRepository, type WorkBookRow, type WorkVisibility } from './work-match.repository';
 
 export type { WorkVisibility } from './work-match.repository';
 export type { WorkIdentityInput } from './work-match-keys';
 
 export type WorkMatchConfidence = 'certain' | 'probable';
-export type WorkMatchReason = 'isbn' | 'provider' | 'link' | 'title';
+export type WorkMatchReason = 'isbn' | 'provider' | 'link' | 'work' | 'title';
 
 export interface SameWorkQuery {
   identity: WorkIdentityInput;
@@ -27,7 +36,12 @@ export interface SameWorkQuery {
 export interface SameWorkMatch {
   bookId: number;
   libraryId: number;
-  /** `certain`: shared ISBN, provider id or an existing link. `probable`: same title and a shared author surname only. */
+  /**
+   * `certain`: a shared ISBN, edition id or existing link, with both sides stating the same language
+   * and nothing setting the editions apart. `probable`: anything weaker, which is only ever a hint:
+   * a shared work id, the same title and a shared author surname, or a certain reason with a language
+   * unknown on either side.
+   */
   confidence: WorkMatchConfidence;
   matchedOn: WorkMatchReason;
   /** For `link`: the book whose link group this one was reached through. */
@@ -41,15 +55,26 @@ export interface WorkBook {
   bookId: number;
   libraryId: number;
   title: string | null;
+  subtitle: string | null;
   authors: string[];
+  language: string | null;
+  abridged: boolean;
   media: BookRequestMediaKind[];
 }
 
-const REASON_ORDER: Record<WorkMatchReason, number> = { isbn: 0, provider: 1, link: 2, title: 3 };
+const REASON_ORDER: Record<WorkMatchReason, number> = { isbn: 0, provider: 1, link: 2, work: 3, title: 4 };
 
 /** A matcher row reduced to the keys it is compared on. */
 export function rowKeys(row: WorkBookRow): WorkKeys {
-  return workKeys({ isbns: [row.isbn13, row.isbn10], providerIds: row.providerIds, title: row.title, authors: row.authors });
+  return workKeys({
+    isbns: [row.isbn13, row.isbn10],
+    providerIds: row.providerIds,
+    title: row.title,
+    subtitle: row.subtitle,
+    authors: row.authors,
+    language: row.language,
+    abridged: row.abridged,
+  });
 }
 
 /** The media a matcher row holds, judged by its content files. */
@@ -57,8 +82,9 @@ export function mediaOf(row: WorkBookRow): BookRequestMediaKind[] {
   return BOOK_REQUEST_MEDIA_KINDS.filter((kind) => BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[kind].some((format) => row.formats.includes(format)));
 }
 
-export function confidenceOf(reason: WorkMatchReason): WorkMatchConfidence {
-  return reason === 'title' ? 'probable' : 'certain';
+/** Only an edition-level reason, with the languages known and equal and the editions alike, is certain. */
+export function confidenceOf(reason: WorkMatchReason, agreement: EditionAgreement): WorkMatchConfidence {
+  return (reason === 'isbn' || reason === 'provider' || reason === 'link') && agreement === 'same' ? 'certain' : 'probable';
 }
 
 function stronger(left: SameWorkMatch, right: SameWorkMatch): SameWorkMatch {
@@ -96,7 +122,8 @@ export function workVisibilityFor(
 
 /**
  * Finds the books on the shelf that are the same work as an identity: by ISBN, by provider id, by
- * an existing book link, or by title plus a shared author surname. One matcher for every caller, so
+ * an existing book link, or by title plus a shared author surname. Only edition-level evidence in
+ * one stated language is certain; everything else is probable and must never settle anything alone. One matcher for every caller, so
  * "do we already have this" gets one answer whether it is asked at request time, on a book's page,
  * at import or in a backfill.
  */
@@ -107,7 +134,16 @@ export class WorkMatchService {
   /** The given books as the matcher reads them, in one query. */
   async describeBooks(bookIds: number[], visibility: WorkVisibility): Promise<WorkBook[]> {
     const rows = await this.repo.findBooks([...new Set(bookIds)], visibility);
-    return rows.map((row) => ({ bookId: row.bookId, libraryId: row.libraryId, title: row.title, authors: row.authors, media: mediaOf(row) }));
+    return rows.map((row) => ({
+      bookId: row.bookId,
+      libraryId: row.libraryId,
+      title: row.title,
+      subtitle: row.subtitle,
+      authors: row.authors,
+      language: row.language,
+      abridged: row.abridged,
+      media: mediaOf(row),
+    }));
   }
 
   async findSameWorkBooks(query: SameWorkQuery, visibility: WorkVisibility): Promise<SameWorkMatch[]> {
@@ -154,16 +190,20 @@ export class WorkMatchService {
         found.set(row.bookId, known ? stronger(known, match) : match);
       };
 
-      for (const { row, reason } of direct[index]) add(row, reason, confidenceOf(reason), null);
-      // A link is somebody's word that two records are one work: it carries the confidence of the book it was reached from.
+      const keys = identities[index].keys;
+      const agreementWith = (row: WorkBookRow) => editionAgreement(keys, candidateKeys.get(row.bookId) ?? rowKeys(row));
+      for (const { row, reason } of direct[index]) add(row, reason, confidenceOf(reason, agreementWith(row)), null);
+      // A link is somebody's word that two records are one work, not that they are one edition in one
+      // language: it is certain only from a certain seed, and only when the linked book itself agrees.
       const seeds = [
-        ...identities[index].own.map((row) => ({ row, confidence: 'certain' as const })),
-        ...direct[index].map(({ row, reason }) => ({ row, confidence: confidenceOf(reason) })),
+        ...identities[index].own.map((row) => ({ row, certain: true })),
+        ...direct[index].map(({ row, reason }) => ({ row, certain: confidenceOf(reason, agreementWith(row)) === 'certain' })),
       ];
       for (const seed of seeds) {
         if (seed.row.linkGroupId === null) continue;
         for (const member of members) {
-          if (member.linkGroupId === seed.row.linkGroupId && member.bookId !== seed.row.bookId) add(member, 'link', seed.confidence, seed.row.bookId);
+          if (member.linkGroupId !== seed.row.linkGroupId || member.bookId === seed.row.bookId) continue;
+          add(member, 'link', seed.certain ? confidenceOf('link', agreementWith(member)) : 'probable', seed.row.bookId);
         }
       }
       return [...found.values()].sort(compareMatches);

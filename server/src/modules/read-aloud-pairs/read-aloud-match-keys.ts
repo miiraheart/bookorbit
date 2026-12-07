@@ -25,8 +25,9 @@ const SUMMARY_MAX_SECONDS = 90 * 60;
 
 const MARKER_PATTERN = new RegExp(`\\b(?:${AUDIO_TITLE_MARKERS.join('|')})\\b`, 'giu');
 const BRACKETED_PATTERN = /\([^)]*\)|\[[^\]]*\]/g;
-const LEADING_SERIES_BOOK_PATTERN = /^.*\bbook\s+\d+(\.\d+)?\s*-\s*/i;
-const TRAILING_SERIES_BOOK_PATTERN = /\s+-\s+[^:]*\bbook\s+\d+(\.\d+)?\s*$/i;
+/** "Series Book 2 - Title" and "Title - Series Book 2": a series position around the title, not part of it. */
+export const LEADING_SERIES_BOOK_PATTERN = /^.*\bbook\s+\d+(\.\d+)?\s*-\s*/i;
+export const TRAILING_SERIES_BOOK_PATTERN = /\s+-\s+[^:]*\bbook\s+\d+(\.\d+)?\s*$/i;
 
 const SUMMARY_LIBRARY_PATTERN = /blinkist|summary/i;
 const NON_PERSON_AUTHOR_PATTERN = /graphic ?aud|full cast|^unknown( artist)?$|^various|audio ?book collection|published by/i;

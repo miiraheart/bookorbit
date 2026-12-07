@@ -6,7 +6,10 @@ function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow
   return {
     libraryId: 1,
     title: null,
+    subtitle: null,
     authors: [],
+    language: null,
+    abridged: false,
     isbn10: null,
     isbn13: null,
     providerIds: [],
@@ -54,6 +57,7 @@ const harpmanEbook = book({
   isbn13: '9781473570801',
   providerIds: [{ provider: 'goodreads', id: '60811826' }],
   formats: ['epub', 'kepub', 'pdf'],
+  language: 'en',
 });
 const harpmanAudiobook = book({
   bookId: 6618,
@@ -63,18 +67,47 @@ const harpmanAudiobook = book({
   isbn13: '9781945492624',
   providerIds: [{ provider: 'hardcover', id: 'i-who-have-never-known-men' }],
   formats: ['m4b'],
+  language: 'en',
 });
 
 describe('WorkMatchService.findSameWorkBooks', () => {
   it('finds a book by ISBN as certain', async () => {
     const { service } = makeService([harpmanEbook]);
-    const matches = await service.findSameWorkBooks({ identity: { isbns: ['978-1-4735-7080-1'], title: 'Other title' }, medium: 'ebook' }, null);
+    const matches = await service.findSameWorkBooks(
+      { identity: { isbns: ['978-1-4735-7080-1'], title: 'Other title', language: 'English' }, medium: 'ebook' },
+      null,
+    );
     expect(matches).toEqual([{ bookId: 2588, libraryId: 16, confidence: 'certain', matchedOn: 'isbn', viaBookId: null, media: ['ebook'] }]);
+  });
+
+  it('finds a book by ISBN only as probable when the language is unknown on either side or differs', async () => {
+    const unknownShelf = book({ ...harpmanEbook, bookId: 2589, isbn13: '9780000000002', language: 'und' });
+    const { service } = makeService([harpmanEbook, unknownShelf]);
+    const ask = (isbn: string, language?: string) => service.findSameWorkBooks({ identity: { isbns: [isbn], language }, medium: 'ebook' }, null);
+    expect(await ask('9781473570801')).toEqual([expect.objectContaining({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' })]);
+    expect(await ask('9781473570801', 'fr')).toEqual([expect.objectContaining({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' })]);
+    expect(await ask('9780000000002', 'en')).toEqual([expect.objectContaining({ bookId: 2589, confidence: 'probable', matchedOn: 'isbn' })]);
+  });
+
+  it('finds a book by ISBN only as probable when one edition is abridged and the other is not', async () => {
+    const abridged = book({ ...harpmanEbook, title: 'Dune (Abridged)', isbn13: '9780441013593' });
+    const { service } = makeService([abridged]);
+    const [match] = await service.findSameWorkBooks({ identity: { isbns: ['9780441013593'], title: 'Dune', language: 'en' } }, null);
+    expect(match).toMatchObject({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' });
+  });
+
+  it('finds a book by a shared Hardcover work id only as probable', async () => {
+    const { service } = makeService([harpmanAudiobook]);
+    const [match] = await service.findSameWorkBooks(
+      { identity: { providerIds: [{ provider: 'hardcover', id: 'i-who-have-never-known-men' }], language: 'en' } },
+      null,
+    );
+    expect(match).toMatchObject({ bookId: 6618, confidence: 'probable', matchedOn: 'work' });
   });
 
   it('finds a book by provider id as certain', async () => {
     const { service } = makeService([harpmanEbook]);
-    const [match] = await service.findSameWorkBooks({ identity: { providerIds: [{ provider: 'goodreads', id: '60811826' }] } }, null);
+    const [match] = await service.findSameWorkBooks({ identity: { providerIds: [{ provider: 'goodreads', id: '60811826' }], language: 'en' } }, null);
     expect(match).toMatchObject({ bookId: 2588, confidence: 'certain', matchedOn: 'provider' });
   });
 
@@ -113,11 +146,23 @@ describe('WorkMatchService.findSameWorkBooks', () => {
   });
 
   it('counts a book linked to the source book as certain, in the right medium', async () => {
-    const page = book({ bookId: 1, title: 'Unrelated title', formats: ['epub'], linkGroupId: 5 });
-    const linked = book({ bookId: 2, title: 'Different title', formats: ['mp3'], linkGroupId: 5 });
+    const page = book({ bookId: 1, title: 'Unrelated title', formats: ['epub'], linkGroupId: 5, language: 'en' });
+    const linked = book({ bookId: 2, title: 'Different title', formats: ['mp3'], linkGroupId: 5, language: 'en' });
     const { service } = makeService([page, linked]);
     const matches = await service.findSameWorkBooks({ identity: {}, fromBookIds: [1], medium: 'audiobook' }, null);
     expect(matches).toEqual([{ bookId: 2, libraryId: 1, confidence: 'certain', matchedOn: 'link', viaBookId: 1, media: ['audiobook'] }]);
+  });
+
+  it('counts a linked edition in another language, or of unknown language, only as probable', async () => {
+    const page = book({ bookId: 1, title: 'Dune', formats: ['epub'], linkGroupId: 5, language: 'fr' });
+    const english = book({ bookId: 2, title: 'Dune', formats: ['m4b'], linkGroupId: 5, language: 'en' });
+    const unknown = book({ bookId: 3, title: 'Dune', formats: ['mp3'], linkGroupId: 5 });
+    const { service } = makeService([page, english, unknown]);
+    const matches = await service.findSameWorkBooks({ identity: {}, fromBookIds: [1], medium: 'audiobook' }, null);
+    expect(matches.map((match) => [match.bookId, match.confidence, match.matchedOn])).toEqual([
+      [2, 'probable', 'link'],
+      [3, 'probable', 'link'],
+    ]);
   });
 
   it('reaches a linked edition through a matched book, carrying its confidence', async () => {
@@ -131,7 +176,7 @@ describe('WorkMatchService.findSameWorkBooks', () => {
   it('keeps the strongest reason when a book matches several ways', async () => {
     const { service } = makeService([harpmanEbook]);
     const [match] = await service.findSameWorkBooks(
-      { identity: { isbns: ['9781473570801'], title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'] } },
+      { identity: { isbns: ['9781473570801'], title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], language: 'en' } },
       null,
     );
     expect(match).toMatchObject({ confidence: 'certain', matchedOn: 'isbn' });
@@ -173,7 +218,16 @@ describe('WorkMatchService.describeBooks', () => {
     const { service, repo } = makeService([harpmanEbook, harpmanAudiobook]);
 
     await expect(service.describeBooks([2588, 6618, 2588], { libraryIds: [16] })).resolves.toEqual([
-      { bookId: 2588, libraryId: 16, title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], media: ['ebook'] },
+      {
+        bookId: 2588,
+        libraryId: 16,
+        title: 'I Who Have Never Known Men',
+        subtitle: null,
+        authors: ['Jacqueline Harpman'],
+        language: 'en',
+        abridged: false,
+        media: ['ebook'],
+      },
     ]);
     expect(repo.findBooks).toHaveBeenCalledWith([2588, 6618], { libraryIds: [16] });
   });
