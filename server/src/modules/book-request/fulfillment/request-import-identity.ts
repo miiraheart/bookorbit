@@ -1,7 +1,7 @@
 import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
-import { isbn13ToIsbn10, providerIdColumn } from '../../work-match/work-match-keys';
+import { isbn13ToIsbn10, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
 
 /**
  * Who a request import is filed as: the request's own title, authors, ISBN and provider id, with
@@ -14,10 +14,20 @@ import { isbn13ToIsbn10, providerIdColumn } from '../../work-match/work-match-ke
  * work, so what they picked outranks that guess.
  */
 export function requestImportIdentity(
-  request: Pick<BookRequestRow, 'title' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId'>,
+  request: Pick<BookRequestRow, 'title' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId' | 'metadataSources'>,
   embedded: BookDockMetadata | null,
+  fetched: BookDockMetadata | null = null,
 ): BookDockMetadata {
   const identity: BookDockMetadata = {};
+
+  // A lookup that found another work would leave its provider ids on the book, and the next
+  // metadata refresh would fetch that record again. The file's own ids stay.
+  if (lookupDisagrees(request, fetched)) {
+    for (const column of [...Object.values(PROVIDER_ID_COLUMNS), 'hardcoverEditionId'] as const) {
+      if (fetched?.[column]) identity[column] = embedded?.[column] ?? null;
+    }
+    if (fetched?.externalProviderIds) identity.externalProviderIds = embedded?.externalProviderIds ?? null;
+  }
 
   const title = request.title.trim() || embedded?.title?.trim();
   if (title) identity.title = title;
@@ -44,4 +54,21 @@ export function requestImportIdentity(
 
 function named(authors: ReadonlyArray<string | null | undefined> | null | undefined): string[] {
   return (authors ?? []).map((author) => author?.trim() ?? '').filter(Boolean);
+}
+
+/** The lookup names an ISBN the request never listed, or authors who share no surname with the request's. */
+function lookupDisagrees(
+  request: Pick<BookRequestRow, 'authors' | 'isbn10' | 'isbn13' | 'metadataSources'>,
+  fetched: BookDockMetadata | null,
+): boolean {
+  if (!fetched) return false;
+  const requested = workKeys({
+    isbns: [request.isbn13, request.isbn10, ...(request.metadataSources ?? []).flatMap((source) => [source.isbn13, source.isbn10])],
+    authors: request.authors,
+  });
+  const found = workKeys({ isbns: [fetched.isbn13, fetched.isbn10], authors: fetched.authors });
+  const isbnDiffers = requested.isbn13s.size > 0 && found.isbn13s.size > 0 && ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn));
+  const authorsDiffer =
+    requested.surnames.size > 0 && found.surnames.size > 0 && ![...found.surnames].some((surname) => requested.surnames.has(surname));
+  return isbnDiffers || authorsDiffer;
 }

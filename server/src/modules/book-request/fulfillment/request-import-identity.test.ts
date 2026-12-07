@@ -13,6 +13,7 @@ const HARPMAN_REQUEST: IdentityRequest = {
   isbn13: '9781473570801',
   providerKey: 'amazon',
   providerId: 'B09QJ8L8FF',
+  metadataSources: [],
 };
 
 /** What the m4b's own tags said: no ISBN. */
@@ -35,7 +36,7 @@ const HARPMAN_LOOKUP = {
 } as BookDockMetadata;
 
 function filedAs(request: IdentityRequest, embedded: BookDockMetadata | null, fetched: BookDockMetadata | null): BookDockMetadata | null {
-  return mergeBookDockMetadata(embedded, mergeBookDockMetadata(fetched, requestImportIdentity(request, embedded), null), null);
+  return mergeBookDockMetadata(embedded, mergeBookDockMetadata(fetched, requestImportIdentity(request, embedded, fetched), null), null);
 }
 
 describe('requestImportIdentity', () => {
@@ -54,7 +55,56 @@ describe('requestImportIdentity', () => {
   it('still takes the fields the request says nothing about from the lookup', () => {
     const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, HARPMAN_LOOKUP);
 
-    expect(filed).toMatchObject({ description: 'A woman in a cage.', publisher: 'Transit Books', googleBooksId: 'KNpezwEACAAJ' });
+    expect(filed).toMatchObject({ description: 'A woman in a cage.', publisher: 'Transit Books' });
+  });
+
+  it("drops the provider ids of a lookup that found another edition, as Google's Transit Books record for 6618 was", () => {
+    const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, { ...HARPMAN_LOOKUP, hardcoverId: 'i-who-have-never-known-men' } as BookDockMetadata);
+
+    expect(filed?.googleBooksId).toBeNull();
+    expect(filed?.hardcoverId).toBeNull();
+    expect(filed?.amazonId).toBe('B09QJ8L8FF');
+  });
+
+  it("drops the provider ids of a lookup whose authors share no surname with the request's", () => {
+    const filed = filedAs({ ...HARPMAN_REQUEST, isbn13: null }, HARPMAN_TAGS, {
+      ...HARPMAN_LOOKUP,
+      authors: ['Jacqueline Wilson'],
+    } as BookDockMetadata);
+
+    expect(filed?.googleBooksId).toBeNull();
+  });
+
+  it('keeps the provider ids of a lookup that agrees with the request', () => {
+    const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, { ...HARPMAN_LOOKUP, isbn13: '9781473570801', isbn10: null } as BookDockMetadata);
+
+    expect(filed?.googleBooksId).toBe('KNpezwEACAAJ');
+  });
+
+  it('counts an ISBN from any edition the request grouped as agreement', () => {
+    const filed = filedAs(
+      {
+        ...HARPMAN_REQUEST,
+        metadataSources: [{ providerKey: 'google', providerId: 'KNpezwEACAAJ', providerLabel: 'Google', isbn10: null, isbn13: '9781945492624' }],
+      },
+      HARPMAN_TAGS,
+      HARPMAN_LOOKUP,
+    );
+
+    expect(filed?.googleBooksId).toBe('KNpezwEACAAJ');
+  });
+
+  it("keeps the file's own provider id when it drops the lookup's", () => {
+    const filed = filedAs(
+      HARPMAN_REQUEST,
+      { ...HARPMAN_TAGS, audibleId: 'B0D6X53T9R' } as BookDockMetadata,
+      {
+        ...HARPMAN_LOOKUP,
+        audibleId: 'B0OTHER',
+      } as BookDockMetadata,
+    );
+
+    expect(filed?.audibleId).toBe('B0D6X53T9R');
   });
 
   it("keeps the file's own tags where the request names nothing, rather than the lookup's guess", () => {

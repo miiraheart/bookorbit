@@ -243,7 +243,7 @@ export class RequestVerificationService implements OnModuleInit {
       libraryId: libraryId ?? undefined,
       folderId,
       ...(join ? { joinBook: join.joinBook } : {}),
-      identity: requestImportIdentity(request, file.embeddedMetadata),
+      identity: requestImportIdentity(request, file.embeddedMetadata, file.fetchedMetadata),
     });
     if (!result.success) return { ok: false, reason: result.message ?? 'the Library Dock could not file this book' };
     if (join) {
