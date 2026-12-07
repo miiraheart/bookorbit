@@ -36,6 +36,15 @@ export interface SameWorkMatch {
   media: BookRequestMediaKind[];
 }
 
+/** A present book as the matcher reads it, for a caller that weighs a match against a rule of its own. */
+export interface WorkBook {
+  bookId: number;
+  libraryId: number;
+  title: string | null;
+  authors: string[];
+  media: BookRequestMediaKind[];
+}
+
 const REASON_ORDER: Record<WorkMatchReason, number> = { isbn: 0, provider: 1, link: 2, title: 3 };
 
 function rowKeys(row: WorkBookRow): WorkKeys {
@@ -92,6 +101,12 @@ export function workVisibilityFor(
 @Injectable()
 export class WorkMatchService {
   constructor(private readonly repo: WorkMatchRepository) {}
+
+  /** The given books as the matcher reads them, in one query. */
+  async describeBooks(bookIds: number[], visibility: WorkVisibility): Promise<WorkBook[]> {
+    const rows = await this.repo.findBooks([...new Set(bookIds)], visibility);
+    return rows.map((row) => ({ bookId: row.bookId, libraryId: row.libraryId, title: row.title, authors: row.authors, media: mediaOf(row) }));
+  }
 
   async findSameWorkBooks(query: SameWorkQuery, visibility: WorkVisibility): Promise<SameWorkMatch[]> {
     const [matches] = await this.findSameWorkBooksMany([query], visibility);

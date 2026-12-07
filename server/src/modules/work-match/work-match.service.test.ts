@@ -168,6 +168,17 @@ describe('WorkMatchService.findSameWorkBooks', () => {
   });
 });
 
+describe('WorkMatchService.describeBooks', () => {
+  it('reads each book once, with its title, authors and media, within what the viewer can see', async () => {
+    const { service, repo } = makeService([harpmanEbook, harpmanAudiobook]);
+
+    await expect(service.describeBooks([2588, 6618, 2588], { libraryIds: [16] })).resolves.toEqual([
+      { bookId: 2588, libraryId: 16, title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], media: ['ebook'] },
+    ]);
+    expect(repo.findBooks).toHaveBeenCalledWith([2588, 6618], { libraryIds: [16] });
+  });
+});
+
 describe('workVisibilityFor', () => {
   const filters = { includeTagIds: [9], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
 
