@@ -1,6 +1,7 @@
 import { BookRequestDedupeService, dedupeKeyCandidates, normalizeIsbn, primaryDedupeKey, requestWorkIdentity } from './book-request-dedupe.service';
 import type { BookRequestRepository } from './book-request.repository';
-import type { SameWorkMatch, WorkMatchService } from '../work-match/work-match.service';
+import { WorkMatchService, type SameWorkMatch } from '../work-match/work-match.service';
+import type { WorkBookRow, WorkMatchRepository } from '../work-match/work-match.repository';
 
 function makeService(repoOverrides: Record<string, unknown> = {}, owned: (number | null)[][] = []) {
   const repo = {
@@ -15,6 +16,7 @@ function makeService(repoOverrides: Record<string, unknown> = {}, owned: (number
   const works = {
     findSameWorkBooks: vi.fn().mockResolvedValue(toMatches(owned[0])),
     findSameWorkBooksMany: vi.fn((queries: unknown[]) => Promise.resolve(queries.map((_query, index) => toMatches(owned[index])))),
+    describeBooks: vi.fn().mockResolvedValue([]),
   };
 
   return { service: new BookRequestDedupeService(repo, works as unknown as WorkMatchService), repo, works };
@@ -384,6 +386,82 @@ describe('BookRequestDedupeService.checkAvailability', () => {
       ],
       null,
     );
+  });
+
+  it('names the possible copy, asking for the titles once for the whole batch', async () => {
+    const { service, works } = makeService();
+    const probable = (bookId: number): SameWorkMatch => ({
+      bookId,
+      libraryId: 1,
+      confidence: 'probable',
+      matchedOn: 'title',
+      viaBookId: null,
+      media: ['ebook'],
+    });
+    works.findSameWorkBooksMany.mockResolvedValue([[probable(44)], [], [probable(45)]]);
+    works.describeBooks.mockResolvedValue([{ bookId: 44, title: 'Gallant' }]);
+    const visibility = { libraryIds: [3] };
+
+    const results = await service.checkAvailability(
+      [
+        { title: 'Gallant', mediaKind: 'ebook' },
+        { title: 'Dune', mediaKind: 'ebook' },
+        { title: 'Hidden', mediaKind: 'ebook' },
+      ],
+      1,
+      visibility,
+    );
+
+    expect(results.map((result) => [result.possiblyOwnedBookId, result.possiblyOwnedTitle])).toEqual([
+      [44, 'Gallant'],
+      [null, null],
+      [45, null],
+    ]);
+    expect(works.describeBooks).toHaveBeenCalledTimes(1);
+    expect(works.describeBooks).toHaveBeenCalledWith([44, 45], visibility);
+  });
+
+  it('does not look up titles when nothing is only possibly owned', async () => {
+    const { service, works } = makeService({}, [[42]]);
+    await service.checkAvailability([{ title: 'Dune', mediaKind: 'ebook' }], 1, null);
+    expect(works.describeBooks).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The Requests page case: "Gallant" by V. E. Schwab typed as an e-book, with the e-book on the
+   * shelf. A typed request carries no ISBN or provider id, so the only evidence is title and author,
+   * which the matcher grades probable even in the same language and medium: a hint, never owned.
+   */
+  it('grades a typed title and author against the owned copy as probable by title, and names it', async () => {
+    const gallant: WorkBookRow = {
+      bookId: 5120,
+      libraryId: 3,
+      title: 'Gallant',
+      subtitle: null,
+      authors: ['V. E. Schwab'],
+      language: 'en',
+      abridged: false,
+      isbn10: null,
+      isbn13: '9781789098679',
+      providerIds: [],
+      formats: ['epub'],
+      linkGroupId: null,
+    };
+    const workRepo = {
+      findBooks: vi.fn((ids: number[]) => Promise.resolve(ids.includes(gallant.bookId) ? [gallant] : [])),
+      findLinkMembers: vi.fn().mockResolvedValue([]),
+      findCandidates: vi.fn().mockResolvedValue([gallant]),
+    };
+    const works = new WorkMatchService(workRepo as unknown as WorkMatchRepository);
+    const { repo } = makeService();
+    const service = new BookRequestDedupeService(repo, works);
+    const typed = { title: 'Gallant', authors: ['V. E. Schwab'], language: 'en' };
+
+    const [match] = await works.findSameWorkBooks({ identity: requestWorkIdentity(typed), medium: 'ebook', identityMedium: 'ebook' }, null);
+    const [result] = await service.checkAvailability([{ title: 'Gallant', author: 'V. E. Schwab', mediaKind: 'ebook', language: 'en' }], 1, null);
+
+    expect(match).toMatchObject({ bookId: 5120, confidence: 'probable', matchedOn: 'title' });
+    expect(result).toMatchObject({ ownedBookId: null, possiblyOwnedBookId: 5120, possiblyOwnedTitle: 'Gallant' });
   });
 
   it('marks the requester as already subscribed to their own request', async () => {

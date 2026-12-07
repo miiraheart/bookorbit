@@ -629,6 +629,8 @@ export interface BookRequestAvailability {
    * work id, or an ISBN without one stated language). A hint beside the request, never instead of it.
    */
   possiblyOwnedBookId?: number | null;
+  /** The title of that possible copy, so the hint can name the book it points at. */
+  possiblyOwnedTitle?: string | null;
   existingRequestId: number | null;
   existingRequestStatus: BookRequestStatus | null;
   /** True when the signed-in user is the requester or already a subscriber on that request. */

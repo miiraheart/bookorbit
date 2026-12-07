@@ -174,6 +174,11 @@ export class BookRequestDedupeService {
 
     const matchedRequestIds = [...new Set([...activeRequests.values()].map((row) => row.id))];
     const subscribedIds = await this.repo.findSubscribedRequestIds(userId, matchedRequestIds);
+    const probableIds = owned.map(([best]) => (best?.confidence === 'probable' ? best.bookId : null)).filter((id): id is number => id !== null);
+    const probableTitles =
+      probableIds.length > 0
+        ? new Map((await this.works.describeBooks(probableIds, visibility)).map((book) => [book.bookId, book.title]))
+        : new Map();
 
     return queries.map((query, index) => {
       const existing = perQueryKeys[index].map((key) => activeRequests.get(key)).find((row) => row !== undefined);
@@ -182,6 +187,7 @@ export class BookRequestDedupeService {
       return {
         ownedBookId: best?.confidence === 'certain' ? best.bookId : null,
         possiblyOwnedBookId: best?.confidence === 'probable' ? best.bookId : null,
+        possiblyOwnedTitle: best?.confidence === 'probable' ? (probableTitles.get(best.bookId) ?? null) : null,
         existingRequestId: existing?.id ?? null,
         existingRequestStatus: existing ? (existing.status as BookRequestAvailability['existingRequestStatus']) : null,
         alreadySubscribed: existing ? existing.userId === userId || subscribedIds.has(existing.id) : false,
