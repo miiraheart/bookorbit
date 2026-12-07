@@ -664,6 +664,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t('titles.smartScopes') },
       },
       {
+        path: '/next-up',
+        name: 'next-up',
+        component: () => import('@/features/next-up/views/NextUpView.vue'),
+        meta: { titleRow: true, title: () => t('titles.nextUp') },
+      },
+      {
         path: '/collections',
         name: 'collections',
         component: () => import('@/features/collection/views/CollectionsView.vue'),

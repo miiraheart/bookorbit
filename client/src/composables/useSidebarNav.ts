@@ -10,6 +10,7 @@ import {
   History,
   LayoutDashboard,
   Library,
+  ListOrdered,
   PackageOpen,
   Shapes,
   Trophy,
@@ -152,6 +153,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'dashboard' },
     isActive: (route) => route.name === 'dashboard',
+  },
+  {
+    id: 'next-up',
+    labelKey: 'components.appHeader.nextUp',
+    icon: ListOrdered,
+    zone: 'reading',
+    to: { name: 'next-up' },
+    isActive: (route) => route.name === 'next-up',
   },
   {
     id: 'statistics',
