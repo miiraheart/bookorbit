@@ -410,6 +410,7 @@ export function useRequestSubmission() {
       selfServe?: boolean
       note?: string | null
       preferredFormats?: string[]
+      requestAnyway?: boolean
     },
   ): Promise<BookRequestSubmitResult | null> {
     const title = work.title.trim()
@@ -425,6 +426,7 @@ export function useRequestSubmission() {
       note: extra.note ?? null,
       preferredFormats: extra.preferredFormats ?? [],
       ...(extra.selfServe ? { selfServe: true } : {}),
+      ...(extra.requestAnyway ? { requestAnyway: true } : {}),
     }
 
     return post<BookRequestSubmitResult>('/api/v1/book-requests', payload, FREE_TEXT_KEY)
@@ -437,6 +439,7 @@ export function useRequestSubmission() {
       language?: string | null
       selfServe?: boolean
       note?: string | null
+      requestAnyway?: boolean
       ebook: BookRequestPairHalfPayload
       audiobook: BookRequestPairHalfPayload
     },
@@ -450,6 +453,7 @@ export function useRequestSubmission() {
       language: extra.language ?? null,
       note: extra.note ?? null,
       ...(extra.selfServe ? { selfServe: true } : {}),
+      ...(extra.requestAnyway ? { requestAnyway: true } : {}),
       ebook: halfPayload(extra.ebook),
       audiobook: halfPayload(extra.audiobook),
     }

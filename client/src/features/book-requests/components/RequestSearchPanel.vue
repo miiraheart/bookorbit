@@ -711,19 +711,20 @@ function releasesQuery(searchIsbn?: string | null): LocationQuery {
  * release; anyone else leaves it to the approver, or to automation when their requests auto-approve,
  * both of which search the indexers by the same title and author.
  */
-async function submitTypedRequest(selfServe: boolean) {
+async function submitTypedRequest(selfServe: boolean, requestAnyway = false) {
   freeTextBusy.value = true
+  const again = requestAnyway ? undefined : () => submitTypedRequest(selfServe, true)
   try {
     if (pairMode.value) {
       const pair = await submitPairFreeText(
         { title: title.value, author: author.value },
-        { language: language.value, selfServe, note: note.value.trim() || null, ...pairHalves() },
+        { language: language.value, selfServe, note: note.value.trim() || null, requestAnyway, ...pairHalves() },
       )
       if (!pair) {
         toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
         return
       }
-      await afterPairSubmit(pair, selfServe)
+      await afterPairSubmit(pair, selfServe, undefined, again)
       return
     }
 
@@ -734,6 +735,7 @@ async function submitTypedRequest(selfServe: boolean) {
         targetFolderId: targetFolderId.value,
         language: language.value,
         selfServe,
+        requestAnyway,
         ...requestExtras(),
       },
     )
@@ -741,7 +743,7 @@ async function submitTypedRequest(selfServe: boolean) {
       toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
       return
     }
-    await afterSubmit(result, selfServe)
+    await afterSubmit(result, selfServe, undefined, again)
   } finally {
     freeTextBusy.value = false
   }
@@ -829,9 +831,10 @@ function shownAudioCover(group: CandidateGroup): string | null {
  * A "both" press, sent the way its availability says it should be: as a pair, or as the one
  * format still missing, aimed at the copy already on the shelf so it joins it.
  */
-async function requestPairGroup(group: CandidateGroup): Promise<void> {
+async function requestPairGroup(group: CandidateGroup, requestAnyway = false): Promise<void> {
   const plan = pairPlan(group)
   if (plan.kind === 'none') return
+  const again = requestAnyway ? undefined : () => requestPairGroup(group, true)
 
   const choice = recommendedSearchChoice(group)
   const candidate = choice?.candidate ?? group.candidate
@@ -846,6 +849,7 @@ async function requestPairGroup(group: CandidateGroup): Promise<void> {
     providerId: candidate.providerId,
     metadataSources: requestMetadataSources(group, candidate),
     note: note.value.trim() || null,
+    requestAnyway,
   }
 
   if (plan.kind === 'single') {
@@ -855,12 +859,12 @@ async function requestPairGroup(group: CandidateGroup): Promise<void> {
       toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
       return
     }
-    if (plan.joinBookId !== null && !result.subscribed && !openPicker) {
+    if (plan.joinBookId !== null && !result.subscribed && !openPicker && result.request.status !== 'available') {
       toast.success(t('bookRequests.search.pair.submittedJoinsBook'))
       emit('submitted')
       return
     }
-    await afterSubmit(result, openPicker, isbn)
+    await afterSubmit(result, openPicker, isbn, again)
     return
   }
 
@@ -869,14 +873,20 @@ async function requestPairGroup(group: CandidateGroup): Promise<void> {
     toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
     return
   }
-  await afterPairSubmit(result, openPicker, isbn)
+  await afterPairSubmit(result, openPicker, isbn, again)
 }
 
 /**
  * Where a submitted pair leaves you. Somebody choosing their own releases goes straight to the
- * picker for the first half they can drive, whose tabs then carry them to the other.
+ * picker for the first half they can drive, whose tabs then carry them to the other. A half the
+ * server settled on a copy it is sure of can be asked for again anyway, as with a single request.
  */
-async function afterPairSubmit(result: BookRequestPairSubmitResult, openPicker: boolean, searchIsbn?: string | null): Promise<void> {
+async function afterPairSubmit(
+  result: BookRequestPairSubmitResult,
+  openPicker: boolean,
+  searchIsbn?: string | null,
+  requestAnyway?: () => Promise<void>,
+): Promise<void> {
   const halves = BOOK_REQUEST_MEDIA_KINDS.map((kind) => result[kind])
   if (openPicker) {
     const drivable = halves.filter(
@@ -896,8 +906,16 @@ async function afterPairSubmit(result: BookRequestPairSubmitResult, openPicker: 
       : joined > 0
         ? t('bookRequests.search.pair.submittedPartlyJoined')
         : t('bookRequests.search.pair.submitted')
+  const settled = BOOK_REQUEST_MEDIA_KINDS.filter((kind) => !result[kind].subscribed && result[kind].request.status === 'available')
   const hint = halves.find((half) => half.possiblyOwned)?.possiblyOwned
-  if (hint) toast.success(message, { description: possiblyOwnedText(hint) })
+  if (settled.length > 0 && requestAnyway) {
+    toast.success(settled.length === halves.length ? t('bookRequests.search.alreadyInLibrary') : message, {
+      ...(settled.length < halves.length
+        ? { description: t(settled[0] === 'ebook' ? 'bookRequests.search.pair.ebookInLibrary' : 'bookRequests.search.pair.audiobookInLibrary') }
+        : {}),
+      action: { label: t('bookRequests.search.requestAnywayAction'), onClick: () => void requestAnyway() },
+    })
+  } else if (hint) toast.success(message, { description: possiblyOwnedText(hint) })
   else toast.success(message)
   emit('submitted')
 }

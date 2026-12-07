@@ -164,6 +164,21 @@ vi.mock('../composables/useRequestDestinationDefault', async (importOriginal) =>
 
 // Static, so every mock factory above has run by the time `beforeEach` reaches for its refs.
 import RequestSearchPanel from '../components/RequestSearchPanel.vue'
+import { toast } from 'vue-sonner'
+
+type ToastOptions = { description?: string; action?: { label: string; onClick: () => void } }
+
+/** The last success toast and its options, whose action a test can press. */
+function lastToast(): [string, ToastOptions | undefined] {
+  return (toast.success as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1) as [string, ToastOptions | undefined]
+}
+
+async function pressToastAction(label: string) {
+  const [, options] = lastToast()
+  expect(options?.action?.label).toBe(label)
+  options!.action!.onClick()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 const NO_DEFAULT: ResolvedRequestDestination = { libraryId: null, libraryName: null, folderId: null }
 
@@ -811,6 +826,43 @@ describe('RequestSearchPanel free-text fallback', () => {
       expect(wrapper.emitted('submitted')).toHaveLength(1)
     })
 
+    it('offers Request anyway when the typed request settles on a copy the server is sure of', async () => {
+      state.submitFreeText.mockResolvedValue({ request: { id: 33, userId: 7, status: 'available' }, subscribed: false })
+
+      const wrapper = await typeTitle(await render())
+      await requestAnyway(wrapper)
+      expect(lastToast()[0]).toBe('Already in your library')
+      await pressToastAction(REQUEST_ANYWAY)
+
+      expect(state.submitFreeText).toHaveBeenCalledTimes(2)
+      expect(state.submitFreeText).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'An Untracked Novel' }),
+        expect.objectContaining({ selfServe: false, requestAnyway: true }),
+      )
+    })
+
+    it('offers Request anyway when both typed halves settle on copies the server is sure of', async () => {
+      state.pairMode.value = true
+      state.submitPairFreeText.mockResolvedValue({
+        ebook: { request: { id: 40, userId: 7, status: 'available' }, subscribed: false },
+        audiobook: { request: { id: 41, userId: 7, status: 'available' }, subscribed: false },
+      })
+
+      try {
+        const wrapper = await typeTitle(await render())
+        await requestAnyway(wrapper)
+        expect(lastToast()[0]).toBe('Already in your library')
+        await pressToastAction(REQUEST_ANYWAY)
+
+        expect(state.submitPairFreeText).toHaveBeenLastCalledWith(
+          expect.objectContaining({ title: 'An Untracked Novel' }),
+          expect.objectContaining({ selfServe: false, requestAnyway: true }),
+        )
+      } finally {
+        state.pairMode.value = false
+      }
+    })
+
     it('requests both media as typed in pair mode', async () => {
       state.pairMode.value = true
       state.submitPairFreeText.mockResolvedValue({
@@ -1125,6 +1177,41 @@ describe('RequestSearchPanel pair mode', () => {
 
     expect(state.submit).toHaveBeenCalledWith(dune, expect.objectContaining({ mediaKind: 'audiobook', targetBookId: 42 }))
     expect(state.submitPair).not.toHaveBeenCalled()
+  })
+
+  it('offers Request anyway for the half of a pair the server settled on a copy it is sure of', async () => {
+    state.pairMode.value = true
+    state.groups.value = [group({ ebook: null, audiobook: null })]
+    state.submitPair.mockResolvedValue({
+      ebook: { request: { id: 50, userId: 7, status: 'available' }, subscribed: false },
+      audiobook: { request: { id: 51, userId: 7, status: 'pending' }, subscribed: false },
+    })
+    const wrapper = await render()
+
+    await button(wrapper, 'Request both')!.trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(lastToast()).toEqual([
+      'Requested the e-book and the audiobook',
+      expect.objectContaining({ description: 'The e-book is already in your library' }),
+    ])
+    await pressToastAction('Request anyway')
+
+    expect(state.submitPair).toHaveBeenCalledTimes(2)
+    expect(state.submitPair).toHaveBeenLastCalledWith(dune, expect.objectContaining({ requestAnyway: true }))
+  })
+
+  it('offers Request anyway for the one missing format the server settled on a copy it is sure of', async () => {
+    state.pairMode.value = true
+    state.groups.value = [group({ ebook: OWNED, audiobook: null })]
+    state.submit.mockResolvedValue({ request: { id: 52, userId: 7, status: 'available' }, subscribed: false })
+    const wrapper = await render()
+
+    await button(wrapper, 'Request audiobook')!.trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(lastToast()[0]).toBe('Already in your library')
+    await pressToastAction('Request anyway')
+
+    expect(state.submit).toHaveBeenLastCalledWith(dune, expect.objectContaining({ mediaKind: 'audiobook', targetBookId: 42, requestAnyway: true }))
   })
 
   it('says before submitting whether the pair will arrive as one book or two', async () => {

@@ -11686,7 +11686,9 @@
         "requestedBoth": "Requested",
         "submitted": "Requested the e-book and the audiobook",
         "submittedPartlyJoined": "Requested both. One was already on its way, so you were added to that request",
-        "submittedJoinsBook": "Requested. It will join the copy already in your library"
+        "submittedJoinsBook": "Requested. It will join the copy already in your library",
+        "ebookInLibrary": "The e-book is already in your library",
+        "audiobookInLibrary": "The audiobook is already in your library"
       }
     },
     "card": {
