@@ -21,8 +21,9 @@ export type ImportPairingOutcome =
  * in the other medium, so an audiobook request meets the ebook in another library and the reverse.
  *
  * Only books the requester can see are considered: the libraries they reach, under their content
- * filters. A certain match (shared ISBN, provider id or existing link) is linked; a match on title
- * and author surname alone is only put forward on the read-along page. Never fails the import.
+ * filters. A certain match (shared ISBN, edition id or existing link, in the imported book's own
+ * stated language with alike editions) is linked; anything weaker is only put forward on the
+ * read-along page. Never fails the import.
  */
 @Injectable()
 export class RequestImportPairingService {
@@ -61,8 +62,10 @@ export class RequestImportPairingService {
     if (!requester) return { kind: 'skipped' };
 
     const visibility = workVisibilityFor(requester, await this.libraries.findAccessibleLibraryIds(requester));
+    // The language the request asked for says nothing about what was downloaded: only the imported
+    // book's own counts, so an English file grabbed for a French request is never linked as certain.
     const matches = await this.works.findSameWorkBooks(
-      { identity: requestWorkIdentity(request), fromBookIds: [bookId], medium: OTHER_MEDIUM[request.mediaKind] },
+      { identity: { ...requestWorkIdentity(request), language: null }, fromBookIds: [bookId], medium: OTHER_MEDIUM[request.mediaKind] },
       visibility,
     );
 

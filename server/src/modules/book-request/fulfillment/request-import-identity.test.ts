@@ -40,15 +40,24 @@ function filedAs(request: IdentityRequest, embedded: BookDockMetadata | null, fe
 }
 
 describe('requestImportIdentity', () => {
-  it("files the Harpman audiobook under the request's author and ISBN, not the lookup's", () => {
+  it("files the Harpman audiobook under the request's author, and under neither the request's ISBN nor the lookup's", () => {
     const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, HARPMAN_LOOKUP);
 
     expect(filed).toMatchObject({
       title: 'I Who Have Never Known Men',
       authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
-      isbn13: '9781473570801',
-      isbn10: '1473570808',
+      isbn13: null,
+      isbn10: null,
       amazonId: 'B09QJ8L8FF',
+    });
+  });
+
+  it("never files the request's ISBN as the file's own: an audiobook asked for from an ebook carries the ebook's", () => {
+    expect(requestImportIdentity({ ...HARPMAN_REQUEST, isbn10: '1473570808' }, HARPMAN_TAGS)).not.toHaveProperty('isbn13');
+    expect(filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, null)?.isbn13 ?? null).toBeNull();
+    expect(filedAs(HARPMAN_REQUEST, { ...HARPMAN_TAGS, isbn13: '9780441013593' } as BookDockMetadata, null)).toMatchObject({
+      isbn13: '9780441013593',
+      isbn10: '0441013597',
     });
   });
 
@@ -121,13 +130,6 @@ describe('requestImportIdentity', () => {
     const filed = filedAs({ ...HARPMAN_REQUEST, isbn13: null }, HARPMAN_TAGS, HARPMAN_LOOKUP);
 
     expect(filed).toMatchObject({ authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'], isbn13: '9781945492624' });
-  });
-
-  it('reads an ISBN-10-only request as its ISBN-13 too', () => {
-    expect(requestImportIdentity({ ...HARPMAN_REQUEST, isbn10: '1473570808', isbn13: null }, null)).toMatchObject({
-      isbn13: '9781473570801',
-      isbn10: '1473570808',
-    });
   });
 
   it('ignores a provider key no book column stores', () => {

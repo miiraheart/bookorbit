@@ -111,6 +111,27 @@ describe('RequestImportPairingService', () => {
     expect(readAlongPairs.update).not.toHaveBeenCalled();
   });
 
+  it('does not link an English audiobook to the French ebook it was asked for from, only puts it forward', async () => {
+    const frenchEbook = { ...EBOOK_2588, language: 'fr' };
+    const request = { ...HARPMAN_REQUEST, language: 'fr' } as BookRequestRow;
+    const { service, linkRepo, store } = setup([frenchEbook, AUDIOBOOK_6618]);
+
+    await expect(service.pairImported(request, 6618)).resolves.toEqual({ kind: 'suggested', bookIds: [2588] });
+
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(store.suggested).toEqual({ '6618': [2588] });
+  });
+
+  it('does not link on the request ISBN when the imported file does not say its language', async () => {
+    const { service, linkRepo } = setup([EBOOK_2588, { ...AUDIOBOOK_6618, language: 'und' }]);
+
+    await expect(service.pairImported({ ...HARPMAN_REQUEST, language: 'en' } as BookRequestRow, 6618)).resolves.toEqual({
+      kind: 'suggested',
+      bookIds: [2588],
+    });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+  });
+
   it('looks under the requester view: their libraries and their content filters', async () => {
     const { service, repo } = setup([EBOOK_2588, AUDIOBOOK_6618]);
 

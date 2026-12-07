@@ -4,10 +4,14 @@ import type { BookRequestRow } from '../../../db/schema';
 import { isbn13ToIsbn10, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
 
 /**
- * Who a request import is filed as: the request's own title, authors, ISBN and provider id, with
- * the file's embedded tags standing in for any of them the request lacks. Fields neither side has
- * are left out, so the unattended metadata lookup still fills them, along with everything else it
- * found (description, cover, series).
+ * Who a request import is filed as: the request's own title, authors and provider id, with the
+ * file's embedded tags standing in for any of them the request lacks. Fields neither side has are
+ * left out, so the unattended metadata lookup still fills them, along with everything else it found
+ * (description, cover, series).
+ *
+ * The request's ISBN is not the file's: it names the work as it was found, often another format's
+ * edition (the ebook's ISBN when its audiobook is asked for from the ebook's page). It stays on the
+ * request, where pairing reads it as a key to the book it was asked from, and the file keeps its own.
  *
  * The lookup searches with the file's tags and takes its best guess, which can be another edition
  * or carry a provider's junk author ("TRN Harpman"). The person who made the request picked the
@@ -22,7 +26,8 @@ export function requestImportIdentity(
 
   // A lookup that found another work would leave its provider ids on the book, and the next
   // metadata refresh would fetch that record again. The file's own ids stay.
-  if (lookupDisagrees(request, fetched)) {
+  const disagrees = lookupDisagrees(request, fetched);
+  if (disagrees) {
     for (const column of [...Object.values(PROVIDER_ID_COLUMNS), 'hardcoverEditionId'] as const) {
       if (fetched?.[column]) identity[column] = embedded?.[column] ?? null;
     }
@@ -37,12 +42,15 @@ export function requestImportIdentity(
   if (authors.length) identity.authors = authors;
   else if (embeddedAuthors.length) identity.authors = embeddedAuthors;
 
-  // Both spellings come from the one source, so the lookup's ISBN-10 of another edition never
-  // sits beside the request's ISBN-13.
-  const isbn13 = canonicalizeBookRequestIsbn(request.isbn10, request.isbn13) ?? canonicalizeBookRequestIsbn(embedded?.isbn10, embedded?.isbn13);
+  // Both spellings come from the one source, so the lookup's ISBN-10 of another edition never sits
+  // beside the file's ISBN-13, and a lookup that found another work leaves no ISBN behind.
+  const isbn13 = canonicalizeBookRequestIsbn(embedded?.isbn10, embedded?.isbn13);
   if (isbn13) {
     identity.isbn13 = isbn13;
     identity.isbn10 = isbn13ToIsbn10(isbn13);
+  } else if (disagrees && (fetched?.isbn13 || fetched?.isbn10)) {
+    identity.isbn13 = null;
+    identity.isbn10 = null;
   }
 
   const column = request.providerKey ? providerIdColumn(request.providerKey) : null;
