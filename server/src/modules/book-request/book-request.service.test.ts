@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Logger, NotFoundException } from '@nestjs/common';
 import {
   BOOK_REQUEST_SELECT_ALL_LIMIT,
   FULFILLABLE_BOOK_REQUEST_STATUSES,
@@ -3052,14 +3052,19 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'I Who Have Never Known Men' });
   });
 
-  it('skips the check when asked to request anyway', async () => {
+  it('skips the check when asked to request anyway, and logs who asked for what', async () => {
     const { service, repo, findOwnedBookFor } = withShelf([14, 16]);
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
     const result = await service.submit({ ...ebookRequest, requestAnyway: true }, user());
 
     expect(findOwnedBookFor).not.toHaveBeenCalled();
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
     expect(result.possiblyOwned).toBeNull();
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[book_request\.request_anyway\] \[end\] requestId=\S+ userId=1 mediaKind=ebook .*title="/),
+    );
+    log.mockRestore();
   });
 
   it('settles on a hidden book for a requester exempted for what they request only when the match is certain', async () => {

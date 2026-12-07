@@ -198,6 +198,8 @@ interface PlanBase {
   joinsBook: BookPlacement | null;
   /** The book a missing format was requested from, joined or not. */
   sourceBookId: number | null;
+  /** The requester asked past the "already in your library" check. */
+  requestAnyway: boolean;
 }
 
 /** A submission that folds into a request somebody already made. */
@@ -357,6 +359,7 @@ export class BookRequestService {
               selfServe: plan.selfServe,
               joinsBook: plan.joinsBook,
               sourceBookId: plan.sourceBookId,
+              requestAnyway: plan.requestAnyway,
             },
             subject,
           );
@@ -551,8 +554,9 @@ export class BookRequestService {
     // Fold into an existing live request rather than opening a second one. A second grab of the
     // same torrent is exactly what the dedupe claim exists to prevent, so even a self-server is
     // folded - but folded as the person who is going to fulfil it, not as a bystander.
+    const requestAnyway = dto.requestAnyway === true;
     const existing = await this.dedupe.findActiveRequestFor(work);
-    if (existing) return { kind: 'join', existing, selfServe, work, joinsBook, sourceBookId };
+    if (existing) return { kind: 'join', existing, selfServe, work, joinsBook, sourceBookId, requestAnyway };
 
     // Every requester is told about a copy they can already see. Content filters still apply, so a
     // request never reveals a book hidden from them; only a requester exempted from the filters for
@@ -564,7 +568,7 @@ export class BookRequestService {
     const reachable = await this.reachableLibraryIds(subject);
     const seesRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
     const ownedScope = workVisibilityFor(subject, reachable, { ignoreContentFilters: seesRequestedBooks });
-    const owned = dto.requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, half.targetBook ? [half.targetBook.bookId] : []);
+    const owned = requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, half.targetBook ? [half.targetBook.bookId] : []);
     const existingBookId = owned?.confidence === 'certain' ? owned.bookId : null;
     const possiblyOwned = owned?.confidence === 'probable' ? await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)) : null;
 
@@ -665,6 +669,7 @@ export class BookRequestService {
       settledOnCreate,
       joinsBook,
       sourceBookId,
+      requestAnyway,
       possiblyOwned,
     };
   }
@@ -676,6 +681,8 @@ export class BookRequestService {
    */
   private async joinPlanned(plan: JoinPlan, subject: RequestUser): Promise<BookRequestSubmitResult> {
     const result = plan.selfServe ? await this.takeOnOrAttach(plan.existing, subject) : await this.attachTo(plan.existing.id, subject);
+    if (plan.requestAnyway)
+      this.logRequestAnyway(plan.existing, subject.id, plan.sourceBookId, 'joined a live request, which the library check never stops');
     if (plan.joinsBook && plan.existing.targetLibraryId === plan.joinsBook.libraryId) {
       await this.repo.setTargetBookIfUnset(plan.existing.id, plan.joinsBook.bookId);
     }
@@ -700,11 +707,19 @@ export class BookRequestService {
     pending.insert.targetBookId = placement.bookId;
   }
 
+  /** Every "request anyway", so a copy downloaded past the library check can be traced to who asked for it. */
+  private logRequestAnyway(row: BookRequestRow, userId: number, sourceBookId: number | null, outcome: string): void {
+    this.logger.log(
+      `[book_request.request_anyway] [end] requestId=${row.id} userId=${userId} mediaKind=${row.mediaKind} sourceBookId=${sourceBookId ?? '-'} title="${sanitizeLogValue(row.title)}" - ${outcome}`,
+    );
+  }
+
   /** Everything a freshly inserted request sets in motion besides the announcement. */
   private afterCreate(row: BookRequestRow, plan: CreatePlan): void {
     this.logger.log(
       `[book_request.create] [end] requestId=${row.id} userId=${row.userId} createdByUserId=${row.createdByUserId ?? '-'} mediaKind=${row.mediaKind} autoApproved=${plan.autoApproved} selfServe=${plan.selfServe} availableOnCreate=${plan.availableOnCreate} title="${sanitizeLogValue(row.title)}" - book request created`,
     );
+    if (plan.requestAnyway) this.logRequestAnyway(row, row.userId, plan.sourceBookId, 'created without the already in your library check');
 
     // An auto-approving user never waits for a decision, so there is nobody to open the picker:
     // if automation is on, this is the point their request goes looking for a release. The trigger
