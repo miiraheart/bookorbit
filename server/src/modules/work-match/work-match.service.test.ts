@@ -272,6 +272,30 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     ]);
   });
 
+  it('reads an ISBN not known to name the medium asked for only as a key when asked to, so it never makes a match certain alone, while an edition id still does', async () => {
+    const { service } = makeService([harpmanEbook]);
+    const ask = (identity: Parameters<typeof service.findSameWorkBooks>[0]['identity'], identityMedium: 'ebook' | null = null) =>
+      service.findSameWorkBooks({ identity, medium: 'ebook', identityMedium, onlySameMediumIsbnsCount: true }, null);
+    const sameEverything = { isbns: ['9781473570801'], title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], language: 'en' };
+    expect(await ask(sameEverything)).toEqual([expect.objectContaining({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' })]);
+    expect(await ask(sameEverything, 'ebook')).toEqual([expect.objectContaining({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' })]);
+    expect(await ask({ ...sameEverything, providerIds: [{ provider: 'goodreads', id: '60811826' }] })).toEqual([
+      expect.objectContaining({ bookId: 2588, confidence: 'certain' }),
+    ]);
+    expect(await service.findSameWorkBooks({ identity: { isbns: ['9781473570801'], language: 'en' }, medium: 'ebook' }, null)).toEqual([
+      expect.objectContaining({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' }),
+    ]);
+
+    const page = book({ ...harpmanEbook, bookId: 1, libraryId: 19 });
+    const stamped = book({ ...harpmanEbook, bookId: 2, providerIds: [], formats: ['m4b'] });
+    const fromPage = makeService([page, stamped]);
+    const [audiobook] = await fromPage.service.findSameWorkBooks(
+      { identity: sameEverything, fromBookIds: [1], medium: 'audiobook', onlySameMediumIsbnsCount: true },
+      null,
+    );
+    expect(audiobook).toMatchObject({ bookId: 2, confidence: 'probable', matchedOn: 'isbn' });
+  });
+
   it("reads an ISBN the book asked about carries as that book's medium, so an audiobook stamped with the ebook's ISBN stays probable", async () => {
     const ebook = book({ bookId: 1, isbn13: '9781473570801', formats: ['epub'], title: 'Men' });
     const stamped = book({ bookId: 2, isbn13: '9781473570801', formats: ['m4b'], title: 'Men' });

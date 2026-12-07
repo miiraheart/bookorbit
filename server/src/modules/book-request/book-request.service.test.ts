@@ -3006,26 +3006,43 @@ describe('BookRequestService.submit already-owned check', () => {
     language: 'en',
     targetLibraryId: 16,
   };
+  /** The Goodreads book page of the ebook on the shelf, an edition id. */
+  const goodreadsEdition = { providerKey: 'goodreads', providerId: '43208413' };
   const noFilters = { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
   const settled = expect.objectContaining({ status: 'available', matchedBookId: 2588 });
   const opened = expect.objectContaining({ status: 'pending', matchedBookId: null });
 
-  it('settles the request on the ebook a user without the exemption can see, by ISBN in the same language', async () => {
+  it('settles the request on the ebook a user without the exemption can see, by edition id in the same language', async () => {
     const { service, repo } = withShelf([14, 16]);
 
-    const result = await service.submit(ebookRequest, user({ contentFilters: noFilters }));
+    const result = await service.submit({ ...ebookRequest, ...goodreadsEdition }, user({ contentFilters: noFilters }));
 
     expect(repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
     expect(result.possiblyOwned).toBeNull();
   });
 
-  it('settles on the same ISBN in the same medium when neither side states a language, since an ISBN names one edition', async () => {
-    const { service, repo } = withShelf([14, 16], [{ ...harpman, language: 'eee' }]);
+  it('only hints at a book sharing an ISBN nothing says is an edition of the medium asked for, such as the print ISBN Goodreads sends', async () => {
+    const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, providerIds: [], formats: ['m4b'] };
+    const { service, repo } = withShelf([14, 16], [stamped]);
 
-    const result = await service.submit({ ...ebookRequest, language: undefined }, user());
+    const result = await service.submit({ ...ebookRequest, mediaKind: 'audiobook', providerKey: 'goodreads', providerId: '1' }, user());
 
-    expect(repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'I Who Have Never Known Men' });
+  });
+
+  it('settles on the same ISBN, title and author in the same medium when neither side states a language, once the source says which medium the ISBN names', async () => {
+    const audiobook: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, providerIds: [], formats: ['m4b'], language: 'eee' };
+    const { service, repo } = withShelf([14, 16], [audiobook]);
+    const libroFm = { ...ebookRequest, mediaKind: 'audiobook' as const, providerKey: 'librofm', providerId: '9781473570801', language: undefined };
+
+    await service.submit(libroFm, user());
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 6618 }), expect.any(Array));
+
+    const wrongIsbn = withShelf([14, 16], [{ ...audiobook, title: 'The Lost' }]);
+    const result = await wrongIsbn.service.submit(libroFm, user());
+    expect(wrongIsbn.repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'The Lost' });
   });
 
   it('only hints at a book of another title sharing the ISBN in the same medium when a side does not say its language', async () => {
@@ -3081,7 +3098,7 @@ describe('BookRequestService.submit already-owned check', () => {
     const exempt = { ...noFilters, excludeTagIds: [HIDDEN_TAG], exemptRequestsFromUserId: 1 };
 
     const sure = withShelf([14, 16]);
-    await sure.service.submit(ebookRequest, user({ contentFilters: exempt }));
+    await sure.service.submit({ ...ebookRequest, ...goodreadsEdition }, user({ contentFilters: exempt }));
     expect(sure.repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
 
     const loose = withShelf([14, 16]);

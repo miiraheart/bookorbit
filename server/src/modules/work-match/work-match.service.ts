@@ -42,6 +42,12 @@ export interface SameWorkQuery {
    * carries names that book's medium instead. Null or absent: not known.
    */
   identityMedium?: BookRequestMediaKind | null;
+  /**
+   * A shared ISBN not known to name an edition in the matched book's own medium (see `identityMedium`)
+   * is only a key to the work: it finds books, but makes none certain. For a request, whose ISBN is
+   * often the print edition a list or a search found, or the other format's on a book's page.
+   */
+  onlySameMediumIsbnsCount?: boolean;
   /** Only books holding this medium are returned. Null or absent: any medium. */
   medium?: BookRequestMediaKind | null;
   excludeBookIds?: number[];
@@ -248,11 +254,18 @@ export class WorkMatchService {
         const held = mediaOf(row);
         return [...(candidateKeys.get(row.bookId) ?? rowKeys(row)).isbn13s].some((isbn) => held.includes(media.get(isbn)!));
       };
-      const directConfidence = (row: WorkBookRow, reason: WorkMatchReason) =>
-        confidenceOf(reason, agreementWith(row), {
+      const directConfidence = (row: WorkBookRow, reason: WorkMatchReason): WorkMatchConfidence => {
+        const candidate = candidateKeys.get(row.bookId) ?? rowKeys(row);
+        if (reason === 'isbn' && query.onlySameMediumIsbnsCount === true && !sameMediumIsbn(row)) {
+          // Weighed as if it carried no ISBN, so an edition id it also shares still counts.
+          const other = compareWorkKeys({ ...keys, isbn13s: new Set() }, candidate);
+          return other ? confidenceOf(other, agreementWith(row)) : 'probable';
+        }
+        return confidenceOf(reason, agreementWith(row), {
           sameMediumIsbn: reason === 'isbn' && sameMediumIsbn(row),
-          sameTitle: sameTitleAndSurname(keys, candidateKeys.get(row.bookId) ?? rowKeys(row)),
+          sameTitle: sameTitleAndSurname(keys, candidate),
         });
+      };
 
       for (const { row, reason } of direct[index]) add(row, reason, directConfidence(row, reason), null);
       for (const row of named) add(row, 'named', confidenceOf('named', agreementWith(row), { intended: true }), null);

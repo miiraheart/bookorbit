@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { bookRequestWorkKey, canonicalizeBookRequestIsbn, normalizeWorkToken } from '@bookorbit/types';
+import { bookRequestWorkKey, canonicalizeBookRequestIsbn, MetadataProviderKey, normalizeWorkToken } from '@bookorbit/types';
 import type {
   BookRequestAvailability,
   BookRequestAvailabilityQuery,
@@ -89,6 +89,26 @@ export function primaryDedupeKey(work: WorkIdentity): string {
   return candidates.find((key) => key.startsWith('work:')) ?? candidates[0] ?? fallback;
 }
 
+/** Stores whose ISBNs name one medium's edition: Libro.fm sells audiobooks only. */
+const ISBN_MEDIUM_BY_PROVIDER: Readonly<Record<string, BookRequestMediaKind>> = { [MetadataProviderKey.LIBROFM]: 'audiobook' };
+
+/**
+ * The medium a request's ISBNs name, when every record that gave one says so and it is the medium
+ * asked for. Otherwise null: a Goodreads shelf or a search result usually carries the print ISBN,
+ * which names no edition of either medium, so it is only a key to the work.
+ */
+export function statedIsbnMedium(
+  work: Pick<WorkIdentity, 'isbn13' | 'isbn10' | 'providerKey' | 'metadataSources' | 'mediaKind'>,
+): BookRequestMediaKind | null {
+  const carriers = [
+    ...(normalizeIsbn(work.isbn13) || normalizeIsbn(work.isbn10) ? [work.providerKey ?? ''] : []),
+    ...(work.metadataSources ?? [])
+      .filter((source) => normalizeIsbn(source.isbn13) || normalizeIsbn(source.isbn10))
+      .map((source) => source.providerKey),
+  ];
+  return carriers.length > 0 && carriers.every((provider) => ISBN_MEDIUM_BY_PROVIDER[provider] === work.mediaKind) ? work.mediaKind : null;
+}
+
 /** What the shared work matcher reads off a request: every ISBN and provider id it carries, its title and authors. */
 export function requestWorkIdentity(work: Omit<WorkIdentity, 'mediaKind'>): WorkIdentityInput {
   const sources = work.metadataSources ?? [];
@@ -120,7 +140,13 @@ export class BookRequestDedupeService {
    */
   async findOwnedBookFor(work: WorkIdentity, visibility: WorkVisibility, fromBookIds: number[] = []): Promise<SameWorkMatch | null> {
     const [match] = await this.works.findSameWorkBooks(
-      { identity: requestWorkIdentity(work), medium: work.mediaKind, identityMedium: work.mediaKind, fromBookIds },
+      {
+        identity: requestWorkIdentity(work),
+        medium: work.mediaKind,
+        identityMedium: statedIsbnMedium(work),
+        onlySameMediumIsbnsCount: true,
+        fromBookIds,
+      },
       visibility,
     );
     return match ?? null;
@@ -164,7 +190,8 @@ export class BookRequestDedupeService {
             language: query.language,
           }),
           medium: query.mediaKind,
-          identityMedium: query.mediaKind,
+          identityMedium: statedIsbnMedium(query),
+          onlySameMediumIsbnsCount: true,
           fromBookIds: query.bookId ? [query.bookId] : [],
         })),
         visibility,

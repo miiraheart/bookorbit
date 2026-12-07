@@ -262,7 +262,8 @@ describe('BookRequestDedupeService.findOwnedBookFor', () => {
       {
         identity: expect.objectContaining({ title: 'Dune', isbns: expect.arrayContaining(['9780441013593']) }),
         medium: 'audiobook',
-        identityMedium: 'audiobook',
+        identityMedium: null,
+        onlySameMediumIsbnsCount: true,
         fromBookIds: [7],
       },
       visibility,
@@ -342,10 +343,17 @@ describe('BookRequestDedupeService.checkAvailability', () => {
         {
           identity: expect.objectContaining({ title: 'Dune', authors: ['Frank Herbert'] }),
           medium: 'ebook',
-          identityMedium: 'ebook',
+          identityMedium: null,
+          onlySameMediumIsbnsCount: true,
           fromBookIds: [],
         },
-        { identity: expect.objectContaining({ title: 'Dune', authors: [] }), medium: 'audiobook', identityMedium: 'audiobook', fromBookIds: [9] },
+        {
+          identity: expect.objectContaining({ title: 'Dune', authors: [] }),
+          medium: 'audiobook',
+          identityMedium: null,
+          onlySameMediumIsbnsCount: true,
+          fromBookIds: [9],
+        },
       ],
       null,
     );
