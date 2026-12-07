@@ -23,9 +23,32 @@ describe('WorkMatchRepository', () => {
     expect(statement.text).toContain('"book_metadata"."isbn13" in');
     expect(statement.text).toContain('"book_metadata"."isbn10" in');
     expect(statement.text).toContain('"book_metadata"."goodreads_id" in');
-    expect(statement.text).toContain('public.bookorbit_unaccent("authors"."name") ILIKE');
-    expect(params).toEqual(expect.arrayContaining(['9781473570801', '1473570808', '60811826', '%harpman%', 'present']));
+    expect(statement.text).toContain(
+      'public.bookorbit_unaccent("authors"."name") ~* (\'\\m\' || public.bookorbit_unaccent(probe.surname) || \'\\M\')',
+    );
+    expect(params).toEqual(expect.arrayContaining(['9781473570801', '1473570808', '60811826', 'harpman', 'present']));
     expect(statement.text).not.toContain('"books"."library_id" in');
+  });
+
+  it('reads each key through its own lookup, and at most 200 books per surname', async () => {
+    const { repo, query } = makeRepo();
+    await repo.findCandidates(probe, null);
+
+    const [statement, params] = query.mock.calls[0]!;
+    expect(statement.text.match(/ UNION /g)).toHaveLength(3);
+    expect(statement.text).not.toMatch(/ILIKE/i);
+    expect(statement.text).toMatch(/LIMIT \$\d+/);
+    expect(params).toContain(200);
+  });
+
+  it('probes no surname too short for the trigram index, so a Li or a Wu matches only by ISBN or provider id', async () => {
+    const { repo, query } = makeRepo();
+    await repo.findCandidates({ ...probe, surnames: ['li', 'wu', 'liu'] }, null);
+    expect(query.mock.calls[0]![1]).toContain('liu');
+    expect(query.mock.calls[0]![1]).not.toContain('li');
+
+    await repo.findCandidates({ isbn13s: [], isbn10s: [], providerIds: new Map(), surnames: ['ng'] }, null);
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   it('scopes to the viewer libraries and content filters', async () => {

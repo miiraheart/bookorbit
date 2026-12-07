@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ContentFilterRules } from '@bookorbit/types';
 
@@ -36,30 +36,51 @@ export interface WorkBookRow {
   linkGroupId: number | null;
 }
 
+/** A shorter surname cannot use the trigram index, so it only ever matches through an ISBN or provider id. */
+const MIN_PROBE_SURNAME_LENGTH = 3;
+/** Books one surname may bring in; more than twice the shelf's most prolific author. */
+const SURNAME_PROBE_LIMIT = 200;
+
 const PROVIDER_ENTRIES = Object.entries(PROVIDER_ID_COLUMNS) as [string, ProviderIdColumn][];
 
 @Injectable()
 export class WorkMatchRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** Books sharing an ISBN, a provider id or an author surname with the probe. */
+  /**
+   * Books sharing an ISBN, a provider id or an author surname with the probe. Each key is its own
+   * indexed lookup of book ids, joined by UNION, so no key makes the query read the whole shelf.
+   */
   async findCandidates(probe: WorkProbe, visibility: WorkVisibility): Promise<WorkBookRow[]> {
+    const byMetadata = (match: SQL) => sql`SELECT ${bookMetadata.bookId} FROM ${bookMetadata} WHERE ${match}`;
     const keys: SQL[] = [];
-    if (probe.isbn13s.length) keys.push(inArray(bookMetadata.isbn13, probe.isbn13s));
-    if (probe.isbn10s.length) keys.push(inArray(bookMetadata.isbn10, probe.isbn10s));
-    for (const [column, ids] of probe.providerIds) keys.push(inArray(bookMetadata[column], ids));
-    if (probe.surnames.length) {
-      // Rides the unaccent trigram index on author names; the exact surname is checked afterwards.
-      const named = or(...probe.surnames.map((surname) => sql`public.bookorbit_unaccent(${authors.name}) ILIKE ${`%${surname}%`}`))!;
-      keys.push(
-        inArray(
-          books.id,
-          this.db.select({ bookId: bookAuthors.bookId }).from(bookAuthors).innerJoin(authors, eq(authors.id, bookAuthors.authorId)).where(named),
-        ),
+    if (probe.isbn13s.length) keys.push(byMetadata(inArray(bookMetadata.isbn13, probe.isbn13s)));
+    if (probe.isbn10s.length) keys.push(byMetadata(inArray(bookMetadata.isbn10, probe.isbn10s)));
+    for (const [column, ids] of probe.providerIds) keys.push(byMetadata(inArray(bookMetadata[column], ids)));
+    const surnames = probe.surnames.filter((surname) => surname.length >= MIN_PROBE_SURNAME_LENGTH);
+    if (surnames.length) {
+      // Each surname as a whole word, riding the unaccent trigram index on author names, then the
+      // author index on book_authors (as an array, which keeps the planner off a hash join that reads
+      // book_authors whole once per surname), and at most SURNAME_PROBE_LIMIT books per surname, so
+      // a common one never reads the shelf. The exact surname is checked afterwards.
+      const probed = sql.join(
+        surnames.map((surname) => sql`${surname}`),
+        sql`, `,
       );
+      keys.push(sql`SELECT named.book_id FROM unnest(ARRAY[${probed}]::text[]) AS probe(surname)
+        CROSS JOIN LATERAL (
+          SELECT ${bookAuthors.bookId} AS book_id
+          FROM ${bookAuthors}
+          WHERE ${bookAuthors.authorId} = ANY (ARRAY(
+            SELECT ${authors.id} FROM ${authors}
+            WHERE public.bookorbit_unaccent(${authors.name}) ~* ('\\m' || public.bookorbit_unaccent(probe.surname) || '\\M')
+          ))
+          ORDER BY ${bookAuthors.bookId}
+          LIMIT ${SURNAME_PROBE_LIMIT}
+        ) AS named`);
     }
     if (keys.length === 0) return [];
-    return this.selectBooks(or(...keys)!, visibility);
+    return this.selectBooks(sql`${books.id} IN (${sql.join(keys, sql` UNION `)})`, visibility);
   }
 
   /** The given books, for an identity that starts from a record. */
