@@ -8,6 +8,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookRequestVisibility } from '../composables/useBookRequestVisibility'
 import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
+import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-class'
 
 /**
  * The format a book does not have yet, offered beside the book's own actions: an ebook's missing
@@ -159,8 +160,7 @@ async function handleRequest(requestAnyway = false) {
         v-if="canAct"
         type="button"
         data-test="missing-format-action"
-        class="group/request relative isolate flex h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-md border border-primary/45 bg-linear-to-br from-primary/12 to-card px-3 text-sm font-medium text-foreground shadow-[0_0_12px_color-mix(in_oklch,var(--primary)_22%,transparent)] transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none disabled:shadow-none disabled:opacity-60 after:pointer-events-none after:absolute after:-inset-y-2 after:-start-[70%] after:z-0 after:w-2/5 after:rotate-24 after:bg-linear-to-r after:from-transparent after:via-primary/22 after:to-transparent after:content-[''] motion-safe:enabled:hover:after:animate-[request-shimmer_700ms_ease-out] motion-safe:enabled:focus-visible:after:animate-[request-shimmer_700ms_ease-out] disabled:after:hidden motion-reduce:transition-none"
-        :class="statusText || possiblyOwnedBookId !== null ? 'mt-2' : ''"
+        :class="[BOOK_SUGGESTED_ACTION_CLASS, statusText || possiblyOwnedBookId !== null ? 'mt-2' : '']"
         :disabled="submitting"
         :aria-label="actionAriaLabel"
         @click="handleRequest()"

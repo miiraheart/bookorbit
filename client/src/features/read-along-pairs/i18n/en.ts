@@ -16,8 +16,9 @@ export const MARKS_EN = {
   readAlongHint: 'Open the read-along: the text highlights as the narration plays',
   createReadAlong: 'Create read-along',
   createReadAlongHint: 'Make a read-along from the ebook and the audiobook',
-  pairWithAudiobook: 'Pair with audiobook',
-  pairWithEbook: 'Pair with ebook',
+  setUpReadAlong: 'Set up read-along',
+  pairHintAudiobook: 'Pairs the text with your audiobook',
+  pairHintEbook: 'Pairs the narration with your ebook',
   pairHintBook: 'Match this book with its other format to make a read-along',
 }
 

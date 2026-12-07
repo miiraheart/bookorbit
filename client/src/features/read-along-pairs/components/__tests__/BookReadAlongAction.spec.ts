@@ -138,7 +138,10 @@ describe('BookReadAlongAction', () => {
 
     const action = wrapper.get('[data-test="read-along-action"]')
     expect(action.attributes('data-step')).toBe('pair')
-    expect(action.text()).toBe('Pair with audiobook')
+    expect(action.text()).toBe('Set up read-along')
+    expect(action.classes()).toContain('border-primary/45')
+    expect(action.classes()).not.toContain('border-dashed')
+    expect(wrapper.get('[data-test="read-along-pair-hint"]').text()).toBe('Pairs the text with your audiobook')
     expect(wrapper.findComponent(PairEbookSheetStub).exists()).toBe(false)
 
     await action.trigger('click')
@@ -152,7 +155,8 @@ describe('BookReadAlongAction', () => {
     const wrapper = await render(book([M4B]))
 
     const action = wrapper.get('[data-test="read-along-action"]')
-    expect(action.text()).toBe('Pair with ebook')
+    expect(action.text()).toBe('Set up read-along')
+    expect(wrapper.get('[data-test="read-along-pair-hint"]').text()).toBe('Pairs the narration with your ebook')
     await action.trigger('click')
     expect(wrapper.getComponent(PairEbookSheetStub).props()).toMatchObject({ bookId: 10, preselect: null })
   })

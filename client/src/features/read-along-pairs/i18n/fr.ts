@@ -17,8 +17,9 @@ export const MARKS_FR: typeof MARKS_EN = {
   readAlongHint: 'Ouvrir la lecture synchronisée : le texte se surligne pendant la narration',
   createReadAlong: 'Créer la lecture synchronisée',
   createReadAlongHint: 'Créer une lecture synchronisée à partir du livre numérique et du livre audio',
-  pairWithAudiobook: 'Associer au livre audio',
-  pairWithEbook: 'Associer au livre numérique',
+  setUpReadAlong: 'Configurer la lecture synchronisée',
+  pairHintAudiobook: 'Associe le texte à votre livre audio',
+  pairHintEbook: 'Associe la narration à votre livre numérique',
   pairHintBook: 'Associer ce livre à son autre format pour créer une lecture synchronisée',
 }
 

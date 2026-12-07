@@ -2,9 +2,10 @@
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { BookHeadphones, Link2 } from '@lucide/vue'
+import { BookHeadphones } from '@lucide/vue'
 import type { BookDetail } from '@bookorbit/types'
 
+import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-class'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
 import PairEbookSheet from './PairEbookSheet.vue'
 import { useBookReadAlongAction } from '../composables/useBookReadAlongAction'
@@ -23,8 +24,8 @@ const sheetOpen = ref(false)
 const sheetTarget = ref<{ audiobookId: number; preselect: PairTarget | null } | null>(null)
 
 const label = (key: Parameters<typeof readAlongMarkKey>[0]) => t(readAlongMarkKey(key))
-const pairLabel = computed(() =>
-  step.value.kind === 'pair' && step.value.partner === 'ebook' ? label('pairWithEbook') : label('pairWithAudiobook'),
+const pairHint = computed(() =>
+  step.value.kind === 'pair' && step.value.partner === 'ebook' ? label('pairHintEbook') : label('pairHintAudiobook'),
 )
 const buttonClass =
   'flex h-9 w-full items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -83,18 +84,20 @@ function handleRegenerate(bookId: number): void {
     <ReadAloudSparkles class="size-4 text-primary" />
     {{ label('createReadAlong') }}
   </button>
-  <button
-    v-else-if="step.kind === 'pair'"
-    type="button"
-    data-test="read-along-action"
-    data-step="pair"
-    :class="[buttonClass, 'border-dashed border-border hover:bg-muted']"
-    :title="label('pairHintBook')"
-    @click="handlePair"
-  >
-    <Link2 class="size-4 text-muted-foreground" aria-hidden="true" />
-    {{ pairLabel }}
-  </button>
+  <div v-else-if="step.kind === 'pair'">
+    <button
+      type="button"
+      data-test="read-along-action"
+      data-step="pair"
+      :class="BOOK_SUGGESTED_ACTION_CLASS"
+      :title="label('pairHintBook')"
+      @click="handlePair"
+    >
+      <BookHeadphones :size="15" class="relative z-10 text-primary" aria-hidden="true" />
+      <span class="relative z-10">{{ label('setUpReadAlong') }}</span>
+    </button>
+    <p class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="read-along-pair-hint">{{ pairHint }}</p>
+  </div>
   <PairEbookSheet
     v-if="sheetTarget"
     v-model:open="sheetOpen"
