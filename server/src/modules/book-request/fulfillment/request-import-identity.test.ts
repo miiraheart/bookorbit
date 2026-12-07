@@ -61,10 +61,30 @@ describe('requestImportIdentity', () => {
     });
   });
 
-  it('still takes the fields the request says nothing about from the lookup', () => {
-    const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, HARPMAN_LOOKUP);
+  it('still takes the fields the request says nothing about from a lookup that agrees with it', () => {
+    const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, { ...HARPMAN_LOOKUP, isbn13: '9781473570801', isbn10: null } as BookDockMetadata);
 
     expect(filed).toMatchObject({ description: 'A woman in a cage.', publisher: 'Transit Books' });
+  });
+
+  it("keeps the cover, blurb and language of a lookup that found another edition off the book, falling back to the file's", () => {
+    const otherEdition = { ...HARPMAN_LOOKUP, coverUrl: 'https://covers.example/transit.jpg', language: 'fr' } as BookDockMetadata;
+
+    expect(filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, otherEdition)).toMatchObject({ coverUrl: null, description: null, language: null });
+    expect(
+      filedAs(HARPMAN_REQUEST, { ...HARPMAN_TAGS, description: 'From the tags.', language: 'en' } as BookDockMetadata, otherEdition),
+    ).toMatchObject({ coverUrl: null, description: 'From the tags.', language: 'en' });
+  });
+
+  it("drops the cover, blurb and language of a lookup whose authors share no surname with the request's", () => {
+    const filed = filedAs({ ...HARPMAN_REQUEST, isbn13: null }, HARPMAN_TAGS, {
+      ...HARPMAN_LOOKUP,
+      authors: ['Jacqueline Wilson'],
+      coverUrl: 'https://covers.example/wilson.jpg',
+      language: 'en',
+    } as BookDockMetadata);
+
+    expect(filed).toMatchObject({ coverUrl: null, description: null, language: null });
   });
 
   it("drops the provider ids of a lookup that found another edition, as Google's Transit Books record for 6618 was", () => {

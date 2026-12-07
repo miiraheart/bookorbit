@@ -3,11 +3,14 @@ import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/t
 import type { BookRequestRow } from '../../../db/schema';
 import { isbn13ToIsbn10, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
 
+/** What a lookup says about the one edition it found, which is wrong for the file when that is another edition. */
+const EDITION_DESCRIPTION_FIELDS = ['coverUrl', 'description', 'language'] as const;
+
 /**
  * Who a request import is filed as: the request's own title, authors and provider id, with the
  * file's embedded tags standing in for any of them the request lacks. Fields neither side has are
  * left out, so the unattended metadata lookup still fills them, along with everything else it found
- * (description, cover, series).
+ * (description, cover, series), unless it found another edition or work.
  *
  * The request's ISBN is not the file's: it names the work as it was found, often another format's
  * edition (the ebook's ISBN when its audiobook is asked for from the ebook's page). It stays on the
@@ -25,10 +28,11 @@ export function requestImportIdentity(
   const identity: BookDockMetadata = {};
 
   // A lookup that found another work would leave its provider ids on the book, and the next
-  // metadata refresh would fetch that record again. The file's own ids stay.
+  // metadata refresh would fetch that record again; its cover, blurb and language describe that
+  // other edition too. The file's own values stay.
   const disagrees = lookupDisagrees(request, fetched);
   if (disagrees) {
-    for (const column of [...Object.values(PROVIDER_ID_COLUMNS), 'hardcoverEditionId'] as const) {
+    for (const column of [...Object.values(PROVIDER_ID_COLUMNS), 'hardcoverEditionId', ...EDITION_DESCRIPTION_FIELDS] as const) {
       if (fetched?.[column]) identity[column] = embedded?.[column] ?? null;
     }
     if (fetched?.externalProviderIds) identity.externalProviderIds = embedded?.externalProviderIds ?? null;

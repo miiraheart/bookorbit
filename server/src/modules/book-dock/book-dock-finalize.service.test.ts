@@ -2887,6 +2887,28 @@ describe('BookDockFinalizeService', () => {
       });
     });
 
+    it("downloads no looked-up cover when the identity clears the lookup's, as it does for a lookup that found another edition", async () => {
+      const { service, repo } = makeService();
+      repo.findById.mockResolvedValue(
+        makeRow({
+          id: 9,
+          fetchedMetadata: { title: 'Dune', coverUrl: 'https://covers.example/other-edition.jpg', language: 'fr' } as BookDockMetadata,
+        }),
+      );
+      const finalizeFile = vi.spyOn(service as any, 'finalizeFile').mockResolvedValue({ fileId: 9, fileName: 'f', success: false, message: 'x' });
+
+      await service.finalizeManagedFile(9, { identity: { title: 'Dune', coverUrl: null, language: null } as BookDockMetadata });
+
+      const [row, , , overrides] = finalizeFile.mock.calls[0] as [
+        BookDockFileRow,
+        unknown,
+        unknown,
+        Map<number, { lookedUpCoverUrl?: string | null }>,
+      ];
+      expect(overrides.get(9)?.lookedUpCoverUrl).toBeNull();
+      expect(row.selectedMetadata).toMatchObject({ coverUrl: null, language: null });
+    });
+
     it('treats a cover picked in the Book Dock as chosen, whatever the lookup found', async () => {
       const { service, repo } = makeService();
       repo.findById.mockResolvedValue(
