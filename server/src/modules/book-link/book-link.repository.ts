@@ -56,7 +56,7 @@ export class BookLinkRepository {
     return new Set(rows.map((row) => row.id));
   }
 
-  /** Of the given books, those in a link group that also holds a book of a library that is not a download folder. */
+  /** Of the given books, those in a link group that also holds a present book of a library that is not a download folder. */
   async findBooksGroupedWithOwnLibraries(bookIds: number[]): Promise<Set<number>> {
     if (bookIds.length === 0) return new Set();
     const member = aliasedTable(schema.bookLinks, 'member');
@@ -66,7 +66,9 @@ export class BookLinkRepository {
       .innerJoin(member, eq(member.groupId, schema.bookLinks.groupId))
       .innerJoin(schema.books, eq(schema.books.id, member.bookId))
       .innerJoin(schema.libraries, eq(schema.libraries.id, schema.books.libraryId))
-      .where(and(inArray(schema.bookLinks.bookId, bookIds), eq(schema.libraries.linkNewBooksToExistingWorks, false)));
+      .where(
+        and(inArray(schema.bookLinks.bookId, bookIds), eq(schema.libraries.linkNewBooksToExistingWorks, false), eq(schema.books.status, 'present')),
+      );
     return new Set(rows.map((row) => row.bookId));
   }
 

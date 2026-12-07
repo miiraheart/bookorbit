@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'crypto';
 
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
@@ -195,6 +195,10 @@ describe('Work matcher queries (e2e)', { timeout: 60_000 }, () => {
     const grouped = await seed({ title: `Grouped ${run}`, authors: ['Group Owner'], libraryId: downloads.libraryId });
     const alone = await seed({ title: `Alone ${run}`, authors: ['Group Owner'], libraryId: downloads.libraryId });
     const pair = await seed({ title: `Alone ${run}`, authors: ['Group Owner'], libraryId: downloads.libraryId });
+    const gone = await seed({ title: `Gone ${run}`, authors: ['Group Owner'] });
+    const orphan = await seed({ title: `Gone ${run}`, authors: ['Group Owner'], libraryId: downloads.libraryId });
+    await db.update(schema.books).set({ status: 'missing' }).where(eq(schema.books.id, gone));
+    const [withGone] = await db.insert(schema.bookLinkGroups).values({ leadBookId: gone }).returning({ id: schema.bookLinkGroups.id });
     const [withOwn] = await db.insert(schema.bookLinkGroups).values({ leadBookId: own }).returning({ id: schema.bookLinkGroups.id });
     const [downloadsOnly] = await db.insert(schema.bookLinkGroups).values({ leadBookId: alone }).returning({ id: schema.bookLinkGroups.id });
     await db.insert(schema.bookLinks).values([
@@ -202,10 +206,12 @@ describe('Work matcher queries (e2e)', { timeout: 60_000 }, () => {
       { bookId: grouped, groupId: withOwn.id },
       { bookId: alone, groupId: downloadsOnly.id },
       { bookId: pair, groupId: downloadsOnly.id },
+      { bookId: gone, groupId: withGone.id },
+      { bookId: orphan, groupId: withGone.id },
     ]);
 
     expect(await links.findLibrariesLinkingNewBooks([main.libraryId, downloads.libraryId])).toEqual(new Set([downloads.libraryId]));
-    expect(await links.findBooksGroupedWithOwnLibraries([grouped, alone, pair, own])).toEqual(new Set([grouped, own]));
+    expect(await links.findBooksGroupedWithOwnLibraries([grouped, alone, pair, own, orphan])).toEqual(new Set([grouped, own]));
   });
 
   it("reads a shelf book's ISBNs and authors in order for a request made from it", async () => {
