@@ -102,11 +102,23 @@ export interface WorkEditionKey {
 export type WorkMatchedOn = 'isbn' | 'provider' | 'work' | 'title';
 
 /**
- * How two identities' languages and editions compare. `same`: both state a language and it is the
- * same, and nothing sets the editions apart. `unknown`: a side does not say its language.
- * `conflict`: different languages, or a different volume, part, abridgement or omnibus.
+ * How two identities' languages and editions compare, strictly. `same`: both state a language and it
+ * is the same, and nothing sets the editions apart. `unknown`: a side does not say its language.
+ * `conflict`: different languages, or any difference in volume, part, abridgement or omnibus.
  */
 export type EditionAgreement = 'same' | 'unknown' | 'conflict';
+
+/**
+ * Languages and editions compared apart, each `same`, `unknown` (a side does not say) or `conflict`
+ * (both say, and differently). Languages: placeholders such as "eee", "und" or "zxx" say nothing.
+ * Editions: volume or part numbers conflict only when both sides state some and none is shared, and
+ * abridgement only when one side says abridged and the other unabridged; any other difference, such
+ * as a flag or a number only one side states, is unknown. A side with no title says nothing, so agrees.
+ */
+export interface WorkAgreement {
+  language: EditionAgreement;
+  edition: EditionAgreement;
+}
 
 function canonicalIsbn13(value: string | null | undefined): string | null {
   const normalized = normalizeIsbn(value ?? null);
@@ -280,7 +292,10 @@ export function titleVolumes(title: string | null | undefined): string {
   return [...numbers].sort((left, right) => left - right).join(' ');
 }
 
-/** Abridged, summary, omnibus, part-of and dramatized, read the way the read-along scorer reads them, plus the French spellings. */
+/**
+ * Abridged, summary, omnibus, part-of and dramatized, read the way the read-along scorer reads them,
+ * plus the French spellings, and `unabridged` where the title says the text is whole.
+ */
 function editionFlags(input: WorkIdentityInput): string {
   const flags = new Set<string>(
     readAlongTitleFlags({ title: input.title, subtitle: input.subtitle, abridged: input.abridged, authors: input.authors ?? [] }, 'audio').map(
@@ -289,7 +304,10 @@ function editionFlags(input: WorkIdentityInput): string {
   );
   const text = plainText([input.title ?? '', input.subtitle ?? ''].join(' '));
   if (FRENCH_ABRIDGED_PATTERN.test(text)) flags.add('abridged');
-  if (input.abridged !== true && NOT_ABRIDGED_PATTERN.test(text)) flags.delete('abridged');
+  if (input.abridged !== true && NOT_ABRIDGED_PATTERN.test(text)) {
+    flags.delete('abridged');
+    flags.add('unabridged');
+  }
   if (FRENCH_OMNIBUS_PATTERN.test(plainText(input.title ?? ''))) flags.add('omnibus');
   return [...flags].sort().join(' ');
 }
@@ -298,13 +316,44 @@ function sameSet(left: Set<string>, right: Set<string>): boolean {
   return left.size === right.size && [...left].every((value) => right.has(value));
 }
 
-/** See `EditionAgreement`. A side that states no title says nothing about its edition. */
+function words(value: string): Set<string> {
+  return new Set(value.split(' ').filter(Boolean));
+}
+
+function volumesAgreement(left: string, right: string): EditionAgreement {
+  if (left === right) return 'same';
+  if (!left || !right) return 'unknown';
+  return shares(words(left), words(right)) ? 'unknown' : 'conflict';
+}
+
+function flagsAgreement(left: string, right: string): EditionAgreement {
+  const [leftFlags, rightFlags] = [words(left), words(right)];
+  const opposed = (one: Set<string>, other: Set<string>) => one.has('abridged') && other.has('unabridged');
+  if (opposed(leftFlags, rightFlags) || opposed(rightFlags, leftFlags)) return 'conflict';
+  leftFlags.delete('unabridged');
+  rightFlags.delete('unabridged');
+  return sameSet(leftFlags, rightFlags) ? 'same' : 'unknown';
+}
+
+function worst(...agreements: EditionAgreement[]): EditionAgreement {
+  return agreements.includes('conflict') ? 'conflict' : agreements.includes('unknown') ? 'unknown' : 'same';
+}
+
+/** See `WorkAgreement`. */
+export function workAgreement(left: WorkKeys, right: WorkKeys): WorkAgreement {
+  const edition =
+    left.edition && right.edition
+      ? worst(volumesAgreement(left.edition.volumes, right.edition.volumes), flagsAgreement(left.edition.flags, right.edition.flags))
+      : 'same';
+  const language =
+    left.languages.size === 0 || right.languages.size === 0 ? 'unknown' : sameSet(left.languages, right.languages) ? 'same' : 'conflict';
+  return { language, edition };
+}
+
+/** See `EditionAgreement`: editions that are not plainly the same conflict, which is what a guess needs. */
 export function editionAgreement(left: WorkKeys, right: WorkKeys): EditionAgreement {
-  if (left.edition && right.edition && (left.edition.volumes !== right.edition.volumes || left.edition.flags !== right.edition.flags)) {
-    return 'conflict';
-  }
-  if (left.languages.size === 0 || right.languages.size === 0) return 'unknown';
-  return sameSet(left.languages, right.languages) ? 'same' : 'conflict';
+  const { language, edition } = workAgreement(left, right);
+  return edition === 'same' ? language : 'conflict';
 }
 
 /** Family names of the people among the authors: the last word, or what precedes the comma in "Harpman, Jacqueline". */
@@ -316,6 +365,14 @@ export function authorSurnames(authors: ReadonlyArray<string> | null | undefined
   );
 }
 
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+
+/** A two-letter code, or null for a placeholder ("eee", "und", "zxx") or anything that names no language ("xx"). */
+function knownLanguage(value: string | null | undefined): string | null {
+  const code = normalizeReadAlongLanguage(value);
+  return code && LANGUAGE_NAMES.of(code) ? code : null;
+}
+
 export function workKeys(input: WorkIdentityInput): WorkKeys {
   const isbn13s = new Set((input.isbns ?? []).map(canonicalIsbn13).filter((isbn): isbn is string => isbn !== null));
   const providerIds = new Set<string>();
@@ -325,7 +382,7 @@ export function workKeys(input: WorkIdentityInput): WorkKeys {
     if (trimmed && providerIdColumn(provider)) (EDITION_ID_PROVIDERS.has(provider) ? providerIds : workIds).add(`${provider}:${trimmed}`);
   }
   const title = workTitleKey(input.title, input.subtitle);
-  const language = normalizeReadAlongLanguage(input.language);
+  const language = knownLanguage(input.language);
   return {
     isbn13s,
     providerIds,

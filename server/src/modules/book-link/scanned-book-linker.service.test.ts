@@ -179,8 +179,14 @@ describe('ScannedBookLinker', () => {
     expect(unknown.linkRepo.addMembers).not.toHaveBeenCalled();
   });
 
-  it('does not link on a shared ISBN when the download does not say its language', async () => {
-    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801', language: null })]);
+  it('links on an ISBN shared within one medium even when the download does not say its language, since an ISBN names one edition', async () => {
+    const { linker } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801', language: null })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
+  });
+
+  it('does not link on a shared ISBN when the download states another language', async () => {
+    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801', language: 'fr' })]);
 
     await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
     expect(linkRepo.addMembers).not.toHaveBeenCalled();

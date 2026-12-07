@@ -153,16 +153,93 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     expect(matches).toEqual([{ bookId: 2, libraryId: 1, confidence: 'certain', matchedOn: 'link', viaBookId: 1, media: ['audiobook'] }]);
   });
 
-  it('counts a linked edition in another language, or of unknown language, only as probable', async () => {
+  it('counts an edition linked to the book asked about as certain when its language is unknown, and still returns one in another language as probable', async () => {
     const page = book({ bookId: 1, title: 'Dune', formats: ['epub'], linkGroupId: 5, language: 'fr' });
     const english = book({ bookId: 2, title: 'Dune', formats: ['m4b'], linkGroupId: 5, language: 'en' });
-    const unknown = book({ bookId: 3, title: 'Dune', formats: ['mp3'], linkGroupId: 5 });
+    const unknown = book({ bookId: 3, title: 'Dune (Unabridged)', formats: ['mp3'], linkGroupId: 5, language: 'eee' });
     const { service } = makeService([page, english, unknown]);
     const matches = await service.findSameWorkBooks({ identity: {}, fromBookIds: [1], medium: 'audiobook' }, null);
     expect(matches.map((match) => [match.bookId, match.confidence, match.matchedOn])).toEqual([
+      [3, 'certain', 'link'],
       [2, 'probable', 'link'],
-      [3, 'probable', 'link'],
     ]);
+  });
+
+  it('counts a linked edition whose title alone states a volume as certain, but not two different volumes', async () => {
+    const page = book({ bookId: 1, title: 'The Final Empire', formats: ['epub'], linkGroupId: 5, language: 'en' });
+    const labelled = book({ bookId: 2, title: 'The Final Empire: Mistborn Book 1', formats: ['m4b'], linkGroupId: 5 });
+    const other = book({ bookId: 3, title: 'Saga (Volume 2)', formats: ['m4b'], linkGroupId: 6 });
+    const volumeOne = book({ bookId: 4, title: 'Saga (Volume 1)', formats: ['epub'], linkGroupId: 6 });
+    const { service } = makeService([page, labelled, other, volumeOne]);
+    const [mistborn] = await service.findSameWorkBooks({ identity: {}, fromBookIds: [1], medium: 'audiobook' }, null);
+    expect(mistborn).toMatchObject({ bookId: 2, confidence: 'certain', matchedOn: 'link' });
+    const [saga] = await service.findSameWorkBooks({ identity: {}, fromBookIds: [4], medium: 'audiobook' }, null);
+    expect(saga).toMatchObject({ bookId: 3, confidence: 'probable', matchedOn: 'link' });
+  });
+
+  it('counts a linked abridged edition against a stated unabridged one only as probable, even from the book asked about', async () => {
+    const page = book({ bookId: 1, title: 'Dune (Unabridged)', formats: ['epub'], linkGroupId: 5 });
+    const abridged = book({ bookId: 2, title: 'Dune (Abridged)', formats: ['m4b'], linkGroupId: 5 });
+    const { service } = makeService([page, abridged]);
+    const [match] = await service.findSameWorkBooks({ identity: {}, fromBookIds: [1], medium: 'audiobook' }, null);
+    expect(match).toMatchObject({ bookId: 2, confidence: 'probable', matchedOn: 'link' });
+  });
+
+  it('returns a named book, and the books linked to it, as certain unless the editions conflict', async () => {
+    const imported = book({ bookId: 10, title: 'Dune', formats: ['m4b'] });
+    const named = book({ bookId: 1, libraryId: 19, title: 'Dune', formats: ['epub'], language: 'en', linkGroupId: 5 });
+    const linkedEbook = book({ bookId: 2, title: 'Dune', formats: ['pdf'], linkGroupId: 5 });
+    const { service } = makeService([imported, named, linkedEbook]);
+    const matches = await service.findSameWorkBooks({ identity: {}, fromBookIds: [10], namedBookIds: [1], medium: 'ebook' }, null);
+    expect(matches).toEqual([
+      { bookId: 1, libraryId: 19, confidence: 'certain', matchedOn: 'named', viaBookId: null, media: ['ebook'] },
+      { bookId: 2, libraryId: 1, confidence: 'certain', matchedOn: 'link', viaBookId: 1, media: ['ebook'] },
+    ]);
+
+    const french = makeService([{ ...imported, language: 'fr' }, named]);
+    const [frenchMatch] = await french.service.findSameWorkBooks({ identity: {}, fromBookIds: [10], namedBookIds: [1], medium: 'ebook' }, null);
+    expect(frenchMatch).toMatchObject({ bookId: 1, confidence: 'probable', matchedOn: 'named' });
+  });
+
+  it('ignores a named book the viewer cannot see, or one in the wrong medium', async () => {
+    const named = book({ bookId: 1, libraryId: 19, title: 'Dune', formats: ['epub'] });
+    const { service } = makeService([named]);
+    expect(await service.findSameWorkBooks({ identity: {}, namedBookIds: [1], medium: 'ebook' }, { libraryIds: [14] })).toEqual([]);
+    expect(await service.findSameWorkBooks({ identity: {}, namedBookIds: [1], medium: 'audiobook' }, null)).toEqual([]);
+  });
+
+  it('counts an ISBN shared within the medium the identity asks for as certain without a stated language', async () => {
+    const unknownShelf = book({ ...harpmanEbook, language: 'eee' });
+    const { service } = makeService([unknownShelf]);
+    const [match] = await service.findSameWorkBooks(
+      { identity: { isbns: ['9781473570801'], title: 'I Who Have Never Known Men' }, medium: 'ebook', identityMedium: 'ebook' },
+      null,
+    );
+    expect(match).toMatchObject({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' });
+
+    const english = makeService([harpmanEbook]);
+    const french = await english.service.findSameWorkBooks(
+      { identity: { isbns: ['9781473570801'], language: 'fr' }, medium: 'ebook', identityMedium: 'ebook' },
+      null,
+    );
+    expect(french).toEqual([expect.objectContaining({ confidence: 'probable' })]);
+    const abridged = await service.findSameWorkBooks(
+      { identity: { isbns: ['9781473570801'], title: 'I Who Have Never Known Men (Abridged)' }, medium: 'ebook', identityMedium: 'ebook' },
+      null,
+    );
+    expect(abridged).toEqual([expect.objectContaining({ confidence: 'probable' })]);
+  });
+
+  it("reads an ISBN the book asked about carries as that book's medium, so an audiobook stamped with the ebook's ISBN stays probable", async () => {
+    const ebook = book({ bookId: 1, isbn13: '9781473570801', formats: ['epub'], title: 'Men' });
+    const stamped = book({ bookId: 2, isbn13: '9781473570801', formats: ['m4b'], title: 'Men' });
+    const both = book({ bookId: 3, isbn13: '9780441013593', formats: ['epub', 'm4b'], title: 'Dune' });
+    const audio = book({ bookId: 4, isbn13: '9780441013593', formats: ['mp3'], title: 'Dune' });
+    const { service } = makeService([ebook, stamped, both, audio]);
+    const ask = (fromBookIds: number[], isbns: string[]) =>
+      service.findSameWorkBooks({ identity: { isbns }, fromBookIds, medium: 'audiobook', identityMedium: 'audiobook' }, null);
+    expect(await ask([1], ['9781473570801'])).toEqual([expect.objectContaining({ bookId: 2, confidence: 'probable', matchedOn: 'isbn' })]);
+    expect(await ask([3], ['9780441013593'])).toEqual([expect.objectContaining({ bookId: 4, confidence: 'probable', matchedOn: 'isbn' })]);
   });
 
   it('reaches a linked edition through a matched book, carrying its confidence', async () => {

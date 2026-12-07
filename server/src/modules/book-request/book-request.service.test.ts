@@ -2963,7 +2963,7 @@ describe('BookRequestService.submit already-owned check', () => {
   };
   const HIDDEN_TAG = 77;
 
-  function withShelf(libraryIds: number[], books: WorkBookRow[] = [harpman]) {
+  function withShelf(libraryIds: number[], books: WorkBookRow[] = [harpman], repo: Record<string, unknown> = {}) {
     const seen = (visibility: WorkVisibility) =>
       books.filter(
         (row) =>
@@ -2983,6 +2983,7 @@ describe('BookRequestService.submit already-owned check', () => {
       ...makeService({
         dedupe: { findOwnedBookFor, ownedHint: real.ownedHint.bind(real), findActiveRequestFor: real.findActiveRequestFor.bind(real) },
         libraryService: { findAccessibleLibraryIds: vi.fn().mockResolvedValue(libraryIds) },
+        repo,
       }),
     };
   }
@@ -3008,13 +3009,28 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(result.possiblyOwned).toBeNull();
   });
 
-  it('only hints at the ebook when the request states no language, and still makes the request', async () => {
-    const { service, repo } = withShelf([14, 16]);
+  it('settles on the same ISBN in the same medium when neither side states a language, since an ISBN names one edition', async () => {
+    const { service, repo } = withShelf([14, 16], [{ ...harpman, language: 'eee' }]);
 
     const result = await service.submit({ ...ebookRequest, language: undefined }, user());
 
+    expect(repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
+  });
+
+  it('only hints at an audiobook that carries the ISBN of the ebook the request was made from', async () => {
+    const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, language: null, formats: ['m4b'] };
+    const { service, repo } = withShelf([14, 16], [harpman, stamped], {
+      findBookPlacement: vi
+        .fn()
+        .mockResolvedValue({ bookId: 2588, libraryId: 16, status: 'present', organizationMode: 'book_per_folder', allowedFormats: [] }),
+      findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
+    });
+
+    const result = await service.submit({ ...ebookRequest, mediaKind: 'audiobook', language: undefined, targetBookId: 2588 }, user());
+
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'I Who Have Never Known Men' });
+    expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'I Who Have Never Known Men' });
   });
 
   it('only hints at the ebook found from the record with the wrong author and ISBN, by title and surname', async () => {

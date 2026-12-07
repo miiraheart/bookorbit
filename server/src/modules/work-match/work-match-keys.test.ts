@@ -7,6 +7,7 @@ import {
   providerIdColumn,
   sameWorkTitle,
   titleVolumes,
+  workAgreement,
   workKeys,
   workProbe,
   workTitleKey,
@@ -53,6 +54,13 @@ describe('workKeys', () => {
     expect([...workKeys({ language: 'und' }).languages]).toEqual([]);
     expect([...workKeys({ language: 'eee' }).languages]).toEqual([]);
   });
+
+  it.each(['eee', 'und', 'zxx', 'mul', 'mis', 'xxx', 'xx', 'qq', '', '   ', '123', 'not a language'])(
+    'says nothing about the language for %j',
+    (junk) => {
+      expect([...workKeys({ language: junk }).languages]).toEqual([]);
+    },
+  );
 });
 
 describe('titleVolumes', () => {
@@ -260,6 +268,20 @@ describe('editionAgreement', () => {
     const merged = mergeWorkKeys(workKeys({ title: 'Dune', language: 'fr' }), workKeys({ title: 'Dune', language: 'en' }));
     expect(editionAgreement(merged, workKeys({ title: 'Dune', language: 'en' }))).toBe('conflict');
     expect(editionAgreement(merged, workKeys({ title: 'Dune', language: 'fr' }))).toBe('conflict');
+  });
+});
+
+describe('workAgreement', () => {
+  it('tells an unsaid language or edition apart from a conflicting one', () => {
+    const dune = workKeys({ title: 'Dune', language: 'en' });
+    expect(workAgreement(dune, workKeys({ title: 'Dune', language: 'eee' }))).toEqual({ language: 'unknown', edition: 'same' });
+    expect(workAgreement(dune, workKeys({ title: 'Dune', language: 'fr' }))).toEqual({ language: 'conflict', edition: 'same' });
+    expect(workAgreement(dune, workKeys({ title: 'Dune (Abridged)', language: 'en' }))).toEqual({ language: 'same', edition: 'unknown' });
+    expect(workAgreement(workKeys({ title: 'Dune (Unabridged)' }), workKeys({ title: 'Dune (Abridged)' })).edition).toBe('conflict');
+    expect(workAgreement(dune, workKeys({ title: 'Dune (Part One)' })).edition).toBe('unknown');
+    expect(workAgreement(workKeys({ title: 'Dune (Part One)' }), workKeys({ title: 'Dune (Part Two)' })).edition).toBe('conflict');
+    expect(workAgreement(workKeys({ title: 'Catch-22' }), workKeys({ title: 'Catch-22: 50th Anniversary Edition' })).edition).toBe('unknown');
+    expect(workAgreement(dune, workKeys({ isbns: ['9780441013593'], language: 'en' }))).toEqual({ language: 'same', edition: 'same' });
   });
 });
 

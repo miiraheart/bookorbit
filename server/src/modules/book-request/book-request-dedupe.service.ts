@@ -119,7 +119,10 @@ export class BookRequestDedupeService {
    * request. `fromBookIds` is the book the request was made on, whose links count too.
    */
   async findOwnedBookFor(work: WorkIdentity, visibility: WorkVisibility, fromBookIds: number[] = []): Promise<SameWorkMatch | null> {
-    const [match] = await this.works.findSameWorkBooks({ identity: requestWorkIdentity(work), medium: work.mediaKind, fromBookIds }, visibility);
+    const [match] = await this.works.findSameWorkBooks(
+      { identity: requestWorkIdentity(work), medium: work.mediaKind, identityMedium: work.mediaKind, fromBookIds },
+      visibility,
+    );
     return match ?? null;
   }
 
@@ -161,6 +164,7 @@ export class BookRequestDedupeService {
             language: query.language,
           }),
           medium: query.mediaKind,
+          identityMedium: query.mediaKind,
           fromBookIds: query.bookId ? [query.bookId] : [],
         })),
         visibility,

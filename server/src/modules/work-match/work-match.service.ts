@@ -4,11 +4,11 @@ import { BOOK_REQUEST_FORMATS_BY_MEDIA_KIND, BOOK_REQUEST_MEDIA_KINDS, type Book
 import type { RequestUser } from '../../common/types/request-user';
 import {
   compareWorkKeys,
-  editionAgreement,
   mergeWorkKeys,
+  workAgreement,
   workKeys,
   workProbe,
-  type EditionAgreement,
+  type WorkAgreement,
   type WorkIdentityInput,
   type WorkKeys,
 } from './work-match-keys';
@@ -18,16 +18,29 @@ export type { WorkVisibility } from './work-match.repository';
 export type { WorkIdentityInput } from './work-match-keys';
 
 export type WorkMatchConfidence = 'certain' | 'probable';
-export type WorkMatchReason = 'isbn' | 'provider' | 'link' | 'work' | 'title';
+export type WorkMatchReason = 'named' | 'isbn' | 'provider' | 'link' | 'work' | 'title';
 
 export interface SameWorkQuery {
   identity: WorkIdentityInput;
   /**
    * Books this identity is read from, such as the book a request was made on. Their own ISBNs,
-   * provider ids, title and authors join the identity, books linked to them match as `certain`,
-   * and they are never returned themselves. Books the viewer cannot see are ignored.
+   * provider ids, title and authors join the identity, books linked to them match as `certain`
+   * unless the editions conflict, and they are never returned themselves. Books the viewer cannot
+   * see are ignored.
    */
   fromBookIds?: number[];
+  /**
+   * Books a person named as this work, such as the book whose page a request was made on, once the
+   * request's files are a book of their own. Each, and every book linked to it, is returned as
+   * `certain` unless the editions conflict. Books the viewer cannot see are ignored.
+   */
+  namedBookIds?: number[];
+  /**
+   * The medium the identity's own ISBNs name, such as the medium a request asks for. An ISBN it
+   * shares with a book holding that medium names that very edition. An ISBN one of `fromBookIds`
+   * carries names that book's medium instead. Null or absent: not known.
+   */
+  identityMedium?: BookRequestMediaKind | null;
   /** Only books holding this medium are returned. Null or absent: any medium. */
   medium?: BookRequestMediaKind | null;
   excludeBookIds?: number[];
@@ -36,15 +49,10 @@ export interface SameWorkQuery {
 export interface SameWorkMatch {
   bookId: number;
   libraryId: number;
-  /**
-   * `certain`: a shared ISBN, edition id or existing link, with both sides stating the same language
-   * and nothing setting the editions apart. `probable`: anything weaker, which is only ever a hint:
-   * a shared work id, the same title and a shared author surname, or a certain reason with a language
-   * unknown on either side.
-   */
+  /** See `confidenceOf`. `probable` is only ever a hint. */
   confidence: WorkMatchConfidence;
   matchedOn: WorkMatchReason;
-  /** For `link`: the book whose link group this one was reached through. */
+  /** For `link`: the book whose link group this one was reached through. Null for `named`. */
   viaBookId: number | null;
   /** The media this book holds, judged by its content files. */
   media: BookRequestMediaKind[];
@@ -62,7 +70,7 @@ export interface WorkBook {
   media: BookRequestMediaKind[];
 }
 
-const REASON_ORDER: Record<WorkMatchReason, number> = { isbn: 0, provider: 1, link: 2, work: 3, title: 4 };
+const REASON_ORDER: Record<WorkMatchReason, number> = { named: 0, isbn: 1, provider: 2, link: 3, work: 4, title: 5 };
 
 /** A matcher row reduced to the keys it is compared on. */
 export function rowKeys(row: WorkBookRow): WorkKeys {
@@ -82,9 +90,47 @@ export function mediaOf(row: WorkBookRow): BookRequestMediaKind[] {
   return BOOK_REQUEST_MEDIA_KINDS.filter((kind) => BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[kind].some((format) => row.formats.includes(format)));
 }
 
-/** Only an edition-level reason, with the languages known and equal and the editions alike, is certain. */
-export function confidenceOf(reason: WorkMatchReason, agreement: EditionAgreement): WorkMatchConfidence {
-  return (reason === 'isbn' || reason === 'provider' || reason === 'link') && agreement === 'same' ? 'certain' : 'probable';
+/** What a match rests on besides its reason. */
+export interface WorkMatchEvidence {
+  /** A person said these are one work: the book asked about or one they named, or a book linked to either. */
+  intended?: boolean;
+  /** The shared ISBN names an edition in the medium this book holds. */
+  sameMediumIsbn?: boolean;
+}
+
+/**
+ * The one rule for how sure a match is, on the two axes of `WorkAgreement`. A conflict on either
+ * (two stated languages that differ, two volumes, abridged against unabridged) is never certain.
+ * Otherwise:
+ * - explicit intent is certain, whatever a side leaves unsaid;
+ * - a guess needs editions plainly the same, and then an ISBN shared within one medium is certain,
+ *   since an ISBN names one edition, while any other ISBN, an edition id or a link reached through a
+ *   certain match is certain only when both sides state the same language;
+ * - everything else (a work id, the same title and a shared surname) is never certain.
+ */
+export function confidenceOf(reason: WorkMatchReason, agreement: WorkAgreement, evidence: WorkMatchEvidence = {}): WorkMatchConfidence {
+  if (agreement.language === 'conflict' || agreement.edition === 'conflict') return 'probable';
+  if (evidence.intended) return 'certain';
+  if (agreement.edition !== 'same') return 'probable';
+  if (reason === 'isbn' && evidence.sameMediumIsbn) return 'certain';
+  return (reason === 'isbn' || reason === 'provider' || reason === 'link') && agreement.language === 'same' ? 'certain' : 'probable';
+}
+
+/**
+ * The medium each of an identity's ISBNs names: the one it asks for, or, for an ISBN a book it is
+ * read from carries, that book's own when it holds one medium only.
+ */
+function isbnMedia(query: SameWorkQuery, own: WorkBookRow[]): Map<string, BookRequestMediaKind> {
+  const media = new Map<string, BookRequestMediaKind>();
+  if (query.identityMedium) for (const isbn of workKeys(query.identity).isbn13s) media.set(isbn, query.identityMedium);
+  for (const row of own) {
+    const held = mediaOf(row);
+    for (const isbn of rowKeys(row).isbn13s) {
+      if (held.length === 1) media.set(isbn, held[0]);
+      else media.delete(isbn);
+    }
+  }
+  return media;
 }
 
 function stronger(left: SameWorkMatch, right: SameWorkMatch): SameWorkMatch {
@@ -122,8 +168,8 @@ export function workVisibilityFor(
 
 /**
  * Finds the books on the shelf that are the same work as an identity: by ISBN, by provider id, by
- * an existing book link, or by title plus a shared author surname. Only edition-level evidence in
- * one stated language is certain; everything else is probable and must never settle anything alone. One matcher for every caller, so
+ * an existing book link, by a book a person named, or by title plus a shared author surname. How
+ * sure each is follows `confidenceOf`; a probable match must never settle anything alone. One matcher for every caller, so
  * "do we already have this" gets one answer whether it is asked at request time, on a book's page,
  * at import or in a backfill.
  */
@@ -155,12 +201,13 @@ export class WorkMatchService {
   async findSameWorkBooksMany(queries: SameWorkQuery[], visibility: WorkVisibility): Promise<SameWorkMatch[][]> {
     if (queries.length === 0) return [];
 
-    const sourceIds = [...new Set(queries.flatMap((query) => query.fromBookIds ?? []))];
+    const sourceIds = [...new Set(queries.flatMap((query) => [...(query.fromBookIds ?? []), ...(query.namedBookIds ?? [])]))];
     const sources = new Map((await this.repo.findBooks(sourceIds, visibility)).map((row) => [row.bookId, row]));
+    const read = (ids: number[] | undefined) => (ids ?? []).map((id) => sources.get(id)).filter((row): row is WorkBookRow => row !== undefined);
 
     const identities = queries.map((query) => {
-      const own = (query.fromBookIds ?? []).map((id) => sources.get(id)).filter((row): row is WorkBookRow => row !== undefined);
-      return { keys: own.reduce((keys, row) => mergeWorkKeys(keys, rowKeys(row)), workKeys(query.identity)), own };
+      const own = read(query.fromBookIds);
+      return { keys: own.reduce((keys, row) => mergeWorkKeys(keys, rowKeys(row)), workKeys(query.identity)), own, named: read(query.namedBookIds) };
     });
 
     const candidates = await this.repo.findCandidates(workProbe(identities.map((identity) => identity.keys)), visibility);
@@ -174,8 +221,8 @@ export class WorkMatchService {
     );
 
     const groupIds = new Set<number>();
-    identities.forEach(({ own }, index) => {
-      for (const row of [...own, ...direct[index].map((hit) => hit.row)]) if (row.linkGroupId !== null) groupIds.add(row.linkGroupId);
+    identities.forEach(({ own, named }, index) => {
+      for (const row of [...own, ...named, ...direct[index].map((hit) => hit.row)]) if (row.linkGroupId !== null) groupIds.add(row.linkGroupId);
     });
     const members = await this.repo.findLinkMembers([...groupIds], visibility);
 
@@ -190,20 +237,31 @@ export class WorkMatchService {
         found.set(row.bookId, known ? stronger(known, match) : match);
       };
 
-      const keys = identities[index].keys;
-      const agreementWith = (row: WorkBookRow) => editionAgreement(keys, candidateKeys.get(row.bookId) ?? rowKeys(row));
-      for (const { row, reason } of direct[index]) add(row, reason, confidenceOf(reason, agreementWith(row)), null);
+      const { keys, own, named } = identities[index];
+      const agreementWith = (row: WorkBookRow) => workAgreement(keys, candidateKeys.get(row.bookId) ?? rowKeys(row));
+      const media = isbnMedia(query, own);
+      const sameMediumIsbn = (row: WorkBookRow) => {
+        const held = mediaOf(row);
+        return [...(candidateKeys.get(row.bookId) ?? rowKeys(row)).isbn13s].some((isbn) => held.includes(media.get(isbn)!));
+      };
+      const directConfidence = (row: WorkBookRow, reason: WorkMatchReason) =>
+        confidenceOf(reason, agreementWith(row), { sameMediumIsbn: reason === 'isbn' && sameMediumIsbn(row) });
+
+      for (const { row, reason } of direct[index]) add(row, reason, directConfidence(row, reason), null);
+      for (const row of named) add(row, 'named', confidenceOf('named', agreementWith(row), { intended: true }), null);
       // A link is somebody's word that two records are one work, not that they are one edition in one
-      // language: it is certain only from a certain seed, and only when the linked book itself agrees.
+      // language. Reached from the book asked about or one a person named, it is that person's intent
+      // and holds unless the editions conflict; reached through a match, it holds only as far as that
+      // match does, and only when the linked book states the same language.
       const seeds = [
-        ...identities[index].own.map((row) => ({ row, certain: true })),
-        ...direct[index].map(({ row, reason }) => ({ row, certain: confidenceOf(reason, agreementWith(row)) === 'certain' })),
+        ...[...own, ...named].map((row) => ({ row, intended: true, certain: true })),
+        ...direct[index].map(({ row, reason }) => ({ row, intended: false, certain: directConfidence(row, reason) === 'certain' })),
       ];
       for (const seed of seeds) {
         if (seed.row.linkGroupId === null) continue;
         for (const member of members) {
           if (member.linkGroupId !== seed.row.linkGroupId || member.bookId === seed.row.bookId) continue;
-          add(member, 'link', seed.certain ? confidenceOf('link', agreementWith(member)) : 'probable', seed.row.bookId);
+          add(member, 'link', seed.certain ? confidenceOf('link', agreementWith(member), { intended: seed.intended }) : 'probable', seed.row.bookId);
         }
       }
       return [...found.values()].sort(compareMatches);
