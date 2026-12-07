@@ -7,7 +7,7 @@ import BookReadingActivityCard from '../../details/BookReadingActivityCard.vue'
 import ReadAloudSyncMeter from '../../details/ReadAloudSyncMeter.vue'
 import BookCoverStack from '../../details/BookCoverStack.vue'
 import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
-import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
+import BookReadAlongAction from '@/features/read-along-pairs/components/BookReadAlongAction.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
 
@@ -1186,7 +1186,7 @@ describe('DetailsTab cover surface', () => {
 
     const canCreate = { workerConfigured: true, eligible: true, reason: null, existingReadAlongs: [] }
 
-    it('offers a read-aloud beside the format chips and in the sync row, and sends both to the Files tab', async () => {
+    it('offers a read-along in the book actions and in the sync row, and sends both to the Files tab', async () => {
       answerCapability(canCreate)
       const wrapper = mountDetails(makeBook({ files: [epub, m4b] }))
       await flushPromises()
@@ -1199,7 +1199,9 @@ describe('DetailsTab cover surface', () => {
       await wrapper.get('[data-test="read-aloud-sync-create"]').trigger('click')
       expect(mocks.push).toHaveBeenLastCalledWith(createRoute)
 
-      wrapper.findComponent(ReadAloudInviteChip).vm.$emit('create')
+      const action = wrapper.findComponent(BookReadAlongAction)
+      expect(action.props('invite')).toBe(true)
+      action.vm.$emit('create')
       expect(mocks.push).toHaveBeenLastCalledWith(createRoute)
     })
 
@@ -1212,7 +1214,7 @@ describe('DetailsTab cover surface', () => {
       const wrapper = mountDetails(makeBook({ files: [epub, m4b] }))
       await flushPromises()
 
-      expect(wrapper.findComponent(ReadAloudInviteChip).exists()).toBe(false)
+      expect(wrapper.findComponent(BookReadAlongAction).props('invite')).toBe(false)
       expect(wrapper.find('[data-test="read-aloud-sync-create"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="read-aloud-sync"]').exists()).toBe(false)
     })
@@ -1224,7 +1226,7 @@ describe('DetailsTab cover surface', () => {
       await flushPromises()
 
       expect(mocks.api).not.toHaveBeenCalledWith('/api/v1/books/12/read-aloud', expect.anything())
-      expect(wrapper.findComponent(ReadAloudInviteChip).exists()).toBe(false)
+      expect(wrapper.findComponent(BookReadAlongAction).props('invite')).toBe(false)
       expect(wrapper.find('[data-test="read-aloud-sync-create"]').exists()).toBe(false)
     })
 

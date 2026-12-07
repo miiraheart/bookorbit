@@ -655,7 +655,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             v-if="!selectionMode"
             :book="book"
             variant="cover"
-            class="absolute top-1.5 z-20"
+            class="absolute top-1.5 z-30"
             :class="showReadBadge && !isMissing ? 'left-7' : 'left-1.5'"
           />
 

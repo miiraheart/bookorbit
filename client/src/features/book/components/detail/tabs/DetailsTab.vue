@@ -111,7 +111,7 @@ import { useProviderLinkSettings } from '@/features/book/composables/useProvider
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
 import { COVER_STACK_ASPECT_RATIO, hasCoverPair } from '@/features/book/lib/cover-stack'
 import BookCoverStack from '@/features/book/components/detail/details/BookCoverStack.vue'
-import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
+import BookReadAlongAction from '@/features/read-along-pairs/components/BookReadAlongAction.vue'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
 import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAloudInvite'
 import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
@@ -1819,6 +1819,7 @@ watch(
               </PopoverContent>
             </Popover>
           </div>
+          <BookReadAlongAction :book="book" :invite="readAloudInvite" @create="handleCreateReadAloud" />
         </div>
 
         <BookMissingFormatRequest :book="book" />
@@ -1937,7 +1938,6 @@ watch(
           :primary="entry.primary"
           class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
         />
-        <ReadAloudInviteChip v-if="readAloudInvite" @create="handleCreateReadAloud" />
         <Popover v-if="showReadAloudSync">
           <PopoverTrigger as-child>
             <button

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import type { BookCard, ReadAlongBookState } from '@bookorbit/types'
 import { i18n } from '@/i18n'
+import { mergeReadAlongMarksMessages } from '@/features/read-along-pairs/i18n'
 import BookMediaMarks from './BookMediaMarks.vue'
+
+mergeReadAlongMarksMessages('en')
 
 const view = vi.hoisted(() => ({
   states: {} as Record<number, string>,
@@ -60,6 +63,34 @@ describe('BookMediaMarks', () => {
     const link = render(book(5, ['epub'])).findComponent(RouterLinkStub)
     expect(link.props('to')).toEqual({ name: 'tools-read-along', query: { book: '9' } })
     expect(link.attributes('data-state')).toBe('pairable')
+  })
+
+  it.each([
+    ['ready', 'Read-along', 'Read-along ready'],
+    ['paired', 'Paired', 'Paired for read-along'],
+  ])('names the %s state in words beside its icon in a row', (value, short, full) => {
+    reset({ states: { 7: value } })
+    const mark = render(book(7, ['m4b']), 'row').get('[data-testid="media-mark-read-along"]')
+    expect(mark.get('[data-testid="media-mark-read-along-text"]').text()).toBe(short)
+    expect(mark.get('[data-testid="media-mark-read-along-text"]').classes()).not.toContain('hidden')
+    expect(mark.attributes('aria-label')).toBe(full)
+    expect(mark.attributes('title')).toBe(full)
+  })
+
+  it('shows the state word on a cover only once the cover is wide enough', () => {
+    reset({ states: { 8: 'ready' } })
+    const text = render(book(8, ['m4b', 'epub'])).get('[data-testid="media-mark-read-along-text"]')
+    expect(text.text()).toBe('Read-along')
+    expect(text.classes()).toEqual(expect.arrayContaining(['hidden', '@min-[8rem]:inline']))
+  })
+
+  it('lets the pointer reach cover marks so their tooltips show on hover', () => {
+    reset({ states: { 9: 'ready' } })
+    const wrapper = render(book(9, ['epub']))
+    expect(wrapper.get('[data-testid="book-media-marks"]').classes()).not.toContain('pointer-events-none')
+    expect(wrapper.get('[data-testid="media-mark-ebook"]').classes()).toContain('pointer-events-auto')
+    expect(wrapper.get('[data-testid="media-mark-ebook"]').attributes('title')).toBe('Ebook')
+    expect(wrapper.get('[data-testid="media-mark-read-along"]').classes()).toContain('pointer-events-auto')
   })
 
   it('renders nothing for a record with no ebook, audiobook or state', () => {

@@ -10,6 +10,15 @@ export const MARKS_EN = {
   pairable: 'Can be paired for read-along',
   pair: 'Pair',
   pairHint: 'Pair in Tools, Read-along',
+  readyShort: 'Read-along',
+  pairedShort: 'Paired',
+  readAlong: 'Read along',
+  readAlongHint: 'Open the read-along: the text highlights as the narration plays',
+  createReadAlong: 'Create read-along',
+  createReadAlongHint: 'Make a read-along from the ebook and the audiobook',
+  pairWithAudiobook: 'Pair with audiobook',
+  pairWithEbook: 'Pair with ebook',
+  pairHintBook: 'Match this book with its other format to make a read-along',
 }
 
 export const FILTER_EN = {
