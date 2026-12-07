@@ -46,6 +46,7 @@ import { BookDockRepository } from '../../book-dock/book-dock.repository';
 import { BookDockService } from '../../book-dock/book-dock.service';
 import { LibraryService } from '../../library/library.service';
 import { UploadValidatorService } from '../../upload/upload-validator.service';
+import { authorSurnames, sameWorkTitle, workTitleKey } from '../../work-match/work-match-keys';
 import { BookRequestGateway } from '../book-request.gateway';
 import { BookRequestNotifier } from '../book-request-notifier.service';
 import { BookRequestRepository } from '../book-request.repository';
@@ -750,7 +751,9 @@ export function verifyAgainstRequest(
 
   // Both sides named an author and they have nothing in common. A right-title wrong-author file
   // is the "three different books called It" case, and no title score should carry it through.
-  if (authorScore === 0) {
+  // Names that merely read alike count too once the titles match: "Jacqueline Wilson" is not
+  // "Jacqueline Harpman", while a shared surname ("TRN Harpman") is the same person spelt badly.
+  if (authorScore === 0 || authorConflictOnTitle(request.title, importedTitle, requestedAuthors, fetched, embedded)) {
     return {
       score: Math.round(titleScore * TITLE_WEIGHT * 100),
       passed: false,
@@ -786,6 +789,25 @@ export function verifyAgainstRequest(
     code: passed ? 'above_threshold' : 'below_threshold',
     rows: rows(isbnVerdict),
   };
+}
+
+/**
+ * The titles name the same work and no surname the file or the lookup gives is one the request
+ * gives. Either source sharing one is enough, because the book is filed under the request's own
+ * authors and a lookup's junk author alone says nothing about the file.
+ */
+function authorConflictOnTitle(
+  requestTitle: string,
+  importedTitle: string,
+  requestedAuthors: string[],
+  fetched: BookDockMetadata | null,
+  embedded: BookDockMetadata | null,
+): boolean {
+  if (!sameWorkTitle(workTitleKey(requestTitle), workTitleKey(importedTitle))) return false;
+  const requested = authorSurnames(requestedAuthors);
+  const imported = new Set([...authorSurnames(fetched?.authors), ...authorSurnames(embedded?.authors)]);
+  if (requested.size === 0 || imported.size === 0) return false;
+  return ![...imported].some((surname) => requested.has(surname));
 }
 
 interface OlderEdition {

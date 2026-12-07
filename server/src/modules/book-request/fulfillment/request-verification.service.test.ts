@@ -77,6 +77,36 @@ describe('verifyAgainstRequest', () => {
     expect(outcome.reason).toContain('Alexa Chung');
   });
 
+  it('holds a matching title by another author even when the names read alike enough to clear the bar', () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'] }),
+      metadata({ title: 'I Who Have Never Known Men (Unabridged)', authors: ['Jacqueline Wilson'] }),
+      null,
+    );
+
+    expect(outcome).toMatchObject({ passed: false, code: 'author_mismatch' });
+  });
+
+  it("files a provider's spelling of the requested author, since the surname is shared", () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman', 'Ros Schwartz'] }),
+      metadata({ title: 'I Who Have Never Known Men', authors: ['TRN Harpman'] }),
+      null,
+    );
+
+    expect(outcome.passed).toBe(true);
+  });
+
+  it("does not hold for the lookup's author when the file's own tags name the requested one", () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'] }),
+      metadata({ title: 'I Who Have Never Known Men', authors: ['Jacqueline Wilson'] }),
+      metadata({ title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'] }),
+    );
+
+    expect(outcome.passed).toBe(true);
+  });
+
   it('holds an unrelated book', () => {
     const outcome = verifyAgainstRequest(request(), metadata({ title: 'Neuromancer', authors: ['William Gibson'] }), null);
     expect(outcome).toMatchObject({ passed: false, score: 0 });
