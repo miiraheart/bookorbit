@@ -1,12 +1,10 @@
 import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
+import { normalizeBookDockMetadata } from '../../book-dock/book-dock-metadata.utils';
 import { personTokenKey } from '../../read-aloud-pairs/read-aloud-match-keys';
 import type { BookIdentity } from '../book-request.repository';
-import { isbn13ToIsbn10, isEditionIdProvider, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
-
-/** What a lookup says about the one edition it found, which is wrong for the file when that is another edition. */
-const EDITION_DESCRIPTION_FIELDS = ['coverUrl', 'description', 'language'] as const;
+import { isbn13ToIsbn10, isEditionIdProvider, providerIdColumn, sameFullTitle, workKeys, workTitleKey } from '../../work-match/work-match-keys';
 
 /**
  * Who a request import is filed as: the request's own title, author and work id, with the
@@ -24,7 +22,7 @@ const EDITION_DESCRIPTION_FIELDS = ['coverUrl', 'description', 'language'] as co
  * work, so what they picked outranks that guess.
  */
 export function requestImportIdentity(
-  request: Pick<BookRequestRow, 'title' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId' | 'metadataSources'>,
+  request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId' | 'metadataSources'>,
   embedded: BookDockMetadata | null,
   fetched: BookDockMetadata | null = null,
   source: BookIdentity | null = null,
@@ -32,14 +30,14 @@ export function requestImportIdentity(
   const identity: BookDockMetadata = {};
 
   // A lookup that found another work would leave its provider ids on the book, and the next
-  // metadata refresh would fetch that record again; its cover, blurb and language describe that
-  // other edition too. The file's own values stay.
-  const disagrees = lookupDisagrees(request, fetched, source);
-  if (disagrees) {
-    for (const column of [...Object.values(PROVIDER_ID_COLUMNS), 'hardcoverEditionId', ...EDITION_DESCRIPTION_FIELDS] as const) {
-      if (fetched?.[column]) identity[column] = embedded?.[column] ?? null;
-    }
-    if (fetched?.externalProviderIds) identity.externalProviderIds = embedded?.externalProviderIds ?? null;
+  // metadata refresh would fetch that record again; its cover, blurb, language, subtitle and series
+  // describe that other edition too. Nothing it found is kept: the file's own values stay.
+  const disagrees = lookupDisagrees(request, embedded, fetched, source);
+  const found = disagrees ? normalizeBookDockMetadata(fetched) : null;
+  for (const [field, value] of Object.entries(found ?? {})) {
+    if (value === undefined) continue;
+    const own = embedded?.[field as keyof BookDockMetadata];
+    (identity as Record<string, unknown>)[field] = own !== undefined ? own : Array.isArray(value) ? [] : null;
   }
 
   const title = request.title.trim() || embedded?.title?.trim();
@@ -100,12 +98,15 @@ function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadat
 }
 
 /**
- * The lookup names an ISBN the request never listed, or authors who share no surname with the
- * request's. A request made from a book lists only that book's ISBN, the other format's, so there
- * the file's own edition is expected to carry another one and only the authors can tell.
+ * The lookup names an ISBN neither the request nor the file lists, or authors who share no surname
+ * with the request's, or another title by other people ("Dune: House Atreides" by Brian Herbert for
+ * Frank Herbert's "Dune"). A request made from a book lists only that book's ISBN, the other
+ * format's, so there the file's own edition is expected to carry another one and only the people
+ * and the title can tell.
  */
 function lookupDisagrees(
-  request: Pick<BookRequestRow, 'authors' | 'isbn10' | 'isbn13' | 'metadataSources'>,
+  request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'metadataSources'>,
+  embedded: BookDockMetadata | null,
   fetched: BookDockMetadata | null,
   source: BookIdentity | null,
 ): boolean {
@@ -114,10 +115,24 @@ function lookupDisagrees(
     isbns: [request.isbn13, request.isbn10, ...(request.metadataSources ?? []).flatMap((source) => [source.isbn13, source.isbn10])],
     authors: request.authors,
   });
+  const own = workKeys({ isbns: [embedded?.isbn13, embedded?.isbn10] }).isbn13s;
   const found = workKeys({ isbns: [fetched.isbn13, fetched.isbn10], authors: fetched.authors });
   const isbnDiffers =
-    !source && requested.isbn13s.size > 0 && found.isbn13s.size > 0 && ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn));
+    !source &&
+    requested.isbn13s.size > 0 &&
+    found.isbn13s.size > 0 &&
+    ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn) || own.has(isbn));
   const authorsDiffer =
     requested.surnames.size > 0 && found.surnames.size > 0 && ![...found.surnames].some((surname) => requested.surnames.has(surname));
-  return isbnDiffers || authorsDiffer;
+  return isbnDiffers || authorsDiffer || otherTitleByOthers(request, fetched);
+}
+
+/** Another title, subtitle included, and none of the request's people among the lookup's authors. */
+function otherTitleByOthers(request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors'>, fetched: BookDockMetadata): boolean {
+  const asked = workTitleKey(request.title, request.subtitle);
+  const lookedUp = workTitleKey(fetched.title, fetched.subtitle);
+  if (!asked || !lookedUp || sameFullTitle(asked, lookedUp)) return false;
+  const people = new Set(named(request.authors).map(personTokenKey).filter(Boolean));
+  const theirs = named(fetched.authors).map(personTokenKey).filter(Boolean);
+  return people.size > 0 && theirs.length > 0 && !theirs.some((person) => people.has(person));
 }

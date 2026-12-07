@@ -2,6 +2,7 @@ import type { BookDockMetadata } from '@bookorbit/types';
 
 import { mergeBookDockMetadata } from '../../book-dock/book-dock-finalize.service';
 import type { BookIdentity } from '../book-request.repository';
+import { workTitleKey } from '../../work-match/work-match-keys';
 import { requestImportIdentity } from './request-import-identity';
 
 type IdentityRequest = Parameters<typeof requestImportIdentity>[0];
@@ -9,6 +10,7 @@ type IdentityRequest = Parameters<typeof requestImportIdentity>[0];
 /** Request 109 as it was made from the Requests page. */
 const HARPMAN_REQUEST: IdentityRequest = {
   title: 'I Who Have Never Known Men',
+  subtitle: null,
   authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
   isbn10: '',
   isbn13: '9781473570801',
@@ -110,6 +112,97 @@ describe('requestImportIdentity', () => {
     } as BookDockMetadata);
 
     expect(filed).toMatchObject({ coverUrl: null, description: null, language: null });
+  });
+
+  it('leaves nothing a lookup that found another edition says on the book, subtitle and series included', () => {
+    const otherEdition = {
+      ...HARPMAN_LOOKUP,
+      subtitle: 'A Novel of the Cage',
+      seriesName: 'Transit Classics',
+      seriesIndex: 0,
+      seriesMemberships: [{ seriesName: 'Transit Classics', seriesIndex: 0 }],
+      genres: ['Dystopia'],
+      abridged: false,
+      pageCount: 208,
+      durationSeconds: 21600,
+      communityRatings: [{ provider: 'google', rating: 4.1 }],
+    } as BookDockMetadata;
+
+    const filed = filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, otherEdition);
+
+    expect(filed).toMatchObject({
+      title: 'I Who Have Never Known Men',
+      authors: ['Jacqueline Harpman'],
+      subtitle: null,
+      seriesName: null,
+      seriesIndex: null,
+      seriesMemberships: [],
+      genres: [],
+      abridged: null,
+      pageCount: null,
+      durationSeconds: null,
+      communityRatings: [],
+      publisher: 'Echo Point',
+      publishedYear: null,
+      description: null,
+      isbn13: null,
+    });
+  });
+
+  it("drops a lookup that found another title by other people, even for a request made from the book's page", () => {
+    const dune = { ...HARPMAN_REQUEST, title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441013593', providerKey: null, providerId: null };
+    const ebook = { isbn13: '9780441013593', isbn10: null, authors: ['Frank Herbert'] };
+    const houseAtreides = {
+      title: 'Dune',
+      subtitle: 'House Atreides',
+      authors: ['Brian Herbert', 'Kevin J. Anderson'],
+      isbn13: '9780553580273',
+      seriesName: 'Prelude to Dune',
+      seriesIndex: 1,
+      coverUrl: 'https://covers.example/atreides.jpg',
+      description: 'Before Dune.',
+      language: 'en',
+    } as BookDockMetadata;
+
+    const filed = filedAs(dune, { title: 'Dune (Unabridged)', authors: ['Frank Herbert'] } as BookDockMetadata, houseAtreides, ebook);
+
+    expect(filed).toMatchObject({
+      title: 'Dune',
+      subtitle: null,
+      seriesName: null,
+      seriesIndex: null,
+      coverUrl: null,
+      description: null,
+      language: null,
+    });
+    expect(workTitleKey(filed?.title, filed?.subtitle)?.full).toBe('dune');
+  });
+
+  it('keeps a lookup that puts the series before the title, when it names the same author', () => {
+    const request = {
+      ...HARPMAN_REQUEST,
+      title: 'The Final Empire',
+      authors: ['Brandon Sanderson'],
+      isbn13: null,
+      providerKey: null,
+      providerId: null,
+    };
+    const ebook = { isbn13: '9780765311788', isbn10: null, authors: ['Brandon Sanderson'] };
+    const lookup = {
+      title: 'Mistborn',
+      subtitle: 'The Final Empire',
+      authors: ['Brandon Sanderson'],
+      coverUrl: 'https://covers.example/mistborn.jpg',
+    } as BookDockMetadata;
+
+    expect(filedAs(request, null, lookup, ebook)).toMatchObject({ coverUrl: 'https://covers.example/mistborn.jpg' });
+  });
+
+  it("takes a lookup that found the file's own ISBN as agreeing, though the request listed another edition's", () => {
+    const tags = { ...HARPMAN_TAGS, isbn13: '9781945492624' } as BookDockMetadata;
+    const lookup = { ...HARPMAN_LOOKUP, authors: ['Jacqueline Harpman'], coverUrl: 'https://covers.example/own.jpg' } as BookDockMetadata;
+
+    expect(filedAs(HARPMAN_REQUEST, tags, lookup)).toMatchObject({ coverUrl: 'https://covers.example/own.jpg', googleBooksId: 'KNpezwEACAAJ' });
   });
 
   it("drops the provider ids of a lookup that found another edition, as Google's Transit Books record for 6618 was", () => {
