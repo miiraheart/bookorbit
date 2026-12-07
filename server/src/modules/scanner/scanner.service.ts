@@ -214,6 +214,9 @@ interface RegisteredFile {
 
 type StoredBookFile = Awaited<ReturnType<ScannerRepository['findBookFilesByBookIds']>>[number];
 
+/** Links the books a scan just added to a library to the same work already elsewhere on the shelf. */
+export type NewBookLinker = (libraryId: number, bookIds: number[]) => Promise<void>;
+
 export type LibraryRulesOutcome = 'updated' | 'unchanged' | 'skipped' | 'file_unavailable' | 'rules_unavailable' | 'rules_invalid';
 
 /** Files read back from the database, shaped like a scan that found nothing new about them. */
@@ -416,6 +419,7 @@ export class ScannerService implements OnApplicationBootstrap {
   private readonly deferredFullScans = new Set<number>();
   private libraryRootsCache: { roots: readonly LibraryRoot[]; loadedAt: number } | null = null;
   private libraryRootsReload: Promise<readonly LibraryRoot[]> | null = null;
+  private newBookLinker: NewBookLinker | null = null;
 
   private static computeSettingsHash(
     allowedFormats: string[],
@@ -1025,6 +1029,14 @@ export class ScannerService implements OnApplicationBootstrap {
     return !recheckedOwner || recheckedOwner.libraryId === libraryId;
   }
 
+  /**
+   * Set by the book-link module, which imports this one. A scan hands it the books it added to a
+   * library with `linkNewBooksToExistingWorks` on, once their files are read.
+   */
+  setNewBookLinker(linker: NewBookLinker | null): void {
+    this.newBookLinker = linker;
+  }
+
   /** Called when a library's folders change, so the next ownership check reads them again. */
   forgetLibraryRoots(): void {
     this.libraryRootsCache = null;
@@ -1379,7 +1391,7 @@ export class ScannerService implements OnApplicationBootstrap {
     }
     totals.updated += pruneCounts.updated;
     await this.reconcileCoverSlots(coverBookIds);
-    await this.scheduleImportedBookMetadataFetch(libraryId, importedBookIds);
+    await this.afterBooksImported(libraryId, importedBookIds);
 
     this.logger.log(
       `[${event}] [end] libraryId=${libraryId} path="${sanitizeLogValue(dirPath)}" durationMs=${Date.now() - startedAt} candidateCount=${candidates.length} skippedDirCount=${skippedDirs.size} added=${totals.added} updated=${totals.updated} - targeted directory scan completed`,
@@ -1585,7 +1597,7 @@ export class ScannerService implements OnApplicationBootstrap {
     });
     await this.reconcileCoverSlots([...result.coverBookIds, ...(pruned ? [result.bookId] : [])]);
     this.emitTargetedScanResult(libraryId, result);
-    await this.scheduleImportedBookMetadataFetch(libraryId, result.created ? [result.bookId] : []);
+    await this.afterBooksImported(libraryId, result.created ? [result.bookId] : []);
     this.logger.log(
       `[${event}] [end] libraryId=${libraryId} path="${sanitizeLogValue(filePath)}" durationMs=${Date.now() - startedAt} added=${result.added} updated=${result.updated} scanScope=file - targeted book scan completed`,
     );
@@ -1665,7 +1677,7 @@ export class ScannerService implements OnApplicationBootstrap {
     });
     await this.reconcileCoverSlots([...result.coverBookIds, ...(pruned ? [result.bookId] : [])]);
     this.emitTargetedScanResult(libraryId, result);
-    await this.scheduleImportedBookMetadataFetch(libraryId, result.created ? [result.bookId] : []);
+    await this.afterBooksImported(libraryId, result.created ? [result.bookId] : []);
     this.logger.log(
       `[${event}] [end] libraryId=${libraryId} path="${sanitizeLogValue(filePath)}" durationMs=${Date.now() - startedAt} added=${result.added} updated=${result.updated} scanScope=root_file - targeted book scan completed`,
     );
@@ -1764,7 +1776,7 @@ export class ScannerService implements OnApplicationBootstrap {
     });
     await this.reconcileCoverSlots([...result.coverBookIds, ...(pruned ? [result.bookId] : [])]);
     this.emitTargetedScanResult(libraryId, result);
-    await this.scheduleImportedBookMetadataFetch(libraryId, result.created ? [result.bookId] : []);
+    await this.afterBooksImported(libraryId, result.created ? [result.bookId] : []);
     this.logger.log(
       `[${event}] [end] libraryId=${libraryId} path="${sanitizeLogValue(filePath)}" durationMs=${Date.now() - startedAt} scanScope=folder folder="${sanitizeLogValue(basename(resolvedBookFolder))}" added=${result.added} updated=${result.updated} - targeted book scan completed`,
     );
@@ -2080,7 +2092,7 @@ export class ScannerService implements OnApplicationBootstrap {
         this.bufferBooksUnavailableNotification(libraryId, missingIds);
       }
 
-      await this.scheduleImportedBookMetadataFetch(libraryId, importedBookIds);
+      await this.afterBooksImported(libraryId, importedBookIds);
 
       this.logger.log(
         `[${event}] [end] libraryId=${libraryId} jobId=${jobId} libraryFolderId=${libraryFolderId} durationMs=${Date.now() - startedAt} addedCount=${counts.addedCount} updatedCount=${counts.updatedCount} missingCount=${counts.missingCount} - folder candidate scan completed`,
@@ -2847,6 +2859,29 @@ export class ScannerService implements OnApplicationBootstrap {
     }
 
     return { ...existing, created: false };
+  }
+
+  /** Books a scan added, read and present: link them to their work if the library asks, then queue their metadata fetch. */
+  private async afterBooksImported(libraryId: number, bookIds: readonly number[]): Promise<void> {
+    await this.linkImportedBooks(libraryId, bookIds);
+    await this.scheduleImportedBookMetadataFetch(libraryId, bookIds);
+  }
+
+  private async linkImportedBooks(libraryId: number, bookIds: readonly number[]): Promise<void> {
+    const linker = this.newBookLinker;
+    if (!linker || bookIds.length === 0) return;
+    const startedAt = Date.now();
+    try {
+      const settings = await this.scannerRepo.findLibrarySettings(libraryId);
+      if (!settings?.linkNewBooksToExistingWorks) return;
+      await linker(libraryId, [...bookIds]);
+    } catch (err) {
+      const errorClass = err instanceof Error ? err.name : 'Error';
+      const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
+      this.logger.warn(
+        `[scanner.link_new_books] [fail] libraryId=${libraryId} durationMs=${Date.now() - startedAt} bookCount=${bookIds.length} errorClass=${errorClass} error="${errorMessage}" - new books left unlinked, the scan goes on`,
+      );
+    }
   }
 
   private async scheduleImportedBookMetadataFetch(libraryId: number, bookIds: readonly number[]): Promise<void> {

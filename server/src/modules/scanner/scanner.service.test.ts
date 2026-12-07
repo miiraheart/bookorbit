@@ -1034,6 +1034,77 @@ describe('genuinely new primary file', () => {
     expect(autoFetchOrchestrator.scheduleImportedBooksIfEligible).toHaveBeenCalledWith(1, [1]);
   });
 
+  describe('linking new books to their work', () => {
+    function scanOneNewBook(linkNewBooksToExistingWorks: boolean) {
+      const candidate = makeCandidate('/library/Author/Book', [makeFileStat()]);
+      mockFindCandidates.mockResolvedValue({ candidates: [candidate], skippedDirs: new Set(), unchangedDirs: new Set(), dirMtimes: new Map() });
+      const order: string[] = [];
+      const repo = makeRepo({
+        findLibrarySettings: vi.fn().mockResolvedValue({
+          allowedFormats: [],
+          formatPriority: DEFAULT_FORMAT_PRIORITY,
+          metadataPrecedence: ['embedded', 'opfFile'],
+          excludePatterns: [],
+          organizationMode: 'book_per_folder',
+          linkNewBooksToExistingWorks,
+        }),
+        promoteProcessingBookToPresent: vi.fn().mockImplementation(() => {
+          order.push('promote');
+          return Promise.resolve(true);
+        }),
+      });
+      const autoFetchOrchestrator = {
+        scheduleImportedBooksIfEligible: vi.fn().mockImplementation(() => {
+          order.push('schedule');
+          return Promise.resolve(1);
+        }),
+      };
+      const linker = vi.fn().mockImplementation(() => {
+        order.push('link');
+        return Promise.resolve();
+      });
+      const { service } = makeService(repo, autoFetchOrchestrator);
+      service.setNewBookLinker(linker);
+      return { service, repo, linker, autoFetchOrchestrator, order };
+    }
+
+    it('hands the books a scan added to the linker once they are read, when the library opted in', async () => {
+      const { service, repo, linker, order } = scanOneNewBook(true);
+      const done = awaitScan(repo);
+
+      await service.startScan(1, 'manual');
+      await done;
+
+      expect(linker).toHaveBeenCalledWith(1, [1]);
+      expect(order).toEqual(['promote', 'link', 'schedule']);
+    });
+
+    it('leaves the books alone when the library did not opt in', async () => {
+      const { service, repo, linker, autoFetchOrchestrator } = scanOneNewBook(false);
+      const done = awaitScan(repo);
+
+      await service.startScan(1, 'manual');
+      await done;
+
+      expect(linker).not.toHaveBeenCalled();
+      expect(autoFetchOrchestrator.scheduleImportedBooksIfEligible).toHaveBeenCalledWith(1, [1]);
+    });
+
+    it('finishes the scan and still queues the metadata fetch when linking fails', async () => {
+      const { service, repo, linker, autoFetchOrchestrator } = scanOneNewBook(true);
+      linker.mockRejectedValue(new Error('database went away'));
+      const done = awaitScan(repo);
+
+      await service.startScan(1, 'manual');
+      await done;
+
+      expect(linker).toHaveBeenCalledWith(1, [1]);
+      expect(repo.completeScanJob).toHaveBeenCalled();
+      expect(repo.failScanJob).not.toHaveBeenCalled();
+      expect(autoFetchOrchestrator.scheduleImportedBooksIfEligible).toHaveBeenCalledWith(1, [1]);
+    });
+  });
+
   it('registers books one at a time in discovery order but reads several at once', async () => {
     const folders = Array.from({ length: 6 }, (_, index) => `/library/Author/Book ${index + 1}`);
     const candidates = folders.map((folderPath, index) =>
