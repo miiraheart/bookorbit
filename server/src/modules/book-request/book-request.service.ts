@@ -514,6 +514,7 @@ export class BookRequestService {
     const metadataSources = normalizeMetadataSources(dto.metadataSources);
     const work: WorkIdentity = {
       title: dto.title.trim(),
+      subtitle: dto.subtitle ?? null,
       authors: dto.authors ?? [],
       isbn13: dto.isbn13 ?? null,
       isbn10: dto.isbn10 ?? null,

@@ -13,6 +13,8 @@ import { BookRequestRepository } from './book-request.repository';
 
 export interface WorkIdentity {
   title: string;
+  /** Read as part of the title: a request for "Dune" with the subtitle "House Atreides" is not one for "Dune". */
+  subtitle?: string | null;
   authors?: string[] | null;
   isbn13?: string | null;
   isbn10?: string | null;
@@ -97,6 +99,7 @@ export function requestWorkIdentity(work: Omit<WorkIdentity, 'mediaKind'>): Work
       ...sources.map((source) => ({ provider: source.providerKey, id: source.providerId })),
     ],
     title: work.title,
+    subtitle: work.subtitle ?? null,
     authors: work.authors ?? [],
     language: work.language ?? null,
   };

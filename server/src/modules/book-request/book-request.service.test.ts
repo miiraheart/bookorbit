@@ -3053,6 +3053,11 @@ describe('BookRequestService.submit already-owned check', () => {
       { title: 'Dune', authors: ['Frank Herbert'] },
     ],
     [
+      'Dune by Frank Herbert, asked for Dune with the subtitle House Atreides',
+      { title: 'Dune', authors: ['Frank Herbert'] },
+      { title: 'Dune', subtitle: 'House Atreides', authors: ['Brian Herbert'] },
+    ],
+    [
       'an abridged Dune, asked for the unabridged one',
       { title: 'Dune (Abridged)', authors: ['Frank Herbert'] },
       { title: 'Dune (Unabridged)', authors: ['Frank Herbert'] },

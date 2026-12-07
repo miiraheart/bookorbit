@@ -237,6 +237,7 @@ describe('requestWorkIdentity', () => {
         { provider: 'amazon', id: 'edition-2' },
       ],
       title: 'Dune',
+      subtitle: null,
       authors: ['Frank Herbert'],
       language: 'fr',
     });
