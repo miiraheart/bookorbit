@@ -1,0 +1,172 @@
+import { Logger } from '@nestjs/common';
+
+import type { WorkBookRow, WorkMatchRepository, WorkVisibility } from '../work-match/work-match.repository';
+import { WorkMatchService } from '../work-match/work-match.service';
+import { BookLinkService } from './book-link.service';
+import { ScannedBookLinker } from './scanned-book-linker.service';
+
+function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow {
+  return { libraryId: 16, title: null, authors: [], isbn10: null, isbn13: null, providerIds: [], formats: ['epub'], linkGroupId: null, ...overrides };
+}
+
+/** The Harpman ebook already in the English library. */
+const SHELF_EBOOK = book({
+  bookId: 2588,
+  title: 'I Who Have Never Known Men',
+  authors: ['Jacqueline Harpman'],
+  isbn13: '9781473570801',
+});
+
+/** A fresh Shelfmark download of it, as the scan read it from the epub. */
+function download(overrides: Partial<WorkBookRow> = {}): WorkBookRow {
+  return book({ bookId: 7001, libraryId: 17, title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], ...overrides });
+}
+
+function visibleTo(visibility: WorkVisibility, row: WorkBookRow): boolean {
+  return visibility === null || visibility.libraryIds === null || visibility.libraryIds.includes(row.libraryId);
+}
+
+/** The real matcher and the real link service over a faked shelf. */
+function setup(shelf: WorkBookRow[], linkMemberships: { bookId: number; groupId: number; leadBookId: number | null }[] = []) {
+  const repo = {
+    findBooks: vi.fn((ids: number[], visibility: WorkVisibility) =>
+      Promise.resolve(shelf.filter((row) => ids.includes(row.bookId) && visibleTo(visibility, row))),
+    ),
+    findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => Promise.resolve(shelf.filter((row) => visibleTo(visibility, row)))),
+    findLinkMembers: vi.fn((groupIds: number[], visibility: WorkVisibility) =>
+      Promise.resolve(shelf.filter((row) => row.linkGroupId !== null && groupIds.includes(row.linkGroupId) && visibleTo(visibility, row))),
+    ),
+  };
+  const linkRepo = {
+    transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work({})),
+    findMemberships: vi.fn((ids: number[]) => Promise.resolve(linkMemberships.filter((row) => ids.includes(row.bookId)))),
+    findMemberIds: vi.fn((groupIds: number[]) =>
+      Promise.resolve(linkMemberships.filter((row) => groupIds.includes(row.groupId)).map((row) => row.bookId)),
+    ),
+    findBookLibraries: vi.fn().mockResolvedValue([]),
+    createGroup: vi.fn().mockResolvedValue(40),
+    addMembers: vi.fn().mockResolvedValue(undefined),
+  };
+  const links = new BookLinkService(linkRepo as never, {} as never, { emitBookLinksChanged: vi.fn() } as never, { notifyChanged: vi.fn() } as never);
+  const scanner = { setNewBookLinker: vi.fn() };
+  const linker = new ScannedBookLinker(scanner as never, new WorkMatchService(repo as unknown as WorkMatchRepository), links);
+  return { linker, repo, linkRepo, links, scanner };
+}
+
+beforeEach(() => {
+  vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+  vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('ScannedBookLinker', () => {
+  it('registers itself with the scanner and lets go on shutdown', () => {
+    const { linker, scanner } = setup([]);
+
+    linker.onModuleInit();
+    linker.onModuleDestroy();
+
+    expect(scanner.setNewBookLinker).toHaveBeenNthCalledWith(1, expect.any(Function));
+    expect(scanner.setNewBookLinker).toHaveBeenNthCalledWith(2, null);
+  });
+
+  it('links a download to the ebook in another library that shares its ISBN, as a system link', async () => {
+    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ title: 'I Who Have Never Known Men (Vintage)', isbn13: '9781473570801' })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1, unmatched: 0 });
+
+    expect(linkRepo.createGroup).toHaveBeenCalledWith({}, 2588, null);
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 7001], null);
+  });
+
+  it('does not link across media: an audiobook sharing the ISBN is left alone', async () => {
+    const audiobook = { ...SHELF_EBOOK, bookId: 6618, libraryId: 14, formats: ['m4b'] };
+    const { linker, linkRepo } = setup([audiobook, download({ isbn13: '9781473570801' })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('does not link to a book in the same download library', async () => {
+    const { linker, linkRepo } = setup([{ ...SHELF_EBOOK, libraryId: 17 }, download({ isbn13: '9781473570801' })]);
+
+    await linker.linkNewBooks(17, [7001]);
+
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the download names an extra author', ['Jacqueline Harpman'], ['Jacqueline Harpman', 'Ros Schwartz']],
+    ['the shelf book names an extra author', ['Jacqueline Harpman', 'Ros Schwartz'], ['Jacqueline Harpman']],
+  ])('does not link on a title and one shared surname alone: %s', async (_case, shelfAuthors, downloadAuthors) => {
+    const { linker, linkRepo } = setup([{ ...SHELF_EBOOK, isbn13: null, authors: shelfAuthors }, download({ authors: downloadAuthors })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('links on the same title by exactly the same authors, however they are spelled', async () => {
+    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ title: 'I WHO HAVE NEVER KNOWN MEN', authors: ['Harpman, Jacqueline'] })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 7001], null);
+  });
+
+  it('never links two volumes of a series that share a title', async () => {
+    const volumeOne = book({ bookId: 3000, title: 'Saga (Volume 1)', authors: ['Brian K. Vaughan'], formats: ['cbz'] });
+    const { linker, linkRepo } = setup([volumeOne, download({ title: 'Saga (Volume 2)', authors: ['Brian K. Vaughan'], formats: ['cbz'] })]);
+
+    await linker.linkNewBooks(17, [7001]);
+
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the download is already linked to that book', async () => {
+    const { linker, linkRepo } = setup(
+      [{ ...SHELF_EBOOK, linkGroupId: 270 }, download({ isbn13: '9781473570801', linkGroupId: 270 })],
+      [
+        { bookId: 2588, groupId: 270, leadBookId: 2588 },
+        { bookId: 7001, groupId: 270, leadBookId: 2588 },
+      ],
+    );
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, alreadyLinked: 1 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+    expect(linkRepo.createGroup).not.toHaveBeenCalled();
+  });
+
+  it('matches a whole batch in one candidate query', async () => {
+    const shelf = [SHELF_EBOOK, book({ bookId: 2600, title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441172719' })];
+    const downloads = [
+      download({ isbn13: '9781473570801' }),
+      download({ bookId: 7002, title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441172719' }),
+      download({ bookId: 7003, title: 'Something Else', authors: ['Nobody Known'] }),
+    ];
+    const { linker, repo } = setup([...shelf, ...downloads]);
+
+    await expect(linker.linkNewBooks(17, [7001, 7002, 7003])).resolves.toMatchObject({ linked: 2, unmatched: 1 });
+    expect(repo.findCandidates).toHaveBeenCalledTimes(1);
+  });
+
+  it('never throws: a failed lookup leaves the books unlinked', async () => {
+    const { linker, repo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801' })]);
+    repo.findCandidates.mockRejectedValue(new Error('connection reset'));
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, failed: 1 });
+  });
+
+  it('goes on to the next book when one link fails', async () => {
+    const shelf = [SHELF_EBOOK, book({ bookId: 2600, title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441172719' })];
+    const { linker, links } = setup([
+      ...shelf,
+      download({ isbn13: '9781473570801' }),
+      download({ bookId: 7002, title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441172719' }),
+    ]);
+    const linkSameWork = vi.spyOn(links, 'linkSameWork').mockRejectedValueOnce(new Error('deadlock')).mockResolvedValueOnce('linked');
+
+    await expect(linker.linkNewBooks(17, [7001, 7002])).resolves.toMatchObject({ linked: 1, failed: 1 });
+    expect(linkSameWork).toHaveBeenLastCalledWith(2600, 7002, null);
+  });
+});
