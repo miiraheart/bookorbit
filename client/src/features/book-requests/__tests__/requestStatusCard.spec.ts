@@ -99,6 +99,18 @@ describe('requestCardModel', () => {
     expect(card.sentence).toBe('bookRequests.review.editionHeld')
   })
 
+  it('says a held import is a second copy of a book already in the library rather than drawing its score', () => {
+    const review = {
+      bookDockFileId: 100,
+      heldOnRequest: false,
+      heldAsSecondCopy: true,
+      verification: { score: 100, threshold: 80, passed: true, reason: 'passed', rows: [] },
+    } as unknown as BookRequestReview
+    const card = model({ request: request({ status: 'needs_review' }), review })
+
+    expect(card.sentence).toBe('bookRequests.review.heldAsSecondCopy')
+  })
+
   it('says the entry is gone rather than drawing a score for it', () => {
     const review = { bookDockFileId: null, heldOnRequest: false, verification: null } as unknown as BookRequestReview
     const card = model({ request: request({ status: 'needs_review' }), review })

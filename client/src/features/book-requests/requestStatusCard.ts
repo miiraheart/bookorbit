@@ -81,6 +81,7 @@ function reviewSentence(review: BookRequestReview, unitCount: number, t: Request
   if (unitCount > 0) return t('bookRequests.chooser.cardSentence', { count: unitCount })
   if (review.bookDockFileId === null) return t('bookRequests.review.missingEntry')
   if (review.heldOnRequest) return t('bookRequests.review.heldOnRequest')
+  if (review.heldAsSecondCopy) return t('bookRequests.review.heldAsSecondCopy')
   const detail = review.verification
   if (!detail) return t('bookRequests.review.verificationOff')
   // The score of a file vetoed on its edition says nothing: its title and author matched.

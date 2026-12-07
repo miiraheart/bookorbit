@@ -463,6 +463,29 @@ describe('RequestVerificationService against the configured threshold', () => {
     });
   });
 
+  it('holds a second copy that would land where a book of the same name already is, saying so, and files nothing over it', async () => {
+    const { ingest, finalizeService, fulfillment, requests, pairing } = makeService(70);
+    finalizeService.finalizeManagedFile.mockResolvedValue({
+      fileId: 100,
+      fileName: 'dune.epub',
+      success: false,
+      isDuplicate: true,
+      existingBookId: 9,
+      message: 'A file with this name already exists at the target location',
+    });
+
+    await ingest();
+
+    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.not.objectContaining({ joinBook: expect.anything() }));
+    expect(fulfillment.holdForReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 11 }),
+      expect.objectContaining({ id: 7 }),
+      expect.stringContaining('this second copy waits'),
+    );
+    expect(requests.updateIf).not.toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available' }));
+    expect(pairing.pairImported).not.toHaveBeenCalled();
+  });
+
   it('does not pair a book the request no longer claims', async () => {
     const { ingest, pairing } = makeService(50, true, { requestSettled: true });
 
@@ -829,6 +852,19 @@ describe('RequestVerificationService review surface', () => {
     expect(await service.getReview(7)).toMatchObject({ heldOnRequest: true, releaseInfoUrl: 'https://tracker.example.com/details/1' });
   });
 
+  it('says a held import is a second copy of a book of the same name, so the hold is no mystery', async () => {
+    const { service } = makeService({
+      downloadRow: {
+        errorMessage:
+          'Held for review: a book with this name is already at that place in the library, so this second copy waits to be renamed to keep both, or discarded',
+      },
+    });
+    expect(await service.getReview(7)).toMatchObject({ heldAsSecondCopy: true, heldOnRequest: false });
+
+    const scored = makeService({ downloadRow: { errorMessage: 'Held for review: imported title scored 40 against the request' } });
+    expect(await scored.service.getReview(7)).toMatchObject({ heldAsSecondCopy: false });
+  });
+
   it('keeps the release link once the dock entry is gone, since the source still describes it', async () => {
     const { service } = makeService({
       requestRow: { bookDockFileId: null },
@@ -951,6 +987,19 @@ describe('RequestVerificationService review surface', () => {
     expect(works.findSameWorkBooks).toHaveBeenCalled();
     expect(requests.updateIf).toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available', matchedBookId: 55 }));
     await expect(pairing.pairImported.mock.results[0]!.value).resolves.toEqual({ kind: 'failed' });
+  });
+
+  it("lands a second copy asked for from a book's page in a library that joins inside that book, as one more file of the same work", async () => {
+    const { service, finalizeService, companions, requests } = makeService({
+      requestRow: { mediaKind: 'audiobook', targetBookId: 42, sourceBookId: 42 },
+    });
+    const join = { libraryId: 2, folderId: 3, joinBook: { bookId: 42, folderPath: '/lib/Frank Herbert/Dune' } };
+    companions.resolveJoin.mockResolvedValue(join);
+
+    await service.fileHeldImport(7, { id: 9 } as never);
+
+    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.objectContaining({ joinBook: join.joinBook }));
+    expect(requests.updateIf).toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available', matchedBookId: 55 }));
   });
 
   it("files a half of a pair into the book it joins, in that book's own library and folder", async () => {

@@ -71,6 +71,14 @@ const DEFAULT_VERIFICATION_THRESHOLD = DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS.
 /** Prose for the stored reason and the notification. The drawer reads `heldOnRequest` instead. */
 const HELD_ON_REQUEST_REASON = 'the release was sent to be reviewed before it is filed';
 
+/**
+ * Prose for a request whose file would land where a book of the same name already is, which is what
+ * "Get another copy" and "Request anyway" lead to outside a book they join. Nothing is overwritten:
+ * it waits for a person. The drawer reads `heldAsSecondCopy` instead.
+ */
+const SECOND_COPY_REASON =
+  'a book with this name is already at that place in the library, so this second copy waits to be renamed to keep both, or discarded';
+
 /** Stored on the request and the attempt, whether the discard came from the request or the Book Dock. */
 const HELD_IMPORT_DISCARDED_REASON = 'The imported file was discarded during review';
 
@@ -250,7 +258,8 @@ export class RequestVerificationService implements OnModuleInit {
       ...(join ? { joinBook: join.joinBook } : {}),
       identity: requestImportIdentity(request, file.embeddedMetadata, file.fetchedMetadata, source),
     });
-    if (!result.success) return { ok: false, reason: result.message ?? 'the Library Dock could not file this book' };
+    if (!result.success)
+      return { ok: false, reason: result.isDuplicate ? SECOND_COPY_REASON : (result.message ?? 'the Library Dock could not file this book') };
     if (join) {
       this.logger.log(
         `[book_request.join_book] [end] requestId=${request.id} bookId=${join.joinBook.bookId} landedBookId=${result.bookId ?? 'none'} - filed as another format of an existing book`,
@@ -357,6 +366,7 @@ export class RequestVerificationService implements OnModuleInit {
     const canFile = (request.targetFolderId ?? (await this.resolveFolder(request.targetLibraryId))) !== null;
 
     const heldOnRequest = download?.holdForReview ?? false;
+    const heldAsSecondCopy = download?.errorMessage?.endsWith(SECOND_COPY_REASON) ?? false;
     const releaseInfoUrl = download?.releaseInfoUrl ?? null;
 
     // A dock file deleted from disk empties both pointers to it, which leaves the request held over
@@ -370,6 +380,7 @@ export class RequestVerificationService implements OnModuleInit {
         totalSizeBytes: null,
         canFile: false,
         heldOnRequest,
+        heldAsSecondCopy,
         releaseInfoUrl,
         edition: null,
         hasCover: false,
@@ -412,6 +423,7 @@ export class RequestVerificationService implements OnModuleInit {
       totalSizeBytes: sized.length ? sized.reduce((total, file) => total + (file.fileSize ?? 0), 0) : null,
       canFile,
       heldOnRequest,
+      heldAsSecondCopy,
       releaseInfoUrl,
       edition: editionFacts(row.embeddedMetadata),
       hasCover: Boolean(row.coverPath),

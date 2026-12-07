@@ -11987,6 +11987,7 @@
       "verificationOff": "La vérification des imports est inactive : ce fichier n'a donc jamais été noté face à la demande.",
       "editionHeld": "Le titre et l'auteur correspondent, mais le fichier semble être une édition plus ancienne que celle demandée : il vous attend donc.",
       "heldOnRequest": "Cette release a été envoyée pour vérification avant classement : elle vous attend.",
+      "heldAsSecondCopy": "Un deuxième exemplaire a été demandé, et un livre du même nom est déjà là où il arriverait. Rien n’a été écrasé : donnez-lui un autre nom dans le Book Dock pour garder les deux, ou supprimez-le.",
       "reason": {
         "isbn_match": "Son ISBN est celui qui avait été demandé.",
         "above_threshold": "Il ressemble au livre qui avait été demandé.",

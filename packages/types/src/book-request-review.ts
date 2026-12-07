@@ -90,6 +90,12 @@ export interface BookRequestReview {
    * whatever the score says. Absent on servers older than the `book-request-review-hold` feature.
    */
   heldOnRequest: boolean;
+  /**
+   * Held because a book of the same name already sits where this file would land: a second copy was
+   * asked for, with "Get another copy" or "Request anyway", outside a book it could join. Nothing was
+   * overwritten. Absent on older servers.
+   */
+  heldAsSecondCopy?: boolean;
   /** The page of the release this import came from, where its source published one. */
   releaseInfoUrl: string | null;
   /** Null once the dock entry is gone, and on a file that states none of it. */

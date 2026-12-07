@@ -12459,6 +12459,7 @@
       "verificationOff": "Import checking is off, so this file was never scored against the request.",
       "editionHeld": "The title and author match, but the file looks like an older edition than the one requested, so it is waiting for you.",
       "heldOnRequest": "This release was sent to be checked before filing, so it is waiting for you.",
+      "heldAsSecondCopy": "A second copy was requested, and a book with this name is already where it would land. Nothing was overwritten: give it another name in the Library Dock to keep both, or discard it.",
       "reason": {
         "isbn_match": "Its ISBN is the one that was requested.",
         "above_threshold": "It looks like the book that was asked for.",
