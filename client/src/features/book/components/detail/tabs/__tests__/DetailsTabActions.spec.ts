@@ -190,6 +190,17 @@ describe('personal ratings on the detail page', () => {
   })
 })
 
+describe('the more menu on the detail page', () => {
+  it('offers Next Up to a reader with no manage, edit, merge, link or delete permission', () => {
+    mocks.hasPermission.mockReturnValue(false)
+    mocks.libraries.value = [{ id: 3, accessLevel: 'viewer' }]
+    const wrapper = mountTab()
+
+    expect(wrapper.find(`button[aria-label="${i18n.global.t('book.detail.details.moreActions')}"]`).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'NextUpPopoverItems' }).props('bookId')).toBe(12)
+  })
+})
+
 describe('moving from the detail page', () => {
   it('offers the destination sheet for the book being viewed', () => {
     const wrapper = mountTab()

@@ -1741,10 +1741,7 @@ watch(
             >
               <Send class="size-3.5" />
             </button>
-            <Popover
-              v-if="canManageReadingState || canEditMetadata || canMergeBook || canLinkBook || canUnlinkBook || canDeleteBook"
-              v-model:open="moreMenuOpen"
-            >
+            <Popover v-model:open="moreMenuOpen">
               <PopoverTrigger as-child>
                 <button
                   class="flex flex-1 items-center justify-center h-9 rounded-md border border-border bg-background text-foreground hover:bg-muted transition-colors"
