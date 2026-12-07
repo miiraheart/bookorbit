@@ -10,7 +10,7 @@ import { formatDate } from '@/i18n/formatters'
 const SEEDER_SATURATION = 60
 const GRABS_SATURATION = 5000
 
-type PopularityCounts = Pick<ReleaseCandidateItem, 'seeders' | 'grabs'>
+type PopularityCounts = Pick<ReleaseCandidateItem, 'seeders'> & Partial<Pick<ReleaseCandidateItem, 'grabs'>>
 type Translate = (key: string, values?: Record<string, unknown>) => string
 
 function logShare(count: number | null | undefined, saturation: number): number | null {

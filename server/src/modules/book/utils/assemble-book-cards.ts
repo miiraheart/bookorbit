@@ -1,6 +1,14 @@
 import { basename } from 'path';
 
-import type { BookCard, BookCardPublicRating, BookMetadataLockField, CollapsedSeriesInfo, CustomMetadataBookValue, SeriesUnit, UserBookStatus } from '@bookorbit/types';
+import type {
+  BookCard,
+  BookCardPublicRating,
+  BookMetadataLockField,
+  CollapsedSeriesInfo,
+  CustomMetadataBookValue,
+  SeriesUnit,
+  UserBookStatus,
+} from '@bookorbit/types';
 import { BOOK_METADATA_LOCK_FIELDS, compareSeriesPositions, isContentBookFile, normalizeCoverAspectRatio, seriesRunOf } from '@bookorbit/types';
 import { mediaOverlayCapabilityFromFields } from '../../reader/epub/epub-media-overlay-capability';
 

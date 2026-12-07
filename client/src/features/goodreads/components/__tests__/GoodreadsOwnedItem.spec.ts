@@ -3,7 +3,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { BookCard, BookFileRef, GoodreadsShelfRow } from '@bookorbit/types'
-import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { i18n } from '@/i18n'
 import BookCoverCard from '@/features/book/components/BookCoverCard.vue'
 import BookListRow from '@/features/book/components/BookListRow.vue'
@@ -147,7 +146,6 @@ describe('GoodreadsOwnedItem', () => {
   })
 
   it('opens the EPUB reader from the card centre button', async () => {
-    useDisplaySettings().thumbnailClickAction.value = 'reader'
     const { wrapper, router } = mountItem({ cards: [audiobook(), ebook()] })
     await wrapper.find('[data-testid="grid-card-primary-action"]').trigger('click')
     await flushPromises()
