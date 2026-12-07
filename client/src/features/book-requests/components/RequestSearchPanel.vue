@@ -1382,13 +1382,18 @@ function mediaIconFor(kind: BookRequestMediaKind) {
             </template>
             <template v-else-if="group.availability?.possiblyOwnedBookId">
               <span class="size-[3px] rounded-full bg-border" aria-hidden="true"></span>
-              <span
-                class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-muted-foreground"
+              <RouterLink
+                :to="{ name: 'book-detail', params: { bookId: group.availability.possiblyOwnedBookId } }"
+                class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
                 data-test="possibly-owned"
               >
                 <Library :size="12" aria-hidden="true" />
-                {{ t('bookRequests.search.possiblyInLibrary') }}
-              </span>
+                {{
+                  group.availability.possiblyOwnedTitle?.trim()
+                    ? t('bookRequests.search.possiblyOwned', { title: group.availability.possiblyOwnedTitle.trim() })
+                    : t('bookRequests.search.possiblyInLibrary')
+                }}
+              </RouterLink>
             </template>
             <template v-else-if="group.availability?.existingRequestId">
               <span class="size-[3px] rounded-full bg-border" aria-hidden="true"></span>

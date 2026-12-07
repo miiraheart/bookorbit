@@ -296,6 +296,24 @@ describe('RequestSearchPanel provider sources', () => {
     expect(state.search).toHaveBeenLastCalledWith({ title: undefined, author: 'Terry Pratchett', mediaKind: 'ebook', resultsPerProvider: 20 })
   })
 
+  it('names and links the copy a result may already be', async () => {
+    state.groups.value[0]!.availability = {
+      ownedBookId: null,
+      possiblyOwnedBookId: 5120,
+      possiblyOwnedTitle: 'One Dark Window',
+      existingRequestId: null,
+      existingRequestStatus: null,
+      alreadySubscribed: false,
+    }
+    state.hasSearched.value = true
+
+    const wrapper = await render()
+    const pill = wrapper.getComponent<typeof RouterLinkStub>('[data-test="possibly-owned"]')
+
+    expect(pill.text()).toBe('You may already have this: One Dark Window')
+    expect(pill.props('to')).toEqual({ name: 'book-detail', params: { bookId: 5120 } })
+  })
+
   it('searches for an author alone when their name on a result is pressed', async () => {
     const scrollIntoView = vi.fn<() => void>()
     Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
