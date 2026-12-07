@@ -58,6 +58,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { principalCacheKey, type RequestUser } from '../../common/types/request-user';
 import type { BookRequestRow, NewBookRequestRow } from '../../db/schema';
 import { LibraryService } from '../library/library.service';
+import { workVisibilityFor } from '../work-match/work-match.service';
 import { BookRequestAttributionService } from './book-request-attribution.service';
 import { BookRequestDedupeService, dedupeKeyCandidates, primaryDedupeKey, type WorkIdentity } from './book-request-dedupe.service';
 import { BookRequestGateway } from './book-request.gateway';
@@ -511,6 +512,7 @@ export class BookRequestService {
       title: dto.title.trim(),
       authors: dto.authors ?? [],
       isbn13: dto.isbn13 ?? null,
+      isbn10: dto.isbn10 ?? null,
       providerKey: dto.providerKey ?? null,
       providerId: dto.providerId ?? null,
       metadataSources,
@@ -536,8 +538,12 @@ export class BookRequestService {
     const existing = await this.dedupe.findActiveRequestFor(work);
     if (existing) return { kind: 'join', existing, selfServe, work, joinsBook };
 
-    const maySeeRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
-    const existingBookId = maySeeRequestedBooks ? await this.dedupe.findOwnedBookFor(work, await this.reachableLibraryIds(subject)) : null;
+    // Every requester is told about a copy they can already see. Content filters still apply, so a
+    // request never reveals a book hidden from them; only a requester exempted from the filters for
+    // what they request looks past them, since matching that copy is what lets them read it.
+    const seesRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
+    const ownedScope = workVisibilityFor(subject, await this.reachableLibraryIds(subject), { ignoreContentFilters: seesRequestedBooks });
+    const existingBookId = await this.dedupe.findOwnedBookFor(work, ownedScope, half.targetBook ? [half.targetBook.bookId] : []);
 
     let targetLibraryId: number | null = null;
     let targetFolderId: number | null = null;
@@ -1556,7 +1562,7 @@ export class BookRequestService {
 
   async checkAvailability(queries: BookRequestAvailabilityQuery[], user: RequestUser): Promise<BookRequestAvailability[]> {
     const libraryIds = await this.libraryScope.visibleIdsOrAll(user);
-    return this.dedupe.checkAvailability(queries, user.id, libraryIds);
+    return this.dedupe.checkAvailability(queries, user.id, workVisibilityFor(user, libraryIds));
   }
 
   getSummary(user: RequestUser): Promise<BookRequestSummary> {

@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { bookRequestWorkKey, canonicalizeBookRequestIsbn, normalizeWorkToken } from '@bookorbit/types';
 import type { BookRequestAvailability, BookRequestAvailabilityQuery, BookRequestMediaKind, BookRequestMetadataSource } from '@bookorbit/types';
 
-import { BookRequestRepository, type OwnedTitleMatch } from './book-request.repository';
+import { WorkMatchService, type WorkIdentityInput, type WorkVisibility } from '../work-match/work-match.service';
+import { BookRequestRepository } from './book-request.repository';
 
 export interface WorkIdentity {
   title: string;
   authors?: string[] | null;
   isbn13?: string | null;
+  isbn10?: string | null;
   providerKey?: string | null;
   providerId?: string | null;
   metadataSources?: BookRequestMetadataSource[] | null;
@@ -17,11 +19,6 @@ export interface WorkIdentity {
 export function normalizeIsbn(value: string | null | undefined): string | null {
   const normalized = (value ?? '').replace(/[^0-9Xx]/g, '').toUpperCase();
   return normalized.length === 13 || normalized.length === 10 ? normalized : null;
-}
-
-/** Matches the `lower(title)` expression index on `book_metadata`; see the repository. */
-export function lowerTitleKey(title: string): string {
-  return title.trim().toLowerCase();
 }
 
 /** Re-exported so the dedupe rules read from one place; the implementation is shared with the client. */
@@ -82,49 +79,42 @@ export function primaryDedupeKey(work: WorkIdentity): string {
   return candidates.find((key) => key.startsWith('work:')) ?? candidates[0] ?? fallback;
 }
 
-/**
- * A shared title is not a shared book. When the candidate names an author, only a book that
- * agrees on it counts as owned; a candidate with no author at all has nothing better to go on,
- * so the title match stands.
- */
-export function matchOwnedByTitle(matches: OwnedTitleMatch[] | undefined, author: string | null | undefined): number | null {
-  if (!matches?.length) return null;
-
-  const wanted = normalizeToken(author ?? '');
-  if (!wanted) return matches[0].bookId;
-
-  const agreed = matches.find((match) => match.authorNames.some((name) => normalizeToken(name) === wanted));
-  return agreed?.bookId ?? null;
+/** What the shared work matcher reads off a request: every ISBN and provider id it carries, its title and authors. */
+export function requestWorkIdentity(work: Omit<WorkIdentity, 'mediaKind'>): WorkIdentityInput {
+  const sources = work.metadataSources ?? [];
+  return {
+    isbns: [work.isbn13, work.isbn10, ...sources.flatMap((source) => [source.isbn13, source.isbn10])],
+    providerIds: [
+      ...(work.providerKey && work.providerId ? [{ provider: work.providerKey, id: work.providerId }] : []),
+      ...sources.map((source) => ({ provider: source.providerKey, id: source.providerId })),
+    ],
+    title: work.title,
+    authors: work.authors ?? [],
+  };
 }
 
 @Injectable()
 export class BookRequestDedupeService {
-  constructor(private readonly repo: BookRequestRepository) {}
+  constructor(
+    private readonly repo: BookRequestRepository,
+    private readonly works: WorkMatchService,
+  ) {}
 
-  /** Finds a present copy of one work inside the libraries the requester can reach. */
-  async findOwnedBookFor(work: WorkIdentity, accessibleLibraryIds: number[] | null): Promise<number | null> {
-    const isbn13s = [normalizeIsbn(work.isbn13), ...(work.metadataSources ?? []).map((source) => normalizeIsbn(source.isbn13))].filter(
-      (value): value is string => value !== null && value.length === 13,
-    );
-    const titleKey = lowerTitleKey(work.title);
-    const owned = await this.repo.findOwnedMatches([...new Set(isbn13s)], titleKey ? [titleKey] : [], accessibleLibraryIds, work.mediaKind);
-
-    for (const isbn13 of isbn13s) {
-      const bookId = owned.byIsbn13.get(isbn13);
-      if (bookId !== undefined) return bookId;
-    }
-    return matchOwnedByTitle(owned.byTitle.get(titleKey), work.authors?.[0]);
+  /**
+   * A present copy of one work in the requested medium that the requester can see, matched per work
+   * (ISBN, provider id, book link, or title plus author surname) rather than by this record's own
+   * spelling of it. `fromBookIds` is the book the request was made on, whose links count too.
+   */
+  async findOwnedBookFor(work: WorkIdentity, visibility: WorkVisibility, fromBookIds: number[] = []): Promise<number | null> {
+    const [match] = await this.works.findSameWorkBooks({ identity: requestWorkIdentity(work), medium: work.mediaKind, fromBookIds }, visibility);
+    return match?.bookId ?? null;
   }
 
   /**
    * Annotates a batch of search candidates with "already in your library" and "already
-   * requested". Ownership lookups are bounded by the three media kinds regardless of batch size.
+   * requested". Ownership is one batched matcher pass regardless of batch size.
    */
-  async checkAvailability(
-    queries: BookRequestAvailabilityQuery[],
-    userId: number,
-    accessibleLibraryIds: number[] | null,
-  ): Promise<BookRequestAvailability[]> {
+  async checkAvailability(queries: BookRequestAvailabilityQuery[], userId: number, visibility: WorkVisibility): Promise<BookRequestAvailability[]> {
     if (queries.length === 0) return [];
 
     const perQueryKeys = queries.map((query) =>
@@ -140,40 +130,32 @@ export class BookRequestDedupeService {
 
     const allKeys = [...new Set(perQueryKeys.flat())];
 
-    const identitiesByMediaKind = new Map<BookRequestMediaKind, { isbn13s: Set<string>; lowerTitles: Set<string> }>();
-    for (const query of queries) {
-      const identities = identitiesByMediaKind.get(query.mediaKind) ?? { isbn13s: new Set<string>(), lowerTitles: new Set<string>() };
-      const isbn13 = normalizeIsbn(query.isbn13);
-      if (isbn13?.length === 13) identities.isbn13s.add(isbn13);
-      const title = lowerTitleKey(query.title);
-      if (title) identities.lowerTitles.add(title);
-      identitiesByMediaKind.set(query.mediaKind, identities);
-    }
-
-    const [ownedEntries, activeRequests] = await Promise.all([
-      Promise.all(
-        [...identitiesByMediaKind].map(async ([mediaKind, identities]) => {
-          const owned = await this.repo.findOwnedMatches([...identities.isbn13s], [...identities.lowerTitles], accessibleLibraryIds, mediaKind);
-          return [mediaKind, owned] as const;
-        }),
+    const [owned, activeRequests] = await Promise.all([
+      this.works.findSameWorkBooksMany(
+        queries.map((query) => ({
+          identity: requestWorkIdentity({
+            title: query.title,
+            authors: query.author ? [query.author] : [],
+            isbn13: query.isbn13,
+            providerKey: query.providerKey,
+            providerId: query.providerId,
+          }),
+          medium: query.mediaKind,
+          fromBookIds: query.bookId ? [query.bookId] : [],
+        })),
+        visibility,
       ),
       this.repo.findActiveByDedupeKeys(allKeys),
     ]);
-    const ownedByMediaKind = new Map(ownedEntries);
 
     const matchedRequestIds = [...new Set([...activeRequests.values()].map((row) => row.id))];
     const subscribedIds = await this.repo.findSubscribedRequestIds(userId, matchedRequestIds);
 
     return queries.map((query, index) => {
-      const owned = ownedByMediaKind.get(query.mediaKind);
-      const isbn13 = normalizeIsbn(query.isbn13);
-      const ownedByIsbn = isbn13 !== null && isbn13.length === 13 ? owned?.byIsbn13.get(isbn13) : undefined;
-      const ownedBookId = ownedByIsbn ?? matchOwnedByTitle(owned?.byTitle.get(lowerTitleKey(query.title)), query.author);
-
       const existing = perQueryKeys[index].map((key) => activeRequests.get(key)).find((row) => row !== undefined);
 
       return {
-        ownedBookId,
+        ownedBookId: owned[index][0]?.bookId ?? null,
         existingRequestId: existing?.id ?? null,
         existingRequestStatus: existing ? (existing.status as BookRequestAvailability['existingRequestStatus']) : null,
         alreadySubscribed: existing ? existing.userId === userId || subscribedIds.has(existing.id) : false,

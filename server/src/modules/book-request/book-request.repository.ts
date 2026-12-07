@@ -40,11 +40,8 @@ import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
-  authors,
-  bookAuthors,
   bookDockFiles,
   bookFiles,
-  bookMetadata,
   bookRequestDedupeAliases,
   bookRequestDismissals,
   bookRequestDownloads,
@@ -199,17 +196,6 @@ export interface BookRequestJoinedRow {
   decidedByName: string | null;
   targetLibraryName: string | null;
   targetLibraryReadOnly?: boolean | null;
-}
-
-/** A book that shares a title with a search candidate, plus the authors that decide the match. */
-export interface OwnedTitleMatch {
-  bookId: number;
-  authorNames: string[];
-}
-
-export interface OwnedMatchLookup {
-  byIsbn13: Map<string, number>;
-  byTitle: Map<string, OwnedTitleMatch[]>;
 }
 
 @Injectable()
@@ -1118,78 +1104,6 @@ export class BookRequestRepository {
       .from(bookRequests)
       .where(and(...conditions));
     return row?.total ?? 0;
-  }
-
-  /**
-   * "Do we already have this?" for a page of search candidates.
-   *
-   * Bounded by the candidate list, never by the library. ISBN13 rides `bm_isbn13_idx` and the
-   * title probe uses `lower(title)` verbatim so it rides `bm_title_lower_idx` - normalizing any
-   * harder than the index expression would turn this into a sequential scan over every book on
-   * the instance.
-   *
-   * The title probe carries each match's authors back with it, because a title on its own is not
-   * an identity: three different books called "It" would otherwise all read as owned.
-   */
-  async findOwnedMatches(
-    isbn13s: string[],
-    lowerTitles: string[],
-    libraryIds: number[] | null,
-    mediaKind: BookRequestMediaKind,
-  ): Promise<OwnedMatchLookup> {
-    const byIsbn13 = new Map<string, number>();
-    const byTitle = new Map<string, OwnedTitleMatch[]>();
-    if (libraryIds !== null && libraryIds.length === 0) return { byIsbn13, byTitle };
-
-    const scope = libraryIds !== null ? [inArray(books.libraryId, libraryIds)] : [];
-    const present = eq(books.status, 'present');
-    const hasRequestedMedia = exists(
-      this.db
-        .select({ id: bookFiles.id })
-        .from(bookFiles)
-        .where(
-          and(
-            eq(bookFiles.bookId, books.id),
-            eq(bookFiles.role, 'content'),
-            inArray(bookFiles.format, [...BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[mediaKind]]),
-          ),
-        ),
-    );
-
-    if (isbn13s.length) {
-      const rows = await this.db
-        .select({ bookId: books.id, isbn13: bookMetadata.isbn13 })
-        .from(bookMetadata)
-        .innerJoin(books, eq(books.id, bookMetadata.bookId))
-        .where(and(inArray(bookMetadata.isbn13, isbn13s), present, hasRequestedMedia, ...scope));
-      for (const row of rows) if (row.isbn13 && !byIsbn13.has(row.isbn13)) byIsbn13.set(row.isbn13, row.bookId);
-    }
-
-    if (lowerTitles.length) {
-      const titleKey = sql<string>`lower(${bookMetadata.title})`;
-      const rows = await this.db
-        .select({ bookId: books.id, titleKey, authorName: authors.name })
-        .from(bookMetadata)
-        .innerJoin(books, eq(books.id, bookMetadata.bookId))
-        .leftJoin(bookAuthors, eq(bookAuthors.bookId, books.id))
-        .leftJoin(authors, eq(authors.id, bookAuthors.authorId))
-        .where(and(inArray(titleKey, lowerTitles), present, hasRequestedMedia, ...scope));
-
-      const byBookId = new Map<number, OwnedTitleMatch>();
-      for (const row of rows) {
-        const bucket = byTitle.get(row.titleKey) ?? [];
-        let match = byBookId.get(row.bookId);
-        if (!match) {
-          match = { bookId: row.bookId, authorNames: [] };
-          byBookId.set(row.bookId, match);
-          bucket.push(match);
-          byTitle.set(row.titleKey, bucket);
-        }
-        if (row.authorName) match.authorNames.push(row.authorName);
-      }
-    }
-
-    return { byIsbn13, byTitle };
   }
 
   /** Which library a filed book landed in, so a link to it can be offered only to who can open it. */

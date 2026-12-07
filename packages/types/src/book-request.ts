@@ -596,6 +596,8 @@ export interface BookRequestAvailabilityQuery {
   mediaKind: BookRequestMediaKind;
   providerKey?: string | null;
   providerId?: string | null;
+  /** Asked from a book's page: that book's own ISBNs, provider ids and links count, and it is never the answer. */
+  bookId?: number | null;
 }
 
 export interface BookRequestAvailability {

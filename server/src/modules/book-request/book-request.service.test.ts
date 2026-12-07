@@ -7,7 +7,10 @@ import {
   withRequiredPermissions,
 } from '@bookorbit/types';
 
+import { WorkMatchService, type WorkVisibility } from '../work-match/work-match.service';
+import type { WorkBookRow, WorkMatchRepository } from '../work-match/work-match.repository';
 import { BookRequestAttributionService } from './book-request-attribution.service';
+import { BookRequestDedupeService } from './book-request-dedupe.service';
 import { BookRequestNotifier } from './book-request-notifier.service';
 import { BookRequestService } from './book-request.service';
 import type { RequestUser } from '../../common/types/request-user';
@@ -311,20 +314,22 @@ describe('BookRequestService.submit', () => {
       user({ contentFilters: { includeTagIds: [9], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [], exemptRequestsFromUserId: 1 } }),
     );
 
-    expect(dedupe.findOwnedBookFor).toHaveBeenCalledWith(expect.objectContaining({ title: 'Dune' }), [1]);
+    // Exempted from the filters for what they request, so the lookup looks past them.
+    expect(dedupe.findOwnedBookFor).toHaveBeenCalledWith(expect.objectContaining({ title: 'Dune' }), { libraryIds: [1] }, []);
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 42 }), expect.any(Array));
     expect(result.request.status).toBe('available');
     expect(automation.considerRequest).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: NotificationType.BookRequestSubmitted }));
   });
 
-  it('does not reuse a hidden copy when the requester exemption is disabled', async () => {
-    const findOwnedBookFor = vi.fn().mockResolvedValue(42);
+  it('still looks for an owned copy without the exemption, but only among books the filters show', async () => {
+    const findOwnedBookFor = vi.fn().mockResolvedValue(null);
     const { service, repo } = makeService({ dedupe: { findOwnedBookFor } });
+    const contentFilters = { includeTagIds: [9], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
 
-    await service.submit(dto, user({ contentFilters: { includeTagIds: [9], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] } }));
+    await service.submit(dto, user({ contentFilters }));
 
-    expect(findOwnedBookFor).not.toHaveBeenCalled();
+    expect(findOwnedBookFor).toHaveBeenCalledWith(expect.objectContaining({ title: 'Dune' }), { libraryIds: [1], contentFilters }, []);
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
   });
 
@@ -1917,13 +1922,23 @@ describe('BookRequestService.checkAvailability', () => {
   it('passes null library scope for a superuser so nothing is hidden', async () => {
     const { service, dedupe } = makeService();
     await service.checkAvailability([], user({ isSuperuser: true }));
-    expect(dedupe.checkAvailability).toHaveBeenCalledWith([], 1, null);
+    expect(dedupe.checkAvailability).toHaveBeenCalledWith([], 1, { libraryIds: null });
   });
 
   it('scopes an ordinary user to their accessible libraries', async () => {
     const { service, dedupe } = makeService();
     await service.checkAvailability([], user());
-    expect(dedupe.checkAvailability).toHaveBeenCalledWith([], 1, [1]);
+    expect(dedupe.checkAvailability).toHaveBeenCalledWith([], 1, {
+      libraryIds: [1],
+      contentFilters: { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] },
+    });
+  });
+
+  it('hides books the user content filters hide', async () => {
+    const { service, dedupe } = makeService();
+    const contentFilters = { includeTagIds: [], excludeTagIds: [4], includeGenreIds: [], excludeGenreIds: [] };
+    await service.checkAvailability([], user({ contentFilters }));
+    expect(dedupe.checkAvailability).toHaveBeenCalledWith([], 1, { libraryIds: [1], contentFilters });
   });
 });
 
@@ -2912,5 +2927,96 @@ describe('BookRequestService.removeMany', () => {
     expect(result.removed).toEqual([]);
     expect(result.failed.map((failure) => failure.reason)).toEqual(['You cannot delete book requests']);
     expect(repo.remove).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The incident this check was widened for: ebook 2588 (English library 16) was on the shelf, yet an
+ * ebook request made from audiobook record 6618 was accepted, because the check ran only for users
+ * exempted from content filters and compared exact first authors. The real dedupe service and work
+ * matcher run here; only the shelf is faked, answering the way the SQL does for the viewer.
+ */
+describe('BookRequestService.submit already-owned check', () => {
+  const harpman: WorkBookRow = {
+    bookId: 2588,
+    libraryId: 16,
+    title: 'I Who Have Never Known Men',
+    authors: ['Jacqueline Harpman'],
+    isbn10: null,
+    isbn13: '9781473570801',
+    providerIds: [{ provider: 'goodreads', id: '43208413' }],
+    formats: ['epub', 'kepub', 'pdf'],
+    linkGroupId: null,
+  };
+  const HIDDEN_TAG = 77;
+
+  function withShelf(libraryIds: number[]) {
+    const shelf = {
+      findBooks: vi.fn().mockResolvedValue([]),
+      findLinkMembers: vi.fn().mockResolvedValue([]),
+      findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => {
+        const hidden =
+          (visibility && visibility.libraryIds !== null && !visibility.libraryIds.includes(harpman.libraryId)) ||
+          visibility?.contentFilters?.excludeTagIds.includes(HIDDEN_TAG);
+        return Promise.resolve(hidden ? [] : [harpman]);
+      }),
+    };
+    const requests = { findActiveByDedupeKeys: vi.fn().mockResolvedValue(new Map()), findSubscribedRequestIds: vi.fn().mockResolvedValue(new Set()) };
+    const real = new BookRequestDedupeService(requests as never, new WorkMatchService(shelf as unknown as WorkMatchRepository));
+    return makeService({
+      dedupe: { findOwnedBookFor: real.findOwnedBookFor.bind(real), findActiveRequestFor: real.findActiveRequestFor.bind(real) },
+      libraryService: { findAccessibleLibraryIds: vi.fn().mockResolvedValue(libraryIds) },
+    });
+  }
+
+  const ebookRequest = {
+    title: 'I Who Have Never Known Men',
+    mediaKind: 'ebook' as const,
+    authors: ['Jacqueline Harpman'],
+    isbn13: '9781473570801',
+    targetLibraryId: 16,
+  };
+
+  it('reports the ebook as already owned to a user without the exemption who can see it', async () => {
+    const { service, repo } = withShelf([14, 16]);
+
+    await service.submit(ebookRequest, user({ contentFilters: { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] } }));
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2588 }), expect.any(Array));
+  });
+
+  it('still finds it from the record with the wrong author and ISBN, by title and surname', async () => {
+    const { service, repo } = withShelf([14, 16]);
+
+    await service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2588 }), expect.any(Array));
+  });
+
+  it('does not tell a user who cannot see the library', async () => {
+    const { service, repo } = withShelf([14]);
+
+    await service.submit({ ...ebookRequest, targetLibraryId: 14 }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+  });
+
+  it('does not tell a user whose content filters hide the book', async () => {
+    const { service, repo } = withShelf([14, 16]);
+
+    await service.submit(
+      ebookRequest,
+      user({ contentFilters: { includeTagIds: [], excludeTagIds: [HIDDEN_TAG], includeGenreIds: [], excludeGenreIds: [] } }),
+    );
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+  });
+
+  it('does not count the ebook against an audiobook request', async () => {
+    const { service, repo } = withShelf([14, 16]);
+
+    await service.submit({ ...ebookRequest, mediaKind: 'audiobook', targetLibraryId: 14 }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
   });
 });

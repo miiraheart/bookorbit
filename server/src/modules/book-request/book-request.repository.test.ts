@@ -19,33 +19,6 @@ describe('BookRequestRepository non-audio ownership', () => {
     const repo = new BookRequestRepository(drizzle({ query } as never) as never);
     expect(await repo.findBookMediaKinds(42)).toEqual(new Set(['audiobook']));
   });
-
-  it.each(['ebook', 'audiobook'] as const)('checks %s ownership by content format within the accessible libraries', async (mediaKind) => {
-    const query = vi.fn().mockResolvedValue({ rows: [] });
-    const repo = new BookRequestRepository(drizzle({ query } as never) as never);
-
-    await repo.findOwnedMatches(['9781632150694'], ['saga'], [77], mediaKind);
-
-    expect(query).toHaveBeenCalledTimes(2);
-    for (const [statement, params] of query.mock.calls) {
-      expect(statement.text).toContain('exists');
-      expect(statement.text).toContain('"books"."library_id" in');
-      expect(params).toEqual(expect.arrayContaining(['present', 'content', 77]));
-      for (const format of ['cbz', 'cbr', 'cb7', 'cbx', 'epub', 'pdf']) {
-        if (mediaKind === 'ebook') expect(params).toContain(format);
-        else expect(params).not.toContain(format);
-      }
-      if (mediaKind === 'ebook') expect(params).not.toContain('mp3');
-      else expect(params).toContain('mp3');
-    }
-  });
-
-  it('does not probe ownership when the user cannot access any library', async () => {
-    const query = vi.fn();
-    const repo = new BookRequestRepository(drizzle({ query } as never) as never);
-    expect(await repo.findOwnedMatches(['9781632150694'], ['saga'], [], 'ebook')).toEqual({ byIsbn13: new Map(), byTitle: new Map() });
-    expect(query).not.toHaveBeenCalled();
-  });
 });
 
 function makeDb() {

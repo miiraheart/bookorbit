@@ -1,19 +1,23 @@
-import { BookRequestDedupeService, dedupeKeyCandidates, lowerTitleKey, normalizeIsbn, primaryDedupeKey } from './book-request-dedupe.service';
+import { BookRequestDedupeService, dedupeKeyCandidates, normalizeIsbn, primaryDedupeKey, requestWorkIdentity } from './book-request-dedupe.service';
 import type { BookRequestRepository } from './book-request.repository';
+import type { SameWorkMatch, WorkMatchService } from '../work-match/work-match.service';
 
-function makeService(repoOverrides: Record<string, unknown> = {}) {
+function makeService(repoOverrides: Record<string, unknown> = {}, owned: (number | null)[][] = []) {
   const repo = {
-    findOwnedMatches: vi.fn().mockResolvedValue({ byIsbn13: new Map(), byTitle: new Map() }),
     findActiveByDedupeKeys: vi.fn().mockResolvedValue(new Map()),
     findSubscribedRequestIds: vi.fn().mockResolvedValue(new Set()),
     ...repoOverrides,
   } as unknown as BookRequestRepository;
+  const toMatches = (ids: (number | null)[] = []) =>
+    ids
+      .filter((id): id is number => id !== null)
+      .map((bookId): SameWorkMatch => ({ bookId, libraryId: 1, confidence: 'certain', matchedOn: 'isbn', viaBookId: null, media: ['ebook'] }));
+  const works = {
+    findSameWorkBooks: vi.fn().mockResolvedValue(toMatches(owned[0])),
+    findSameWorkBooksMany: vi.fn((queries: unknown[]) => Promise.resolve(queries.map((_query, index) => toMatches(owned[index])))),
+  };
 
-  return { service: new BookRequestDedupeService(repo), repo };
-}
-
-function owned(bookId: number, ...authorNames: string[]) {
-  return { bookId, authorNames };
+  return { service: new BookRequestDedupeService(repo, works as unknown as WorkMatchService), repo, works };
 }
 
 describe('normalizeIsbn', () => {
@@ -213,44 +217,55 @@ describe('dedupe keys against the column they are stored in', () => {
   });
 });
 
-describe('lowerTitleKey', () => {
-  it('matches the lower(title) expression index rather than normalizing harder', () => {
-    expect(lowerTitleKey('  The Hobbit  ')).toBe('the hobbit');
+describe('requestWorkIdentity', () => {
+  it('carries every ISBN and provider id the request knows', () => {
+    expect(
+      requestWorkIdentity({
+        title: 'Dune',
+        authors: ['Frank Herbert'],
+        isbn13: '9780441013593',
+        isbn10: '0441013597',
+        providerKey: 'goodreads',
+        providerId: '234225',
+        metadataSources: [{ providerKey: 'amazon', providerId: 'edition-2', providerLabel: 'Amazon', isbn10: null, isbn13: '9781250301697' }],
+      }),
+    ).toEqual({
+      isbns: ['9780441013593', '0441013597', '9781250301697', null],
+      providerIds: [
+        { provider: 'goodreads', id: '234225' },
+        { provider: 'amazon', id: 'edition-2' },
+      ],
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+    });
   });
 });
 
 describe('BookRequestDedupeService.findOwnedBookFor', () => {
-  it('finds a present copy by any canonical ISBN and keeps the lookup library-scoped', async () => {
-    const findOwnedMatches = vi.fn().mockResolvedValue({
-      byIsbn13: new Map([['9781250301697', 42]]),
-      byTitle: new Map(),
-    });
-    const { service } = makeService({ findOwnedMatches });
+  it('asks the shared work matcher in the requested medium, from the book the request was made on', async () => {
+    const { service, works } = makeService({}, [[42, 43]]);
+    const visibility = { libraryIds: [3, 4] };
 
     const result = await service.findOwnedBookFor(
-      {
-        title: 'Dune',
-        authors: ['Frank Herbert'],
-        isbn13: '9780441013593',
-        metadataSources: [{ providerKey: 'amazon', providerId: 'edition-2', providerLabel: 'Amazon', isbn10: null, isbn13: '9781250301697' }],
-        mediaKind: 'ebook',
-      },
-      [3, 4],
+      { title: 'Dune', authors: ['Frank Herbert'], isbn13: '9780441013593', mediaKind: 'audiobook' },
+      visibility,
+      [7],
     );
 
     expect(result).toBe(42);
-    expect(findOwnedMatches).toHaveBeenCalledWith(['9780441013593', '9781250301697'], ['dune'], [3, 4], 'ebook');
+    expect(works.findSameWorkBooks).toHaveBeenCalledWith(
+      {
+        identity: expect.objectContaining({ title: 'Dune', isbns: expect.arrayContaining(['9780441013593']) }),
+        medium: 'audiobook',
+        fromBookIds: [7],
+      },
+      visibility,
+    );
   });
 
-  it('requires the author to agree when ownership is found by title', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({
-        byIsbn13: new Map(),
-        byTitle: new Map([['it', [owned(11, 'Stephen King'), owned(12, 'John Doe')]]]),
-      }),
-    });
-
-    await expect(service.findOwnedBookFor({ title: 'It', authors: ['John Doe'], mediaKind: 'ebook' }, null)).resolves.toBe(12);
+  it('owns nothing when the matcher finds nothing', async () => {
+    const { service } = makeService();
+    await expect(service.findOwnedBookFor({ title: 'Dune', mediaKind: 'ebook' }, null)).resolves.toBeNull();
   });
 });
 
@@ -286,75 +301,27 @@ describe('BookRequestDedupeService.checkAvailability', () => {
     expect(result.existingRequestStatus).toBe('pending');
   });
 
-  it('reports ownership by ISBN13 ahead of title', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({ byIsbn13: new Map([['9780441013593', 42]]), byTitle: new Map([['dune', [owned(99)]]]) }),
-    });
-
-    const [result] = await service.checkAvailability([{ title: 'Dune', isbn13: '9780441013593', mediaKind: 'ebook' }], 1, null);
-    expect(result.ownedBookId).toBe(42);
-  });
-
-  it('checks ownership separately for each requested media kind', async () => {
-    const findOwnedMatches = vi.fn().mockImplementation((_isbns, _titles, _libraries, mediaKind: string) =>
-      Promise.resolve({
-        byIsbn13: mediaKind === 'ebook' ? new Map([['9780441013593', 42]]) : new Map(),
-        byTitle: new Map(),
-      }),
-    );
-    const { service } = makeService({ findOwnedMatches });
+  it('reports the best same-work match of each candidate, per medium', async () => {
+    const { service, works } = makeService({}, [[42], []]);
 
     const results = await service.checkAvailability(
       [
-        { title: 'Dune', isbn13: '9780441013593', mediaKind: 'ebook' },
-        { title: 'Dune', isbn13: '9780441013593', mediaKind: 'audiobook' },
+        { title: 'Dune', author: 'Frank Herbert', isbn13: '9780441013593', mediaKind: 'ebook' },
+        { title: 'Dune', isbn13: '9780441013593', mediaKind: 'audiobook', bookId: 9 },
       ],
       1,
       null,
     );
 
     expect(results.map((result) => result.ownedBookId)).toEqual([42, null]);
-    expect(findOwnedMatches).toHaveBeenCalledWith(['9780441013593'], ['dune'], null, 'ebook');
-    expect(findOwnedMatches).toHaveBeenCalledWith(['9780441013593'], ['dune'], null, 'audiobook');
-  });
-
-  it('falls back to a title match when the candidate has no ISBN', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({ byIsbn13: new Map(), byTitle: new Map([['dune', [owned(99)]]]) }),
-    });
-
-    const [result] = await service.checkAvailability([{ title: 'Dune', mediaKind: 'ebook' }], 1, null);
-    expect(result.ownedBookId).toBe(99);
-  });
-
-  it('requires the author to agree before a shared title counts as owned', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({ byIsbn13: new Map(), byTitle: new Map([['it', [owned(99, 'Alexa Chipman')]]]) }),
-    });
-
-    const [result] = await service.checkAvailability([{ title: 'It', author: 'Stephen King', mediaKind: 'ebook' }], 1, null);
-    expect(result.ownedBookId).toBeNull();
-  });
-
-  it('picks the book whose author matches out of several sharing a title', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({
-        byIsbn13: new Map(),
-        byTitle: new Map([['it', [owned(99, 'Alexa Chipman'), owned(101, 'Stephen King')]]]),
-      }),
-    });
-
-    const [result] = await service.checkAvailability([{ title: 'It', author: 'Stephen King', mediaKind: 'ebook' }], 1, null);
-    expect(result.ownedBookId).toBe(101);
-  });
-
-  it('ignores punctuation, case and combining accents when comparing authors', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({ byIsbn13: new Map(), byTitle: new Map([['germinal', [owned(7, 'Émile Zola')]]]) }),
-    });
-
-    const [result] = await service.checkAvailability([{ title: 'Germinal', author: 'emile  zola', mediaKind: 'ebook' }], 1, null);
-    expect(result.ownedBookId).toBe(7);
+    expect(works.findSameWorkBooksMany).toHaveBeenCalledTimes(1);
+    expect(works.findSameWorkBooksMany).toHaveBeenCalledWith(
+      [
+        { identity: expect.objectContaining({ title: 'Dune', authors: ['Frank Herbert'] }), medium: 'ebook', fromBookIds: [] },
+        { identity: expect.objectContaining({ title: 'Dune', authors: [] }), medium: 'audiobook', fromBookIds: [9] },
+      ],
+      null,
+    );
   });
 
   it('marks the requester as already subscribed to their own request', async () => {
@@ -388,16 +355,15 @@ describe('BookRequestDedupeService.checkAvailability', () => {
     expect(result.alreadySubscribed).toBe(false);
   });
 
-  it('scopes ownership to the libraries the caller can reach', async () => {
-    const { service, repo } = makeService();
-    await service.checkAvailability([{ title: 'Dune', mediaKind: 'ebook' }], 1, [3, 4]);
-    expect(repo.findOwnedMatches).toHaveBeenCalledWith([], ['dune'], [3, 4], 'ebook');
+  it('passes the caller visibility to the matcher', async () => {
+    const { service, works } = makeService();
+    const visibility = { libraryIds: [3, 4], contentFilters: { includeTagIds: [], excludeTagIds: [5], includeGenreIds: [], excludeGenreIds: [] } };
+    await service.checkAvailability([{ title: 'Dune', mediaKind: 'ebook' }], 1, visibility);
+    expect(works.findSameWorkBooksMany).toHaveBeenCalledWith(expect.any(Array), visibility);
   });
 
   it('keeps results aligned with the input order', async () => {
-    const { service } = makeService({
-      findOwnedMatches: vi.fn().mockResolvedValue({ byIsbn13: new Map(), byTitle: new Map([['b', [owned(2)]]]) }),
-    });
+    const { service } = makeService({}, [[], [2], []]);
 
     const results = await service.checkAvailability(
       [

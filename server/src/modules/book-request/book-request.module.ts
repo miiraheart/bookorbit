@@ -11,6 +11,7 @@ import { LibraryModule } from '../library/library.module';
 import { NotificationModule } from '../notification/notification.module';
 import { UploadModule } from '../upload/upload.module';
 import { UserModule } from '../user/user.module';
+import { WorkMatchModule } from '../work-match/work-match.module';
 import { BookRequestAdminController } from './book-request-admin.controller';
 import { BookRequestAutomationController } from './book-request-automation.controller';
 import { BookRequestAttributionService } from './book-request-attribution.service';
@@ -96,6 +97,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     AuthModule,
     UserModule,
     JobsModule,
+    WorkMatchModule,
     forwardRef(() => NotificationModule),
   ],
   controllers: [
