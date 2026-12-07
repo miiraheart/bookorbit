@@ -76,6 +76,7 @@ const possiblyOwnedText = computed(() =>
 )
 
 async function handleRequest(requestAnyway = false) {
+  if (submitting.value) return
   const { result, failure } = await request({ requestAnyway })
   if (!result) {
     toast.error(t('bookRequests.search.submitFailed'), { description: submitFailureText(failure, t) ?? undefined })

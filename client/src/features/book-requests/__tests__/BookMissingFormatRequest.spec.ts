@@ -182,6 +182,27 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'book-request-detail', params: { id: 77 } })
   })
 
+  it('files one request on a double click: the action is disabled while the first is on its way', async () => {
+    const wrapper = await render(['epub'])
+    let answer: (response: Response) => void = () => undefined
+    state.api.mockImplementation(async (path, init) =>
+      path === '/api/v1/book-requests' && init?.method === 'POST' ? new Promise<Response>((resolve) => (answer = resolve)) : respond(path, init),
+    )
+    const action = wrapper.get('[data-test="missing-format-action"]')
+
+    const first = action.trigger('click')
+    const second = action.trigger('click')
+    await Promise.all([first, second])
+
+    expect(action.attributes('disabled')).toBeDefined()
+    answer(json({ request: requestItem(), subscribed: false }))
+    await flushPromises()
+
+    expect(state.api.mock.calls.filter(([path, call]) => path === '/api/v1/book-requests' && call?.method === 'POST')).toHaveLength(1)
+    expect(state.toastSuccess).toHaveBeenCalledTimes(1)
+    expect(state.toastError).not.toHaveBeenCalled()
+  })
+
   it('names the library a request is filed in when it does not join the book', async () => {
     const wrapper = await render(['m4b'])
     server.submit = json({ request: requestItem({ id: 78, targetBookId: null, targetLibraryName: 'Ebooks' }), subscribed: false })
