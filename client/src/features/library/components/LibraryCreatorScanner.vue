@@ -32,6 +32,7 @@ const props = defineProps<{
   recomputeJob?: AddedAtRecomputeJob | null
   recomputeErrorKey?: string | null
   excludePatterns: string[]
+  linkNewBooksToExistingWorks?: boolean
   regexMetadata?: RegexMetadataConfig | null
   /** Custom rules that turning folders-as-series on replaced, brought back when it is turned off. */
   replacedRegexMetadata?: RegexMetadataConfig | null
@@ -42,6 +43,7 @@ const emit = defineEmits<{
   'update:allowedFormats': [value: string[]]
   'update:addedAtSource': [value: AddedAtSource]
   'update:excludePatterns': [value: string[]]
+  'update:linkNewBooksToExistingWorks': [value: boolean]
   'update:regexMetadata': [value: RegexMetadataConfig | null]
   'update:replacedRegexMetadata': [value: RegexMetadataConfig | null]
   recompute: []
@@ -409,6 +411,19 @@ async function confirmRecompute() {
         </button>
       </div>
       <p id="exclude-pattern-hint" class="mt-1.5 text-xs text-muted-foreground">{{ t('library.creator.scanner.skip.hint') }}</p>
+    </LibraryCreatorCard>
+
+    <LibraryCreatorCard :label="t('library.creator.scanner.linkWorks.title')" label-id="link-works-card-title">
+      <div class="flex items-center gap-2.5">
+        <ToggleSwitch
+          :model-value="linkNewBooksToExistingWorks ?? false"
+          aria-labelledby="link-works-title"
+          aria-describedby="link-works-hint"
+          @update:model-value="emit('update:linkNewBooksToExistingWorks', $event)"
+        />
+        <span id="link-works-title" class="text-sm font-semibold text-foreground">{{ t('library.creator.scanner.linkWorks.toggle') }}</span>
+      </div>
+      <p id="link-works-hint" class="mt-1.5 text-xs text-muted-foreground">{{ t('library.creator.scanner.linkWorks.hint') }}</p>
     </LibraryCreatorCard>
 
     <LibraryCreatorCard :label="t('library.creator.scanner.addedAt.title')" label-id="added-at-title">

@@ -47,6 +47,7 @@ function blankForm() {
     organizationMode: 'book_per_folder' as OrganizationMode,
     addedAtSource: 'imported' as AddedAtSource,
     excludePatterns: [] as string[],
+    linkNewBooksToExistingWorks: false,
     readingThreshold: 0.25,
     markAsFinishedPercentComplete: 98,
     fileWriteEnabled: false,
@@ -196,6 +197,7 @@ export function useLibraryCreator() {
     form.addedAtSource = library.addedAtSource
     storedAddedAtSource.value = library.addedAtSource
     form.excludePatterns = [...library.excludePatterns]
+    form.linkNewBooksToExistingWorks = library.linkNewBooksToExistingWorks ?? false
     form.readingThreshold = library.readingThreshold
     form.markAsFinishedPercentComplete = library.markAsFinishedPercentComplete
     form.fileWriteEnabled = library.fileWriteEnabled

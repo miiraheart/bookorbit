@@ -217,4 +217,16 @@ describe('LibraryCreatorScanner', () => {
     expect(wrapper.emitted('update:regexMetadata')![1]).toEqual([custom])
     expect(wrapper.emitted('update:replacedRegexMetadata')![1]).toEqual([null])
   })
+
+  it('shows the link-to-existing-works setting and emits it when switched', async () => {
+    const wrapper = mountScanner({ linkNewBooksToExistingWorks: false })
+    const toggle = wrapper.get('[aria-labelledby="link-works-title"]')
+
+    expect(wrapper.text()).toContain('Link new books to the same work in other libraries')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+
+    await toggle.trigger('click')
+
+    expect(wrapper.emitted('update:linkNewBooksToExistingWorks')).toEqual([[true]])
+  })
 })

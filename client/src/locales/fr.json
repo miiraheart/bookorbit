@@ -14078,6 +14078,11 @@
           "placeholderMore": "Ajouter un autre motif",
           "remove": "Supprimer le motif {pattern}"
         },
+        "linkWorks": {
+          "title": "Autres éditions",
+          "toggle": "Lier les nouveaux livres à la même œuvre dans les autres bibliothèques",
+          "hint": "Un livre que l'analyse ajoute ici devient une autre édition de la même œuvre déjà présente dans une autre bibliothèque du même support, quand la correspondance est certaine. Pensé pour les dossiers qui reçoivent des téléchargements."
+        },
         "series": {
           "title": "Séries",
           "toggle": "Les dossiers sont des séries",

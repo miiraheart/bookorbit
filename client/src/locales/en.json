@@ -14573,6 +14573,11 @@
           "placeholderMore": "Add another pattern",
           "remove": "Remove pattern {pattern}"
         },
+        "linkWorks": {
+          "title": "Other editions",
+          "toggle": "Link new books to the same work in other libraries",
+          "hint": "A book the scanner adds here becomes another edition of the same work already in another library of the same medium, when the match is certain. Meant for folders that collect downloads."
+        },
         "series": {
           "title": "Series",
           "toggle": "Folders are series",
