@@ -120,7 +120,7 @@ describe('FileRenameService', () => {
       removeCoverDirectory: vi.fn().mockResolvedValue(undefined),
     };
 
-    const consolidation = { consolidate: vi.fn().mockResolvedValue({}) };
+    const consolidation = { consolidate: vi.fn().mockResolvedValue({ finishedUserIds: [] }), announceFinished: vi.fn() };
 
     const selfWriteRegistry = new SelfWriteRegistry();
     const service = new FileRenameService(
@@ -1283,6 +1283,7 @@ describe('FileRenameService', () => {
     renameRepo.findFolderOwners.mockResolvedValue(
       new Map([['/library/Frank Herbert/Dune (1965)', { bookId: 99, title: 'Dune', primaryAuthor: 'Frank Herbert' }]]),
     );
+    consolidation.consolidate.mockResolvedValue({ finishedUserIds: [3] });
 
     const result = await service.performRename(5, 12);
 
@@ -1293,6 +1294,7 @@ describe('FileRenameService', () => {
         newPath: '/library/Frank Herbert/Dune (1965)/Dune (1965).epub',
       }),
     );
+    expect(consolidation.announceFinished).toHaveBeenCalledWith(99, { finishedUserIds: [3] });
     expect(renameRepo.findFolderOwners).toHaveBeenCalledWith(1, ['/library/Frank Herbert/Dune (1965)']);
     expect(consolidation.consolidate).toHaveBeenCalledWith(expect.anything(), {
       targetBookId: 99,
@@ -1501,6 +1503,7 @@ describe('FileRenameService', () => {
     const result = await service.performRename(5, 12);
 
     expect(result).toEqual(expect.objectContaining({ status: 'failed', reason: 'db unavailable' }));
+    expect(consolidation.announceFinished).not.toHaveBeenCalled();
     expect(mockRename).toHaveBeenCalledTimes(4);
     expect(mockRename).toHaveBeenNthCalledWith(1, '/library/Incoming/old.epub', '/library/Frank Herbert/Dune (1965)/Dune (1965).epub');
     expect(mockRename).toHaveBeenNthCalledWith(2, '/library/Incoming/old.jpg', '/library/Frank Herbert/Dune (1965)/old.jpg');

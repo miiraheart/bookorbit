@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { BOOK_MERGE_FIELDS, type BookMergeField } from '@bookorbit/types';
 
 import type { BookMergeSnapshot } from '../../db/schema';
+import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
 import { BookConsolidationRepository, type ConsolidationTx, type FileRowUpdate } from './book-consolidation.repository';
 import {
   AUDIO_EDITION_COLUMNS,
@@ -70,6 +71,8 @@ export interface ConsolidateResult {
   snapshot: BookMergeSnapshot;
   /** Users whose reading history, status or progress changed on the kept book. */
   affectedUserIds: number[];
+  /** Of those, the ones for whom the kept book now reads as finished. */
+  finishedUserIds: number[];
   ratingChangedUserIds: number[];
   koboEntitlementMovedUserIds: number[];
   sourceHadKoboEntitlements: boolean;
@@ -88,7 +91,10 @@ export interface RetireFileInput {
  */
 @Injectable()
 export class BookConsolidationService {
-  constructor(private readonly repository: BookConsolidationRepository) {}
+  constructor(
+    private readonly repository: BookConsolidationRepository,
+    private readonly readingAttemptEvents: ReadingAttemptEventsService,
+  ) {}
 
   async consolidate(tx: ConsolidationTx, input: ConsolidateInput): Promise<ConsolidateResult> {
     const { targetBookId: k, sourceBookId: s } = input;
@@ -176,7 +182,23 @@ export class BookConsolidationService {
       libraryId,
     });
 
-    return { snapshot, affectedUserIds, ratingChangedUserIds, koboEntitlementMovedUserIds, sourceHadKoboEntitlements };
+    const finishedUserIds =
+      affectedUserIds.length === 0
+        ? []
+        : (await this.repository.loadStatuses(tx, affectedUserIds, [k, k]))
+            .filter((row) => row.bookId === k && row.status === 'read')
+            .map((row) => row.userId);
+
+    return { snapshot, affectedUserIds, finishedUserIds, ratingChangedUserIds, koboEntitlementMovedUserIds, sourceHadKoboEntitlements };
+  }
+
+  /**
+   * For the paths that consolidate outside a book merge (a rename onto another book, a move or scan
+   * absorbing a duplicate), once their transaction has committed: a reader for whom the kept book
+   * now reads as finished leaves Next Up, as a merge's status announcement makes them.
+   */
+  announceFinished(targetBookId: number, result: Pick<ConsolidateResult, 'finishedUserIds'> | null): void {
+    for (const userId of result?.finishedUserIds ?? []) this.readingAttemptEvents.notifyFinished(userId, [targetBookId]);
   }
 
   /**
@@ -184,22 +206,22 @@ export class BookConsolidationService {
    * policy, the scanner's repair of a book moved outside BookOrbit). Returns false, changing
    * nothing, when no reader has data on the duplicate: the caller then deletes it as before. Else
    * the duplicate is consolidated into the kept book, the duplicate's rows at the incoming paths
-   * are retired onto the incoming files (freeing those paths), and true is returned; the caller
-   * still writes its own file paths.
+   * are retired onto the incoming files (freeing those paths), and the consolidation's result is
+   * returned; the caller still writes its own file paths.
    */
-  async absorbDuplicate(tx: ConsolidationTx, input: AbsorbDuplicateInput): Promise<boolean> {
+  async absorbDuplicate(tx: ConsolidationTx, input: AbsorbDuplicateInput): Promise<ConsolidateResult | null> {
     const { targetBookId: k, duplicateBookId: d } = input;
-    if (k === d) return false;
+    if (k === d) return null;
     const locked = await this.repository.lockBooks(tx, [k, d]);
     const target = locked.find((row) => row.id === k);
     const duplicate = locked.find((row) => row.id === d);
-    if (!target || !duplicate) return false;
-    if (!(await this.repository.carriesUserData(tx, d))) return false;
+    if (!target || !duplicate) return null;
+    if (!(await this.repository.carriesUserData(tx, d))) return null;
 
     if (target.libraryId !== duplicate.libraryId || target.libraryFolderId !== duplicate.libraryFolderId) {
       await this.repository.moveBookToLibrary(tx, k, duplicate.libraryId, duplicate.libraryFolderId);
     }
-    await this.consolidate(tx, {
+    const result = await this.consolidate(tx, {
       targetBookId: k,
       sourceBookId: d,
       destination: { libraryFolderId: duplicate.libraryFolderId, folderPath: duplicate.folderPath },
@@ -213,7 +235,7 @@ export class BookConsolidationService {
       if (survivorFileId === undefined || survivorFileId === row.id) continue;
       await this.retireFile(tx, { bookId: k, loserFileId: row.id, survivorFileId });
     }
-    return true;
+    return result;
   }
 
   loadFacts(tx: ConsolidationTx, bookId: number): Promise<BookFacts> {

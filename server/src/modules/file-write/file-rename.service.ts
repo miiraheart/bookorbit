@@ -13,7 +13,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
 import { AppSettingsService } from '../app-settings/app-settings.service';
-import { BookConsolidationService } from '../book-consolidation/book-consolidation.service';
+import { BookConsolidationService, type ConsolidateResult } from '../book-consolidation/book-consolidation.service';
 import type { BookCoverSlotRow } from '../book-cover-store/book-cover-store.repository';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { CoverSlotReconciler } from '../metadata/cover-slot-reconciler.service';
@@ -540,6 +540,7 @@ export class FileRenameService implements OnModuleDestroy {
     const sourceSlots = await this.coverStore.slotsForAdoption(bookId);
 
     const movedFiles: Array<{ from: string; to: string }> = [];
+    let consolidated: ConsolidateResult;
     try {
       await mkdir(newFolderPath, { recursive: true });
 
@@ -560,7 +561,7 @@ export class FileRenameService implements OnModuleDestroy {
 
       // The source's readers, shelves, Kobo state and history move onto the target, the way a book
       // merge moves them; deleting the source outright here used to lose all of it.
-      await this.renameRepo.transaction((tx) =>
+      consolidated = await this.renameRepo.transaction((tx) =>
         this.consolidation.consolidate(tx, {
           targetBookId,
           sourceBookId: bookId,
@@ -581,6 +582,7 @@ export class FileRenameService implements OnModuleDestroy {
       throw error;
     }
 
+    this.consolidation.announceFinished(targetBookId, consolidated);
     await this.handOverCovers(bookId, sourceSlots, targetBookId);
     await this.tryRemoveEmptyDir(oldFolderPath, data.libraryFolderPath);
     await this.tryRemoveEmptyDir(dirname(oldFolderPath), data.libraryFolderPath);

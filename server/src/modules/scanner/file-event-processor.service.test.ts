@@ -66,13 +66,14 @@ const mockRepo: Mocked<
 };
 
 const coverStore = { removeCoverDirectory: vi.fn().mockResolvedValue(undefined) };
+const consolidation = { absorbDuplicate: vi.fn().mockResolvedValue(null), announceFinished: vi.fn() };
 const coverReconciler = { enqueue: vi.fn().mockResolvedValue(undefined) };
 
 function makeService() {
   return new FileEventProcessorService(
     mockRepo as unknown as ScannerRepository,
     coverStore as never,
-    { absorbDuplicate: vi.fn().mockResolvedValue(false) } as never,
+    consolidation as never,
     coverReconciler as never,
   );
 }
@@ -201,7 +202,13 @@ describe('handleUnlink', () => {
         file: { id: 700, relPath: 'Author/Book/Book.epub', absolutePath: destinationPath },
       },
     ] as any);
-    mockRepo.replaceDuplicateBookWithMovedBook.mockResolvedValue({ bookId: 12, libraryId: 9, duplicateBookId: 77 });
+    const absorbed = { finishedUserIds: [3] };
+    consolidation.absorbDuplicate.mockResolvedValueOnce(absorbed);
+    mockRepo.replaceDuplicateBookWithMovedBook.mockImplementation(async (input: { absorbDuplicate: (tx: unknown) => Promise<boolean> }) => {
+      expect(await input.absorbDuplicate({})).toBe(true);
+      expect(consolidation.announceFinished).not.toHaveBeenCalled();
+      return { bookId: 12, libraryId: 9, duplicateBookId: 77 };
+    });
     mockStat.mockImplementation((path) => {
       if (path === destinationPath) return Promise.resolve(makeFileStat());
       return Promise.reject(new Error('ENOENT'));
@@ -220,6 +227,8 @@ describe('handleUnlink', () => {
     );
     expect(result).toEqual({ type: 'book-transferred', fromLibraryId: 5, toLibraryId: 9, bookIds: [12] });
     expect(coverStore.removeCoverDirectory).toHaveBeenCalledWith(77);
+    // The duplicate's readers who had finished it leave Next Up, after the repair committed.
+    expect(consolidation.announceFinished).toHaveBeenCalledWith(12, absorbed);
   });
 
   it('keeps delayed duplicate repair as book-moved when source and destination are in the same library', async () => {

@@ -18,6 +18,7 @@ let executor: BookMoveExecutorService;
 let registry: SelfWriteRegistry;
 type ApplyMoveResult = { moved: boolean; mergedBookId: number | null };
 let applyBookMove: Mock<(input: unknown) => Promise<ApplyMoveResult>>;
+let consolidation: { absorbDuplicate: Mock; announceFinished: Mock };
 let coverStore: { removeCoverDirectory: Mock<(bookId: number) => Promise<void>> };
 
 function makeTarget(): MoveTargetLibrary {
@@ -72,13 +73,14 @@ beforeEach(async () => {
   applyBookMove = vi.fn<(input: unknown) => Promise<ApplyMoveResult>>().mockResolvedValue({ moved: true, mergedBookId: null });
   const repo = { applyBookMove } as unknown as BookMoveRepository;
   coverStore = { removeCoverDirectory: vi.fn<(bookId: number) => Promise<void>>().mockResolvedValue(undefined) };
+  consolidation = { absorbDuplicate: vi.fn().mockResolvedValue(null), announceFinished: vi.fn() };
   executor = new BookMoveExecutorService(
     { beginFileWrites: vi.fn().mockResolvedValue(null) } as never,
     repo,
     new FileLockService(),
     registry,
     coverStore as never,
-    { absorbDuplicate: vi.fn().mockResolvedValue(false) } as never,
+    consolidation as never,
   );
 });
 
@@ -177,6 +179,26 @@ describe('successful move', () => {
 
     expect(result).toMatchObject({ status: 'merged', mergedBookId: 55 });
     expect(applyBookMove.mock.calls[0][0].mergeDuplicateBookId).toBe(55);
+  });
+
+  it('takes the readers who finished the absorbed duplicate off Next Up once the move has committed', async () => {
+    const plan = makePlan();
+    await writeFile(plan.files[0].from, 'x');
+    const absorbed = { finishedUserIds: [3] };
+    consolidation.absorbDuplicate.mockResolvedValue(absorbed);
+    let announcedInside = false;
+    applyBookMove.mockImplementation(async (input) => {
+      const { absorbDuplicate } = input as { absorbDuplicate: (tx: unknown, duplicateBookId: number) => Promise<boolean> };
+      expect(await absorbDuplicate({}, 55)).toBe(true);
+      announcedInside = consolidation.announceFinished.mock.calls.length > 0;
+      return { moved: true, mergedBookId: 55 };
+    });
+
+    await executor.execute({ plan, target: makeTarget(), mergeDuplicateBookId: 55 });
+
+    expect(announcedInside).toBe(false);
+    expect(consolidation.absorbDuplicate).toHaveBeenCalledWith({}, expect.objectContaining({ targetBookId: 1, duplicateBookId: 55 }));
+    expect(consolidation.announceFinished).toHaveBeenCalledWith(1, absorbed);
   });
 
   it('removes the cover folder of the duplicate the merge deleted', async () => {

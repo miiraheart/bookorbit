@@ -6,7 +6,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { selectPrimaryFile } from '../../common/utils/primary-file-selection.utils';
 
-import { BookConsolidationService } from '../book-consolidation/book-consolidation.service';
+import { BookConsolidationService, type ConsolidateResult } from '../book-consolidation/book-consolidation.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { CoverSlotReconciler } from '../metadata/cover-slot-reconciler.service';
 import { classifyFile, DEFAULT_FORMAT_PRIORITY } from './lib/classify';
@@ -377,21 +377,25 @@ export class FileEventProcessorService {
       if (viable.length !== 1) continue;
 
       const candidate = viable[0]!;
+      const absorbed: { result: ConsolidateResult | null } = { result: null };
       const moved = await this.scannerRepo.replaceDuplicateBookWithMovedBook({
         sourceBookId: bookId,
         sourceFileId: sourceFile.id,
         duplicateBookId: candidate.bookId,
         duplicateFileId: candidate.file.id,
         // A duplicate someone already read or shelved keeps that data on the moved book.
-        absorbDuplicate: (tx) =>
-          this.consolidation.absorbDuplicate(tx, {
+        absorbDuplicate: async (tx) => {
+          absorbed.result = await this.consolidation.absorbDuplicate(tx, {
             targetBookId: bookId,
             duplicateBookId: candidate.bookId,
             incomingFiles: [{ fileId: sourceFile.id, absolutePath: candidate.file.absolutePath }],
             mergedByUserId: null,
-          }),
+          });
+          return absorbed.result !== null;
+        },
       });
       if (!moved) continue;
+      this.consolidation.announceFinished(bookId, absorbed.result);
       await this.coverStore.removeCoverDirectory(moved.duplicateBookId).catch(() => undefined);
 
       this.logger.log(

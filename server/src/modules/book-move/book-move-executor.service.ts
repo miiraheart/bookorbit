@@ -4,7 +4,7 @@ import { dirname, relative } from 'path';
 
 import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { BookConsolidationService } from '../book-consolidation/book-consolidation.service';
+import { BookConsolidationService, type ConsolidateResult } from '../book-consolidation/book-consolidation.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { FileLockService, bookOperationLockKey } from '../file-write/file-lock.service';
 import type { BookMovePlan, PlannedFileMove } from './book-move-planner.service';
@@ -123,6 +123,7 @@ export class BookMoveExecutorService {
         mtime: move.mtime,
       }));
 
+      const absorbed: { result: ConsolidateResult | null } = { result: null };
       const applied = await this.moveRepo.applyBookMove({
         bookId: plan.bookId,
         targetLibraryId: target.libraryId,
@@ -131,13 +132,15 @@ export class BookMoveExecutorService {
         fileUpdates,
         mergeDuplicateBookId: input.mergeDuplicateBookId ?? null,
         // The replaced copy's readers keep their history, shelves and devices on the moved book.
-        absorbDuplicate: (tx, duplicateBookId) =>
-          this.consolidation.absorbDuplicate(tx, {
+        absorbDuplicate: async (tx, duplicateBookId) => {
+          absorbed.result = await this.consolidation.absorbDuplicate(tx, {
             targetBookId: plan.bookId,
             duplicateBookId,
             incomingFiles: fileUpdates.map((update) => ({ fileId: update.fileId, absolutePath: update.absolutePath })),
             mergedByUserId: input.userId ?? null,
-          }),
+          });
+          return absorbed.result !== null;
+        },
       });
 
       if (!applied.moved) {
@@ -145,6 +148,7 @@ export class BookMoveExecutorService {
         return { status: 'skipped', reason: 'book no longer exists' };
       }
 
+      this.consolidation.announceFinished(plan.bookId, absorbed.result);
       await this.cleanupSourceDirectories(plan);
 
       this.logger.log(
