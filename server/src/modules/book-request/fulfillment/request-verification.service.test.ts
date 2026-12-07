@@ -463,28 +463,36 @@ describe('RequestVerificationService against the configured threshold', () => {
     });
   });
 
-  it('holds a second copy that would land where a book of the same name already is, saying so, and files nothing over it', async () => {
-    const { ingest, finalizeService, fulfillment, requests, pairing } = makeService(70);
-    finalizeService.finalizeManagedFile.mockResolvedValue({
-      fileId: 100,
-      fileName: 'dune.epub',
-      success: false,
-      isDuplicate: true,
-      existingBookId: 9,
-      message: 'A file with this name already exists at the target location',
-    });
+  it.each([
+    [
+      'the book file itself, indexed as a book',
+      { isDuplicate: true, existingBookId: 9, message: 'A file with this name already exists at the target location' },
+    ],
+    ['a cover or track placed beside it', { message: 'A file named "cover.jpg" already exists at the target location' }],
+  ])(
+    'holds a second copy that would land where a book of the same name already is (%s), saying so, and files nothing over it',
+    async (_case, refusal) => {
+      const { ingest, finalizeService, fulfillment, requests, pairing } = makeService(70);
+      finalizeService.finalizeManagedFile.mockResolvedValue({
+        fileId: 100,
+        fileName: 'dune.epub',
+        success: false,
+        destinationTaken: true,
+        ...refusal,
+      });
 
-    await ingest();
+      await ingest();
 
-    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.not.objectContaining({ joinBook: expect.anything() }));
-    expect(fulfillment.holdForReview).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 11 }),
-      expect.objectContaining({ id: 7 }),
-      expect.stringContaining('this second copy waits'),
-    );
-    expect(requests.updateIf).not.toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available' }));
-    expect(pairing.pairImported).not.toHaveBeenCalled();
-  });
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.not.objectContaining({ joinBook: expect.anything() }));
+      expect(fulfillment.holdForReview).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 11 }),
+        expect.objectContaining({ id: 7 }),
+        expect.stringContaining('this second copy waits'),
+      );
+      expect(requests.updateIf).not.toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available' }));
+      expect(pairing.pairImported).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not pair a book the request no longer claims', async () => {
     const { ingest, pairing } = makeService(50, true, { requestSettled: true });

@@ -1319,6 +1319,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         success: false,
         isDuplicate: true,
         existingBookId: analysis.existingBookId,
+        destinationTaken: true,
         message: analysis.message,
       };
     }
@@ -1328,6 +1329,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       fileName: analysis.fileName,
       newName: analysis.newName,
       success: false,
+      ...(analysis.status === 'destination_conflict' ? { destinationTaken: true } : {}),
       message: analysis.message,
       ...(analysis.errorCode ? { errorCode: analysis.errorCode } : {}),
     };

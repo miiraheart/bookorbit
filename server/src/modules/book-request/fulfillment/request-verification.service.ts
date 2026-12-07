@@ -259,7 +259,7 @@ export class RequestVerificationService implements OnModuleInit {
       identity: requestImportIdentity(request, file.embeddedMetadata, file.fetchedMetadata, source),
     });
     if (!result.success)
-      return { ok: false, reason: result.isDuplicate ? SECOND_COPY_REASON : (result.message ?? 'the Library Dock could not file this book') };
+      return { ok: false, reason: result.destinationTaken ? SECOND_COPY_REASON : (result.message ?? 'the Library Dock could not file this book') };
     if (join) {
       this.logger.log(
         `[book_request.join_book] [end] requestId=${request.id} bookId=${join.joinBook.bookId} landedBookId=${result.bookId ?? 'none'} - filed as another format of an existing book`,

@@ -454,6 +454,8 @@ export interface BookDockFinalizeFileResult {
   bookId?: number;
   isDuplicate?: boolean;
   existingBookId?: number;
+  /** The target path, or a file placed beside it, is already taken, so nothing was written. */
+  destinationTaken?: boolean;
   message?: string;
   /** Set when a requested join was refused. */
   errorCode?: BookDockJoinErrorCode;

@@ -1175,6 +1175,7 @@ describe('BookDockFinalizeService', () => {
           success: false,
           isDuplicate: true,
           existingBookId: 77,
+          destinationTaken: true,
         }),
       );
     });
@@ -3444,7 +3445,11 @@ describe('BookDockFinalizeService', () => {
 
       const result = await finalize(harness, unitRow(), joinExisting);
 
-      expect(result).toMatchObject({ success: false, message: `A file named "${fileName}" already exists at the target location` });
+      expect(result).toMatchObject({
+        success: false,
+        destinationTaken: true,
+        message: `A file named "${fileName}" already exists at the target location`,
+      });
       expect(harness.storage.moveToPath).not.toHaveBeenCalled();
       expect(mockUnlink).not.toHaveBeenCalled();
     });
