@@ -149,6 +149,7 @@ export function sameFullTitle(left: WorkTitleKey | null, right: WorkTitleKey | n
 }
 
 const SERIES_LABEL_BRACKET = /\([^()]*(?:#\s*\d|,\s*(?:book|volume|vol|tome)\.?\s+\S+)[^()]*\)/g;
+const SERIES_LABEL_SUBTITLE = /:[^:]*,\s*(?:book|volume|vol|tome)\.?\s+\S+\s*$/;
 const VOLUME_MARKER = '(?:parts?|partie|volumes?|vol|books?|tomes?|livre|episode)';
 const MARKER_THEN_WORD = new RegExp(`\\b${VOLUME_MARKER}\\.?\\s+([a-z]+)\\b`, 'g');
 const WORD_THEN_MARKER = new RegExp(`\\b([a-z]+)\\s+${VOLUME_MARKER}\\b`, 'g');
@@ -223,11 +224,12 @@ function romanValue(token: string): number | null {
  * Every volume or part number a title states: digits, and after a marker word ("Part One", "Book II",
  * "Tome III") number words and roman numerals, and an ordinal before one ("Première partie"). A bare roman numeral of two letters
  * or more counts too; a lone "I" does not, or "I, Robot" would be volume one. A series position the
- * title only carries as a label ("(Dune Chronicles, #1)", "Series Book 2 - Title") is left out.
+ * title only carries as a label ("(Dune Chronicles, #1)", ": Mistborn, Book 1", "Series Book 2 - Title") is left out.
  */
 export function titleVolumes(title: string | null | undefined): string {
   const text = plainText(title ?? '')
     .replace(SERIES_LABEL_BRACKET, ' ')
+    .replace(SERIES_LABEL_SUBTITLE, '')
     .replace(LEADING_SERIES_BOOK_PATTERN, '')
     .replace(TRAILING_SERIES_BOOK_PATTERN, '');
   const numbers = new Set<number>();
@@ -303,10 +305,24 @@ export function workKeys(input: WorkIdentityInput): WorkKeys {
   };
 }
 
+function joinedWords(left: string, right: string, order: (a: string, b: string) => number): string {
+  return [...new Set([...left.split(' '), ...right.split(' ')].filter(Boolean))].sort(order).join(' ');
+}
+
+/** Both sides' volume numbers and edition flags, so an abridged import read against a plain request still reads as abridged. */
+function mergeEditions(left: WorkEditionKey | null, right: WorkEditionKey | null): WorkEditionKey | null {
+  if (!left || !right) return left ?? right;
+  return {
+    volumes: joinedWords(left.volumes, right.volumes, (a, b) => Number(a) - Number(b)),
+    flags: joinedWords(left.flags, right.flags, (a, b) => a.localeCompare(b)),
+  };
+}
+
 /**
  * Folds several identities of one work (a request and the book it was asked from) into one. Every
- * language either side states is kept, so a request for French asked from an English book is in
- * conflict with both, never quietly one of them.
+ * language and every volume or edition flag either side states is kept, so a request for French
+ * asked from an English book, or an abridged file filed for a plain request, is in conflict with
+ * the plain edition in either language, never quietly one of them.
  */
 export function mergeWorkKeys(base: WorkKeys, extra: WorkKeys): WorkKeys {
   return {
@@ -316,7 +332,7 @@ export function mergeWorkKeys(base: WorkKeys, extra: WorkKeys): WorkKeys {
     title: base.title ?? extra.title,
     surnames: new Set([...base.surnames, ...extra.surnames]),
     languages: new Set([...base.languages, ...extra.languages]),
-    edition: base.title ? base.edition : extra.edition,
+    edition: mergeEditions(base.edition, extra.edition),
   };
 }
 

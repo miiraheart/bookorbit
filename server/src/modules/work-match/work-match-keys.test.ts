@@ -73,6 +73,8 @@ describe('titleVolumes', () => {
     expect(titleVolumes('Dune (Dune Chronicles, #1)')).toBe('');
     expect(titleVolumes("Assassin's Apprentice (The Farseer Trilogy, Book 1)")).toBe('');
     expect(titleVolumes('Mistborn Book 1 - The Final Empire')).toBe('');
+    expect(titleVolumes('The Final Empire: Mistborn, Book 1')).toBe('');
+    expect(titleVolumes('Words of Radiance, Part Two')).toBe('2');
   });
 });
 
@@ -204,6 +206,15 @@ describe('editionAgreement', () => {
     expect(editionAgreement(english, workKeys({ isbns: ['9780441013593'], title: 'Dune' }))).toBe('unknown');
     expect(editionAgreement(english, workKeys({ isbns: ['9780441013593'], title: 'Dune', language: 'fr' }))).toBe('conflict');
     expect(editionAgreement(english, workKeys({ isbns: ['9780441013593'], title: 'Dune (Abridged)', language: 'en' }))).toBe('conflict');
+  });
+
+  it('holds every volume and edition flag a merged identity states, so an abridged import of a plain request reads as abridged', () => {
+    const merged = mergeWorkKeys(workKeys({ title: 'Dune', language: 'en' }), workKeys({ title: 'Dune (Abridged)', language: 'en' }));
+    expect(editionAgreement(merged, workKeys({ title: 'Dune', language: 'en' }))).toBe('conflict');
+    const part = mergeWorkKeys(workKeys({ title: 'Dune', language: 'en' }), workKeys({ title: 'Dune (Part 1 of 2)', language: 'en' }));
+    expect(editionAgreement(part, workKeys({ title: 'Dune', language: 'en' }))).toBe('conflict');
+    const same = mergeWorkKeys(workKeys({ title: 'Saga, Volume 2', language: 'en' }), workKeys({ title: 'Saga (Volume 2)', language: 'en' }));
+    expect(editionAgreement(same, workKeys({ title: 'Saga, Vol. 2', language: 'en' }))).toBe('same');
   });
 
   it('holds every language a merged identity states, so a French request from an English book agrees with neither', () => {

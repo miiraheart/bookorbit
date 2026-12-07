@@ -122,6 +122,16 @@ describe('RequestImportPairingService', () => {
     expect(store.suggested).toEqual({ '6618': [2588] });
   });
 
+  it.each([
+    ['abridged', 'I Who Have Never Known Men (Abridged)'],
+    ['only one part', 'I Who Have Never Known Men (Part 1 of 2)'],
+  ])('does not link an import that is %s to the full ebook by the request ISBN, only puts it forward', async (_case, title) => {
+    const { service, linkRepo } = setup([EBOOK_2588, { ...AUDIOBOOK_6618, title }]);
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'suggested', bookIds: [2588] });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+  });
+
   it('does not link on the request ISBN when the imported file does not say its language', async () => {
     const { service, linkRepo } = setup([EBOOK_2588, { ...AUDIOBOOK_6618, language: 'und' }]);
 
