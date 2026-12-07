@@ -609,6 +609,13 @@ const offersTypedRequest = computed(() => showFreeTextOption.value || showReques
 
 const freeTextBusy = ref(false)
 const freeTextNotice = ref<string | null>(null)
+/** The copy the typed text may already be: named and linked, beside the request it never blocks. */
+const freeTextPossiblyOwned = ref<{ bookId: number; title: string | null } | null>(null)
+const freeTextPossiblyOwnedText = computed(() => {
+  const title = freeTextPossiblyOwned.value?.title?.trim()
+  if (!title) return t('bookRequests.search.possiblyInLibrary')
+  return t('bookRequests.search.possiblyOwnedKind', { title, kind: t(`bookRequests.mediaKind.${mediaKind.value}`) })
+})
 
 /** One sentence either way: the typed-request fallback is a longer answer to the same question. */
 const noResultsHint = computed(() => {
@@ -636,6 +643,7 @@ let hintGeneration = 0
 
 watch([offersTypedRequest, title, author, mediaKind], () => {
   freeTextNotice.value = null
+  freeTextPossiblyOwned.value = null
   hintGeneration++
   if (hintHandle !== null) clearTimeout(hintHandle)
   if (!offersTypedRequest.value) return
@@ -645,7 +653,7 @@ watch([offersTypedRequest, title, author, mediaKind], () => {
     const found = await checkFreeText({ title: title.value, author: author.value })
     if (generation !== hintGeneration) return
     if (found?.ownedBookId) freeTextNotice.value = t('bookRequests.search.alreadyInLibrary')
-    else if (found?.possiblyOwnedBookId) freeTextNotice.value = t('bookRequests.search.possiblyInLibrary')
+    else if (found?.possiblyOwnedBookId) freeTextPossiblyOwned.value = { bookId: found.possiblyOwnedBookId, title: found.possiblyOwnedTitle ?? null }
     else if (found?.existingRequestId) freeTextNotice.value = t('bookRequests.search.alreadyRequested')
   }, FREE_TEXT_HINT_DEBOUNCE_MS)
 })
@@ -1206,6 +1214,29 @@ function mediaIconFor(kind: BookRequestMediaKind) {
         <p class="text-sm font-medium text-foreground">{{ t('bookRequests.search.noResultsTitle') }}</p>
         <p class="text-sm text-muted-foreground">{{ noResultsHint }}</p>
         <p v-if="freeTextNotice" class="pt-1 text-sm text-muted-foreground">{{ freeTextNotice }}</p>
+        <p
+          v-else-if="freeTextPossiblyOwned"
+          class="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1 text-sm text-muted-foreground"
+          data-test="free-text-possibly-owned"
+        >
+          <span>{{ freeTextPossiblyOwnedText }}</span>
+          <RouterLink
+            :to="{ name: 'book-detail', params: { bookId: freeTextPossiblyOwned.bookId } }"
+            class="rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {{ t('bookRequests.missingFormat.open') }}
+          </RouterLink>
+          <button
+            v-if="showFreeTextOption"
+            type="button"
+            class="rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+            :disabled="freeTextBusy || freeTextDestinationMissing"
+            data-test="free-text-request-anyway"
+            @click="requestAnyway"
+          >
+            {{ t('bookRequests.search.requestAnywayAction') }}
+          </button>
+        </p>
       </div>
 
       <Button

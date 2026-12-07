@@ -11196,6 +11196,7 @@
       "alreadyInLibrary": "Déjà dans votre bibliothèque",
       "possiblyInLibrary": "Peut-être déjà dans votre bibliothèque",
       "possiblyOwned": "Vous l'avez peut-être déjà : {title}",
+      "possiblyOwnedKind": "Vous l'avez peut-être déjà : {title}, {kind}",
       "alreadyRequested": "Déjà demandé par quelqu'un d'autre",
       "alreadyRequestedByYou": "Vous l'avez déjà demandé",
       "preferredFormatsLabel": "Formats préférés",

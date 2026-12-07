@@ -11645,6 +11645,7 @@
       "alreadyInLibrary": "Already in your library",
       "possiblyInLibrary": "Possibly in your library",
       "possiblyOwned": "You may already have this: {title}",
+      "possiblyOwnedKind": "You may already have this: {title}, {kind}",
       "alreadyRequested": "Already requested by someone else",
       "alreadyRequestedByYou": "You already requested this",
       "preferredFormatsLabel": "Preferred formats",

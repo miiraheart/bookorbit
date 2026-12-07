@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { MetadataProviderKey, Permission } from '@bookorbit/types'
 import type {
@@ -183,7 +183,7 @@ async function pressToastAction(label: string) {
 const NO_DEFAULT: ResolvedRequestDestination = { libraryId: null, libraryName: null, folderId: null }
 
 async function render(attachTo?: Element) {
-  const wrapper = mount(RequestSearchPanel, { attachTo })
+  const wrapper = mount(RequestSearchPanel, { attachTo, global: { stubs: { RouterLink: RouterLinkStub } } })
   // The panel resolves its destination in an async `onMounted`.
   await new Promise((resolve) => setTimeout(resolve, 0))
   return wrapper
@@ -801,6 +801,17 @@ describe('RequestSearchPanel free-text fallback', () => {
       expect(wrapper.text()).not.toContain('approver under More options')
     })
 
+    it('names the possible copy and keeps a single Request anyway for it', async () => {
+      state.checkFreeText.mockResolvedValue({ ownedBookId: null, possiblyOwnedBookId: 5120, possiblyOwnedTitle: 'Gallant', existingRequestId: null, alreadySubscribed: false })
+
+      const wrapper = await typeTitle(await render(), 'Gallant')
+      await settleHint(wrapper)
+
+      expect(wrapper.get('[data-test="free-text-possibly-owned"]').text()).toContain('You may already have this: Gallant, E-book')
+      expect(wrapper.find('[data-test="free-text-request-anyway"]').exists()).toBe(false)
+      expect(wrapper.findAll('button').filter((button) => button.text() === REQUEST_ANYWAY)).toHaveLength(1)
+    })
+
     it('says what the queue already has, before anything is created', async () => {
       state.checkFreeText.mockResolvedValue({ ownedBookId: null, existingRequestId: 5, alreadySubscribed: false })
 
@@ -910,6 +921,37 @@ describe('RequestSearchPanel free-text fallback', () => {
 
     expect(wrapper.text()).toContain('Possibly in your library')
     expect(wrapper.text()).not.toContain('Already in your library')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-detail', params: { bookId: 12 } })
+  })
+
+  /**
+   * Gallant by V. E. Schwab, typed as an e-book with the e-book on the shelf: no ISBN, so the server
+   * can only grade it probable by title and author. The hint names the book, opens it, and still
+   * lets the request through.
+   */
+  it('names and links the copy it may be, with Request anyway beside it', async () => {
+    state.checkFreeText.mockResolvedValue({
+      ownedBookId: null,
+      possiblyOwnedBookId: 5120,
+      possiblyOwnedTitle: 'Gallant',
+      existingRequestId: null,
+      alreadySubscribed: false,
+    })
+    state.submitFreeText.mockResolvedValue({ request: { id: 50, userId: 7, status: 'pending' }, subscribed: false })
+
+    const wrapper = await typeTitle(await render(), 'Gallant')
+    await settleHint(wrapper)
+
+    const hint = wrapper.get('[data-test="free-text-possibly-owned"]')
+    expect(hint.text()).toContain('You may already have this: Gallant, E-book')
+    expect(hint.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-detail', params: { bookId: 5120 } })
+    expect(hint.getComponent(RouterLinkStub).text()).toBe('Open')
+    expect(wrapper.text()).toContain(ACTION)
+
+    await hint.get('[data-test="free-text-request-anyway"]').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(state.submitFreeText).toHaveBeenCalledWith(expect.objectContaining({ title: 'Gallant' }), expect.objectContaining({ selfServe: false }))
   })
 
   /**
