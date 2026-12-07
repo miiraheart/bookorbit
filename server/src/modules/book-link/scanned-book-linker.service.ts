@@ -174,8 +174,10 @@ export class ScannedBookLinker implements OnModuleInit, OnModuleDestroy {
         return;
       }
       if (outcome === 'group_full') continue;
-      if (outcome === 'linked') counts.linked++;
-      else if (outcome === 'already_linked') counts.alreadyLinked++;
+      if (outcome === 'linked') {
+        counts.linked++;
+        await this.logLinked(book, target);
+      } else if (outcome === 'already_linked') counts.alreadyLinked++;
       else {
         counts.linkedElsewhere++;
         this.logger.log(
@@ -185,5 +187,13 @@ export class ScannedBookLinker implements OnModuleInit, OnModuleDestroy {
       return;
     }
     counts.groupFull++;
+  }
+
+  /** One line per link made, naming both books, the group and why, so a bad run can be found and undone book by book. */
+  private async logLinked(book: WorkBook, target: SameWorkMatch): Promise<void> {
+    const [membership] = await this.linkRepo.findMemberships([book.bookId]).catch(() => []);
+    this.logger.log(
+      `[${EVENT}] [end] bookId=${book.bookId} libraryId=${book.libraryId} shelfBookId=${target.bookId} groupId=${membership?.groupId ?? '-'} matchedOn=${target.matchedOn} confidence=${target.confidence} - new book linked automatically; unlink it from the group to undo`,
+    );
   }
 }

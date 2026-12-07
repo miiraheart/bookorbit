@@ -110,6 +110,20 @@ describe('ScannedBookLinker', () => {
     expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 7001], null);
   });
 
+  it('logs both books, the group and the reason for every link it makes, so a bad run can be undone', async () => {
+    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801' })]);
+    linkRepo.findMemberships.mockResolvedValueOnce([]).mockResolvedValueOnce([{ bookId: 7001, groupId: 40, leadBookId: 2588 }]);
+    const log = vi.mocked(Logger.prototype.log);
+
+    await linker.linkNewBooks(17, [7001]);
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^\[book_link\.link_scanned\] \[end\] bookId=7001 libraryId=17 shelfBookId=2588 groupId=40 matchedOn=isbn confidence=certain /,
+      ),
+    );
+  });
+
   it('does not link across media: an audiobook sharing the ISBN is left alone', async () => {
     const audiobook = { ...SHELF_EBOOK, bookId: 6618, libraryId: 14, formats: ['m4b'] };
     const { linker, linkRepo } = setup([audiobook, download({ isbn13: '9781473570801' })]);
