@@ -842,7 +842,8 @@ function detailFacts(release: ReleaseCandidateItem, index: number): string[] {
   const facts: string[] = []
   const date = releaseDateText(release, t)?.long
   if (date) facts.push(date)
-  if (release.grabs !== null) facts.push(t('bookRequests.releases.grabCount', { count: release.grabs }))
+  if (release.grabs !== null && !release.reasons.some((reason) => reason.code === 'downloads'))
+    facts.push(t('bookRequests.releases.grabCount', { count: release.grabs }))
   if (isBest(index) && tiedWithBest.value > 0) facts.push(t('bookRequests.releases.tiedWithBest', { count: tiedWithBest.value }))
   return facts
 }
