@@ -11751,7 +11751,7 @@
       "MEDIUM_UNCOVERED": "Żadne włączone źródło wyszukiwania nie obsługuje tego rodzaju książek, dlatego nie wyszukano wydania dla tego zamówienia",
       "PROFILE_EXCLUDED_ALL": "Nie znaleziono wydania pasującego do profilu tego medium, dlatego trzeba je wybrać ręcznie",
       "ALL_TRIED": "Wszystkie wydania spełniające kryteria pobrania zostały już sprawdzone, dlatego trzeba wybrać wydanie ręcznie",
-      "BELOW_SCORE_FLOOR": "Żadne wydanie nie uzyskało wyniku co najmniej {floor}, dlatego trzeba wybrać wydanie ręcznie",
+      "BELOW_SCORE_FLOOR": "Podczas wyszukiwania żadne wydanie nie uzyskało wyniku wystarczającego do automatycznego pobrania, dlatego trzeba wybrać wydanie ręcznie",
       "ALL_BLOCKED": "Wszystkie wydania spełniające kryteria pobrania odpadły z powodu wcześniejszego błędu, dlatego trzeba wybrać wydanie ręcznie",
       "ABANDONED": "Nie wybrano wydania, więc pobieranie nie zostało rozpoczęte",
       "DOWNLOAD_UNREADABLE": "Pobieranie zakończono, ale BookOrbit nie może odczytać pliku pod ścieżką {path}"

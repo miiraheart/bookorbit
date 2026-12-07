@@ -11913,7 +11913,7 @@
       "MEDIUM_UNCOVERED": "Ingen aktiv sökkälla har den här typen av bok. Därför gjordes ingen sökning för förfrågan",
       "PROFILE_EXCLUDED_ALL": "Ingen utgåva matchade profilen för medietypen. Någon behöver därför välja en utgåva manuellt",
       "ALL_TRIED": "Alla utgåvor med tillräckligt hög poäng har redan prövats. Någon behöver därför välja en utgåva manuellt",
-      "BELOW_SCORE_FLOOR": "Ingen utgåva fick minst {floor} poäng. Någon behöver därför välja en utgåva manuellt",
+      "BELOW_SCORE_FLOOR": "Vid sökningen fick ingen utgåva tillräckligt många poäng för att hämtas automatiskt. Någon behöver därför välja en utgåva manuellt",
       "ALL_BLOCKED": "Alla utgåvor med tillräckligt hög poäng har redan misslyckats, så någon behöver välja en utgåva manuellt",
       "ABANDONED": "Ingen utgåva valdes och nedladdningen startades därför inte",
       "DOWNLOAD_UNREADABLE": "Nedladdningen slutfördes, men BookOrbit kunde inte läsa den på {path}"
