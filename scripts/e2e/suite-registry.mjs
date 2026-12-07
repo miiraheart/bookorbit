@@ -1933,6 +1933,26 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "work-match-repository": {
+    id: "work-match-repository",
+    name: "Work Matcher Queries",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Work matcher SQL on Postgres: ISBN, provider and whole-word surname probe with its per-surname cap, visibility and content filters beside book links, download-folder groups, and the automatic-grab budget",
+    vitestTarget: "test/work-match-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/work-match-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/work-match/**",
+      "server/src/modules/book-link/book-link.repository.ts",
+      "server/src/modules/book-request/book-request.repository.ts",
+      "server/src/modules/book-request/fulfillment/book-request-download.repository.ts",
+      "server/test/work-match-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",
