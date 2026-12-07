@@ -70,7 +70,7 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.text()).toContain('No audiobook yet')
     const [path, init] = state.api.mock.calls[0]!
     expect(path).toBe('/api/v1/book-requests/availability')
-    expect(JSON.parse(init!.body as string).items[0]).toMatchObject({ title: 'Dune', mediaKind: 'audiobook', isbn13: '9780441013593' })
+    expect(JSON.parse(init!.body as string).items[0]).toMatchObject({ title: 'Dune', mediaKind: 'audiobook', isbn13: '9780441013593', bookId: 42 })
   })
 
   it('does not ask for an audiobook when the EPUB already carries its narration', async () => {

@@ -36,8 +36,8 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
   })
 
   /**
-   * A linked edition already holding the missing format. The availability check matches by title and
-   * author, so it misses an edition whose title differs, say by a subtitle; the link does not.
+   * A linked edition already holding the missing format, known without asking the server. The
+   * server's answer covers links too, along with ISBNs, provider ids and title plus author surname.
    */
   const linkedHolderId = computed<number | null>(() => {
     const mediaKind = missing.value
@@ -81,7 +81,15 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: [{ title: work.title, mediaKind, ...(work.author ? { author: work.author } : {}), ...(work.isbn13 ? { isbn13: work.isbn13 } : {}) }],
+          items: [
+            {
+              title: work.title,
+              mediaKind,
+              bookId: current.id,
+              ...(work.author ? { author: work.author } : {}),
+              ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
+            },
+          ],
         }),
       })
       if (asked !== generation || !res.ok) return
