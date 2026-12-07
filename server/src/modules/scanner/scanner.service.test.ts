@@ -4261,6 +4261,39 @@ describe('targeted book scan', () => {
     expect(repo.createBook).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ folderPath: path }));
     expect(repo.createBookFile).toHaveBeenCalledWith(expect.objectContaining({ relPath: 'Book/Book.cue', role: 'supplement' }));
   });
+
+  it.each([
+    ['the folder read finds the book', true],
+    ['the folder read misses the book', false],
+  ])('files no stray book for a calibre-style epub and its sidecars after a merge adds a file (%s)', async (_label, folderFound) => {
+    const path = '/library/Author/Title';
+    const epub = makeFileStat({ absolutePath: `${path}/Title.epub`, relPath: 'Author/Title/Title.epub', format: 'epub', role: 'content' });
+    const jpg = makeFileStat({ absolutePath: `${path}/Title.jpg`, relPath: 'Author/Title/Title.jpg', ino: 1002n, format: 'jpg', role: 'supplement' });
+    const opf = makeFileStat({ absolutePath: `${path}/Title.opf`, relPath: 'Author/Title/Title.opf', ino: 1003n, format: 'opf', role: 'supplement' });
+    const merged = makeFileStat({
+      absolutePath: `${path}/Other.epub`,
+      relPath: 'Author/Title/Other.epub',
+      ino: 1004n,
+      format: 'epub',
+      role: 'content',
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate(epub.absolutePath, [epub, jpg, opf]), makeCandidate(merged.absolutePath, [merged])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+    mockBuildSingleCandidate.mockResolvedValue(folderFound ? makeCandidate(path, [epub, jpg, opf, merged]) : null);
+    const repo = makeRepo();
+    const { service } = makeService(repo);
+
+    await (service as any).scanBookDirectory(path, 1);
+
+    const created = vi
+      .mocked(repo.createBook as (...args: unknown[]) => unknown)
+      .mock.calls.map(([book]) => (book as { folderPath: string }).folderPath);
+    expect(created).toEqual(folderFound ? [path] : []);
+  });
 });
 
 // ── book_per_file mode — runScan ──────────────────────────────────────────────
