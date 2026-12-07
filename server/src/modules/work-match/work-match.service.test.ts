@@ -208,14 +208,20 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     expect(await service.findSameWorkBooks({ identity: {}, namedBookIds: [1], medium: 'audiobook' }, null)).toEqual([]);
   });
 
-  it('counts an ISBN shared within the medium the identity asks for as certain without a stated language', async () => {
+  it('counts an ISBN shared within the medium the identity asks for as certain without a stated language, beside the same title and author', async () => {
     const unknownShelf = book({ ...harpmanEbook, language: 'eee' });
     const { service } = makeService([unknownShelf]);
     const [match] = await service.findSameWorkBooks(
-      { identity: { isbns: ['9781473570801'], title: 'I Who Have Never Known Men' }, medium: 'ebook', identityMedium: 'ebook' },
+      {
+        identity: { isbns: ['9781473570801'], title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'] },
+        medium: 'ebook',
+        identityMedium: 'ebook',
+      },
       null,
     );
     expect(match).toMatchObject({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' });
+    const [untitled] = await service.findSameWorkBooks({ identity: { isbns: ['9781473570801'] }, medium: 'ebook', identityMedium: 'ebook' }, null);
+    expect(untitled).toMatchObject({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' });
 
     const english = makeService([harpmanEbook]);
     const french = await english.service.findSameWorkBooks(
@@ -228,6 +234,42 @@ describe('WorkMatchService.findSameWorkBooks', () => {
       null,
     );
     expect(abridged).toEqual([expect.objectContaining({ confidence: 'probable' })]);
+  });
+
+  it('keeps an ISBN shared within one medium probable when the titles differ and a side does not say its language', async () => {
+    const twilight = book({
+      bookId: 1,
+      title: 'Twilight',
+      authors: ['Stephenie Meyer'],
+      isbn13: '9780316015844',
+      formats: ['epub'],
+      language: 'eee',
+    });
+    const empire = book({ bookId: 2, title: 'Empire', authors: ['Kevin J. Anderson'], isbn13: '9780765320728', formats: ['epub'], language: 'und' });
+    const { service } = makeService([twilight, empire]);
+    const ask = (title: string, authors: string[], isbn: string) =>
+      service.findSameWorkBooks({ identity: { isbns: [isbn], title, authors }, medium: 'ebook', identityMedium: 'ebook' }, null);
+    expect(await ask('Breaking Dawn', ['Stephenie Meyer'], '9780316015844')).toEqual([
+      expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'isbn' }),
+    ]);
+    expect(await ask('Hidden Empire', ['Kevin J. Anderson'], '9780765320728')).toEqual([
+      expect.objectContaining({ bookId: 2, confidence: 'probable', matchedOn: 'isbn' }),
+    ]);
+    expect(await ask('Twilight', ['Stephenie Meyer'], '9780316015844')).toEqual([
+      expect.objectContaining({ bookId: 1, confidence: 'certain', matchedOn: 'isbn' }),
+    ]);
+    const scanned = book({
+      bookId: 3,
+      libraryId: 17,
+      title: 'Breaking Dawn',
+      authors: ['Stephenie Meyer'],
+      isbn13: '9780316015844',
+      formats: ['epub'],
+    });
+    const fromShelf = makeService([twilight, scanned]);
+    expect(await fromShelf.service.findSameWorkBooks({ identity: {}, fromBookIds: [3] }, null)).toEqual([
+      expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'isbn' }),
+    ]);
   });
 
   it("reads an ISBN the book asked about carries as that book's medium, so an audiobook stamped with the ebook's ISBN stays probable", async () => {

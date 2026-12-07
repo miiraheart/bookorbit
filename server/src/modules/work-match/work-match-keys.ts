@@ -430,6 +430,11 @@ function shares(left: Set<string>, right: Set<string>): boolean {
   return false;
 }
 
+/** The same whole title, subtitle included, and at least one author surname in common. Either side without a title never agrees. */
+export function sameTitleAndSurname(left: WorkKeys, right: WorkKeys): boolean {
+  return sameFullTitle(left.title, right.title) && shares(left.surnames, right.surnames);
+}
+
 /**
  * Why two records may be the same work, strongest reason first, or null when nothing ties them.
  * A shared ISBN, edition id or work id ties them whatever else they say; how sure that is depends
@@ -441,7 +446,7 @@ export function compareWorkKeys(left: WorkKeys, right: WorkKeys): WorkMatchedOn 
   if (shares(left.isbn13s, right.isbn13s)) return 'isbn';
   if (shares(left.providerIds, right.providerIds)) return 'provider';
   if (shares(left.workIds, right.workIds)) return 'work';
-  if (sameFullTitle(left.title, right.title) && shares(left.surnames, right.surnames) && editionAgreement(left, right) !== 'conflict') return 'title';
+  if (sameTitleAndSurname(left, right) && editionAgreement(left, right) !== 'conflict') return 'title';
   return null;
 }
 

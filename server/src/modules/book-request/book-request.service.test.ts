@@ -3028,6 +3028,16 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(result.possiblyOwned).toBeNull();
   });
 
+  it('only hints at a book of another title sharing the ISBN in the same medium when a side does not say its language', async () => {
+    const wrongIsbn: WorkBookRow = { ...harpman, title: 'The Lost', authors: ['Jacqueline Harpman'], language: 'eee' };
+    const { service, repo } = withShelf([14, 16], [wrongIsbn]);
+
+    const result = await service.submit({ ...ebookRequest, language: undefined }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'The Lost' });
+  });
+
   it('only hints at an audiobook that carries the ISBN of the ebook the request was made from', async () => {
     const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, language: null, formats: ['m4b'] };
     const { service, repo } = withShelf([14, 16], [harpman, stamped], {

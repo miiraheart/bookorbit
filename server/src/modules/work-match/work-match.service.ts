@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import {
   compareWorkKeys,
   mergeWorkKeys,
+  sameTitleAndSurname,
   workAgreement,
   workKeys,
   workProbe,
@@ -96,6 +97,8 @@ export interface WorkMatchEvidence {
   intended?: boolean;
   /** The shared ISBN names an edition in the medium this book holds. */
   sameMediumIsbn?: boolean;
+  /** The same whole title, subtitle included, and an author surname in common. */
+  sameTitle?: boolean;
 }
 
 /**
@@ -103,16 +106,17 @@ export interface WorkMatchEvidence {
  * (two stated languages that differ, two volumes, abridged against unabridged) is never certain.
  * Otherwise:
  * - explicit intent is certain, whatever a side leaves unsaid;
- * - a guess needs editions plainly the same, and then an ISBN shared within one medium is certain,
- *   since an ISBN names one edition, while any other ISBN, an edition id or a link reached through a
- *   certain match is certain only when both sides state the same language;
+ * - a guess needs editions plainly the same, and then an ISBN, an edition id or a link reached
+ *   through a certain match is certain when both sides state the same language. Without that, an
+ *   ISBN shared within one medium is certain only beside the same whole title and an author surname
+ *   in common: shelves carry wrong ISBNs, and "Twilight" sharing one with "Breaking Dawn" is no edition;
  * - everything else (a work id, the same title and a shared surname) is never certain.
  */
 export function confidenceOf(reason: WorkMatchReason, agreement: WorkAgreement, evidence: WorkMatchEvidence = {}): WorkMatchConfidence {
   if (agreement.language === 'conflict' || agreement.edition === 'conflict') return 'probable';
   if (evidence.intended) return 'certain';
   if (agreement.edition !== 'same') return 'probable';
-  if (reason === 'isbn' && evidence.sameMediumIsbn) return 'certain';
+  if (reason === 'isbn' && evidence.sameMediumIsbn && evidence.sameTitle) return 'certain';
   return (reason === 'isbn' || reason === 'provider' || reason === 'link') && agreement.language === 'same' ? 'certain' : 'probable';
 }
 
@@ -245,7 +249,10 @@ export class WorkMatchService {
         return [...(candidateKeys.get(row.bookId) ?? rowKeys(row)).isbn13s].some((isbn) => held.includes(media.get(isbn)!));
       };
       const directConfidence = (row: WorkBookRow, reason: WorkMatchReason) =>
-        confidenceOf(reason, agreementWith(row), { sameMediumIsbn: reason === 'isbn' && sameMediumIsbn(row) });
+        confidenceOf(reason, agreementWith(row), {
+          sameMediumIsbn: reason === 'isbn' && sameMediumIsbn(row),
+          sameTitle: sameTitleAndSurname(keys, candidateKeys.get(row.bookId) ?? rowKeys(row)),
+        });
 
       for (const { row, reason } of direct[index]) add(row, reason, directConfidence(row, reason), null);
       for (const row of named) add(row, 'named', confidenceOf('named', agreementWith(row), { intended: true }), null);

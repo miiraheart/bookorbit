@@ -185,6 +185,16 @@ describe('ScannedBookLinker', () => {
     await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
   });
 
+  it('does not link a download sharing an ISBN with a book of another title when either side does not say its language', async () => {
+    const twilight = book({ bookId: 2588, title: 'Twilight', authors: ['Stephenie Meyer'], isbn13: '9780316015844', language: 'eee' });
+    const breakingDawn = download({ title: 'Breaking Dawn', authors: ['Stephenie Meyer'], isbn13: '9780316015844', language: 'und' });
+    const { linker, linkRepo } = setup([twilight, breakingDawn]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+    expect(linkRepo.createGroup).not.toHaveBeenCalled();
+  });
+
   it('does not link on a shared ISBN when the download states another language', async () => {
     const { linker, linkRepo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801', language: 'fr' })]);
 
