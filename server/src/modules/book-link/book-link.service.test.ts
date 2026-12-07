@@ -1,4 +1,5 @@
 import { ForbiddenException, Logger } from '@nestjs/common';
+import { BOOK_LINK_MAX_MEMBERS } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookLinkService } from './book-link.service';
@@ -111,6 +112,72 @@ describe('BookLinkService group', () => {
 
     await expect(service.link({ bookIds: [5, 6] }, USER)).resolves.toEqual({ groupId: 40, leadBookId: 5, books });
     expect(bookService.findLinkGroupMembers).toHaveBeenCalledWith(40, USER);
+  });
+});
+
+describe('BookLinkService.linkSameWork', () => {
+  it('starts a group led by the shelf book, with no access check, and tells both libraries', async () => {
+    const { service, repository, bookService, gateway, readingAttemptEvents } = makeService();
+    repository.findBookLibraries.mockResolvedValue([
+      { bookId: 2588, libraryId: 16 },
+      { bookId: 6618, libraryId: 14 },
+    ]);
+
+    await expect(service.linkSameWork(2588, 6618, 1)).resolves.toBe('linked');
+
+    expect(bookService.verifyBookAccess).not.toHaveBeenCalled();
+    expect(repository.createGroup).toHaveBeenCalledWith({}, 2588, 1);
+    expect(repository.addMembers).toHaveBeenCalledWith({}, 40, [2588, 6618], 1);
+    expect(repository.findBookLibraries).toHaveBeenCalledWith([2588, 6618]);
+    expect(gateway.emitBookLinksChanged).toHaveBeenCalledTimes(2);
+    expect(readingAttemptEvents.notifyChanged).toHaveBeenCalledWith(null);
+  });
+
+  it('joins the group the shelf book is already in and keeps its main edition', async () => {
+    const { service, repository } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 2588, groupId: 270, leadBookId: 5281 }]);
+    repository.findMemberIds.mockResolvedValue([2588, 5281]);
+
+    await expect(service.linkSameWork(2588, 6618, 1)).resolves.toBe('linked');
+
+    expect(repository.createGroup).not.toHaveBeenCalled();
+    expect(repository.setLead).not.toHaveBeenCalled();
+    expect(repository.addMembers).toHaveBeenCalledWith({}, 270, [6618], 1);
+  });
+
+  it('writes nothing when the two are already linked', async () => {
+    const { service, repository, gateway } = makeService();
+    repository.findMemberships.mockResolvedValue([
+      { bookId: 2588, groupId: 270, leadBookId: 2588 },
+      { bookId: 6618, groupId: 270, leadBookId: 2588 },
+    ]);
+
+    await expect(service.linkSameWork(2588, 6618, 1)).resolves.toBe('already_linked');
+
+    expect(repository.addMembers).not.toHaveBeenCalled();
+    expect(repository.absorbGroups).not.toHaveBeenCalled();
+    expect(gateway.emitBookLinksChanged).not.toHaveBeenCalled();
+  });
+
+  it('never merges two groups without a person', async () => {
+    const { service, repository } = makeService();
+    repository.findMemberships.mockResolvedValue([
+      { bookId: 2588, groupId: 270, leadBookId: 2588 },
+      { bookId: 6618, groupId: 300, leadBookId: 6618 },
+    ]);
+
+    await expect(service.linkSameWork(2588, 6618, 1)).resolves.toBe('linked_elsewhere');
+    expect(repository.addMembers).not.toHaveBeenCalled();
+    expect(repository.absorbGroups).not.toHaveBeenCalled();
+  });
+
+  it('leaves a full group alone', async () => {
+    const { service, repository } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 2588, groupId: 270, leadBookId: 2588 }]);
+    repository.findMemberIds.mockResolvedValue(Array.from({ length: BOOK_LINK_MAX_MEMBERS }, (_, index) => index + 1));
+
+    await expect(service.linkSameWork(2588, 6618, 1)).resolves.toBe('group_full');
+    expect(repository.addMembers).not.toHaveBeenCalled();
   });
 });
 

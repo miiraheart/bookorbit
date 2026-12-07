@@ -12,6 +12,8 @@ import type { BookLinkDto, BookLinkLeadDto } from './dto/book-link.dto';
 
 const LINK_EVENT = 'book_link';
 
+export type SameWorkLinkOutcome = 'linked' | 'already_linked' | 'linked_elsewhere' | 'group_full';
+
 /** One message whatever the cause and however many members, so a refusal reveals nothing about a hidden book. */
 function notEditable(): ConflictException {
   return new ConflictException({
@@ -82,6 +84,37 @@ export class BookLinkService {
       `[${LINK_EVENT}] [end] groupId=${groupId} userId=${user.id} bookCount=${allMembers.size} mergedGroups=${groupIds.length} durationMs=${Date.now() - startedAt} - books linked`,
     );
     return this.group(groupId, user);
+  }
+
+  /**
+   * Links a book just filed to a book already on the shelf as the same work, on the system's word
+   * rather than a person's: there is no access check, so the caller decides whose view it acts
+   * for. The new book joins the shelf book's group, or a new group led by the shelf book. Nothing
+   * changes when the two are already linked, when the new book is already in another group (two
+   * groups are never merged without a person), or when the group is full.
+   */
+  async linkSameWork(shelfBookId: number, newBookId: number, userId: number): Promise<SameWorkLinkOutcome> {
+    const outcome = await this.repository.transaction(async (tx): Promise<{ kind: SameWorkLinkOutcome; groupId?: number; members?: number[] }> => {
+      const memberships = await this.repository.findMemberships([shelfBookId, newBookId], tx);
+      const shelf = memberships.find((row) => row.bookId === shelfBookId);
+      const fresh = memberships.find((row) => row.bookId === newBookId);
+      if (shelf && fresh) return { kind: shelf.groupId === fresh.groupId ? 'already_linked' : 'linked_elsewhere' };
+      if (fresh) return { kind: 'linked_elsewhere' };
+
+      const members = shelf ? await this.repository.findMemberIds([shelf.groupId], tx) : [shelfBookId];
+      if (members.length >= BOOK_LINK_MAX_MEMBERS) return { kind: 'group_full' };
+      const groupId = shelf?.groupId ?? (await this.repository.createGroup(tx, shelfBookId, userId));
+      await this.repository.addMembers(tx, groupId, shelf ? [newBookId] : [shelfBookId, newBookId], userId);
+      return { kind: 'linked', groupId, members: [...members, newBookId] };
+    });
+    if (outcome.kind !== 'linked') return outcome.kind;
+
+    await this.notify(outcome.members!);
+    this.readingAttemptEvents.notifyChanged(null);
+    this.logger.log(
+      `[${LINK_EVENT}] [end] groupId=${outcome.groupId} bookId=${newBookId} shelfBookId=${shelfBookId} userId=${userId} bookCount=${outcome.members!.length} - book linked to the same work on the shelf`,
+    );
+    return 'linked';
   }
 
   async setLead(groupId: number, dto: BookLinkLeadDto, user: RequestUser): Promise<BookLinkGroup> {
