@@ -119,7 +119,7 @@ describe('ruleToTokenParts', () => {
     expect(ruleToTokenParts({ ...epub, value: [READ_ALONG_FORMAT_PRIORITY] })).toEqual({
       field: 'Format',
       operator: 'is',
-      value: 'Read-aloud EPUB',
+      value: 'Read-along EPUB',
     })
   })
 

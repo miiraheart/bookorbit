@@ -56,8 +56,8 @@ describe('job copy', () => {
   })
 
   it('words read-aloud jobs the way the book page does', () => {
-    expect(jobTypeLabel('read-along')).toBe('Read-aloud')
-    expect(jobPlaceText(job({ type: 'read-along', status: 'queued', position: 2 }))).toBe('#2 in read-alouds')
+    expect(jobTypeLabel('read-along')).toBe('Read-along')
+    expect(jobPlaceText(job({ type: 'read-along', status: 'queued', position: 2 }))).toBe('#2 in read-alongs')
     expect(jobPhaseText(job({ type: 'read-along', status: 'running', phase: 'aligning', done: null, total: null }))).toBe(
       'Matching the text to the narration',
     )
@@ -70,9 +70,9 @@ describe('job copy', () => {
       "There isn't enough free disk space to finish.",
     )
     expect(jobReasonText(job({ type: 'read-along', status: 'failed', reason: 'from-a-newer-server' }))).toBe(
-      'Something went wrong while creating the read-aloud.',
+      'Something went wrong while creating the read-along.',
     )
-    expect(jobOutcomeText(job({ type: 'read-along', status: 'completed', reason: 'warnings' }))).toBe('Read-aloud added, with warnings.')
+    expect(jobOutcomeText(job({ type: 'read-along', status: 'completed', reason: 'warnings' }))).toBe('Read-along added, with warnings.')
     expect(jobOutcomeText(job({ type: 'read-along', status: 'cancelled', reason: 'review_expired' }))).toBe("It wasn't reviewed within 14 days.")
     expect(jobOutcomeText(job({ type: 'read-along', status: 'cancelled', reason: 'cancelled' }))).toBe('Cancelled')
   })

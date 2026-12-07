@@ -91,7 +91,7 @@ describe('BookCreateMenuItems', () => {
     const wrapper = mountItems(EPUB_AND_AUDIO)
 
     expect(wrapper.get('[data-testid="book-menu-create"]').text()).toBe('Create')
-    expect(labels(wrapper)).toEqual(['Story Guide…', 'Read-Aloud…'])
+    expect(labels(wrapper)).toEqual(['Story Guide…', 'Read-along…'])
   })
 
   it('shows a lone entry on its own, named in full', () => {
@@ -99,7 +99,7 @@ describe('BookCreateMenuItems', () => {
     expect(mountItems(EPUB_ONLY).find('[data-testid="create-sub"]').exists()).toBe(false)
 
     appInfo.storyGuides = { building: false, served: true }
-    expect(labels(mountItems(EPUB_AND_AUDIO))).toEqual(['Create Read-Aloud…'])
+    expect(labels(mountItems(EPUB_AND_AUDIO))).toEqual(['Create Read-along…'])
   })
 
   it('shows nothing for a book with neither', () => {

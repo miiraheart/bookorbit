@@ -161,16 +161,16 @@ describe('readAloudNotificationCopy', () => {
   const stored = (type: string, meta: Record<string, unknown> | null) => ({ type, meta })
 
   it.each([
-    ['read_aloud_ready', 'Read-aloud ready: Dune', null],
-    ['read_aloud_needs_review', 'Read-aloud needs review: Dune', t('notifications.readAloud.needsReviewMessage')],
-    ['read_aloud_review_expiring', 'Read-aloud review expires soon: Dune', t('notifications.readAloud.reviewExpiringMessage')],
+    ['read_aloud_ready', 'Read-along ready: Dune', null],
+    ['read_aloud_needs_review', 'Read-along needs review: Dune', t('notifications.readAloud.needsReviewMessage')],
+    ['read_aloud_review_expiring', 'Read-along review expires soon: Dune', t('notifications.readAloud.reviewExpiringMessage')],
   ])('phrases %s from the stored book title', (type, title, message) => {
     expect(readAloudNotificationCopy(stored(type, { bookTitle: 'Dune', errorCode: null }), t, te)).toEqual({ title, message })
   })
 
   it('explains a failure with the localized message for its error code', () => {
     expect(readAloudNotificationCopy(stored('read_aloud_failed', { bookTitle: 'Dune', errorCode: 'insufficient_storage' }), t, te)).toEqual({
-      title: 'Read-aloud failed: Dune',
+      title: 'Read-along failed: Dune',
       message: t('book.detail.files.readAloud.errors.job.insufficient_storage'),
     })
   })
@@ -182,12 +182,12 @@ describe('readAloudNotificationCopy', () => {
   })
 
   it.each([null, '', '   '])('names a book without a title (%j) in the reader’s language', (bookTitle) => {
-    expect(readAloudNotificationCopy(stored('read_aloud_ready', { bookTitle }), t, te)?.title).toBe('Read-aloud ready: Untitled book')
+    expect(readAloudNotificationCopy(stored('read_aloud_ready', { bookTitle }), t, te)?.title).toBe('Read-along ready: Untitled book')
   })
 
   it('keeps a title that looks like message syntax as plain text', () => {
     expect(readAloudNotificationCopy(stored('read_aloud_ready', { bookTitle: '{title} @:x | y' }), t, te)?.title).toBe(
-      'Read-aloud ready: {title} @:x | y',
+      'Read-along ready: {title} @:x | y',
     )
   })
 

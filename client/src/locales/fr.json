@@ -2815,7 +2815,7 @@
             "overwriteBody": "Remplacez chaque fois qu'un fournisseur dispose de données."
           },
           "summary": "Les fournisseurs sont essayés de haut en bas et le premier à renvoyer une valeur l'emporte. La stratégie de fusion détermine si cette valeur peut remplacer celle que le livre possède déjà ; les genres peuvent aussi ajouter de nouvelles valeurs uniques. Définissez les valeurs par défaut ici, puis remplacez-les champ par champ, par bibliothèque.",
-          "summaryByMedium": "Les fournisseurs sont tentés de haut en bas, et le premier avec une valeur gagne; les genres en mode fusion et les évaluations de la communauté combinent chaque fournisseur à la place. La stratégie de fusion décide si une valeur peut remplacer ce que le livre a déjà. Audible, AudNexus et Libro. m seulement répondre pour les livres avec de l'audio, lecture des EPUB inclus, donc les mettre d'abord préfère les métadonnées de livres audionumériques sans toucher aux livres électroniques. L'art de couverture de la mauvaise forme remplit un emplacement seulement quand rien d'autre ne peut. Une bibliothèque remplace la règle entière de ce champ."
+          "summaryByMedium": "Les fournisseurs sont tentés de haut en bas, et le premier avec une valeur gagne; les genres en mode fusion et les évaluations de la communauté combinent chaque fournisseur à la place. La stratégie de fusion décide si une valeur peut remplacer ce que le livre a déjà. Audible, AudNexus et Libro. m seulement répondre pour les livres avec de l'audio, EPUB à lecture synchronisée inclus, donc les mettre d'abord préfère les métadonnées de livres audionumériques sans toucher aux livres électroniques. L'art de couverture de la mauvaise forme remplit un emplacement seulement quand rien d'autre ne peut. Une bibliothèque remplace la règle entière de ce champ."
         },
         "libraryOverrides": {
           "title": "Remplacements de bibliothèque",
@@ -13380,7 +13380,7 @@
       "unconfirmed": "non confirmé",
       "sending": "envoi",
       "narration": "Narration",
-      "narrationTitle": "Les livres lisés gardent leur narration"
+      "narrationTitle": "Les livres à lecture synchronisée gardent leur narration"
     },
     "device": {
       "kindle": "Refroidir",
@@ -13405,7 +13405,7 @@
       "total": "{size} au total",
       "send": "{count, plural, one {Envoyez} other {Envoyez # emails}}",
       "noFormat": "Pas de {format}, reçoit {got}",
-      "readAlong": "Lecture en cours, {size}",
+      "readAlong": "Lecture synchronisée, {size}",
       "overKindle": "{size}, au-dessus de la limite de 50 Mo de Kindle",
       "overGmail": "{size}, limite de 25 Mo de Gmail",
       "kindleRejects": "Rejetons {format}",
@@ -13442,7 +13442,7 @@
         "formatHint": "Un livre sans ce format obtient son édition primaire.",
         "kindleFormatHint": "Amazon a cessé d'accepter MOBI et AZW3 par email en 2023, donc ils ne sont pas offerts pour un Kindle. Un livre sans ce format obtient son édition primaire.",
         "kindleLegacyFormat": "Veuillez ne plus accepter {format} par e-mail. Choisissez EPUB ou PDF.",
-        "readAlong": "Livres lus",
+        "readAlong": "Livres à lecture synchronisée",
         "readAlongAutomatic": "Automatique",
         "readAlongAutomaticHint": "Texte seulement quand une copie de sécurité peut être faite, sinon l'original.",
         "readAlongTextOnly": "EPUB texte uniquement",
@@ -14219,9 +14219,9 @@
           "toggleAria": "Écrire les métadonnées EPUB"
         },
         "readAlong": {
-          "title": "Lecture EPUB",
-          "hint": "Les EPUB avec narration synchronisée, comme le Conteur lisent leur audio, donc ils sont grands et ont besoin de plus de mémoire pour réécrire.",
-          "toggleAria": "Écrire les métadonnées EPUB en lecture"
+          "title": "EPUB à lecture synchronisée",
+          "hint": "Les EPUB avec narration synchronisée, comme les lectures synchronisées de Storyteller. Ils contiennent leur audio : ils sont donc volumineux et demandent plus de mémoire pour être réécrits.",
+          "toggleAria": "Écrire les métadonnées des EPUB à lecture synchronisée"
         },
         "fb2": {
           "title": "FictionBook (FB2)",
@@ -17170,7 +17170,7 @@
       }
     },
     "readAlong": {
-      "accessDenied": "Il faut la permission de générer des livres lus à voix haute pour associer des livres numériques aux livres audio.",
+      "accessDenied": "Il faut la permission de créer des lectures synchronisées pour associer des livres numériques aux livres audio.",
       "search": "Rechercher des livres audio",
       "library": "Bibliothèque",
       "allLibraries": "Toutes les bibliothèques",
@@ -18209,7 +18209,7 @@
   },
   "delivery": {
     "readAloud": {
-      "label": "Livraison EPUB en lecture seule",
+      "label": "Livraison des EPUB à lecture synchronisée",
       "automatic": "Automatique : préférez le texte uniquement, autorisez le repli original.",
       "textOnly": "EPUB texte uniquement",
       "original": "EPUB original avec narration",

@@ -142,7 +142,7 @@ describe('NotificationItem', () => {
     it('renders the title in the reader’s locale from the stored book title', async () => {
       const { wrapper } = await mountItem(readAloud())
 
-      expect(wrapper.text()).toContain('Read-aloud ready: Dune')
+      expect(wrapper.text()).toContain('Read-along ready: Dune')
       expect(wrapper.text()).not.toContain('Server fallback')
     })
 
@@ -163,7 +163,7 @@ describe('NotificationItem', () => {
         }),
       )
 
-      expect(wrapper.text()).toContain('Read-aloud failed: Dune')
+      expect(wrapper.text()).toContain('Read-along failed: Dune')
       expect(wrapper.text()).toContain(String(en.book.detail.files.readAloud.errors.job.insufficient_storage))
     })
 

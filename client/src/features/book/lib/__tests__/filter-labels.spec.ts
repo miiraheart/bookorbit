@@ -161,14 +161,14 @@ describe('author gender labels', () => {
 
 describe('format labels', () => {
   it('names the EPUB edition keys and shows other formats as codes', () => {
-    expect(filterValueLabel('format', READ_ALONG_FORMAT_PRIORITY)).toBe('Read-aloud EPUB')
-    expect(filterValueLabel('format', PLAIN_EPUB_FILTER_FORMAT)).toBe('EPUB without read-aloud')
+    expect(filterValueLabel('format', READ_ALONG_FORMAT_PRIORITY)).toBe('Read-along EPUB')
+    expect(filterValueLabel('format', PLAIN_EPUB_FILTER_FORMAT)).toBe('EPUB without read-along')
     expect(filterValueLabel('format', 'm4b')).toBe('M4B')
   })
 
   it('names the plain EPUB key in a filter token', () => {
     const rule: Rule = { type: 'rule', field: 'format', operator: 'includesAny', value: [PLAIN_EPUB_FILTER_FORMAT, 'm4b'] }
-    expect(ruleToTokenParts(rule).value).toBe('EPUB without read-aloud, M4B')
+    expect(ruleToTokenParts(rule).value).toBe('EPUB without read-along, M4B')
   })
 })
 

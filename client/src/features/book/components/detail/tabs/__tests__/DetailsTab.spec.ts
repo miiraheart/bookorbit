@@ -1018,7 +1018,7 @@ describe('DetailsTab cover surface', () => {
 
     const trigger = wrapper.get('[data-test="read-aloud-sync-trigger"]')
     expect(trigger.text()).toBe('Synced')
-    expect(trigger.attributes('aria-label')).toBe('Read-aloud progress sync: Synced')
+    expect(trigger.attributes('aria-label')).toBe('Read-along progress sync: Synced')
     expect(wrapper.getComponent(ReadAloudSyncMeter).props()).toEqual({ aligned: true, muted: false })
     expect(wrapper.find('[data-test="read-aloud-sync-attention"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="read-aloud-sync"]').text()).toContain('Enabled')
@@ -1068,12 +1068,12 @@ describe('DetailsTab cover surface', () => {
 
     expect(wrapper.get('[data-test="read-aloud-sync-trigger"]').text()).toBe('Sync issue')
     expect(wrapper.find('[data-test="read-aloud-sync-attention"]').exists()).toBe(true)
-    expect(wrapper.get('[data-test="read-aloud-sync"]').text()).toContain('audiobook 1h 6m, read-aloud EPUB 1h')
+    expect(wrapper.get('[data-test="read-aloud-sync"]').text()).toContain('audiobook 1h 6m, read-along EPUB 1h')
     mocks.api.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) } as Response)
     await wrapper.get('[data-test="read-aloud-sync-toggle"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="status"]').text()).toBe('Could not update read-aloud progress sync.')
+    expect(wrapper.get('[role="status"]').text()).toBe('Could not update read-along progress sync.')
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
 
@@ -1125,7 +1125,7 @@ describe('DetailsTab cover surface', () => {
       expect(wrapper.get('[data-test="read-aloud-sync"]').text()).toContain('EPUB copies only')
       expect(wrapper.get('[data-test="read-aloud-sync-trigger"]').text()).toBe('Partly synced')
       expect(wrapper.getComponent(ReadAloudSyncMeter).props()).toEqual({ aligned: false, muted: false })
-      expect(wrapper.get('[data-test="read-aloud-sync-audiobook-note"]').text()).toContain('audiobook 1h 6m, read-aloud EPUB 1h')
+      expect(wrapper.get('[data-test="read-aloud-sync-audiobook-note"]').text()).toContain('audiobook 1h 6m, read-along EPUB 1h')
       expect(wrapper.find('[data-test="read-aloud-sync-attention"]').exists()).toBe(true)
     })
 
@@ -1192,8 +1192,8 @@ describe('DetailsTab cover surface', () => {
       await flushPromises()
 
       const sync = wrapper.get('[data-test="read-aloud-sync"]')
-      expect(sync.text()).toContain('No read-aloud EPUB yet')
-      expect(sync.text()).not.toContain('A read-aloud EPUB with media overlays is required.')
+      expect(sync.text()).toContain('No read-along EPUB yet')
+      expect(sync.text()).not.toContain('A read-along EPUB with media overlays is required.')
       expect(wrapper.find('[data-test="read-aloud-sync-toggle"]').exists()).toBe(false)
 
       await wrapper.get('[data-test="read-aloud-sync-create"]').trigger('click')

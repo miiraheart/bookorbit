@@ -2839,7 +2839,7 @@
             "overwriteBody": "Replace whenever a provider has data."
           },
           "summary": "Providers are tried top to bottom and the first one that returns a value wins. The merge strategy decides whether that value may replace what the book already has; genres can also append new unique values. Set defaults here, then override individual fields per library.",
-          "summaryByMedium": "Providers are tried top to bottom, and the first one with a value wins; genres in merge mode and community ratings combine every provider instead. The merge strategy decides whether a value may replace what the book already has. Audible, AudNexus and Libro.fm only answer for books with audio, read-aloud EPUBs included, so putting them first prefers audiobook metadata without touching ebook-only books. Cover art of the wrong shape fills a slot only when nothing else can. A library override replaces that field's whole rule."
+          "summaryByMedium": "Providers are tried top to bottom, and the first one with a value wins; genres in merge mode and community ratings combine every provider instead. The merge strategy decides whether a value may replace what the book already has. Audible, AudNexus and Libro.fm only answer for books with audio, read-along EPUBs included, so putting them first prefers audiobook metadata without touching ebook-only books. Cover art of the wrong shape fills a slot only when nothing else can. A library override replaces that field's whole rule."
         },
         "libraryOverrides": {
           "title": "Library Overrides",
@@ -3876,8 +3876,8 @@
         "resultCopyFailed": "Failed to copy the resolved result",
         "sampleBookNote": "Sample book used for every preview",
         "missingMetadata": "If metadata is missing",
-        "readaloudComparison": "Read-aloud comparison",
-        "readaloudEpub": "Read-aloud EPUB",
+        "readaloudComparison": "Read-along comparison",
+        "readaloudEpub": "Read-along EPUB",
         "plainEpub": "Plain EPUB",
         "caseNoSeriesLabel": "No series",
         "caseNoYearLabel": "No year",
@@ -5611,7 +5611,7 @@
         "library_edit_metadata": "Edit metadata",
         "library_delete_books": "Delete books",
         "library_merge_books": "Merge books",
-        "library_generate_read_aloud": "Generate read-aloud books",
+        "library_generate_read_aloud": "Generate read-along books",
         "library_generate_story_guide": "Build story guides",
         "book_dock_access": "Library Dock",
         "book_request_access": "Request books",
@@ -6615,7 +6615,7 @@
       "BookBulkSetMetadataLock": "Set metadata locks",
       "BookBulkEditMetadata": "Edit book metadata",
       "BookBulkMoveLibrary": "Move books to another library",
-      "BookBulkReadAloud": "Queue read-alouds for selected books",
+      "BookBulkReadAloud": "Queue read-alongs for selected books",
       "BookBulkStoryGuide": "Queue story guides for selected books",
       "BookMerge": "Merge books",
       "BookLink": "Link books",
@@ -7341,8 +7341,8 @@
       "opus": "Opus audio",
       "ogg": "OGG audio",
       "flac": "FLAC audio",
-      "readAlong": "Read-aloud EPUB",
-      "plainEpub": "EPUB without read-aloud",
+      "readAlong": "Read-along EPUB",
+      "plainEpub": "EPUB without read-along",
       "primary": "Primary format"
     },
     "actions": {
@@ -7366,18 +7366,18 @@
       "sendViaEmail": "Send via Email",
       "rate": "Rate {star}",
       "openAs": "Open as {format}",
-      "openReadAlong": "Open read-aloud EPUB",
+      "openReadAlong": "Open read-along EPUB",
       "organize": "Organize",
       "create": "Create",
       "storyGuide": "Story Guide…",
-      "readAloud": "Read-Aloud…",
+      "readAloud": "Read-along…",
       "buildStoryGuide": "Build Story Guide…",
-      "createReadAloud": "Create Read-Aloud…"
+      "createReadAloud": "Create Read-along…"
     },
     "generation": {
-      "readAloudTitle": "Create read-alouds",
+      "readAloudTitle": "Create read-alongs",
       "storyGuideTitle": "Build story guides",
-      "queueReadAloud": "Queue read-alouds",
+      "queueReadAloud": "Queue read-alongs",
       "queueStoryGuide": "Queue story guides",
       "resultsTitle": "Batch results",
       "resultsDescription": "See which books were queued for generation.",
@@ -7388,7 +7388,7 @@
       "fallback": "Use {language} when a book has no language.",
       "noFallback": "Books without a language need a language choice.",
       "wordHighlighting": "Word (experimental)",
-      "readAloudDetails": "Each book needs one plain EPUB and audiobook tracks. Tracks are used in book order. Books that need a source or language choice, or already have a read-aloud or a job, are skipped.",
+      "readAloudDetails": "Each book needs one plain EPUB and audiobook tracks. Tracks are used in book order. Books that need a source or language choice, or already have a read-along or a job, are skipped.",
       "storyGuideDetails": "Eligible ebook formats are {formats}. The configured AI provider receives the full text of eligible books. Existing guides and active builds are skipped.",
       "previewSkipped": "{count, plural, one {# book is expected to be skipped.} other {# books are expected to be skipped.}}",
       "previewReason": "{count, plural, one {# book} other {# books}} · {reason}",
@@ -7399,9 +7399,9 @@
       "bookId": "Book #{id}",
       "loadingResult": "Loading batch results…",
       "submitting": "Submitting…",
-      "checkingReadAloud": "Checking read-aloud availability…",
-      "readAloudUnavailable": "Read-aloud creation is unavailable for this book.",
-      "singleReadAloudQueued": "Read-aloud queued.",
+      "checkingReadAloud": "Checking read-along availability…",
+      "readAloudUnavailable": "Read-along creation is unavailable for this book.",
+      "singleReadAloudQueued": "Read-along queued.",
       "saveHighlighting": "Save highlighting as default",
       "highlightingDefault": "Saved highlighting default",
       "saveHighlightingFailed": "The highlighting default couldn’t be saved.",
@@ -7422,13 +7422,13 @@
         "invalid": "The selected books or generation settings are invalid. Review the selection and try again."
       },
       "reasons": {
-        "already-read-along": "Already has a read-aloud.",
+        "already-read-along": "Already has a read-along.",
         "no_audiobook": "No audiobook tracks on this book.",
         "single_file_library": "This library allows only one file per book.",
-        "worker_not_configured": "A read-aloud worker hasn’t been configured.",
+        "worker_not_configured": "A read-along worker hasn’t been configured.",
         "no-read-aloud-sources": "Needs a plain EPUB and audiobook tracks.",
         "read-aloud-input-changed": "The book’s sources or library settings changed while it was being checked.",
-        "job-or-read-along-exists": "A read-aloud or job already exists.",
+        "job-or-read-along-exists": "A read-along or job already exists.",
         "job_active": "A job is already in progress.",
         "choose-epub": "Choose which EPUB to use from the book’s menu.",
         "choose-language": "Choose a language from the book’s menu.",
@@ -8199,8 +8199,8 @@
           }
         },
         "readAloudInvite": {
-          "chip": "Read-aloud",
-          "title": "Create a read-aloud from this book's EPUB and audiobook"
+          "chip": "Read-along",
+          "title": "Create a read-along from this book's EPUB and audiobook"
         },
         "finished": "Finished",
         "resetFileProgress": "Reset file progress",
@@ -8212,7 +8212,7 @@
         "metadataScore": "Metadata Score",
         "primaryFormat": "Primary format",
         "readAloudSync": {
-          "title": "Read-aloud progress sync",
+          "title": "Read-along progress sync",
           "state": {
             "enabled": "Enabled",
             "disabled": "Disabled",
@@ -8225,21 +8225,21 @@
             "disabled": "Sync off",
             "unavailable": "Sync issue"
           },
-          "chipAria": "Read-aloud progress sync: {status}",
-          "noneYet": "No read-aloud EPUB yet. Create one to sync positions between the audiobook and the text.",
+          "chipAria": "Read-along progress sync: {status}",
+          "noneYet": "No read-along EPUB yet. Create one to sync positions between the audiobook and the text.",
           "enabledDescription": "Audiobook, web reader, Kobo, and KOReader positions stay in sync.",
           "disabledDescription": "Each format keeps its own reading position.",
           "epubCopiesDescription": "Web reader, Kobo, and KOReader positions stay in sync across the EPUB copies. Add matching audiobook files to sync the audiobook too.",
           "reason": {
-            "no_media_overlay_epub": "A read-aloud EPUB with media overlays is required.",
+            "no_media_overlay_epub": "A read-along EPUB with media overlays is required.",
             "no_audio_files": "Matching standalone audiobook files are required.",
             "missing_duration": "Audio duration metadata is incomplete.",
-            "durationMismatch": "Durations do not match closely enough: audiobook {audio}, read-aloud EPUB {overlay}."
+            "durationMismatch": "Durations do not match closely enough: audiobook {audio}, read-along EPUB {overlay}."
           },
           "enable": "Enable",
           "disable": "Disable",
           "saving": "Saving...",
-          "saveFailed": "Could not update read-aloud progress sync."
+          "saveFailed": "Could not update read-along progress sync."
         },
         "openIn": "Open in {provider}",
         "showLess": "Show less",
@@ -8784,37 +8784,37 @@
       "files": {
         "title": "Book files",
         "readAloud": {
-          "action": "Create read-aloud",
-          "loadFailed": "Read-aloud availability couldn't be checked.",
-          "loadFailedAgain": "{count, plural, one {Read-aloud availability still couldn't be checked after # retry.} other {Read-aloud availability still couldn't be checked after # retries.}}",
+          "action": "Create read-along",
+          "loadFailed": "Read-along availability couldn't be checked.",
+          "loadFailedAgain": "{count, plural, one {Read-along availability still couldn't be checked after # retry.} other {Read-along availability still couldn't be checked after # retries.}}",
           "checkAgain": "Check again",
           "checking": "Checking…",
           "reasons": {
-            "worker_unavailable": "The read-aloud worker is offline right now.",
-            "worker_incompatible": "The read-aloud worker needs an update to work with this server.",
-            "book_missing": "Restore this book's missing files to create a read-aloud.",
-            "no_epub": "Add a plain EPUB to this book to create a read-aloud.",
-            "no_epub_existing": "This book already has a read-aloud and no plain EPUB to rebuild it from.",
-            "too_many_audio_files": "This audiobook is split into more files than a read-aloud can be made from.",
-            "epub_not_allowed": "This library doesn't accept EPUB files, so a read-aloud can't be added.",
-            "library_not_mounted": "The read-aloud worker can't reach this library's folder.",
-            "job_active": "A read-aloud is already being created for this book.",
-            "unknown": "A read-aloud can't be created for this book right now."
+            "worker_unavailable": "The read-along worker is offline right now.",
+            "worker_incompatible": "The read-along worker needs an update to work with this server.",
+            "book_missing": "Restore this book's missing files to create a read-along.",
+            "no_epub": "Add a plain EPUB to this book to create a read-along.",
+            "no_epub_existing": "This book already has a read-along and no plain EPUB to rebuild it from.",
+            "too_many_audio_files": "This audiobook is split into more files than a read-along can be made from.",
+            "epub_not_allowed": "This library doesn't accept EPUB files, so a read-along can't be added.",
+            "library_not_mounted": "The read-along worker can't reach this library's folder.",
+            "job_active": "A read-along is already being created for this book.",
+            "unknown": "A read-along can't be created for this book right now."
           },
           "dialog": {
-            "title": "Create a read-aloud",
+            "title": "Create a read-along",
             "description": "Matches the narration to the ebook text and adds an EPUB that highlights along with the audio.",
             "sources": "Sources",
             "ebook": "Ebook",
             "ebookHint": "Pick the plain EPUB that matches the narration.",
             "fromLibrary": "from {library}",
             "existing": {
-              "title": "{count, plural, one {This book already has a read-aloud} other {This book already has # read-alouds}}",
+              "title": "{count, plural, one {This book already has a read-along} other {This book already has # read-alongs}}",
               "replace": "Replace {filename}",
               "keep": "{count, plural, one {Keep both} other {Keep all of them}}",
-              "keepHint": "The new read-aloud is added as another file.",
+              "keepHint": "The new read-along is added as another file.",
               "replaceHint": "The old file is replaced only after the new one passes its checks, and reading positions carry over.",
-              "replaceNotPermitted": "Replacing a read-aloud needs permission to delete books, so the new one is added as another file.",
+              "replaceNotPermitted": "Replacing a read-along needs permission to delete books, so the new one is added as another file.",
               "generated": "Made by BookOrbit",
               "imported": "Imported"
             },
@@ -8861,7 +8861,7 @@
             "other": "Runs on {device}"
           },
           "job": {
-            "heading": "Read-aloud",
+            "heading": "Read-along",
             "startedBy": "Started by {name}",
             "startedByUnknown": "Started by another user",
             "textFrom": "Text from {title}",
@@ -8880,28 +8880,28 @@
             "reviewDescription": "{percent} of the text matched the narration. Check the chapters before adding it.",
             "reviewDescriptionPlain": "Check the chapters before adding it to this book.",
             "reviewExpires": "Discarded automatically {when} unless you review it.",
-            "completeTitle": "Read-aloud ready",
-            "completeWarningsTitle": "Read-aloud ready, with warnings",
+            "completeTitle": "Read-along ready",
+            "completeWarningsTitle": "Read-along ready, with warnings",
             "completeAdded": "Added to this book as a new EPUB.",
-            "completeReplaced": "Replaced the previous read-aloud. Reading positions carry over.",
+            "completeReplaced": "Replaced the previous read-along. Reading positions carry over.",
             "matchedSentences": "{matched} of {total} {count, plural, one {sentence} other {sentences}} matched the narration",
             "audioUsed": "{percent} of the audio used",
             "outsideNarration": "Not in the narration, so left without audio: {chapters}.",
             "outsideMore": "{count, plural, one {# more chapter} other {# more chapters}}",
             "chaptersHeading": "Chapters",
             "activityHeading": "Activity",
-            "failedTitle": "Read-aloud failed",
+            "failedTitle": "Read-along failed",
             "retryUntil": "Retry continues from the last finished step until {date}.",
             "cancelledTitle": "Generation cancelled",
             "discardedTitle": "Output discarded",
             "nothingAdded": "Nothing was added to this book.",
             "expiredDescription": "It wasn't reviewed within 14 days, so nothing was added to this book.",
-            "progress": "Read-aloud progress",
+            "progress": "Read-along progress",
             "steps": "Steps",
             "stepDone": "{step}, done",
             "stepCurrent": "{step}, in progress",
             "stepUpcoming": "{step}, not started",
-            "openReadAlong": "Open read-aloud",
+            "openReadAlong": "Open read-along",
             "showFile": "Show file",
             "retry": "Retry",
             "resume": "Resume",
@@ -8910,7 +8910,7 @@
             "cancelPrompt": "Cancel generation?",
             "keepRunning": "Keep running",
             "warnings": "Warnings",
-            "live": "Read-aloud: {status}"
+            "live": "Read-along: {status}"
           },
           "stageDetail": {
             "file": "File {current} of {total}",
@@ -8927,7 +8927,7 @@
             "aligning": "Matching the text to the narration",
             "validating": "Checking the result",
             "awaiting_review": "Waiting for review",
-            "publishing": "Adding the read-aloud to this book",
+            "publishing": "Adding the read-along to this book",
             "completed": "Done",
             "working": "Working"
           },
@@ -9014,12 +9014,12 @@
               "publish_requested": "Adding to the book",
               "published": "Added to the book",
               "file_added": "Saved as a new file",
-              "file_replaced": "Replaced the existing read-aloud",
+              "file_replaced": "Replaced the existing read-along",
               "file_already_attached": "The book already had this file",
               "audio_cover_embedded": "Added the audiobook cover to the file",
               "audio_cover_failed": "The audiobook cover could not be added to the file",
-              "replace_target_missing": "The read-aloud to replace was gone, so a new file was added",
-              "replace_not_permitted": "Replacing the read-aloud was no longer permitted, so a new file was added",
+              "replace_target_missing": "The read-along to replace was gone, so a new file was added",
+              "replace_not_permitted": "Replacing the read-along was no longer permitted, so a new file was added",
               "job_completed": "The worker finished",
               "cancel_requested": "Cancellation requested",
               "runner_killed": "Stopped the worker process",
@@ -9040,25 +9040,25 @@
             "dropped_text": "Some ebook text was omitted from the synchronized sequence."
           },
           "errors": {
-            "create": "The read-aloud couldn't be started. Try again.",
+            "create": "The read-along couldn't be started. Try again.",
             "createInvalid": "Some selected files are no longer on this book. Check the selection and try again.",
-            "createConflict": "Another read-aloud is already being created for this book.",
-            "createUnavailable": "The read-aloud worker is offline. Try again later.",
+            "createConflict": "Another read-along is already being created for this book.",
+            "createUnavailable": "The read-along worker is offline. Try again later.",
             "forbidden": "You don't have permission to do that.",
             "gone": "This job no longer exists.",
             "conflict": "This job had already moved on. It now shows where it is.",
             "cancel": "The job couldn't be cancelled. Try again.",
-            "publish": "The read-aloud couldn't be added to this book. Try again.",
+            "publish": "The read-along couldn't be added to this book. Try again.",
             "retry": "The job couldn't be retried. Try again.",
             "resume": "The job couldn't be resumed. Try again.",
             "resync": "The re-sync couldn't be started. Try again.",
             "dismiss": "The card couldn't be dismissed. Try again.",
             "pairChanged": "This audiobook was paired with another ebook after this read-along was made. Choose Publish anyway to add it, or discard it.",
             "job": {
-              "worker_unavailable": "The read-aloud worker couldn't be reached.",
-              "worker_incompatible": "The read-aloud worker needs an update to work with this server.",
-              "worker_crashed": "The read-aloud worker stopped unexpectedly.",
-              "library_not_mounted": "The read-aloud worker can't reach this library's folder. Check that the folder is shared with the worker and mounted.",
+              "worker_unavailable": "The read-along worker couldn't be reached.",
+              "worker_incompatible": "The read-along worker needs an update to work with this server.",
+              "worker_crashed": "The read-along worker stopped unexpectedly.",
+              "library_not_mounted": "The read-along worker can't reach this library's folder. Check that the folder is shared with the worker and mounted.",
               "source_missing": "A selected file is no longer available.",
               "source_changed": "A selected file changed after the job started.",
               "invalid_source": "The selected EPUB or audiobook couldn't be read.",
@@ -9072,9 +9072,9 @@
               "invalid_output": "The generated EPUB failed its checks.",
               "publication_failed": "The generated EPUB couldn't be added to this book.",
               "review_expired": "It wasn't reviewed within 14 days.",
-              "discarded": "The read-aloud was discarded at review.",
+              "discarded": "The read-along was discarded at review.",
               "cancelled": "The job was cancelled.",
-              "unknown": "Something went wrong while creating the read-aloud."
+              "unknown": "Something went wrong while creating the read-along."
             }
           },
           "findEbook": "Find matching ebook"
@@ -10720,7 +10720,7 @@
         "metadata_fetch": "Busy fetching metadata",
         "chapter_lookup": "Busy looking up chapters",
         "chapter_job": "Busy building chapters",
-        "read_aloud": "Busy creating a read-aloud book",
+        "read_aloud": "Busy creating a read-along book",
         "upload": "Busy receiving an upload",
         "file_operation": "Busy moving or renaming files"
       },
@@ -10738,7 +10738,7 @@
         "LEGACY_VIRTUAL_FOLDER": "A book uses an old folder layout. Rescan the library first.",
         "FOLDER_NOT_WRITABLE": "BookOrbit cannot write to one of the folders involved.",
         "LIBRARY_BUSY": "A scan, move, rename or another merge is running in this library. Try again when it finishes.",
-        "BOOK_BUSY": "A book is busy with another job, such as read-aloud, chapters or a metadata fetch. Try again when it finishes.",
+        "BOOK_BUSY": "A book is busy with another job, such as read-along, chapters or a metadata fetch. Try again when it finishes.",
         "PATH_CONFLICT": "A file would land on a path another book already uses.",
         "NESTED_BOOK_CONFLICT": "A moved file would collide with a subfolder and split part of the book off as a separate book.",
         "PERMISSION_DENIED": "You do not have permission to merge books in this library.",
@@ -13867,7 +13867,7 @@
       "unconfirmed": "unconfirmed",
       "sending": "sending",
       "narration": "Narration",
-      "narrationTitle": "Read-aloud books keep their narration"
+      "narrationTitle": "Read-along books keep their narration"
     },
     "device": {
       "kindle": "Kindle",
@@ -13892,7 +13892,7 @@
       "total": "{size} in total",
       "send": "{count, plural, one {Send} other {Send # emails}}",
       "noFormat": "No {format}, gets {got}",
-      "readAlong": "Read-aloud, {size}",
+      "readAlong": "Read-along, {size}",
       "overKindle": "{size}, over Kindle's 50 MB limit",
       "overGmail": "{size}, over Gmail's 25 MB limit",
       "kindleRejects": "Kindle rejects {format}",
@@ -13929,7 +13929,7 @@
         "formatHint": "A book without this format gets its primary edition.",
         "kindleFormatHint": "Amazon stopped accepting MOBI and AZW3 by email in 2023, so they are not offered for a Kindle. A book without this format gets its primary edition.",
         "kindleLegacyFormat": "Kindle no longer accepts {format} by email. Pick EPUB or PDF.",
-        "readAlong": "Read-aloud books",
+        "readAlong": "Read-along books",
         "readAlongAutomatic": "Automatic",
         "readAlongAutomaticHint": "Text-only when a safe copy can be made, otherwise the original.",
         "readAlongTextOnly": "Text-only EPUB",
@@ -14712,9 +14712,9 @@
           "toggleAria": "Write EPUB metadata"
         },
         "readAlong": {
-          "title": "Read-aloud EPUB",
-          "hint": "EPUBs with synced narration, such as Storyteller read-alouds. They carry their audio, so they are large and need more memory to rewrite.",
-          "toggleAria": "Write read-aloud EPUB metadata"
+          "title": "Read-along EPUB",
+          "hint": "EPUBs with synced narration, such as Storyteller read-alongs. They carry their audio, so they are large and need more memory to rewrite.",
+          "toggleAria": "Write read-along EPUB metadata"
         },
         "fb2": {
           "title": "FictionBook (FB2)",
@@ -15611,12 +15611,12 @@
     "occurrences": "Happened {count} times",
     "occurrencesShort": "x{count}",
     "readAloud": {
-      "readyTitle": "Read-aloud ready: {title}",
-      "needsReviewTitle": "Read-aloud needs review: {title}",
+      "readyTitle": "Read-along ready: {title}",
+      "needsReviewTitle": "Read-along needs review: {title}",
       "needsReviewMessage": "Part of the text could not be matched to the audio. Review it before adding it to the book.",
-      "failedTitle": "Read-aloud failed: {title}",
-      "reviewExpiringTitle": "Read-aloud review expires soon: {title}",
-      "reviewExpiringMessage": "The generated read-aloud will be discarded in a few days unless you review it.",
+      "failedTitle": "Read-along failed: {title}",
+      "reviewExpiringTitle": "Read-along review expires soon: {title}",
+      "reviewExpiringMessage": "The generated read-along will be discarded in a few days unless you review it.",
       "untitledBook": "Untitled book"
     },
     "bookDock": {
@@ -15697,8 +15697,8 @@
           "description": "When a bulk rename or a move of books between libraries completes or fails."
         },
         "readAloud": {
-          "label": "Read-aloud generation",
-          "description": "When a read-aloud you started is ready, needs your review, or fails."
+          "label": "Read-along generation",
+          "description": "When a read-along you started is ready, needs your review, or fails."
         },
         "storyGuides": {
           "label": "Story guides",
@@ -17745,7 +17745,7 @@
       }
     },
     "readAlong": {
-      "accessDenied": "You need the permission to generate read-aloud books to pair ebooks with audiobooks.",
+      "accessDenied": "You need the permission to generate read-along books to pair ebooks with audiobooks.",
       "search": "Search audiobooks",
       "library": "Library",
       "allLibraries": "All libraries",
@@ -18379,11 +18379,11 @@
         "completed": "Story guide ready."
       },
       "read-along": {
-        "label": "Read-aloud",
-        "next": "Next in read-alouds",
-        "position": "#{position} in read-alouds",
-        "completed": "Read-aloud added to the book.",
-        "completedWarnings": "Read-aloud added, with warnings.",
+        "label": "Read-along",
+        "next": "Next in read-alongs",
+        "position": "#{position} in read-alongs",
+        "completed": "Read-along added to the book.",
+        "completedWarnings": "Read-along added, with warnings.",
         "review": "Ready for review on the book page.",
         "reviewUntil": "Ready for review on the book page until {date}."
       },
@@ -18490,7 +18490,7 @@
           "book-embed-audio-cover": "Embed audiobook covers",
           "author-refresh-metadata": "Refresh author metadata",
           "book-move": "Move books",
-          "book-read-aloud": "Queue read-alouds",
+          "book-read-aloud": "Queue read-alongs",
           "book-story-guide": "Queue story guides"
         },
         "next": "Next in your bulk actions",
@@ -18532,7 +18532,7 @@
         "book-refresh-metadata": "Refreshing metadata",
         "author-refresh-metadata": "Refreshing author metadata",
         "book-move": "Moving books",
-        "book-read-aloud": "Queueing read-alouds",
+        "book-read-aloud": "Queueing read-alongs",
         "book-story-guide": "Queueing story guides"
       },
       "count": "{processed} / {total}",
@@ -18744,7 +18744,7 @@
   },
   "delivery": {
     "readAloud": {
-      "label": "Read-aloud EPUB delivery",
+      "label": "Read-along EPUB delivery",
       "automatic": "Automatic: prefer text-only, allow original fallback.",
       "textOnly": "Text-only EPUB",
       "original": "Original EPUB with narration",

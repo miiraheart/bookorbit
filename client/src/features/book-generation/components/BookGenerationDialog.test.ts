@@ -54,7 +54,7 @@ describe('BookGenerationDialog', () => {
     await flushPromises()
     expect(document.querySelector<HTMLSelectElement>('select[id$="-highlighting"]')?.value).toBe('word')
     expect(request).toHaveBeenCalledTimes(1)
-    const queue = button('Queue read-alouds')!
+    const queue = button('Queue read-alongs')!
     queue.click()
     queue.click()
     await flushPromises()

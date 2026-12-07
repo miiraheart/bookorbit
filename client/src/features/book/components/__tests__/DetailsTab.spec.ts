@@ -657,7 +657,7 @@ describe('DetailsTab - present state', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Read-aloud EPUB')
+    expect(wrapper.text()).toContain('Read-along EPUB')
     expect(wrapper.text()).toContain('25%')
   })
 

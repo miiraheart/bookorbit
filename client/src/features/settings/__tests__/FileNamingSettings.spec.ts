@@ -227,7 +227,7 @@ describe('FileNamingSettings', () => {
     const wrapper = await mountPage()
     await editPattern(wrapper, '{title}< ({readaloud})>')
 
-    expect(wrapper.text()).toContain('Read-aloud comparison')
+    expect(wrapper.text()).toContain('Read-along comparison')
     expect(wrapper.text()).toContain('Plain EPUB')
     expect(wrapper.text()).toContain('Neuromancer (readaloud)')
   })
