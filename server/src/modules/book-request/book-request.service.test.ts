@@ -3036,6 +3036,18 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(result.possiblyOwned).toBeNull();
   });
 
+  it('settles on a hidden book for a requester exempted for what they request only when the match is certain', async () => {
+    const exempt = { ...noFilters, excludeTagIds: [HIDDEN_TAG], exemptRequestsFromUserId: 1 };
+
+    const sure = withShelf([14, 16]);
+    await sure.service.submit(ebookRequest, user({ contentFilters: exempt }));
+    expect(sure.repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
+
+    const loose = withShelf([14, 16]);
+    await loose.service.submit({ ...ebookRequest, isbn13: '9781945492624' }, user({ contentFilters: exempt }));
+    expect(loose.repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+  });
+
   it('never names a book the filters hide in a hint, even to a requester exempted for what they request', async () => {
     const { service, repo } = withShelf([14, 16]);
     const exempt = { ...noFilters, excludeTagIds: [HIDDEN_TAG], exemptRequestsFromUserId: 1 };
