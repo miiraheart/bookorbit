@@ -1,6 +1,7 @@
 import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
+import type { BookIdentity } from '../book-request.repository';
 import { isbn13ToIsbn10, isEditionIdProvider, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
 
 /** What a lookup says about the one edition it found, which is wrong for the file when that is another edition. */
@@ -15,6 +16,7 @@ const EDITION_DESCRIPTION_FIELDS = ['coverUrl', 'description', 'language'] as co
  * The request's ISBN is not the file's: it names the work as it was found, often another format's
  * edition (the ebook's ISBN when its audiobook is asked for from the ebook's page). It stays on the
  * request, where pairing reads it as a key to the book it was asked from, and the file keeps its own.
+ * `source` is that book, when the request was made from one.
  *
  * The lookup searches with the file's tags and takes its best guess, which can be another edition
  * or carry a provider's junk author ("TRN Harpman"). The person who made the request picked the
@@ -24,6 +26,7 @@ export function requestImportIdentity(
   request: Pick<BookRequestRow, 'title' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId' | 'metadataSources'>,
   embedded: BookDockMetadata | null,
   fetched: BookDockMetadata | null = null,
+  source: BookIdentity | null = null,
 ): BookDockMetadata {
   const identity: BookDockMetadata = {};
 
@@ -47,12 +50,13 @@ export function requestImportIdentity(
   else if (embeddedAuthors.length) identity.authors = embeddedAuthors;
 
   // Both spellings come from the one source, so the lookup's ISBN-10 of another edition never sits
-  // beside the file's ISBN-13, and a lookup that found another work leaves no ISBN behind.
+  // beside the file's ISBN-13, and a lookup that found another work leaves no ISBN behind. Nor does
+  // one that found the book the request was made from: that is the other format's edition.
   const isbn13 = canonicalizeBookRequestIsbn(embedded?.isbn10, embedded?.isbn13);
   if (isbn13) {
     identity.isbn13 = isbn13;
     identity.isbn10 = isbn13ToIsbn10(isbn13);
-  } else if (disagrees && (fetched?.isbn13 || fetched?.isbn10)) {
+  } else if ((disagrees || lookupFoundSource(source, fetched)) && (fetched?.isbn13 || fetched?.isbn10)) {
     identity.isbn13 = null;
     identity.isbn10 = null;
   }
@@ -69,6 +73,13 @@ export function requestImportIdentity(
 
 function named(authors: ReadonlyArray<string | null | undefined> | null | undefined): string[] {
   return (authors ?? []).map((author) => author?.trim() ?? '').filter(Boolean);
+}
+
+/** The lookup's ISBN is the one the book the request was made from carries, which is the other format's. */
+function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadata | null): boolean {
+  if (!source || !fetched) return false;
+  const own = workKeys({ isbns: [source.isbn13, source.isbn10] }).isbn13s;
+  return [...workKeys({ isbns: [fetched.isbn13, fetched.isbn10] }).isbn13s].some((isbn) => own.has(isbn));
 }
 
 /** The lookup names an ISBN the request never listed, or authors who share no surname with the request's. */

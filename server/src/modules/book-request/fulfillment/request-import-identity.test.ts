@@ -1,6 +1,7 @@
 import type { BookDockMetadata } from '@bookorbit/types';
 
 import { mergeBookDockMetadata } from '../../book-dock/book-dock-finalize.service';
+import type { BookIdentity } from '../book-request.repository';
 import { requestImportIdentity } from './request-import-identity';
 
 type IdentityRequest = Parameters<typeof requestImportIdentity>[0];
@@ -35,8 +36,13 @@ const HARPMAN_LOOKUP = {
   description: 'A woman in a cage.',
 } as BookDockMetadata;
 
-function filedAs(request: IdentityRequest, embedded: BookDockMetadata | null, fetched: BookDockMetadata | null): BookDockMetadata | null {
-  return mergeBookDockMetadata(embedded, mergeBookDockMetadata(fetched, requestImportIdentity(request, embedded, fetched), null), null);
+function filedAs(
+  request: IdentityRequest,
+  embedded: BookDockMetadata | null,
+  fetched: BookDockMetadata | null,
+  source: BookIdentity | null = null,
+): BookDockMetadata | null {
+  return mergeBookDockMetadata(embedded, mergeBookDockMetadata(fetched, requestImportIdentity(request, embedded, fetched, source), null), null);
 }
 
 describe('requestImportIdentity', () => {
@@ -163,6 +169,17 @@ describe('requestImportIdentity', () => {
   it("files the request's work id, which every edition shares", () => {
     expect(requestImportIdentity({ ...HARPMAN_REQUEST, providerKey: 'hardcover', providerId: 'i-who-have-never-known-men' }, null)).toMatchObject({
       hardcoverId: 'i-who-have-never-known-men',
+    });
+  });
+
+  it('files no ISBN a lookup took from the ebook the audiobook was asked for from, though it agrees with the request', () => {
+    const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'] };
+    const lookup = { ...HARPMAN_LOOKUP, isbn13: '9781473570801', isbn10: '1473570808' } as BookDockMetadata;
+
+    expect(filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, lookup, ebook)).toMatchObject({ isbn13: null, isbn10: null, description: 'A woman in a cage.' });
+    expect(filedAs(HARPMAN_REQUEST, HARPMAN_TAGS, lookup)).toMatchObject({ isbn13: '9781473570801' });
+    expect(filedAs(HARPMAN_REQUEST, { ...HARPMAN_TAGS, isbn13: '9781529115864' } as BookDockMetadata, lookup, ebook)).toMatchObject({
+      isbn13: '9781529115864',
     });
   });
 

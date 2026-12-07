@@ -241,11 +241,13 @@ export class RequestVerificationService implements OnModuleInit {
     const folderId = join?.folderId ?? fallback?.folderId ?? request.targetFolderId ?? (await this.resolveFolder(libraryId));
     if (folderId === null) return { ok: false, reason: 'the destination library has no folder to file the book into' };
 
+    // The book the request was made from, whose edition the lookup may have found instead of the file's.
+    const source = request.targetBookId === null ? null : ((await this.requests.findBookIdentity(request.targetBookId)) ?? null);
     const result = await this.finalizeService.finalizeManagedFile(file.id, {
       libraryId: libraryId ?? undefined,
       folderId,
       ...(join ? { joinBook: join.joinBook } : {}),
-      identity: requestImportIdentity(request, file.embeddedMetadata, file.fetchedMetadata),
+      identity: requestImportIdentity(request, file.embeddedMetadata, file.fetchedMetadata, source),
     });
     if (!result.success) return { ok: false, reason: result.message ?? 'the Library Dock could not file this book' };
     if (join) {

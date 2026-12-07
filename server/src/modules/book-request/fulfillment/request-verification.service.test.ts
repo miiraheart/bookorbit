@@ -356,6 +356,7 @@ describe('RequestVerificationService against the configured threshold', () => {
           Promise.resolve(overrides.requestSettled ? undefined : { id, ...patch }),
         ),
       findFirstFolderId: vi.fn().mockResolvedValue(3),
+      findBookIdentity: vi.fn().mockResolvedValue(undefined),
     };
     const fulfillment = { failDownload: vi.fn().mockResolvedValue(undefined), holdForReview: vi.fn().mockResolvedValue(undefined) };
     const notifier = {
@@ -616,6 +617,7 @@ describe('RequestVerificationService review surface', () => {
       update: vi.fn().mockResolvedValue(undefined),
       updateIf: vi.fn().mockImplementation((id: number, _expected: unknown, patch: Record<string, unknown>) => Promise.resolve({ id, ...patch })),
       findFirstFolderId: vi.fn().mockResolvedValue(overrides.firstFolderId === undefined ? 3 : overrides.firstFolderId),
+      findBookIdentity: vi.fn().mockResolvedValue(undefined),
     };
     const fulfillment = { failDownload: vi.fn().mockResolvedValue(undefined), holdForReview: vi.fn().mockResolvedValue(undefined) };
     const notifier = {
@@ -952,6 +954,21 @@ describe('RequestVerificationService review surface', () => {
         expect.any(Array),
         expect.objectContaining({ status: 'available', targetBookId: null, targetLibraryId: 8, targetFolderId: 9 }),
       );
+    });
+
+    it('files no ISBN the lookup took from the ebook the audiobook was asked for from, and reads only that book', async () => {
+      const { service, finalizeService, requests, dockRepo } = makeService({
+        requestRow: { mediaKind: 'audiobook', targetBookId: 42, isbn13: '9780441013593' },
+        dockRow: { id: 100, fileName: 'dune.mp3', fetchedMetadata: metadata({ isbn13: '9780441013593' }), embeddedMetadata: null },
+      });
+      dockRepo.findLibraryFormats.mockResolvedValue({ allowedFormats: ['mp3'] });
+      requests.findBookIdentity.mockResolvedValue({ isbn13: '9780441013593', isbn10: null, authors: ['Frank Herbert'] });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(requests.findBookIdentity).toHaveBeenCalledWith(42);
+      const [, override] = finalizeService.finalizeManagedFile.mock.calls[0] as [number, { identity: Record<string, unknown> }];
+      expect(override.identity).toMatchObject({ isbn13: null, isbn10: null });
     });
 
     it('keeps a compatible destination already chosen at approval', async () => {

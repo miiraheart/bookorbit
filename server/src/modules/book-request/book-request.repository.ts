@@ -182,6 +182,13 @@ export interface BookPlacement {
   allowedFormats: string[];
 }
 
+/** What a book on the shelf says it is, for a request made from it. */
+export interface BookIdentity {
+  isbn13: string | null;
+  isbn10: string | null;
+  authors: string[];
+}
+
 /** The other half of a pair, joined back onto the same table. */
 const companionRequests = alias(bookRequests, 'companion');
 
@@ -667,6 +674,26 @@ export class BookRequestRepository {
       .where(and(eq(bookFiles.bookId, bookId), eq(bookFiles.role, 'content')));
     const formats = new Set(rows.map((row) => row.format?.toLowerCase()).filter((format): format is string => Boolean(format)));
     return new Set(BOOK_REQUEST_MEDIA_KINDS.filter((kind) => BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[kind].some((format) => formats.has(format))));
+  }
+
+  /** The ISBNs and authors (in their order) a book states, or undefined when it is gone. */
+  async findBookIdentity(bookId: number): Promise<BookIdentity | undefined> {
+    const { authors, bookAuthors, bookMetadata } = schema;
+    const [row] = await this.db
+      .select({
+        isbn13: bookMetadata.isbn13,
+        isbn10: bookMetadata.isbn10,
+        authors: sql<string[] | null>`(
+          SELECT array_agg(${authors.name} ORDER BY ${bookAuthors.displayOrder}, ${authors.id})
+          FROM ${bookAuthors} INNER JOIN ${authors} ON ${authors.id} = ${bookAuthors.authorId}
+          WHERE ${bookAuthors.bookId} = ${books.id}
+        )`,
+      })
+      .from(books)
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .where(eq(books.id, bookId))
+      .limit(1);
+    return row ? { isbn13: row.isbn13, isbn10: row.isbn10, authors: row.authors ?? [] } : undefined;
   }
 
   private async insertWithAliases(tx: RequestWriteExecutor, data: NewBookRequestRow, aliasKeys: string[]): Promise<BookRequestRow> {
