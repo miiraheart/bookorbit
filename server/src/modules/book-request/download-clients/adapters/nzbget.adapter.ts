@@ -11,7 +11,7 @@ import type {
   OwnedDownloadClientInventory,
   ResolvedClientConfig,
 } from '../download-client-adapter';
-import { ownedCategories } from '../download-client-adapter';
+import { HELD_DOWNLOAD_FAILED, HeldDownloadFailedException, ownedCategories } from '../download-client-adapter';
 import { type ContentRemovalPlan, DownloadContentRemovalService, remoteFolderName } from '../download-content-removal.service';
 import { basicAuthHeader, endpointUrl, fetchClient, readClientJson, throwForClientServerError } from './client-http.utils';
 
@@ -59,7 +59,14 @@ export class NzbgetAdapter implements DownloadClientAdapter {
   async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
     if (!release.nzbFile?.length) throw new BadRequestException('An NZBGet grab needs an NZB file');
     const dupeKey = ownedKey(config.id, release.clientKey);
-    if (await this.findByDupeKeys(new Set([release.clientKey]), config)) return { clientKey: release.clientKey };
+    const held = (await this.findByDupeKeys(new Set([release.clientKey]), config))?.get(release.clientKey);
+    if (held && toStatus(held.item, held.location, config.id).state === 'failed') {
+      this.logger.warn(
+        `[download_client.add] [fail] clientId=${config.id} clientKey=${release.clientKey} status=${sanitizeLogValue(held.item.Status ?? 'unknown')} adopted=false - NZBGet holds this job failed from an earlier grab, so it was left untouched`,
+      );
+      throw new HeldDownloadFailedException(HELD_DOWNLOAD_FAILED);
+    }
+    if (held) return { clientKey: release.clientKey };
 
     const filename = safeNzbName(release.nzbFileName);
     // The v16 signature remains accepted by current NZBGet and also works before v25 added

@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 import type { ResolvedClientConfig } from '../download-client-adapter';
+import { HeldDownloadFailedException } from '../download-client-adapter';
 import { TransmissionAdapter } from './transmission.adapter';
 
 const INFO_HASH = 'c9e15763f722f23e98a29decdfae341b98d53056';
@@ -185,6 +186,17 @@ describe('TransmissionAdapter', () => {
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
       });
+    });
+
+    it('refuses a held torrent whose data is gone without setting anything on it', async () => {
+      const { calls, handlers } = mockRpc();
+      handlers.set('torrent-add', () => success({ 'torrent-duplicate': { hashString: INFO_HASH } }));
+      handlers.set('torrent-get', () => success({ torrents: [{ hashString: INFO_HASH, status: 0, error: 3, errorString: 'No data found!' }] }));
+
+      await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH, seedRatioGoal: 2 }, config())).rejects.toThrow(
+        HeldDownloadFailedException,
+      );
+      expect(calls.filter((call) => call.method !== 'torrent-add' && call.method !== 'torrent-get' && call.method !== 'session-get')).toEqual([]);
     });
 
     it('sets the seed ratio goal so the client, not BookOrbit, enforces it', async () => {

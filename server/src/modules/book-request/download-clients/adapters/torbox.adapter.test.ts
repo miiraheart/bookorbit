@@ -17,7 +17,7 @@ vi.mock('dns/promises', async (importOriginal) => ({
 
 import { forgetDispatchers } from '../../../../common/utils/safe-fetch';
 import type { ResolvedClientConfig } from '../download-client-adapter';
-import { legacyStagedClientDir, stagedClientDir } from '../download-client-adapter';
+import { HeldDownloadFailedException, legacyStagedClientDir, stagedClientDir } from '../download-client-adapter';
 import { TorboxAdapter } from './torbox.adapter';
 import { TorboxApiClient } from './torbox.api';
 import type { TorboxTorrent } from './torbox.api';
@@ -126,6 +126,15 @@ describe('TorboxAdapter', () => {
     api.findByHashes.mockResolvedValue(new Map([[CLIENT_KEY, torrent()]]));
 
     await expect(adapter.add({ clientKey: CLIENT_KEY }, config())).resolves.toEqual({ clientKey: CLIENT_KEY });
+    expect(api.createTorrent).not.toHaveBeenCalled();
+  });
+
+  it('refuses an existing torrent TorBox reports failed rather than adopting it', async () => {
+    api.findByHashes.mockResolvedValue(new Map([[CLIENT_KEY, torrent({ state: 'error' })]]));
+
+    await expect(adapter.add({ magnet: 'magnet:?xt=urn:btih:' + CLIENT_KEY, clientKey: CLIENT_KEY }, config())).rejects.toBeInstanceOf(
+      HeldDownloadFailedException,
+    );
     expect(api.createTorrent).not.toHaveBeenCalled();
   });
 

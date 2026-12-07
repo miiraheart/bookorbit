@@ -12,7 +12,7 @@ import type {
   ResolvedClientConfig,
   SeedInfo,
 } from '../download-client-adapter';
-import { ownedCategories } from '../download-client-adapter';
+import { HeldDownloadFailedException, ownedCategories } from '../download-client-adapter';
 import { endpointUrl, fetchClient, readClientJson, throwForClientServerError } from './client-http.utils';
 
 const LABEL = 'Deluge';
@@ -137,7 +137,14 @@ export class DelugeAdapter implements DownloadClientAdapter {
       // Deluge refuses a torrent it already holds outright rather than adopting it. An earlier
       // attempt on this release leaves its torrent behind when the import fails, and without this
       // every retry of that release is refused forever. Only the client can say which case it is.
-      if (!(await this.holds(release.clientKey, config))) throw error;
+      const held = await this.heldTorrent(release.clientKey, config);
+      if (!held) throw error;
+      if (mapState(held) === 'failed') {
+        this.logger.warn(
+          `[download_client.add] [fail] clientId=${config.id} hash=${release.clientKey.toLowerCase()} state=${sanitizeLogValue(held.state ?? 'unknown')} adopted=false - the client holds this torrent broken from an earlier grab, so it was left untouched`,
+        );
+        throw new HeldDownloadFailedException();
+      }
       this.logger.log(
         `[download_client.add] [end] clientId=${config.id} hash=${release.clientKey.toLowerCase()} adopted=true - the client already held this torrent`,
       );
@@ -149,16 +156,20 @@ export class DelugeAdapter implements DownloadClientAdapter {
   }
 
   /**
-   * Whether the client is already holding this exact infohash. Any failure to find out answers
-   * "no", so an unreachable client surfaces the add failure rather than a false success.
+   * The torrent the client already holds under this exact infohash, if any. Any failure to find
+   * out answers "none", so an unreachable client surfaces the add failure rather than a false success.
    */
-  private async holds(clientKey: string, config: ResolvedClientConfig): Promise<boolean> {
+  private async heldTorrent(clientKey: string, config: ResolvedClientConfig): Promise<DelugeTorrent | null> {
     const hash = clientKey.toLowerCase();
     try {
-      const result = await this.rpc<Record<string, DelugeTorrent> | null>(config, 'core.get_torrents_status', [{ id: [hash] }, ['hash']]);
-      return Object.keys(result ?? {}).some((key) => key.toLowerCase() === hash);
+      const result = await this.rpc<Record<string, DelugeTorrent> | null>(config, 'core.get_torrents_status', [
+        { id: [hash] },
+        ['hash', 'state', 'progress', 'is_finished'],
+      ]);
+      const key = Object.keys(result ?? {}).find((candidate) => candidate.toLowerCase() === hash);
+      return key === undefined ? null : (result![key] ?? {});
     } catch {
-      return false;
+      return null;
     }
   }
 

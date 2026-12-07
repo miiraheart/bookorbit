@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 import type { ResolvedClientConfig } from '../download-client-adapter';
+import { HeldDownloadFailedException } from '../download-client-adapter';
 import { DelugeAdapter } from './deluge.adapter';
 
 const INFO_HASH = 'c9e15763f722f23e98a29decdfae341b98d53056';
@@ -231,6 +232,18 @@ describe('DelugeAdapter', () => {
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
       });
+    });
+
+    it('refuses a held torrent in an error state without labelling it', async () => {
+      const { calls, handlers } = mockRpc();
+      handlers.set('core.add_torrent_magnet', () => failure('Torrent already in session'));
+      handlers.set('core.get_torrents_status', () => result({ [INFO_HASH]: { hash: INFO_HASH, state: 'Error' } }));
+      handlers.set('core.get_enabled_plugins', () => result(['Label']));
+
+      await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).rejects.toThrow(
+        HeldDownloadFailedException,
+      );
+      expect(calls.filter((call) => call.method.startsWith('label.'))).toEqual([]);
     });
 
     it('surfaces a refusal the client cannot account for with a held torrent', async () => {

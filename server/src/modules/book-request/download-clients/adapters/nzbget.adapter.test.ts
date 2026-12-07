@@ -11,6 +11,7 @@ vi.mock('dns/promises', async (importOriginal) => ({
 }));
 
 import type { ResolvedClientConfig } from '../download-client-adapter';
+import { HeldDownloadFailedException } from '../download-client-adapter';
 import { forgetDispatchers } from '../../../../common/utils/safe-fetch';
 import type { DownloadContentRemovalService } from '../download-content-removal.service';
 import { NzbgetAdapter } from './nzbget.adapter';
@@ -133,6 +134,15 @@ describe('NzbgetAdapter', () => {
     await new NzbgetAdapter(contentRemoval()).add({ nzbFile: Buffer.from('<nzb />'), clientKey: CLIENT_KEY }, config());
 
     expect(calls.some((call) => call.method === 'append')).toBe(false);
+  });
+
+  it('refuses a failed history item for the same release without appending or touching it', async () => {
+    const calls = mockRpc({ listgroups: [], history: [{ NZBID: 3, DupeKey: `bookorbit:9:${CLIENT_KEY}`, Status: 'FAILURE/HEALTH' }] });
+
+    await expect(new NzbgetAdapter(contentRemoval()).add({ nzbFile: Buffer.from('<nzb />'), clientKey: CLIENT_KEY }, config())).rejects.toThrow(
+      HeldDownloadFailedException,
+    );
+    expect(calls.map((call) => call.method)).toEqual(['listgroups', 'history']);
   });
 
   it('maps queue and successful history items into bounded download statuses', async () => {

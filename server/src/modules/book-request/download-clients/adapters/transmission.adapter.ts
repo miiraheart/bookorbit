@@ -12,7 +12,7 @@ import type {
   ResolvedClientConfig,
   SeedInfo,
 } from '../download-client-adapter';
-import { ownedCategories } from '../download-client-adapter';
+import { HeldDownloadFailedException, ownedCategories } from '../download-client-adapter';
 import { basicAuthHeader, endpointUrl, fetchClient, readClientJson, throwForClientServerError } from './client-http.utils';
 
 const LABEL = 'Transmission';
@@ -118,6 +118,13 @@ export class TransmissionAdapter implements DownloadClientAdapter {
     if (!hash) throw new BadRequestException('Transmission accepted the torrent but named no infohash');
 
     if (duplicate) {
+      const [held] = await this.status([hash], config).catch(() => []);
+      if (held?.state === 'failed') {
+        this.logger.warn(
+          `[download_client.adopt] [fail] clientId=${config.id} hash=${hash} adopted=false - the client holds this torrent broken from an earlier grab, so it was left untouched`,
+        );
+        throw new HeldDownloadFailedException();
+      }
       this.logger.log(`[download_client.adopt] [end] clientId=${config.id} hash=${hash} - the client already held this torrent`);
     }
     // The poll loop asks about the hash the grab was recorded under, so a client that named a

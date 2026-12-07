@@ -19,7 +19,7 @@ import type {
   StagedDownloadResult,
   ResolvedClientConfig,
 } from '../download-client-adapter';
-import { legacyStagedClientDir, stagedClientDir } from '../download-client-adapter';
+import { HELD_DOWNLOAD_FAILED, HeldDownloadFailedException, legacyStagedClientDir, stagedClientDir } from '../download-client-adapter';
 import { TORBOX_LABEL, TorboxApiClient } from './torbox.api';
 import type { TorboxTorrent } from './torbox.api';
 
@@ -85,8 +85,14 @@ export class TorboxAdapter implements DownloadClientAdapter {
 
     // A re-grab of something the account already holds adopts the existing item: adding it again
     // would put a second copy of the same infohash in the account.
-    const existing = await this.api.findByHashes(config, new Set([clientKey]));
-    if (existing.has(clientKey)) return { clientKey };
+    const existing = (await this.api.findByHashes(config, new Set([clientKey]))).get(clientKey);
+    if (existing?.state === 'error') {
+      this.logger.warn(
+        `[download_client.add] [fail] clientId=${config.id} clientKey=${clientKey} adopted=false - TorBox holds this torrent failed from an earlier grab, so it was left untouched`,
+      );
+      throw new HeldDownloadFailedException(HELD_DOWNLOAD_FAILED);
+    }
+    if (existing) return { clientKey };
 
     if (!release.magnet && !release.torrentFile) {
       throw new BadRequestException('A grab needs either a magnet link or a .torrent file');
