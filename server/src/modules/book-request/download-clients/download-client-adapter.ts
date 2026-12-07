@@ -210,7 +210,14 @@ export const HELD_DOWNLOAD_FAILURE_CODE = 'held_broken';
  * is left exactly as it is and only this release is refused: the failover moves on to the next one.
  */
 export class HeldDownloadFailedException extends ConflictException {
-  constructor(message: string = HELD_DOWNLOAD_FILES_GONE) {
+  /**
+   * The held download's key (a torrent's info hash), lower-cased, once the grab knows it: another
+   * indexer can list the same torrent, and the client would refuse it the same way.
+   */
+  constructor(
+    message: string = HELD_DOWNLOAD_FILES_GONE,
+    readonly clientKey: string | null = null,
+  ) {
     super({ message, errorCode: 'GRAB_RELEASE_REFUSED' satisfies GrabFailureCode, statusCode: HttpStatus.CONFLICT });
   }
 }

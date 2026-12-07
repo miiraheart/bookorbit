@@ -231,7 +231,7 @@ describe('RequestAutomationService.considerRequest', () => {
     await settle();
 
     expect(fulfillment.setRequestStatus).toHaveBeenCalledWith(7, 'searching', null, null, FROM_APPROVED);
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'release-1' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'release-1' }, null, expect.anything());
   });
 
   /**
@@ -335,7 +335,7 @@ describe('RequestAutomationService.considerRequest', () => {
       indexerMode: 'isbn-capable',
       overrides: { isbn: '9780593098233' },
     });
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'alternate' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'alternate' }, null, expect.anything());
   });
 
   it('waits twice and falls back to title and author after two ISBN searches', async () => {
@@ -366,7 +366,7 @@ describe('RequestAutomationService.considerRequest', () => {
       indexerMode: 'isbn-capable',
       overrides: { isbn: null },
     });
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'title-match' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'title-match' }, null, expect.anything());
   });
 
   it('waits once before title and author when only one ISBN is available', async () => {
@@ -383,7 +383,7 @@ describe('RequestAutomationService.considerRequest', () => {
       indexerMode: 'isbn-capable',
       overrides: { isbn: null },
     });
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'same-release' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'same-release' }, null, expect.anything());
   });
 
   it('searches title and author once without waiting when the request has no ISBN', async () => {
@@ -639,6 +639,31 @@ describe('RequestAutomationService.considerRequest', () => {
     expect(fulfillment.setRequestStatus).not.toHaveBeenCalledWith(7, 'failed', expect.anything(), null, expect.anything());
   });
 
+  it('skips another indexer listing the torrent the client holds broken, spending nothing on it', async () => {
+    const { service, fulfillment } = makeService({
+      settings: { maxAutoGrabAttempts: 1, autoRetryEnabled: false },
+      releases: [
+        release({ indexerId: 9, guid: 'held', score: 92 }),
+        release({ indexerId: 5, indexerName: 'mirror', guid: 'held-elsewhere', score: 90 }),
+        release({ indexerId: 5, indexerName: 'mirror', guid: 'fresh', score: 88 }),
+      ],
+      indexers: [indexerStatus(9, 'torrent'), indexerStatus(5, 'torrent')],
+    });
+    const passKeys: string[][] = [];
+    fulfillment.grab.mockImplementation((_id: number, dto: { releaseGuid: string }, _user: null, options: { refusedClientKeys: Set<string> }) => {
+      passKeys.push([...options.refusedClientKeys]);
+      if (dto.releaseGuid === 'fresh') return Promise.resolve({});
+      return Promise.reject(new HeldDownloadFailedException(undefined, 'c9e15763f722f23e98a29decdfae341b98d53056'));
+    });
+
+    service.considerRequest(7);
+    await settle();
+
+    expect(fulfillment.grab.mock.calls.map((call) => (call[1] as { releaseGuid: string }).releaseGuid)).toEqual(['held', 'held-elsewhere', 'fresh']);
+    expect(passKeys).toEqual([[], ['c9e15763f722f23e98a29decdfae341b98d53056'], ['c9e15763f722f23e98a29decdfae341b98d53056']]);
+    expect(fulfillment.setRequestStatus).not.toHaveBeenCalledWith(7, 'failed', expect.anything(), null, expect.anything());
+  });
+
   it('spends no more than the configured attempts however many sources are left', async () => {
     const { service, fulfillment } = makeService({
       settings: { maxAutoGrabAttempts: 2 },
@@ -735,7 +760,7 @@ describe('RequestAutomationService retry', () => {
 
     await fail(service, events);
 
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'next-best' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'next-best' }, null, expect.anything());
   });
 
   /**
@@ -881,7 +906,7 @@ describe('RequestAutomationService.sweepUnfulfilled', () => {
 
     await service.sweepUnfulfilled();
 
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'release-1' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 9, releaseGuid: 'release-1' }, null, expect.anything());
   });
 
   it('asks for nothing while the sweep is switched off', async () => {

@@ -58,6 +58,7 @@ import {
   categoryForMedium,
   type GrabMedium,
   HELD_DOWNLOAD_FAILURE_CODE,
+  HELD_DOWNLOAD_FILES_GONE,
   HeldDownloadFailedException,
 } from '../download-clients/download-client-adapter';
 import { DownloadClientConfigService } from '../download-clients/download-client-config.service';
@@ -210,7 +211,12 @@ export class RequestFulfillmentService {
    * A null `user` is the automation grabbing unattended, which is recorded on the attempt: it is
    * what makes that attempt eligible to be retried with the next-best release.
    */
-  async grab(requestId: number, dto: GrabBookRequestDto, user: RequestUser | null): Promise<BookRequestItem> {
+  async grab(
+    requestId: number,
+    dto: GrabBookRequestDto,
+    user: RequestUser | null,
+    options: { refusedClientKeys?: ReadonlySet<string> } = {},
+  ): Promise<BookRequestItem> {
     const joined = await this.requests.findById(requestId);
     if (!joined) throw new NotFoundException('Book request not found');
     const request = joined.request;
@@ -238,7 +244,7 @@ export class RequestFulfillmentService {
     }
 
     try {
-      return await this.startGrab(requestId, request.mediaKind, dto, user);
+      return await this.startGrab(requestId, request.mediaKind, dto, user, options.refusedClientKeys);
     } catch (error) {
       // The claim is only good while this attempt is live. Anything that stops it hands the request
       // back in the state it was found in, so the picker still offers another release - but only if
@@ -254,6 +260,7 @@ export class RequestFulfillmentService {
     mediaKind: BookRequestRow['mediaKind'],
     dto: GrabBookRequestDto,
     user: RequestUser | null,
+    refusedClientKeys?: ReadonlySet<string>,
   ): Promise<BookRequestItem> {
     // Asking the source is the part worth recording when it refuses, because a refusal nobody
     // recorded is exactly the one that gets asked about later: "it downloaded from the second
@@ -266,6 +273,11 @@ export class RequestFulfillmentService {
       await this.recordRefusedAttempt(requestId, dto, user, error);
       throw error;
     }
+
+    // The same torrent from another indexer, after the client refused it as held broken in this
+    // pass: nothing is written and nothing is asked of the client.
+    const clientKey = grab.clientKey.toLowerCase();
+    if (refusedClientKeys?.has(clientKey)) throw new HeldDownloadFailedException(HELD_DOWNLOAD_FILES_GONE, clientKey);
 
     // Deliberately outside it: this refuses on the routing alone, before anything is asked of a
     // client, and an attempt nothing was ever asked to take is not an attempt.
@@ -352,7 +364,7 @@ export class RequestFulfillmentService {
       // every torrent alike, while a file BookOrbit fetches itself was refused by the source. The
       // client's configured name lets the picker say which one, in the reader's language. A broken
       // copy held from an earlier grab says nothing about the client, only about this release.
-      if (heldFailed) throw error;
+      if (heldFailed) throw new HeldDownloadFailedException(message, grab.clientKey.toLowerCase());
       throw withGrabCode(
         error,
         client === null ? 'GRAB_SOURCE_REFUSED' : isServiceUnavailable(error) ? 'GRAB_CLIENT_UNAVAILABLE' : 'GRAB_CLIENT_REFUSED',

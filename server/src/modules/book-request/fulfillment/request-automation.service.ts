@@ -347,6 +347,8 @@ export class RequestAutomationService implements OnModuleInit {
     alreadySpent: number,
   ): Promise<void> {
     const blocked = new BlockedSources(pick.indexers);
+    // Torrents the client refused as held broken: another indexer listing the same one is skipped.
+    const heldKeys = new Set<string>();
     const failures: AttemptFailure[] = [];
     const limit = settings.maxAutoGrabAttempts;
     let spent = alreadySpent;
@@ -361,12 +363,21 @@ export class RequestAutomationService implements OnModuleInit {
 
       spent++;
       try {
-        await this.fulfillment.grab(requestId, { indexerId: release.indexerId, releaseGuid: release.guid }, null);
+        await this.fulfillment.grab(requestId, { indexerId: release.indexerId, releaseGuid: release.guid }, null, { refusedClientKeys: heldKeys });
         this.logger.log(
           `[book_request.auto_grab] [end] requestId=${requestId} trigger=${trigger} attempt=${spent}/${limit} indexerId=${release.indexerId} indexer="${sanitizeLogValue(release.indexerName)}" score=${release.score} skipped=${skipped} refused=${failures.length} floor=${settings.autoGrabMinScore} - grabbed unattended`,
         );
         return;
       } catch (error: unknown) {
+        if (error instanceof HeldDownloadFailedException && error.clientKey && heldKeys.has(error.clientKey)) {
+          spent--;
+          skipped++;
+          this.logger.log(
+            `[book_request.auto_grab] [end] requestId=${requestId} trigger=${trigger} indexerId=${release.indexerId} indexer="${sanitizeLogValue(release.indexerName)}" release="${sanitizeLogValue(release.title)}" hash=${error.clientKey} - skipped, the same torrent the client holds broken`,
+          );
+          continue;
+        }
+        if (error instanceof HeldDownloadFailedException && error.clientKey) heldKeys.add(error.clientKey);
         const message = error instanceof Error ? error.message : String(error);
         const code = grabFailureCode(error);
         failures.push({ indexerName: release.indexerName, message });

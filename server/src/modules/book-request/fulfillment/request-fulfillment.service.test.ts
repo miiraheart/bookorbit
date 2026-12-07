@@ -260,6 +260,25 @@ describe('RequestFulfillmentService.grab', () => {
     );
   });
 
+  it('names the held torrent on the refusal, and refuses it unasked when the pass already met it', async () => {
+    const { service, downloads, adapter, requests } = makeService();
+    adapter.add.mockRejectedValue(new HeldDownloadFailedException());
+
+    const failure = await service.grab(7, { magnet: MAGNET.replace(INFO_HASH, INFO_HASH.toUpperCase()) }, null).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(HeldDownloadFailedException);
+    expect((failure as HeldDownloadFailedException).clientKey).toBe(INFO_HASH);
+
+    downloads.create.mockClear();
+    adapter.add.mockClear();
+    const again = await service.grab(7, { magnet: MAGNET }, null, { refusedClientKeys: new Set([INFO_HASH]) }).catch((error: unknown) => error);
+
+    expect(again).toBeInstanceOf(HeldDownloadFailedException);
+    expect((again as HeldDownloadFailedException).clientKey).toBe(INFO_HASH);
+    expect(downloads.create).not.toHaveBeenCalled();
+    expect(adapter.add).not.toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenLastCalledWith(7, ['grabbed'], { status: 'approved' });
+  });
+
   it('retries one transient client failure for automation without creating another attempt', async () => {
     vi.useFakeTimers();
     try {
