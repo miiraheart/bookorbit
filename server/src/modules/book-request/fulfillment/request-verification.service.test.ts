@@ -394,7 +394,7 @@ describe('RequestVerificationService against the configured threshold', () => {
       await new Promise((resolve) => setImmediate(resolve));
     };
 
-    return { ingest, finalizeService, downloads, requests, notifier, fulfillment, companions, pairing };
+    return { ingest, finalizeService, downloads, requests, notifier, fulfillment, companions, pairing, dockRepo };
   }
 
   it('files the book when its score clears the configured threshold', async () => {
@@ -419,8 +419,48 @@ describe('RequestVerificationService against the configured threshold', () => {
 
     await ingest();
 
-    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55);
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, { embedded: null, releaseTitle: undefined });
     expect(companions.handOn).toHaveBeenCalledBefore(pairing.pairImported);
+  });
+
+  it("hands pairing the file's own tag title and the release name, which the filed title no longer carries, but not a chapter title", async () => {
+    const { ingest, pairing, downloads, dockRepo } = makeService(70);
+    const grabbed = {
+      id: 11,
+      requestId: 7,
+      status: 'importing',
+      bookDockFileId: 100,
+      holdForReview: false,
+      releaseTitle: 'Frank Herbert - Dune (Abridged) 2007 64kbps',
+    };
+    downloads.findByBookDockFileId.mockResolvedValue(grabbed);
+    const embedded = metadata({ title: 'Dune', abridged: true });
+    dockRepo.findById.mockResolvedValue({
+      id: 100,
+      fileName: 'dune.m4b',
+      fetchedMetadata: metadata({ authors: ['F. Herbert'] }),
+      embeddedMetadata: embedded,
+    });
+
+    await ingest();
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, {
+      embedded,
+      releaseTitle: grabbed.releaseTitle,
+    });
+
+    const chapter = makeService(70);
+    chapter.downloads.findByBookDockFileId.mockResolvedValue(grabbed);
+    chapter.dockRepo.findById.mockResolvedValue({
+      id: 100,
+      fileName: 'dune.m4b',
+      fetchedMetadata: embedded,
+      embeddedMetadata: metadata({ title: 'Track 01' }),
+    });
+    await chapter.ingest();
+    expect(chapter.pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, {
+      embedded: null,
+      releaseTitle: grabbed.releaseTitle,
+    });
   });
 
   it('does not pair a book the request no longer claims', async () => {
@@ -891,7 +931,7 @@ describe('RequestVerificationService review surface', () => {
 
     await service.fileHeldImport(7, { id: 9 } as never);
 
-    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55);
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, expect.anything());
   });
 
   it('files a held import and settles its request even when pairing it breaks', async () => {
@@ -977,7 +1017,7 @@ describe('RequestVerificationService review surface', () => {
       await service.fileHeldImport(7, { id: 9 } as never);
 
       expect(requests.updateIf).toHaveBeenCalledWith(7, expect.any(Array), expect.objectContaining({ targetBookId: null }));
-      expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7, sourceBookId: 42 }), 55);
+      expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7, sourceBookId: 42 }), 55, expect.anything());
     });
 
     it('reads the ebook a request that never joined it was made from', async () => {
@@ -1195,7 +1235,7 @@ describe('RequestVerificationService when a held file leaves the Book Dock', () 
     const reportExit = await handler([100]);
     await reportExit(100, { kind: 'filed', bookId: 55 });
 
-    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(heldRequest, 55);
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(heldRequest, 55, expect.objectContaining({ embedded: null }));
   });
 
   it('fails the request the way its own Discard does when the held file is discarded', async () => {

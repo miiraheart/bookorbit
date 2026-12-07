@@ -55,7 +55,7 @@ import { RequestAutomationSettingsService } from './request-automation-settings.
 import { RequestCompanionService } from './request-companion.service';
 import { RequestFulfillmentService } from './request-fulfillment.service';
 import { requestImportIdentity } from './request-import-identity';
-import { RequestImportPairingService } from './request-import-pairing.service';
+import { RequestImportPairingService, type ImportedFileNames } from './request-import-pairing.service';
 
 /**
  * Below this, the imported file is held in the dock for a human to look at rather than filed.
@@ -292,7 +292,7 @@ export class RequestVerificationService implements OnModuleInit {
       meta: { requestId: request.id, bookId: result.bookId ?? null },
     });
     if (result.bookId != null) await this.companions.handOn(request, result.bookId);
-    if (result.bookId != null && !join) await this.pairing.pairImported(request, result.bookId);
+    if (result.bookId != null && !join) await this.pairing.pairImported(request, result.bookId, importedFileNames(download, file.embeddedMetadata));
     this.gateway.emitChanged();
 
     return { ok: true, bookId: result.bookId ?? null };
@@ -591,7 +591,7 @@ export class RequestVerificationService implements OnModuleInit {
         meta: { requestId: request.id, bookId },
       });
       await this.companions.handOn(request, bookId);
-      await this.pairing.pairImported(request, bookId);
+      await this.pairing.pairImported(request, bookId, importedFileNames(download, null));
     } finally {
       this.gateway.emitChanged();
     }
@@ -939,6 +939,15 @@ function nonEmpty(value: string | null | undefined): string | null {
 
 function isCount(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/** The names the file came with, for pairing to read its edition from; a chapter-like tag title says nothing. */
+function importedFileNames(download: BookRequestDownloadRow, embedded: BookDockMetadata | null): ImportedFileNames {
+  const title = embedded?.title?.trim();
+  return {
+    embedded: embedded && title && !isChapterLikeTitle(title) ? embedded : null,
+    releaseTitle: download.releaseTitle,
+  };
 }
 
 function unitTitleFallback(row: { unitDirectory: string | null }): string | null {

@@ -184,17 +184,25 @@ describe('RequestImportPairingService', () => {
       expect(store.suggested).toEqual({ '900': [501] });
     });
 
-    it('only suggests it when the import is abridged and the ebook says it is whole', async () => {
-      const { service, linkRepo } = setup(
-        [
-          { ...pageEbook, title: 'I Who Have Never Known Men (Unabridged)' },
-          { ...imported, title: 'I Who Have Never Known Men (Abridged)' },
-        ],
-        { libraryIds: [14, 19] },
-      );
+    it.each([
+      ['its release says abridged', { releaseTitle: 'Jacqueline Harpman - I Who Have Never Known Men (Abridged) [2019] 64kbps' }],
+      ['its tags say abridged', { embedded: { title: 'I Who Have Never Known Men', abridged: true } }],
+      ['its tags name one part', { embedded: { title: 'I Who Have Never Known Men, Part One' } }],
+    ])('only suggests the plain ebook when %s, though it was filed under the ebook title', async (_case, file) => {
+      const { service, linkRepo } = setup([pageEbook, imported], { libraryIds: [14, 19] });
 
-      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'suggested', bookIds: [501] });
+      await expect(service.pairImported(fromPage, 900, file)).resolves.toEqual({ kind: 'suggested', bookIds: [501] });
       expect(linkRepo.transaction).not.toHaveBeenCalled();
+    });
+
+    it('still links it when its release and tags only say unabridged', async () => {
+      const { service } = setup([pageEbook, imported], { libraryIds: [14, 19] });
+      const file = {
+        embedded: { title: 'I Who Have Never Known Men (Unabridged)' },
+        releaseTitle: 'Jacqueline Harpman - I Who Have Never Known Men [2019] Unabridged 128kbps m4b',
+      };
+
+      await expect(service.pairImported(fromPage, 900, file)).resolves.toEqual({ kind: 'linked', bookId: 501 });
     });
 
     it('does not reach an ebook the requester cannot see', async () => {

@@ -312,6 +312,35 @@ function editionFlags(input: WorkIdentityInput): string {
   return [...flags].sort().join(' ');
 }
 
+/** Flags that set a file apart from the plain edition, so a named book that does not state them is another edition. */
+const FILE_EDITION_FLAGS: ReadonlySet<string> = new Set(['abridged', 'summary', 'omnibus', 'part_of']);
+
+/**
+ * What a file says about its own edition, read before it is filed under the request's title: the
+ * flags its tags or its release name state, and the volume numbers its embedded title states. A
+ * release name carries years, bitrates and a scene group, so only its flags are read. Null when
+ * neither says anything.
+ */
+export function fileEditionKey(
+  embedded: { title?: string | null; subtitle?: string | null; abridged?: boolean | null } | null,
+  releaseTitle: string | null,
+): WorkEditionKey | null {
+  const flags = new Set([...words(embedded ? editionFlags(embedded) : ''), ...words(releaseTitle ? editionFlags({ title: releaseTitle }) : '')]);
+  const volumes = embedded?.title ? titleVolumes(embedded.title) : '';
+  return flags.size > 0 || volumes ? { volumes, flags: [...flags].sort().join(' ') } : null;
+}
+
+/**
+ * Whether a file says it is another edition than a book: abridged, a summary, an omnibus or one part
+ * of a book that does not say so, or volume numbers that book does not state. Stricter than
+ * `workAgreement`, where a side that says nothing agrees, since naming a book names its edition too.
+ */
+export function fileEditionDiffers(file: WorkEditionKey, book: WorkEditionKey | null): boolean {
+  const bookFlags = words(book?.flags ?? '');
+  if ([...words(file.flags)].some((flag) => FILE_EDITION_FLAGS.has(flag) && !bookFlags.has(flag))) return true;
+  return Boolean(file.volumes) && file.volumes !== (book?.volumes ?? '');
+}
+
 function sameSet(left: Set<string>, right: Set<string>): boolean {
   return left.size === right.size && [...left].every((value) => right.has(value));
 }

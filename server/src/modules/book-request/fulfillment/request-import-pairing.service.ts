@@ -8,10 +8,17 @@ import { BookLinkService, type SameWorkLinkOutcome } from '../../book-link/book-
 import { LibraryService } from '../../library/library.service';
 import { suggestReadAlongCandidate } from '../../read-aloud-pairs/read-aloud-pairs-store';
 import { ReadAloudPairsRepository } from '../../read-aloud-pairs/read-aloud-pairs.repository';
+import { fileEditionKey } from '../../work-match/work-match-keys';
 import { WorkMatchService, workVisibilityFor } from '../../work-match/work-match.service';
 import { requestWorkIdentity } from '../book-request-dedupe.service';
 
 const OTHER_MEDIUM: Record<BookRequestMediaKind, BookRequestMediaKind> = { ebook: 'audiobook', audiobook: 'ebook' };
+
+/** What the imported file said about itself before it was filed under the request's title. */
+export interface ImportedFileNames {
+  embedded?: { title?: string | null; subtitle?: string | null; abridged?: boolean | null } | null;
+  releaseTitle?: string | null;
+}
 
 export type ImportPairingOutcome =
   { kind: SameWorkLinkOutcome; bookId: number } | { kind: 'suggested'; bookIds: number[] } | { kind: 'none' | 'skipped' | 'failed' };
@@ -24,7 +31,8 @@ export type ImportPairingOutcome =
  * filters. A certain match is linked; anything weaker is only put forward on the read-along page.
  * The book whose page the request was made from was named by the requester, so it is linked
  * unless the two editions conflict (another stated language, another
- * volume, abridged against unabridged). Never fails the import.
+ * volume, abridged against unabridged), or the file's own tags or release name say abridged, one
+ * part or another volume where that book does not. Never fails the import.
  */
 @Injectable()
 export class RequestImportPairingService {
@@ -38,11 +46,11 @@ export class RequestImportPairingService {
     private readonly readAlongPairs: ReadAloudPairsRepository,
   ) {}
 
-  async pairImported(request: BookRequestRow, bookId: number): Promise<ImportPairingOutcome> {
+  async pairImported(request: BookRequestRow, bookId: number, file: ImportedFileNames = {}): Promise<ImportPairingOutcome> {
     const event = 'book_request.import_pairing';
     const startedAt = Date.now();
     try {
-      const outcome = await this.pair(request, bookId);
+      const outcome = await this.pair(request, bookId, file);
       const detail =
         'bookIds' in outcome ? ` matchBookIds=${outcome.bookIds.join(',')}` : 'bookId' in outcome ? ` matchBookId=${outcome.bookId}` : '';
       this.logger.log(
@@ -57,7 +65,7 @@ export class RequestImportPairingService {
     }
   }
 
-  private async pair(request: BookRequestRow, bookId: number): Promise<ImportPairingOutcome> {
+  private async pair(request: BookRequestRow, bookId: number, file: ImportedFileNames): Promise<ImportPairingOutcome> {
     if (!isBookRequestMediaKind(request.mediaKind)) return { kind: 'skipped' };
     const requester = await this.auth.findActingUser(request.userId);
     if (!requester) return { kind: 'skipped' };
@@ -72,6 +80,7 @@ export class RequestImportPairingService {
         identity: { ...requestWorkIdentity(request), language: null },
         fromBookIds: [bookId],
         namedBookIds: named,
+        fileEdition: fileEditionKey(file.embedded ?? null, file.releaseTitle ?? null),
         medium: OTHER_MEDIUM[request.mediaKind],
       },
       visibility,

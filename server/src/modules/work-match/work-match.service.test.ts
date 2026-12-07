@@ -1,4 +1,4 @@
-import { workKeys, workProbe } from './work-match-keys';
+import { fileEditionKey, workKeys, workProbe } from './work-match-keys';
 import type { WorkBookRow, WorkMatchRepository, WorkVisibility } from './work-match.repository';
 import { WorkMatchService, workVisibilityFor } from './work-match.service';
 
@@ -177,12 +177,36 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     expect(saga).toMatchObject({ bookId: 3, confidence: 'probable', matchedOn: 'link' });
   });
 
-  it('counts a linked abridged edition against a stated unabridged one only as probable, even from the book asked about', async () => {
-    const page = book({ bookId: 1, title: 'Dune (Unabridged)', formats: ['epub'], linkGroupId: 5 });
-    const abridged = book({ bookId: 2, title: 'Dune (Abridged)', formats: ['m4b'], linkGroupId: 5 });
-    const { service } = makeService([page, abridged]);
-    const [match] = await service.findSameWorkBooks({ identity: {}, fromBookIds: [1], medium: 'audiobook' }, null);
-    expect(match).toMatchObject({ bookId: 2, confidence: 'probable', matchedOn: 'link' });
+  it('counts a named plain EPUB only as probable when the file filed under its title says abridged, one part or another volume', async () => {
+    const page = book({ bookId: 1, title: 'Dune', authors: ['Frank Herbert'], formats: ['epub'], linkGroupId: 5 });
+    const linked = book({ bookId: 2, title: 'Dune', authors: ['Frank Herbert'], formats: ['pdf'], linkGroupId: 5 });
+    const imported = book({ bookId: 10, title: 'Dune', authors: ['Frank Herbert'], formats: ['m4b'] });
+    const { service } = makeService([page, linked, imported]);
+    const ask = (fileEdition: ReturnType<typeof fileEditionKey>) =>
+      service.findSameWorkBooks({ identity: {}, fromBookIds: [10], namedBookIds: [1], medium: 'ebook', fileEdition }, null);
+
+    expect(await ask(null)).toEqual([
+      expect.objectContaining({ bookId: 1, confidence: 'certain', matchedOn: 'named' }),
+      expect.objectContaining({ bookId: 2, confidence: 'certain', matchedOn: 'link' }),
+    ]);
+    for (const fileEdition of [
+      fileEditionKey(null, 'Frank Herbert - Dune (Abridged) 2007 64kbps'),
+      fileEditionKey({ title: 'Dune', abridged: true }, null),
+      fileEditionKey({ title: 'Dune, Part One' }, null),
+      fileEditionKey(null, 'Dune Chronicles Books 1-3 Box Set'),
+      fileEditionKey(null, 'Dune Part 1 of 2'),
+    ]) {
+      expect(await ask(fileEdition)).toEqual([
+        expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'named' }),
+        expect.objectContaining({ bookId: 2, confidence: 'probable', matchedOn: 'link' }),
+      ]);
+    }
+    for (const fileEdition of [
+      fileEditionKey({ title: 'Dune (Unabridged)' }, 'Frank Herbert - Dune [2007] Unabridged 128kbps m4b'),
+      fileEditionKey({ title: 'Dune (Dune Chronicles, Book 1)' }, null),
+    ]) {
+      expect(await ask(fileEdition)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'certain' }), expect.objectContaining({ bookId: 2 })]);
+    }
   });
 
   it('returns a named book, and the books linked to it, as certain unless the editions conflict', async () => {

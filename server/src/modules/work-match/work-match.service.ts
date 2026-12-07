@@ -4,12 +4,14 @@ import { BOOK_REQUEST_FORMATS_BY_MEDIA_KIND, BOOK_REQUEST_MEDIA_KINDS, type Book
 import type { RequestUser } from '../../common/types/request-user';
 import {
   compareWorkKeys,
+  fileEditionDiffers,
   mergeWorkKeys,
   sameTitleAndSurname,
   workAgreement,
   workKeys,
   workProbe,
   type WorkAgreement,
+  type WorkEditionKey,
   type WorkIdentityInput,
   type WorkKeys,
 } from './work-match-keys';
@@ -48,6 +50,12 @@ export interface SameWorkQuery {
    * often the print edition a list or a search found, or the other format's on a book's page.
    */
   onlySameMediumIsbnsCount?: boolean;
+  /**
+   * What the identity's own file says about its edition, from `fileEditionKey`. A book whose edition
+   * it differs from (see `fileEditionDiffers`) is in conflict, named or linked alike: a book filed
+   * under the title of the book it was asked from can no longer say it is abridged or one part.
+   */
+  fileEdition?: WorkEditionKey | null;
   /** Only books holding this medium are returned. Null or absent: any medium. */
   medium?: BookRequestMediaKind | null;
   excludeBookIds?: number[];
@@ -248,7 +256,11 @@ export class WorkMatchService {
       };
 
       const { keys, own, named } = identities[index];
-      const agreementWith = (row: WorkBookRow) => workAgreement(keys, candidateKeys.get(row.bookId) ?? rowKeys(row));
+      const agreementWith = (row: WorkBookRow): WorkAgreement => {
+        const candidate = candidateKeys.get(row.bookId) ?? rowKeys(row);
+        const agreement = workAgreement(keys, candidate);
+        return query.fileEdition && fileEditionDiffers(query.fileEdition, candidate.edition) ? { ...agreement, edition: 'conflict' } : agreement;
+      };
       const media = isbnMedia(query, own);
       const sameMediumIsbn = (row: WorkBookRow) => {
         const held = mediaOf(row);
