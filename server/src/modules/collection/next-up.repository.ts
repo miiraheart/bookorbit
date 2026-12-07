@@ -72,7 +72,8 @@ export class NextUpRepository {
       .select({
         bookId: collectionBooks.bookId,
         position: collectionBooks.position,
-        workKey: workKeySql(collectionBooks.bookId),
+        // Qualified by hand: a single-table select renders the bare "book_id", which the key's book_links subquery would capture.
+        workKey: workKeySql(sql`${collectionBooks}.${sql.identifier('book_id')}`),
       })
       .from(collectionBooks)
       .where(eq(collectionBooks.collectionId, collectionId))

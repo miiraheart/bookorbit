@@ -1953,6 +1953,26 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "next-up-repository": {
+    id: "next-up-repository",
+    name: "Next Up Queries",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Next Up SQL on Postgres: append, play next, reorder, remove and the cap, one entry per work, auto-removal of a finished work from every status path, the forged queue id, and the home shelf",
+    vitestTarget: "test/next-up-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/next-up-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/collection/next-up*",
+      "server/src/modules/dashboard/dashboard.repository.ts",
+      "server/src/modules/user-book-status/**",
+      "server/src/modules/migration/executor/migration-import.repository.ts",
+      "server/test/next-up-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",
