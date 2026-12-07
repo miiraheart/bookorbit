@@ -189,6 +189,8 @@ interface SubmitHalf {
   coverUrl: string | null;
   /** The book a missing format was requested from, already checked against the requester. */
   targetBook: BookPlacement | null;
+  /** A person pressed the button on `targetBook`'s own page, rather than a server match naming it. */
+  fromBookPage: boolean;
 }
 
 interface PlanBase {
@@ -196,7 +198,7 @@ interface PlanBase {
   selfServe: boolean;
   /** The book this half's files should join when they arrive, when there is one to join. */
   joinsBook: BookPlacement | null;
-  /** The book a missing format was requested from, joined or not. */
+  /** The book whose page a missing format was requested from, joined or not. Never a server match. */
   sourceBookId: number | null;
   /** The requester asked past the "already in your library" check. */
   requestAnyway: boolean;
@@ -327,6 +329,7 @@ export class BookRequestService {
       preferredFormats: dto.preferredFormats ?? [],
       coverUrl: dto.coverUrl ?? null,
       targetBook: dto.targetBookId === undefined ? null : await this.resolveTargetBook(dto.targetBookId, dto.mediaKind, subject),
+      fromBookPage: dto.fromBookPage === true,
     };
 
     const plan = await this.planSubmission(dto, half, subject, actor, selfServe);
@@ -409,6 +412,7 @@ export class BookRequestService {
         preferredFormats: half?.preferredFormats ?? [],
         coverUrl: half?.coverUrl ?? dto.coverUrl ?? null,
         targetBook: null,
+        fromBookPage: false,
       };
     });
 
@@ -543,7 +547,7 @@ export class BookRequestService {
     // A loose-file library cannot hold two formats as one book, and a library limited to other
     // formats would refuse the files, so there the request lands the way any other does and
     // becomes a book of its own.
-    const sourceBookId = half.targetBook?.bookId ?? null;
+    const sourceBookId = half.fromBookPage ? (half.targetBook?.bookId ?? null) : null;
     const joinsBook =
       half.targetBook !== null &&
       half.targetBook.organizationMode === 'book_per_folder' &&
@@ -568,7 +572,7 @@ export class BookRequestService {
     const reachable = await this.reachableLibraryIds(subject);
     const seesRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
     const ownedScope = workVisibilityFor(subject, reachable, { ignoreContentFilters: seesRequestedBooks });
-    const owned = requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, half.targetBook ? [half.targetBook.bookId] : []);
+    const owned = requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, sourceBookId === null ? [] : [sourceBookId]);
     const existingBookId = owned?.confidence === 'certain' ? owned.bookId : null;
     const possiblyOwned = owned?.confidence === 'probable' ? await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)) : null;
 
@@ -686,7 +690,8 @@ export class BookRequestService {
     if (plan.joinsBook && plan.existing.targetLibraryId === plan.joinsBook.libraryId) {
       await this.repo.setTargetBookIfUnset(plan.existing.id, plan.joinsBook.bookId);
     }
-    if (plan.sourceBookId !== null) await this.repo.setSourceBookIfUnset(plan.existing.id, plan.sourceBookId);
+    // Only on the requester's own request: a source is that person's word, not a joiner's.
+    if (plan.sourceBookId !== null && plan.existing.userId === subject.id) await this.repo.setSourceBookIfUnset(plan.existing.id, plan.sourceBookId);
     return result;
   }
 

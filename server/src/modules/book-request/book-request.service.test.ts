@@ -2455,7 +2455,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       repo: { findBookPlacement: vi.fn().mockResolvedValue(folderBook), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
     });
 
-    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, targetLibraryId: 8 }, user({ isSuperuser: true }));
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true, targetLibraryId: 8 }, user({ isSuperuser: true }));
 
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ targetBookId: 42, targetLibraryId: 3, targetFolderId: 4 }), expect.any(Array));
   });
@@ -2468,7 +2468,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       },
     });
 
-    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, targetLibraryId: 8 }, user({ isSuperuser: true }));
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true, targetLibraryId: 8 }, user({ isSuperuser: true }));
 
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ targetBookId: null, targetLibraryId: 8 }), expect.any(Array));
   });
@@ -2479,7 +2479,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 7, folderId: 21 }) },
     });
 
-    await service.submit({ ...dto, mediaKind: 'ebook', targetBookId: 42 }, user({ isSuperuser: true }));
+    await service.submit({ ...dto, mediaKind: 'ebook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
 
     expect(automationSettings.resolveDestinationFor).toHaveBeenCalledWith('ebook');
     expect(repo.create).toHaveBeenCalledWith(
@@ -2496,7 +2496,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       },
     });
 
-    await service.submit({ ...dto, mediaKind: 'ebook', targetBookId: 42 }, user({ isSuperuser: true }));
+    await service.submit({ ...dto, mediaKind: 'ebook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
 
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ targetBookId: 42, targetLibraryId: 3, targetFolderId: 4 }), expect.any(Array));
   });
@@ -2506,7 +2506,7 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       repo: { findBookPlacement: vi.fn().mockResolvedValue({ ...folderBook, libraryId: 99 }), findBookMediaKinds: vi.fn() },
     });
 
-    await expect(service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42 }, user())).rejects.toMatchObject({
+    await expect(service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user())).rejects.toMatchObject({
       response: expect.objectContaining({ errorCode: 'SUBMIT_TARGET_BOOK_NOT_FOUND' }),
     });
     expect(repo.findBookMediaKinds).not.toHaveBeenCalled();
@@ -2518,13 +2518,62 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       repo: { findBookPlacement: vi.fn().mockResolvedValue(folderBook), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
     });
 
-    await expect(service.submit({ ...dto, targetBookId: 42 }, user({ isSuperuser: true }))).rejects.toMatchObject({
+    await expect(service.submit({ ...dto, targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }))).rejects.toMatchObject({
       response: expect.objectContaining({ errorCode: 'SUBMIT_TARGET_BOOK_HAS_MEDIUM', errorMeta: { mediaKind: 'ebook' } }),
     });
     expect(repo.create).not.toHaveBeenCalled();
   });
 
   it('points a request it joins at the book, when that request lands in the same library', async () => {
+    const existing = row({ id: 7, userId: 1, mediaKind: 'audiobook', targetLibraryId: 3 });
+    const { service, repo } = makeService({
+      dedupe: { findActiveRequestFor: vi.fn().mockResolvedValue(existing) },
+      repo: {
+        findBookPlacement: vi.fn().mockResolvedValue(folderBook),
+        findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
+        setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
+        findById: vi.fn().mockResolvedValue(joined({ id: 7, userId: 1, mediaKind: 'audiobook' })),
+      },
+    });
+
+    const result = await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
+
+    expect(result.subscribed).toBe(true);
+    expect(repo.setTargetBookIfUnset).toHaveBeenCalledWith(7, 42);
+    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(7, 42);
+  });
+
+  it("leaves a request it joins unpinned when the book's library keeps that format out", async () => {
+    const existing = row({ id: 7, userId: 1, mediaKind: 'ebook', targetLibraryId: 3 });
+    const { service, repo } = makeService({
+      dedupe: { findActiveRequestFor: vi.fn().mockResolvedValue(existing) },
+      repo: {
+        findBookPlacement: vi.fn().mockResolvedValue(audioOnlyBook),
+        findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['audiobook'])),
+        setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
+        findById: vi.fn().mockResolvedValue(joined({ id: 7, userId: 1, mediaKind: 'ebook' })),
+      },
+    });
+
+    const result = await service.submit({ ...dto, mediaKind: 'ebook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
+
+    expect(result.subscribed).toBe(true);
+    expect(repo.setTargetBookIfUnset).not.toHaveBeenCalled();
+    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(7, 42);
+  });
+
+  it('keeps no source for a book it was only told to land beside, such as the copy the server matched for the other format', async () => {
+    const { service, repo, dedupe } = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(folderBook), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+    });
+
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42 }, user({ isSuperuser: true }));
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ targetBookId: 42, sourceBookId: null }), expect.any(Array));
+    expect(dedupe.findOwnedBookFor).toHaveBeenCalledWith(expect.anything(), expect.anything(), []);
+  });
+
+  it("names no source on somebody else's request it joins, while still pointing it at the book", async () => {
     const existing = row({ id: 7, userId: 2, mediaKind: 'audiobook', targetLibraryId: 3 });
     const { service, repo } = makeService({
       dedupe: { findActiveRequestFor: vi.fn().mockResolvedValue(existing) },
@@ -2536,30 +2585,10 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
       },
     });
 
-    const result = await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42 }, user({ isSuperuser: true }));
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
 
-    expect(result.subscribed).toBe(true);
     expect(repo.setTargetBookIfUnset).toHaveBeenCalledWith(7, 42);
-    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(7, 42);
-  });
-
-  it("leaves a request it joins unpinned when the book's library keeps that format out", async () => {
-    const existing = row({ id: 7, userId: 2, mediaKind: 'ebook', targetLibraryId: 3 });
-    const { service, repo } = makeService({
-      dedupe: { findActiveRequestFor: vi.fn().mockResolvedValue(existing) },
-      repo: {
-        findBookPlacement: vi.fn().mockResolvedValue(audioOnlyBook),
-        findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['audiobook'])),
-        setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
-        findById: vi.fn().mockResolvedValue(joined({ id: 7, userId: 2, mediaKind: 'ebook' })),
-      },
-    });
-
-    const result = await service.submit({ ...dto, mediaKind: 'ebook', targetBookId: 42 }, user({ isSuperuser: true }));
-
-    expect(result.subscribed).toBe(true);
-    expect(repo.setTargetBookIfUnset).not.toHaveBeenCalled();
-    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(7, 42);
+    expect(repo.setSourceBookIfUnset).not.toHaveBeenCalled();
   });
 });
 
@@ -3064,7 +3093,10 @@ describe('BookRequestService.submit already-owned check', () => {
       findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
     });
 
-    const result = await service.submit({ ...ebookRequest, mediaKind: 'audiobook', language: undefined, targetBookId: 2588 }, user());
+    const result = await service.submit(
+      { ...ebookRequest, mediaKind: 'audiobook', language: undefined, targetBookId: 2588, fromBookPage: true },
+      user(),
+    );
 
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
     expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'I Who Have Never Known Men' });
@@ -3292,7 +3324,7 @@ describe('an audiobook asked for from the page of an EPUB that states no languag
   }
 
   // What the book page sends: the EPUB's own title, authors and ISBN, and its (missing) language.
-  const fromPage = { title, authors, isbn13: ISBN_EPUB, mediaKind: 'audiobook' as const, targetBookId: 501 };
+  const fromPage = { title, authors, isbn13: ISBN_EPUB, mediaKind: 'audiobook' as const, targetBookId: 501, fromBookPage: true };
 
   it('ends as one link group, owned on the EPUB page, and asking again downloads nothing', async () => {
     const { service, repo, shelf, dedupe, pairing } = chain();

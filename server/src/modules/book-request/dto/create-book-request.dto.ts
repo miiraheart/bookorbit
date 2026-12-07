@@ -181,4 +181,13 @@ export class CreateBookRequestDto extends BookRequestWorkDto {
   @IsInt()
   @Min(1)
   targetBookId?: number;
+
+  /**
+   * Sent from the missing-format control on `targetBookId`'s own page: a person said that book is
+   * this work, so it is kept as the request's source and linked to what arrives. Without it,
+   * `targetBookId` only says where the files land.
+   */
+  @IsOptional()
+  @IsBoolean()
+  fromBookPage?: boolean;
 }

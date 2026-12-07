@@ -22,8 +22,8 @@ export type ImportPairingOutcome =
  *
  * Only books the requester can see are considered: the libraries they reach, under their content
  * filters. A certain match is linked; anything weaker is only put forward on the read-along page.
- * The book the request was made from, or the book its companion landed as, was named by the
- * requester, so it is linked unless the two editions conflict (another stated language, another
+ * The book whose page the request was made from was named by the requester, so it is linked
+ * unless the two editions conflict (another stated language, another
  * volume, abridged against unabridged). Never fails the import.
  */
 @Injectable()
@@ -65,7 +65,8 @@ export class RequestImportPairingService {
     const visibility = workVisibilityFor(requester, await this.libraries.findAccessibleLibraryIds(requester));
     // The language the request asked for says nothing about what was downloaded: only the imported
     // book's own counts, so an English file grabbed for a French request is never linked as certain.
-    const named = [...new Set([request.sourceBookId, request.targetBookId])].filter((id): id is number => id != null);
+    // Only the book whose page the request was made from: where the files were told to land can be a server match.
+    const named = request.sourceBookId === null ? [] : [request.sourceBookId];
     const matches = await this.works.findSameWorkBooks(
       {
         identity: { ...requestWorkIdentity(request), language: null },

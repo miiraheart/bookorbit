@@ -531,6 +531,11 @@ export interface CreateBookRequestPayload extends Partial<BookRequestWorkSnapsho
    * `book-request-pairs` server feature.
    */
   targetBookId?: number;
+  /**
+   * Sent by the missing-format control on `targetBookId`'s own page, never for a book the server
+   * matched: that person's word that the book is this work, so what arrives is linked to it.
+   */
+  fromBookPage?: boolean;
   /** Skip the "already in your library" check, so a copy on the shelf does not settle the request. */
   requestAnyway?: boolean;
 }

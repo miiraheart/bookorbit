@@ -174,7 +174,7 @@ describe('BookMissingFormatRequest', () => {
     await flushPromises()
 
     const [[, init]] = state.api.mock.calls.filter(([path, call]) => path === '/api/v1/book-requests' && call?.method === 'POST')
-    expect(JSON.parse(init!.body as string)).toMatchObject({ mediaKind: 'audiobook', targetBookId: 42, title: 'Dune', language: 'en' })
+    expect(JSON.parse(init!.body as string)).toMatchObject({ mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true, title: 'Dune', language: 'en' })
     expect(state.toastSuccess).toHaveBeenCalledWith('Request submitted')
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Pending')
     expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Joins this book in Fiction')

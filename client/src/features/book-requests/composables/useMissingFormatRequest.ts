@@ -218,6 +218,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
       // The book on the shelf says what language it is in, and the other format of it should match.
       language: current.language,
       targetBookId: current.id,
+      fromBookPage: true,
       ...(options.requestAnyway ? { requestAnyway: true } : {}),
     }
 

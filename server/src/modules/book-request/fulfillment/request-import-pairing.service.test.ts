@@ -204,7 +204,22 @@ describe('RequestImportPairingService', () => {
       expect(linkRepo.transaction).not.toHaveBeenCalled();
     });
 
-    it('also links to the book a join that fell through was pointed at, as a held import filed later still names it', async () => {
+    it('links to the page book once a join that fell through clears the target, as a held import filed later still names it', async () => {
+      const { service } = setup(
+        [
+          { ...pageEbook, language: null },
+          { ...imported, language: null },
+        ],
+        { libraryIds: [14, 19] },
+      );
+
+      await expect(service.pairImported({ ...fromPage, sourceBookId: 501, targetBookId: null } as BookRequestRow, 900)).resolves.toEqual({
+        kind: 'linked',
+        bookId: 501,
+      });
+    });
+
+    it('never names a book the request was only told to land beside, such as a copy the server matched', async () => {
       const { service } = setup(
         [
           { ...pageEbook, language: null },
@@ -214,8 +229,8 @@ describe('RequestImportPairingService', () => {
       );
 
       await expect(service.pairImported({ ...fromPage, sourceBookId: null, targetBookId: 501 } as BookRequestRow, 900)).resolves.toEqual({
-        kind: 'linked',
-        bookId: 501,
+        kind: 'suggested',
+        bookIds: [501],
       });
     });
   });

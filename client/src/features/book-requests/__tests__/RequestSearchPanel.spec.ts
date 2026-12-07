@@ -1236,6 +1236,7 @@ describe('RequestSearchPanel pair mode', () => {
     await button(wrapper, 'Request audiobook')!.trigger('click')
 
     expect(state.submit).toHaveBeenCalledWith(dune, expect.objectContaining({ mediaKind: 'audiobook', targetBookId: 42 }))
+    expect(state.submit.mock.calls[0]![1]).not.toHaveProperty('fromBookPage')
     expect(state.submitPair).not.toHaveBeenCalled()
   })
 
