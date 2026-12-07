@@ -118,6 +118,14 @@ export class BookRequestWorkDto {
   @IsBoolean()
   selfServe?: boolean;
 
+  /**
+   * Ask for it even though a copy already on the shelf is certain to be this work: another edition
+   * is wanted on purpose. Skips the "already in your library" check entirely.
+   */
+  @IsOptional()
+  @IsBoolean()
+  requestAnyway?: boolean;
+
   @IsOptional()
   @IsString()
   @MaxLength(50)

@@ -531,6 +531,8 @@ export interface CreateBookRequestPayload extends Partial<BookRequestWorkSnapsho
    * `book-request-pairs` server feature.
    */
   targetBookId?: number;
+  /** Skip the "already in your library" check, so a copy on the shelf does not settle the request. */
+  requestAnyway?: boolean;
 }
 
 /** What one half of a pair may set for itself; everything else about the work is shared. */
@@ -552,6 +554,8 @@ export interface CreateBookRequestPairPayload extends Partial<BookRequestWorkSna
   note?: string | null;
   selfServe?: boolean;
   userId?: number;
+  /** Skip the "already in your library" check for both halves. */
+  requestAnyway?: boolean;
   ebook?: BookRequestPairHalfPayload;
   audiobook?: BookRequestPairHalfPayload;
 }
@@ -570,6 +574,18 @@ export interface BookRequestSubmitResult {
   request: BookRequestItem;
   /** True when the work was already requested and the caller was attached to it instead. */
   subscribed: boolean;
+  /**
+   * A book on the shelf that may be this work, matched on less than certain evidence (the same title
+   * and an author surname, a shared work id, or an ISBN without one stated language). The request
+   * was made all the same; this is only a hint. Absent when nothing was found or the work was joined.
+   */
+  possiblyOwned?: BookRequestOwnedHint | null;
+}
+
+/** The book a hint points at, for "You may already have this: <title>". */
+export interface BookRequestOwnedHint {
+  bookId: number;
+  title: string | null;
 }
 
 export interface DecideBookRequestPayload {
@@ -598,10 +614,21 @@ export interface BookRequestAvailabilityQuery {
   providerId?: string | null;
   /** Asked from a book's page: that book's own ISBNs, provider ids and links count, and it is never the answer. */
   bookId?: number | null;
+  /** The language asked for. Without one, no copy on the shelf is ever certain. */
+  language?: string | null;
 }
 
 export interface BookRequestAvailability {
+  /**
+   * A copy on the shelf known for certain to be this work in this medium: a shared ISBN, edition id
+   * or link, in the same stated language and edition. Only this may stand in for a request.
+   */
   ownedBookId: number | null;
+  /**
+   * When nothing is certain, a copy that may be this work (same title and author surname, a shared
+   * work id, or an ISBN without one stated language). A hint beside the request, never instead of it.
+   */
+  possiblyOwnedBookId?: number | null;
   existingRequestId: number | null;
   existingRequestStatus: BookRequestStatus | null;
   /** True when the signed-in user is the requester or already a subscriber on that request. */

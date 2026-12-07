@@ -36,6 +36,12 @@ export class AvailabilityQueryDto {
   @IsInt()
   @Min(1)
   bookId?: number;
+
+  /** The language asked for; without one no copy is certain. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  language?: string;
 }
 
 export class CheckAvailabilityDto {

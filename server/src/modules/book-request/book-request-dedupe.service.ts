@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { bookRequestWorkKey, canonicalizeBookRequestIsbn, normalizeWorkToken } from '@bookorbit/types';
-import type { BookRequestAvailability, BookRequestAvailabilityQuery, BookRequestMediaKind, BookRequestMetadataSource } from '@bookorbit/types';
+import type {
+  BookRequestAvailability,
+  BookRequestAvailabilityQuery,
+  BookRequestMediaKind,
+  BookRequestMetadataSource,
+  BookRequestOwnedHint,
+} from '@bookorbit/types';
 
-import { WorkMatchService, type WorkIdentityInput, type WorkVisibility } from '../work-match/work-match.service';
+import { WorkMatchService, type SameWorkMatch, type WorkIdentityInput, type WorkVisibility } from '../work-match/work-match.service';
 import { BookRequestRepository } from './book-request.repository';
 
 export interface WorkIdentity {
@@ -13,6 +19,8 @@ export interface WorkIdentity {
   providerKey?: string | null;
   providerId?: string | null;
   metadataSources?: BookRequestMetadataSource[] | null;
+  /** The language asked for, in any spelling. Without one, no copy on the shelf is certain. */
+  language?: string | null;
   mediaKind: BookRequestMediaKind;
 }
 
@@ -90,6 +98,7 @@ export function requestWorkIdentity(work: Omit<WorkIdentity, 'mediaKind'>): Work
     ],
     title: work.title,
     authors: work.authors ?? [],
+    language: work.language ?? null,
   };
 }
 
@@ -101,13 +110,20 @@ export class BookRequestDedupeService {
   ) {}
 
   /**
-   * A present copy of one work in the requested medium that the requester can see, matched per work
-   * (ISBN, provider id, book link, or title plus author surname) rather than by this record's own
-   * spelling of it. `fromBookIds` is the book the request was made on, whose links count too.
+   * The strongest present copy of one work in the requested medium that the requester can see,
+   * matched per work (ISBN, provider id, book link, or title plus author surname) rather than by this
+   * record's own spelling of it, with how sure the match is. Only a `certain` one may settle a
+   * request. `fromBookIds` is the book the request was made on, whose links count too.
    */
-  async findOwnedBookFor(work: WorkIdentity, visibility: WorkVisibility, fromBookIds: number[] = []): Promise<number | null> {
+  async findOwnedBookFor(work: WorkIdentity, visibility: WorkVisibility, fromBookIds: number[] = []): Promise<SameWorkMatch | null> {
     const [match] = await this.works.findSameWorkBooks({ identity: requestWorkIdentity(work), medium: work.mediaKind, fromBookIds }, visibility);
-    return match?.bookId ?? null;
+    return match ?? null;
+  }
+
+  /** The book a "you may already have this" hint names, or null when the viewer cannot see it. */
+  async ownedHint(bookId: number, visibility: WorkVisibility): Promise<BookRequestOwnedHint | null> {
+    const [book] = await this.works.describeBooks([bookId], visibility);
+    return book ? { bookId: book.bookId, title: book.title } : null;
   }
 
   /**
@@ -139,6 +155,7 @@ export class BookRequestDedupeService {
             isbn13: query.isbn13,
             providerKey: query.providerKey,
             providerId: query.providerId,
+            language: query.language,
           }),
           medium: query.mediaKind,
           fromBookIds: query.bookId ? [query.bookId] : [],
@@ -153,9 +170,11 @@ export class BookRequestDedupeService {
 
     return queries.map((query, index) => {
       const existing = perQueryKeys[index].map((key) => activeRequests.get(key)).find((row) => row !== undefined);
+      const [best] = owned[index];
 
       return {
-        ownedBookId: owned[index][0]?.bookId ?? null,
+        ownedBookId: best?.confidence === 'certain' ? best.bookId : null,
+        possiblyOwnedBookId: best?.confidence === 'probable' ? best.bookId : null,
         existingRequestId: existing?.id ?? null,
         existingRequestStatus: existing ? (existing.status as BookRequestAvailability['existingRequestStatus']) : null,
         alreadySubscribed: existing ? existing.userId === userId || subscribedIds.has(existing.id) : false,

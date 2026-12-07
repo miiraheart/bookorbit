@@ -218,11 +218,12 @@ describe('dedupe keys against the column they are stored in', () => {
 });
 
 describe('requestWorkIdentity', () => {
-  it('carries every ISBN and provider id the request knows', () => {
+  it('carries every ISBN and provider id the request knows, and its language', () => {
     expect(
       requestWorkIdentity({
         title: 'Dune',
         authors: ['Frank Herbert'],
+        language: 'fr',
         isbn13: '9780441013593',
         isbn10: '0441013597',
         providerKey: 'goodreads',
@@ -237,6 +238,7 @@ describe('requestWorkIdentity', () => {
       ],
       title: 'Dune',
       authors: ['Frank Herbert'],
+      language: 'fr',
     });
   });
 });
@@ -252,7 +254,7 @@ describe('BookRequestDedupeService.findOwnedBookFor', () => {
       [7],
     );
 
-    expect(result).toBe(42);
+    expect(result).toMatchObject({ bookId: 42, confidence: 'certain' });
     expect(works.findSameWorkBooks).toHaveBeenCalledWith(
       {
         identity: expect.objectContaining({ title: 'Dune', isbns: expect.arrayContaining(['9780441013593']) }),
@@ -266,6 +268,22 @@ describe('BookRequestDedupeService.findOwnedBookFor', () => {
   it('owns nothing when the matcher finds nothing', async () => {
     const { service } = makeService();
     await expect(service.findOwnedBookFor({ title: 'Dune', mediaKind: 'ebook' }, null)).resolves.toBeNull();
+  });
+});
+
+describe('BookRequestDedupeService.ownedHint', () => {
+  it('names the book when the viewer can see it, and nothing otherwise', async () => {
+    const { service, works } = makeService();
+    const describeBooks = vi
+      .fn()
+      .mockResolvedValueOnce([{ bookId: 7, title: 'Dune' }])
+      .mockResolvedValueOnce([]);
+    Object.assign(works, { describeBooks });
+    const visibility = { libraryIds: [3] };
+
+    await expect(service.ownedHint(7, visibility)).resolves.toEqual({ bookId: 7, title: 'Dune' });
+    await expect(service.ownedHint(8, visibility)).resolves.toBeNull();
+    expect(describeBooks).toHaveBeenCalledWith([7], visibility);
   });
 });
 
@@ -319,6 +337,43 @@ describe('BookRequestDedupeService.checkAvailability', () => {
       [
         { identity: expect.objectContaining({ title: 'Dune', authors: ['Frank Herbert'] }), medium: 'ebook', fromBookIds: [] },
         { identity: expect.objectContaining({ title: 'Dune', authors: [] }), medium: 'audiobook', fromBookIds: [9] },
+      ],
+      null,
+    );
+  });
+
+  it('answers owned only for a certain match, and a probable one only as a possible copy', async () => {
+    const { service, works } = makeService();
+    const match = (bookId: number, confidence: SameWorkMatch['confidence']): SameWorkMatch => ({
+      bookId,
+      libraryId: 1,
+      confidence,
+      matchedOn: confidence === 'certain' ? 'isbn' : 'title',
+      viaBookId: null,
+      media: ['ebook'],
+    });
+    works.findSameWorkBooksMany.mockResolvedValue([[match(42, 'certain'), match(43, 'probable')], [match(44, 'probable')], []]);
+
+    const results = await service.checkAvailability(
+      [
+        { title: 'Dune', isbn13: '9780441013593', mediaKind: 'ebook', language: 'en' },
+        { title: 'Dune', author: 'Frank Herbert', mediaKind: 'ebook', language: 'fr' },
+        { title: 'Dune', mediaKind: 'ebook' },
+      ],
+      1,
+      null,
+    );
+
+    expect(results.map((result) => [result.ownedBookId, result.possiblyOwnedBookId])).toEqual([
+      [42, null],
+      [null, 44],
+      [null, null],
+    ]);
+    expect(works.findSameWorkBooksMany).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ identity: expect.objectContaining({ language: 'en' }) }),
+        expect.objectContaining({ identity: expect.objectContaining({ language: 'fr' }) }),
+        expect.objectContaining({ identity: expect.objectContaining({ language: null }) }),
       ],
       null,
     );

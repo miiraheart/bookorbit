@@ -32,6 +32,7 @@ import type {
   BookRequestFailureMeta,
   BookRequestSubmitErrorCode,
   BookRequestItem,
+  BookRequestOwnedHint,
   BookRequestListView,
   BookRequestMediaKind,
   BookRequestMetadataSource,
@@ -211,6 +212,8 @@ interface CreatePlan extends PlanBase {
   autoApproved: boolean;
   availableOnCreate: boolean;
   settledOnCreate: boolean;
+  /** A copy that may be this work, told to the requester beside the request it did not stop. */
+  possiblyOwned: BookRequestOwnedHint | null;
 }
 
 type SubmitPlan = JoinPlan | CreatePlan;
@@ -370,7 +373,7 @@ export class BookRequestService {
 
     const joined = await this.repo.findById(row.id);
     if (!joined) throw new NotFoundException('Book request not found');
-    return { request: await this.toItem(joined, subject.id), subscribed: false };
+    return { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned: plan.possiblyOwned };
   }
 
   /**
@@ -458,7 +461,8 @@ export class BookRequestService {
         }
         const joined = await this.repo.findById(rowIds.get(mediaKind)!);
         if (!joined) throw new NotFoundException('Book request not found');
-        results.set(mediaKind, { request: await this.toItem(joined, subject.id), subscribed: false });
+        const possiblyOwned = creates.find((plan) => plan.insert.mediaKind === mediaKind)?.possiblyOwned ?? null;
+        results.set(mediaKind, { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned });
       }
 
       this.logger.log(
@@ -516,6 +520,7 @@ export class BookRequestService {
       providerKey: dto.providerKey ?? null,
       providerId: dto.providerId ?? null,
       metadataSources,
+      language: dto.language ?? null,
       mediaKind: half.mediaKind,
     };
 
@@ -541,9 +546,16 @@ export class BookRequestService {
     // Every requester is told about a copy they can already see. Content filters still apply, so a
     // request never reveals a book hidden from them; only a requester exempted from the filters for
     // what they request looks past them, since matching that copy is what lets them read it.
+    //
+    // Only a certain match settles the request as available: a wrong "you have this" is worse than a
+    // missed one. A probable match only rides along as a hint, named only when the filters show it,
+    // and "request anyway" skips the check altogether.
+    const reachable = await this.reachableLibraryIds(subject);
     const seesRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
-    const ownedScope = workVisibilityFor(subject, await this.reachableLibraryIds(subject), { ignoreContentFilters: seesRequestedBooks });
-    const existingBookId = await this.dedupe.findOwnedBookFor(work, ownedScope, half.targetBook ? [half.targetBook.bookId] : []);
+    const ownedScope = workVisibilityFor(subject, reachable, { ignoreContentFilters: seesRequestedBooks });
+    const owned = dto.requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, half.targetBook ? [half.targetBook.bookId] : []);
+    const existingBookId = owned?.confidence === 'certain' ? owned.bookId : null;
+    const possiblyOwned = owned?.confidence === 'probable' ? await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)) : null;
 
     let targetLibraryId: number | null = null;
     let targetFolderId: number | null = null;
@@ -640,6 +652,7 @@ export class BookRequestService {
       availableOnCreate,
       settledOnCreate,
       joinsBook,
+      possiblyOwned,
     };
   }
 

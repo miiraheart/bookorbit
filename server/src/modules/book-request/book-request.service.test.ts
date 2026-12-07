@@ -141,6 +141,7 @@ function makeService(
   const dedupe = {
     findActiveRequestFor: vi.fn().mockResolvedValue(undefined),
     findOwnedBookFor: vi.fn().mockResolvedValue(null),
+    ownedHint: vi.fn().mockResolvedValue(null),
     checkAvailability: vi.fn().mockResolvedValue([]),
     ...overrides.dedupe,
   };
@@ -214,6 +215,11 @@ function makeService(
 }
 
 const dto = { title: 'Dune', mediaKind: 'ebook' as const, authors: ['Frank Herbert'] };
+
+/** What the work matcher answers for a copy it is sure of. */
+function certainCopy(bookId: number) {
+  return { bookId, libraryId: 1, confidence: 'certain' as const, matchedOn: 'isbn' as const, viaBookId: null, media: ['ebook' as const] };
+}
 
 describe('BookRequestService.submit', () => {
   it('creates a pending request and notifies approvers', async () => {
@@ -304,7 +310,7 @@ describe('BookRequestService.submit', () => {
 
   it('reuses an existing hidden copy when the requester may see books they request', async () => {
     const { service, repo, dedupe, automation, notifications } = makeService({
-      dedupe: { findOwnedBookFor: vi.fn().mockResolvedValue(42) },
+      dedupe: { findOwnedBookFor: vi.fn().mockResolvedValue(certainCopy(42)) },
     });
     repo.create.mockResolvedValue(row({ status: 'available', matchedBookId: 42 }));
     repo.findById.mockResolvedValue(joined({ status: 'available', matchedBookId: 42 }));
@@ -2338,7 +2344,9 @@ describe('BookRequestService.submitPair', () => {
   });
 
   it('points the half still to come at the book the other half is already on the shelf as', async () => {
-    const findOwnedBookFor = vi.fn().mockImplementation((work: { mediaKind: string }) => Promise.resolve(work.mediaKind === 'ebook' ? 42 : null));
+    const findOwnedBookFor = vi
+      .fn()
+      .mockImplementation((work: { mediaKind: string }) => Promise.resolve(work.mediaKind === 'ebook' ? certainCopy(42) : null));
     const { ebook, audiobook } = pairRows({ ebook: { status: 'available', matchedBookId: 42 } });
     const { service, repo } = makeService({
       dedupe: { findOwnedBookFor },
@@ -2367,7 +2375,9 @@ describe('BookRequestService.submitPair', () => {
   });
 
   it('leaves the half still to come alone when it is headed for a different library than the shelved half', async () => {
-    const findOwnedBookFor = vi.fn().mockImplementation((work: { mediaKind: string }) => Promise.resolve(work.mediaKind === 'ebook' ? 42 : null));
+    const findOwnedBookFor = vi
+      .fn()
+      .mockImplementation((work: { mediaKind: string }) => Promise.resolve(work.mediaKind === 'ebook' ? certainCopy(42) : null));
     const { ebook, audiobook } = pairRows({ ebook: { status: 'available', matchedBookId: 42 } });
     const { service, repo } = makeService({
       dedupe: { findOwnedBookFor },
@@ -2953,23 +2963,28 @@ describe('BookRequestService.submit already-owned check', () => {
   };
   const HIDDEN_TAG = 77;
 
-  function withShelf(libraryIds: number[]) {
+  function withShelf(libraryIds: number[], books: WorkBookRow[] = [harpman]) {
+    const seen = (visibility: WorkVisibility) =>
+      books.filter(
+        (row) =>
+          !(visibility && visibility.libraryIds !== null && !visibility.libraryIds.includes(row.libraryId)) &&
+          !visibility?.contentFilters?.excludeTagIds.includes(HIDDEN_TAG),
+      );
     const shelf = {
-      findBooks: vi.fn().mockResolvedValue([]),
+      findBooks: vi.fn((ids: number[], visibility: WorkVisibility) => Promise.resolve(seen(visibility).filter((row) => ids.includes(row.bookId)))),
       findLinkMembers: vi.fn().mockResolvedValue([]),
-      findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => {
-        const hidden =
-          (visibility && visibility.libraryIds !== null && !visibility.libraryIds.includes(harpman.libraryId)) ||
-          visibility?.contentFilters?.excludeTagIds.includes(HIDDEN_TAG);
-        return Promise.resolve(hidden ? [] : [harpman]);
-      }),
+      findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => Promise.resolve(seen(visibility))),
     };
     const requests = { findActiveByDedupeKeys: vi.fn().mockResolvedValue(new Map()), findSubscribedRequestIds: vi.fn().mockResolvedValue(new Set()) };
     const real = new BookRequestDedupeService(requests as never, new WorkMatchService(shelf as unknown as WorkMatchRepository));
-    return makeService({
-      dedupe: { findOwnedBookFor: real.findOwnedBookFor.bind(real), findActiveRequestFor: real.findActiveRequestFor.bind(real) },
-      libraryService: { findAccessibleLibraryIds: vi.fn().mockResolvedValue(libraryIds) },
-    });
+    const findOwnedBookFor = vi.fn(real.findOwnedBookFor.bind(real));
+    return {
+      findOwnedBookFor,
+      ...makeService({
+        dedupe: { findOwnedBookFor, ownedHint: real.ownedHint.bind(real), findActiveRequestFor: real.findActiveRequestFor.bind(real) },
+        libraryService: { findAccessibleLibraryIds: vi.fn().mockResolvedValue(libraryIds) },
+      }),
+    };
   }
 
   const ebookRequest = {
@@ -2977,23 +2992,98 @@ describe('BookRequestService.submit already-owned check', () => {
     mediaKind: 'ebook' as const,
     authors: ['Jacqueline Harpman'],
     isbn13: '9781473570801',
+    language: 'en',
     targetLibraryId: 16,
   };
+  const noFilters = { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
+  const settled = expect.objectContaining({ status: 'available', matchedBookId: 2588 });
+  const opened = expect.objectContaining({ status: 'pending', matchedBookId: null });
 
-  it('reports the ebook as already owned to a user without the exemption who can see it', async () => {
+  it('settles the request on the ebook a user without the exemption can see, by ISBN in the same language', async () => {
     const { service, repo } = withShelf([14, 16]);
 
-    await service.submit(ebookRequest, user({ contentFilters: { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] } }));
+    const result = await service.submit(ebookRequest, user({ contentFilters: noFilters }));
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2588 }), expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
   });
 
-  it('still finds it from the record with the wrong author and ISBN, by title and surname', async () => {
+  it('only hints at the ebook when the request states no language, and still makes the request', async () => {
     const { service, repo } = withShelf([14, 16]);
 
-    await service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user());
+    const result = await service.submit({ ...ebookRequest, language: undefined }, user());
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2588 }), expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'I Who Have Never Known Men' });
+  });
+
+  it('only hints at the ebook found from the record with the wrong author and ISBN, by title and surname', async () => {
+    const { service, repo } = withShelf([14, 16]);
+
+    const result = await service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'I Who Have Never Known Men' });
+  });
+
+  it('skips the check when asked to request anyway', async () => {
+    const { service, repo, findOwnedBookFor } = withShelf([14, 16]);
+
+    const result = await service.submit({ ...ebookRequest, requestAnyway: true }, user());
+
+    expect(findOwnedBookFor).not.toHaveBeenCalled();
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
+  });
+
+  it('never names a book the filters hide in a hint, even to a requester exempted for what they request', async () => {
+    const { service, repo } = withShelf([14, 16]);
+    const exempt = { ...noFilters, excludeTagIds: [HIDDEN_TAG], exemptRequestsFromUserId: 1 };
+
+    const result = await service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user({ contentFilters: exempt }));
+
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
+  });
+
+  it.each<[string, Partial<WorkBookRow>, Record<string, unknown>]>([
+    [
+      'Dune: House Atreides by Brian Herbert, asked for Dune by Frank Herbert',
+      { title: 'Dune: House Atreides', authors: ['Brian Herbert', 'Kevin J. Anderson'] },
+      { title: 'Dune', authors: ['Frank Herbert'] },
+    ],
+    [
+      'an abridged Dune, asked for the unabridged one',
+      { title: 'Dune (Abridged)', authors: ['Frank Herbert'] },
+      { title: 'Dune (Unabridged)', authors: ['Frank Herbert'] },
+    ],
+    [
+      'Saga Volume 1, asked for Volume 2',
+      { title: 'Saga (Volume 1)', authors: ['Brian K. Vaughan'] },
+      { title: 'Saga (Volume 2)', authors: ['Brian K. Vaughan'] },
+    ],
+    [
+      'the English EPUB, asked for the French one',
+      { title: 'Dune', authors: ['Frank Herbert'] },
+      { title: 'Dune', authors: ['Frank Herbert'], language: 'fr' },
+    ],
+    [
+      'The Lord of the Rings, asked for The Fellowship of the Ring',
+      { title: 'The Lord of the Rings', authors: ['J. R. R. Tolkien'] },
+      { title: 'The Fellowship of the Ring', authors: ['J. R. R. Tolkien'] },
+    ],
+    [
+      'Part One, asked for Part Two',
+      { title: 'Words of Radiance (Part One)', authors: ['Brandon Sanderson'] },
+      { title: 'Words of Radiance (Part Two)', authors: ['Brandon Sanderson'] },
+    ],
+  ])('neither settles nor hints when the shelf holds %s', async (_case, shelved, asked) => {
+    const { service, repo } = withShelf([14, 16], [{ ...harpman, isbn13: null, providerIds: [], ...shelved }]);
+
+    const result = await service.submit({ ...ebookRequest, isbn13: undefined, ...asked }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
   });
 
   it('does not tell a user who cannot see the library', async () => {
@@ -3001,18 +3091,15 @@ describe('BookRequestService.submit already-owned check', () => {
 
     await service.submit({ ...ebookRequest, targetLibraryId: 14 }, user());
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
   });
 
   it('does not tell a user whose content filters hide the book', async () => {
     const { service, repo } = withShelf([14, 16]);
 
-    await service.submit(
-      ebookRequest,
-      user({ contentFilters: { includeTagIds: [], excludeTagIds: [HIDDEN_TAG], includeGenreIds: [], excludeGenreIds: [] } }),
-    );
+    await service.submit(ebookRequest, user({ contentFilters: { ...noFilters, excludeTagIds: [HIDDEN_TAG] } }));
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
   });
 
   it('does not count the ebook against an audiobook request', async () => {
@@ -3020,6 +3107,6 @@ describe('BookRequestService.submit already-owned check', () => {
 
     await service.submit({ ...ebookRequest, mediaKind: 'audiobook', targetLibraryId: 14 }, user());
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
   });
 });
