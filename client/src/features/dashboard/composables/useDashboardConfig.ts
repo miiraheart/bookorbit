@@ -38,6 +38,7 @@ export const SCROLLER_LABELS: Record<ScrollerType, string> = {
   'continue-listening': 'Continue Listening',
   'want-to-read': 'Want to Read',
   finished: 'Finished',
+  'next-up': 'Next Up',
   'up-next-in-series': 'Up Next in Series',
   'recently-added': 'Recently Added',
   random: 'Discover Something New',

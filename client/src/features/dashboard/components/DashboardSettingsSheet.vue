@@ -89,6 +89,7 @@ const ALL_TYPES: ScrollerType[] = [
   'continue-listening',
   'want-to-read',
   'finished',
+  'next-up',
   'up-next-in-series',
   'recently-added',
   'random',

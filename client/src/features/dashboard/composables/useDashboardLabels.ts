@@ -29,6 +29,7 @@ const SHELF_NAME_KEYS: Record<ScrollerType, ShelfNameKey> = {
   'continue-listening': 'continueListening',
   'want-to-read': 'wantToRead',
   finished: 'finished',
+  'next-up': 'nextUp',
   'up-next-in-series': 'upNextInSeries',
   random: 'random',
   'smart-scope': 'smartScope',

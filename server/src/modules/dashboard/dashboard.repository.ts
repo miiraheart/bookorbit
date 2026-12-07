@@ -6,7 +6,17 @@ import { BOOK_FORMATS, isAudioFormat, type ContentFilterRules, type ReadStatus }
 import { DB } from '../../db';
 import { workKeySql } from '../../db/book-work-key';
 import * as schema from '../../db/schema';
-import { audiobookProgress, bookFiles, bookMetadata, books, readingProgress, userBookStatus } from '../../db/schema';
+import {
+  audiobookProgress,
+  bookFiles,
+  bookMetadata,
+  books,
+  collectionBooks,
+  collections,
+  readingProgress,
+  userBookStatus,
+  users,
+} from '../../db/schema';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { excludeAudioOnlyBooks } from '../../common/utils/audio-only-book-sql.utils';
 import { seriesIndexSortKey, seriesOrderRank, seriesVolumeSortKey } from '../../common/utils/series-index-sql.utils';
@@ -322,6 +332,56 @@ export class DashboardRepository {
       .from(finished)
       .where(sql`${finished.workRank} = 1`)
       .orderBy(sql`${finished.finishedAt} desc nulls last`, desc(finished.updatedAt), desc(finished.id))
+      .limit(limit);
+
+    return rows.map((row) => Number(row.id));
+  }
+
+  /** The queue is the collection the user's settings name, and only while the user owns it. */
+  async countNextUpBooks(accessibleLibraryIds: number[], userId: number, contentFilters?: ContentFilterRules): Promise<number> {
+    if (accessibleLibraryIds.length === 0) return 0;
+    const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
+    const rows = await this.db
+      .select({ value: sql<number>`count(distinct ${workKeySql(books.id)})::int` })
+      .from(collectionBooks)
+      .innerJoin(collections, eq(collections.id, collectionBooks.collectionId))
+      .innerJoin(users, and(eq(users.id, collections.userId), sql`${collections.id}::text = ${users.settings} ->> 'nextUpCollectionId'`))
+      .innerJoin(books, eq(books.id, collectionBooks.bookId))
+      .where(and(eq(collections.userId, userId), inArray(books.libraryId, accessibleLibraryIds), eq(books.status, 'present'), ...cfClauses));
+
+    return rows[0]?.value ?? 0;
+  }
+
+  async findNextUpBookIds(
+    accessibleLibraryIds: number[],
+    userId: number,
+    limit: number,
+    contentFilters?: ContentFilterRules,
+    options: ScrollerSelectionOptions = {},
+  ): Promise<number[]> {
+    if (accessibleLibraryIds.length === 0) return [];
+
+    const cfClauses = [...(contentFilters ? buildContentFilterClauses(contentFilters, this.db) : []), ...selectionClauses(options)];
+    // Two editions of one work in the queue show once, as the one queued first.
+    const queued = this.db
+      .select({
+        id: sql<number>`${books.id}`.as('id'),
+        position: sql<number>`${collectionBooks.position}`.as('position'),
+        workRank: sql<number>`row_number() over (partition by ${workKeySql(books.id)} order by ${collectionBooks.position}, ${books.id})`.as(
+          'work_rank',
+        ),
+      })
+      .from(collectionBooks)
+      .innerJoin(collections, eq(collections.id, collectionBooks.collectionId))
+      .innerJoin(users, and(eq(users.id, collections.userId), sql`${collections.id}::text = ${users.settings} ->> 'nextUpCollectionId'`))
+      .innerJoin(books, eq(books.id, collectionBooks.bookId))
+      .where(and(eq(collections.userId, userId), inArray(books.libraryId, accessibleLibraryIds), eq(books.status, 'present'), ...cfClauses))
+      .as('queued');
+    const rows = await this.db
+      .select({ id: queued.id })
+      .from(queued)
+      .where(sql`${queued.workRank} = 1`)
+      .orderBy(asc(queued.position), asc(queued.id))
       .limit(limit);
 
     return rows.map((row) => Number(row.id));
