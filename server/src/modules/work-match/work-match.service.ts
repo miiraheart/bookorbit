@@ -1,0 +1,155 @@
+import { Injectable } from '@nestjs/common';
+import { BOOK_REQUEST_FORMATS_BY_MEDIA_KIND, BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type ContentFilterRules } from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { compareWorkKeys, mergeWorkKeys, workKeys, workProbe, type WorkIdentityInput, type WorkKeys } from './work-match-keys';
+import { WorkMatchRepository, type WorkBookRow, type WorkVisibility } from './work-match.repository';
+
+export type { WorkVisibility } from './work-match.repository';
+export type { WorkIdentityInput } from './work-match-keys';
+
+export type WorkMatchConfidence = 'certain' | 'probable';
+export type WorkMatchReason = 'isbn' | 'provider' | 'link' | 'title';
+
+export interface SameWorkQuery {
+  identity: WorkIdentityInput;
+  /**
+   * Books this identity is read from, such as the book a request was made on. Their own ISBNs,
+   * provider ids, title and authors join the identity, books linked to them match as `certain`,
+   * and they are never returned themselves. Books the viewer cannot see are ignored.
+   */
+  fromBookIds?: number[];
+  /** Only books holding this medium are returned. Null or absent: any medium. */
+  medium?: BookRequestMediaKind | null;
+  excludeBookIds?: number[];
+}
+
+export interface SameWorkMatch {
+  bookId: number;
+  libraryId: number;
+  /** `certain`: shared ISBN, provider id or an existing link. `probable`: same title and a shared author surname only. */
+  confidence: WorkMatchConfidence;
+  matchedOn: WorkMatchReason;
+  /** For `link`: the book whose link group this one was reached through. */
+  viaBookId: number | null;
+  /** The media this book holds, judged by its content files. */
+  media: BookRequestMediaKind[];
+}
+
+const REASON_ORDER: Record<WorkMatchReason, number> = { isbn: 0, provider: 1, link: 2, title: 3 };
+
+function rowKeys(row: WorkBookRow): WorkKeys {
+  return workKeys({ isbns: [row.isbn13, row.isbn10], providerIds: row.providerIds, title: row.title, authors: row.authors });
+}
+
+function mediaOf(row: WorkBookRow): BookRequestMediaKind[] {
+  return BOOK_REQUEST_MEDIA_KINDS.filter((kind) => BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[kind].some((format) => row.formats.includes(format)));
+}
+
+function confidenceOf(reason: WorkMatchReason): WorkMatchConfidence {
+  return reason === 'title' ? 'probable' : 'certain';
+}
+
+function stronger(left: SameWorkMatch, right: SameWorkMatch): SameWorkMatch {
+  if (left.confidence !== right.confidence) return left.confidence === 'certain' ? left : right;
+  return REASON_ORDER[left.matchedOn] <= REASON_ORDER[right.matchedOn] ? left : right;
+}
+
+function compareMatches(left: SameWorkMatch, right: SameWorkMatch): number {
+  if (left.confidence !== right.confidence) return left.confidence === 'certain' ? -1 : 1;
+  return REASON_ORDER[left.matchedOn] - REASON_ORDER[right.matchedOn] || left.bookId - right.bookId;
+}
+
+/**
+ * The visibility a user's lookup runs under: the libraries they reach and, unless they are a
+ * superuser or the caller says otherwise, the content filters that hide books from them.
+ */
+export function workVisibilityFor(
+  user: Pick<RequestUser, 'isSuperuser' | 'contentFilters'>,
+  libraryIds: number[] | null,
+  options: { ignoreContentFilters?: boolean } = {},
+): WorkVisibility {
+  if (user.isSuperuser || options.ignoreContentFilters) return { libraryIds };
+  const rules = user.contentFilters ?? ({} as Partial<ContentFilterRules>);
+  return {
+    libraryIds,
+    contentFilters: {
+      ...rules,
+      includeTagIds: rules.includeTagIds ?? [],
+      excludeTagIds: rules.excludeTagIds ?? [],
+      includeGenreIds: rules.includeGenreIds ?? [],
+      excludeGenreIds: rules.excludeGenreIds ?? [],
+    },
+  };
+}
+
+/**
+ * Finds the books on the shelf that are the same work as an identity: by ISBN, by provider id, by
+ * an existing book link, or by title plus a shared author surname. One matcher for every caller, so
+ * "do we already have this" gets one answer whether it is asked at request time, on a book's page,
+ * at import or in a backfill.
+ */
+@Injectable()
+export class WorkMatchService {
+  constructor(private readonly repo: WorkMatchRepository) {}
+
+  async findSameWorkBooks(query: SameWorkQuery, visibility: WorkVisibility): Promise<SameWorkMatch[]> {
+    const [matches] = await this.findSameWorkBooksMany([query], visibility);
+    return matches;
+  }
+
+  /** The batch form: three or four queries however many identities are asked about. */
+  async findSameWorkBooksMany(queries: SameWorkQuery[], visibility: WorkVisibility): Promise<SameWorkMatch[][]> {
+    if (queries.length === 0) return [];
+
+    const sourceIds = [...new Set(queries.flatMap((query) => query.fromBookIds ?? []))];
+    const sources = new Map((await this.repo.findBooks(sourceIds, visibility)).map((row) => [row.bookId, row]));
+
+    const identities = queries.map((query) => {
+      const own = (query.fromBookIds ?? []).map((id) => sources.get(id)).filter((row): row is WorkBookRow => row !== undefined);
+      return { keys: own.reduce((keys, row) => mergeWorkKeys(keys, rowKeys(row)), workKeys(query.identity)), own };
+    });
+
+    const candidates = await this.repo.findCandidates(workProbe(identities.map((identity) => identity.keys)), visibility);
+    const candidateKeys = new Map(candidates.map((row) => [row.bookId, rowKeys(row)]));
+
+    const direct = identities.map(({ keys }) =>
+      candidates.flatMap((row) => {
+        const reason = compareWorkKeys(keys, candidateKeys.get(row.bookId)!);
+        return reason ? [{ row, reason: reason as WorkMatchReason }] : [];
+      }),
+    );
+
+    const groupIds = new Set<number>();
+    identities.forEach(({ own }, index) => {
+      for (const row of [...own, ...direct[index].map((hit) => hit.row)]) if (row.linkGroupId !== null) groupIds.add(row.linkGroupId);
+    });
+    const members = await this.repo.findLinkMembers([...groupIds], visibility);
+
+    return queries.map((query, index) => {
+      const excluded = new Set([...(query.excludeBookIds ?? []), ...(query.fromBookIds ?? [])]);
+      const found = new Map<number, SameWorkMatch>();
+      const add = (row: WorkBookRow, matchedOn: WorkMatchReason, confidence: WorkMatchConfidence, viaBookId: number | null) => {
+        const media = mediaOf(row);
+        if (excluded.has(row.bookId) || (query.medium && !media.includes(query.medium))) return;
+        const match: SameWorkMatch = { bookId: row.bookId, libraryId: row.libraryId, confidence, matchedOn, viaBookId, media };
+        const known = found.get(row.bookId);
+        found.set(row.bookId, known ? stronger(known, match) : match);
+      };
+
+      for (const { row, reason } of direct[index]) add(row, reason, confidenceOf(reason), null);
+      // A link is somebody's word that two records are one work: it carries the confidence of the book it was reached from.
+      const seeds = [
+        ...identities[index].own.map((row) => ({ row, confidence: 'certain' as const })),
+        ...direct[index].map(({ row, reason }) => ({ row, confidence: confidenceOf(reason) })),
+      ];
+      for (const seed of seeds) {
+        if (seed.row.linkGroupId === null) continue;
+        for (const member of members) {
+          if (member.linkGroupId === seed.row.linkGroupId && member.bookId !== seed.row.bookId) add(member, 'link', seed.confidence, seed.row.bookId);
+        }
+      }
+      return [...found.values()].sort(compareMatches);
+    });
+  }
+}

@@ -20,6 +20,7 @@ import { isExternalProviderIdKey } from '../metadata-fetch/provider-ids/provider
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
 import { interpretRelease } from '../scanner/lib/release-plan';
 import { buildSingleBookCandidate } from '../scanner/lib/walk';
+import { PROVIDER_ID_COLUMNS } from '../work-match/work-match-keys';
 import { BookDockRepository } from './book-dock.repository';
 import { BookDockMetadataService } from './book-dock-metadata.service';
 import { BookDockEventsService, BOOK_DOCK_FILE_INGESTED } from './book-dock-events.service';
@@ -607,21 +608,7 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
   }
 }
 
-const BOOK_DOCK_PROVIDER_ID_FIELDS: Partial<Record<MetadataProviderKey, keyof BookDockMetadata>> = {
-  [MetadataProviderKey.GOOGLE]: 'googleBooksId',
-  [MetadataProviderKey.GOODREADS]: 'goodreadsId',
-  [MetadataProviderKey.AMAZON]: 'amazonId',
-  [MetadataProviderKey.HARDCOVER]: 'hardcoverId',
-  [MetadataProviderKey.OPEN_LIBRARY]: 'openLibraryId',
-  [MetadataProviderKey.ITUNES]: 'itunesId',
-  [MetadataProviderKey.AUDIBLE]: 'audibleId',
-  [MetadataProviderKey.LIBROFM]: 'librofmId',
-  [MetadataProviderKey.KOBO]: 'koboId',
-  [MetadataProviderKey.COMICVINE]: 'comicvineId',
-  [MetadataProviderKey.RANOBEDB]: 'ranobedbId',
-  [MetadataProviderKey.LUBIMYCZYTAC]: 'lubimyczytacId',
-  [MetadataProviderKey.ALADIN]: 'aladinId',
-};
+const BOOK_DOCK_PROVIDER_ID_FIELDS: Partial<Record<MetadataProviderKey, keyof BookDockMetadata>> = PROVIDER_ID_COLUMNS;
 
 function resolveSupportedFormat(row: Pick<BookDockFileRow, 'format' | 'absolutePath'>): string | null {
   const format = row.format ?? extname(row.absolutePath).toLowerCase().slice(1);
