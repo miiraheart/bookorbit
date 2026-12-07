@@ -3084,6 +3084,34 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'The Lost' });
   });
 
+  it('settles neither half of a pair on a book of another title sharing the ISBN, so the other half is aimed at no book', async () => {
+    const wrongIsbn: WorkBookRow = { ...harpman, title: 'The Lost', language: 'eee' };
+    const ebook = row({ id: 10, mediaKind: 'ebook', companionRequestId: 11 });
+    const audiobook = row({ id: 11, mediaKind: 'audiobook', companionRequestId: 10 });
+    const { service, repo } = withShelf([14, 16], [wrongIsbn], {
+      createPair: vi.fn().mockResolvedValue([ebook, audiobook]),
+      findById: vi.fn().mockImplementation((id: number) => Promise.resolve({ ...joined(), request: id === 10 ? ebook : audiobook })),
+    });
+
+    const result = await service.submitPair(
+      {
+        title: 'I Who Have Never Known Men',
+        authors: ['Jacqueline Harpman'],
+        isbn13: '9781473570801',
+        ebook: { targetLibraryId: 16 },
+        audiobook: { targetLibraryId: 14 },
+      },
+      user(),
+    );
+
+    const [entries] = repo.createPair.mock.calls[0] as [Array<{ data: Record<string, unknown> }>];
+    expect(entries.map((entry) => entry.data)).toEqual([
+      expect.objectContaining({ mediaKind: 'ebook', status: 'pending', matchedBookId: null, targetBookId: null }),
+      expect.objectContaining({ mediaKind: 'audiobook', status: 'pending', matchedBookId: null, targetBookId: null }),
+    ]);
+    expect(result.ebook.possiblyOwned).toEqual({ bookId: 2588, title: 'The Lost' });
+  });
+
   it('only hints at an audiobook that carries the ISBN of the ebook the request was made from', async () => {
     const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, language: null, formats: ['m4b'] };
     const { service, repo } = withShelf([14, 16], [harpman, stamped], {
