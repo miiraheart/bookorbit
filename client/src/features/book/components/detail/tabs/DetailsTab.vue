@@ -1821,6 +1821,7 @@ watch(
           </div>
         </div>
 
+        <BookMissingFormatRequest :book="book" />
         <KoreaderResetHoldNotice v-if="resetHeldDevices.length > 0" class="mt-2" :held="resetHeldDevices" :release="releaseResetHold" />
         <Tooltip v-if="koboAnomaly">
           <TooltipTrigger as-child>
@@ -2523,11 +2524,7 @@ watch(
         </dl>
       </section>
 
-      <BookEditionsCard :book="book" :progress="editionProgress" :resetting-file-ids="resettingFileIds" @reset-progress="handleEditionReset">
-        <template #missing>
-          <BookMissingFormatRequest :book="book" />
-        </template>
-      </BookEditionsCard>
+      <BookEditionsCard :book="book" :progress="editionProgress" :resetting-file-ids="resettingFileIds" @reset-progress="handleEditionReset" />
 
       <StoryGuideCard v-if="storyGuideBesideCover === false" :book-id="book.id" :book-title="book.title" />
 

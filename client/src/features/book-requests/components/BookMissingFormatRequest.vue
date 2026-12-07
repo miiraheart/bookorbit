@@ -2,7 +2,7 @@
 import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { BookOpen, Check, Headphones, Library, Loader2, Users, WandSparkles } from '@lucide/vue'
+import { BookOpen, Check, CircleAlert, Headphones, Library, Loader2, Users } from '@lucide/vue'
 import { Permission, type BookDetail } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookRequestVisibility } from '../composables/useBookRequestVisibility'
@@ -10,10 +10,11 @@ import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
 
 /**
- * The format a book does not have yet, offered where the book's formats are listed: an ebook's
- * missing audiobook, or an audiobook's missing ebook. Requesting it here names this book, so when
- * the new format arrives it joins the book rather than becoming a second one beside it, wherever
- * the book's library can hold that format.
+ * The format a book does not have yet, offered beside the book's own actions: an ebook's missing
+ * audiobook, or an audiobook's missing ebook. Requesting it here names this book, so when the new
+ * format arrives it joins the book rather than becoming a second one beside it, wherever the
+ * book's library can hold that format. The action says where it will land, follows the request
+ * once made, and points at a linked edition that already holds the format.
  */
 const props = defineProps<{ book: BookDetail }>()
 
@@ -22,32 +23,52 @@ const { hasPermission } = usePermissions()
 const { showBookRequests } = useBookRequestVisibility()
 
 const enabled = computed(() => hasPermission(Permission.BookRequestAccess) && showBookRequests.value)
-const { missing, state, requestId, ownedBookId, submitting, request } = useMissingFormatRequest(toRef(props, 'book'), enabled)
-
-const visible = computed(() => enabled.value && missing.value !== null)
-const icon = computed(() => (missing.value === 'audiobook' ? Headphones : BookOpen))
-const groupLabel = computed(() =>
-  missing.value === 'audiobook' ? t('bookRequests.missingFormat.labelAudiobook') : t('bookRequests.missingFormat.labelEbook'),
+const { missing, state, requestId, requestStatus, ownedBookId, ownedLibraryName, destination, submitting, request } = useMissingFormatRequest(
+  toRef(props, 'book'),
+  enabled,
 )
 
+const visible = computed(() => enabled.value && missing.value !== null)
+const audio = computed(() => missing.value === 'audiobook')
+const icon = computed(() => (audio.value ? Headphones : BookOpen))
+const groupLabel = computed(() => (audio.value ? t('bookRequests.missingFormat.labelAudiobook') : t('bookRequests.missingFormat.labelEbook')))
+
+const actionLabel = computed(() => {
+  if (state.value === 'joinable') return t('bookRequests.search.joinRequest')
+  if (state.value === 'failed') return t('bookRequests.missingFormat.retry')
+  return audio.value ? t('bookRequests.missingFormat.getAudiobook') : t('bookRequests.missingFormat.getEbook')
+})
+const actionAriaLabel = computed(() => {
+  if (state.value === 'joinable') return audio.value ? t('bookRequests.missingFormat.joinAudiobook') : t('bookRequests.missingFormat.joinEbook')
+  if (state.value === 'failed') return audio.value ? t('bookRequests.missingFormat.retryAudiobook') : t('bookRequests.missingFormat.retryEbook')
+  return actionLabel.value
+})
+const canAct = computed(() => state.value === 'new' || state.value === 'joinable' || state.value === 'failed')
+
 const statusText = computed(() => {
-  if (state.value === 'owned') return t('bookRequests.missingFormat.ownedElsewhere')
+  if (state.value === 'owned') {
+    const kind = audio.value ? t('bookRequests.missingFormat.ownedAudiobook') : t('bookRequests.missingFormat.ownedEbook')
+    return ownedLibraryName.value ? t('bookRequests.missingFormat.ownedIn', { kind, library: ownedLibraryName.value }) : kind
+  }
+  if ((state.value === 'following' || state.value === 'failed') && requestStatus.value) {
+    const status = t(`bookRequests.status.${requestStatus.value}`)
+    return audio.value ? t('bookRequests.missingFormat.audiobookStatus', { status }) : t('bookRequests.missingFormat.ebookStatus', { status })
+  }
   if (state.value === 'following') return t('bookRequests.missingFormat.requested')
   if (state.value === 'joinable') return t('bookRequests.missingFormat.requestedBySomeone')
-  return missing.value === 'audiobook' ? t('bookRequests.missingFormat.noAudiobook') : t('bookRequests.missingFormat.noEbook')
+  return null
 })
 
-/**
- * The card is a narrow rail column, so the button says only the verb and the line beside it names
- * the format. A screen reader hears both together in the accessible name.
- */
-const actionLabel = computed(() => (state.value === 'joinable' ? t('bookRequests.search.joinRequest') : t('bookRequests.search.request')))
-const actionAriaLabel = computed(() => {
-  if (state.value === 'joinable') return t('bookRequests.search.joinRequest')
-  return missing.value === 'audiobook' ? t('bookRequests.missingFormat.requestAudiobook') : t('bookRequests.missingFormat.requestEbook')
+/** Where the format will land, said before it is asked for and while the request is under way. */
+const destinationText = computed(() => {
+  if (state.value === 'owned' || state.value === 'checking' || state.value === 'joinable') return null
+  const target = destination.value
+  if (target.kind === 'joins') return t('bookRequests.missingFormat.landsBeside', { library: target.libraryName })
+  if (target.kind === 'library') return t('bookRequests.missingFormat.landsIn', { library: target.libraryName })
+  return state.value === 'following' ? null : t('bookRequests.missingFormat.landsDefault')
 })
 
-const canAct = computed(() => state.value === 'new' || state.value === 'joinable')
+const failed = computed(() => state.value === 'failed')
 
 async function handleRequest() {
   const { result, failure } = await request()
@@ -60,56 +81,53 @@ async function handleRequest() {
 </script>
 
 <template>
-  <!--
-    A dashed placeholder where the missing format's chip would sit, so the row reads as "this one
-    is not here yet" in the same vocabulary as the editions above it.
-  -->
-  <div v-if="visible" class="mt-2 flex min-h-7 items-center gap-2.5" role="group" :aria-label="groupLabel">
-    <span
-      class="inline-flex h-5 min-w-9 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground"
-      aria-hidden="true"
-    >
-      <component :is="icon" :size="12" />
-    </span>
+  <div v-if="visible" class="mt-2 rounded-md border border-dashed border-border px-2.5 py-2" data-test="missing-format" role="group" :aria-label="groupLabel">
+    <div v-if="state === 'checking'" class="flex h-9 items-center gap-2 text-xs text-muted-foreground" role="status">
+      <Loader2 :size="13" class="motion-safe:animate-spin" aria-hidden="true" />
+      {{ groupLabel }}
+    </div>
 
-    <span class="min-w-0 flex-1 text-[11px] text-muted-foreground" role="status">
-      <Loader2 v-if="state === 'checking'" :size="11" class="me-1 inline animate-spin align-[-1px]" aria-hidden="true" />
-      <span v-else-if="state === 'owned'" class="inline-flex items-center gap-1"><Library :size="11" aria-hidden="true" />{{ statusText }}</span>
-      <span v-else-if="state === 'following'" class="inline-flex items-center gap-1"><Check :size="11" aria-hidden="true" />{{ statusText }}</span>
-      <span v-else-if="state === 'joinable'" class="inline-flex items-center gap-1"><Users :size="11" aria-hidden="true" />{{ statusText }}</span>
-      <template v-else>{{ statusText }}</template>
-    </span>
+    <template v-else>
+      <div v-if="statusText" class="flex min-w-0 items-center gap-2 text-xs text-foreground" role="status" data-test="missing-format-status">
+        <Library v-if="state === 'owned'" :size="13" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+        <CircleAlert v-else-if="failed" :size="13" class="shrink-0 text-destructive" aria-hidden="true" />
+        <Check v-else-if="state === 'following'" :size="13" class="shrink-0 text-primary" aria-hidden="true" />
+        <Users v-else-if="state === 'joinable'" :size="13" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span class="min-w-0 flex-1 truncate">{{ statusText }}</span>
+        <RouterLink
+          v-if="state === 'owned' && ownedBookId !== null"
+          :to="{ name: 'book-detail', params: { bookId: ownedBookId } }"
+          class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {{ t('bookRequests.missingFormat.open') }}
+        </RouterLink>
+        <RouterLink
+          v-else-if="(state === 'following' || failed) && requestId !== null"
+          :to="{ name: 'book-request-detail', params: { id: requestId }, query: { tab: 'mine' } }"
+          class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {{ t('bookRequests.missingFormat.viewRequest') }}
+        </RouterLink>
+      </div>
 
-    <RouterLink
-      v-if="state === 'owned' && ownedBookId !== null"
-      :to="{ name: 'book-detail', params: { bookId: ownedBookId } }"
-      class="shrink-0 rounded-xs text-[11px] font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      {{ t('bookRequests.missingFormat.open') }}
-    </RouterLink>
-    <RouterLink
-      v-else-if="state === 'following' && requestId !== null"
-      :to="{ name: 'book-request-detail', params: { id: requestId }, query: { tab: 'mine' } }"
-      class="shrink-0 rounded-xs text-[11px] font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      {{ t('bookRequests.missingFormat.viewRequest') }}
-    </RouterLink>
-    <button
-      v-else-if="canAct"
-      type="button"
-      class="group/request relative isolate inline-flex h-7 shrink-0 items-center gap-1 overflow-hidden rounded-md border border-primary/45 bg-linear-to-br from-primary/12 to-card px-2 text-[11px] font-medium text-foreground shadow-[0_0_12px_color-mix(in_oklch,var(--primary)_22%,transparent)] transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none disabled:shadow-none disabled:opacity-60 after:pointer-events-none after:absolute after:-inset-y-2 after:-start-[70%] after:z-0 after:w-2/5 after:rotate-24 after:bg-linear-to-r after:from-transparent after:via-primary/22 after:to-transparent after:content-[''] motion-safe:enabled:hover:after:animate-[request-shimmer_700ms_ease-out] motion-safe:enabled:focus-visible:after:animate-[request-shimmer_700ms_ease-out] disabled:after:hidden motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
-      :disabled="submitting"
-      :aria-label="actionAriaLabel"
-      @click="handleRequest"
-    >
-      <Loader2 v-if="submitting" :size="13" class="relative z-10 motion-safe:animate-spin" aria-hidden="true" />
-      <WandSparkles
-        v-else
-        :size="13"
-        class="relative z-10 text-primary motion-safe:group-hover/request:animate-[request-wand_650ms_ease-in-out] motion-safe:group-focus-visible/request:animate-[request-wand_650ms_ease-in-out]"
-        aria-hidden="true"
-      />
-      <span class="relative z-10">{{ actionLabel }}</span>
-    </button>
+      <button
+        v-if="canAct"
+        type="button"
+        data-test="missing-format-action"
+        class="group/request relative isolate flex h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-md border border-primary/45 bg-linear-to-br from-primary/12 to-card px-3 text-sm font-medium text-foreground shadow-[0_0_12px_color-mix(in_oklch,var(--primary)_22%,transparent)] transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none disabled:shadow-none disabled:opacity-60 after:pointer-events-none after:absolute after:-inset-y-2 after:-start-[70%] after:z-0 after:w-2/5 after:rotate-24 after:bg-linear-to-r after:from-transparent after:via-primary/22 after:to-transparent after:content-[''] motion-safe:enabled:hover:after:animate-[request-shimmer_700ms_ease-out] motion-safe:enabled:focus-visible:after:animate-[request-shimmer_700ms_ease-out] disabled:after:hidden motion-reduce:transition-none"
+        :class="statusText ? 'mt-2' : ''"
+        :disabled="submitting"
+        :aria-label="actionAriaLabel"
+        @click="handleRequest"
+      >
+        <Loader2 v-if="submitting" :size="15" class="relative z-10 motion-safe:animate-spin" aria-hidden="true" />
+        <component :is="icon" v-else :size="15" class="relative z-10 text-primary" aria-hidden="true" />
+        <span class="relative z-10">{{ actionLabel }}</span>
+      </button>
+
+      <p v-if="destinationText" class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="missing-format-destination">
+        {{ destinationText }}
+      </p>
+    </template>
   </div>
 </template>

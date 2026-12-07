@@ -1,13 +1,44 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { BOOK_REQUEST_FORMATS_BY_MEDIA_KIND } from '@bookorbit/types'
-import type { BookDetail, BookRequestAvailability, BookRequestMediaKind, BookRequestSubmitResult, CreateBookRequestPayload } from '@bookorbit/types'
+import type {
+  BookDetail,
+  BookRequestAvailability,
+  BookRequestItem,
+  BookRequestMediaKind,
+  BookRequestPage,
+  BookRequestStatus,
+  BookRequestSubmitResult,
+  CreateBookRequestPayload,
+  Library,
+} from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
+import { useLibraries } from '@/features/library/composables/useLibraries'
 import { pairHalfState, type PairHalfState } from '../requestPair'
+import { useRequestDestinationDefault } from './useRequestDestinationDefault'
 import { submitFailure, type SubmitFailure } from './useRequestSubmission'
 
-/** What the row knows about the missing format: still being asked, or one of the states a search row shows. */
-export type MissingFormatState = 'checking' | PairHalfState
+/**
+ * What the action knows about the missing format: still being asked, one of the states a search
+ * row shows, or this person's last request for it ended in failure and can be made again.
+ */
+export type MissingFormatState = 'checking' | PairHalfState | 'failed'
+
+/**
+ * Where the missing format lands: beside this book, in a library of its own as a separate book, or
+ * somewhere the server decides that the client cannot name.
+ */
+export type MissingFormatDestination = { kind: 'joins'; libraryName: string } | { kind: 'library'; libraryName: string } | { kind: 'unknown' }
+
+/**
+ * The server's rule for a request aimed at a book: it joins the book only when the book's library
+ * keeps one folder per book and lets that medium in, where an empty format list lets in everything.
+ */
+export function libraryJoinsMedium(library: Pick<Library, 'organizationMode' | 'allowedFormats'>, mediaKind: BookRequestMediaKind): boolean {
+  if (library.organizationMode !== 'book_per_folder') return false
+  const allowed = library.allowedFormats.map((format) => format.trim().toLowerCase()).filter(Boolean)
+  return allowed.length === 0 || BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[mediaKind].some((format) => allowed.includes(format))
+}
 
 /**
  * Asking for the format a book does not have yet, from the book itself.
@@ -19,8 +50,12 @@ export type MissingFormatState = 'checking' | PairHalfState
  */
 export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: Ref<boolean>) {
   const availability = ref<BookRequestAvailability | null>(null)
+  /** This person's own request for the format, read in full so its status and landing library can be shown. */
+  const tracked = shallowRef<BookRequestItem | null>(null)
   const checking = ref(false)
   const submitting = ref(false)
+  const { libraries, fetchLibraries } = useLibraries()
+  const destinationDefaults = useRequestDestinationDefault()
   let generation = 0
 
   const missing = computed<BookRequestMediaKind | null>(() => {
@@ -39,22 +74,47 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
    * A linked edition already holding the missing format, known without asking the server. The
    * server's answer covers links too, along with ISBNs, provider ids and title plus author surname.
    */
-  const linkedHolderId = computed<number | null>(() => {
+  const linkedHolder = computed(() => {
     const mediaKind = missing.value
     if (!mediaKind) return null
     const formats = BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[mediaKind]
-    const holder = book.value?.linkedBooks?.find(
-      (linked) => linked.status === 'present' && linked.formats.some((format) => formats.includes(format.toLowerCase())),
+    return (
+      book.value?.linkedBooks?.find((linked) => linked.status === 'present' && linked.formats.some((format) => formats.includes(format.toLowerCase()))) ??
+      null
     )
-    return holder?.bookId ?? null
   })
+  const linkedHolderId = computed<number | null>(() => linkedHolder.value?.bookId ?? null)
 
   const state = computed<MissingFormatState>(() => {
     if (linkedHolderId.value !== null) return 'owned'
-    return checking.value && !availability.value ? 'checking' : pairHalfState(availability.value)
+    if (checking.value && !availability.value) return 'checking'
+    const half = pairHalfState(availability.value)
+    return half === 'new' && tracked.value?.status === 'failed' ? 'failed' : half
   })
-  const requestId = computed(() => availability.value?.existingRequestId ?? null)
+  const requestId = computed(() => tracked.value?.id ?? availability.value?.existingRequestId ?? null)
+  const requestStatus = computed<BookRequestStatus | null>(() => tracked.value?.status ?? availability.value?.existingRequestStatus ?? null)
   const ownedBookId = computed(() => linkedHolderId.value ?? availability.value?.ownedBookId ?? null)
+  const ownedLibraryName = computed(() => linkedHolder.value?.libraryName ?? null)
+
+  /**
+   * A request this person follows says where it is going. Before there is one, the same rule the
+   * server applies predicts it: beside this book when its library can hold the format, otherwise
+   * the instance default for the medium.
+   */
+  const destination = computed<MissingFormatDestination>(() => {
+    const current = book.value
+    const mediaKind = missing.value
+    if (!current || !mediaKind) return { kind: 'unknown' }
+    const request = state.value === 'following' ? tracked.value : null
+    if (request) {
+      if (request.targetBookId === current.id) return { kind: 'joins', libraryName: current.libraryName }
+      return request.targetLibraryName ? { kind: 'library', libraryName: request.targetLibraryName } : { kind: 'unknown' }
+    }
+    const library = libraries.value.find((entry) => entry.id === current.libraryId)
+    if (library && libraryJoinsMedium(library, mediaKind)) return { kind: 'joins', libraryName: current.libraryName }
+    const fallback = destinationDefaults.defaultFor(mediaKind).libraryName
+    return library && fallback ? { kind: 'library', libraryName: fallback } : { kind: 'unknown' }
+  })
 
   function workFor(current: BookDetail, mediaKind: BookRequestMediaKind) {
     return {
@@ -65,16 +125,49 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
     }
   }
 
+  async function readJson<T>(path: string): Promise<T | null> {
+    try {
+      const res = await api(path)
+      return res.ok ? ((await res.json()) as T) : null
+    } catch {
+      return null
+    }
+  }
+
+  /** The request this person follows, for its status and where it is filed. */
+  async function loadFollowed(asked: number, id: number): Promise<void> {
+    const item = await readJson<BookRequestItem>(`/api/v1/book-requests/${id}`)
+    if (asked === generation && item) tracked.value = item
+  }
+
+  /**
+   * A failed request no longer holds a claim on the work, so availability forgets it. This person's
+   * own list still has it: the newest failed one for this book is offered again.
+   */
+  async function loadFailed(asked: number, current: BookDetail, mediaKind: BookRequestMediaKind, title: string): Promise<void> {
+    const query = new URLSearchParams({ status: 'failed', mediaKind, q: title, limit: '10', sortBy: 'createdAt', sortDir: 'desc' })
+    const page = await readJson<BookRequestPage>(`/api/v1/book-requests?${query.toString()}`)
+    if (asked !== generation || !page) return
+    const lowerTitle = title.toLowerCase()
+    tracked.value =
+      page.items.find((item) => item.targetBookId === current.id) ??
+      page.items.find((item) => item.targetBookId === null && item.title.trim().toLowerCase() === lowerTitle) ??
+      null
+  }
+
   async function check(): Promise<void> {
     const current = book.value
     const mediaKind = missing.value
     availability.value = null
+    tracked.value = null
+    const asked = ++generation
     if (!current || !mediaKind || !enabled.value || linkedHolderId.value !== null) return
 
-    const asked = ++generation
     const work = workFor(current, mediaKind)
     if (!work.title) return
 
+    void fetchLibraries()
+    void destinationDefaults.load()
     checking.value = true
     try {
       const res = await api('/api/v1/book-requests/availability', {
@@ -96,10 +189,15 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
       const [first] = (await res.json()) as BookRequestAvailability[]
       availability.value = first ?? null
     } catch {
-      // The row still offers the request; the answer only decorates it.
+      // The action still offers the request; the answer only decorates it.
     } finally {
       if (asked === generation) checking.value = false
     }
+
+    if (asked !== generation) return
+    const answer = availability.value
+    if (answer?.existingRequestId && answer.alreadySubscribed) await loadFollowed(asked, answer.existingRequestId)
+    else if (pairHalfState(answer) === 'new') await loadFailed(asked, current, mediaKind, work.title)
   }
 
   /**
@@ -134,6 +232,9 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
       })
       if (!res.ok) return { result: null, failure: await submitFailure(res) }
       const result = (await res.json()) as BookRequestSubmitResult
+      generation++
+      checking.value = false
+      tracked.value = result.request
       availability.value = {
         ownedBookId: null,
         existingRequestId: result.request.id,
@@ -150,5 +251,17 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
 
   watch([() => book.value?.id, missing, enabled, linkedHolderId], () => void check(), { immediate: true })
 
-  return { missing, state, requestId, ownedBookId, availability, submitting, check, request }
+  return {
+    missing,
+    state,
+    requestId,
+    requestStatus,
+    ownedBookId,
+    ownedLibraryName,
+    destination,
+    availability,
+    submitting,
+    check,
+    request,
+  }
 }
