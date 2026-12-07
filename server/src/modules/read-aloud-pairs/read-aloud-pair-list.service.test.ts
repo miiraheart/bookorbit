@@ -203,3 +203,21 @@ describe('ReadAloudPairListService.pairedAudiobooks', () => {
     expect(await setup().service.pairedAudiobooks(2614, EDITOR)).toEqual({ audiobooks: [] });
   });
 });
+
+describe('ReadAloudPairListService with a stored suggestion', () => {
+  const rows = [
+    ...ROWS,
+    audioRow(6618, 'I Who Have Never Known Men', ['Jacqueline Harpman']),
+    epubRow(2588, 16, 'I Who Have Never Known Men', ['J. Harpman'], { language: 'en' }),
+  ];
+
+  it('lists and offers an ebook a request import put forward that the matcher alone would drop', async () => {
+    const { service, pairs } = setup({ rows });
+    expect((await service.list({ q: 'never known' }, EDITOR)).items).toMatchObject([{ status: 'none', best: null }]);
+
+    pairs.state.store.suggested['6618'] = [2588];
+
+    expect((await service.list({ q: 'never known' }, EDITOR)).items).toMatchObject([{ status: 'suggested', best: { ebookBookId: 2588 } }]);
+    expect((await service.candidates(6618, {}, EDITOR)).candidates.map((candidate) => candidate.ebookBookId)).toEqual([2588]);
+  });
+});
