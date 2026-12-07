@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { aliasedTable, and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -44,6 +44,30 @@ export class BookLinkRepository {
   async findBookLibraries(bookIds: number[], tx: LinkTx | Db = this.db): Promise<Array<{ bookId: number; libraryId: number }>> {
     if (bookIds.length === 0) return [];
     return tx.select({ bookId: schema.books.id, libraryId: schema.books.libraryId }).from(schema.books).where(inArray(schema.books.id, bookIds));
+  }
+
+  /** Of the given libraries, the download folders: those that link the books a scan adds on their own. */
+  async findLibrariesLinkingNewBooks(libraryIds: number[]): Promise<Set<number>> {
+    if (libraryIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ id: schema.libraries.id })
+      .from(schema.libraries)
+      .where(and(inArray(schema.libraries.id, libraryIds), eq(schema.libraries.linkNewBooksToExistingWorks, true)));
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /** Of the given books, those in a link group that also holds a book of a library that is not a download folder. */
+  async findBooksGroupedWithOwnLibraries(bookIds: number[]): Promise<Set<number>> {
+    if (bookIds.length === 0) return new Set();
+    const member = aliasedTable(schema.bookLinks, 'member');
+    const rows = await this.db
+      .selectDistinct({ bookId: schema.bookLinks.bookId })
+      .from(schema.bookLinks)
+      .innerJoin(member, eq(member.groupId, schema.bookLinks.groupId))
+      .innerJoin(schema.books, eq(schema.books.id, member.bookId))
+      .innerJoin(schema.libraries, eq(schema.libraries.id, schema.books.libraryId))
+      .where(and(inArray(schema.bookLinks.bookId, bookIds), eq(schema.libraries.linkNewBooksToExistingWorks, false)));
+    return new Set(rows.map((row) => row.bookId));
   }
 
   async createGroup(tx: LinkTx, leadBookId: number, userId: number | null): Promise<number> {

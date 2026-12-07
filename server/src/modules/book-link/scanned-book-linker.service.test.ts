@@ -40,7 +40,12 @@ function visibleTo(visibility: WorkVisibility, row: WorkBookRow): boolean {
 }
 
 /** The real matcher and the real link service over a faked shelf. */
-function setup(shelf: WorkBookRow[], linkMemberships: { bookId: number; groupId: number; leadBookId: number | null }[] = []) {
+function setup(
+  shelf: WorkBookRow[],
+  linkMemberships: { bookId: number; groupId: number; leadBookId: number | null }[] = [],
+  downloadFolders: number[] = [],
+) {
+  const libraryOf = (bookId: number) => shelf.find((row) => row.bookId === bookId)?.libraryId;
   const repo = {
     findBooks: vi.fn((ids: number[], visibility: WorkVisibility) =>
       Promise.resolve(shelf.filter((row) => ids.includes(row.bookId) && visibleTo(visibility, row))),
@@ -59,10 +64,21 @@ function setup(shelf: WorkBookRow[], linkMemberships: { bookId: number; groupId:
     findBookLibraries: vi.fn().mockResolvedValue([]),
     createGroup: vi.fn().mockResolvedValue(40),
     addMembers: vi.fn().mockResolvedValue(undefined),
+    findLibrariesLinkingNewBooks: vi.fn((ids: number[]) => Promise.resolve(new Set(ids.filter((id) => downloadFolders.includes(id))))),
+    findBooksGroupedWithOwnLibraries: vi.fn((ids: number[]) =>
+      Promise.resolve(
+        new Set(
+          ids.filter((id) => {
+            const group = linkMemberships.find((row) => row.bookId === id)?.groupId;
+            return linkMemberships.some((row) => row.groupId === group && !downloadFolders.includes(libraryOf(row.bookId) ?? -1));
+          }),
+        ),
+      ),
+    ),
   };
   const links = new BookLinkService(linkRepo as never, {} as never, { emitBookLinksChanged: vi.fn() } as never, { notifyChanged: vi.fn() } as never);
   const scanner = { setNewBookLinker: vi.fn() };
-  const linker = new ScannedBookLinker(scanner as never, new WorkMatchService(repo as unknown as WorkMatchRepository), links);
+  const linker = new ScannedBookLinker(scanner as never, new WorkMatchService(repo as unknown as WorkMatchRepository), links, linkRepo as never);
   return { linker, repo, linkRepo, links, scanner };
 }
 
@@ -215,5 +231,69 @@ describe('ScannedBookLinker', () => {
 
     await expect(linker.linkNewBooks(17, [7001, 7002])).resolves.toMatchObject({ linked: 1, failed: 1 });
     expect(linkSameWork).toHaveBeenLastCalledWith(2600, 7002, null);
+  });
+
+  describe('with two download folders, 17 and 18', () => {
+    /** The same epub in the legacy Readarr folder, sharing the download's ISBN. */
+    const legacy = book({
+      bookId: 2000,
+      libraryId: 18,
+      title: 'I Who Have Never Known Men',
+      authors: ['Jacqueline Harpman'],
+      isbn13: '9781473570801',
+    });
+
+    it('joins the work in the library proper, even when the other download folder matches more surely', async () => {
+      const { linker, linkRepo } = setup([{ ...SHELF_EBOOK, isbn13: null }, legacy, download({ isbn13: '9781473570801' })], [], [17, 18]);
+
+      await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
+      expect(linkRepo.createGroup).toHaveBeenCalledWith({}, 2588, null);
+      expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 7001], null);
+    });
+
+    it('starts no group of two downloads when only the other download folder holds the work', async () => {
+      const { linker, linkRepo } = setup([legacy, download({ isbn13: '9781473570801' })], [], [17, 18]);
+
+      await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, deferred: 1, unmatched: 0 });
+      expect(linkRepo.addMembers).not.toHaveBeenCalled();
+    });
+
+    it("joins a download in the other folder that is already grouped with the owner's own copy", async () => {
+      const audiobook = book({
+        bookId: 6618,
+        libraryId: 14,
+        title: 'I Who Have Never Known Men',
+        authors: ['Jacqueline Harpman'],
+        formats: ['m4b'],
+        linkGroupId: 300,
+      });
+      const { linker, linkRepo } = setup(
+        [audiobook, { ...legacy, linkGroupId: 300 }, download({ isbn13: '9781473570801' })],
+        [
+          { bookId: 6618, groupId: 300, leadBookId: 6618 },
+          { bookId: 2000, groupId: 300, leadBookId: 6618 },
+        ],
+        [17, 18],
+      );
+
+      await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
+      expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 300, [7001], null);
+      expect(linkRepo.createGroup).not.toHaveBeenCalled();
+    });
+
+    it('moves on to the next copy when a group is full, and leaves a book already in another group for a person', async () => {
+      const second = { ...SHELF_EBOOK, bookId: 2601, libraryId: 15 };
+      const full = setup([SHELF_EBOOK, second, download({ isbn13: '9781473570801' })], [], [17, 18]);
+      const linkSameWork = vi.spyOn(full.links, 'linkSameWork').mockResolvedValueOnce('group_full').mockResolvedValueOnce('linked');
+
+      await expect(full.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1, groupFull: 0 });
+      expect(linkSameWork.mock.calls.map(([shelfBookId]) => shelfBookId)).toEqual([2588, 2601]);
+
+      const elsewhere = setup([SHELF_EBOOK, second, download({ isbn13: '9781473570801' })], [], [17, 18]);
+      const once = vi.spyOn(elsewhere.links, 'linkSameWork').mockResolvedValue('linked_elsewhere');
+
+      await expect(elsewhere.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, linkedElsewhere: 1 });
+      expect(once).toHaveBeenCalledTimes(1);
+    });
   });
 });
