@@ -1,6 +1,7 @@
 import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
+import { personTokenKey } from '../../read-aloud-pairs/read-aloud-match-keys';
 import type { BookIdentity } from '../book-request.repository';
 import { isbn13ToIsbn10, isEditionIdProvider, PROVIDER_ID_COLUMNS, providerIdColumn, workKeys } from '../../work-match/work-match-keys';
 
@@ -8,7 +9,7 @@ import { isbn13ToIsbn10, isEditionIdProvider, PROVIDER_ID_COLUMNS, providerIdCol
 const EDITION_DESCRIPTION_FIELDS = ['coverUrl', 'description', 'language'] as const;
 
 /**
- * Who a request import is filed as: the request's own title, authors and work id, with the
+ * Who a request import is filed as: the request's own title, author and work id, with the
  * file's embedded tags standing in for any of them the request lacks. Fields neither side has are
  * left out, so the unattended metadata lookup still fills them, along with everything else it found
  * (description, cover, series), unless it found another edition or work.
@@ -44,8 +45,8 @@ export function requestImportIdentity(
   const title = request.title.trim() || embedded?.title?.trim();
   if (title) identity.title = title;
 
-  const authors = named(request.authors);
   const embeddedAuthors = named(embedded?.authors);
+  const authors = importAuthors(named(request.authors), [...named(source?.authors), ...embeddedAuthors]);
   if (authors.length) identity.authors = authors;
   else if (embeddedAuthors.length) identity.authors = embeddedAuthors;
 
@@ -69,6 +70,22 @@ export function requestImportIdentity(
   if (column && providerId) identity[column] = providerId;
 
   return identity;
+}
+
+/**
+ * A provider's author list can name the translator and the foreword writer beside the author, and a
+ * book has no roles to tell them apart. So the request's first author is filed, and any other only
+ * when the book it was made from or the file's own tags name that same person too. Each is spelled
+ * as the shelf book, then the file, spells it, so one person keeps one author page.
+ */
+function importAuthors(requested: string[], vouched: string[]): string[] {
+  const spelledAs = (name: string) => {
+    const key = personTokenKey(name);
+    return key ? vouched.find((other) => personTokenKey(other) === key) : undefined;
+  };
+  const [first, ...others] = requested;
+  if (!first) return [];
+  return [...new Set([spelledAs(first) ?? first, ...others.map(spelledAs).filter((name): name is string => name !== undefined)])];
 }
 
 function named(authors: ReadonlyArray<string | null | undefined> | null | undefined): string[] {

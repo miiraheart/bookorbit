@@ -51,7 +51,7 @@ describe('requestImportIdentity', () => {
 
     expect(filed).toMatchObject({
       title: 'I Who Have Never Known Men',
-      authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
+      authors: ['Jacqueline Harpman'],
       isbn13: null,
       isbn10: null,
     });
@@ -155,7 +155,7 @@ describe('requestImportIdentity', () => {
   it('lets the lookup fill an identity field neither the request nor the file has', () => {
     const filed = filedAs({ ...HARPMAN_REQUEST, isbn13: null }, HARPMAN_TAGS, HARPMAN_LOOKUP);
 
-    expect(filed).toMatchObject({ authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'], isbn13: '9781945492624' });
+    expect(filed).toMatchObject({ authors: ['Jacqueline Harpman'], isbn13: '9781945492624' });
   });
 
   it("never files the request's edition id as the file's own: a print ASIN or a Google volume names another edition", () => {
@@ -181,6 +181,43 @@ describe('requestImportIdentity', () => {
     expect(filedAs(HARPMAN_REQUEST, { ...HARPMAN_TAGS, isbn13: '9781529115864' } as BookDockMetadata, lookup, ebook)).toMatchObject({
       isbn13: '9781529115864',
     });
+  });
+
+  it("files the request's first author only, not the translator and foreword writer request 109 listed beside her", () => {
+    expect(requestImportIdentity(HARPMAN_REQUEST, null).authors).toEqual(['Jacqueline Harpman']);
+    expect(requestImportIdentity(HARPMAN_REQUEST, HARPMAN_TAGS).authors).toEqual(['Jacqueline Harpman']);
+  });
+
+  it('keeps a co-author the file or the book it was asked from also names', () => {
+    const goodOmens = { ...HARPMAN_REQUEST, title: 'Good Omens', authors: ['Terry Pratchett', 'Neil Gaiman', 'Stephen Briggs'] };
+
+    expect(requestImportIdentity(goodOmens, { authors: ['Neil Gaiman', 'Terry Pratchett'] } as BookDockMetadata).authors).toEqual([
+      'Terry Pratchett',
+      'Neil Gaiman',
+    ]);
+    expect(
+      requestImportIdentity(goodOmens, { authors: ['Terry Pratchett'] } as BookDockMetadata, null, {
+        isbn13: null,
+        isbn10: null,
+        authors: ['Terry Pratchett', 'Neil Gaiman'],
+      }).authors,
+    ).toEqual(['Terry Pratchett', 'Neil Gaiman']);
+  });
+
+  it('spells the author as the shelf book, then the file, does, and never takes a narrator tag for the author', () => {
+    const request = { ...HARPMAN_REQUEST, authors: ['Harpman, Jacqueline'] };
+
+    expect(
+      requestImportIdentity(request, { authors: ['JACQUELINE HARPMAN'] } as BookDockMetadata, null, {
+        isbn13: null,
+        isbn10: null,
+        authors: ['Jacqueline Harpman'],
+      }).authors,
+    ).toEqual(['Jacqueline Harpman']);
+    expect(requestImportIdentity(request, { authors: ['Jacqueline Harpman'] } as BookDockMetadata).authors).toEqual(['Jacqueline Harpman']);
+    expect(
+      requestImportIdentity({ ...HARPMAN_REQUEST, authors: ['Frank Herbert'] }, { authors: ['Scott Brick'] } as BookDockMetadata).authors,
+    ).toEqual(['Frank Herbert']);
   });
 
   it('ignores a provider key no book column stores', () => {
