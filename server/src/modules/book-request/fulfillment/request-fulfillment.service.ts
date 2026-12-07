@@ -54,7 +54,7 @@ import { BookRequestGateway } from '../book-request.gateway';
 import { BookRequestNotifier } from '../book-request-notifier.service';
 import { mapBookRequestDownload, mapBookRequestRow } from '../book-request.mapper';
 import { BookRequestRepository } from '../book-request.repository';
-import { categoryForMedium, type GrabMedium } from '../download-clients/download-client-adapter';
+import { categoryForMedium, type GrabMedium, HeldDownloadFailedException } from '../download-clients/download-client-adapter';
 import { DownloadClientConfigService } from '../download-clients/download-client-config.service';
 import { DownloadClientRegistry } from '../download-clients/download-client-registry';
 import { ADD_PATH_MAPPING_HINT } from '../download-clients/path-mapping.service';
@@ -332,17 +332,22 @@ export class RequestFulfillmentService {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const heldFailed = error instanceof HeldDownloadFailedException;
       await this.downloads.update(download.id, {
         status: 'failed',
         errorMessage: message,
         ...(client === null ? { directUrl: null, directEtag: null, directLastModified: null } : {}),
+        // The hash names an earlier grab's download, which removing this attempt must never reach.
+        ...(heldFailed ? { clientKey: null } : {}),
       });
       this.logger.warn(
         `[book_request.grab] [fail] requestId=${requestId} downloadId=${download.id} clientId=${client?.id ?? 'direct'} error="${sanitizeLogValue(message)}" - the download could not be started`,
       );
       // Which half refused decides what another attempt should do: a client that is down refuses
       // every torrent alike, while a file BookOrbit fetches itself was refused by the source. The
-      // client's configured name lets the picker say which one, in the reader's language.
+      // client's configured name lets the picker say which one, in the reader's language. A broken
+      // copy held from an earlier grab says nothing about the client, only about this release.
+      if (heldFailed) throw error;
       throw withGrabCode(
         error,
         client === null ? 'GRAB_SOURCE_REFUSED' : isServiceUnavailable(error) ? 'GRAB_CLIENT_UNAVAILABLE' : 'GRAB_CLIENT_REFUSED',

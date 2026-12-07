@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { BadRequestException, Logger } from '@nestjs/common';
 
 import type { ResolvedClientConfig } from '../download-client-adapter';
+import { HeldDownloadFailedException } from '../download-client-adapter';
 import { QbittorrentAdapter } from './qbittorrent.adapter';
 
 const INFO_HASH = 'c9e15763f722f23e98a29decdfae341b98d53056';
@@ -171,6 +172,23 @@ describe('QbittorrentAdapter', () => {
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
       });
+    });
+
+    /**
+     * A torrent an earlier grab left behind with its files gone is not the outcome this grab wanted:
+     * adopting it failed the request on the spot. It belongs to whoever grabbed it, so nothing is
+     * asked of it, and only this release is refused.
+     */
+    it.each(['missingFiles', 'error'])('refuses a held torrent in %s without touching it', async (state) => {
+      const { calls, handlers } = mockFetch();
+      handlers.set('/torrents/add', () => response('Fails.'));
+      handlers.set('/torrents/info', () => response([{ hash: INFO_HASH, state, progress: 1 }]));
+
+      await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).rejects.toThrow(
+        HeldDownloadFailedException,
+      );
+      const touched = calls.map((call) => new URL(call.url).pathname).filter((path) => !/\/(auth\/login|torrents\/add|torrents\/info)$/.test(path));
+      expect(touched).toEqual([]);
     });
 
     it('reports the rejection rather than a false success when it cannot ask the client', async () => {

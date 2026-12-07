@@ -27,6 +27,7 @@ import type { BookRequestRow } from '../../../db/schema';
 import { BOOK_REQUEST_DOWNLOAD_FAILED, BookRequestEventsService } from '../book-request-events.service';
 import { BookRequestNotifier } from '../book-request-notifier.service';
 import { BookRequestRepository } from '../book-request.repository';
+import { HeldDownloadFailedException } from '../download-clients/download-client-adapter';
 import { bookRequestSearchIsbns, type IndexerSearchMode, IndexerSearchService } from '../indexers/indexer-search.service';
 import { compareForAutoGrab, fullMatchShortOnPopularity } from './auto-grab-full-match';
 import { BookRequestDownloadRepository } from './book-request-download.repository';
@@ -375,12 +376,16 @@ export class RequestAutomationService implements OnModuleInit {
         // operator asked for a single attempt, and so is somebody else having taken the request:
         // every remaining candidate would be refused for that same reason.
         const claimed = error instanceof RequestAlreadyClaimedException;
-        const halt = claimed || code === null || !settings.autoRetryEnabled;
+        // Nothing was started for a release the client already holds broken, so moving past it is
+        // not a retry and does not spend the budget.
+        const heldFailed = error instanceof HeldDownloadFailedException;
+        const halt = !heldFailed && (claimed || code === null || !settings.autoRetryEnabled);
         if (code !== null && !claimed) blocked.record(release, code);
 
         this.logger.warn(
           `[book_request.auto_grab] [fail] requestId=${requestId} trigger=${trigger} attempt=${spent}/${limit} indexerId=${release.indexerId} indexer="${sanitizeLogValue(release.indexerName)}" release="${sanitizeLogValue(release.title)}" score=${release.score} code=${code ?? 'unclassified'} error="${sanitizeLogValue(message)}" - ${nextStepDescription(code, halt)}`,
         );
+        if (heldFailed) spent--;
         if (halt) break;
       }
     }

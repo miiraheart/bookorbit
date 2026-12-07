@@ -1,6 +1,7 @@
 import { join } from 'node:path';
+import { ConflictException, HttpStatus } from '@nestjs/common';
 
-import type { DownloadClientTestResult, DownloadClientType, DownloadDelivery } from '@bookorbit/types';
+import type { DownloadClientTestResult, DownloadClientType, DownloadDelivery, GrabFailureCode } from '@bookorbit/types';
 
 /** A client row with its credentials already decrypted. Never logged, never returned over HTTP. */
 export interface ResolvedClientConfig {
@@ -194,6 +195,22 @@ export function categoryForMedium(config: ClientCategories, medium: GrabMedium):
 export function ownedCategories(config: ClientCategories): string[] {
   const categories = [config.category, config.audiobookCategory, config.comicCategory].map((value) => value?.trim() ?? '').filter(Boolean);
   return [...new Set(categories)];
+}
+
+/** What a release the client already holds in a failed state is refused with, for the torrent clients. */
+export const HELD_DOWNLOAD_FILES_GONE = 'Already in the download client from an earlier grab, its files are gone';
+/** The same refusal where the client reports a failed job rather than missing files. */
+export const HELD_DOWNLOAD_FAILED = 'Already in the download client from an earlier grab, and it failed there';
+
+/**
+ * The client already holds this release from an earlier grab, and holds it broken. Adopting it
+ * would fail the request on the spot, and repairing it is the operator's call, so the client's copy
+ * is left exactly as it is and only this release is refused: the failover moves on to the next one.
+ */
+export class HeldDownloadFailedException extends ConflictException {
+  constructor(message: string = HELD_DOWNLOAD_FILES_GONE) {
+    super({ message, errorCode: 'GRAB_RELEASE_REFUSED' satisfies GrabFailureCode, statusCode: HttpStatus.CONFLICT });
+  }
 }
 
 export const DOWNLOAD_CLIENT_ADAPTERS = Symbol('DOWNLOAD_CLIENT_ADAPTERS');

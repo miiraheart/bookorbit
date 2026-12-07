@@ -4,6 +4,7 @@ import type { BookRequestAutomationSettings, GrabFailureCode, IndexerSearchStatu
 
 import type { BookRequestDownloadRow, BookRequestRow } from '../../../db/schema';
 import { BOOK_REQUEST_DOWNLOAD_FAILED } from '../book-request-events.service';
+import { HeldDownloadFailedException } from '../download-clients/download-client-adapter';
 import { RequestAlreadyClaimedException } from './request-fulfillment.service';
 import { RequestAutomationService } from './request-automation.service';
 
@@ -616,6 +617,26 @@ describe('RequestAutomationService.considerRequest', () => {
 
     expect(fulfillment.grab).toHaveBeenCalledTimes(1);
     expect(fulfillment.setRequestStatus).toHaveBeenLastCalledWith(7, 'failed', 'the tracker answered 406', null, FROM_SEARCHING);
+  });
+
+  /**
+   * The incident: an ebook request met a years-old torrent the client held with its files gone, and
+   * the whole request failed. That copy says nothing about the client or the source, so the next
+   * release from the same tracker is still worth a try, and nothing was started to spend the budget.
+   */
+  it('moves past a release the client holds broken, even with one attempt and no fallback', async () => {
+    const { service, fulfillment } = makeService({
+      settings: { maxAutoGrabAttempts: 1, autoRetryEnabled: false },
+      releases: [release({ indexerId: 9, guid: 'held', score: 92 }), release({ indexerId: 9, guid: 'fresh', score: 88 })],
+      indexers: [indexerStatus(9, 'torrent')],
+    });
+    fulfillment.grab.mockRejectedValueOnce(new HeldDownloadFailedException());
+
+    service.considerRequest(7);
+    await settle();
+
+    expect(fulfillment.grab.mock.calls.map((call) => (call[1] as { releaseGuid: string }).releaseGuid)).toEqual(['held', 'fresh']);
+    expect(fulfillment.setRequestStatus).not.toHaveBeenCalledWith(7, 'failed', expect.anything(), null, expect.anything());
   });
 
   it('spends no more than the configured attempts however many sources are left', async () => {

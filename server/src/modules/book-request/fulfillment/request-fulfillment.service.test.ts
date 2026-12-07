@@ -4,8 +4,9 @@ import { NotificationType, UNSETTLED_BOOK_REQUEST_DOWNLOAD_STATUSES, WORKER_WRIT
 import type { RequestUser } from '../../../common/types/request-user';
 import type { BookRequestDownloadRow, BookRequestRow } from '../../../db/schema';
 import { newznabClientKey } from '../indexers/adapters/newznab.adapter';
+import { HeldDownloadFailedException } from '../download-clients/download-client-adapter';
 import { IndexerRetryExhaustedException, IndexerSearchException } from '../indexers/indexer-adapter';
-import { RequestFulfillmentService } from './request-fulfillment.service';
+import { grabFailureCode, RequestFulfillmentService } from './request-fulfillment.service';
 
 const INFO_HASH = 'c9e15763f722f23e98a29decdfae341b98d53056';
 const MAGNET = `magnet:?xt=urn:btih:${INFO_HASH}&dn=Dune`;
@@ -233,6 +234,29 @@ describe('RequestFulfillmentService.grab', () => {
     // the claim is still ours, so a cancellation that landed mid-grab is not rolled back over.
     expect(requests.updateIf).toHaveBeenCalledWith(7, ['grabbed'], { status: 'approved' });
     expect(requests.updateIf).not.toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'failed' }));
+  });
+
+  /**
+   * A broken torrent an earlier grab left in the client refuses this release alone. Tagging it as the
+   * client refusing would rule out every other torrent in the pass, and keeping its hash on the
+   * attempt would let removing the attempt delete somebody else's torrent.
+   */
+  it('refuses only the release when the client holds it broken, and forgets the foreign hash', async () => {
+    const { service, downloads, adapter } = makeService();
+    adapter.add.mockRejectedValue(new HeldDownloadFailedException());
+
+    const failure = await service.grab(7, { magnet: MAGNET }, null).catch((error: unknown) => error);
+
+    expect(grabFailureCode(failure)).toBe('GRAB_RELEASE_REFUSED');
+    expect(adapter.add).toHaveBeenCalledTimes(1);
+    expect(downloads.update).toHaveBeenCalledWith(
+      11,
+      expect.objectContaining({
+        status: 'failed',
+        clientKey: null,
+        errorMessage: 'Already in the download client from an earlier grab, its files are gone',
+      }),
+    );
   });
 
   it('retries one transient client failure for automation without creating another attempt', async () => {

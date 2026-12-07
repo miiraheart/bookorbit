@@ -12,7 +12,7 @@ import type {
   ResolvedClientConfig,
   SeedInfo,
 } from '../download-client-adapter';
-import { ownedCategories } from '../download-client-adapter';
+import { HeldDownloadFailedException, ownedCategories } from '../download-client-adapter';
 import { endpointUrl, fetchClient, readClientJson, readClientText, throwForClientServerError } from './client-http.utils';
 
 const LABEL = 'qBittorrent';
@@ -112,7 +112,14 @@ export class QbittorrentAdapter implements DownloadClientAdapter {
     // a torrent the client already holds, and one it could not read. Only the client can tell them
     // apart, so ask rather than hand the operator both guesses at once.
     if (response.status === 409 || body.toLowerCase().startsWith('fail')) {
-      if (await this.holds(release.clientKey, config)) {
+      const held = await this.heldTorrent(release.clientKey, config);
+      if (held && mapState(held.state) === 'failed') {
+        this.logger.warn(
+          `[download_client.add] [fail] clientId=${config.id} hash=${release.clientKey.toLowerCase()} state=${sanitizeLogValue(held.state ?? 'unknown')} adopted=false - the client holds this torrent broken from an earlier grab, so it was left untouched`,
+        );
+        throw new HeldDownloadFailedException();
+      }
+      if (held) {
         // An earlier attempt on this release leaves its torrent behind when the import fails, and
         // without this every retry of that release is rejected by the client forever. The torrent
         // we asked for being present is the outcome we wanted, not a failure.
@@ -129,15 +136,15 @@ export class QbittorrentAdapter implements DownloadClientAdapter {
   }
 
   /**
-   * Whether the client is already holding this exact infohash. Any failure to find out answers
-   * "no", so an unreachable client surfaces the add failure rather than a false success.
+   * The torrent the client already holds under this exact infohash, if any. Any failure to find
+   * out answers "none", so an unreachable client surfaces the add failure rather than a false success.
    */
-  private async holds(clientKey: string, config: ResolvedClientConfig): Promise<boolean> {
+  private async heldTorrent(clientKey: string, config: ResolvedClientConfig): Promise<QbTorrentInfo | null> {
     const hash = clientKey.toLowerCase();
     try {
-      return (await this.findTorrents([hash], config)).has(hash);
+      return (await this.findTorrents([hash], config)).get(hash) ?? null;
     } catch {
-      return false;
+      return null;
     }
   }
 
