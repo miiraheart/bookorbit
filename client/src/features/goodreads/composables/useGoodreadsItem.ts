@@ -8,6 +8,7 @@ import { ApiError, errorMessage } from '@/lib/api-json'
 import { fetchGoodreadsItem, requestGoodreadsBook } from '../api/goodreads.api'
 import { GOODREADS_MESSAGE_ROOT } from '../i18n'
 import { isLiveRequest } from '../lib/bulk'
+import { announceGoodreadsRequest, settledOnShelf } from '../lib/requestToast'
 import { ownedFormats, rowCards } from '../lib/copies'
 import { shownCopy } from '../lib/related'
 
@@ -61,13 +62,18 @@ export function useGoodreadsItem(source: () => string, key: () => string) {
     }
   }
 
-  async function request(kind: BookRequestMediaKind): Promise<void> {
+  async function request(kind: BookRequestMediaKind, requestAnyway = false): Promise<void> {
     const current = row.value
     if (!current || requesting.value) return
     requesting.value = kind
     try {
-      await requestGoodreadsBook(current, language.resolveLanguage(null), kind)
-      toast.success(t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: current.title }))
+      const outcome = await requestGoodreadsBook(current, language.resolveLanguage(null), kind, requestAnyway)
+      announceGoodreadsRequest(t, {
+        settled: settledOnShelf(outcome),
+        hint: outcome?.possiblyOwned ?? null,
+        message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: current.title }),
+        again: requestAnyway ? null : () => void request(kind, true),
+      })
       await load()
     } catch (reason) {
       toast.error(errorMessage(reason, 'goodreads.requestFailed'))

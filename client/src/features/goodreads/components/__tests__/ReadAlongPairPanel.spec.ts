@@ -121,6 +121,38 @@ describe('ReadAlongPairPanel', () => {
     expect(wrapper.emitted('update:open')).toEqual([[false]])
   })
 
+  it('says a half the server settled on the shelf is there, and files both again past the check on Request anyway', async () => {
+    const handlers = baseHandlers()
+    let pairs = 0
+    handlers['POST /api/v1/book-requests/pairs'] = () =>
+      ++pairs === 1
+        ? json({ ebook: { request: { id: 41, status: 'available' }, subscribed: false }, audiobook: submitted(42) }, 201)
+        : json({ ebook: submitted(43), audiobook: submitted(42, true) }, 201)
+    handlers[`GET ${ADMIN}/43/releases`] = () => search(ebooks)
+    route(handlers)
+    await mountPanel()
+
+    const [message, options] = vi.mocked(toast.success).mock.lastCall as unknown as [string, { action: { label: string; onClick: () => void } }]
+    expect(message).toBe('Already in your library')
+    expect(options.action.label).toBe('Request anyway')
+    expect(JSON.parse(String(calls('POST /api/v1/book-requests/pairs')[0]![1]!.body))).not.toHaveProperty('requestAnyway')
+
+    options.action.onClick()
+    await flushPromises()
+
+    expect(JSON.parse(String(calls('POST /api/v1/book-requests/pairs')[1]![1]!.body))).toMatchObject({ requestAnyway: true, selfServe: true })
+  })
+
+  it('names the copy a half may duplicate', async () => {
+    const handlers = baseHandlers()
+    handlers['POST /api/v1/book-requests/pairs'] = () =>
+      json({ ebook: submitted(41), audiobook: { ...submitted(42), possiblyOwned: { bookId: 9, title: 'Verity (Abridged)' } } }, 201)
+    route(handlers)
+    await mountPanel()
+
+    expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith('Request submitted', { description: 'You may already have this: Verity (Abridged)' })
+  })
+
   it('keeps the new requests when closed, and nothing is sent', async () => {
     route(baseHandlers())
     const wrapper = await mountPanel()

@@ -98,7 +98,7 @@ describe('GoodreadsDetailView', () => {
   beforeEach(() => {
     vi.mocked(fetchGoodreadsItem).mockReset().mockResolvedValue(fixture)
     vi.mocked(lookupGoodreadsBook).mockReset().mockResolvedValue(candidate)
-    vi.mocked(requestGoodreadsBook).mockReset().mockResolvedValue({ id: 6, status: 'pending' })
+    vi.mocked(requestGoodreadsBook).mockReset().mockResolvedValue({ request: { id: 6, status: 'pending' }, subscribed: false, possiblyOwned: null })
   })
 
   it('reads the book by the source and key in its address, so a reload lands on it', async () => {
@@ -145,7 +145,7 @@ describe('GoodreadsDetailView', () => {
     await wrapper.find('[data-testid="goodreads-detail-request-audiobook"]').trigger('click')
     await flushPromises()
 
-    expect(requestGoodreadsBook).toHaveBeenCalledWith(fixture.item, null, 'audiobook')
+    expect(requestGoodreadsBook).toHaveBeenCalledWith(fixture.item, null, 'audiobook', false)
     expect(fetchGoodreadsItem).toHaveBeenCalledTimes(2)
   })
 

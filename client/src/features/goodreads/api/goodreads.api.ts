@@ -2,9 +2,11 @@ import {
   GOODREADS_PROVIDER_KEY,
   type BookRequestBulkResult,
   type BookRequestMediaKind,
-  type BookRequestStatus,
+  type BookRequestOwnedHint,
+  type BookRequestSubmitResult,
   type GoodreadsItemDetail,
   type GoodreadsOverview,
+  type GoodreadsRequestState,
   type GoodreadsShelfItem,
   type GoodreadsShelfPage,
   type GoodreadsSort,
@@ -68,8 +70,14 @@ export function removeGoodreadsSource(id: string): Promise<GoodreadsOverview> {
   return apiJson<GoodreadsOverview>(`${BASE}/sources/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'goodreads.sourceRemoveFailed')
 }
 
-interface CreatedRequest {
-  request?: { id?: number; status?: BookRequestStatus }
+/**
+ * What one request from a row came back as. `subscribed` is a request somebody already made, and
+ * `possiblyOwned` a copy on the shelf that may be this book, which did not stop the request.
+ */
+export interface GoodreadsRequestOutcome {
+  request: GoodreadsRequestState
+  subscribed: boolean
+  possiblyOwned: BookRequestOwnedHint | null
 }
 
 /** The work as every request from a row describes it, without the series tag: filed under the Goodreads id, or under the row's own provider. */
@@ -85,19 +93,24 @@ export function goodreadsWork(item: GoodreadsShelfItem, language: string | null)
   }
 }
 
-/** The same route the request form uses, so dedupe, permissions and the audit trail all apply. */
+/**
+ * The same route the request form uses, so dedupe, permissions and the audit trail all apply.
+ * `requestAnyway` asks even though a copy on the shelf is certain to be this book.
+ */
 export async function requestGoodreadsBook(
   item: GoodreadsShelfItem,
   language: string | null,
   mediaKind: BookRequestMediaKind = 'ebook',
-): Promise<{ id: number; status: BookRequestStatus } | null> {
-  const body = await apiJson<CreatedRequest>(
+  requestAnyway = false,
+): Promise<GoodreadsRequestOutcome | null> {
+  const body = await apiJson<Partial<BookRequestSubmitResult>>(
     '/api/v1/book-requests',
-    jsonBody('POST', { mediaKind, ...goodreadsWork(item, language) }),
+    jsonBody('POST', { mediaKind, ...goodreadsWork(item, language), ...(requestAnyway ? { requestAnyway: true } : {}) }),
     'goodreads.requestFailed',
   )
   const id = body.request?.id
-  return typeof id === 'number' ? { id, status: body.request?.status ?? 'pending' } : null
+  if (typeof id !== 'number') return null
+  return { request: { id, status: body.request?.status ?? 'pending' }, subscribed: body.subscribed === true, possiblyOwned: body.possiblyOwned ?? null }
 }
 
 /** BookOrbit's own bulk cancel: each request keeps the file rule cancelling it alone would apply. */

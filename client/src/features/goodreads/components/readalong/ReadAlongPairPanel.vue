@@ -13,6 +13,7 @@ import ReadAlongHalfCard from './ReadAlongHalfCard.vue'
 import { useReadAlongPair } from '../../composables/useReadAlongPair'
 import { GOODREADS_MESSAGE_ROOT } from '../../i18n'
 import { readAlongPlan } from '../../lib/readAlongPlan'
+import { announceGoodreadsRequest, settledOnShelf } from '../../lib/requestToast'
 
 /**
  * "Download both for read-along": files the missing requests as self-serve, searches both halves,
@@ -44,7 +45,7 @@ const sendCount = computed(
 let press = 0
 const owed = new Set<number>()
 
-async function start() {
+async function start(requestAnyway = false) {
   const row = props.row
   if (!row) return
   const mine = ++press
@@ -55,8 +56,18 @@ async function start() {
   }
   await language.load()
   if (!props.open) return
-  await pair.open(row, plan, language.resolveLanguage(null))
+  await pair.open(row, plan, language.resolveLanguage(null), requestAnyway)
+  announceFiled(requestAnyway)
   if (owed.delete(mine)) emit('changed')
+}
+
+/** A half the server settled on a copy it is sure of, or one it may duplicate, is said the way the request form says it. */
+function announceFiled(requestAnyway: boolean) {
+  const filed = pair.requests.value
+  const settled = filed.some((entry) => settledOnShelf({ request: entry, subscribed: !entry.created }))
+  const hint = filed.find((entry) => entry.possiblyOwned)?.possiblyOwned ?? null
+  if (!settled && !hint) return
+  announceGoodreadsRequest(t, { settled, hint, message: t('bookRequests.search.submitted'), again: requestAnyway ? null : () => void start(true) })
 }
 
 watch(

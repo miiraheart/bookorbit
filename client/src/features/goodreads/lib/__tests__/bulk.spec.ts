@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { GoodreadsRequestState, GoodreadsShelfRow } from '@bookorbit/types'
+import type { GoodreadsRequestOutcome } from '../../api/goodreads.api'
 import { cancelSummary, cancellableRequestIds, isLiveRequest, requestRows, requestableRows } from '../bulk'
 
 function row(key: string, overrides: Partial<GoodreadsShelfRow> = {}): GoodreadsShelfRow {
@@ -65,16 +66,27 @@ describe('goodreads bulk selection', () => {
 
   it('requests one book at a time and counts what it skipped', async () => {
     const request = vi
-      .fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestState | null>>()
-      .mockResolvedValueOnce({ id: 10, status: 'approved' })
+      .fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>>()
+      .mockResolvedValueOnce({ request: { id: 10, status: 'approved' }, subscribed: false, possiblyOwned: null })
       .mockRejectedValueOnce(new Error('refused'))
-    const done = vi.fn<(entry: GoodreadsShelfRow, created: GoodreadsRequestState | null) => void>()
+    const done = vi.fn<(entry: GoodreadsShelfRow, outcome: GoodreadsRequestOutcome | null) => void>()
 
     const summary = await requestRows(rows, 'ebook', request, done)
 
     expect(request.mock.calls.map(([entry]) => (entry as GoodreadsShelfRow).key)).toEqual(['free', 'cancelled'])
     expect(done).toHaveBeenCalledTimes(1)
-    expect(summary).toEqual({ requested: 1, owned: 1, alreadyRequested: 2, failed: 1 })
+    expect(summary).toEqual({ requested: 1, owned: 1, alreadyRequested: 2, failed: 1, possiblyOwned: 0 })
+  })
+
+  it('counts a book the server settled on the shelf as owned, and one it may duplicate as possibly owned', async () => {
+    const request = vi
+      .fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>>()
+      .mockResolvedValueOnce({ request: { id: 10, status: 'available' }, subscribed: false, possiblyOwned: null })
+      .mockResolvedValueOnce({ request: { id: 11, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 5, title: 'Dune' } })
+
+    const summary = await requestRows(rows, 'ebook', request, () => undefined)
+
+    expect(summary).toEqual({ requested: 1, owned: 2, alreadyRequested: 2, failed: 0, possiblyOwned: 1 })
   })
 
   it('treats only a cancelled or rejected request as released', () => {

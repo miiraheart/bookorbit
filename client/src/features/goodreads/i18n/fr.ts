@@ -48,7 +48,7 @@ export const FR: GoodreadsMessages = {
   bulkRequest: 'Demander',
   bulkCancel: 'Annuler les demandes',
   bulkRequested:
-    '{requested} demandés. Ignorés : {owned} déjà dans la bibliothèque, {already} déjà demandés.{failed, plural, =0 {} other { # en échec.}}',
+    '{requested} demandés. Ignorés : {owned} déjà dans la bibliothèque, {already} déjà demandés.{failed, plural, =0 {} other { # en échec.}}{possibly, plural, =0 {} one { # est peut-être déjà dans la bibliothèque.} other { # sont peut-être déjà dans la bibliothèque.}}',
   bulkCancelled:
     '{cancelled} annulées. Ignorés : {owned} dans la bibliothèque, {notCancellable} sans demande à annuler.{failed, plural, =0 {} other { # en échec.}}',
   cancelFailed: 'Impossible d’annuler ces demandes',

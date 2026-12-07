@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import type { AuthorWorksResult } from '@bookorbit/types'
+import { toast } from 'vue-sonner'
 import { requestGoodreadsBook } from '@/features/goodreads/api/goodreads.api'
 import { authorWork } from '../../__tests__/fixtures'
 import { fetchAuthorWorks, type AuthorWorksSource } from '../../api/author-works.api'
@@ -59,13 +60,44 @@ describe('useAuthorWorks', () => {
 
   it('files a request under the Hardcover slug in her language, then reads the list again', async () => {
     const state = await setup()
-    requestMock.mockResolvedValue({ id: 3, status: 'pending' })
+    requestMock.mockResolvedValue({ request: { id: 3, status: 'pending' }, subscribed: false, possiblyOwned: null })
 
     await state.request(state.remote[0]!, 'audiobook')
 
-    expect(requestMock).toHaveBeenCalledWith(expect.objectContaining({ key: 'the-book-of-elsewhere', providerKey: 'hardcover' }), 'fr', 'audiobook')
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'the-book-of-elsewhere', providerKey: 'hardcover' }),
+      'fr',
+      'audiobook',
+      false,
+    )
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(state.requestingSlug).toBeNull()
+  })
+
+  it('names the copy a request may duplicate, as the request form does', async () => {
+    const state = await setup()
+    requestMock.mockResolvedValue({ request: { id: 3, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 9, title: 'Embassytown' } })
+
+    await state.request(state.remote[0]!, 'ebook')
+
+    expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(expect.any(String), { description: 'You may already have this: Embassytown' })
+  })
+
+  it('says a book the server settled on the shelf is there, and asks past the check on Request anyway', async () => {
+    const state = await setup()
+    requestMock.mockResolvedValueOnce({ request: { id: 3, status: 'available' }, subscribed: false, possiblyOwned: null })
+
+    await state.request(state.remote[0]!, 'ebook')
+
+    const [message, options] = vi.mocked(toast.success).mock.lastCall as unknown as [string, { action: { label: string; onClick: () => void } }]
+    expect(message).toBe('Already in your library')
+    expect(options.action.label).toBe('Request anyway')
+
+    requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    options.action.onClick()
+    await flushPromises()
+
+    expect(requestMock).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'the-book-of-elsewhere' }), 'fr', 'ebook', true)
   })
 
   it('keeps the list when a request fails', async () => {

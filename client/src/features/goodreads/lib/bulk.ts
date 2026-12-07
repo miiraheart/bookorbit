@@ -5,6 +5,8 @@ import {
   type GoodreadsShelfRow,
   type GoodreadsRequestState,
 } from '@bookorbit/types'
+import type { GoodreadsRequestOutcome } from '../api/goodreads.api'
+import { settledOnShelf } from './requestToast'
 
 /** A request that no longer holds the work: requesting again is allowed. */
 export const RELEASED_STATUSES: ReadonlySet<string> = new Set(['cancelled', 'rejected'])
@@ -18,6 +20,8 @@ export interface BulkRequestSummary {
   owned: number
   alreadyRequested: number
   failed: number
+  /** Requested all the same, beside a copy on the shelf that may be the book. */
+  possiblyOwned: number
 }
 
 export interface BulkCancelSummary {
@@ -45,21 +49,26 @@ export function cancellableRequestIds(rows: GoodreadsShelfRow[]): number[] {
   return [...new Set(rows.flatMap(rowCancellableIds))]
 }
 
-/** One at a time, through the same call as the single Request button, so each book gets the same checks. */
+/**
+ * One at a time, through the same call as the single Request button, so each book gets the same
+ * checks. A book the server settled on a copy it is sure of counts as owned, not requested.
+ */
 export async function requestRows(
   rows: GoodreadsShelfRow[],
   kind: BookRequestMediaKind,
-  request: (row: GoodreadsShelfRow) => Promise<GoodreadsRequestState | null>,
-  onDone: (row: GoodreadsShelfRow, created: GoodreadsRequestState | null) => void,
+  request: (row: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>,
+  onDone: (row: GoodreadsShelfRow, outcome: GoodreadsRequestOutcome | null) => void,
 ): Promise<BulkRequestSummary> {
   const wanted = requestableRows(rows, kind)
   const owned = rows.filter((row) => row.bookIds.length > 0).length
-  const summary: BulkRequestSummary = { requested: 0, owned, alreadyRequested: rows.length - owned - wanted.length, failed: 0 }
+  const summary: BulkRequestSummary = { requested: 0, owned, alreadyRequested: rows.length - owned - wanted.length, failed: 0, possiblyOwned: 0 }
   for (const row of wanted) {
     try {
-      const created = await request(row)
-      onDone(row, created)
-      summary.requested += 1
+      const outcome = await request(row)
+      onDone(row, outcome)
+      if (settledOnShelf(outcome)) summary.owned += 1
+      else summary.requested += 1
+      if (outcome?.possiblyOwned) summary.possiblyOwned += 1
     } catch {
       summary.failed += 1
     }

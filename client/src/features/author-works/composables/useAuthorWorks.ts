@@ -7,6 +7,7 @@ import { useRequestLanguageDefault } from '@/features/book-requests/composables/
 import { requestGoodreadsBook } from '@/features/goodreads/api/goodreads.api'
 import { useReadAlongAccess } from '@/features/goodreads/composables/useReadAlongAccess'
 import { GOODREADS_MESSAGE_ROOT, installGoodreadsMessages } from '@/features/goodreads/i18n'
+import { announceGoodreadsRequest, settledOnShelf } from '@/features/goodreads/lib/requestToast'
 import { errorMessage } from '@/lib/api-json'
 import { fetchAuthorWorks, type AuthorWorksSource } from '../api/author-works.api'
 import { installAuthorWorksMessages } from '../i18n'
@@ -60,12 +61,17 @@ export function useAuthorWorks(source: () => AuthorWorksSource | null) {
     }
   }
 
-  async function request(work: AuthorWork, kind: BookRequestMediaKind): Promise<void> {
+  async function request(work: AuthorWork, kind: BookRequestMediaKind, requestAnyway = false): Promise<void> {
     if (requestingSlug.value) return
     requestingSlug.value = work.slug
     try {
-      await requestGoodreadsBook(toShelfRow(work), language.resolveLanguage(null), kind)
-      toast.success(t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: work.title }))
+      const outcome = await requestGoodreadsBook(toShelfRow(work), language.resolveLanguage(null), kind, requestAnyway)
+      announceGoodreadsRequest(t, {
+        settled: settledOnShelf(outcome),
+        hint: outcome?.possiblyOwned ?? null,
+        message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: work.title }),
+        again: requestAnyway ? null : () => void request(work, kind, true),
+      })
       await load()
     } catch (reason) {
       toast.error(errorMessage(reason, 'goodreads.requestFailed'))

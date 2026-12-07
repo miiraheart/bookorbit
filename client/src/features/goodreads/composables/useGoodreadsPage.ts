@@ -14,6 +14,7 @@ import { useGoodreadsShelves } from './useGoodreadsShelves'
 import { useGoodreadsSync } from './useGoodreadsSync'
 import { GOODREADS_MESSAGE_ROOT, goodreadsShelfLabel } from '../i18n'
 import { cancelSummary, cancellableRequestIds, requestRows, requestableRows } from '../lib/bulk'
+import { announceGoodreadsRequest, settledOnShelf } from '../lib/requestToast'
 
 export type GoodreadsViewMode = 'grid' | 'list'
 
@@ -138,12 +139,18 @@ export function useGoodreadsPage() {
     if (created && current) patchRow(key, { request: created, requests: { ...current.requests, [kind]: created } })
   }
 
-  async function handleRequest(row: GoodreadsShelfRow, kind: BookRequestMediaKind = 'ebook') {
+  async function handleRequest(row: GoodreadsShelfRow, kind: BookRequestMediaKind = 'ebook', requestAnyway = false) {
     if (requestingKey.value) return
     requestingKey.value = row.key
     try {
-      recordRequest(row.key, kind, await requestGoodreadsBook(row, language.resolveLanguage(null), kind))
-      toast.success(gt('requested', { title: row.title }))
+      const outcome = await requestGoodreadsBook(row, language.resolveLanguage(null), kind, requestAnyway)
+      recordRequest(row.key, kind, outcome?.request ?? null)
+      announceGoodreadsRequest(t, {
+        settled: settledOnShelf(outcome),
+        hint: outcome?.possiblyOwned ?? null,
+        message: gt('requested', { title: row.title }),
+        again: requestAnyway ? null : () => void handleRequest(row, kind, true),
+      })
     } catch (reason) {
       toast.error(errorMessage(reason, 'goodreads.requestFailed'))
       void loadRows(false)
@@ -160,13 +167,14 @@ export function useGoodreadsPage() {
         selectedRows.value,
         kind,
         (row) => requestGoodreadsBook(row, language.resolveLanguage(null), kind),
-        (row, created) => recordRequest(row.key, kind, created),
+        (row, outcome) => recordRequest(row.key, kind, outcome?.request ?? null),
       )
       const message = gt('bulkRequested', {
         requested: summary.requested,
         owned: summary.owned,
         already: summary.alreadyRequested,
         failed: summary.failed,
+        possibly: summary.possiblyOwned,
       })
       if (summary.failed > 0) toast.error(message)
       else toast.success(message)

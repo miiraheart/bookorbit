@@ -38,7 +38,7 @@ describe('goodreads api', () => {
   it('files the book through the ordinary request route with the Goodreads id as provider', async () => {
     mockApi.mockResolvedValue(jsonResponse({ request: { id: 12, status: 'approved' } }, 201))
 
-    await expect(requestGoodreadsBook(book, 'fr')).resolves.toEqual({ id: 12, status: 'approved' })
+    await expect(requestGoodreadsBook(book, 'fr')).resolves.toEqual({ request: { id: 12, status: 'approved' }, subscribed: false, possiblyOwned: null })
 
     const [url, init] = mockApi.mock.calls[0] ?? []
     expect(url).toBe('/api/v1/book-requests')
@@ -64,6 +64,15 @@ describe('goodreads api', () => {
 
     const titles = mockApi.mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { title: string }).title)
     expect(titles).toEqual(['Fifty Shades of Grey', 'Dune', 'Dracula (Movie Tie-In)', '(Un)common Sense'])
+  })
+
+  it("asks past the library check when told to, and passes on the server's possible copy", async () => {
+    mockApi.mockResolvedValue(jsonResponse({ request: { id: 5, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 9, title: 'Dune' } }, 201))
+
+    const outcome = await requestGoodreadsBook(book, null, 'ebook', true)
+
+    expect(JSON.parse(String(mockApi.mock.calls[0]?.[1]?.body))).toMatchObject({ requestAnyway: true })
+    expect(outcome).toEqual({ request: { id: 5, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 9, title: 'Dune' } })
   })
 
   it('sends the clean title through the read-along pair route too', async () => {

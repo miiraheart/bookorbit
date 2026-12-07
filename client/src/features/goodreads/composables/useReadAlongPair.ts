@@ -71,10 +71,10 @@ export function useReadAlongPair(canManage: () => boolean) {
   let filing: { key: string; requests: Promise<ReadAlongRequest[]> } | null = null
 
   /** A press on a book whose earlier press is still filing waits for that one, so its requests stay "created". */
-  function file(item: GoodreadsShelfRow, language: string | null, start: ReadAlongStart): Promise<ReadAlongRequest[]> {
+  function file(item: GoodreadsShelfRow, language: string | null, start: ReadAlongStart, requestAnyway: boolean): Promise<ReadAlongRequest[]> {
     const key = `${item.source}\u0000${item.key}`
     if (filing?.key === key) return filing.requests
-    const current = { key, requests: startGoodreadsReadAlong(item, language, start) }
+    const current = { key, requests: startGoodreadsReadAlong(item, language, start, requestAnyway) }
     filing = current
     const clear = () => {
       if (filing === current) filing = null
@@ -103,7 +103,7 @@ export function useReadAlongPair(canManage: () => boolean) {
     await Promise.all(requests.value.filter((entry) => pickable(entry.mediaKind)).map((entry) => pickers[entry.mediaKind].fetchReleases(entry.id)))
   }
 
-  async function open(item: GoodreadsShelfRow, plan: Exclude<ReadAlongPlan, { kind: 'none' }>, language: string | null) {
+  async function open(item: GoodreadsShelfRow, plan: Exclude<ReadAlongPlan, { kind: 'none' }>, language: string | null, requestAnyway = false) {
     const mine = ++generation
     reset()
     owned.value = plan.owned
@@ -115,11 +115,12 @@ export function useReadAlongPair(canManage: () => boolean) {
         status: state.status,
         selfServe: state.selfServe === true,
         created: false,
+        possiblyOwned: null,
       }))
     } else {
       starting.value = true
       try {
-        const filed = await file(item, language, plan.submission)
+        const filed = await file(item, language, plan.submission, requestAnyway)
         if (mine !== generation) return
         requests.value = filed
       } catch (reason) {
