@@ -27,6 +27,7 @@ export * from "./audiobook";
 export * from "./chapter-health";
 export * from "./upload";
 export * from "./collection";
+export * from "./next-up";
 export * from "./smart-scope";
 export * from "./library";
 export * from "./format-priority";

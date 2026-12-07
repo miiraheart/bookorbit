@@ -69,6 +69,8 @@ export interface UserSettings {
     enabled?: boolean;
   };
   timezone?: string;
+  /** Written by the server when the Next Up queue is first used; ownership is checked on every read. */
+  nextUpCollectionId?: number;
 }
 
 export interface AuthUser {

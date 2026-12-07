@@ -6,10 +6,14 @@ import { AchievementModule } from '../achievement/achievement.module';
 import { CollectionController } from './collection.controller';
 import { CollectionRepository } from './collection.repository';
 import { CollectionService } from './collection.service';
+import { NextUpController } from './next-up.controller';
+import { NextUpListener } from './next-up.listener';
+import { NextUpRepository } from './next-up.repository';
+import { NextUpService } from './next-up.service';
 
 @Module({
   imports: [BookModule, LibraryModule, AchievementModule],
-  controllers: [CollectionController],
-  providers: [CollectionService, CollectionRepository],
+  controllers: [CollectionController, NextUpController],
+  providers: [CollectionService, CollectionRepository, NextUpService, NextUpRepository, NextUpListener],
 })
 export class CollectionModule {}
