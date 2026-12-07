@@ -1,1 +1,1 @@
-ALTER TABLE "libraries" ADD COLUMN "link_new_books_to_existing_works" boolean DEFAULT false NOT NULL;
+ALTER TABLE "libraries" ADD COLUMN IF NOT EXISTS "link_new_books_to_existing_works" boolean DEFAULT false NOT NULL;
