@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { BookOpen, ChevronDown, ChevronUp, GripVertical, Headphones, X } from '@lucide/vue'
 import { getPrimaryBookFile, isAudioFormat, READER_OPENABLE_FORMATS, type BookCard } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
+import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
 const props = defineProps<{
@@ -66,7 +67,17 @@ function handleRemove() {
       <GripVertical class="size-4" />
     </span>
     <span class="w-6 shrink-0 text-center text-sm tabular-nums text-muted-foreground">{{ index + 1 }}</span>
-    <button class="w-12 shrink-0 overflow-hidden rounded-sm" :aria-label="book.title ?? ''" @click="openDetails">
+    <BookCoverSurface
+      tag="button"
+      type="button"
+      size="mini"
+      :disable-spine="isAudio"
+      class="book-cover-surface--spine-fitted relative w-12 shrink-0 overflow-hidden rounded-sm"
+      :style="{ aspectRatio: '2/3' }"
+      :aria-label="book.title ?? ''"
+      data-testid="next-up-cover"
+      @click="openDetails"
+    >
       <BookCoverArtwork
         :src="coverSrc"
         :has-cover="!!book.hasCover"
@@ -77,7 +88,7 @@ function handleRemove() {
         alt=""
         frame-aspect-ratio="2/3"
       />
-    </button>
+    </BookCoverSurface>
     <div class="min-w-0 flex-1">
       <p v-if="isFirst" class="text-[11px] font-semibold uppercase tracking-wide text-primary">{{ t('book.nextUpPage.upNext') }}</p>
       <button class="block max-w-full truncate text-start text-sm font-medium hover:underline" @click="openDetails">{{ book.title }}</button>
