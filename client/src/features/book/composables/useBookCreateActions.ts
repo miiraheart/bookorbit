@@ -6,8 +6,10 @@ import { useLibraryPermissions } from '@/features/library/composables/useLibrary
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { useReadAloudMenuRequest } from '@/features/read-aloud/composables/useReadAloudMenuRequest'
 import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
+import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { menuOpenerOf } from '@/lib/menu-opener'
 import { hasReadAloudSources, hasStoryGuideText } from '../lib/book-create-actions'
+import { hasReadAlongFile } from '../lib/file-capabilities'
 
 type CreateActionBook = Pick<BookCard, 'id' | 'title' | 'status' | 'libraryId' | 'files'> & Partial<Pick<BookCard, 'language'>>
 
@@ -22,6 +24,7 @@ export function useBookCreateActions(book: MaybeRefOrGetter<CreateActionBook | n
   const { isReadOnlyLibrary } = useLibraryPermissions()
   const { storyGuides, readAloud, supportsFeature } = useAppInfo()
   const { openStoryGuideBuild } = useStoryGuideBuildRequest()
+  const readAlongStates = useReadAlongBookStates()
 
   const offersStoryGuide = computed(() => {
     const current = toValue(book)
@@ -31,13 +34,17 @@ export function useBookCreateActions(book: MaybeRefOrGetter<CreateActionBook | n
     return hasStoryGuideText(current.files)
   })
 
-  /** Demo accounts are refused by every read-aloud route, and a read-only library cannot take the new file. */
+  /**
+   * Demo accounts are refused by every read-aloud route, and a read-only library cannot take the new
+   * file. A book that already reads along, the same test as its green mark, is not offered another.
+   */
   const offersReadAloud = computed(() => {
     const current = toValue(book)
     if (!current || current.status === 'missing') return false
     if (readAloud.value?.workerConfigured !== true) return false
     if (!hasPermission(Permission.LibraryGenerateReadAloud) || isDemoRestrictedAccount.value) return false
     if (isReadOnlyLibrary(current.libraryId)) return false
+    if (hasReadAlongFile(current.files) || readAlongStates.stateOf(current.id) === 'ready') return false
     return hasReadAloudSources(current.files)
   })
 

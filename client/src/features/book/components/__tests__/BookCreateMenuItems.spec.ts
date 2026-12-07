@@ -14,6 +14,11 @@ const mocks = vi.hoisted(() => ({
 }))
 
 const appInfo = vi.hoisted(() => ({ storyGuides: null as unknown, readAloud: null as unknown }))
+const readAlong = vi.hoisted(() => ({ states: {} as Record<number, string> }))
+
+vi.mock('@/features/read-along-pairs/composables/useReadAlongBookStates', () => ({
+  useReadAlongBookStates: () => ({ stateOf: (id: number) => readAlong.states[id] ?? null }),
+}))
 
 vi.mock('@/features/auth/composables/usePermissions', async () => {
   const { computed } = await import('vue')
@@ -79,6 +84,7 @@ beforeEach(() => {
   mocks.features = ['story-guides']
   appInfo.storyGuides = { building: true, served: false }
   appInfo.readAloud = { workerConfigured: true }
+  readAlong.states = {}
 })
 
 afterEach(() => {
@@ -138,6 +144,20 @@ describe('BookCreateMenuItems', () => {
   it('leaves the read-aloud out of a read-only library, which could not take the new file', () => {
     appInfo.storyGuides = { building: false, served: false }
     expect(labels(mountItems({ ...EPUB_AND_AUDIO, libraryId: 2 }))).toEqual([])
+  })
+
+  it('leaves Create read-along out of a book that already reads along', () => {
+    appInfo.storyGuides = { building: false, served: false }
+    readAlong.states = { 7: 'ready' }
+    expect(labels(mountItems(EPUB_AND_AUDIO))).toEqual([])
+
+    readAlong.states = {}
+    const narrated = { ...file('epub'), mediaOverlay: { available: true, durationSeconds: 60 } } as BookFileRef
+    expect(labels(mountItems({ ...EPUB_AND_AUDIO, files: [narrated, file('epub'), file('m4b')] }))).toEqual([])
+
+    appInfo.storyGuides = { building: true, served: false }
+    readAlong.states = { 7: 'ready' }
+    expect(labels(mountItems(EPUB_AND_AUDIO))).toEqual(['Build Story Guide…'])
   })
 
   it('asks for the story guide dialog for this book', async () => {
