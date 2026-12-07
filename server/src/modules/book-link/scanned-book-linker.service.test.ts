@@ -136,6 +136,40 @@ describe('ScannedBookLinker', () => {
     expect(linkRepo.addMembers).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['an omnibus against its first volume', 'The Lord of the Rings', 'The Lord of the Rings: The Fellowship of the Ring'],
+    ['an omnibus by its marker', 'The Lord of the Rings (Books 1-3)', 'The Lord of the Rings'],
+    ['a box set', 'The Lord of the Rings (Box Set)', 'The Lord of the Rings'],
+    ['one part against the whole book', 'Words of Radiance (Part One)', 'Words of Radiance'],
+    ['part one against part two', 'Words of Radiance (Part One)', 'Words of Radiance (Part Two)'],
+    ['two volumes numbered in roman', 'Les Rois maudits (Tome II)', 'Les Rois maudits (Tome III)'],
+    ['an abridged edition against the full one', 'Dune (Abridged)', 'Dune'],
+  ])('never links %s', async (_case, downloadTitle, shelfTitle) => {
+    const shelf = book({ bookId: 3000, title: shelfTitle, authors: ['Some Author'] });
+    const { linker, linkRepo } = setup([shelf, download({ title: downloadTitle, authors: ['Some Author'] })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('never links the same title in another language, or when either side does not say its language', async () => {
+    const french = setup([SHELF_EBOOK, download({ language: 'fre' })]);
+    await expect(french.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+
+    const unknown = setup([SHELF_EBOOK, download({ language: 'und' })]);
+    await expect(unknown.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+
+    expect(french.linkRepo.addMembers).not.toHaveBeenCalled();
+    expect(unknown.linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('does not link on a shared ISBN when the download does not say its language', async () => {
+    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801', language: null })]);
+
+    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+
   it('writes nothing when the download is already linked to that book', async () => {
     const { linker, linkRepo } = setup(
       [{ ...SHELF_EBOOK, linkGroupId: 270 }, download({ isbn13: '9781473570801', linkGroupId: 270 })],

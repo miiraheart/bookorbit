@@ -2,7 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ScannerService } from '../scanner/scanner.service';
-import { authorSurnames, sameWorkTitle, workTitleKey } from '../work-match/work-match-keys';
+import { compareWorkKeys, editionAgreement, workKeys } from '../work-match/work-match-keys';
 import { WorkMatchService, type SameWorkMatch, type WorkBook } from '../work-match/work-match.service';
 import { BookLinkService } from './book-link.service';
 
@@ -19,23 +19,24 @@ export interface ScannedBookLinkCounts {
   failed: number;
 }
 
-function titleNumbers(title: string | null): string {
-  return (title?.match(/\d+/g) ?? []).map(Number).join(' ');
+function bookKeys(book: WorkBook) {
+  return workKeys({ title: book.title, subtitle: book.subtitle, authors: book.authors, language: book.language, abridged: book.abridged });
 }
 
 /**
- * Stricter than the matcher's own title match: the same title, exactly the same author surnames,
- * and the same numbers in the raw title, since the title key drops bracketed volume numbers.
+ * Stricter than the matcher's own title match, since nobody reviews these links: the whole title,
+ * subtitle included, exactly the same author surnames, the same stated language on both sides, and
+ * the same volume or part numbers and edition flags (abridged, omnibus, dramatized). So an omnibus
+ * never joins one of its volumes, and a French download never joins the English edition.
  */
 function sameTitleAndAuthors(left: WorkBook, right: WorkBook): boolean {
-  const leftSurnames = authorSurnames(left.authors);
-  const rightSurnames = authorSurnames(right.authors);
+  const leftKeys = bookKeys(left);
+  const rightKeys = bookKeys(right);
   return (
-    sameWorkTitle(workTitleKey(left.title), workTitleKey(right.title)) &&
-    leftSurnames.size > 0 &&
-    leftSurnames.size === rightSurnames.size &&
-    [...leftSurnames].every((surname) => rightSurnames.has(surname)) &&
-    titleNumbers(left.title) === titleNumbers(right.title)
+    compareWorkKeys(leftKeys, rightKeys) === 'title' &&
+    leftKeys.surnames.size === rightKeys.surnames.size &&
+    [...leftKeys.surnames].every((surname) => rightKeys.surnames.has(surname)) &&
+    editionAgreement(leftKeys, rightKeys) === 'same'
   );
 }
 
@@ -65,8 +66,9 @@ export class ScannedBookLinker implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Links on a shared ISBN, provider id or existing link, or on the same title by exactly the same
-   * authors; anything weaker is left alone. Only a book in another library holding the same medium
+   * Links on a certain match (a shared ISBN, edition id or existing link, in one stated language with
+   * alike editions), or on the same title by exactly the same authors under the same rule; anything
+   * weaker is left alone. Only a book in another library holding the same medium
    * counts. Never throws: a failure leaves the books unlinked.
    */
   async linkNewBooks(libraryId: number, bookIds: number[]): Promise<ScannedBookLinkCounts> {
