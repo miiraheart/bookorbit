@@ -384,6 +384,7 @@ describe('LibraryService', () => {
         fileWriteReadAlongEnabled: false,
         fileWriteReadAlongMaxFileSizeMb: 1000,
         fileRenameEnabled: false,
+        linkNewBooksToExistingWorks: false,
       }),
     );
   });

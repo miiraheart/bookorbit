@@ -328,6 +328,7 @@ export class ScannerRepository {
         excludePatterns: libraries.excludePatterns,
         organizationMode: libraries.organizationMode,
         addedAtSource: libraries.addedAtSource,
+        linkNewBooksToExistingWorks: libraries.linkNewBooksToExistingWorks,
       })
       .from(libraries)
       .where(eq(libraries.id, libraryId));

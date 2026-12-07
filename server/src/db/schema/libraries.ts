@@ -44,6 +44,7 @@ export const libraries = pgTable(
     organizationMode: varchar('organization_mode', { length: 20 }).notNull().default('book_per_folder'),
     addedAtSource: varchar('added_at_source', { length: 20 }).$type<AddedAtSource>().notNull().default('imported'),
     excludePatterns: jsonb('exclude_patterns').$type<string[]>().notNull().default([]),
+    linkNewBooksToExistingWorks: boolean('link_new_books_to_existing_works').notNull().default(false),
 
     // Reading progress thresholds
     readingThreshold: doublePrecision('reading_threshold').notNull().default(0.25),

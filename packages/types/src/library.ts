@@ -55,6 +55,11 @@ export interface Library {
   organizationMode: OrganizationMode;
   addedAtSource: AddedAtSource;
   excludePatterns: string[];
+  /**
+   * A book the scanner adds here is linked as another edition to the same work already in another
+   * library of the same medium, when the match is certain. Meant for scanned download folders.
+   */
+  linkNewBooksToExistingWorks?: boolean;
   readingThreshold: number;
   markAsFinishedPercentComplete: number;
   fileNamingPattern?: string | null;

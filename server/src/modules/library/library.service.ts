@@ -214,6 +214,7 @@ export class LibraryService {
       fileWriteReadAlongEnabled: dto.fileWriteReadAlongEnabled ?? false,
       fileWriteReadAlongMaxFileSizeMb: dto.fileWriteReadAlongMaxFileSizeMb ?? 1000,
       fileRenameEnabled: dto.fileRenameEnabled ?? false,
+      linkNewBooksToExistingWorks: dto.linkNewBooksToExistingWorks ?? false,
     });
 
     const folders = await this.libraryRepo.insertFolders(folderPaths.map((path) => ({ libraryId: library.id, path })));

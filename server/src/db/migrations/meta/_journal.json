@@ -1261,6 +1261,13 @@
       "when": 1796489282980,
       "tag": "0179_add_book_generation_bulk_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796653333602,
+      "tag": "0180_add_library_link_new_books_to_existing_works",
+      "breakpoints": true
     }
   ]
 }

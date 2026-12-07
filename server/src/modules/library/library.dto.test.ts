@@ -163,6 +163,7 @@ describe('Library DTO validation', () => {
       'fileWriteReadAlongEnabled',
       'fileWriteReadAlongMaxFileSizeMb',
       'fileRenameEnabled',
+      'linkNewBooksToExistingWorks',
     ];
     const createBase = { name: 'Books', icon: 'BookOpen', folders: ['/books'] };
 
@@ -206,6 +207,8 @@ describe('Library DTO validation', () => {
       expect(await hasErrors(plainToInstance(CreateLibraryDto, { ...base, fileWriteEpubEnabled: 'true' }))).toBe(true);
       expect(await hasErrors(plainToInstance(CreateLibraryDto, { ...base, fileWriteAudioEnabled: 'true' }))).toBe(true);
       expect(await hasErrors(plainToInstance(CreateLibraryDto, { ...base, fileRenameEnabled: 'true' }))).toBe(true);
+      expect(await hasErrors(plainToInstance(UpdateLibraryDto, { linkNewBooksToExistingWorks: 'true' }))).toBe(true);
+      expect(await hasErrors(plainToInstance(UpdateLibraryDto, { linkNewBooksToExistingWorks: true }))).toBe(false);
     });
 
     it('CreateLibraryDto validates fileWriteEpubMaxFileSizeMb bounds', async () => {
