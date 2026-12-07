@@ -528,8 +528,9 @@ describe('MigrationImportRepository', () => {
   });
 
   it('runs batch user-state write methods for non-empty and empty batches', async () => {
-    const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
-    const onConflictDoNothing = vi.fn().mockResolvedValue(undefined);
+    const writtenStatuses = vi.fn().mockResolvedValue([{ userId: 1, bookId: 2, status: 'read' }]);
+    const onConflictDoUpdate = vi.fn(() => Object.assign(Promise.resolve(undefined), { returning: writtenStatuses }));
+    const onConflictDoNothing = vi.fn(() => Object.assign(Promise.resolve(undefined), { returning: writtenStatuses }));
     const returning = vi.fn().mockResolvedValue([{ id: 1, userId: 1 }]);
     const values = vi.fn().mockReturnValue({ onConflictDoUpdate, onConflictDoNothing, returning });
     const insert = vi.fn().mockReturnValue({ values });
@@ -543,9 +544,11 @@ describe('MigrationImportRepository', () => {
     await repo.batchInsertCollectionBooks([]);
     expect(insert).not.toHaveBeenCalled();
 
-    await repo.batchMergeUserBookStatuses([
-      { userId: 1, bookId: 2, status: 'read', source: 'manual', sourceUpdatedAt: new Date('2026-01-02T00:00:00.000Z') },
-    ]);
+    await expect(
+      repo.batchMergeUserBookStatuses([
+        { userId: 1, bookId: 2, status: 'read', source: 'manual', sourceUpdatedAt: new Date('2026-01-02T00:00:00.000Z') },
+      ]),
+    ).resolves.toEqual([{ userId: 1, bookId: 2 }]);
     await repo.batchUpsertReadingProgress([{ userId: 1, bookFileId: 10, percentage: 50, updatedAt: new Date() } as never]);
     await repo.batchUpsertAudiobookProgress([
       { userId: 1, bookId: 2, percentage: 25, currentFileId: 10, positionSeconds: 0, updatedAt: new Date() } as never,
@@ -570,12 +573,15 @@ describe('MigrationImportRepository', () => {
   });
 
   it('inserts statuses without source timestamps but does not update conflicts', async () => {
-    const onConflictDoNothing = vi.fn().mockResolvedValue(undefined);
+    const returning = vi.fn().mockResolvedValue([{ userId: 1, bookId: 2, status: 'reading' }]);
+    const onConflictDoNothing = vi.fn().mockReturnValue({ returning });
     const values = vi.fn().mockReturnValue({ onConflictDoNothing });
     const insert = vi.fn().mockReturnValue({ values });
     const repo = new MigrationImportRepository({ insert } as never);
 
-    await repo.batchMergeUserBookStatuses([{ userId: 1, bookId: 2, status: 'reading', source: 'manual', sourceUpdatedAt: null }]);
+    await expect(
+      repo.batchMergeUserBookStatuses([{ userId: 1, bookId: 2, status: 'reading', source: 'manual', sourceUpdatedAt: null }]),
+    ).resolves.toEqual([]);
 
     expect(values).toHaveBeenCalledWith([expect.objectContaining({ userId: 1, bookId: 2, status: 'reading', updatedAt: expect.any(Date) })]);
     expect(onConflictDoNothing).toHaveBeenCalledOnce();

@@ -141,8 +141,9 @@ export class NextUpRepository {
     return result.rowCount ?? 0;
   }
 
-  /** Removes every edition of the book's work from the user's queue. One statement, safe to run per status change. */
-  async removeWorkForUser(userId: number, bookId: number): Promise<number> {
+  /** Removes every edition of the books' works from the user's queue. One statement, safe to run per status change. */
+  async removeWorksForUser(userId: number, bookIds: number[]): Promise<number> {
+    if (bookIds.length === 0) return 0;
     const result = await this.db.execute(sql`
       DELETE FROM collection_books cb
       USING collections c, users u
@@ -150,7 +151,9 @@ export class NextUpRepository {
         AND c.id::text = u.settings ->> 'nextUpCollectionId'
         AND c.user_id = u.id
         AND cb.collection_id = c.id
-        AND ${workKeySql(sql`cb.book_id`)} = ${workKeySql(sql`${bookId}::int`)}
+        AND ${workKeySql(sql`cb.book_id`)} IN (
+          SELECT ${workKeySql(sql`finished.book_id`)} FROM unnest(${sql.param(bookIds)}::int[]) AS finished(book_id)
+        )
     `);
     return result.rowCount ?? 0;
   }

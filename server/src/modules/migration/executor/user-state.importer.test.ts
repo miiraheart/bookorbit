@@ -16,7 +16,7 @@ function makeImporter() {
       .mockResolvedValue(
         new Map([[200, [{ id: 500, hash: null, absolutePath: '/target/book.epub', format: 'epub', sortOrder: 0, durationSeconds: null }]]]),
       ),
-    batchMergeUserBookStatuses: vi.fn().mockResolvedValue(undefined),
+    batchMergeUserBookStatuses: vi.fn().mockResolvedValue([]),
     clearUserBookRatings: vi.fn().mockResolvedValue(undefined),
     batchUpsertUserBookRatings: vi.fn().mockResolvedValue(undefined),
     clearReadingProgress: vi.fn().mockResolvedValue(undefined),
@@ -1047,8 +1047,9 @@ describe('UserStateImporter cache invalidation', () => {
     const { importer, importRepo, events } = makeImporter();
     const notify = vi.spyOn(events, 'notifyChanged');
     importRepo.withTransaction.mockImplementation(async (callback) => {
-      await callback(importRepo);
+      const result = await callback(importRepo);
       expect(notify).not.toHaveBeenCalled();
+      return result;
     });
     await (importer as any).importUserBookStatuses(
       1,
@@ -1063,9 +1064,34 @@ describe('UserStateImporter cache invalidation', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(7);
   });
 
+  it('announces, after the commit, the books the import wrote as read for each reader', async () => {
+    const { importer, importRepo, events } = makeImporter();
+    const finished = vi.spyOn(events, 'notifyFinished');
+    importRepo.batchMergeUserBookStatuses.mockResolvedValueOnce([{ userId: 7, bookId: 10 }]);
+    importRepo.withTransaction.mockImplementation(async (callback) => {
+      const result = await callback(importRepo);
+      expect(finished).not.toHaveBeenCalled();
+      return result;
+    });
+
+    await (importer as any).importUserBookStatuses(
+      1,
+      plan(),
+      new Map([['reader', 7]]),
+      new Map([
+        ['a', 10],
+        ['b', 11],
+      ]),
+      async () => {},
+    );
+
+    expect(finished).toHaveBeenCalledExactlyOnceWith(7, [10]);
+  });
+
   it('keeps caches when the status transaction rolls back', async () => {
     const { importer, importRepo, events } = makeImporter();
     const notify = vi.spyOn(events, 'notifyChanged');
+    const finished = vi.spyOn(events, 'notifyFinished');
     importRepo.withTransaction.mockRejectedValueOnce(new Error('Rollback'));
     await expect(
       (importer as any).importUserBookStatuses(
@@ -1080,6 +1106,7 @@ describe('UserStateImporter cache invalidation', () => {
       ),
     ).rejects.toThrow('Rollback');
     expect(notify).not.toHaveBeenCalled();
+    expect(finished).not.toHaveBeenCalled();
   });
 });
 

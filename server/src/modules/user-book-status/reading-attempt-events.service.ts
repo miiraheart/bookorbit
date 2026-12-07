@@ -9,6 +9,14 @@ export interface ReadingAttemptChangedPayload {
   userId: number | null;
 }
 
+/** Books a write set to read that announces no status change event of its own (history edits, imports). */
+export const READING_FINISHED = 'reading-attempt.finished';
+
+export interface ReadingFinishedPayload {
+  userId: number;
+  bookIds: number[];
+}
+
 type ChangeBatch = { pending: Set<number | null>; closed: boolean };
 
 // Notifications invalidate only this process; other replicas fall back to their cache TTLs.
@@ -57,13 +65,23 @@ export class ReadingAttemptEventsService extends EventEmitter {
     else if (changed) this.publish(userId);
   }
 
+  /** Never throws: a failing listener must not fail the write that finished the books. */
+  notifyFinished(userId: number, bookIds: number[]): void {
+    if (bookIds.length === 0) return;
+    this.deliver(READING_FINISHED, { userId, bookIds } satisfies ReadingFinishedPayload, userId, 'finished listener failed');
+  }
+
   private publish(userId: number | null): void {
-    for (const listener of this.rawListeners(READING_ATTEMPT_CHANGED)) {
+    this.deliver(READING_ATTEMPT_CHANGED, { userId } satisfies ReadingAttemptChangedPayload, userId, 'cache listener failed');
+  }
+
+  private deliver(eventName: string, payload: ReadingAttemptChangedPayload | ReadingFinishedPayload, userId: number | null, failure: string): void {
+    for (const listener of this.rawListeners(eventName)) {
       try {
-        listener.call(this, { userId } satisfies ReadingAttemptChangedPayload);
+        listener.call(this, payload);
       } catch (error) {
         this.logger.warn(
-          `[reading_attempt.notify] [fail] userId=${userId ?? 'all'} durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - cache listener failed`,
+          `[reading_attempt.notify] [fail] userId=${userId ?? 'all'} durationMs=0 errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - ${failure}`,
         );
       }
     }

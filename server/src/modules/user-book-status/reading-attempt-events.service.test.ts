@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { READING_ATTEMPT_CHANGED, ReadingAttemptEventsService } from './reading-attempt-events.service';
+import { READING_ATTEMPT_CHANGED, READING_FINISHED, ReadingAttemptEventsService } from './reading-attempt-events.service';
 
 function deferred() {
   let resolve!: () => void;
@@ -131,5 +131,25 @@ describe('ReadingAttemptEventsService', () => {
     gate.resolve();
     await late;
     expect(listener).toHaveBeenCalledExactlyOnceWith({ userId: 1 });
+  });
+
+  it('announces finished books at once, outside any batch, and never throws for a failing listener', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const finished = vi.fn();
+    events.on(READING_FINISHED, () => {
+      throw new Error('Queue down');
+    });
+    events.on(READING_FINISHED, finished);
+
+    await events.coalesceChanges(() => {
+      expect(() => events.notifyFinished(1, [5, 6])).not.toThrow();
+      expect(finished).toHaveBeenCalledExactlyOnceWith({ userId: 1, bookIds: [5, 6] });
+    });
+    events.notifyFinished(1, []);
+
+    expect(finished).toHaveBeenCalledOnce();
+    expect(listener).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 });

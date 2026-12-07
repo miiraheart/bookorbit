@@ -38,7 +38,7 @@ function makeService() {
     appendBooks: vi.fn(),
     placeBooks: vi.fn(),
     removeBooks: vi.fn().mockResolvedValue(0),
-    removeWorkForUser: vi.fn().mockResolvedValue(0),
+    removeWorksForUser: vi.fn().mockResolvedValue(0),
   };
   const bookService = { resolveSelectionToIds: vi.fn() };
   const bookChanges = { notify: vi.fn() };
@@ -207,19 +207,19 @@ describe('NextUpService', () => {
   describe('removeFinished', () => {
     it('removes the finished work and announces the change', async () => {
       const { service, repo, bookChanges } = makeService();
-      repo.removeWorkForUser.mockResolvedValue(1);
+      repo.removeWorksForUser.mockResolvedValue(1);
 
-      await service.removeFinished(1, 5);
+      await service.removeFinished(1, [5]);
 
-      expect(repo.removeWorkForUser).toHaveBeenCalledWith(1, 5);
+      expect(repo.removeWorksForUser).toHaveBeenCalledWith(1, [5]);
       expect(bookChanges.notify).toHaveBeenCalledWith({ userId: 1 });
     });
 
     it('swallows failures so a status change never fails', async () => {
       const { service, repo } = makeService();
-      repo.removeWorkForUser.mockRejectedValue(new Error('db down'));
+      repo.removeWorksForUser.mockRejectedValue(new Error('db down'));
 
-      await expect(service.removeFinished(1, 5)).resolves.toBeUndefined();
+      await expect(service.removeFinished(1, [5])).resolves.toBeUndefined();
     });
   });
 });

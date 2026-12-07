@@ -141,15 +141,16 @@ export class NextUpService {
     return this.buildState(collectionId);
   }
 
-  /** A book the user finished leaves the queue, with every linked edition of it. Never throws. */
-  async removeFinished(userId: number, bookId: number): Promise<void> {
+  /** Books the user finished leave the queue, with every linked edition of them. Never throws. */
+  async removeFinished(userId: number, bookIds: number[]): Promise<void> {
+    if (bookIds.length === 0) return;
     const startedAt = Date.now();
     try {
-      const removed = await this.repo.removeWorkForUser(userId, bookId);
+      const removed = await this.repo.removeWorksForUser(userId, bookIds);
       if (removed > 0) {
         this.bookChanges.notify({ userId });
         this.logger.log(
-          `[next_up.auto_remove] [end] userId=${userId} bookId=${bookId} durationMs=${Date.now() - startedAt} removedCount=${removed} - finished book left next up`,
+          `[next_up.auto_remove] [end] userId=${userId} bookCount=${bookIds.length} durationMs=${Date.now() - startedAt} removedCount=${removed} - finished books left next up`,
         );
       }
     } catch (error) {

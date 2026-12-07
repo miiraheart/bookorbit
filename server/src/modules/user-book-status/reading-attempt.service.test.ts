@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ReadingAttemptService } from './reading-attempt.service';
-import { ReadingAttemptEventsService } from './reading-attempt-events.service';
+import { READING_FINISHED, ReadingAttemptEventsService } from './reading-attempt-events.service';
 import { makeFakeRepo } from '../../../test/helpers/reading-attempt-repository.fake';
 
 describe('ReadingAttemptService', () => {
@@ -492,6 +492,76 @@ describe('ReadingAttemptService', () => {
     });
 
     expect(row.endedOn).toBe('2025-01-10');
+  });
+
+  describe('a reading history edit that finishes the book', () => {
+    let events: ReadingAttemptEventsService;
+    let finished: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      events = new ReadingAttemptEventsService();
+      finished = vi.fn();
+      events.on(READING_FINISHED, finished);
+      service = new ReadingAttemptService(fake.repo as never, events);
+    });
+
+    it('announces the book when a past completed read makes it read', async () => {
+      await service.createHistorical(1, 10, { startedOn: '2026-01-10', endedOn: '2026-02-01', outcome: 'completed' });
+
+      expect(fake.projections.at(-1)).toMatchObject({ status: 'read' });
+      expect(finished).toHaveBeenCalledExactlyOnceWith({ userId: 1, bookIds: [10] });
+    });
+
+    it('announces the book when an abandoned read is edited into a completed one', async () => {
+      const row = await fake.repo.create(
+        {},
+        { userId: 1, bookId: 10, startedOn: '2026-01-10', endedOn: '2026-02-01', outcome: 'abandoned', origin: 'manual' },
+      );
+      await fake.repo.project({}, 1, 10, { status: 'abandoned', source: 'manual', startedAt: null, finishedAt: null });
+
+      await service.update(1, 10, row.id, { outcome: 'completed' });
+
+      expect(finished).toHaveBeenCalledExactlyOnceWith({ userId: 1, bookIds: [10] });
+    });
+
+    it('announces the book when deleting the reread in progress leaves it read', async () => {
+      await service.applyManualStatus(1, 10, 'read', '2025-01-01', '2025-01-10', '2026-07-12');
+      await service.applyManualStatus(1, 10, 'rereading', undefined, undefined, '2026-07-12');
+      const reread = fake.rows.find((row) => row.outcome === null)!;
+
+      await service.delete(1, 10, reread.id);
+
+      expect(fake.projections.at(-1)).toMatchObject({ status: 'read' });
+      expect(finished).toHaveBeenCalledExactlyOnceWith({ userId: 1, bookIds: [10] });
+    });
+
+    it('stays quiet when the book was already read or the edit leaves it unfinished', async () => {
+      await fake.repo.project({}, 1, 10, { status: 'read', source: 'manual', startedAt: null, finishedAt: null });
+      await service.createHistorical(1, 10, { startedOn: '2025-01-10', endedOn: '2025-02-01', outcome: 'completed' });
+      await service.createHistorical(1, 11, { startedOn: '2026-01-10', endedOn: '2026-02-01', outcome: 'abandoned' });
+
+      expect(finished).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet for a book the reader keeps on want to read, which the past read does not make read', async () => {
+      await fake.repo.project({}, 1, 10, { status: 'want_to_read', source: 'manual', startedAt: null, finishedAt: null });
+
+      await service.createHistorical(1, 10, { startedOn: '2026-01-10', endedOn: '2026-02-01', outcome: 'completed' });
+
+      expect(fake.projections.at(-1)).toMatchObject({ status: 'want_to_read' });
+      expect(finished).not.toHaveBeenCalled();
+    });
+
+    it('still saves the read when a listener of the announcement fails', async () => {
+      events.prependListener(READING_FINISHED, () => {
+        throw new Error('Queue down');
+      });
+
+      await expect(service.createHistorical(1, 10, { startedOn: '2026-01-10', endedOn: '2026-02-01', outcome: 'completed' })).resolves.toMatchObject({
+        outcome: 'completed',
+      });
+      expect(fake.projections.at(-1)).toMatchObject({ status: 'read' });
+    });
   });
 
   describe('closing an attempt that a skewed device clock started in the future', () => {

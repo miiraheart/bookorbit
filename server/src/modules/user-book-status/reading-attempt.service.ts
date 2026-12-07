@@ -481,7 +481,7 @@ export class ReadingAttemptService {
 
   private async rebuildProjection(userId: number, bookId: number, changed = true): Promise<void> {
     try {
-      await this.repo.transaction(async (tx) => {
+      const finished = await this.repo.transaction(async (tx) => {
         const active = await this.repo.findActive(tx, userId, bookId);
         const latest = active ?? (await this.repo.findLatest(tx, userId, bookId));
         const current = await this.repo.findStatus(tx, userId, bookId);
@@ -502,7 +502,9 @@ export class ReadingAttemptService {
         };
         changed ||= this.hasProjectionChanged(current, projection);
         await this.repo.project(tx, userId, bookId, projection);
+        return status === 'read' && current?.status !== 'read';
       });
+      if (finished) this.events.notifyFinished(userId, [bookId]);
     } finally {
       // The history mutation already committed even if rebuilding its projection fails.
       if (changed) this.events.notifyChanged(userId);

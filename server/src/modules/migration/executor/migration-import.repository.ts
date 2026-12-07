@@ -520,14 +520,20 @@ export class MigrationImportRepository {
     }
   }
 
-  async batchMergeUserBookStatuses(items: UserBookStatusMergeItem[]): Promise<void> {
-    if (items.length === 0) return;
+  /** Returns the rows it wrote as read: an older source row that lost to a newer local one is not among them. */
+  async batchMergeUserBookStatuses(items: UserBookStatusMergeItem[]): Promise<Array<{ userId: number; bookId: number }>> {
+    const finished: Array<{ userId: number; bookId: number }> = [];
+    if (items.length === 0) return finished;
+    const written = { userId: schema.userBookStatus.userId, bookId: schema.userBookStatus.bookId, status: schema.userBookStatus.status };
+    const keepFinished = (rows: Array<{ userId: number; bookId: number; status: string }>) => {
+      for (const row of rows) if (row.status === 'read') finished.push({ userId: row.userId, bookId: row.bookId });
+    };
 
     const timestamped = items.filter((item): item is UserBookStatusMergeItem & { sourceUpdatedAt: Date } => item.sourceUpdatedAt !== null);
     const untimestamped = items.filter((item) => item.sourceUpdatedAt === null);
 
     for (const batch of chunk(timestamped, BATCH_CHUNK_SIZE)) {
-      await this.db
+      const rows = await this.db
         .insert(schema.userBookStatus)
         .values(batch.map((item) => userBookStatusMergeValues(item, item.sourceUpdatedAt)))
         .onConflictDoUpdate({
@@ -540,16 +546,21 @@ export class MigrationImportRepository {
             updatedAt: sql`excluded.updated_at`,
           },
           setWhere: sql`excluded.updated_at > ${schema.userBookStatus.updatedAt}`,
-        });
+        })
+        .returning(written);
+      keepFinished(rows);
     }
 
     for (const batch of chunk(untimestamped, BATCH_CHUNK_SIZE)) {
       const insertedAt = new Date();
-      await this.db
+      const rows = await this.db
         .insert(schema.userBookStatus)
         .values(batch.map((item) => userBookStatusMergeValues(item, insertedAt)))
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning(written);
+      keepFinished(rows);
     }
+    return finished;
   }
 
   async batchUpsertUserBookRatings(items: Array<typeof schema.userBookRatings.$inferInsert>): Promise<void> {

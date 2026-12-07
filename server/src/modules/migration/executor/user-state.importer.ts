@@ -208,10 +208,14 @@ export class UserStateImporter {
     }
     const dedupedBatch = dedupeByKey(batch, (item) => `${item.userId}:${item.bookId}`, preferUserBookStatusEvidence);
 
-    await this.importRepo.withTransaction(async (importRepo) => {
-      await importRepo.batchMergeUserBookStatuses(dedupedBatch);
-    });
-    for (const userId of new Set(dedupedBatch.map((item) => item.userId))) this.readingAttemptEvents.notifyChanged(userId);
+    const finished = await this.importRepo.withTransaction((importRepo) => importRepo.batchMergeUserBookStatuses(dedupedBatch));
+    for (const userId of new Set(dedupedBatch.map((item) => item.userId))) {
+      this.readingAttemptEvents.notifyChanged(userId);
+      this.readingAttemptEvents.notifyFinished(
+        userId,
+        finished.filter((row) => row.userId === userId).map((row) => row.bookId),
+      );
+    }
     await this.repo.setRunMetric(runId, 'user_state', 'user_book_status', counters);
   }
 
