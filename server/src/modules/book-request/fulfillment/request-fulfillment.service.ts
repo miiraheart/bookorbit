@@ -54,7 +54,12 @@ import { BookRequestGateway } from '../book-request.gateway';
 import { BookRequestNotifier } from '../book-request-notifier.service';
 import { mapBookRequestDownload, mapBookRequestRow } from '../book-request.mapper';
 import { BookRequestRepository } from '../book-request.repository';
-import { categoryForMedium, type GrabMedium, HeldDownloadFailedException } from '../download-clients/download-client-adapter';
+import {
+  categoryForMedium,
+  type GrabMedium,
+  HELD_DOWNLOAD_FAILURE_CODE,
+  HeldDownloadFailedException,
+} from '../download-clients/download-client-adapter';
 import { DownloadClientConfigService } from '../download-clients/download-client-config.service';
 import { DownloadClientRegistry } from '../download-clients/download-client-registry';
 import { ADD_PATH_MAPPING_HINT } from '../download-clients/path-mapping.service';
@@ -338,7 +343,7 @@ export class RequestFulfillmentService {
         errorMessage: message,
         ...(client === null ? { directUrl: null, directEtag: null, directLastModified: null } : {}),
         // The hash names an earlier grab's download, which removing this attempt must never reach.
-        ...(heldFailed ? { clientKey: null } : {}),
+        ...(heldFailed ? { clientKey: null, failureCode: HELD_DOWNLOAD_FAILURE_CODE } : {}),
       });
       this.logger.warn(
         `[book_request.grab] [fail] requestId=${requestId} downloadId=${download.id} clientId=${client?.id ?? 'direct'} error="${sanitizeLogValue(message)}" - the download could not be started`,

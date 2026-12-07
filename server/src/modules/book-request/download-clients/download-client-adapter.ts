@@ -201,6 +201,8 @@ export function ownedCategories(config: ClientCategories): string[] {
 export const HELD_DOWNLOAD_FILES_GONE = 'Already in the download client from an earlier grab, its files are gone';
 /** The same refusal where the client reports a failed job rather than missing files. */
 export const HELD_DOWNLOAD_FAILED = 'Already in the download client from an earlier grab, and it failed there';
+/** The attempt's `failureCode` for that refusal: nothing was started, so it spends no automatic attempt. */
+export const HELD_DOWNLOAD_FAILURE_CODE = 'held_broken';
 
 /**
  * The client already holds this release from an earlier grab, and holds it broken. Adopting it

@@ -114,3 +114,19 @@ describe('BookRequestDownloadRepository.findTriedReleaseKeys', () => {
     expect([...keys]).toEqual(['3:12345']);
   });
 });
+
+/**
+ * Bounds the automatic retries. A release the client already held broken started nothing, and
+ * counting it would let one dead torrent listed by several indexers use up every attempt.
+ */
+describe('BookRequestDownloadRepository.countAutomatedForRequest', () => {
+  it("counts the request's automated attempts, leaving out the releases refused as held broken but not attempts with no code", async () => {
+    const { db, queries } = createCapturingDb();
+
+    await new BookRequestDownloadRepository(db as never).countAutomatedForRequest(7);
+
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).toContain('"book_request_downloads"."failure_code" IS DISTINCT FROM $');
+    expect(queries[0].params).toEqual(expect.arrayContaining([7, true, 'held_broken']));
+  });
+});

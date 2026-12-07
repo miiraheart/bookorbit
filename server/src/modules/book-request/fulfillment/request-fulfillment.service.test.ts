@@ -254,6 +254,7 @@ describe('RequestFulfillmentService.grab', () => {
       expect.objectContaining({
         status: 'failed',
         clientKey: null,
+        failureCode: 'held_broken',
         errorMessage: 'Already in the download client from an earlier grab, its files are gone',
       }),
     );

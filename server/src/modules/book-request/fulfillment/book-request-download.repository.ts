@@ -23,6 +23,7 @@ import {
   type BookRequestRow,
   type NewBookRequestDownloadRow,
 } from '../../../db/schema';
+import { HELD_DOWNLOAD_FAILURE_CODE } from '../download-clients/download-client-adapter';
 import { publicReleaseGuid } from '../indexers/release-guid';
 
 /** Newest first, and bounded: an attempt list is something a person reads, not a full history. */
@@ -373,12 +374,21 @@ export class BookRequestDownloadRepository {
     return rows.map((row) => row.clientKey).filter((key): key is string => key !== null);
   }
 
-  /** How many times the automation has already tried this request, which is what bounds retries. */
+  /**
+   * How many times the automation has already tried this request, which is what bounds retries. A
+   * release the client already held broken was refused before anything started, so it is no attempt.
+   */
   async countAutomatedForRequest(requestId: number): Promise<number> {
     const [row] = await this.db
       .select({ count: count() })
       .from(bookRequestDownloads)
-      .where(and(eq(bookRequestDownloads.requestId, requestId), eq(bookRequestDownloads.automated, true)));
+      .where(
+        and(
+          eq(bookRequestDownloads.requestId, requestId),
+          eq(bookRequestDownloads.automated, true),
+          sql`${bookRequestDownloads.failureCode} IS DISTINCT FROM ${HELD_DOWNLOAD_FAILURE_CODE}`,
+        ),
+      );
     return row?.count ?? 0;
   }
 
