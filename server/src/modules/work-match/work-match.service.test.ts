@@ -204,6 +204,9 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     for (const fileEdition of [
       fileEditionKey({ title: 'Dune (Unabridged)' }, 'Frank Herbert - Dune [2007] Unabridged 128kbps m4b'),
       fileEditionKey({ title: 'Dune (Dune Chronicles, Book 1)' }, null),
+      fileEditionKey({ title: 'Dune - 01' }, null),
+      fileEditionKey({ title: '01 Dune' }, null),
+      fileEditionKey({ title: 'Dune (2007)' }, 'Frank Herbert - Dune 2007 64kbps'),
     ]) {
       expect(await ask(fileEdition)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'certain' }), expect.objectContaining({ bookId: 2 })]);
     }

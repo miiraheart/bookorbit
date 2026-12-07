@@ -192,6 +192,7 @@ const SERIES_LABEL_BRACKET =
 const SERIES_LABEL_SUBTITLE = /:[^:]*,\s*(?:book|volume|vol|tome)\.?\s+\S+\s*$/;
 const VOLUME_MARKER = '(?:parts?|partie|volumes?|vol|books?|tomes?|livre|episode)';
 const MARKER_THEN_WORD = new RegExp(`\\b${VOLUME_MARKER}\\.?\\s+([a-z]+)\\b`, 'g');
+const MARKER_THEN_DIGITS = new RegExp(`\\b${VOLUME_MARKER}\\.?\\s+(\\d+)\\b`, 'g');
 const WORD_THEN_MARKER = new RegExp(`\\b([a-z]+)\\s+${VOLUME_MARKER}\\b`, 'g');
 const ROMAN_NUMERAL = /^(?:x{0,3})(?:ix|iv|v?i{0,3})$/;
 const ORDINAL_WORDS: Readonly<Record<string, number>> = {
@@ -270,13 +271,28 @@ function romanValue(token: string): number | null {
  * ": Mistborn, Book 1", "Series Book 2 - Title") is left out; a bare "(Volume 1)" or "(Part One)" is not a label.
  */
 export function titleVolumes(title: string | null | undefined): string {
-  const text = plainText(title ?? '')
+  const text = volumeText(title);
+  const numbers = markedVolumes(text);
+  for (const [digits] of text.matchAll(/\d+/g)) numbers.add(Number(digits));
+  for (const [token] of text.matchAll(/\b[ivx]{2,6}\b/g)) {
+    const value = romanValue(token);
+    if (value) numbers.add(value);
+  }
+  return [...numbers].sort((left, right) => left - right).join(' ');
+}
+
+function volumeText(title: string | null | undefined): string {
+  return plainText(title ?? '')
     .replace(SERIES_LABEL_BRACKET, ' ')
     .replace(SERIES_LABEL_SUBTITLE, '')
     .replace(LEADING_SERIES_BOOK_PATTERN, '')
     .replace(TRAILING_SERIES_BOOK_PATTERN, '');
+}
+
+/** Only the numbers a marker word names ("Part 1", "Book Two", "Tome III", "Première partie"). */
+function markedVolumes(text: string): Set<number> {
   const numbers = new Set<number>();
-  for (const [digits] of text.matchAll(/\d+/g)) numbers.add(Number(digits));
+  for (const [, digits] of text.matchAll(MARKER_THEN_DIGITS)) numbers.add(Number(digits));
   for (const [, word] of text.matchAll(MARKER_THEN_WORD)) {
     const value = NUMBER_WORDS[word!] ?? romanValue(word!);
     if (value) numbers.add(value);
@@ -285,11 +301,7 @@ export function titleVolumes(title: string | null | undefined): string {
     const value = ORDINAL_WORDS[word!];
     if (value) numbers.add(value);
   }
-  for (const [token] of text.matchAll(/\b[ivx]{2,6}\b/g)) {
-    const value = romanValue(token);
-    if (value) numbers.add(value);
-  }
-  return [...numbers].sort((left, right) => left - right).join(' ');
+  return numbers;
 }
 
 /**
@@ -317,16 +329,16 @@ const FILE_EDITION_FLAGS: ReadonlySet<string> = new Set(['abridged', 'summary', 
 
 /**
  * What a file says about its own edition, read before it is filed under the request's title: the
- * flags its tags or its release name state, and the volume numbers its embedded title states. A
- * release name carries years, bitrates and a scene group, so only its flags are read. Null when
- * neither says anything.
+ * flags its tags or its release name state, and the volume or part numbers its embedded title names
+ * with a marker word ("Part One", "Book 2"). A bare number in a tag can be a track or a year, and a
+ * release name carries years and bitrates, so neither counts. Null when nothing is said.
  */
 export function fileEditionKey(
   embedded: { title?: string | null; subtitle?: string | null; abridged?: boolean | null } | null,
   releaseTitle: string | null,
 ): WorkEditionKey | null {
   const flags = new Set([...words(embedded ? editionFlags(embedded) : ''), ...words(releaseTitle ? editionFlags({ title: releaseTitle }) : '')]);
-  const volumes = embedded?.title ? titleVolumes(embedded.title) : '';
+  const volumes = [...markedVolumes(volumeText(embedded?.title))].sort((left, right) => left - right).join(' ');
   return flags.size > 0 || volumes ? { volumes, flags: [...flags].sort().join(' ') } : null;
 }
 
