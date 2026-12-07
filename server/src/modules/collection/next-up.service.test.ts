@@ -164,6 +164,23 @@ describe('NextUpService', () => {
     });
   });
 
+  it('rejects an add that would grow the queue past its cap', async () => {
+    const { service, repo, bookService } = makeService();
+    repo.findEntries.mockResolvedValue(Array.from({ length: 500 }, (_, index) => entry(index + 1, index + 1)));
+    bookService.resolveSelectionToIds.mockResolvedValue([9001]);
+
+    await expect(service.addBooks({ bookIds: [9001] }, 'end', user)).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.appendBooks).not.toHaveBeenCalled();
+  });
+
+  it('rejects a selection larger than the cap before looking anything up', async () => {
+    const { service, repo, bookService } = makeService();
+    bookService.resolveSelectionToIds.mockResolvedValue(Array.from({ length: 501 }, (_, index) => index + 1));
+
+    await expect(service.addBooks({ bookIds: [1] }, 'end', user)).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.findWorkKeys).not.toHaveBeenCalled();
+  });
+
   describe('reorder', () => {
     it('hands the submitted books their own positions back in the new order', async () => {
       const { service, repo } = makeService();

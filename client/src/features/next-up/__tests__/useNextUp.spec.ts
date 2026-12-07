@@ -7,6 +7,7 @@ const toastMock = vi.hoisted(() => ({ success: vi.fn<(message: string) => void>(
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 vi.mock('vue-sonner', () => ({ toast: toastMock }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/features/book/composables/useBookEvents', () => ({ useBookEvents: () => ({ onBooksChanged: () => () => {} }) }))
 
 import { resetNextUp, useNextUp } from '../composables/useNextUp'
 import { orderQueueCards } from '../lib/order-queue-cards'

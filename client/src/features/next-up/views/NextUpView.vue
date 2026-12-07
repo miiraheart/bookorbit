@@ -5,6 +5,7 @@ import { ListOrdered } from '@lucide/vue'
 import type { BookCard, BooksPage } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { useDraggableList } from '@/features/dashboard/composables/useDraggableList'
+import { useRefreshOnBookChanges } from '@/features/book/composables/useRefreshOnBookChanges'
 import NextUpRow from '../components/NextUpRow.vue'
 import { useNextUp } from '../composables/useNextUp'
 import { orderQueueCards } from '../lib/order-queue-cards'
@@ -36,13 +37,17 @@ async function fetchCollectionCards(id: number): Promise<BookCard[]> {
   return collected
 }
 
+async function readQueue() {
+  await nextUp.refresh()
+  const id = collectionId.value
+  cards.value = id === null ? [] : orderQueueCards(await fetchCollectionCards(id), nextUp.state.value.bookIds)
+}
+
 async function load() {
   loading.value = true
   failed.value = false
   try {
-    await nextUp.refresh()
-    const id = collectionId.value
-    cards.value = id === null ? [] : orderQueueCards(await fetchCollectionCards(id), nextUp.state.value.bookIds)
+    await readQueue()
   } catch {
     failed.value = true
   } finally {
@@ -50,7 +55,16 @@ async function load() {
   }
 }
 
+async function reloadQuietly() {
+  try {
+    await readQueue()
+  } catch {
+    // The list on screen stays until the next change or visit.
+  }
+}
+
 onMounted(load)
+useRefreshOnBookChanges(reloadQuietly, false)
 
 watch(
   () => nextUp.state.value.bookIds,

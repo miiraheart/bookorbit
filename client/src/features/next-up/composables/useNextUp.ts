@@ -4,11 +4,14 @@ import { toast } from 'vue-sonner'
 import type { BookSelectionPayload, NextUpPosition, NextUpState } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { createCoalescedFetch, createRequestGeneration } from '@/lib/async'
+import { useBookEvents } from '@/features/book/composables/useBookEvents'
 
 const EMPTY_STATE: NextUpState = { collectionId: null, bookIds: [], memberBookIds: [] }
 
 const state = ref<NextUpState>(EMPTY_STATE)
 const loaded = ref(false)
+let stale = false
+let listening = false
 const generation = createRequestGeneration()
 
 const loadState = createCoalescedFetch(async (): Promise<void> => {
@@ -19,6 +22,7 @@ const loadState = createCoalescedFetch(async (): Promise<void> => {
   if (!generation.isCurrent(current)) return
   state.value = next
   loaded.value = true
+  stale = false
 })
 
 const memberSet = computed(() => new Set(state.value.memberBookIds))
@@ -49,12 +53,21 @@ async function send(path: string, method: string, body: unknown): Promise<void> 
 export function useNextUp() {
   const { t } = useI18n()
 
+  /** Loads on first use and again after the server says this reader's books changed, such as a finished book leaving the queue. */
   async function ensureLoaded(): Promise<void> {
-    if (loaded.value) return
+    if (loaded.value && !stale) return
     try {
       await loadState()
     } catch {
       // Menus fall back to offering "Add"; the server keeps one entry per work either way.
+      return
+    }
+    // Registered after the await, outside any component, so it outlives the menu that loaded first.
+    if (!listening) {
+      listening = true
+      useBookEvents().onBooksChanged(() => {
+        stale = true
+      })
     }
   }
 

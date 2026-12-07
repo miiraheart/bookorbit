@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { BookOpen, ChevronDown, ChevronUp, GripVertical, Headphones, X } from '@lucide/vue'
-import { getPrimaryBookFile, isAudioFormat, type BookCard } from '@bookorbit/types'
+import { getPrimaryBookFile, isAudioFormat, READER_OPENABLE_FORMATS, type BookCard } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
@@ -26,7 +26,10 @@ const { coverUrl } = useCoverVersions()
 
 const isFirst = computed(() => props.index === 0)
 const coverSrc = computed(() => coverUrl(props.book.id, 'thumbnail', props.book.coverVersion))
-const primaryFile = computed(() => getPrimaryBookFile(props.book.files ?? []))
+const primaryFile = computed(() => {
+  const file = getPrimaryBookFile(props.book.files ?? [])
+  return file?.format && READER_OPENABLE_FORMATS.has(file.format.toLowerCase()) ? file : null
+})
 const isAudio = computed(() => !!primaryFile.value?.format && isAudioFormat(primaryFile.value.format))
 const authorLine = computed(() => props.book.authors?.join(', ') ?? '')
 

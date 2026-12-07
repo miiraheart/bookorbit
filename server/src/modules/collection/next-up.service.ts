@@ -6,7 +6,9 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
 import type { CollectionBooksDto } from './dto/collection-books.dto';
-import { NextUpRepository, type NextUpEntry } from './next-up.repository';
+import { NEXT_UP_MAX_ENTRIES, NextUpRepository, type NextUpEntry } from './next-up.repository';
+
+const NEXT_UP_FULL_MESSAGE = `Next Up holds at most ${NEXT_UP_MAX_ENTRIES} books`;
 
 /** One entry per work, in queue order: other clients can add a second edition of a queued work. */
 function firstPerWork(entries: NextUpEntry[]): NextUpEntry[] {
@@ -63,6 +65,7 @@ export class NextUpService {
     this.logger.log(`[${event}] [start] userId=${user.id} position=${position} requestedCount=${dto.bookIds?.length ?? 0} - add to next up started`);
     try {
       const requestedIds = [...new Set(await this.bookService.resolveSelectionToIds(dto, user))];
+      if (requestedIds.length > NEXT_UP_MAX_ENTRIES) throw new BadRequestException(NEXT_UP_FULL_MESSAGE);
       const collectionId = (await this.resolveCollectionId(user.id, true))!;
       const [entries, workKeys] = await Promise.all([this.repo.findEntries(collectionId), this.repo.findWorkKeys(requestedIds)]);
       const queuedByWork = new Map(firstPerWork(entries).map((entry) => [entry.workKey, entry.bookId]));
@@ -75,6 +78,9 @@ export class NextUpService {
         seenWorks.add(workKey);
         works.push({ bookId, queuedBookId: queuedByWork.get(workKey) });
       }
+
+      const newWorks = works.filter((work) => work.queuedBookId === undefined).length;
+      if (queuedByWork.size + newWorks > NEXT_UP_MAX_ENTRIES) throw new BadRequestException(NEXT_UP_FULL_MESSAGE);
 
       if (position === 'next') {
         const top = entries.length > 0 ? Math.min(...entries.map((entry) => entry.position)) : 1;
