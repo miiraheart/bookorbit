@@ -76,6 +76,15 @@ describe('titleVolumes', () => {
     expect(titleVolumes('The Final Empire: Mistborn, Book 1')).toBe('');
     expect(titleVolumes('Words of Radiance, Part Two')).toBe('2');
   });
+
+  it('reads a bracketed series name with its number as a label, but a bare bracketed volume as a volume', () => {
+    expect(titleVolumes('The Final Empire (Mistborn Book 1)')).toBe('');
+    expect(titleVolumes('Words of Radiance (The Stormlight Archive, #2)')).toBe('');
+    expect(titleVolumes('The Eye of the World (Book One of the Wheel of Time)')).toBe('');
+    expect(titleVolumes('Saga (Volume 1)')).toBe('1');
+    expect(titleVolumes('Words of Radiance (Part One)')).toBe('1');
+    expect(titleVolumes('Saga Volume 2 (Saga Book 2)')).toBe('2');
+  });
 });
 
 describe('workTitleKey and sameWorkTitle', () => {
@@ -95,6 +104,15 @@ describe('workTitleKey and sameWorkTitle', () => {
 
   it('never matches two different subtitles under one head', () => {
     expect(sameWorkTitle(workTitleKey('Dune: House Atreides'), workTitleKey('Dune: House Harkonnen'))).toBe(false);
+  });
+
+  it('drops a subtitle that only says what kind of book it is', () => {
+    expect(workTitleKey('Circe: A Novel')).toEqual(workTitleKey('Circe'));
+    expect(workTitleKey('Circe', 'A Novel')).toEqual(workTitleKey('Circe'));
+    expect(workTitleKey("L'Étranger : roman")).toEqual(workTitleKey("L'Étranger"));
+    expect(workTitleKey('Educated: A Memoir')).toEqual(workTitleKey('Educated'));
+    expect(workTitleKey('Dune: House Atreides')).not.toEqual(workTitleKey('Dune'));
+    expect(workTitleKey('The Novel: A Life')).not.toEqual(workTitleKey('The Novel'));
   });
 
   it('has no key for an empty title', () => {
@@ -161,6 +179,27 @@ describe('compareWorkKeys', () => {
     expect(compareWorkKeys(unabridged, workKeys({ title: 'Dune (Abridged)', authors: ['Frank Herbert'], language: 'en' }))).toBeNull();
     expect(compareWorkKeys(unabridged, workKeys({ title: 'Dune', abridged: true, authors: ['Frank Herbert'], language: 'en' }))).toBeNull();
     expect(compareWorkKeys(unabridged, workKeys({ title: 'Dune', authors: ['Frank Herbert'], language: 'en' }))).toBe('title');
+  });
+
+  it.each(['Dune (Non abrégé)', 'Dune (Version intégrale)', 'Dune (Non-Abridged)', 'Dune (Unabridged)'])(
+    'reads %s as whole, not abridged',
+    (title) => {
+      const whole = workKeys({ title, authors: ['Frank Herbert'], language: 'fr' });
+      expect(compareWorkKeys(whole, workKeys({ title: 'Dune', authors: ['Frank Herbert'], language: 'fr' }))).toBe('title');
+      expect(compareWorkKeys(whole, workKeys({ title: 'Dune (Abrégé)', authors: ['Frank Herbert'], language: 'fr' }))).toBeNull();
+    },
+  );
+
+  it('matches "Title: A Novel" against the bare title, and series brackets against the plain title', () => {
+    const author = ['Madeline Miller'];
+    expect(compareWorkKeys(workKeys({ title: 'Circe: A Novel', authors: author }), workKeys({ title: 'Circe', authors: author }))).toBe('title');
+    const sanderson = ['Brandon Sanderson'];
+    expect(
+      compareWorkKeys(
+        workKeys({ title: 'The Final Empire (Mistborn Book 1)', authors: sanderson }),
+        workKeys({ title: 'The Final Empire', authors: sanderson }),
+      ),
+    ).toBe('title');
   });
 
   it('does not match two volumes or two parts of one title', () => {

@@ -125,11 +125,33 @@ export function isbn13ToIsbn10(isbn13: string): string | null {
 }
 
 /**
+ * Subtitles that only say what kind of book it is, so "Circe: A Novel" is "Circe" and "L'Étranger :
+ * roman" is "L'Étranger". Matched against the whole subtitle, never a part of one.
+ */
+const GENERIC_SUBTITLES: ReadonlySet<string> = new Set([
+  'anovel',
+  'novel',
+  'anovella',
+  'amemoir',
+  'athriller',
+  'amystery',
+  'roman',
+  'unroman',
+  'recit',
+  'unrecit',
+]);
+
+function withoutGenericSubtitle(cleaned: string): string {
+  const colon = cleaned.lastIndexOf(':');
+  return colon > 0 && GENERIC_SUBTITLES.has(normalizeWorkToken(cleaned.slice(colon + 1))) ? cleaned.slice(0, colon).trim() : cleaned;
+}
+
+/**
  * Lower-cased, accents and punctuation removed, with what an audiobook edition adds ("(Unabridged)",
  * bracketed notes, "Book 2") taken off. The head is what comes before a ':' subtitle.
  */
 export function workTitleKey(title: string | null | undefined, subtitle?: string | null): WorkTitleKey | null {
-  const cleaned = cleanReadAlongTitle(subtitle?.trim() ? `${title ?? ''}: ${subtitle}` : (title ?? ''));
+  const cleaned = withoutGenericSubtitle(cleanReadAlongTitle(subtitle?.trim() ? `${title ?? ''}: ${subtitle}` : (title ?? '')));
   const full = normalizeWorkToken(cleaned);
   if (!full) return null;
   const colon = cleaned.indexOf(':');
@@ -153,7 +175,8 @@ export function sameFullTitle(left: WorkTitleKey | null, right: WorkTitleKey | n
   return Boolean(left && right && left.full === right.full);
 }
 
-const SERIES_LABEL_BRACKET = /\([^()]*(?:#\s*\d|,\s*(?:book|volume|vol|tome)\.?\s+\S+)[^()]*\)/g;
+const SERIES_LABEL_BRACKET =
+  /\([^()]*(?:#\s*\d|,\s*(?:book|volume|vol|tome)\.?\s+\S+|[a-z]\s+(?:book|volume|vol|tome)\.?\s+\S+|(?:book|volume|vol|tome)\.?\s+\S+\s+of\s+[a-z])[^()]*\)/g;
 const SERIES_LABEL_SUBTITLE = /:[^:]*,\s*(?:book|volume|vol|tome)\.?\s+\S+\s*$/;
 const VOLUME_MARKER = '(?:parts?|partie|volumes?|vol|books?|tomes?|livre|episode)';
 const MARKER_THEN_WORD = new RegExp(`\\b${VOLUME_MARKER}\\.?\\s+([a-z]+)\\b`, 'g');
@@ -204,6 +227,8 @@ const NUMBER_WORDS: Readonly<Record<string, number>> = {
   dix: 10,
 };
 const FRENCH_ABRIDGED_PATTERN = /\babregee?\b/;
+/** Says the text is whole: "Unabridged", "Non-abridged", "Non abrégé", "Version intégrale". */
+const NOT_ABRIDGED_PATTERN = /\b(?:un|non[\s-]?)abridged\b|\bnon[\s-]?abregee?\b|\b(?:version|edition|texte)\s+integrale?\b/;
 const FRENCH_OMNIBUS_PATTERN = /\bcoffret\b/;
 
 function plainText(value: string): string {
@@ -229,7 +254,8 @@ function romanValue(token: string): number | null {
  * Every volume or part number a title states: digits, and after a marker word ("Part One", "Book II",
  * "Tome III") number words and roman numerals, and an ordinal before one ("Première partie"). A bare roman numeral of two letters
  * or more counts too; a lone "I" does not, or "I, Robot" would be volume one. A series position the
- * title only carries as a label ("(Dune Chronicles, #1)", ": Mistborn, Book 1", "Series Book 2 - Title") is left out.
+ * title only carries as a label ("(Dune Chronicles, #1)", "(Mistborn Book 1)", "(Book One of the Wheel of Time)",
+ * ": Mistborn, Book 1", "Series Book 2 - Title") is left out; a bare "(Volume 1)" or "(Part One)" is not a label.
  */
 export function titleVolumes(title: string | null | undefined): string {
   const text = plainText(title ?? '')
@@ -263,6 +289,7 @@ function editionFlags(input: WorkIdentityInput): string {
   );
   const text = plainText([input.title ?? '', input.subtitle ?? ''].join(' '));
   if (FRENCH_ABRIDGED_PATTERN.test(text)) flags.add('abridged');
+  if (input.abridged !== true && NOT_ABRIDGED_PATTERN.test(text)) flags.delete('abridged');
   if (FRENCH_OMNIBUS_PATTERN.test(plainText(input.title ?? ''))) flags.add('omnibus');
   return [...flags].sort().join(' ');
 }
