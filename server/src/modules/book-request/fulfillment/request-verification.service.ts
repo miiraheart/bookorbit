@@ -53,6 +53,7 @@ import { BookRequestDownloadRepository } from './book-request-download.repositor
 import { RequestAutomationSettingsService } from './request-automation-settings.service';
 import { RequestCompanionService } from './request-companion.service';
 import { RequestFulfillmentService } from './request-fulfillment.service';
+import { requestImportIdentity } from './request-import-identity';
 
 /**
  * Below this, the imported file is held in the dock for a human to look at rather than filed.
@@ -241,6 +242,7 @@ export class RequestVerificationService implements OnModuleInit {
       libraryId: libraryId ?? undefined,
       folderId,
       ...(join ? { joinBook: join.joinBook } : {}),
+      identity: requestImportIdentity(request, file.embeddedMetadata),
     });
     if (!result.success) return { ok: false, reason: result.message ?? 'the Library Dock could not file this book' };
     if (join) {

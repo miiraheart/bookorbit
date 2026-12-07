@@ -2855,6 +2855,38 @@ describe('BookDockFinalizeService', () => {
       );
     });
 
+    it('files a managed row as the identity its owner vouched for, over the file and the lookup but under a person', async () => {
+      const { service, repo } = makeService();
+      repo.findById.mockResolvedValue(
+        makeRow({
+          id: 9,
+          embeddedMetadata: { title: 'I Who Have Never Known Men (Unabridged)', authors: ['Jacqueline Harpman'] } as BookDockMetadata,
+          fetchedMetadata: {
+            title: 'I Who Have Never Known Men',
+            authors: ['TRN Harpman'],
+            isbn13: '9781945492624',
+            description: 'A woman in a cage.',
+          } as BookDockMetadata,
+          selectedMetadata: { title: 'I Who Have Never Known Men: A Novel' } as BookDockMetadata,
+        }),
+      );
+      const finalizeFile = vi.spyOn(service as any, 'finalizeFile').mockResolvedValue({ fileId: 9, fileName: 'f', success: false, message: 'x' });
+
+      await service.finalizeManagedFile(9, {
+        libraryId: 3,
+        folderId: 4,
+        identity: { title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], isbn13: '9781473570801' } as BookDockMetadata,
+      });
+
+      const [row] = finalizeFile.mock.calls[0] as [BookDockFileRow];
+      expect(row.selectedMetadata).toMatchObject({
+        title: 'I Who Have Never Known Men: A Novel',
+        authors: ['Jacqueline Harpman'],
+        isbn13: '9781473570801',
+        description: 'A woman in a cage.',
+      });
+    });
+
     it('treats a cover picked in the Book Dock as chosen, whatever the lookup found', async () => {
       const { service, repo } = makeService();
       repo.findById.mockResolvedValue(

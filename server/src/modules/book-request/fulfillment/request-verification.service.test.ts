@@ -368,7 +368,11 @@ describe('RequestVerificationService against the configured threshold', () => {
 
     await ingest();
 
-    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3 });
+    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, {
+      libraryId: 2,
+      folderId: 3,
+      identity: { title: 'Dune', authors: ['Frank Herbert'] },
+    });
     expect(requests.updateIf).toHaveBeenCalledWith(
       7,
       expect.arrayContaining(['importing']),
@@ -413,7 +417,7 @@ describe('RequestVerificationService against the configured threshold', () => {
 
     await ingest();
 
-    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3 });
+    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
     expect(requests.updateIf).toHaveBeenCalledWith(
       7,
       expect.arrayContaining(['importing']),
@@ -804,7 +808,7 @@ describe('RequestVerificationService review surface', () => {
 
     await service.fileHeldImport(7, { id: 9 } as never);
 
-    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3 });
+    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
     expect(downloads.updateIf).toHaveBeenCalledWith(11, expect.anything(), expect.objectContaining({ status: 'imported' }));
     expect(requests.updateIf).toHaveBeenCalledWith(
       7,
@@ -821,7 +825,12 @@ describe('RequestVerificationService review surface', () => {
 
     await service.fileHeldImport(7, { id: 9 } as never);
 
-    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 8, folderId: 9, joinBook: join.joinBook });
+    expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, {
+      libraryId: 8,
+      folderId: 9,
+      joinBook: join.joinBook,
+      identity: expect.any(Object),
+    });
   });
 
   describe('a held audiobook pinned to an ebook', () => {
@@ -843,7 +852,7 @@ describe('RequestVerificationService review surface', () => {
       await service.fileHeldImport(7, { id: 9 } as never);
 
       expect(settings.resolveDestinationFor).toHaveBeenCalledWith('audiobook');
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 8, folderId: 9 });
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 8, folderId: 9, identity: expect.any(Object) });
       expect(requests.updateIf).toHaveBeenCalledWith(
         7,
         expect.any(Array),
@@ -856,7 +865,7 @@ describe('RequestVerificationService review surface', () => {
 
       await service.fileHeldImport(7, { id: 9 } as never);
 
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 5, folderId: 6 });
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 5, folderId: 6, identity: expect.any(Object) });
       expect(settings.resolveDestinationFor).not.toHaveBeenCalled();
     });
 
@@ -872,7 +881,7 @@ describe('RequestVerificationService review surface', () => {
 
       await expect(service.fileHeldImport(7, { id: 9 } as never)).rejects.toThrow('This library does not allow .mp3 files');
 
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3 });
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
       expect(requests.updateIf).not.toHaveBeenCalled();
       if (selfServe) expect(libraryService.findUserIdsWithAccess).toHaveBeenCalledWith(8, [12]);
     });

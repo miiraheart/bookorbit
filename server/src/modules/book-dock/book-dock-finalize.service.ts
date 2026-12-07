@@ -1598,10 +1598,13 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
    * Metadata is merged the same way the standard path merges it, rather than following the Book
    * Dock's auto-finalize metadata mode: that mode is an operator preference about unattended dock
    * files, and it does not govern a file another module vouched for.
+   *
+   * `identity` is what that module knows the book to be. It outranks the file and the unattended
+   * lookup, and only a selection a person made in the Book Dock outranks it.
    */
   async finalizeManagedFile(
     fileId: number,
-    override: { libraryId?: number; folderId?: number; joinBook?: JoinBook },
+    override: { libraryId?: number; folderId?: number; joinBook?: JoinBook; identity?: BookDockMetadata | null },
   ): Promise<BookDockFinalizeFileResult> {
     const row = await this.repo.findById(fileId);
     if (!row) {
@@ -1609,7 +1612,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     }
 
     const { metadata: merged, lookedUpCoverUrl } = separateLookedUpCover(
-      mergeBookDockMetadata(row.embeddedMetadata, row.fetchedMetadata, row.selectedMetadata),
+      mergeBookDockMetadata(row.embeddedMetadata, mergeBookDockMetadata(row.fetchedMetadata, override.identity, null), row.selectedMetadata),
       row.selectedMetadata,
     );
     const rowForFinalize = merged ? { ...row, selectedMetadata: merged } : row;
