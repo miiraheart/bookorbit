@@ -286,6 +286,18 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.find('[data-test="missing-format-hint"]').exists()).toBe(false)
   })
 
+  it('lets the status and the hint wrap to a second line in a narrow box, rather than cutting off the key word', async () => {
+    server.availability = { ...NOTHING, ownedBookId: 7 }
+    const owned = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
+    server.availability = { ...NOTHING, possiblyOwnedBookId: 7 }
+    const possibly = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
+
+    for (const line of [owned.get('[data-test="missing-format-status"] span'), possibly.get('[data-test="missing-format-hint"] span')]) {
+      expect(line.classes()).toContain('line-clamp-2')
+      expect(line.classes()).not.toContain('truncate')
+    }
+  })
+
   it('keeps a small Get another copy beside an owned audiobook, which asks past the library check', async () => {
     server.availability = { ...NOTHING, ownedBookId: 7 }
     const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })

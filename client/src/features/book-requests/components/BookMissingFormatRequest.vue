@@ -109,7 +109,7 @@ async function handleRequest(requestAnyway = false) {
         <CircleAlert v-else-if="failed" :size="13" class="shrink-0 text-destructive" aria-hidden="true" />
         <Check v-else-if="state === 'following'" :size="13" class="shrink-0 text-primary" aria-hidden="true" />
         <Users v-else-if="state === 'joinable'" :size="13" class="shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span class="min-w-0 flex-1 truncate">{{ statusText }}</span>
+        <span class="min-w-0 flex-1 line-clamp-2 break-words leading-snug">{{ statusText }}</span>
         <RouterLink
           v-if="state === 'owned' && ownedBookId !== null"
           :to="{ name: 'book-detail', params: { bookId: ownedBookId } }"
@@ -146,7 +146,7 @@ async function handleRequest(requestAnyway = false) {
         data-test="missing-format-hint"
       >
         <Library :size="13" class="shrink-0" aria-hidden="true" />
-        <span class="min-w-0 flex-1 truncate">{{ possiblyOwnedText }}</span>
+        <span class="min-w-0 flex-1 line-clamp-2 break-words leading-snug">{{ possiblyOwnedText }}</span>
         <RouterLink
           :to="{ name: 'book-detail', params: { bookId: possiblyOwnedBookId } }"
           class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
