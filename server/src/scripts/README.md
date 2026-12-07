@@ -27,12 +27,13 @@ GITHUB_RELEASES_REPO=neonsolstice/playground pnpm whats-new:preview v4.2.0
 
 ## Other scripts
 
-| File                                 | Run with                                             | Purpose                                       |
-| ------------------------------------ | ---------------------------------------------------- | --------------------------------------------- |
-| `db-seed.ts`                         | `pnpm db:seed`                                       | Seed the dev database.                        |
-| `seed-apple-source-stats.ts`         | `pnpm db:seed:apple-stats`                           | Seed realistic iOS and Watch reading history. |
-| `db-prepare-e2e.ts`                  | `pnpm e2e:db:prepare`                                | Prepare the e2e test database.                |
-| `migrate.ts`                         | `pnpm db:migrate:runtime` (compiled)                 | Apply database migrations at runtime/startup. |
-| `setup-kobo-cloudscraper.ts`         | `pnpm setup:kobo-cloudscraper`                       | Set up the Kobo cloudscraper integration.     |
-| `backfill-reading-session-events.ts` | `tsx src/scripts/backfill-reading-session-events.ts` | One-off backfill of reading-session events.   |
-| `bench-user-statistics.ts`           | `tsx src/scripts/bench-user-statistics.ts`           | Benchmark the user-statistics queries.        |
+| File                                 | Run with                                                 | Purpose                                                           |
+| ------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------- |
+| `db-seed.ts`                         | `pnpm db:seed`                                           | Seed the dev database.                                            |
+| `seed-apple-source-stats.ts`         | `pnpm db:seed:apple-stats`                               | Seed realistic iOS and Watch reading history.                     |
+| `db-prepare-e2e.ts`                  | `pnpm e2e:db:prepare`                                    | Prepare the e2e test database.                                    |
+| `migrate.ts`                         | `pnpm db:migrate:runtime` (compiled)                     | Apply database migrations at runtime/startup.                     |
+| `setup-kobo-cloudscraper.ts`         | `pnpm setup:kobo-cloudscraper`                           | Set up the Kobo cloudscraper integration.                         |
+| `backfill-reading-session-events.ts` | `tsx src/scripts/backfill-reading-session-events.ts`     | One-off backfill of reading-session events.                       |
+| `bench-user-statistics.ts`           | `tsx src/scripts/bench-user-statistics.ts`               | Benchmark the user-statistics queries.                            |
+| `report-unlinked-work-pairs.ts`      | `tsx src/scripts/report-unlinked-work-pairs.ts <out.md>` | Read-only list of unlinked ebook and audiobook pairs of one work. |

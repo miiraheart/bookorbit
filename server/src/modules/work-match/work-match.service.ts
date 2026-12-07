@@ -47,15 +47,17 @@ export interface WorkBook {
 
 const REASON_ORDER: Record<WorkMatchReason, number> = { isbn: 0, provider: 1, link: 2, title: 3 };
 
-function rowKeys(row: WorkBookRow): WorkKeys {
+/** A matcher row reduced to the keys it is compared on. */
+export function rowKeys(row: WorkBookRow): WorkKeys {
   return workKeys({ isbns: [row.isbn13, row.isbn10], providerIds: row.providerIds, title: row.title, authors: row.authors });
 }
 
-function mediaOf(row: WorkBookRow): BookRequestMediaKind[] {
+/** The media a matcher row holds, judged by its content files. */
+export function mediaOf(row: WorkBookRow): BookRequestMediaKind[] {
   return BOOK_REQUEST_MEDIA_KINDS.filter((kind) => BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[kind].some((format) => row.formats.includes(format)));
 }
 
-function confidenceOf(reason: WorkMatchReason): WorkMatchConfidence {
+export function confidenceOf(reason: WorkMatchReason): WorkMatchConfidence {
   return reason === 'title' ? 'probable' : 'certain';
 }
 
