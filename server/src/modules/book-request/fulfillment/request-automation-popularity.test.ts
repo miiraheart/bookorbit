@@ -249,6 +249,6 @@ describe('auto-grab takes a full match held under the floor by popularity alone'
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(search).toHaveBeenCalledTimes(2);
-    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 1, releaseGuid: 'mam-254' }, null);
+    expect(fulfillment.grab).toHaveBeenCalledWith(7, { indexerId: 1, releaseGuid: 'mam-254' }, null, expect.anything());
   });
 });
