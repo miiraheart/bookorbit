@@ -55,6 +55,7 @@ import { RequestAutomationSettingsService } from './request-automation-settings.
 import { RequestCompanionService } from './request-companion.service';
 import { RequestFulfillmentService } from './request-fulfillment.service';
 import { requestImportIdentity } from './request-import-identity';
+import { RequestImportPairingService } from './request-import-pairing.service';
 
 /**
  * Below this, the imported file is held in the dock for a human to look at rather than filed.
@@ -128,6 +129,7 @@ export class RequestVerificationService implements OnModuleInit {
     private readonly companions: RequestCompanionService,
     private readonly libraryService: LibraryService,
     private readonly validator: UploadValidatorService,
+    private readonly pairing: RequestImportPairingService,
   ) {}
 
   onModuleInit(): void {
@@ -287,6 +289,7 @@ export class RequestVerificationService implements OnModuleInit {
       meta: { requestId: request.id, bookId: result.bookId ?? null },
     });
     if (result.bookId != null) await this.companions.handOn(request, result.bookId);
+    if (result.bookId != null && !join) await this.pairing.pairImported(request, result.bookId);
     this.gateway.emitChanged();
 
     return { ok: true, bookId: result.bookId ?? null };
@@ -585,6 +588,7 @@ export class RequestVerificationService implements OnModuleInit {
         meta: { requestId: request.id, bookId },
       });
       await this.companions.handOn(request, bookId);
+      await this.pairing.pairImported(request, bookId);
     } finally {
       this.gateway.emitChanged();
     }

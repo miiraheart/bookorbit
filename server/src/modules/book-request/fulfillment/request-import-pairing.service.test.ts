@@ -1,0 +1,206 @@
+import { Logger } from '@nestjs/common';
+
+import type { BookRequestRow } from '../../../db/schema';
+import { BookLinkService } from '../../book-link/book-link.service';
+import { emptyReadAlongPairsStore, type ReadAlongPairsStore } from '../../read-aloud-pairs/read-aloud-pairs-store';
+import type { WorkBookRow, WorkMatchRepository, WorkVisibility } from '../../work-match/work-match.repository';
+import { WorkMatchService } from '../../work-match/work-match.service';
+import { RequestImportPairingService } from './request-import-pairing.service';
+
+/** Request 109 as it was made from the Requests page: no target book, headed for Audiobooks - English. */
+const HARPMAN_REQUEST = {
+  id: 109,
+  userId: 1,
+  mediaKind: 'audiobook',
+  title: 'I Who Have Never Known Men',
+  authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
+  isbn10: '',
+  isbn13: '9781473570801',
+  providerKey: 'amazon',
+  providerId: 'B09QJ8L8FF',
+  metadataSources: [],
+} as unknown as BookRequestRow;
+
+/** The ebook already in the English library. */
+const EBOOK_2588: WorkBookRow = {
+  bookId: 2588,
+  libraryId: 16,
+  title: 'I Who Have Never Known Men',
+  authors: ['Jacqueline Harpman'],
+  isbn10: null,
+  isbn13: '9781473570801',
+  providerIds: [{ provider: 'goodreads', id: '43208413' }],
+  formats: ['epub', 'kepub', 'pdf'],
+  linkGroupId: null,
+};
+
+/** The audiobook the import became, as the unattended lookup first filed it. */
+const AUDIOBOOK_6618: WorkBookRow = {
+  bookId: 6618,
+  libraryId: 14,
+  title: 'I Who Have Never Known Men',
+  authors: ['TRN Harpman'],
+  isbn10: null,
+  isbn13: '9781945492624',
+  providerIds: [{ provider: 'google', id: 'KNpezwEACAAJ' }],
+  formats: ['m4b'],
+  linkGroupId: null,
+};
+
+const REQUESTER = { id: 1, isSuperuser: false, contentFilters: { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] } };
+
+function visibleTo(visibility: WorkVisibility, row: WorkBookRow): boolean {
+  return visibility === null || visibility.libraryIds === null || visibility.libraryIds.includes(row.libraryId);
+}
+
+/** The real matcher and the real link service over a faked shelf, so what is linked is what the matcher would say. */
+function setup(
+  shelf: WorkBookRow[],
+  options: { libraryIds?: number[]; linkMemberships?: { bookId: number; groupId: number; leadBookId: number | null }[] } = {},
+) {
+  const repo = {
+    findBooks: vi.fn((ids: number[], visibility: WorkVisibility) =>
+      Promise.resolve(shelf.filter((row) => ids.includes(row.bookId) && visibleTo(visibility, row))),
+    ),
+    findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => Promise.resolve(shelf.filter((row) => visibleTo(visibility, row)))),
+    findLinkMembers: vi.fn((groupIds: number[], visibility: WorkVisibility) =>
+      Promise.resolve(shelf.filter((row) => row.linkGroupId !== null && groupIds.includes(row.linkGroupId) && visibleTo(visibility, row))),
+    ),
+  };
+  const linkRepo = {
+    transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work({})),
+    findMemberships: vi.fn((ids: number[]) => Promise.resolve((options.linkMemberships ?? []).filter((row) => ids.includes(row.bookId)))),
+    findMemberIds: vi.fn((groupIds: number[]) =>
+      Promise.resolve((options.linkMemberships ?? []).filter((row) => groupIds.includes(row.groupId)).map((row) => row.bookId)),
+    ),
+    findBookLibraries: vi.fn().mockResolvedValue([]),
+    createGroup: vi.fn().mockResolvedValue(40),
+    addMembers: vi.fn().mockResolvedValue(undefined),
+  };
+  const links = new BookLinkService(linkRepo as never, {} as never, { emitBookLinksChanged: vi.fn() } as never, { notifyChanged: vi.fn() } as never);
+  const store: ReadAlongPairsStore = emptyReadAlongPairsStore();
+  const readAlongPairs = { update: vi.fn((apply: (current: ReadAlongPairsStore) => unknown) => Promise.resolve(apply(store))) };
+  const auth = { findActingUser: vi.fn().mockResolvedValue(REQUESTER) };
+  const libraries = { findAccessibleLibraryIds: vi.fn().mockResolvedValue(options.libraryIds ?? [13, 14, 15, 16]) };
+  const works = new WorkMatchService(repo as unknown as WorkMatchRepository);
+  const service = new RequestImportPairingService(auth as never, libraries as never, works, links, readAlongPairs as never);
+  return { service, repo, linkRepo, store, readAlongPairs, auth };
+}
+
+beforeEach(() => {
+  vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('RequestImportPairingService', () => {
+  it('links the Harpman audiobook to ebook 2588 in the English library by the request ISBN, whatever the lookup filed', async () => {
+    const { service, linkRepo, readAlongPairs } = setup([EBOOK_2588, AUDIOBOOK_6618]);
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'linked', bookId: 2588 });
+
+    expect(linkRepo.createGroup).toHaveBeenCalledWith({}, 2588, 1);
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 6618], 1);
+    expect(readAlongPairs.update).not.toHaveBeenCalled();
+  });
+
+  it('looks under the requester view: their libraries and their content filters', async () => {
+    const { service, repo } = setup([EBOOK_2588, AUDIOBOOK_6618]);
+
+    await service.pairImported(HARPMAN_REQUEST, 6618);
+
+    expect(repo.findCandidates).toHaveBeenCalledWith(expect.anything(), {
+      libraryIds: [13, 14, 15, 16],
+      contentFilters: REQUESTER.contentFilters,
+    });
+  });
+
+  it('links the lowest id when several ebooks share the ISBN', async () => {
+    const { service, linkRepo } = setup([{ ...EBOOK_2588, bookId: 5281, libraryId: 15 }, EBOOK_2588, AUDIOBOOK_6618]);
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'linked', bookId: 2588 });
+    expect(linkRepo.addMembers).toHaveBeenCalledOnce();
+  });
+
+  it('only puts a title and surname match forward on the read-along page, and links nothing', async () => {
+    const ebook = { ...EBOOK_2588, authors: ['J. Harpman'], isbn13: '9780000000002', providerIds: [] };
+    const request = { ...HARPMAN_REQUEST, isbn13: null, providerKey: null, providerId: null } as unknown as BookRequestRow;
+    const { service, linkRepo, store } = setup([ebook, { ...AUDIOBOOK_6618, isbn13: null, providerIds: [] }]);
+
+    await expect(service.pairImported(request, 6618)).resolves.toEqual({ kind: 'suggested', bookIds: [2588] });
+
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(store.suggested).toEqual({ '6618': [2588] });
+  });
+
+  it('does not link again a book already linked to its ebook', async () => {
+    const { service, linkRepo } = setup(
+      [
+        { ...EBOOK_2588, linkGroupId: 270 },
+        { ...AUDIOBOOK_6618, linkGroupId: 270 },
+      ],
+      {
+        linkMemberships: [
+          { bookId: 2588, groupId: 270, leadBookId: 2588 },
+          { bookId: 6618, groupId: 270, leadBookId: 2588 },
+        ],
+      },
+    );
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'already_linked', bookId: 2588 });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
+    expect(linkRepo.createGroup).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the requester cannot open the library the ebook is in', async () => {
+    const { service, linkRepo, readAlongPairs } = setup([EBOOK_2588, AUDIOBOOK_6618], { libraryIds: [13, 14] });
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'none' });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(readAlongPairs.update).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a requester who may no longer act', async () => {
+    const { service, auth, repo } = setup([EBOOK_2588, AUDIOBOOK_6618]);
+    auth.findActingUser.mockResolvedValue(null);
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'skipped' });
+    expect(repo.findCandidates).not.toHaveBeenCalled();
+  });
+
+  it('links an ebook import to the audiobook already on the shelf, led by the audiobook', async () => {
+    const audiobook = { ...AUDIOBOOK_6618, authors: ['Jacqueline Harpman'], isbn13: '9781473570801' };
+    const newEbook = { ...EBOOK_2588, bookId: 7001 };
+    const request = { ...HARPMAN_REQUEST, id: 110, mediaKind: 'ebook' } as unknown as BookRequestRow;
+    const { service, linkRepo } = setup([audiobook, newEbook]);
+
+    await expect(service.pairImported(request, 7001)).resolves.toEqual({ kind: 'linked', bookId: 6618 });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [6618, 7001], 1);
+  });
+
+  it('keys an ebook import suggestion under the audiobook on the shelf', async () => {
+    const audiobook = { ...AUDIOBOOK_6618, authors: ['J. Harpman'], isbn13: null, providerIds: [] };
+    const newEbook = { ...EBOOK_2588, bookId: 7001, isbn13: null, providerIds: [] };
+    const request = {
+      ...HARPMAN_REQUEST,
+      id: 110,
+      mediaKind: 'ebook',
+      isbn13: null,
+      providerKey: null,
+      providerId: null,
+    } as unknown as BookRequestRow;
+    const { service, store } = setup([audiobook, newEbook]);
+
+    await expect(service.pairImported(request, 7001)).resolves.toEqual({ kind: 'suggested', bookIds: [6618] });
+    expect(store.suggested).toEqual({ '6618': [7001] });
+  });
+
+  it('reports a failure instead of throwing, so the import stands', async () => {
+    const { service, repo, linkRepo } = setup([EBOOK_2588, AUDIOBOOK_6618]);
+    repo.findCandidates.mockRejectedValue(new Error('db down'));
+
+    await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'failed' });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+  });
+});

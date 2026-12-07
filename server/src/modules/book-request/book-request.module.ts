@@ -6,9 +6,11 @@ import { AppSettingsModule } from '../app-settings/app-settings.module';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { BookDockModule } from '../book-dock/book-dock.module';
+import { BookLinkModule } from '../book-link/book-link.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { LibraryModule } from '../library/library.module';
 import { NotificationModule } from '../notification/notification.module';
+import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-data.module';
 import { UploadModule } from '../upload/upload.module';
 import { UserModule } from '../user/user.module';
 import { WorkMatchModule } from '../work-match/work-match.module';
@@ -78,6 +80,7 @@ import { RequestUploadReceiver } from '../upload/request-upload-receiver';
 import { RequestSeedService } from './fulfillment/request-seed.service';
 import { RequestUserCleanupService } from './fulfillment/request-user-cleanup.service';
 import { RequestCompanionService } from './fulfillment/request-companion.service';
+import { RequestImportPairingService } from './fulfillment/request-import-pairing.service';
 import { RequestVerificationService } from './fulfillment/request-verification.service';
 import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
 
@@ -98,6 +101,8 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     UserModule,
     JobsModule,
     WorkMatchModule,
+    BookLinkModule,
+    ReadAloudPairsDataModule,
     forwardRef(() => NotificationModule),
   ],
   controllers: [
@@ -183,6 +188,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     // How a `book_request` upload session reaches this module without the upload module importing it.
     { provide: RequestUploadReceiver, useExisting: RequestUploadService },
     RequestCompanionService,
+    RequestImportPairingService,
     RequestVerificationService,
     RequestSeedService,
     RequestUserCleanupService,

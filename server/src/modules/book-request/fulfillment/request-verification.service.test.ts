@@ -4,6 +4,7 @@ import { NotificationType, type BookDockMetadata } from '@bookorbit/types';
 import type { BookRequestDownloadRow, BookRequestRow } from '../../../db/schema';
 import type { BookDockOwnedFileExitHandler } from '../../book-dock/book-dock-events.service';
 import { UploadValidatorService } from '../../upload/upload-validator.service';
+import { RequestImportPairingService } from './request-import-pairing.service';
 import { RequestVerificationService, verifyAgainstRequest } from './request-verification.service';
 
 type RequestSnapshot = Parameters<typeof verifyAgainstRequest>[0];
@@ -366,6 +367,7 @@ describe('RequestVerificationService against the configured threshold', () => {
     const gateway = { emitChanged: vi.fn() };
     const settings = { get: vi.fn().mockResolvedValue({ verificationEnabled, verificationThreshold: threshold }) };
     const companions = { resolveJoin: vi.fn().mockResolvedValue(null), handOn: vi.fn().mockResolvedValue(false) };
+    const pairing = { pairImported: vi.fn().mockResolvedValue({ kind: 'none' }) };
 
     const service = new RequestVerificationService(
       events as never,
@@ -381,6 +383,7 @@ describe('RequestVerificationService against the configured threshold', () => {
       companions as never,
       {} as never,
       new UploadValidatorService(),
+      pairing as never,
     );
 
     service.onModuleInit();
@@ -390,7 +393,7 @@ describe('RequestVerificationService against the configured threshold', () => {
       await new Promise((resolve) => setImmediate(resolve));
     };
 
-    return { ingest, finalizeService, downloads, requests, notifier, fulfillment };
+    return { ingest, finalizeService, downloads, requests, notifier, fulfillment, companions, pairing };
   }
 
   it('files the book when its score clears the configured threshold', async () => {
@@ -408,6 +411,23 @@ describe('RequestVerificationService against the configured threshold', () => {
       expect.arrayContaining(['importing']),
       expect.objectContaining({ status: 'available', matchedBookId: 55 }),
     );
+  });
+
+  it('looks for the same work in the other medium once the import is a book of its own', async () => {
+    const { ingest, pairing, companions } = makeService(70);
+
+    await ingest();
+
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55);
+    expect(companions.handOn).toHaveBeenCalledBefore(pairing.pairImported);
+  });
+
+  it('does not pair a book the request no longer claims', async () => {
+    const { ingest, pairing } = makeService(50, true, { requestSettled: true });
+
+    await ingest();
+
+    expect(pairing.pairImported).not.toHaveBeenCalled();
   });
 
   /**
@@ -613,6 +633,7 @@ describe('RequestVerificationService review surface', () => {
       resolveDestinationFor: vi.fn(),
     };
     const companions = { resolveJoin: vi.fn().mockResolvedValue(null), handOn: vi.fn().mockResolvedValue(false) };
+    const pairing = { pairImported: vi.fn().mockResolvedValue({ kind: 'none' }) };
     const libraryService = { findUserIdsWithAccess: vi.fn().mockResolvedValue(new Set()) };
 
     const service = new RequestVerificationService(
@@ -629,9 +650,24 @@ describe('RequestVerificationService review surface', () => {
       companions as never,
       libraryService as never,
       new UploadValidatorService(),
+      pairing as never,
     );
 
-    return { service, dock, dockRepo, finalizeService, downloads, requests, notifier, gateway, fulfillment, companions, settings, libraryService };
+    return {
+      service,
+      dock,
+      dockRepo,
+      finalizeService,
+      downloads,
+      requests,
+      notifier,
+      gateway,
+      fulfillment,
+      companions,
+      settings,
+      libraryService,
+      pairing,
+    };
   }
 
   it('describes a loose single file from the anchor row, which already describes it fully', async () => {
@@ -848,12 +884,40 @@ describe('RequestVerificationService review surface', () => {
     expect(notifier.notifyBookAvailable).toHaveBeenCalled();
   });
 
+  it('pairs a force-filed import with the same work in the other medium', async () => {
+    const { service, pairing } = makeService();
+
+    await service.fileHeldImport(7, { id: 9 } as never);
+
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55);
+  });
+
+  it('files a held import and settles its request even when pairing it breaks', async () => {
+    const { service, requests, pairing } = makeService({ requestRow: { mediaKind: 'ebook', userId: 1 } });
+    const works = { findSameWorkBooks: vi.fn().mockRejectedValue(new Error('db down')) };
+    const real = new RequestImportPairingService(
+      { findActingUser: vi.fn().mockResolvedValue({ id: 1, isSuperuser: true }) } as never,
+      { findAccessibleLibraryIds: vi.fn().mockResolvedValue([2]) } as never,
+      works as never,
+      {} as never,
+      {} as never,
+    );
+    pairing.pairImported.mockImplementation((row: BookRequestRow, bookId: number) => real.pairImported(row, bookId));
+
+    await expect(service.fileHeldImport(7, { id: 9 } as never)).resolves.toBeUndefined();
+
+    expect(works.findSameWorkBooks).toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available', matchedBookId: 55 }));
+    await expect(pairing.pairImported.mock.results[0]!.value).resolves.toEqual({ kind: 'failed' });
+  });
+
   it("files a half of a pair into the book it joins, in that book's own library and folder", async () => {
-    const { service, finalizeService, companions } = makeService();
+    const { service, finalizeService, companions, pairing } = makeService();
     const join = { libraryId: 8, folderId: 9, joinBook: { bookId: 42, folderPath: '/lib/Dune' } };
     companions.resolveJoin.mockResolvedValue(join);
 
     await service.fileHeldImport(7, { id: 9 } as never);
+    expect(pairing.pairImported).not.toHaveBeenCalled();
 
     expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, {
       libraryId: 8,
@@ -1039,6 +1103,7 @@ describe('RequestVerificationService when a held file leaves the Book Dock', () 
     const notifier = { notifyResponsible: vi.fn().mockResolvedValue(undefined), notifyBookAvailable: vi.fn().mockResolvedValue(undefined) };
     const gateway = { emitChanged: vi.fn() };
     const companions = { handOn: vi.fn().mockResolvedValue(false) };
+    const pairing = { pairImported: vi.fn().mockResolvedValue({ kind: 'none' }) };
 
     const service = new RequestVerificationService(
       events as never,
@@ -1054,11 +1119,12 @@ describe('RequestVerificationService when a held file leaves the Book Dock', () 
       companions as never,
       {} as never,
       new UploadValidatorService(),
+      pairing as never,
     );
     service.onModuleInit();
     const handler = events.onOwnedFileExit.mock.calls[0]![0] as BookDockOwnedFileExitHandler;
 
-    return { handler, downloads, requests, notifier, gateway, companions };
+    return { handler, downloads, requests, notifier, gateway, companions, pairing };
   }
 
   it('reads the holds before the dock acts, for the files it was given', async () => {
@@ -1087,6 +1153,15 @@ describe('RequestVerificationService when a held file leaves the Book Dock', () 
     expect(companions.handOn).toHaveBeenCalledWith(heldRequest, 55);
     expect(notifier.notifyResponsible).not.toHaveBeenCalled();
     expect(gateway.emitChanged).toHaveBeenCalledOnce();
+  });
+
+  it('pairs the book a held file was filed into from the Book Dock', async () => {
+    const { handler, pairing } = makeService();
+
+    const reportExit = await handler([100]);
+    await reportExit(100, { kind: 'filed', bookId: 55 });
+
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(heldRequest, 55);
   });
 
   it('fails the request the way its own Discard does when the held file is discarded', async () => {

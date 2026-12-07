@@ -1,0 +1,81 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { isBookRequestMediaKind, type BookRequestMediaKind } from '@bookorbit/types';
+
+import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
+import type { BookRequestRow } from '../../../db/schema';
+import { AuthService } from '../../auth/auth.service';
+import { BookLinkService, type SameWorkLinkOutcome } from '../../book-link/book-link.service';
+import { LibraryService } from '../../library/library.service';
+import { suggestReadAlongCandidate } from '../../read-aloud-pairs/read-aloud-pairs-store';
+import { ReadAloudPairsRepository } from '../../read-aloud-pairs/read-aloud-pairs.repository';
+import { WorkMatchService, workVisibilityFor } from '../../work-match/work-match.service';
+import { requestWorkIdentity } from '../book-request-dedupe.service';
+
+const OTHER_MEDIUM: Record<BookRequestMediaKind, BookRequestMediaKind> = { ebook: 'audiobook', audiobook: 'ebook' };
+
+export type ImportPairingOutcome =
+  { kind: SameWorkLinkOutcome; bookId: number } | { kind: 'suggested'; bookIds: number[] } | { kind: 'none' | 'skipped' | 'failed' };
+
+/**
+ * Ties a request's files, once filed as a book of their own, to the same work already on the shelf
+ * in the other medium, so an audiobook request meets the ebook in another library and the reverse.
+ *
+ * Only books the requester can see are considered: the libraries they reach, under their content
+ * filters. A certain match (shared ISBN, provider id or existing link) is linked; a match on title
+ * and author surname alone is only put forward on the read-along page. Never fails the import.
+ */
+@Injectable()
+export class RequestImportPairingService {
+  private readonly logger = new Logger(RequestImportPairingService.name);
+
+  constructor(
+    private readonly auth: AuthService,
+    private readonly libraries: LibraryService,
+    private readonly works: WorkMatchService,
+    private readonly links: BookLinkService,
+    private readonly readAlongPairs: ReadAloudPairsRepository,
+  ) {}
+
+  async pairImported(request: BookRequestRow, bookId: number): Promise<ImportPairingOutcome> {
+    const event = 'book_request.import_pairing';
+    const startedAt = Date.now();
+    try {
+      const outcome = await this.pair(request, bookId);
+      const detail =
+        'bookIds' in outcome ? ` matchBookIds=${outcome.bookIds.join(',')}` : 'bookId' in outcome ? ` matchBookId=${outcome.bookId}` : '';
+      this.logger.log(
+        `[${event}] [end] requestId=${request.id} bookId=${bookId} outcome=${outcome.kind}${detail} durationMs=${Date.now() - startedAt} - looked for the same work in the other medium`,
+      );
+      return outcome;
+    } catch (error) {
+      this.logger.warn(
+        `[${event}] [fail] requestId=${request.id} bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - the import stands, unpaired`,
+      );
+      return { kind: 'failed' };
+    }
+  }
+
+  private async pair(request: BookRequestRow, bookId: number): Promise<ImportPairingOutcome> {
+    if (!isBookRequestMediaKind(request.mediaKind)) return { kind: 'skipped' };
+    const requester = await this.auth.findActingUser(request.userId);
+    if (!requester) return { kind: 'skipped' };
+
+    const visibility = workVisibilityFor(requester, await this.libraries.findAccessibleLibraryIds(requester));
+    const matches = await this.works.findSameWorkBooks(
+      { identity: requestWorkIdentity(request), fromBookIds: [bookId], medium: OTHER_MEDIUM[request.mediaKind] },
+      visibility,
+    );
+
+    // The matcher's order: certain first, then ISBN over provider id over link, then the lowest id.
+    const certain = matches.find((match) => match.confidence === 'certain');
+    if (certain) return { kind: await this.links.linkSameWork(certain.bookId, bookId, request.userId), bookId: certain.bookId };
+
+    const probable = matches.map((match) => match.bookId);
+    if (probable.length === 0) return { kind: 'none' };
+    const audiobook = request.mediaKind === 'audiobook';
+    await this.readAlongPairs.update((store) => {
+      for (const other of probable) suggestReadAlongCandidate(store, audiobook ? bookId : other, audiobook ? other : bookId);
+    });
+    return { kind: 'suggested', bookIds: probable };
+  }
+}
