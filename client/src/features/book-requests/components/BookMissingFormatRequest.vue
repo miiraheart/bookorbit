@@ -68,6 +68,9 @@ const destinationText = computed(() => {
 })
 
 const failed = computed(() => state.value === 'failed')
+const anotherCopyAriaLabel = computed(() =>
+  audio.value ? t('bookRequests.missingFormat.getAnotherAudiobook') : t('bookRequests.missingFormat.getAnotherEbook'),
+)
 const possiblyOwnedText = computed(() =>
   audio.value ? t('bookRequests.missingFormat.possiblyOwnedAudiobook') : t('bookRequests.missingFormat.possiblyOwnedEbook'),
 )
@@ -121,6 +124,18 @@ async function handleRequest(requestAnyway = false) {
           {{ t('bookRequests.missingFormat.viewRequest') }}
         </RouterLink>
       </div>
+
+      <button
+        v-if="state === 'owned'"
+        type="button"
+        data-test="missing-format-another"
+        class="mt-1.5 rounded-xs text-[11px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+        :disabled="submitting"
+        :aria-label="anotherCopyAriaLabel"
+        @click="handleRequest(true)"
+      >
+        {{ t('bookRequests.missingFormat.getAnotherCopy') }}
+      </button>
 
       <div
         v-if="canAct && possiblyOwnedBookId !== null"

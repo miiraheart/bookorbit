@@ -265,6 +265,34 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.find('[data-test="missing-format-hint"]').exists()).toBe(false)
   })
 
+  it('keeps a small Get another copy beside an owned audiobook, which asks past the library check', async () => {
+    server.availability = { ...NOTHING, ownedBookId: 7 }
+    const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
+    server.submit = json({ request: requestItem(), subscribed: false })
+
+    const another = wrapper.get('[data-test="missing-format-another"]')
+    expect(another.text()).toBe('Get another copy')
+    expect(another.attributes('aria-label')).toBe('Get another copy of the audiobook')
+    await another.trigger('click')
+    await flushPromises()
+
+    const [post] = state.api.mock.calls.filter(([path, call]) => path === '/api/v1/book-requests' && call?.method === 'POST')
+    expect(JSON.parse(post![1]!.body as string)).toMatchObject({ requestAnyway: true, targetBookId: 42, mediaKind: 'audiobook' })
+    expect(state.toastSuccess).toHaveBeenLastCalledWith('Request submitted')
+    expect(wrapper.find('[data-test="missing-format-another"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="missing-format-status"]').text()).not.toContain('in your library')
+  })
+
+  it('follows the copy she asked for anyway, rather than hiding it behind the owned one, when the page is opened again', async () => {
+    server.availability = { ownedBookId: 7, existingRequestId: 77, existingRequestStatus: 'pending', alreadySubscribed: true }
+    server.detail = requestItem()
+    const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
+
+    expect(wrapper.find('[data-test="missing-format-another"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="missing-format-status"]').text()).not.toContain('in your library')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-request-detail', params: { id: 77 }, query: { tab: 'mine' } })
+  })
+
   it('keeps the request beside a linked edition the server is not certain of, such as one in another language', async () => {
     server.availability = { ...NOTHING, possiblyOwnedBookId: 7 }
     const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })

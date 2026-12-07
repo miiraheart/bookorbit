@@ -78,6 +78,8 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
   const state = computed<MissingFormatState>(() => {
     if (checking.value && !availability.value) return 'checking'
     const half = pairHalfState(availability.value)
+    // A copy she asked for beside the one on the shelf ("Get another copy") is followed until it lands.
+    if (half === 'owned' && availability.value?.existingRequestId && availability.value.alreadySubscribed) return 'following'
     return half === 'new' && tracked.value?.status === 'failed' ? 'failed' : half
   })
   const requestId = computed(() => tracked.value?.id ?? availability.value?.existingRequestId ?? null)
