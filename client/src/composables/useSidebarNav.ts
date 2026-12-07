@@ -25,6 +25,7 @@ import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
+import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { formatList } from '@/i18n/formatters'
 import { GOODREADS_TITLE_KEY, installGoodreadsMessages } from '@/features/goodreads/i18n'
 
@@ -39,6 +40,8 @@ interface NavContext {
   showBookRequests?: boolean
   achievementsEnabled?: boolean
   bookDockTotal: number
+  /** Books waiting in the reader's Next Up queue; 0 until the queue has loaded. */
+  nextUpTotal?: number
   outstandingRequestTotal: number
   outstandingRequestLabel: string
   browseCounts: BrowseCounts | null
@@ -158,9 +161,10 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     id: 'next-up',
     labelKey: 'components.appHeader.nextUp',
     icon: ListOrdered,
-    zone: 'reading',
+    zone: 'primary',
     to: { name: 'next-up' },
     isActive: (route) => route.name === 'next-up',
+    badge: (context) => (context.nextUpTotal ? { value: context.nextUpTotal } : null),
   },
   {
     id: 'statistics',
@@ -323,6 +327,8 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const { showBookRequests } = useBookRequestVisibility()
   const { storyGuides } = useAppInfo()
   const { summary: jobsSummary } = useJobsSummary()
+  const nextUp = useNextUp()
+  void nextUp.ensureLoaded()
 
   /** A type this build does not know yet still reads as a job. */
   function jobTypeLabel(type: string): string {
@@ -360,6 +366,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       showBookRequests: showBookRequests.value,
       achievementsEnabled: user.value?.settings?.achievementPreferences?.enabled !== false,
       bookDockTotal: bookDockSummary.value.total,
+      nextUpTotal: nextUp.state.value.bookIds.length,
       outstandingRequestTotal,
       outstandingRequestLabel: t(outstandingRequestLabelKey, { count: outstandingRequestTotal }),
       browseCounts: browseCounts.value,

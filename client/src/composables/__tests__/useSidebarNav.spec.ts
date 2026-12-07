@@ -3,7 +3,12 @@ import { Permission, type BrowseCounts, type JobsSummary } from '@bookorbit/type
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { SIDEBAR_NAV_REGISTRY, isNavEntryAllowed, resolveNavEntry, useSidebarNav } from '../useSidebarNav'
 
-const mocks = vi.hoisted(() => ({ permissions: new Set<string>(), jobsSummary: { value: null as JobsSummary | null } }))
+const mocks = vi.hoisted(() => ({
+  permissions: new Set<string>(),
+  jobsSummary: { value: null as JobsSummary | null },
+  nextUp: { value: { collectionId: null as number | null, bookIds: [] as number[], memberBookIds: [] as number[] } },
+  ensureNextUp: vi.fn<() => Promise<void>>(),
+}))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -24,6 +29,7 @@ vi.mock('vue-i18n', () => ({
 }))
 
 vi.mock('@/features/jobs/composables/useJobsSummary', () => ({ useJobsSummary: () => ({ summary: mocks.jobsSummary }) }))
+vi.mock('@/features/next-up/composables/useNextUp', () => ({ useNextUp: () => ({ state: mocks.nextUp, ensureLoaded: mocks.ensureNextUp }) }))
 
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
@@ -97,10 +103,10 @@ describe('sidebar nav registry', () => {
     ])
   })
 
-  it('places Dashboard, Book Dock, Requests, Goodreads, Tools and Jobs in the primary zone, above the entity sections', () => {
+  it('places Dashboard, Next Up, Book Dock, Requests, Goodreads, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'goodreads', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'next-up', 'book-dock', 'book-requests', 'goodreads', 'tools', 'jobs'])
   })
 
   it('shows Jobs to anyone holding a permission that sees jobs, whatever the story-guide switches', () => {
@@ -130,10 +136,10 @@ describe('sidebar nav registry', () => {
     expect(entry('jobs').to).toEqual({ name: 'jobs-activity' })
   })
 
-  it('groups Next Up, Statistics, History, Achievements and Annotations in the Reading zone', () => {
+  it('groups Statistics, History, Achievements and Annotations in the Reading zone', () => {
     const reading = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'reading').map((candidate) => candidate.id)
 
-    expect(reading).toEqual(['next-up', 'statistics', 'reading-history', 'achievements', 'annotations'])
+    expect(reading).toEqual(['statistics', 'reading-history', 'achievements', 'annotations'])
   })
 
   it('hides Achievements when the user has turned achievements off', () => {
@@ -308,6 +314,24 @@ describe('sidebar nav registry', () => {
       expect(resolveNavEntry(entry(id), makeContext(), makeRoute('dashboard'), id).badge).toBeNull()
       expect(resolveNavEntry(entry(id), zeroed, makeRoute('dashboard'), id).badge).toBeNull()
     }
+  })
+
+  it('loads the Next Up queue and counts the books waiting in it beside the entry', () => {
+    mocks.nextUp.value = { collectionId: 4, bookIds: [3, 8, 9], memberBookIds: [3, 8, 9, 12] }
+
+    const { zones } = useSidebarNav()
+    const nextUp = zones.value.find((zone) => zone.id === 'primary')?.entries.find((candidate) => candidate.id === 'next-up')
+
+    expect(mocks.ensureNextUp).toHaveBeenCalled()
+    expect(nextUp?.to).toEqual({ name: 'next-up' })
+    expect(nextUp?.badge).toEqual({ value: 3 })
+  })
+
+  it('leaves Next Up unbadged while the queue is empty', () => {
+    mocks.nextUp.value = { collectionId: null, bookIds: [], memberBookIds: [] }
+
+    const { zones } = useSidebarNav()
+    expect(zones.value.flatMap((zone) => zone.entries).find((candidate) => candidate.id === 'next-up')?.badge).toBeNull()
   })
 
   function jobsEntry() {
