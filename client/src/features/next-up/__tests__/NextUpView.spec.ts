@@ -79,4 +79,21 @@ describe('NextUpView', () => {
     await cover.trigger('click')
     expect(mocks.push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 1 } })
   })
+
+  it('stacks the first row Read button under the title on phones and beside it from sm up, so the title keeps the row width', async () => {
+    const wrapper = await render()
+    const first = wrapper.get('[data-testid="next-up-first"]')
+    const main = first.get('[data-testid="next-up-main"]')
+    const open = main.get('[data-testid="next-up-open"]')
+
+    expect(main.classes()).toEqual(expect.arrayContaining(['flex', 'min-w-0', 'flex-1', 'flex-col', 'sm:flex-row']))
+    expect(main.element.firstElementChild!.className).toContain('w-full')
+    expect(main.element.firstElementChild!.querySelector('button.truncate')!.textContent).toBe('Book 1')
+    expect(main.element.lastElementChild).toBe(open.element)
+    expect(open.classes()).not.toContain('truncate')
+    expect(wrapper.findAll('[data-testid="next-up-open"]')).toHaveLength(1)
+
+    await open.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'reader', params: { bookId: 1, fileId: 10 }, query: { format: 'epub' } })
+  })
 })

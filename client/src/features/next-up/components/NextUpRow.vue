@@ -89,21 +89,23 @@ function handleRemove() {
         frame-aspect-ratio="2/3"
       />
     </BookCoverSurface>
-    <div class="min-w-0 flex-1">
-      <p v-if="isFirst" class="text-[11px] font-semibold uppercase tracking-wide text-primary">{{ t('book.nextUpPage.upNext') }}</p>
-      <button class="block max-w-full truncate text-start text-sm font-medium hover:underline" @click="openDetails">{{ book.title }}</button>
-      <p v-if="authorLine" class="truncate text-xs text-muted-foreground">{{ authorLine }}</p>
+    <div class="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3" data-testid="next-up-main">
+      <div class="w-full min-w-0 sm:w-auto sm:flex-1">
+        <p v-if="isFirst" class="text-[11px] font-semibold uppercase tracking-wide text-primary">{{ t('book.nextUpPage.upNext') }}</p>
+        <button class="block max-w-full truncate text-start text-sm font-medium hover:underline" @click="openDetails">{{ book.title }}</button>
+        <p v-if="authorLine" class="truncate text-xs text-muted-foreground">{{ authorLine }}</p>
+      </div>
+      <button
+        v-if="isFirst"
+        class="flex h-8 shrink-0 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors sm:h-9"
+        data-testid="next-up-open"
+        @click="openPrimary"
+      >
+        <Headphones v-if="isAudio" class="size-4" />
+        <BookOpen v-else class="size-4" />
+        {{ isAudio ? t('book.nextUpPage.listen') : t('book.nextUpPage.read') }}
+      </button>
     </div>
-    <button
-      v-if="isFirst"
-      class="flex h-9 shrink-0 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-      data-testid="next-up-open"
-      @click="openPrimary"
-    >
-      <Headphones v-if="isAudio" class="size-4" />
-      <BookOpen v-else class="size-4" />
-      {{ isAudio ? t('book.nextUpPage.listen') : t('book.nextUpPage.read') }}
-    </button>
     <div class="flex shrink-0 items-center">
       <button
         class="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 transition-colors"
