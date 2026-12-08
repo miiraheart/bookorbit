@@ -11647,6 +11647,7 @@
       "possiblyOwned": "You may already have this: {title}",
       "possiblyOwnedKind": "You may already have this: {title}, {kind}",
       "possiblyOwnedHeld": "Not requested: you may already have this",
+      "possiblyOwnedCopy": "{title}, {kind}",
       "alreadyRequested": "Already requested by someone else",
       "alreadyRequestedByYou": "You already requested this",
       "preferredFormatsLabel": "Preferred formats",

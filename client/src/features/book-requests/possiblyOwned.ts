@@ -39,7 +39,7 @@ export function announcePossiblyOwned(
   const { bookId } = refusal
   toast.warning(t('bookRequests.search.possiblyOwnedHeld'), {
     description: title
-      ? t('bookRequests.search.possiblyOwnedKind', { title, kind: t(`bookRequests.mediaKind.${refusal.mediaKind}`) })
+      ? t('bookRequests.search.possiblyOwnedCopy', { title, kind: t(`bookRequests.mediaKind.${refusal.mediaKind}`) })
       : t('bookRequests.search.possiblyInLibrary'),
     duration: 15_000,
     ...(again ? { action: { label: t('bookRequests.search.requestAnywayAction'), onClick: again } } : {}),

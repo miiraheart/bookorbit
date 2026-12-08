@@ -109,7 +109,7 @@ describe('useAuthorWorks', () => {
       { description: string; action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } },
     ]
     expect(message).toBe('Not requested: you may already have this')
-    expect(options.description).toBe('You may already have this: Embassytown, E-book')
+    expect(options.description).toBe('Embassytown, E-book')
     options.cancel.onClick()
     expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 9 } })
 

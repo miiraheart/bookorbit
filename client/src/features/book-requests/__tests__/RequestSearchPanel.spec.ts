@@ -573,7 +573,7 @@ describe('RequestSearchPanel provider sources', () => {
       .trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(wrapper.emitted('submitted')).toBeUndefined()
-    await pressHeldRequestAnyway('You may already have this: Gallant, E-book')
+    await pressHeldRequestAnyway('Gallant, E-book')
 
     expect(state.submit).toHaveBeenCalledTimes(2)
     expect(state.submit.mock.calls[0]![1]).toMatchObject({ requestAnyway: false })
@@ -920,7 +920,7 @@ describe('RequestSearchPanel free-text fallback', () => {
 
       const wrapper = await typeTitle(await render(), 'Gallant')
       await requestAnyway(wrapper)
-      await pressHeldRequestAnyway('You may already have this: Gallant, E-book')
+      await pressHeldRequestAnyway('Gallant, E-book')
 
       expect(state.submitFreeText).toHaveBeenCalledTimes(2)
       expect(state.submitFreeText.mock.calls[0]![1]).toMatchObject({ requestAnyway: false })
@@ -945,7 +945,7 @@ describe('RequestSearchPanel free-text fallback', () => {
 
       const wrapper = await typeTitle(await render(), 'Gallant')
       await requestAnyway(wrapper)
-      await pressHeldRequestAnyway('You may already have this: Gallant, Audiobook')
+      await pressHeldRequestAnyway('Gallant, Audiobook')
 
       expect(state.submitPairFreeText).toHaveBeenCalledTimes(2)
       const [, again] = state.submitPairFreeText.mock.calls[1]! as [unknown, Record<string, Record<string, unknown>>]
@@ -1371,7 +1371,7 @@ describe('RequestSearchPanel pair mode', () => {
 
     await button(wrapper, 'Request both')!.trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    await pressHeldRequestAnyway('You may already have this: Gallant, Audiobook')
+    await pressHeldRequestAnyway('Gallant, Audiobook')
 
     expect(state.submitPair).toHaveBeenCalledTimes(2)
     const [, again] = state.submitPair.mock.calls[1]! as [unknown, Record<string, Record<string, unknown>>]

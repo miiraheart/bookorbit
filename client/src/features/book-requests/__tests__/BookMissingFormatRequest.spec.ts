@@ -372,7 +372,7 @@ describe('BookMissingFormatRequest', () => {
     expect(state.toastError).not.toHaveBeenCalled()
     const [message, options] = state.toastWarning.mock.calls[0]!
     expect(message).toBe('Not requested: you may already have this')
-    expect(options?.description).toBe('You may already have this: A Very Large Expanse of Sea, Audiobook')
+    expect(options?.description).toBe('A Very Large Expanse of Sea, Audiobook')
     expect(options?.cancel?.label).toBe('Open')
     options!.cancel!.onClick()
     expect(state.push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 2466 } })
