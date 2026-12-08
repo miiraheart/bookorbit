@@ -51,6 +51,12 @@ describe('RequestCompanionService.resolveJoin', () => {
     });
   });
 
+  it('never joins a book in a download folder, even one the request names', async () => {
+    const { service } = makeService({ findBookPlacement: vi.fn().mockResolvedValue({ ...folderBook, libraryId: 17, downloadFolder: true }) });
+
+    await expect(service.resolveJoin(request({ targetBookId: 42 }), 'dune.mp3')).resolves.toBeNull();
+  });
+
   it('joins the book its companion landed as, when both are headed for the same library', async () => {
     const { service } = makeService({
       findById: vi.fn().mockResolvedValue({ request: { id: 11, companionRequestId: 10, status: 'available', matchedBookId: 42 } }),

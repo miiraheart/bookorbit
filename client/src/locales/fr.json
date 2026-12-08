@@ -12100,8 +12100,7 @@
       "possiblyOwnedEbook": "Vous avez peut-être déjà l'e-book",
       "ownedIn": "{kind}, dans {library}",
       "landsBeside": "Rejoint ce livre dans {library}",
-      "landsIn": "Arrivera dans {library} comme livre séparé",
-      "landsDefault": "Arrivera dans la bibliothèque définie pour les demandes"
+      "linksTo": "Lié à ce livre"
     },
     "pageTitle": "Demandes",
     "betaTag": "Bêta",

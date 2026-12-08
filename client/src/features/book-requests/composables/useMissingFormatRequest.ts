@@ -25,17 +25,22 @@ import { submitFailure, type SubmitFailure } from './useRequestSubmission'
 export type MissingFormatState = 'checking' | PairHalfState | 'failed'
 
 /**
- * Where the missing format lands: beside this book, in a library of its own as a separate book, or
- * somewhere the server decides that the client cannot name.
+ * Where the missing format lands: beside this book in its folder, or in the library that medium is
+ * kept in, linked to this book as the same work. Unknown only before there is a book to ask for.
  */
-export type MissingFormatDestination = { kind: 'joins'; libraryName: string } | { kind: 'library'; libraryName: string } | { kind: 'unknown' }
+export type MissingFormatDestination = { kind: 'joins'; libraryName: string } | { kind: 'links' } | { kind: 'unknown' }
 
 /**
- * The server's rule for a request aimed at a book: it joins the book only when the book's library
- * keeps one folder per book and lets that medium in, where an empty format list lets in everything.
+ * Half of the server's rule for a request aimed at a book: the book's library can take the format
+ * only when it keeps one folder per book, is not a download folder and lets that medium in, where
+ * an empty format list lets in everything. The other half is that this library is where the medium
+ * lands anyway.
  */
-export function libraryJoinsMedium(library: Pick<Library, 'organizationMode' | 'allowedFormats'>, mediaKind: BookRequestMediaKind): boolean {
-  if (library.organizationMode !== 'book_per_folder') return false
+export function libraryJoinsMedium(
+  library: Pick<Library, 'organizationMode' | 'allowedFormats' | 'linkNewBooksToExistingWorks'>,
+  mediaKind: BookRequestMediaKind,
+): boolean {
+  if (library.organizationMode !== 'book_per_folder' || library.linkNewBooksToExistingWorks) return false
   const allowed = library.allowedFormats.map((format) => format.trim().toLowerCase()).filter(Boolean)
   return allowed.length === 0 || BOOK_REQUEST_FORMATS_BY_MEDIA_KIND[mediaKind].some((format) => allowed.includes(format))
 }
@@ -44,9 +49,9 @@ export function libraryJoinsMedium(library: Pick<Library, 'organizationMode' | '
  * Asking for the format a book does not have yet, from the book itself.
  *
  * Only an ebook missing its audiobook, or the other way round: those are the two formats one book
- * folder holds together. The request names this book, so the server lands the new format beside
- * the one already here instead of filing it as a second book, unless the book's library keeps
- * that format out.
+ * folder holds together. The request names this book, so the server links the new format to it as
+ * the same work, and lands it beside the one already here only when this book's library is where
+ * that format is kept.
  */
 export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: Ref<boolean>) {
   const availability = ref<BookRequestAvailability | null>(null)
@@ -90,23 +95,21 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
   const ownedLibraryName = computed(() => book.value?.linkedBooks?.find((linked) => linked.bookId === ownedBookId.value)?.libraryName ?? null)
 
   /**
-   * A request this person follows says where it is going. Before there is one, the same rule the
-   * server applies predicts it: beside this book when its library can hold the format, otherwise
-   * the instance default for the medium.
+   * A request this person follows says whether it joins this book. Before there is one, the same
+   * rule the server applies predicts it: beside this book only when its library can hold the format
+   * and is where that medium lands anyway (the instance default, or no default at all); otherwise it
+   * lands where the medium is kept and is linked to this book.
    */
   const destination = computed<MissingFormatDestination>(() => {
     const current = book.value
     const mediaKind = missing.value
     if (!current || !mediaKind) return { kind: 'unknown' }
     const request = state.value === 'following' ? tracked.value : null
-    if (request) {
-      if (request.targetBookId === current.id) return { kind: 'joins', libraryName: current.libraryName }
-      return request.targetLibraryName ? { kind: 'library', libraryName: request.targetLibraryName } : { kind: 'unknown' }
-    }
+    if (request) return request.targetBookId === current.id ? { kind: 'joins', libraryName: current.libraryName } : { kind: 'links' }
     const library = libraries.value.find((entry) => entry.id === current.libraryId)
-    if (library && libraryJoinsMedium(library, mediaKind)) return { kind: 'joins', libraryName: current.libraryName }
-    const fallback = destinationDefaults.defaultFor(mediaKind).libraryName
-    return library && fallback ? { kind: 'library', libraryName: fallback } : { kind: 'unknown' }
+    const kept = destinationDefaults.defaultFor(mediaKind).libraryId
+    const landsHere = kept === null || kept === current.libraryId
+    return library && landsHere && libraryJoinsMedium(library, mediaKind) ? { kind: 'joins', libraryName: current.libraryName } : { kind: 'links' }
   })
 
   function workFor(current: BookDetail, mediaKind: BookRequestMediaKind) {

@@ -180,6 +180,8 @@ export interface BookPlacement {
   status: string;
   organizationMode: string;
   allowedFormats: string[];
+  /** The library is a download folder (`linkNewBooksToExistingWorks`), which never takes a requested book. */
+  downloadFolder?: boolean;
 }
 
 /** What a book on the shelf says it is, for a request made from it. */
@@ -670,6 +672,7 @@ export class BookRequestRepository {
         status: books.status,
         organizationMode: libraries.organizationMode,
         allowedFormats: libraries.allowedFormats,
+        downloadFolder: libraries.linkNewBooksToExistingWorks,
       })
       .from(books)
       .innerJoin(libraries, eq(libraries.id, books.libraryId))

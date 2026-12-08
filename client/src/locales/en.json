@@ -12574,8 +12574,7 @@
       "possiblyOwnedEbook": "You may already have the e-book",
       "ownedIn": "{kind}, in {library}",
       "landsBeside": "Joins this book in {library}",
-      "landsIn": "Arrives in {library} as a separate book",
-      "landsDefault": "Arrives in the library set for requests"
+      "linksTo": "Links to this book"
     },
     "pageTitle": "Requests",
     "betaTag": "Beta",

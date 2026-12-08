@@ -17,7 +17,9 @@ const state = vi.hoisted(() => ({
       ) => void
     >(),
   push: vi.fn<(to: unknown) => Promise<void>>(),
-  libraries: [] as { id: number; organizationMode: string; allowedFormats: string[] }[],
+  libraries: [] as { id: number; organizationMode: string; allowedFormats: string[]; linkNewBooksToExistingWorks?: boolean }[],
+  /** Where each medium is kept: the instance default the server resolves. */
+  defaults: {} as Record<string, { libraryId: number | null; libraryName: string | null; folderId: number | null }>,
 }))
 
 vi.mock('@/lib/api', () => ({ api: state.api }))
@@ -29,6 +31,12 @@ vi.mock('../composables/useBookRequestVisibility', () => ({
 }))
 vi.mock('@/features/library/composables/useLibraries', () => ({
   useLibraries: () => ({ libraries: ref(state.libraries), fetchLibraries: async () => undefined }),
+}))
+vi.mock('../composables/useRequestDestinationDefault', () => ({
+  useRequestDestinationDefault: () => ({
+    load: async () => true,
+    defaultFor: (mediaKind: string) => state.defaults[mediaKind] ?? { libraryId: null, libraryName: null, folderId: null },
+  }),
 }))
 
 import BookMissingFormatRequest from '../components/BookMissingFormatRequest.vue'
@@ -70,12 +78,10 @@ const server = {
   failed: [] as unknown[],
   detail: null as unknown,
   submit: null as Response | null,
-  defaults: { ebook: { libraryId: 5, libraryName: 'Ebooks', folderId: 1 }, audiobook: { libraryId: 6, libraryName: 'Audiobooks', folderId: 2 } },
 }
 
 function respond(path: string, init?: RequestInit): Response {
   if (path === '/api/v1/book-requests/availability') return json([server.availability])
-  if (path === '/api/v1/book-requests/default-destinations') return json(server.defaults)
   if (path.startsWith('/api/v1/book-requests?')) return json({ items: server.failed, total: server.failed.length })
   if (path === '/api/v1/book-requests' && init?.method === 'POST') return server.submit ?? json({}, false)
   if (/^\/api\/v1\/book-requests\/\d+$/.test(path)) return server.detail ? json(server.detail) : json({}, false)
@@ -104,6 +110,7 @@ describe('BookMissingFormatRequest', () => {
     vi.clearAllMocks()
     state.showBookRequests = true
     state.libraries = [{ id: 1, organizationMode: 'book_per_folder', allowedFormats: [] }]
+    state.defaults = { ebook: { libraryId: 5, libraryName: 'Ebooks', folderId: 1 }, audiobook: { libraryId: 6, libraryName: 'Audiobooks', folderId: 2 } }
     state.hasPermission.mockReturnValue(true)
     server.availability = NOTHING
     server.failed = []
@@ -126,27 +133,36 @@ describe('BookMissingFormatRequest', () => {
     })
   })
 
-  it('says the audiobook will join this book when its library keeps one folder per book', async () => {
+  it('says the audiobook will join this book when its library keeps one folder per book and is where audiobooks are kept', async () => {
+    state.defaults.audiobook = { libraryId: 1, libraryName: 'Fiction', folderId: 2 }
     const wrapper = await render(['epub'])
 
     expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Joins this book in Fiction')
   })
 
+  it('says the audiobook links to this book when audiobooks are kept in another library', async () => {
+    const wrapper = await render(['epub'])
+
+    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Links to this book')
+  })
+
   it.each([
     ['a loose-file library', { organizationMode: 'flat', allowedFormats: [] }],
     ['a library limited to ebook formats', { organizationMode: 'book_per_folder', allowedFormats: ['epub', 'pdf'] }],
-  ])('names the default audiobook library for %s', async (_label, library) => {
+    ['a download folder', { organizationMode: 'book_per_folder', allowedFormats: [], linkNewBooksToExistingWorks: true }],
+  ])('says the audiobook links to this book from %s, even when it is where audiobooks are kept', async (_label, library) => {
     state.libraries = [{ id: 1, ...library }]
+    state.defaults.audiobook = { libraryId: 1, libraryName: 'Fiction', folderId: 2 }
     const wrapper = await render(['epub'])
 
-    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Arrives in Audiobooks as a separate book')
+    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Links to this book')
   })
 
-  it('hedges where it lands when the library is not one this person can see', async () => {
+  it('says it links when the library is not one this person can see', async () => {
     state.libraries = []
     const wrapper = await render(['epub'])
 
-    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Arrives in the library set for requests')
+    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Links to this book')
   })
 
   it('does not ask for an audiobook when the EPUB already carries its narration', async () => {
@@ -212,7 +228,7 @@ describe('BookMissingFormatRequest', () => {
     expect(state.toastError).not.toHaveBeenCalled()
   })
 
-  it('names the library a request is filed in when it does not join the book', async () => {
+  it('says a request that does not join the book links to it', async () => {
     const wrapper = await render(['m4b'])
     server.submit = json({ request: requestItem({ id: 78, targetBookId: null, targetLibraryName: 'Ebooks' }), subscribed: false })
 
@@ -220,7 +236,7 @@ describe('BookMissingFormatRequest', () => {
     await flushPromises()
 
     expect(state.toastSuccess).toHaveBeenCalledWith('Request submitted')
-    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Arrives in Ebooks as a separate book')
+    expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Links to this book')
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'book-request-detail', params: { id: 78 } })
   })
 

@@ -567,14 +567,15 @@ export class BookRequestService {
 
     if (!work.title) throw submitRefusal('SUBMIT_TITLE_REQUIRED', 'A title is required');
 
-    // A book that can hold another format pins where this one lands: next to the format it has.
-    // A loose-file library cannot hold two formats as one book, and a library limited to other
-    // formats would refuse the files, so there the request lands the way any other does and
-    // becomes a book of its own.
+    // A book that can hold another format may take this one beside the format it has. A loose-file
+    // library cannot hold two formats as one book, a library limited to other formats would refuse
+    // the files, and a download folder never takes a requested book. Whether it does is decided by
+    // where the request lands (see below): only when that is the book's own library.
     const sourceBookId = half.fromBookPage ? (half.targetBook?.bookId ?? null) : null;
     const joinsBook =
       half.targetBook !== null &&
       half.targetBook.organizationMode === 'book_per_folder' &&
+      half.targetBook.downloadFolder !== true &&
       libraryTakesMedium(half.targetBook.allowedFormats, half.mediaKind)
         ? half.targetBook
         : null;
@@ -606,11 +607,9 @@ export class BookRequestService {
 
     let targetLibraryId: number | null = null;
     let targetFolderId: number | null = null;
+    let joins: BookPlacement | null = null;
 
-    if (existingBookId === null && joinsBook) {
-      targetLibraryId = joinsBook.libraryId;
-      targetFolderId = joinsBook.libraryFolderId;
-    } else if (existingBookId === null) {
+    if (existingBookId === null) {
       targetLibraryId = await this.resolveRequestedLibrary(half.targetLibraryId, subject);
       targetFolderId = await this.resolveDestinationFolder(half.targetFolderId, targetLibraryId);
 
@@ -638,6 +637,16 @@ export class BookRequestService {
 
         targetLibraryId = fallback.libraryId;
         targetFolderId = fallback.folderId;
+      }
+
+      // The other format lands where this medium is kept, the library named or the instance default,
+      // and is linked to the book (see `sourceBookId`). It joins the book's own folder only when that
+      // library is where it lands anyway, or when no destination is set at all: an audiobook asked for
+      // from an ebook in English never lands in English when audiobooks are kept elsewhere.
+      if (joinsBook && (targetLibraryId === null || targetLibraryId === joinsBook.libraryId)) {
+        joins = joinsBook;
+        targetLibraryId = joinsBook.libraryId;
+        targetFolderId = joinsBook.libraryFolderId;
       }
     }
 
@@ -681,10 +690,14 @@ export class BookRequestService {
       targetLibraryId,
       targetFolderId,
       matchedBookId: existingBookId,
-      targetBookId: availableOnCreate ? null : (joinsBook?.bookId ?? null),
-      // A copy asked for anyway beside the one it was held against is another edition of that book
-      // by the requester's word, so it is linked to it when it lands rather than left an orphan.
-      sourceBookId: sourceBookId ?? (requestAnyway ? (match?.bookId ?? null) : null),
+      targetBookId: availableOnCreate ? null : (joins?.bookId ?? null),
+      // A book this request was aimed at but does not join is still the same work by the requester's
+      // word, and so is a copy asked for anyway beside the one it was held against (another edition
+      // of it): either is linked to it when it lands rather than left an orphan.
+      sourceBookId:
+        sourceBookId ??
+        (!availableOnCreate && half.targetBook && !joins ? half.targetBook.bookId : null) ??
+        (requestAnyway ? (match?.bookId ?? null) : null),
       dedupeKey: primaryDedupeKey(work),
       decidedByUserId: approvedOnCreate ? subject.id : null,
       decidedAt: approvedOnCreate ? new Date() : null,
@@ -701,7 +714,7 @@ export class BookRequestService {
       autoApproved,
       availableOnCreate,
       settledOnCreate,
-      joinsBook,
+      joinsBook: joins,
       sourceBookId,
       requestAnyway,
     };

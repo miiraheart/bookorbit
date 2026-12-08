@@ -2450,14 +2450,93 @@ describe('BookRequestService.submit for a book that is missing a format', () => 
   };
   const audioOnlyBook = { ...folderBook, allowedFormats: ['m4b', 'mp3'] };
 
-  it("pins the request to the book, landing it in the book's own library and folder", async () => {
+  it("pins the request to the book, landing it in the book's own library and folder, when that library is the default for the medium", async () => {
+    const { service, repo } = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(folderBook), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+      automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 3, folderId: 5 }) },
+    });
+
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ targetBookId: 42, sourceBookId: 42, targetLibraryId: 3, targetFolderId: 4 }),
+      expect.any(Array),
+    );
+  });
+
+  it('pins the request to the book when no destination is set at all, since its library is the only place known', async () => {
+    const { service, repo } = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(folderBook), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+    });
+
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ targetBookId: 42, targetLibraryId: 3, targetFolderId: 4 }), expect.any(Array));
+  });
+
+  it('lands the audiobook of an ebook in English (16) in the audiobook default (14), linked to the ebook, never in the ebook folder', async () => {
+    const english = { ...folderBook, bookId: 2588, libraryId: 16, libraryFolderId: 18, folderPath: '/books/ebooks/English/Books/Harpman' };
+    const { service, repo } = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(english), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+      automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 14, folderId: 16 }) },
+    });
+
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 2588, fromBookPage: true }, user({ isSuperuser: true }));
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ targetBookId: null, sourceBookId: 2588, targetLibraryId: 14, targetFolderId: 16 }),
+      expect.any(Array),
+    );
+  });
+
+  it('lands in the library the request names, linked to the book, when that is not the book library', async () => {
     const { service, repo } = makeService({
       repo: { findBookPlacement: vi.fn().mockResolvedValue(folderBook), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
     });
 
     await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true, targetLibraryId: 8 }, user({ isSuperuser: true }));
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ targetBookId: 42, targetLibraryId: 3, targetFolderId: 4 }), expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ targetBookId: null, sourceBookId: 42, targetLibraryId: 8 }),
+      expect.any(Array),
+    );
+  });
+
+  it('never joins a book in a download folder: it lands in the default, linked to it, or asks where when there is none', async () => {
+    const downloaded = { ...folderBook, libraryId: 17, downloadFolder: true };
+    const withDefault = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(downloaded), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+      automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 14, folderId: 16 }) },
+    });
+    await withDefault.service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true }));
+    expect(withDefault.repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ targetBookId: null, sourceBookId: 42, targetLibraryId: 14 }),
+      expect.any(Array),
+    );
+
+    const nowhere = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(downloaded), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+    });
+    await expect(
+      nowhere.service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true }, user({ isSuperuser: true })),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ errorCode: 'SUBMIT_DESTINATION_REQUIRED' }) });
+    expect(nowhere.repo.create).not.toHaveBeenCalled();
+  });
+
+  it('links a book a search aimed the request at but that it does not join, so the missing format is never an orphan', async () => {
+    const english = { ...folderBook, bookId: 2588, libraryId: 16 };
+    const { service, repo, dedupe } = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(english), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+      automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 14, folderId: 16 }) },
+    });
+
+    await service.submit({ ...dto, mediaKind: 'audiobook', targetBookId: 2588 }, user({ isSuperuser: true }));
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ targetBookId: null, sourceBookId: 2588, targetLibraryId: 14 }),
+      expect.any(Array),
+    );
+    expect(dedupe.findOwnedBookFor).toHaveBeenCalledWith(expect.anything(), expect.anything(), []);
   });
 
   it('files into a loose-file library the ordinary way, since a single file cannot hold a second format', async () => {

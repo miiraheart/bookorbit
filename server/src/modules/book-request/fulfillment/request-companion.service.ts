@@ -44,8 +44,9 @@ export class RequestCompanionService {
    * Either the book the request names, which it follows wherever that book now lives, or the book
    * its companion already landed as, when that is in the library this request is headed for. Never
    * a book that already has this format - that would be a second copy of it, not a second format -
-   * never in a library where a book is a single file, because there is no folder to share, and never
-   * in a library that keeps this format out, because the files would be refused on arrival.
+   * never in a library where a book is a single file, because there is no folder to share, never
+   * in a library that keeps this format out, because the files would be refused on arrival, and
+   * never in a download folder, which never takes a requested book.
    */
   async resolveJoin(request: BookRequestRow, fileName: string): Promise<BookJoin | null> {
     let bookId = request.targetBookId;
@@ -58,7 +59,8 @@ export class RequestCompanionService {
     if (bookId === null) return null;
 
     const placement = await this.requests.findBookPlacement(bookId);
-    if (!placement || placement.status !== 'present' || placement.organizationMode !== 'book_per_folder') return null;
+    if (!placement || placement.status !== 'present' || placement.organizationMode !== 'book_per_folder' || placement.downloadFolder === true)
+      return null;
     if (!libraryTakesMedium(placement.allowedFormats, request.mediaKind)) return null;
     if (!this.validator.isAllowedByLibrary(fileName, placement.allowedFormats)) return null;
     if (!followsBook && placement.libraryId !== request.targetLibraryId) return null;

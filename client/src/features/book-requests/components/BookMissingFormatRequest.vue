@@ -15,8 +15,8 @@ import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-cla
 /**
  * The format a book does not have yet, offered beside the book's own actions: an ebook's missing
  * audiobook, or an audiobook's missing ebook. Requesting it here names this book, so when the new
- * format arrives it joins the book rather than becoming a second one beside it, wherever the
- * book's library can hold that format. The action says where it will land, follows the request
+ * format arrives it is linked to the book as the same work, and joins the book's own folder when
+ * that library is where the format is kept. The action says which it will do, follows the request
  * once made, and points at a copy that already holds the format: in place of the action only when
  * the server is certain of it, and beside the action when it is only a likely match.
  */
@@ -67,8 +67,7 @@ const destinationText = computed(() => {
   if (state.value === 'owned' || state.value === 'checking' || state.value === 'joinable') return null
   const target = destination.value
   if (target.kind === 'joins') return t('bookRequests.missingFormat.landsBeside', { library: target.libraryName })
-  if (target.kind === 'library') return t('bookRequests.missingFormat.landsIn', { library: target.libraryName })
-  return state.value === 'following' ? null : t('bookRequests.missingFormat.landsDefault')
+  return target.kind === 'links' ? t('bookRequests.missingFormat.linksTo') : null
 })
 
 const failed = computed(() => state.value === 'failed')
