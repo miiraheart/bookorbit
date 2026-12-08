@@ -3258,7 +3258,7 @@ describe('BookRequestService.submit already-owned check', () => {
   });
 
   it('lets the check stop nothing when asked to request anyway, names the copy it was held against as the source, and logs who asked for what', async () => {
-    const { service, repo } = withShelf([14, 16]);
+    const { service, repo } = withShelf([14, 16], [harpman], { create: vi.fn((data: Record<string, unknown>) => Promise.resolve(row(data))) });
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
     const result = await service.submit({ ...ebookRequest, requestAnyway: true }, user());
@@ -3269,7 +3269,7 @@ describe('BookRequestService.submit already-owned check', () => {
     );
     expect(result.possiblyOwned).toBeNull();
     expect(log).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[book_request\.request_anyway\] \[end\] requestId=\S+ userId=1 mediaKind=ebook .*title="/),
+      expect.stringMatching(/^\[book_request\.request_anyway\] \[end\] requestId=\S+ userId=1 mediaKind=ebook sourceBookId=2588 title="/),
     );
     log.mockRestore();
   });

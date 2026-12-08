@@ -767,7 +767,7 @@ export class BookRequestService {
     this.logger.log(
       `[book_request.create] [end] requestId=${row.id} userId=${row.userId} createdByUserId=${row.createdByUserId ?? '-'} mediaKind=${row.mediaKind} autoApproved=${plan.autoApproved} selfServe=${plan.selfServe} availableOnCreate=${plan.availableOnCreate} title="${sanitizeLogValue(row.title)}" - book request created`,
     );
-    if (plan.requestAnyway) this.logRequestAnyway(row, row.userId, plan.sourceBookId, 'created without the already in your library check');
+    if (plan.requestAnyway) this.logRequestAnyway(row, row.userId, row.sourceBookId, 'created without the already in your library check');
 
     // An auto-approving user never waits for a decision, so there is nobody to open the picker:
     // if automation is on, this is the point their request goes looking for a release. The trigger
