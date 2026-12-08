@@ -83,9 +83,6 @@ export class WorkMatchRepository {
         ) AS named`);
     }
     if (probe.titles?.length) {
-      // Each title's words as an ILIKE pattern on the unaccent trigram index over titles (migration
-      // 0047), at most TITLE_PROBE_LIMIT books per title, shortest first so a common head keeps the
-      // exact title. The title key is compared afterwards.
       const patterns = sql.join(
         probe.titles.map((pattern) => sql`${pattern}`),
         sql`, `,

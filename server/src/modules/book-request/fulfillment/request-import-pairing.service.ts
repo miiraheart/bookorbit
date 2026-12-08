@@ -117,7 +117,6 @@ export class RequestImportPairingService {
             ? null
             : 'author';
     const sourceAgrees = source !== undefined && sourceDiffers === null;
-    // Only the request's source: where the files were told to land can be a server match.
     const named = sourceAgrees ? [source.bookId] : [];
     // The other half of a pair, once landed, is the same work by the requester's word too. It is the
     // source the half that landed first names, unless this half already names a copy it was asked beside.

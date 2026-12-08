@@ -180,7 +180,6 @@ export interface BookPlacement {
   status: string;
   organizationMode: string;
   allowedFormats: string[];
-  /** The library is a download folder (`linkNewBooksToExistingWorks`), which never takes a requested book. */
   downloadFolder?: boolean;
 }
 

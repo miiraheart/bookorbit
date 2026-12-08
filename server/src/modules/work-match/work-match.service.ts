@@ -251,7 +251,6 @@ export class WorkMatchService {
       };
     });
 
-    // An identity with no author has no surname to probe by, so a title typed alone is looked up by its words.
     const titles = queries.flatMap((query, index) =>
       query.recallTitleHead === true && identities[index].keys.surnames.size === 0 ? (titleProbePattern(query.identity.title) ?? []) : [],
     );
