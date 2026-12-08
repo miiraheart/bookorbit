@@ -11935,7 +11935,13 @@
       "BELOW_SCORE_FLOOR": "Lors de la recherche, aucune release n'a atteint un score suffisant pour être prise automatiquement : celle-ci a besoin d'une release choisie à la main",
       "ALL_BLOCKED": "Toutes les releases assez bonnes pour être récupérées ont été écartées par un échec antérieur : celle-ci a besoin d'une release choisie à la main",
       "ABANDONED": "Aucune release n'a été choisie : ce téléchargement n'a pas été démarré",
-      "DOWNLOAD_UNREADABLE": "Le téléchargement est terminé, mais BookOrbit n'a pas pu le lire à l'emplacement {path}"
+      "DOWNLOAD_UNREADABLE": "Le téléchargement est terminé, mais BookOrbit n'a pas pu le lire à l'emplacement {path}",
+      "NOT_LINKED_LANGUAGE": "Non lié à {title} : langue différente",
+      "NOT_LINKED_EDITION": "Non lié à {title} : édition différente",
+      "NOT_LINKED_TITLE": "Non lié à {title} : titre différent",
+      "NOT_LINKED_GROUP_FULL": "Non lié à {title} : son groupe de liens est plein",
+      "NOT_LINKED_UNAVAILABLE": "Non lié : le livre lié à la demande a disparu ou est masqué pour le demandeur",
+      "NOT_LINKED_FAILED": "Non lié au livre lié à la demande : la liaison a échoué, liez-le à la main"
     },
     "submitError": {
       "SUBMIT_TITLE_REQUIRED": "Donnez un titre au livre avant de le demander",

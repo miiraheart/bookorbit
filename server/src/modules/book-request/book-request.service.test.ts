@@ -3178,14 +3178,16 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(repo.create).not.toHaveBeenCalled();
   });
 
-  it('skips the check when asked to request anyway, and logs who asked for what', async () => {
-    const { service, repo, findOwnedBookFor } = withShelf([14, 16]);
+  it('lets the check stop nothing when asked to request anyway, names the copy it was held against as the source, and logs who asked for what', async () => {
+    const { service, repo } = withShelf([14, 16]);
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
     const result = await service.submit({ ...ebookRequest, requestAnyway: true }, user());
 
-    expect(findOwnedBookFor).not.toHaveBeenCalled();
-    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'pending', matchedBookId: null, sourceBookId: 2588 }),
+      expect.any(Array),
+    );
     expect(result.possiblyOwned).toBeNull();
     expect(log).toHaveBeenCalledWith(
       expect.stringMatching(/^\[book_request\.request_anyway\] \[end\] requestId=\S+ userId=1 mediaKind=ebook .*title="/),
@@ -3508,6 +3510,7 @@ describe('an audiobook asked for from the page of an EPUB that states no languag
       works,
       links,
       readAlong as never,
+      { updateIf: vi.fn().mockResolvedValue(undefined) } as never,
     );
 
     const fixture = makeService({

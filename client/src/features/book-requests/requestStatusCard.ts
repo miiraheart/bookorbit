@@ -260,9 +260,15 @@ export function requestCardModel(input: RequestCardInput): RequestCardModel {
         ...base,
         icon: 'done',
         headline: t('bookRequests.download.status.imported'),
-        sentence: request.targetLibraryName
-          ? t('bookRequests.outcome.filedIn', { library: request.targetLibraryName, time: input.relativeTime(request.updatedAt) })
-          : t('bookRequests.outcome.filed', { time: input.relativeTime(request.updatedAt) }),
+        // A book filed without the link its request named says why, so it is never a silent orphan.
+        sentence: [
+          request.targetLibraryName
+            ? t('bookRequests.outcome.filedIn', { library: request.targetLibraryName, time: input.relativeTime(request.updatedAt) })
+            : t('bookRequests.outcome.filed', { time: input.relativeTime(request.updatedAt) }),
+          failure,
+        ]
+          .filter(Boolean)
+          .join('. '),
       }
     case 'rejected':
     case 'cancelled':

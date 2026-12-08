@@ -170,6 +170,17 @@ describe('requestCardModel', () => {
     expect(card.sentence).toBe('bookRequests.outcome.filedIn {"library":"Fiction","time":"14 minutes ago"}')
   })
 
+  it('says why a filed request was not linked to the book it named', () => {
+    const card = model({
+      request: request({ status: 'available', failureCode: 'NOT_LINKED_LANGUAGE', failureMeta: { bookId: 2588, title: 'I Who Have Never Known Men' } }),
+    })
+
+    expect(card.tone).toBe('done')
+    expect(card.sentence).toBe(
+      'bookRequests.outcome.filedIn {"library":"Fiction","time":"14 minutes ago"}. bookRequests.handback.NOT_LINKED_LANGUAGE {"bookId":2588,"title":"I Who Have Never Known Men"}',
+    )
+  })
+
   describe('an upload', () => {
     const UPLOAD = {
       ...DOWNLOAD,

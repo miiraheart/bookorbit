@@ -979,20 +979,21 @@ describe('RequestVerificationService review surface', () => {
   });
 
   it('files a held import and settles its request even when pairing it breaks', async () => {
-    const { service, requests, pairing } = makeService({ requestRow: { mediaKind: 'ebook', userId: 1 } });
-    const works = { findSameWorkBooks: vi.fn().mockRejectedValue(new Error('db down')) };
+    const { service, requests, pairing } = makeService({ requestRow: { mediaKind: 'ebook', userId: 1, sourceBookId: null } });
+    const works = { findSameWorkBooksMany: vi.fn().mockRejectedValue(new Error('db down')) };
     const real = new RequestImportPairingService(
       { findActingUser: vi.fn().mockResolvedValue({ id: 1, isSuperuser: true }) } as never,
       { findAccessibleLibraryIds: vi.fn().mockResolvedValue([2]) } as never,
       works as never,
       {} as never,
       {} as never,
+      { updateIf: vi.fn().mockResolvedValue(undefined) } as never,
     );
     pairing.pairImported.mockImplementation((row: BookRequestRow, bookId: number) => real.pairImported(row, bookId));
 
     await expect(service.fileHeldImport(7, { id: 9 } as never)).resolves.toBeUndefined();
 
-    expect(works.findSameWorkBooks).toHaveBeenCalled();
+    expect(works.findSameWorkBooksMany).toHaveBeenCalled();
     expect(requests.updateIf).toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available', matchedBookId: 55 }));
     await expect(pairing.pairImported.mock.results[0]!.value).resolves.toEqual({ kind: 'failed' });
   });

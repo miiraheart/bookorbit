@@ -276,6 +276,20 @@ export const BOOK_REQUEST_HANDBACK_CODES = [
    * disk, so nothing was imported. Carries `path`, the location BookOrbit tried to read.
    */
   "DOWNLOAD_UNREADABLE",
+  /**
+   * Not failures: the book was filed, but not linked to the book the request named as the same work
+   * (the book it was asked for from, the other half of its pair, or the copy it was asked for beside
+   * anyway), so it does not sit on the shelf as a silent orphan. Each says why: another stated
+   * language, another edition (volume, part, abridgement), another title, a full link group, that
+   * book gone or hidden from the requester, or the link itself failing. Carry `bookId` and `title`
+   * where that book is known.
+   */
+  "NOT_LINKED_LANGUAGE",
+  "NOT_LINKED_EDITION",
+  "NOT_LINKED_TITLE",
+  "NOT_LINKED_GROUP_FULL",
+  "NOT_LINKED_UNAVAILABLE",
+  "NOT_LINKED_FAILED",
 ] as const;
 
 export type BookRequestHandbackCode = (typeof BOOK_REQUEST_HANDBACK_CODES)[number];
@@ -468,7 +482,8 @@ export interface BookRequestItem extends BookRequestWorkSnapshot {
   statusReason: string | null;
   /**
    * Set only where a failure has been classified, which today means automation handing a request
-   * back or a finished download that could not be read. Null elsewhere, and the UI falls back to
+   * back or a finished download that could not be read, and on an available request filed without
+   * the link it named (the `NOT_LINKED_*` codes). Null elsewhere, and the UI falls back to
    * `statusReason` when it is.
    */
   failureCode: BookRequestHandbackCode | null;

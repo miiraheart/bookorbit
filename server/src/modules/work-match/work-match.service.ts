@@ -22,6 +22,8 @@ export type { WorkVisibility } from './work-match.repository';
 export type { WorkIdentityInput } from './work-match-keys';
 
 export type WorkMatchConfidence = 'certain' | 'probable';
+/** What sets a named book apart from the identity, so it is not certain: another stated language, or another edition. */
+export type WorkMatchConflict = 'language' | 'edition';
 export type WorkMatchReason = 'named' | 'isbn' | 'provider' | 'link' | 'work' | 'title';
 
 export interface SameWorkQuery {
@@ -80,6 +82,8 @@ export interface SameWorkMatch {
   viaBookId: number | null;
   /** The media this book holds, judged by its content files. */
   media: BookRequestMediaKind[];
+  /** For `named`: why a book a person named is only probable. Absent when nothing conflicts. */
+  conflict?: WorkMatchConflict;
 }
 
 /** A present book as the matcher reads it, for a caller that weighs a match against a rule of its own. */
@@ -265,10 +269,24 @@ export class WorkMatchService {
     return queries.map((query, index) => {
       const excluded = new Set([...(query.excludeBookIds ?? []), ...(query.fromBookIds ?? [])]);
       const found = new Map<number, SameWorkMatch>();
-      const add = (row: WorkBookRow, matchedOn: WorkMatchReason, confidence: WorkMatchConfidence, viaBookId: number | null) => {
+      const add = (
+        row: WorkBookRow,
+        matchedOn: WorkMatchReason,
+        confidence: WorkMatchConfidence,
+        viaBookId: number | null,
+        conflict: WorkMatchConflict | null = null,
+      ) => {
         const media = mediaOf(row);
         if (excluded.has(row.bookId) || (query.medium && !media.includes(query.medium))) return;
-        const match: SameWorkMatch = { bookId: row.bookId, libraryId: row.libraryId, confidence, matchedOn, viaBookId, media };
+        const match: SameWorkMatch = {
+          bookId: row.bookId,
+          libraryId: row.libraryId,
+          confidence,
+          matchedOn,
+          viaBookId,
+          media,
+          ...(conflict ? { conflict } : {}),
+        };
         const known = found.get(row.bookId);
         found.set(row.bookId, known ? stronger(known, match) : match);
       };
@@ -300,7 +318,11 @@ export class WorkMatchService {
       };
 
       for (const { row, reason } of direct[index]) add(row, reason, directConfidence(row, reason), null);
-      for (const row of named) add(row, 'named', confidenceOf('named', agreementWith(row), { intended: true }), null);
+      for (const row of named) {
+        const agreement = agreementWith(row);
+        const conflict = agreement.language === 'conflict' ? 'language' : agreement.edition === 'conflict' ? 'edition' : null;
+        add(row, 'named', confidenceOf('named', agreement, { intended: true }), null, conflict);
+      }
       // A link is somebody's word that two records are one work, not that they are one edition in one
       // language. Reached from the book asked about or one a person named, it is that person's intent
       // and holds unless the editions conflict; reached through a match, it holds only as far as that

@@ -139,9 +139,11 @@ export const bookRequests = pgTable(
     targetBookId: integer('target_book_id').references(() => books.id, { onDelete: 'set null' }),
 
     /**
-     * The book whose page the request was made from, for its other format, whether or not the files
-     * can join it. Unlike `targetBookId` it is never cleared, so an import filed as a book of its own,
-     * in a library that refuses this format, is still linked to it as the same work.
+     * The book the requester named as this same work: the book whose page the request was made from
+     * (for its other format, whether or not the files can join it), the book the other half of its
+     * pair landed as, or the copy a "request anyway" was held against (another edition of it). Unlike
+     * `targetBookId` it is never cleared, so an import filed as a book of its own, wherever it lands,
+     * is still linked to it as the same work unless the editions conflict.
      */
     sourceBookId: integer('source_book_id').references(() => books.id, { onDelete: 'set null' }),
 

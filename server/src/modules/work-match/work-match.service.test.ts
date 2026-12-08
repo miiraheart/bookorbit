@@ -221,7 +221,7 @@ describe('WorkMatchService.findSameWorkBooks', () => {
       fileEditionKey(null, 'Dune Part 1 of 2'),
     ]) {
       expect(await ask(fileEdition)).toEqual([
-        expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'named' }),
+        expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'named', conflict: 'edition' }),
         expect.objectContaining({ bookId: 2, confidence: 'probable', matchedOn: 'link' }),
       ]);
     }
@@ -236,7 +236,7 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     }
   });
 
-  it('returns a named book, and the books linked to it, as certain unless the editions conflict', async () => {
+  it('returns a named book, and the books linked to it, as certain unless the editions conflict, saying which side conflicts', async () => {
     const imported = book({ bookId: 10, title: 'Dune', formats: ['m4b'] });
     const named = book({ bookId: 1, libraryId: 19, title: 'Dune', formats: ['epub'], language: 'en', linkGroupId: 5 });
     const linkedEbook = book({ bookId: 2, title: 'Dune', formats: ['pdf'], linkGroupId: 5 });
@@ -249,7 +249,15 @@ describe('WorkMatchService.findSameWorkBooks', () => {
 
     const french = makeService([{ ...imported, language: 'fr' }, named]);
     const [frenchMatch] = await french.service.findSameWorkBooks({ identity: {}, fromBookIds: [10], namedBookIds: [1], medium: 'ebook' }, null);
-    expect(frenchMatch).toMatchObject({ bookId: 1, confidence: 'probable', matchedOn: 'named' });
+    expect(frenchMatch).toEqual({
+      bookId: 1,
+      libraryId: 19,
+      confidence: 'probable',
+      matchedOn: 'named',
+      viaBookId: null,
+      media: ['ebook'],
+      conflict: 'language',
+    });
   });
 
   it('ignores a named book the viewer cannot see, or one in the wrong medium', async () => {

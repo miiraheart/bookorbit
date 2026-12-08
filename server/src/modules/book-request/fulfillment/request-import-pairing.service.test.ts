@@ -21,6 +21,7 @@ const HARPMAN_REQUEST = {
   providerKey: 'amazon',
   providerId: 'B09QJ8L8FF',
   metadataSources: [],
+  sourceBookId: null,
 } as unknown as BookRequestRow;
 
 /** The ebook already in the English library. */
@@ -91,8 +92,9 @@ function setup(
   const auth = { findActingUser: vi.fn().mockResolvedValue(REQUESTER) };
   const libraries = { findAccessibleLibraryIds: vi.fn().mockResolvedValue(options.libraryIds ?? [13, 14, 15, 16]) };
   const works = new WorkMatchService(repo as unknown as WorkMatchRepository);
-  const service = new RequestImportPairingService(auth as never, libraries as never, works, links, readAlongPairs as never);
-  return { service, repo, linkRepo, store, readAlongPairs, auth };
+  const requests = { updateIf: vi.fn().mockResolvedValue({ id: 1 }) };
+  const service = new RequestImportPairingService(auth as never, libraries as never, works, links, readAlongPairs as never, requests as never);
+  return { service, repo, linkRepo, links, store, readAlongPairs, auth, requests };
 }
 
 beforeEach(() => {
@@ -213,23 +215,29 @@ describe('RequestImportPairingService', () => {
       await expect(service.pairImported({ ...fromPage, isbn13: null } as BookRequestRow, 900)).resolves.toEqual({ kind: 'linked', bookId: 501 });
     });
 
-    it('only suggests it when the ebook is French and the import English', async () => {
-      const { service, linkRepo, store } = setup([{ ...pageEbook, language: 'fr' }, imported], { libraryIds: [14, 19] });
+    it('only suggests it when the ebook is French and the import English, and says on the request it is another language', async () => {
+      const { service, linkRepo, store, requests } = setup([{ ...pageEbook, language: 'fr' }, imported], { libraryIds: [14, 19] });
 
       await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'suggested', bookIds: [501] });
       expect(linkRepo.transaction).not.toHaveBeenCalled();
       expect(store.suggested).toEqual({ '900': [501] });
+      expect(requests.updateIf).toHaveBeenCalledExactlyOnceWith(109, ['available'], {
+        statusReason: 'Not linked to "I Who Have Never Known Men": it is in another language',
+        failureCode: 'NOT_LINKED_LANGUAGE',
+        failureMeta: { bookId: 501, title: 'I Who Have Never Known Men' },
+      });
     });
 
     it.each([
       ['its release says abridged', { releaseTitle: 'Jacqueline Harpman - I Who Have Never Known Men (Abridged) [2019] 64kbps' }],
       ['its tags say abridged', { embedded: { title: 'I Who Have Never Known Men', abridged: true } }],
       ['its tags name one part', { embedded: { title: 'I Who Have Never Known Men, Part One' } }],
-    ])('only suggests the plain ebook when %s, though it was filed under the ebook title', async (_case, file) => {
-      const { service, linkRepo } = setup([pageEbook, imported], { libraryIds: [14, 19] });
+    ])('only suggests the plain ebook when %s, though it was filed under the ebook title, and says it is another edition', async (_case, file) => {
+      const { service, linkRepo, requests } = setup([pageEbook, imported], { libraryIds: [14, 19] });
 
       await expect(service.pairImported(fromPage, 900, file)).resolves.toEqual({ kind: 'suggested', bookIds: [501] });
       expect(linkRepo.transaction).not.toHaveBeenCalled();
+      expect(requests.updateIf).toHaveBeenCalledWith(109, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_EDITION' }));
     });
 
     it('still links it when its release and tags only say unabridged', async () => {
@@ -242,11 +250,32 @@ describe('RequestImportPairingService', () => {
       await expect(service.pairImported(fromPage, 900, file)).resolves.toEqual({ kind: 'linked', bookId: 501 });
     });
 
-    it('does not reach an ebook the requester cannot see', async () => {
-      const { service, linkRepo } = setup([pageEbook, imported], { libraryIds: [14] });
+    it('does not reach an ebook the requester cannot see, and says so on the request without naming it', async () => {
+      const { service, linkRepo, requests } = setup([pageEbook, imported], { libraryIds: [14] });
 
       await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'none' });
       expect(linkRepo.transaction).not.toHaveBeenCalled();
+      expect(requests.updateIf).toHaveBeenCalledExactlyOnceWith(109, ['available'], {
+        statusReason: 'Not linked to the book it named: that book is gone or hidden from the requester',
+        failureCode: 'NOT_LINKED_UNAVAILABLE',
+        failureMeta: { bookId: 501 },
+      });
+    });
+
+    it('records nothing once it is linked, nor when it was filed into the very book it named', async () => {
+      const { service, requests } = setup([pageEbook, imported], { libraryIds: [14, 19] });
+
+      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'linked', bookId: 501 });
+      await expect(service.pairImported(fromPage, 501)).resolves.toEqual({ kind: 'none' });
+      expect(requests.updateIf).not.toHaveBeenCalled();
+    });
+
+    it('says the link group is full when the ebook cannot take another member', async () => {
+      const { service, links, requests } = setup([pageEbook, imported], { libraryIds: [14, 19] });
+      vi.spyOn(links, 'linkSameWork').mockResolvedValue('group_full');
+
+      await expect(service.pairImported(fromPage, 900)).resolves.toEqual({ kind: 'group_full', bookId: 501 });
+      expect(requests.updateIf).toHaveBeenCalledWith(109, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_GROUP_FULL' }));
     });
 
     it('links to the page book once a join that fell through clears the target, as a held import filed later still names it', async () => {
@@ -371,12 +400,16 @@ describe('RequestImportPairingService', () => {
     expect(store.suggested).toEqual({ '6618': [7001] });
   });
 
-  it('reports a failure instead of throwing, so the import stands', async () => {
-    const { service, repo, linkRepo } = setup([EBOOK_2588, AUDIOBOOK_6618]);
+  it('reports a failure instead of throwing, so the import stands, and says so on a request that named a book', async () => {
+    const { service, repo, linkRepo, requests } = setup([EBOOK_2588, AUDIOBOOK_6618]);
     repo.findCandidates.mockRejectedValue(new Error('db down'));
 
     await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'failed' });
     expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(requests.updateIf).not.toHaveBeenCalled();
+
+    await expect(service.pairImported({ ...HARPMAN_REQUEST, sourceBookId: 2588 } as BookRequestRow, 6618)).resolves.toEqual({ kind: 'failed' });
+    expect(requests.updateIf).toHaveBeenCalledWith(109, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_FAILED' }));
   });
 });
 
@@ -480,5 +513,79 @@ describe('a pair owned in neither format, asked for into two libraries', () => {
 
     await expect(service.pairImported(rows.get(202)!, 9102)).resolves.toEqual({ kind: 'suggested', bookIds: [9101] });
     expect(linkRepo.addMembers).not.toHaveBeenCalled();
+  });
+});
+
+describe('a copy asked for anyway beside the book it was held against', () => {
+  /** The ebook on the shelf the request was held against, linked to its audiobook. */
+  const HELD: WorkBookRow = {
+    bookId: 2606,
+    libraryId: 16,
+    title: 'The Darkening',
+    subtitle: null,
+    authors: ['Sunya Mara'],
+    language: 'en',
+    abridged: false,
+    isbn10: null,
+    isbn13: '9781529355529',
+    providerIds: [],
+    formats: ['epub'],
+    linkGroupId: 600,
+  };
+  const HELD_AUDIOBOOK: WorkBookRow = { ...HELD, bookId: 2607, libraryId: 14, isbn13: null, formats: ['m4b'] };
+  const memberships = [
+    { bookId: 2606, groupId: 600, leadBookId: 2606 },
+    { bookId: 2607, groupId: 600, leadBookId: 2606 },
+  ];
+  const asked = (title: string) =>
+    ({
+      ...HARPMAN_REQUEST,
+      id: 300,
+      mediaKind: 'ebook',
+      title,
+      authors: ['Sunya Mara'],
+      isbn13: '9781529355529',
+      providerKey: null,
+      providerId: null,
+      sourceBookId: 2606,
+    }) as unknown as BookRequestRow;
+  const copy = (overrides: Partial<WorkBookRow>): WorkBookRow => ({
+    ...HELD,
+    bookId: 7100,
+    libraryId: 19,
+    isbn13: null,
+    linkGroupId: null,
+    ...overrides,
+  });
+
+  it('links it to that book as another edition, into the group that book is in', async () => {
+    const { service, linkRepo, requests } = setup([HELD, HELD_AUDIOBOOK, copy({})], { libraryIds: [14, 16, 19], linkMemberships: memberships });
+
+    await expect(service.pairImported(asked('The Darkening'), 7100)).resolves.toMatchObject({ kind: 'linked' });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 600, [7100], 1);
+    expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+
+  it('never links it under another title, to that book or to the books linked to it, and says why on the request', async () => {
+    const { service, linkRepo, requests } = setup([HELD, HELD_AUDIOBOOK, copy({ title: 'The Lightstruck' })], {
+      libraryIds: [14, 16, 19],
+      linkMemberships: memberships,
+    });
+
+    await expect(service.pairImported(asked('The Lightstruck'), 7100)).resolves.not.toMatchObject({ kind: 'linked' });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenCalledExactlyOnceWith(300, ['available'], {
+      statusReason: 'Not linked to "The Darkening": it has another title',
+      failureCode: 'NOT_LINKED_TITLE',
+      failureMeta: { bookId: 2606, title: 'The Darkening' },
+    });
+  });
+
+  it('does not link a copy in another language, and says so', async () => {
+    const { service, linkRepo, requests } = setup([HELD, copy({ language: 'fr' })], { libraryIds: [16, 19] });
+
+    await expect(service.pairImported(asked('The Darkening'), 7100)).resolves.not.toMatchObject({ kind: 'linked' });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenCalledWith(300, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_LANGUAGE' }));
   });
 });

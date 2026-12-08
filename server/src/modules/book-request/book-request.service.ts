@@ -597,7 +597,8 @@ export class BookRequestService {
     const reachable = await this.reachableLibraryIds(subject);
     const seesRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
     const ownedScope = workVisibilityFor(subject, reachable, { ignoreContentFilters: seesRequestedBooks });
-    const owned = requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, sourceBookId === null ? [] : [sourceBookId]);
+    const match = await this.dedupe.findOwnedBookFor(work, ownedScope, sourceBookId === null ? [] : [sourceBookId]);
+    const owned = requestAnyway ? null : match;
     if (owned?.confidence === 'probable') {
       throw possiblyOwnedRefusal(half.mediaKind, await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)));
     }
@@ -681,7 +682,9 @@ export class BookRequestService {
       targetFolderId,
       matchedBookId: existingBookId,
       targetBookId: availableOnCreate ? null : (joinsBook?.bookId ?? null),
-      sourceBookId,
+      // A copy asked for anyway beside the one it was held against is another edition of that book
+      // by the requester's word, so it is linked to it when it lands rather than left an orphan.
+      sourceBookId: sourceBookId ?? (requestAnyway ? (match?.bookId ?? null) : null),
       dedupeKey: primaryDedupeKey(work),
       decidedByUserId: approvedOnCreate ? subject.id : null,
       decidedAt: approvedOnCreate ? new Date() : null,

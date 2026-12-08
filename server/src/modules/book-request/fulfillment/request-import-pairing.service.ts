@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { isBookRequestMediaKind, type BookRequestMediaKind } from '@bookorbit/types';
+import { isBookRequestMediaKind, type BookRequestHandbackCode, type BookRequestMediaKind } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import type { BookRequestRow } from '../../../db/schema';
@@ -8,9 +8,10 @@ import { BookLinkService, type SameWorkLinkOutcome } from '../../book-link/book-
 import { LibraryService } from '../../library/library.service';
 import { suggestReadAlongCandidate } from '../../read-aloud-pairs/read-aloud-pairs-store';
 import { ReadAloudPairsRepository } from '../../read-aloud-pairs/read-aloud-pairs.repository';
-import { fileEditionKey } from '../../work-match/work-match-keys';
-import { WorkMatchService, workVisibilityFor } from '../../work-match/work-match.service';
+import { fileEditionKey, sameWorkTitle, workTitleKey } from '../../work-match/work-match-keys';
+import { WorkMatchService, workVisibilityFor, type SameWorkQuery, type WorkBook, type WorkMatchConflict } from '../../work-match/work-match.service';
 import { requestWorkIdentity } from '../book-request-dedupe.service';
+import { BookRequestRepository } from '../book-request.repository';
 
 const OTHER_MEDIUM: Record<BookRequestMediaKind, BookRequestMediaKind> = { ebook: 'audiobook', audiobook: 'ebook' };
 
@@ -23,16 +24,39 @@ export interface ImportedFileNames {
 export type ImportPairingOutcome =
   { kind: SameWorkLinkOutcome; bookId: number } | { kind: 'suggested'; bookIds: number[] } | { kind: 'none' | 'skipped' | 'failed' };
 
+/** Why the book a request named as the same work was not linked, which the request records and shows. */
+type NotLinkedReason = WorkMatchConflict | 'title' | 'group_full' | 'unavailable' | 'failed';
+
+const NOT_LINKED_CODES: Record<NotLinkedReason, BookRequestHandbackCode> = {
+  language: 'NOT_LINKED_LANGUAGE',
+  edition: 'NOT_LINKED_EDITION',
+  title: 'NOT_LINKED_TITLE',
+  group_full: 'NOT_LINKED_GROUP_FULL',
+  unavailable: 'NOT_LINKED_UNAVAILABLE',
+  failed: 'NOT_LINKED_FAILED',
+};
+
+const NOT_LINKED_PROSE: Record<NotLinkedReason, string> = {
+  language: 'it is in another language',
+  edition: 'it is another edition',
+  title: 'it has another title',
+  group_full: 'its link group is full',
+  unavailable: 'that book is gone or hidden from the requester',
+  failed: 'linking failed',
+};
+
 /**
  * Ties a request's files, once filed as a book of their own, to the same work already on the shelf
  * in the other medium, so an audiobook request meets the ebook in another library and the reverse.
  *
  * Only books the requester can see are considered: the libraries they reach, under their content
  * filters. A certain match is linked; anything weaker is only put forward on the read-along page.
- * The book whose page the request was made from was named by the requester, so it is linked
- * unless the two editions conflict (another stated language, another
- * volume, abridged against unabridged), or the file's own tags or release name say abridged, one
- * part or another volume where that book does not. Never fails the import.
+ * The request's source book was named by the requester (the book whose page it was made from, the
+ * other half of its pair once that landed, or the copy it was asked for beside anyway), so it is
+ * linked, in either medium, unless its title is another one or the two editions conflict (another
+ * stated language, another volume, abridged against unabridged), or the file's own tags or release
+ * name say abridged, one part or another volume where that book does not. When that book is not
+ * linked the request records why, so the import is never a silent orphan. Never fails the import.
  */
 @Injectable()
 export class RequestImportPairingService {
@@ -44,6 +68,7 @@ export class RequestImportPairingService {
     private readonly works: WorkMatchService,
     private readonly links: BookLinkService,
     private readonly readAlongPairs: ReadAloudPairsRepository,
+    private readonly requests: BookRequestRepository,
   ) {}
 
   async pairImported(request: BookRequestRow, bookId: number, file: ImportedFileNames = {}): Promise<ImportPairingOutcome> {
@@ -61,34 +86,55 @@ export class RequestImportPairingService {
       this.logger.warn(
         `[${event}] [fail] requestId=${request.id} bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - the import stands, unpaired`,
       );
+      if (request.sourceBookId !== null) await this.recordNotLinked(request, 'failed', null);
       return { kind: 'failed' };
     }
   }
 
   private async pair(request: BookRequestRow, bookId: number, file: ImportedFileNames): Promise<ImportPairingOutcome> {
     if (!isBookRequestMediaKind(request.mediaKind)) return { kind: 'skipped' };
+    // Filed into the very book it named, so there is nothing left to tie together.
+    if (bookId === request.sourceBookId) return { kind: 'none' };
     const requester = await this.auth.findActingUser(request.userId);
     if (!requester) return { kind: 'skipped' };
 
     const visibility = workVisibilityFor(requester, await this.libraries.findAccessibleLibraryIds(requester));
-    // The language the request asked for says nothing about what was downloaded: only the imported
-    // book's own counts, so an English file grabbed for a French request is never linked as certain.
-    // Only the book whose page the request was made from: where the files were told to land can be a server match.
-    const named = request.sourceBookId === null ? [] : [request.sourceBookId];
-    const matches = await this.works.findSameWorkBooks(
-      {
-        identity: { ...requestWorkIdentity(request), language: null },
-        fromBookIds: [bookId],
-        namedBookIds: named,
-        fileEdition: fileEditionKey(file.embedded ?? null, file.releaseTitle ?? null),
-        medium: OTHER_MEDIUM[request.mediaKind],
-      },
+    const [source] = request.sourceBookId === null ? [] : await this.works.describeBooks([request.sourceBookId], visibility);
+    // A source in the requested medium is the copy this one was asked for beside anyway: another
+    // edition of it, but only under the same title, since the hold may have rested on a shared ISBN
+    // alone ("The Lightstruck" held against "The Darkening"). The other medium's book was named outright.
+    const sameMediumSource = source?.media.includes(request.mediaKind) ?? false;
+    const sourceAgrees =
+      source !== undefined &&
+      (!sameMediumSource || sameWorkTitle(workTitleKey(request.title, request.subtitle), workTitleKey(source.title, source.subtitle)));
+    // Only the request's source: where the files were told to land can be a server match.
+    const named = sourceAgrees ? [source.bookId] : [];
+    const query = (medium: BookRequestMediaKind, namedBookIds: number[]): SameWorkQuery => ({
+      // The language the request asked for says nothing about what was downloaded: only the imported
+      // book's own counts, so an English file grabbed for a French request is never linked as certain.
+      identity: { ...requestWorkIdentity(request), language: null },
+      fromBookIds: [bookId],
+      namedBookIds,
+      fileEdition: fileEditionKey(file.embedded ?? null, file.releaseTitle ?? null),
+      medium,
+    });
+    const [matches, sameMedium = []] = await this.works.findSameWorkBooksMany(
+      [query(OTHER_MEDIUM[request.mediaKind], named), ...(sameMediumSource && sourceAgrees ? [query(request.mediaKind, named)] : [])],
       visibility,
     );
 
     // The matcher's order: certain first, then the named book, ISBN, provider id, link, then the lowest id.
-    const certain = matches.find((match) => match.confidence === 'certain');
-    if (certain) return { kind: await this.links.linkSameWork(certain.bookId, bookId, request.userId), bookId: certain.bookId };
+    const certain = matches.find((match) => match.confidence === 'certain') ?? sameMedium.find((match) => match.confidence === 'certain');
+    if (certain) {
+      const kind = await this.links.linkSameWork(certain.bookId, bookId, request.userId);
+      if (kind === 'group_full' && source) await this.recordNotLinked(request, 'group_full', source);
+      return { kind, bookId: certain.bookId };
+    }
+
+    if (request.sourceBookId !== null) {
+      const conflict = [...matches, ...sameMedium].find((match) => match.bookId === request.sourceBookId)?.conflict;
+      await this.recordNotLinked(request, source && !sourceAgrees ? 'title' : (conflict ?? 'unavailable'), source ?? null);
+    }
 
     const probable = matches.map((match) => match.bookId);
     if (probable.length === 0) return { kind: 'none' };
@@ -97,5 +143,27 @@ export class RequestImportPairingService {
       for (const other of probable) suggestReadAlongCandidate(store, audiobook ? bookId : other, audiobook ? other : bookId);
     });
     return { kind: 'suggested', bookIds: probable };
+  }
+
+  /**
+   * Says on the filed request why the book it named was not linked. Only on an available request,
+   * so a later retry or a person's decision is never overwritten, and never fails the import.
+   */
+  private async recordNotLinked(request: BookRequestRow, reason: NotLinkedReason, source: WorkBook | null): Promise<void> {
+    const title = source?.title?.trim() || null;
+    try {
+      await this.requests.updateIf(request.id, ['available'], {
+        statusReason: `Not linked to ${title ? `"${title}"` : 'the book it named'}: ${NOT_LINKED_PROSE[reason]}`,
+        failureCode: NOT_LINKED_CODES[reason],
+        failureMeta: { bookId: request.sourceBookId!, ...(title ? { title } : {}) },
+      });
+      this.logger.log(
+        `[book_request.import_pairing] [end] requestId=${request.id} sourceBookId=${request.sourceBookId} reason=${reason} - the book the request named was not linked, recorded on the request`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `[book_request.import_pairing] [fail] requestId=${request.id} sourceBookId=${request.sourceBookId} reason=${reason} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - could not record why the book was not linked`,
+      );
+    }
   }
 }
