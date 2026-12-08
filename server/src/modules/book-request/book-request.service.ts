@@ -600,9 +600,10 @@ export class BookRequestService {
     const ownedScope = workVisibilityFor(subject, reachable, { ignoreContentFilters: seesRequestedBooks });
     const match = await this.dedupe.findOwnedBookFor(work, ownedScope, sourceBookId === null ? [] : [sourceBookId]);
     const owned = requestAnyway ? null : match;
-    if (owned?.confidence === 'probable') {
-      throw possiblyOwnedRefusal(half.mediaKind, await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)));
-    }
+    const hintScope = workVisibilityFor(subject, reachable);
+    if (owned?.confidence === 'probable') throw possiblyOwnedRefusal(half.mediaKind, await this.dedupe.ownedHint(owned.bookId, hintScope));
+    // The copy asked for anyway is named as its source only when the refusal could name it too.
+    const heldAgainst = requestAnyway && match ? await this.dedupe.ownedHint(match.bookId, hintScope) : null;
     const existingBookId = owned?.bookId ?? null;
 
     let targetLibraryId: number | null = null;
@@ -694,10 +695,7 @@ export class BookRequestService {
       // A book this request was aimed at but does not join is still the same work by the requester's
       // word, and so is a copy asked for anyway beside the one it was held against (another edition
       // of it): either is linked to it when it lands rather than left an orphan.
-      sourceBookId:
-        sourceBookId ??
-        (!availableOnCreate && half.targetBook && !joins ? half.targetBook.bookId : null) ??
-        (requestAnyway ? (match?.bookId ?? null) : null),
+      sourceBookId: sourceBookId ?? (!availableOnCreate && half.targetBook && !joins ? half.targetBook.bookId : null) ?? heldAgainst?.bookId ?? null,
       dedupeKey: primaryDedupeKey(work),
       decidedByUserId: approvedOnCreate ? subject.id : null,
       decidedAt: approvedOnCreate ? new Date() : null,

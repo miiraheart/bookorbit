@@ -3298,6 +3298,18 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(repo.create).not.toHaveBeenCalled();
   });
 
+  it('never names a book the filters hide as the source of a copy asked for anyway beside it', async () => {
+    const { service, repo } = withShelf([14, 16]);
+    const exempt = { ...noFilters, excludeTagIds: [HIDDEN_TAG], exemptRequestsFromUserId: 1 };
+
+    await service.submit(
+      { ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624', requestAnyway: true },
+      user({ contentFilters: exempt }),
+    );
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', sourceBookId: null }), expect.any(Array));
+  });
+
   it.each<[string, Partial<WorkBookRow>, Record<string, unknown>]>([
     [
       'Dune: House Atreides by Brian Herbert, asked for Dune by Frank Herbert',
