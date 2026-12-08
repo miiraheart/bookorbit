@@ -166,7 +166,7 @@ describe('GoodreadsView', () => {
     vi.mocked(requestGoodreadsBook)
       .mockReset()
       .mockRejectedValueOnce(new ApiError('held', 409, 'SUBMIT_POSSIBLY_OWNED', null, { mediaKind: 'ebook', bookId: 2677, title: 'Gallant' }))
-      .mockResolvedValueOnce({ request: { id: 31, status: 'pending' }, subscribed: false, possiblyOwned: null })
+      .mockResolvedValueOnce({ request: { id: 31, status: 'pending' }, subscribed: false })
     const wrapper = await mountView()
     const remote = wrapper.findAll('[data-testid="goodreads-remote"]').find((entry) => entry.text().includes('Book wanted'))!
     await remote.find('[data-testid="goodreads-row-select"]').trigger('change')

@@ -257,13 +257,10 @@ describe('useRequestSubmission for a pair', () => {
     }
   })
 
-  it('sends request anyway only when asked, and keeps the hint the server answered with', async () => {
+  it('sends request anyway only when asked', async () => {
     api
       .mockResolvedValueOnce({ ok: true, json: async () => ({ request: { id: 12, status: 'available' }, subscribed: false }) } as Response)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ request: { id: 13, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 7, title: 'Dune' } }),
-      } as Response)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ request: { id: 13, status: 'pending' }, subscribed: false }) } as Response)
     const scope = effectScope()
     const state = scope.run(() => useRequestSubmission())!
 
@@ -272,7 +269,6 @@ describe('useRequestSubmission for a pair', () => {
 
     expect(JSON.parse(api.mock.calls[0]![1]!.body as string)).not.toHaveProperty('requestAnyway')
     expect(JSON.parse(api.mock.calls[1]![1]!.body as string)).toMatchObject({ requestAnyway: true })
-    expect(state.getAvailability(dune)?.possiblyOwnedBookId).toBe(7)
     scope.stop()
   })
 

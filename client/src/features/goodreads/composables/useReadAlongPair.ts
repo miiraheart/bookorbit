@@ -130,7 +130,6 @@ export function useReadAlongPair(canManage: () => boolean) {
         status: state.status,
         selfServe: state.selfServe === true,
         created: false,
-        possiblyOwned: null,
       }))
     } else {
       starting.value = true

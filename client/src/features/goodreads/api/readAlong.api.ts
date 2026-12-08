@@ -1,7 +1,6 @@
 import {
   BOOK_REQUEST_MEDIA_KINDS,
   type BookRequestMediaKind,
-  type BookRequestOwnedHint,
   type BookRequestPairSubmitResult,
   type BookRequestStatus,
   type BookRequestSubmitResult,
@@ -18,8 +17,6 @@ export interface ReadAlongRequest {
   status: BookRequestStatus
   selfServe: boolean
   created: boolean
-  /** A copy on the shelf that may be this half. Always null now: the server refuses such a half instead. */
-  possiblyOwned: BookRequestOwnedHint | null
 }
 
 function toRequest(mediaKind: BookRequestMediaKind, result: BookRequestSubmitResult): ReadAlongRequest {
@@ -29,7 +26,6 @@ function toRequest(mediaKind: BookRequestMediaKind, result: BookRequestSubmitRes
     status: result.request.status,
     selfServe: result.request.selfServe === true,
     created: !result.subscribed,
-    possiblyOwned: result.possiblyOwned ?? null,
   }
 }
 

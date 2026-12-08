@@ -65,7 +65,7 @@ describe('useAuthorWorks', () => {
 
   it('files a request under the Hardcover slug in her language, then reads the list again', async () => {
     const state = await setup()
-    requestMock.mockResolvedValue({ request: { id: 3, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    requestMock.mockResolvedValue({ request: { id: 3, status: 'pending' }, subscribed: false })
 
     await state.request(state.remote[0]!, 'audiobook')
 
@@ -79,18 +79,9 @@ describe('useAuthorWorks', () => {
     expect(state.requestingSlug).toBeNull()
   })
 
-  it('names the copy a request may duplicate, as the request form does', async () => {
-    const state = await setup()
-    requestMock.mockResolvedValue({ request: { id: 3, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 9, title: 'Embassytown' } })
-
-    await state.request(state.remote[0]!, 'ebook')
-
-    expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(expect.any(String), { description: 'You may already have this: Embassytown' })
-  })
-
   it('says a book the server settled on the shelf is there, and asks past the check on Request anyway', async () => {
     const state = await setup()
-    requestMock.mockResolvedValueOnce({ request: { id: 3, status: 'available' }, subscribed: false, possiblyOwned: null })
+    requestMock.mockResolvedValueOnce({ request: { id: 3, status: 'available' }, subscribed: false })
 
     await state.request(state.remote[0]!, 'ebook')
 
@@ -98,7 +89,7 @@ describe('useAuthorWorks', () => {
     expect(message).toBe('Already in your library')
     expect(options.action.label).toBe('Request anyway')
 
-    requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false })
     options.action.onClick()
     await flushPromises()
 
@@ -122,7 +113,7 @@ describe('useAuthorWorks', () => {
     options.cancel.onClick()
     expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 9 } })
 
-    requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false })
     options.action.onClick()
     await flushPromises()
 

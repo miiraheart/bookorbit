@@ -2,7 +2,6 @@ import {
   GOODREADS_PROVIDER_KEY,
   type BookRequestBulkResult,
   type BookRequestMediaKind,
-  type BookRequestOwnedHint,
   type BookRequestSubmitResult,
   type GoodreadsItemDetail,
   type GoodreadsOverview,
@@ -70,15 +69,10 @@ export function removeGoodreadsSource(id: string): Promise<GoodreadsOverview> {
   return apiJson<GoodreadsOverview>(`${BASE}/sources/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'goodreads.sourceRemoveFailed')
 }
 
-/**
- * What one request from a row came back as. `subscribed` is a request somebody already made, and
- * `possiblyOwned` a copy on the shelf that may be this book, always null now that the server refuses
- * such a request with `SUBMIT_POSSIBLY_OWNED` instead.
- */
+/** What one request from a row came back as. `subscribed` is a request somebody already made. */
 export interface GoodreadsRequestOutcome {
   request: GoodreadsRequestState
   subscribed: boolean
-  possiblyOwned: BookRequestOwnedHint | null
 }
 
 /** The work as every request from a row describes it, without the series tag: filed under the Goodreads id, or under the row's own provider. */
@@ -111,7 +105,7 @@ export async function requestGoodreadsBook(
   )
   const id = body.request?.id
   if (typeof id !== 'number') return null
-  return { request: { id, status: body.request?.status ?? 'pending' }, subscribed: body.subscribed === true, possiblyOwned: body.possiblyOwned ?? null }
+  return { request: { id, status: body.request?.status ?? 'pending' }, subscribed: body.subscribed === true }
 }
 
 /** BookOrbit's own bulk cancel: each request keeps the file rule cancelling it alone would apply. */

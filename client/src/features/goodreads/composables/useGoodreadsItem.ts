@@ -72,7 +72,6 @@ export function useGoodreadsItem(source: () => string, key: () => string) {
       const outcome = await requestGoodreadsBook(current, language.resolveLanguage(null), kind, requestAnyway)
       announceGoodreadsRequest(t, {
         settled: settledOnShelf(outcome),
-        hint: outcome?.possiblyOwned ?? null,
         message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: current.title }),
         again: requestAnyway ? null : () => void request(kind, true),
       })

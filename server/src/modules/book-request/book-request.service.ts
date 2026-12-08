@@ -412,7 +412,7 @@ export class BookRequestService {
 
     const joined = await this.repo.findById(row.id);
     if (!joined) throw new NotFoundException('Book request not found');
-    return { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned: null };
+    return { request: await this.toItem(joined, subject.id), subscribed: false };
   }
 
   /**
@@ -502,7 +502,7 @@ export class BookRequestService {
         }
         const joined = await this.repo.findById(rowIds.get(mediaKind)!);
         if (!joined) throw new NotFoundException('Book request not found');
-        results.set(mediaKind, { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned: null });
+        results.set(mediaKind, { request: await this.toItem(joined, subject.id), subscribed: false });
       }
 
       this.logger.log(

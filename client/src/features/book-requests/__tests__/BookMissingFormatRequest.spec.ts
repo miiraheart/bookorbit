@@ -362,16 +362,6 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.find('[data-test="missing-format-status"]').exists()).toBe(false)
   })
 
-  it('names the copy the request may duplicate once it is made', async () => {
-    const wrapper = await render(['epub'])
-    server.submit = json({ request: requestItem(), subscribed: false, possiblyOwned: { bookId: 7, title: 'Dune (Abridged)' } })
-
-    await wrapper.get('[data-test="missing-format-action"]').trigger('click')
-    await flushPromises()
-
-    expect(state.toastSuccess).toHaveBeenCalledWith('Request submitted', { description: 'You may already have this: Dune (Abridged)' })
-  })
-
   it('holds the request back beside a copy that may already be this format, with Open on it and Request anyway', async () => {
     const wrapper = await render(['epub'])
     server.submit = json({ errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: { mediaKind: 'audiobook', bookId: 2466, title: 'A Very Large Expanse of Sea' } }, false)

@@ -284,7 +284,7 @@ export function useRequestSubmission() {
       ...availability.value,
       [availabilityKey(kind, candidate)]: {
         ownedBookId: getAvailability(candidate, kind)?.ownedBookId ?? null,
-        possiblyOwnedBookId: result.possiblyOwned?.bookId ?? getAvailability(candidate, kind)?.possiblyOwnedBookId ?? null,
+        possiblyOwnedBookId: getAvailability(candidate, kind)?.possiblyOwnedBookId ?? null,
         existingRequestId: result.request.id,
         existingRequestStatus: result.request.status,
         alreadySubscribed: true,

@@ -180,16 +180,6 @@ describe('ReadAlongPairPanel', () => {
     expect(pickTitle(wrapper, 'audiobook')).toBe('Verity a1')
   })
 
-  it('names the copy a half may duplicate', async () => {
-    const handlers = baseHandlers()
-    handlers['POST /api/v1/book-requests/pairs'] = () =>
-      json({ ebook: submitted(41), audiobook: { ...submitted(42), possiblyOwned: { bookId: 9, title: 'Verity (Abridged)' } } }, 201)
-    route(handlers)
-    await mountPanel()
-
-    expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith('Request submitted', { description: 'You may already have this: Verity (Abridged)' })
-  })
-
   it('keeps the new requests when closed, and nothing is sent', async () => {
     route(baseHandlers())
     const wrapper = await mountPanel()

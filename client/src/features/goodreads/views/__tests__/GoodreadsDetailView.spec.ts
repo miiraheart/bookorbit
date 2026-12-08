@@ -98,7 +98,7 @@ describe('GoodreadsDetailView', () => {
   beforeEach(() => {
     vi.mocked(fetchGoodreadsItem).mockReset().mockResolvedValue(fixture)
     vi.mocked(lookupGoodreadsBook).mockReset().mockResolvedValue(candidate)
-    vi.mocked(requestGoodreadsBook).mockReset().mockResolvedValue({ request: { id: 6, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    vi.mocked(requestGoodreadsBook).mockReset().mockResolvedValue({ request: { id: 6, status: 'pending' }, subscribed: false })
   })
 
   it('reads the book by the source and key in its address, so a reload lands on it', async () => {

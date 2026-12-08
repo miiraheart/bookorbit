@@ -97,10 +97,7 @@ async function handleRequest(requestAnyway = false) {
     })
     return
   }
-  const message = t(result.subscribed ? 'bookRequests.search.joinedExisting' : 'bookRequests.search.submitted')
-  const hint = result.possiblyOwned
-  if (hint) toast.success(message, { description: t('bookRequests.search.possiblyOwned', { title: hint.title?.trim() || possiblyOwnedText.value }) })
-  else toast.success(message)
+  toast.success(t(result.subscribed ? 'bookRequests.search.joinedExisting' : 'bookRequests.search.submitted'))
 }
 </script>
 

@@ -68,7 +68,7 @@ describe('goodreads bulk selection', () => {
   it('requests one book at a time and counts what it skipped', async () => {
     const request = vi
       .fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>>()
-      .mockResolvedValueOnce({ request: { id: 10, status: 'approved' }, subscribed: false, possiblyOwned: null })
+      .mockResolvedValueOnce({ request: { id: 10, status: 'approved' }, subscribed: false })
       .mockRejectedValueOnce(new Error('refused'))
     const done = vi.fn<(entry: GoodreadsShelfRow, outcome: GoodreadsRequestOutcome | null) => void>()
 
@@ -82,8 +82,8 @@ describe('goodreads bulk selection', () => {
   it('counts a book the server settled on the shelf as owned', async () => {
     const request = vi
       .fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>>()
-      .mockResolvedValueOnce({ request: { id: 10, status: 'available' }, subscribed: false, possiblyOwned: null })
-      .mockResolvedValueOnce({ request: { id: 11, status: 'pending' }, subscribed: false, possiblyOwned: null })
+      .mockResolvedValueOnce({ request: { id: 10, status: 'available' }, subscribed: false })
+      .mockResolvedValueOnce({ request: { id: 11, status: 'pending' }, subscribed: false })
 
     const summary = await requestRows(rows, 'ebook', request, () => undefined)
 

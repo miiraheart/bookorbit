@@ -68,13 +68,12 @@ async function start(anyway: BookRequestMediaKind[] = []) {
   if (owed.delete(mine)) emit('changed')
 }
 
-/** A half the server settled on a copy it is sure of, or one it may duplicate, is said the way the request form says it. */
+/** A half the server settled on a copy it is sure of is said the way the request form says it. */
 function announceFiled(requestAnyway: boolean) {
   const filed = pair.requests.value
   const settled = filed.some((entry) => settledOnShelf({ request: entry, subscribed: !entry.created }))
-  const hint = filed.find((entry) => entry.possiblyOwned)?.possiblyOwned ?? null
-  if (!settled && !hint) return
-  announceGoodreadsRequest(t, { settled, hint, message: t('bookRequests.search.submitted'), again: requestAnyway ? null : () => void start([...HALVES]) })
+  if (!settled) return
+  announceGoodreadsRequest(t, { settled, message: t('bookRequests.search.submitted'), again: requestAnyway ? null : () => void start([...HALVES]) })
 }
 
 watch(

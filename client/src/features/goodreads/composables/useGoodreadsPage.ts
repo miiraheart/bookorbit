@@ -150,7 +150,6 @@ export function useGoodreadsPage() {
       recordRequest(row.key, kind, outcome?.request ?? null)
       announceGoodreadsRequest(t, {
         settled: settledOnShelf(outcome),
-        hint: outcome?.possiblyOwned ?? null,
         message: gt('requested', { title: row.title }),
         again: requestAnyway ? null : () => void handleRequest(row, kind, true),
       })

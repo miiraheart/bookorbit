@@ -3129,20 +3129,18 @@ describe('BookRequestService.submit already-owned check', () => {
   it('settles the request on the ebook a user without the exemption can see, by edition id in the same language', async () => {
     const { service, repo } = withShelf([14, 16]);
 
-    const result = await service.submit({ ...ebookRequest, ...goodreadsEdition }, user({ contentFilters: noFilters }));
+    await service.submit({ ...ebookRequest, ...goodreadsEdition }, user({ contentFilters: noFilters }));
 
     expect(repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
   });
 
   it('settles on a book in the medium asked for that shares the print ISBN Goodreads sends, beside the same title and author', async () => {
     const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, providerIds: [], formats: ['m4b'] };
     const { service, repo } = withShelf([14, 16], [stamped]);
 
-    const result = await service.submit({ ...ebookRequest, mediaKind: 'audiobook', providerKey: 'goodreads', providerId: '1' }, user());
+    await service.submit({ ...ebookRequest, mediaKind: 'audiobook', providerKey: 'goodreads', providerId: '1' }, user());
 
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 6618 }), expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
   });
 
   it('settles on the same ISBN, title and author in the same medium when neither side states a language, once the source says which medium the ISBN names', async () => {
@@ -3169,9 +3167,8 @@ describe('BookRequestService.submit already-owned check', () => {
     );
     expect(repo.create).not.toHaveBeenCalled();
 
-    const result = await service.submit({ ...ebookRequest, language: undefined, requestAnyway: true }, user());
+    await service.submit({ ...ebookRequest, language: undefined, requestAnyway: true }, user());
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
   });
 
   it('refuses a whole pair when one half may already be on the shelf, then settles neither half on a book of another title once that half is asked anyway', async () => {
@@ -3239,13 +3236,9 @@ describe('BookRequestService.submit already-owned check', () => {
       findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
     });
 
-    const result = await service.submit(
-      { ...ebookRequest, mediaKind: 'audiobook', language: undefined, targetBookId: 2588, fromBookPage: true },
-      user(),
-    );
+    await service.submit({ ...ebookRequest, mediaKind: 'audiobook', language: undefined, targetBookId: 2588, fromBookPage: true }, user());
 
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 6618 }), expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
   });
 
   it('refuses beside the ebook found from the record with the wrong author and ISBN, by title and surname, naming it', async () => {
@@ -3261,13 +3254,12 @@ describe('BookRequestService.submit already-owned check', () => {
     const { service, repo } = withShelf([14, 16], [harpman], { create: vi.fn((data: Record<string, unknown>) => Promise.resolve(row(data))) });
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
-    const result = await service.submit({ ...ebookRequest, requestAnyway: true }, user());
+    await service.submit({ ...ebookRequest, requestAnyway: true }, user());
 
     expect(repo.create).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pending', matchedBookId: null, sourceBookId: 2588 }),
       expect.any(Array),
     );
-    expect(result.possiblyOwned).toBeNull();
     expect(log).toHaveBeenCalledWith(
       expect.stringMatching(/^\[book_request\.request_anyway\] \[end\] requestId=\S+ userId=1 mediaKind=ebook sourceBookId=2588 title="/),
     );
@@ -3349,10 +3341,9 @@ describe('BookRequestService.submit already-owned check', () => {
   ])('neither settles nor hints when the shelf holds %s', async (_case, shelved, asked) => {
     const { service, repo } = withShelf([14, 16], [{ ...harpman, isbn13: null, providerIds: [], ...shelved }]);
 
-    const result = await service.submit({ ...ebookRequest, isbn13: undefined, ...asked }, user());
+    await service.submit({ ...ebookRequest, isbn13: undefined, ...asked }, user());
 
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
   });
 
   /**

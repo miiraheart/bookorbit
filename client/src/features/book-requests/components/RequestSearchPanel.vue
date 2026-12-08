@@ -30,7 +30,6 @@ import {
 import type {
   BookRequestMediaKind,
   BookRequestMetadataSource,
-  BookRequestOwnedHint,
   BookRequestPairSubmitResult,
   BookRequestSubmitResult,
   MetadataCandidate,
@@ -688,17 +687,10 @@ async function afterSubmit(
     toast.success(t('bookRequests.search.alreadyInLibrary'), {
       action: { label: t('bookRequests.search.requestAnywayAction'), onClick: () => void requestAnyway() },
     })
-  } else if (result.possiblyOwned) {
-    toast.success(t('bookRequests.search.submitted'), { description: possiblyOwnedText(result.possiblyOwned) })
   } else {
     toast.success(result.subscribed ? t('bookRequests.search.joinedExisting') : t('bookRequests.search.submitted'))
   }
   emit('submitted')
-}
-
-/** "You may already have this", naming the book the server matched on less than certain evidence. */
-function possiblyOwnedText(hint: BookRequestOwnedHint): string {
-  return t('bookRequests.search.possiblyOwned', { title: hint.title?.trim() || t('bookRequests.search.possiblyInLibrary') })
 }
 
 /**
@@ -951,7 +943,6 @@ async function afterPairSubmit(
         ? t('bookRequests.search.pair.submittedPartlyJoined')
         : t('bookRequests.search.pair.submitted')
   const settled = BOOK_REQUEST_MEDIA_KINDS.filter((kind) => !result[kind].subscribed && result[kind].request.status === 'available')
-  const hint = halves.find((half) => half.possiblyOwned)?.possiblyOwned
   if (settled.length > 0 && requestAnyway) {
     toast.success(settled.length === halves.length ? t('bookRequests.search.alreadyInLibrary') : message, {
       ...(settled.length < halves.length
@@ -959,8 +950,7 @@ async function afterPairSubmit(
         : {}),
       action: { label: t('bookRequests.search.requestAnywayAction'), onClick: () => void requestAnyway() },
     })
-  } else if (hint) toast.success(message, { description: possiblyOwnedText(hint) })
-  else toast.success(message)
+  } else toast.success(message)
   emit('submitted')
 }
 

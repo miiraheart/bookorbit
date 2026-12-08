@@ -603,13 +603,6 @@ export interface BookRequestSubmitResult {
   request: BookRequestItem;
   /** True when the work was already requested and the caller was attached to it instead. */
   subscribed: boolean;
-  /**
-   * A book on the shelf that may be this work, matched on less than certain evidence (the same title
-   * and an author surname, a shared work id, or an ISBN without one stated language). Such a match
-   * now refuses the submission with `SUBMIT_POSSIBLY_OWNED` instead, so this is always null; kept
-   * for clients that still read it.
-   */
-  possiblyOwned?: BookRequestOwnedHint | null;
 }
 
 /** The book a hint points at, for "You may already have this: <title>". */

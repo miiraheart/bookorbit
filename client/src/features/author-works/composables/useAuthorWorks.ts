@@ -70,7 +70,6 @@ export function useAuthorWorks(source: () => AuthorWorksSource | null) {
       const outcome = await requestGoodreadsBook(toShelfRow(work), language.resolveLanguage(null), kind, requestAnyway)
       announceGoodreadsRequest(t, {
         settled: settledOnShelf(outcome),
-        hint: outcome?.possiblyOwned ?? null,
         message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: work.title }),
         again: requestAnyway ? null : () => void request(work, kind, true),
       })

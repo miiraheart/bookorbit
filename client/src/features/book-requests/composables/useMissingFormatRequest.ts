@@ -239,7 +239,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
       tracked.value = result.request
       availability.value = {
         ownedBookId: null,
-        possiblyOwnedBookId: result.possiblyOwned?.bookId ?? null,
+        possiblyOwnedBookId: null,
         existingRequestId: result.request.id,
         existingRequestStatus: result.request.status,
         alreadySubscribed: true,
