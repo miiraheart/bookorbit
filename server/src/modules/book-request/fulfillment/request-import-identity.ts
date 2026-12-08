@@ -7,6 +7,7 @@ import type { BookIdentity } from '../book-request.repository';
 import {
   isbn13ToIsbn10,
   isEditionIdProvider,
+  mergeWorkKeys,
   providerIdColumn,
   sameFullTitle,
   workAgreement,
@@ -128,11 +129,13 @@ function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadat
 }
 
 /**
- * The lookup states another language than the request (see `statedLanguage`), or names an ISBN
- * neither the request nor the file lists, or authors who share no surname with the request's, or
- * another title by other people ("Dune: House Atreides" by Brian Herbert for Frank Herbert's "Dune").
- * A request made from a book lists only that book's ISBN, the other format's, so there the file's
- * own edition is expected to carry another one and only the language, the people and the title can tell.
+ * The lookup states another language than the request (see `statedLanguage`), or names authors who
+ * share no surname with the request's, or another title by other people ("Dune: House Atreides" by
+ * Brian Herbert for Frank Herbert's "Dune"), or an ISBN neither the request nor the file lists. A
+ * request made from a book lists only that book's ISBN, the other format's, so there the file's own
+ * edition is expected to carry another one, and an ISBN none of them lists counts only for a lookup
+ * whose edition conflicts with the request's or the file's (another volume, abridged against unabridged).
+ * The file's own ISBN never disagrees.
  */
 function lookupDisagrees(
   request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'metadataSources'>,
@@ -142,21 +145,31 @@ function lookupDisagrees(
   source: BookIdentity | null,
 ): boolean {
   if (!fetched) return false;
-  const requested = workKeys({
-    isbns: [request.isbn13, request.isbn10, ...(request.metadataSources ?? []).flatMap((source) => [source.isbn13, source.isbn10])],
-    authors: request.authors,
-    language,
+  const requested = mergeWorkKeys(
+    workKeys({
+      isbns: [request.isbn13, request.isbn10, ...(request.metadataSources ?? []).flatMap((source) => [source.isbn13, source.isbn10])],
+      title: request.title,
+      subtitle: request.subtitle,
+      authors: request.authors,
+      language,
+    }),
+    workKeys({ title: embedded?.title, subtitle: embedded?.subtitle, abridged: embedded?.abridged }),
+  );
+  const known = workKeys({ isbns: [embedded?.isbn13, embedded?.isbn10, source?.isbn13, source?.isbn10] }).isbn13s;
+  const found = workKeys({
+    isbns: [fetched.isbn13, fetched.isbn10],
+    title: fetched.title,
+    subtitle: fetched.subtitle,
+    authors: fetched.authors,
+    language: fetched.language,
+    abridged: fetched.abridged,
   });
-  const own = workKeys({ isbns: [embedded?.isbn13, embedded?.isbn10] }).isbn13s;
-  const found = workKeys({ isbns: [fetched.isbn13, fetched.isbn10], authors: fetched.authors, language: fetched.language });
-  const isbnDiffers =
-    !source &&
-    requested.isbn13s.size > 0 &&
-    found.isbn13s.size > 0 &&
-    ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn) || own.has(isbn));
+  const agreement = workAgreement(requested, found);
+  const unknownIsbn = found.isbn13s.size > 0 && ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn) || known.has(isbn));
+  const isbnDiffers = unknownIsbn && (source ? agreement.edition === 'conflict' : requested.isbn13s.size > 0);
   const authorsDiffer =
     requested.surnames.size > 0 && found.surnames.size > 0 && ![...found.surnames].some((surname) => requested.surnames.has(surname));
-  return workAgreement(requested, found).language === 'conflict' || isbnDiffers || authorsDiffer || otherTitleByOthers(request, fetched);
+  return agreement.language === 'conflict' || isbnDiffers || authorsDiffer || otherTitleByOthers(request, fetched);
 }
 
 /** Another title, subtitle included, and none of the request's people among the lookup's authors. */

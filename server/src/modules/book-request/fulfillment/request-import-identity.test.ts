@@ -400,4 +400,22 @@ describe('requestImportIdentity', () => {
     ).toBe('en-GB');
     expect(filedAs({ ...request, language: null }, HARPMAN_TAGS, null)?.language ?? null).toBeNull();
   });
+
+  it("drops a lookup naming an ISBN no edition lists whose edition conflicts, even for a request made from the book's page", () => {
+    const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'], language: null };
+    const tags = { ...HARPMAN_TAGS, isbn13: null } as BookDockMetadata;
+    const abridged = {
+      ...HARPMAN_LOOKUP,
+      title: 'I Who Have Never Known Men (Abridged)',
+      authors: ['Jacqueline Harpman'],
+      abridged: true,
+      coverUrl: 'https://covers.example/abridged.jpg',
+    } as BookDockMetadata;
+
+    expect(filedAs(HARPMAN_REQUEST, tags, abridged, ebook)).toMatchObject({ isbn13: null, coverUrl: null, googleBooksId: null });
+    expect(filedAs(HARPMAN_REQUEST, { ...tags, isbn13: '9781945492624' } as BookDockMetadata, abridged, ebook)).toMatchObject({
+      isbn13: '9781945492624',
+      coverUrl: 'https://covers.example/abridged.jpg',
+    });
+  });
 });
