@@ -4,7 +4,15 @@ import type { BookRequestRow } from '../../../db/schema';
 import { normalizeBookDockMetadata } from '../../book-dock/book-dock-metadata.utils';
 import { personTokenKey } from '../../read-aloud-pairs/read-aloud-match-keys';
 import type { BookIdentity } from '../book-request.repository';
-import { isbn13ToIsbn10, isEditionIdProvider, providerIdColumn, sameFullTitle, workKeys, workTitleKey } from '../../work-match/work-match-keys';
+import {
+  isbn13ToIsbn10,
+  isEditionIdProvider,
+  providerIdColumn,
+  sameFullTitle,
+  workAgreement,
+  workKeys,
+  workTitleKey,
+} from '../../work-match/work-match-keys';
 
 /** Fields that are a list and never null; every other field a lookup leaves is cleared with null. */
 const LIST_FIELDS: ReadonlySet<string> = new Set(['authors', 'narrators', 'genres', 'tags']);
@@ -22,10 +30,15 @@ const LIST_FIELDS: ReadonlySet<string> = new Set(['authors', 'narrators', 'genre
  *
  * The lookup searches with the file's tags and takes its best guess, which can be another edition
  * or carry a provider's junk author ("TRN Harpman"). The person who made the request picked the
- * work, so what they picked outranks that guess.
+ * work, so what they picked outranks that guess. A lookup in another language than the request states
+ * (the book's, when the request states none) found another edition too, and when neither the file
+ * nor an agreeing lookup says a language, the stated one is filed.
  */
 export function requestImportIdentity(
-  request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId' | 'metadataSources'>,
+  request: Pick<
+    BookRequestRow,
+    'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'language' | 'providerKey' | 'providerId' | 'metadataSources'
+  >,
   embedded: BookDockMetadata | null,
   fetched: BookDockMetadata | null = null,
   source: BookIdentity | null = null,
@@ -35,7 +48,8 @@ export function requestImportIdentity(
   // A lookup that found another work would leave its provider ids on the book, and the next
   // metadata refresh would fetch that record again; its cover, blurb, language, subtitle and series
   // describe that other edition too. Nothing it found is kept: the file's own values stay.
-  const disagrees = lookupDisagrees(request, embedded, fetched, source);
+  const language = statedLanguage(request, source);
+  const disagrees = lookupDisagrees(request, language, embedded, fetched, source);
   const found = disagrees ? normalizeBookDockMetadata(fetched) : null;
   const file = found ? normalizeBookDockMetadata(embedded) : null;
   for (const [field, value] of Object.entries(found ?? {})) {
@@ -43,6 +57,8 @@ export function requestImportIdentity(
     const own = file?.[field as keyof BookDockMetadata];
     (identity as Record<string, unknown>)[field] = own !== undefined ? own : LIST_FIELDS.has(field) ? [] : null;
   }
+
+  if (language && !namesLanguage(embedded?.language) && (disagrees || !namesLanguage(fetched?.language))) identity.language = language;
 
   const title = request.title.trim() || embedded?.title?.trim();
   if (title) identity.title = title;
@@ -94,6 +110,16 @@ function named(authors: ReadonlyArray<string | null | undefined> | null | undefi
   return (authors ?? []).map((author) => author?.trim() ?? '').filter(Boolean);
 }
 
+/** The language the request states, or the book it was made from when the request states none. */
+function statedLanguage(request: Pick<BookRequestRow, 'language'>, source: BookIdentity | null): string | null {
+  return [request.language, source?.language].find(namesLanguage)?.trim() ?? null;
+}
+
+/** Whether a value names a language: "en", "en-US" or "English", never a placeholder such as "und". */
+function namesLanguage(value: string | null | undefined): value is string {
+  return workKeys({ language: value }).languages.size > 0;
+}
+
 /** The lookup's ISBN is the one the book the request was made from carries, which is the other format's. */
 function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadata | null): boolean {
   if (!source || !fetched) return false;
@@ -102,14 +128,15 @@ function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadat
 }
 
 /**
- * The lookup names an ISBN neither the request nor the file lists, or authors who share no surname
- * with the request's, or another title by other people ("Dune: House Atreides" by Brian Herbert for
- * Frank Herbert's "Dune"). A request made from a book lists only that book's ISBN, the other
- * format's, so there the file's own edition is expected to carry another one and only the people
- * and the title can tell.
+ * The lookup states another language than the request (see `statedLanguage`), or names an ISBN
+ * neither the request nor the file lists, or authors who share no surname with the request's, or
+ * another title by other people ("Dune: House Atreides" by Brian Herbert for Frank Herbert's "Dune").
+ * A request made from a book lists only that book's ISBN, the other format's, so there the file's
+ * own edition is expected to carry another one and only the language, the people and the title can tell.
  */
 function lookupDisagrees(
   request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'metadataSources'>,
+  language: string | null,
   embedded: BookDockMetadata | null,
   fetched: BookDockMetadata | null,
   source: BookIdentity | null,
@@ -118,9 +145,10 @@ function lookupDisagrees(
   const requested = workKeys({
     isbns: [request.isbn13, request.isbn10, ...(request.metadataSources ?? []).flatMap((source) => [source.isbn13, source.isbn10])],
     authors: request.authors,
+    language,
   });
   const own = workKeys({ isbns: [embedded?.isbn13, embedded?.isbn10] }).isbn13s;
-  const found = workKeys({ isbns: [fetched.isbn13, fetched.isbn10], authors: fetched.authors });
+  const found = workKeys({ isbns: [fetched.isbn13, fetched.isbn10], authors: fetched.authors, language: fetched.language });
   const isbnDiffers =
     !source &&
     requested.isbn13s.size > 0 &&
@@ -128,7 +156,7 @@ function lookupDisagrees(
     ![...found.isbn13s].some((isbn) => requested.isbn13s.has(isbn) || own.has(isbn));
   const authorsDiffer =
     requested.surnames.size > 0 && found.surnames.size > 0 && ![...found.surnames].some((surname) => requested.surnames.has(surname));
-  return isbnDiffers || authorsDiffer || otherTitleByOthers(request, fetched);
+  return workAgreement(requested, found).language === 'conflict' || isbnDiffers || authorsDiffer || otherTitleByOthers(request, fetched);
 }
 
 /** Another title, subtitle included, and none of the request's people among the lookup's authors. */

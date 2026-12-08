@@ -14,6 +14,7 @@ const HARPMAN_REQUEST: IdentityRequest = {
   authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
   isbn10: '',
   isbn13: '9781473570801',
+  language: null,
   providerKey: 'amazon',
   providerId: 'B09QJ8L8FF',
   metadataSources: [],
@@ -346,5 +347,57 @@ describe('requestImportIdentity', () => {
     const identity = requestImportIdentity({ ...HARPMAN_REQUEST, providerKey: 'somewhere', providerId: 'x1' }, null);
 
     expect(Object.values(identity)).not.toContain('x1');
+  });
+
+  it('files an EPUB under its own language and ISBN, and nothing of the translation the lookup found', () => {
+    const request = {
+      ...HARPMAN_REQUEST,
+      title: 'Intermezzo',
+      authors: ['Sally Rooney'],
+      isbn13: null,
+      language: 'en',
+      providerKey: null,
+      providerId: null,
+    };
+    const epub = { title: 'Intermezzo', authors: ['Sally Rooney'], language: 'en', isbn13: '9780571370009' } as BookDockMetadata;
+    const translation = {
+      title: 'Intermezzo',
+      authors: ['Sally Rooney'],
+      language: 'fre',
+      isbn13: '9782072990007',
+      publisher: 'Gallimard',
+      goodreadsId: '219999999',
+      coverUrl: 'https://covers.example/intermezzo-fr.jpg',
+      description: 'Deux freres.',
+    } as BookDockMetadata;
+
+    expect(filedAs(request, epub, translation)).toMatchObject({
+      language: 'en',
+      isbn13: '9780571370009',
+      publisher: null,
+      goodreadsId: null,
+      coverUrl: null,
+      description: null,
+    });
+  });
+
+  it("files the language the request states, else the book's it was made from, when neither the file nor the lookup says one", () => {
+    const request = { ...HARPMAN_REQUEST, language: 'en' };
+    const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'], language: 'en-US' };
+
+    expect(filedAs(request, HARPMAN_TAGS, null)?.language).toBe('en');
+    expect(filedAs({ ...request, language: null }, HARPMAN_TAGS, null, ebook)?.language).toBe('en-US');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null)?.language).toBe('en');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fr' } as BookDockMetadata, null)?.language).toBe('fr');
+    expect(
+      filedAs(request, HARPMAN_TAGS, {
+        ...HARPMAN_LOOKUP,
+        authors: ['Jacqueline Harpman'],
+        isbn13: '9781473570801',
+        isbn10: null,
+        language: 'en-GB',
+      } as BookDockMetadata)?.language,
+    ).toBe('en-GB');
+    expect(filedAs({ ...request, language: null }, HARPMAN_TAGS, null)?.language ?? null).toBeNull();
   });
 });

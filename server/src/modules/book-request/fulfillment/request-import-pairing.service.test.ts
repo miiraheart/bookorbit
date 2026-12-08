@@ -1,12 +1,16 @@
 import { Logger } from '@nestjs/common';
 
+import type { BookDockMetadata } from '@bookorbit/types';
+
 import type { BookRequestRow } from '../../../db/schema';
+import { mergeBookDockMetadata } from '../../book-dock/book-dock-finalize.service';
 import { BookLinkService } from '../../book-link/book-link.service';
 import { emptyReadAlongPairsStore, type ReadAlongPairsStore } from '../../read-aloud-pairs/read-aloud-pairs-store';
 import type { WorkBookRow, WorkMatchRepository, WorkVisibility } from '../../work-match/work-match.repository';
 import { WorkMatchService } from '../../work-match/work-match.service';
 import { UploadValidatorService } from '../../upload/upload-validator.service';
 import { RequestCompanionService } from './request-companion.service';
+import { requestImportIdentity } from './request-import-identity';
 import { RequestImportPairingService } from './request-import-pairing.service';
 
 /** Request 109 as it was made from the Requests page: no target book, headed for Audiobooks - English. */
@@ -687,6 +691,84 @@ describe('a copy asked for anyway beside a book whose title only begins the same
 
     await expect(service.pairImported(asked('Dune', ['Frank Herbert'], 7300), 7301)).resolves.toEqual({ kind: 'linked', bookId: 7300 });
     expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [7300, 7301], 1);
+    expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+});
+
+describe('an audiobook asked for from the page of its ebook, which the lookup took for another language', () => {
+  /** Request 111, made from the page of ebook 3557: English, no ISBN. */
+  const INTERMEZZO_REQUEST = {
+    ...HARPMAN_REQUEST,
+    id: 111,
+    title: 'Intermezzo',
+    subtitle: null,
+    authors: ['Sally Rooney'],
+    isbn10: null,
+    isbn13: null,
+    language: 'en',
+    providerKey: null,
+    providerId: null,
+    sourceBookId: 3557,
+    targetBookId: 3557,
+  } as unknown as BookRequestRow;
+  const EBOOK_3557: WorkBookRow = {
+    ...EBOOK_2588,
+    bookId: 3557,
+    libraryId: 17,
+    title: 'Intermezzo',
+    authors: ['Sally Rooney'],
+    language: 'en-US',
+    isbn13: null,
+    providerIds: [],
+    formats: ['epub'],
+  };
+  /** The Portuguese edition the unattended lookup returned for the untagged m4b. */
+  const PORTUGUESE_LOOKUP = {
+    title: 'Intermezzo',
+    authors: ['Sally Rooney'],
+    language: 'Portuguese',
+    publisher: "Relogio D'Agua Editores",
+    isbn13: '9789897835957',
+    goodreadsId: '235616795',
+    coverUrl: 'https://covers.example/intermezzo-pt.jpg',
+  } as BookDockMetadata;
+
+  it('files Intermezzo in English with nothing of the Portuguese edition, and links it to ebook 3557', async () => {
+    const identity = requestImportIdentity(INTERMEZZO_REQUEST, null, PORTUGUESE_LOOKUP, {
+      isbn13: null,
+      isbn10: null,
+      authors: ['Sally Rooney'],
+      language: 'en-US',
+    });
+    const filed = mergeBookDockMetadata(null, mergeBookDockMetadata(PORTUGUESE_LOOKUP, identity, null), null) ?? {};
+
+    expect(filed).toMatchObject({
+      title: 'Intermezzo',
+      authors: ['Sally Rooney'],
+      language: 'en',
+      isbn13: null,
+      publisher: null,
+      goodreadsId: null,
+      coverUrl: null,
+    });
+    const audiobook: WorkBookRow = {
+      bookId: 6619,
+      libraryId: 14,
+      title: filed.title ?? null,
+      subtitle: filed.subtitle ?? null,
+      authors: filed.authors ?? [],
+      language: filed.language ?? null,
+      abridged: filed.abridged ?? false,
+      isbn10: filed.isbn10 ?? null,
+      isbn13: filed.isbn13 ?? null,
+      providerIds: filed.goodreadsId ? [{ provider: 'goodreads', id: filed.goodreadsId }] : [],
+      formats: ['m4b'],
+      linkGroupId: null,
+    };
+    const { service, linkRepo, requests } = setup([EBOOK_3557, audiobook], { libraryIds: [14, 17] });
+
+    await expect(service.pairImported(INTERMEZZO_REQUEST, 6619)).resolves.toEqual({ kind: 'linked', bookId: 3557 });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [3557, 6619], 1);
     expect(requests.updateIf).not.toHaveBeenCalled();
   });
 });

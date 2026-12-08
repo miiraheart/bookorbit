@@ -188,6 +188,7 @@ export interface BookIdentity {
   isbn13: string | null;
   isbn10: string | null;
   authors: string[];
+  language: string | null;
 }
 
 /** The other half of a pair, joined back onto the same table. */
@@ -697,6 +698,7 @@ export class BookRequestRepository {
       .select({
         isbn13: bookMetadata.isbn13,
         isbn10: bookMetadata.isbn10,
+        language: bookMetadata.language,
         authors: sql<string[] | null>`(
           SELECT array_agg(${authors.name} ORDER BY ${bookAuthors.displayOrder}, ${authors.id})
           FROM ${bookAuthors} INNER JOIN ${authors} ON ${authors.id} = ${bookAuthors.authorId}
@@ -707,7 +709,7 @@ export class BookRequestRepository {
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .where(eq(books.id, bookId))
       .limit(1);
-    return row ? { isbn13: row.isbn13, isbn10: row.isbn10, authors: row.authors ?? [] } : undefined;
+    return row ? { isbn13: row.isbn13, isbn10: row.isbn10, authors: row.authors ?? [], language: row.language } : undefined;
   }
 
   private async insertWithAliases(tx: RequestWriteExecutor, data: NewBookRequestRow, aliasKeys: string[]): Promise<BookRequestRow> {
