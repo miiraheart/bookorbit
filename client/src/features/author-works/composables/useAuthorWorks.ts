@@ -1,13 +1,14 @@
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { useRouter } from 'vue-router'
 import type { AuthorWork, AuthorWorksResult, BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { requestGoodreadsBook } from '@/features/goodreads/api/goodreads.api'
 import { useReadAlongAccess } from '@/features/goodreads/composables/useReadAlongAccess'
 import { GOODREADS_MESSAGE_ROOT, installGoodreadsMessages } from '@/features/goodreads/i18n'
-import { announceGoodreadsRequest, settledOnShelf } from '@/features/goodreads/lib/requestToast'
+import { announceGoodreadsRequest, announceHeldRequest, settledOnShelf } from '@/features/goodreads/lib/requestToast'
 import { errorMessage } from '@/lib/api-json'
 import { fetchAuthorWorks, type AuthorWorksSource } from '../api/author-works.api'
 import { installAuthorWorksMessages } from '../i18n'
@@ -22,6 +23,7 @@ installAuthorWorksMessages()
  */
 export function useAuthorWorks(source: () => AuthorWorksSource | null) {
   const { t } = useI18n()
+  const router = useRouter()
   const { hasPermission } = usePermissions()
   const language = useRequestLanguageDefault()
   const readAlongAccess = useReadAlongAccess()
@@ -74,7 +76,9 @@ export function useAuthorWorks(source: () => AuthorWorksSource | null) {
       })
       await load()
     } catch (reason) {
-      toast.error(errorMessage(reason, 'goodreads.requestFailed'))
+      if (!announceHeldRequest(t, router, reason, requestAnyway ? null : () => void request(work, kind, true))) {
+        toast.error(errorMessage(reason, 'goodreads.requestFailed'))
+      }
     } finally {
       requestingSlug.value = null
     }

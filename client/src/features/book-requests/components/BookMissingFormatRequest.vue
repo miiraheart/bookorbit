@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { BookOpen, Check, CircleAlert, Headphones, Library, Loader2, Users } from '@lucide/vue'
 import { Permission, type BookDetail } from '@bookorbit/types'
@@ -8,6 +9,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookRequestVisibility } from '../composables/useBookRequestVisibility'
 import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
+import { announcePossiblyOwned, possiblyOwnedRefusal } from '../possiblyOwned'
 import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-class'
 
 /**
@@ -21,6 +23,7 @@ import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-cla
 const props = defineProps<{ book: BookDetail }>()
 
 const { t } = useI18n()
+const router = useRouter()
 const { hasPermission } = usePermissions()
 const { showBookRequests } = useBookRequestVisibility()
 
@@ -79,6 +82,11 @@ const possiblyOwnedText = computed(() =>
 async function handleRequest(requestAnyway = false) {
   if (submitting.value) return
   const { result, failure } = await request({ requestAnyway })
+  const held = possiblyOwnedRefusal(failure)
+  if (held) {
+    announcePossiblyOwned(t, (bookId) => void router.push({ name: 'book-detail', params: { bookId } }), held, () => void handleRequest(true))
+    return
+  }
   if (!result) {
     toast.error(t('bookRequests.search.submitFailed'), { description: submitFailureText(failure, t) ?? undefined })
     return

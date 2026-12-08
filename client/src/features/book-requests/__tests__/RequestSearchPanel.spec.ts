@@ -31,6 +31,7 @@ const state = vi.hoisted(
       push: vi.fn<() => Promise<void>>(),
       routeQuery: {} as Record<string, string>,
       toastError: vi.fn<(message: string) => void>(),
+      toastWarning: vi.fn<(message: string, options?: unknown) => void>(),
     }) as {
       hasPermission: ReturnType<typeof vi.fn>
       defaultFor: ReturnType<typeof vi.fn>
@@ -50,13 +51,14 @@ const state = vi.hoisted(
       push: ReturnType<typeof vi.fn>
       routeQuery: Record<string, string>
       toastError: ReturnType<typeof vi.fn>
+      toastWarning: ReturnType<typeof vi.fn>
       lastFailure: Ref<{ code: string | null; meta: Record<string, unknown> | null; message: string | null } | null>
       coverOrder: Ref<readonly string[]> | null
     },
 )
 
 vi.mock('vue-sonner', () => ({
-  toast: { success: vi.fn<(message: string) => void>(), error: state.toastError },
+  toast: { success: vi.fn<(message: string) => void>(), error: state.toastError, warning: state.toastWarning },
 }))
 
 vi.mock('@/features/auth/composables/usePermissions', () => ({
@@ -169,6 +171,28 @@ import { toast } from 'vue-sonner'
 type ToastOptions = { description?: string; action?: { label: string; onClick: () => void } }
 
 /** The last success toast and its options, whose action a test can press. */
+type HeldToastOptions = { description: string; action: { label: string; onClick: () => void }; cancel?: { label: string; onClick: () => void } }
+
+/** A refusal beside a copy that may already be this work, as the server answers it. */
+function heldBeside(mediaKind: BookRequestMediaKind, bookId = 5120, title = 'Gallant') {
+  state.lastFailure.value = { code: 'SUBMIT_POSSIBLY_OWNED', meta: { mediaKind, bookId, title }, message: null }
+}
+
+/** The held-back toast: names the copy, Open on it, and Request anyway, which is pressed. */
+async function pressHeldRequestAnyway(description: string) {
+  expect(state.toastError).not.toHaveBeenCalled()
+  const [message, options] = state.toastWarning.mock.calls.at(-1) as [string, HeldToastOptions]
+  expect(message).toBe('Not requested: you may already have this')
+  expect(options.description).toBe(description)
+  expect(options.cancel?.label).toBe('Open')
+  options.cancel!.onClick()
+  expect(state.push).toHaveBeenLastCalledWith({ name: 'book-detail', params: { bookId: 5120 } })
+  expect(options.action.label).toBe('Request anyway')
+  state.lastFailure.value = null
+  options.action.onClick()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 function lastToast(): [string, ToastOptions | undefined] {
   return (toast.success as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1) as [string, ToastOptions | undefined]
 }
@@ -534,6 +558,29 @@ describe('RequestSearchPanel provider sources', () => {
     expect(wrapper.emitted('submitted')).toHaveLength(1)
   })
 
+  it('holds a search result back beside a copy that may already be it, then asks again past the check on Request anyway', async () => {
+    state.hasPermission.mockImplementation(
+      (permission: string) => permission === Permission.BookRequestAutoApprove || permission === Permission.BookRequestSelfFulfill,
+    )
+    state.defaultFor.mockReturnValue({ libraryId: 4, libraryName: 'Novels', folderId: null })
+    state.submit.mockResolvedValueOnce(null).mockResolvedValueOnce({ request: { id: 31, userId: 7, status: 'approved' }, subscribed: false })
+    heldBeside('ebook')
+    const wrapper = await render()
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Get automatically')!
+      .trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(wrapper.emitted('submitted')).toBeUndefined()
+    await pressHeldRequestAnyway('You may already have this: Gallant, E-book')
+
+    expect(state.submit).toHaveBeenCalledTimes(2)
+    expect(state.submit.mock.calls[0]![1]).toMatchObject({ requestAnyway: false })
+    expect(state.submit.mock.calls[1]![1]).toMatchObject({ requestAnyway: true, selfServe: false })
+    expect(wrapper.emitted('submitted')).toHaveLength(1)
+  })
+
   it('lets a user with both fulfillment permissions open the release picker instead', async () => {
     state.hasPermission.mockImplementation(
       (permission: string) => permission === Permission.BookRequestAutoApprove || permission === Permission.BookRequestSelfFulfill,
@@ -853,6 +900,45 @@ describe('RequestSearchPanel free-text fallback', () => {
       )
       expect(state.push).not.toHaveBeenCalled()
       expect(wrapper.emitted('submitted')).toHaveLength(1)
+    })
+
+    it('holds a typed request back beside a copy that may already be it, and sends it past the check on Request anyway', async () => {
+      state.submitFreeText.mockResolvedValueOnce(null).mockResolvedValueOnce({ request: { id: 34, userId: 7, status: 'pending' }, subscribed: false })
+      heldBeside('ebook')
+
+      const wrapper = await typeTitle(await render(), 'Gallant')
+      await requestAnyway(wrapper)
+      await pressHeldRequestAnyway('You may already have this: Gallant, E-book')
+
+      expect(state.submitFreeText).toHaveBeenCalledTimes(2)
+      expect(state.submitFreeText.mock.calls[0]![1]).toMatchObject({ requestAnyway: false })
+      expect(state.submitFreeText).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Gallant' }),
+        expect.objectContaining({ selfServe: false, requestAnyway: true }),
+      )
+    })
+
+    it('holds a typed pair back beside a copy one half may be, and asks again past the check for that half alone', async () => {
+      state.pairMode.value = true
+      onTestFinished(() => {
+        state.pairMode.value = false
+      })
+      state.submitPairFreeText
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          ebook: { request: { id: 35, userId: 7, status: 'pending' }, subscribed: false },
+          audiobook: { request: { id: 36, userId: 7, status: 'pending' }, subscribed: false },
+        })
+      heldBeside('audiobook')
+
+      const wrapper = await typeTitle(await render(), 'Gallant')
+      await requestAnyway(wrapper)
+      await pressHeldRequestAnyway('You may already have this: Gallant, Audiobook')
+
+      expect(state.submitPairFreeText).toHaveBeenCalledTimes(2)
+      const [, again] = state.submitPairFreeText.mock.calls[1]! as [unknown, Record<string, Record<string, unknown>>]
+      expect(again).toMatchObject({ requestAnyway: false, audiobook: { requestAnyway: true } })
+      expect(again.ebook).not.toHaveProperty('requestAnyway')
     })
 
     it('offers Request anyway when the typed request settles on a copy the server is sure of', async () => {
@@ -1259,6 +1345,26 @@ describe('RequestSearchPanel pair mode', () => {
 
     expect(state.submitPair).toHaveBeenCalledTimes(2)
     expect(state.submitPair).toHaveBeenLastCalledWith(dune, expect.objectContaining({ requestAnyway: true }))
+  })
+
+  it('holds a pair of search results back beside a copy one half may be, and asks again past the check for that half alone', async () => {
+    state.pairMode.value = true
+    state.groups.value = [group({ ebook: null, audiobook: null })]
+    state.submitPair.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      ebook: { request: { id: 50, userId: 7, status: 'pending' }, subscribed: false },
+      audiobook: { request: { id: 51, userId: 7, status: 'pending' }, subscribed: false },
+    })
+    heldBeside('audiobook')
+    const wrapper = await render()
+
+    await button(wrapper, 'Request both')!.trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await pressHeldRequestAnyway('You may already have this: Gallant, Audiobook')
+
+    expect(state.submitPair).toHaveBeenCalledTimes(2)
+    const [, again] = state.submitPair.mock.calls[1]! as [unknown, Record<string, Record<string, unknown>>]
+    expect(again).toMatchObject({ requestAnyway: false, audiobook: { requestAnyway: true } })
+    expect(again.ebook).not.toHaveProperty('requestAnyway')
   })
 
   it('offers Request anyway for the one missing format the server settled on a copy it is sure of', async () => {

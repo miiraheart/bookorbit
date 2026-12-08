@@ -63,6 +63,7 @@ import RequestCover from './RequestCover.vue'
 import RequestPairCover from './RequestPairCover.vue'
 import { requestMediaIcon } from '../requestMedia'
 import { pairHalfState, pairSubmission, pairSubmissionLabelKey, type PairHalfState, type PairSubmission } from '../requestPair'
+import { announcePossiblyOwned, possiblyOwnedRefusal } from '../possiblyOwned'
 
 const emit = defineEmits<{ submitted: [] }>()
 
@@ -719,17 +720,19 @@ function releasesQuery(searchIsbn?: string | null): LocationQuery {
  * release; anyone else leaves it to the approver, or to automation when their requests auto-approve,
  * both of which search the indexers by the same title and author.
  */
-async function submitTypedRequest(selfServe: boolean, requestAnyway = false) {
+async function submitTypedRequest(selfServe: boolean, requestAnyway = false, anywayHalves: BookRequestMediaKind[] = []) {
   freeTextBusy.value = true
   const again = requestAnyway ? undefined : () => submitTypedRequest(selfServe, true)
   try {
     if (pairMode.value) {
       const pair = await submitPairFreeText(
         { title: title.value, author: author.value },
-        { language: language.value, selfServe, note: note.value.trim() || null, requestAnyway, ...pairHalves() },
+        { language: language.value, selfServe, note: note.value.trim() || null, requestAnyway, ...pairHalves(undefined, anywayHalves) },
       )
       if (!pair) {
-        toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+        if (!heldBack((kind) => submitTypedRequest(selfServe, requestAnyway, [...anywayHalves, kind]))) {
+          toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+        }
         return
       }
       await afterPairSubmit(pair, selfServe, undefined, again)
@@ -748,7 +751,9 @@ async function submitTypedRequest(selfServe: boolean, requestAnyway = false) {
       },
     )
     if (!result) {
-      toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+      if (!heldBack(() => submitTypedRequest(selfServe, true))) {
+        toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+      }
       return
     }
     await afterSubmit(result, selfServe, undefined, again)
@@ -801,28 +806,52 @@ async function requestGroupChoice(
     ...requestExtras(),
   })
   if (!result) {
-    toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+    if (!heldBack(() => requestGroupChoice(group, candidate, isbn, openPicker, true))) {
+      toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+    }
     return
   }
   await afterSubmit(result, openPicker, isbn, requestAnyway ? undefined : () => requestGroupChoice(group, candidate, isbn, openPicker, true))
 }
 
-/** Where each half of a pair lands and what it prefers, read off the two halves of the form. */
-function pairHalves(group?: CandidateGroup) {
+/**
+ * Where each half of a pair lands and what it prefers, read off the two halves of the form. A half
+ * in `anywayHalves` is asked for past the "already in your library" check, and only that half.
+ */
+function pairHalves(group?: CandidateGroup, anywayHalves: BookRequestMediaKind[] = []) {
   return {
     ebook: {
       targetLibraryId: targetLibraryId.value,
       targetFolderId: targetFolderId.value,
       preferredFormats: [...preferredFormats.value.ebook],
       ...(group ? { coverUrl: shownCover(group) } : {}),
+      ...(anywayHalves.includes('ebook') ? { requestAnyway: true } : {}),
     },
     audiobook: {
       targetLibraryId: audioTargetLibraryId.value,
       targetFolderId: audioTargetFolderId.value,
       preferredFormats: [...preferredFormats.value.audiobook],
       ...(group ? { coverUrl: shownAudioCover(group) } : {}),
+      ...(anywayHalves.includes('audiobook') ? { requestAnyway: true } : {}),
     },
   }
+}
+
+/**
+ * The last submission was held back because the shelf may already hold it: says so, naming the copy
+ * with Open and Request anyway, which runs `again` with the format the server named. False for any
+ * other refusal, which the caller reports itself.
+ */
+function heldBack(again: (mediaKind: BookRequestMediaKind) => Promise<void>): boolean {
+  const refusal = possiblyOwnedRefusal(lastFailure.value)
+  if (!refusal) return false
+  announcePossiblyOwned(
+    t,
+    (bookId) => void router.push({ name: 'book-detail', params: { bookId } }),
+    refusal,
+    () => void again(refusal.mediaKind),
+  )
+  return true
 }
 
 /** The cover the requester is actually looking at, which is not always the first one offered. */
@@ -839,7 +868,7 @@ function shownAudioCover(group: CandidateGroup): string | null {
  * A "both" press, sent the way its availability says it should be: as a pair, or as the one
  * format still missing, aimed at the copy already on the shelf so it joins it.
  */
-async function requestPairGroup(group: CandidateGroup, requestAnyway = false): Promise<void> {
+async function requestPairGroup(group: CandidateGroup, requestAnyway = false, anywayHalves: BookRequestMediaKind[] = []): Promise<void> {
   const plan = pairPlan(group)
   if (plan.kind === 'none') return
   const again = requestAnyway ? undefined : () => requestPairGroup(group, true)
@@ -864,7 +893,9 @@ async function requestPairGroup(group: CandidateGroup, requestAnyway = false): P
     const half = pairHalves(group)[plan.mediaKind]
     const result = await submit(candidate, { ...work, ...half, mediaKind: plan.mediaKind, targetBookId: plan.joinBookId })
     if (!result) {
-      toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+      if (!heldBack(() => requestPairGroup(group, true))) {
+        toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+      }
       return
     }
     if (plan.joinBookId !== null && !result.subscribed && !openPicker && result.request.status !== 'available') {
@@ -876,9 +907,11 @@ async function requestPairGroup(group: CandidateGroup, requestAnyway = false): P
     return
   }
 
-  const result = await submitPair(candidate, { ...work, coverUrl: shownCover(group), ...pairHalves(group) })
+  const result = await submitPair(candidate, { ...work, coverUrl: shownCover(group), ...pairHalves(group, anywayHalves) })
   if (!result) {
-    toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+    if (!heldBack((kind) => requestPairGroup(group, requestAnyway, [...anywayHalves, kind]))) {
+      toast.error(submitFailureText(lastFailure.value, t) ?? t('bookRequests.search.submitFailed'))
+    }
     return
   }
   await afterPairSubmit(result, openPicker, isbn, again)

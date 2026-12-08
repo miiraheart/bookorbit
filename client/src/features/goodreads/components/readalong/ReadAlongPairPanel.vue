@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Download, Loader2 } from '@lucide/vue'
 import { isCancellableBookRequestStatus, Permission, type BookCard, type BookRequestMediaKind, type GoodreadsShelfRow } from '@bookorbit/types'
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
+import { announcePossiblyOwned } from '@/features/book-requests/possiblyOwned'
 import { errorMessage } from '@/lib/api-json'
 import ReadAlongHalfCard from './ReadAlongHalfCard.vue'
 import { useReadAlongPair } from '../../composables/useReadAlongPair'
@@ -23,6 +25,7 @@ const props = defineProps<{ open: boolean; row: GoodreadsShelfRow | null; cards:
 const emit = defineEmits<{ 'update:open': [open: boolean]; changed: [] }>()
 
 const { t } = useI18n()
+const router = useRouter()
 function gt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${GOODREADS_MESSAGE_ROOT}.readAlongPair.${key}`, params)
 }
@@ -45,7 +48,8 @@ const sendCount = computed(
 let press = 0
 const owed = new Set<number>()
 
-async function start(requestAnyway = false) {
+/** `anyway` names the halves asked for past the "already in your library" check. */
+async function start(anyway: BookRequestMediaKind[] = []) {
   const row = props.row
   if (!row) return
   const mine = ++press
@@ -56,8 +60,11 @@ async function start(requestAnyway = false) {
   }
   await language.load()
   if (!props.open) return
-  await pair.open(row, plan, language.resolveLanguage(null), requestAnyway)
-  announceFiled(requestAnyway)
+  await pair.open(row, plan, language.resolveLanguage(null), anyway)
+  const held = pair.held.value
+  if (held) {
+    announcePossiblyOwned(t, (bookId) => void router.push({ name: 'book-detail', params: { bookId } }), held, () => void start([...anyway, held.mediaKind]))
+  } else announceFiled(anyway.length > 0)
   if (owed.delete(mine)) emit('changed')
 }
 
@@ -67,7 +74,7 @@ function announceFiled(requestAnyway: boolean) {
   const settled = filed.some((entry) => settledOnShelf({ request: entry, subscribed: !entry.created }))
   const hint = filed.find((entry) => entry.possiblyOwned)?.possiblyOwned ?? null
   if (!settled && !hint) return
-  announceGoodreadsRequest(t, { settled, hint, message: t('bookRequests.search.submitted'), again: requestAnyway ? null : () => void start(true) })
+  announceGoodreadsRequest(t, { settled, hint, message: t('bookRequests.search.submitted'), again: requestAnyway ? null : () => void start([...HALVES]) })
 }
 
 watch(

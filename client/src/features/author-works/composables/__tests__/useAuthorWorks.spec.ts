@@ -4,6 +4,7 @@ import { defineComponent, ref } from 'vue'
 import type { AuthorWorksResult } from '@bookorbit/types'
 import { toast } from 'vue-sonner'
 import { requestGoodreadsBook } from '@/features/goodreads/api/goodreads.api'
+import { ApiError } from '@/lib/api-json'
 import { authorWork } from '../../__tests__/fixtures'
 import { fetchAuthorWorks, type AuthorWorksSource } from '../../api/author-works.api'
 import { useAuthorWorks, type AuthorWorksState } from '../useAuthorWorks'
@@ -16,7 +17,11 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
   useRequestLanguageDefault: () => ({ load: vi.fn<() => Promise<boolean>>().mockResolvedValue(true), resolveLanguage: () => 'fr' }),
 }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() } }))
+vi.mock('vue-sonner', () => ({
+  toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>(), warning: vi.fn<(message: string) => void>() },
+}))
+const push = vi.hoisted(() => vi.fn<(to: unknown) => Promise<void>>())
+vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRouter: () => ({ push }) }))
 
 const fetchMock = vi.mocked(fetchAuthorWorks)
 const requestMock = vi.mocked(requestGoodreadsBook)
@@ -92,6 +97,30 @@ describe('useAuthorWorks', () => {
     const [message, options] = vi.mocked(toast.success).mock.lastCall as unknown as [string, { action: { label: string; onClick: () => void } }]
     expect(message).toBe('Already in your library')
     expect(options.action.label).toBe('Request anyway')
+
+    requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    options.action.onClick()
+    await flushPromises()
+
+    expect(requestMock).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'the-book-of-elsewhere' }), 'fr', 'ebook', true)
+  })
+
+  it('holds a request back beside a copy that may be the book, with Open on it, and asks past the check on Request anyway', async () => {
+    const state = await setup()
+    vi.mocked(toast.error).mockClear()
+    requestMock.mockRejectedValueOnce(new ApiError('held', 409, 'SUBMIT_POSSIBLY_OWNED', null, { mediaKind: 'ebook', bookId: 9, title: 'Embassytown' }))
+
+    await state.request(state.remote[0]!, 'ebook')
+
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+    const [message, options] = vi.mocked(toast.warning).mock.lastCall as unknown as [
+      string,
+      { description: string; action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } },
+    ]
+    expect(message).toBe('Not requested: you may already have this')
+    expect(options.description).toBe('You may already have this: Embassytown, E-book')
+    options.cancel.onClick()
+    expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 9 } })
 
     requestMock.mockResolvedValueOnce({ request: { id: 4, status: 'pending' }, subscribed: false, possiblyOwned: null })
     options.action.onClick()

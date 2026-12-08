@@ -36,23 +36,29 @@ function toRequest(mediaKind: BookRequestMediaKind, result: BookRequestSubmitRes
 /**
  * Self-serve, so automation stays out of it and nothing is sent until she picks. A pair goes
  * through the pair route, which joins what exists; a lone half beside an owned copy joins that book.
- * `requestAnyway` asks even for a half a copy on the shelf is certain to be.
+ * `anyway` names the halves asked for even though a copy on the shelf is, or may be, that half;
+ * every other half keeps the check.
  */
 export async function startGoodreadsReadAlong(
   item: GoodreadsShelfItem,
   language: string | null,
   start: ReadAlongStart,
-  requestAnyway = false,
+  anyway: readonly BookRequestMediaKind[] = [],
 ): Promise<ReadAlongRequest[]> {
-  const work = { ...goodreadsWork(item, language), selfServe: true, ...(requestAnyway ? { requestAnyway: true } : {}) }
+  const work = { ...goodreadsWork(item, language), selfServe: true }
+  const past = (kind: BookRequestMediaKind) => (anyway.includes(kind) ? { requestAnyway: true } : {})
   if (start.kind === 'single') {
     const result = await apiJson<BookRequestSubmitResult>(
       '/api/v1/book-requests',
-      jsonBody('POST', { ...work, mediaKind: start.mediaKind, ...(start.joinBookId ? { targetBookId: start.joinBookId } : {}) }),
+      jsonBody('POST', { ...work, ...past(start.mediaKind), mediaKind: start.mediaKind, ...(start.joinBookId ? { targetBookId: start.joinBookId } : {}) }),
       'goodreads.requestFailed',
     )
     return [toRequest(start.mediaKind, result)]
   }
-  const result = await apiJson<BookRequestPairSubmitResult>('/api/v1/book-requests/pairs', jsonBody('POST', work), 'goodreads.requestFailed')
+  const result = await apiJson<BookRequestPairSubmitResult>(
+    '/api/v1/book-requests/pairs',
+    jsonBody('POST', { ...work, ebook: past('ebook'), audiobook: past('audiobook') }),
+    'goodreads.requestFailed',
+  )
   return BOOK_REQUEST_MEDIA_KINDS.map((kind) => toRequest(kind, result[kind]))
 }

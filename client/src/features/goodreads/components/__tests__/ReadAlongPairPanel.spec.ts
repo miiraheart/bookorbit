@@ -26,7 +26,11 @@ vi.mock('@/features/auth/composables/usePermissions', async () => {
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
   useRequestLanguageDefault: () => ({ load: vi.fn<() => Promise<boolean>>().mockResolvedValue(true), resolveLanguage: () => 'en' }),
 }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() } }))
+vi.mock('vue-sonner', () => ({
+  toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>(), warning: vi.fn<(message: string) => void>() },
+}))
+const push = vi.hoisted(() => vi.fn<(to: unknown) => Promise<void>>())
+vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRouter: () => ({ push }) }))
 
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
@@ -140,7 +144,40 @@ describe('ReadAlongPairPanel', () => {
     options.action.onClick()
     await flushPromises()
 
-    expect(JSON.parse(String(calls('POST /api/v1/book-requests/pairs')[1]![1]!.body))).toMatchObject({ requestAnyway: true, selfServe: true })
+    const again = JSON.parse(String(calls('POST /api/v1/book-requests/pairs')[1]![1]!.body))
+    expect(again).toMatchObject({ selfServe: true, ebook: { requestAnyway: true }, audiobook: { requestAnyway: true } })
+    expect(again).not.toHaveProperty('requestAnyway')
+  })
+
+  it('holds a pair back beside a copy one half may be, naming it with Open, and files again past the check for that half alone', async () => {
+    const handlers = baseHandlers()
+    let pairs = 0
+    handlers['POST /api/v1/book-requests/pairs'] = () =>
+      ++pairs === 1
+        ? json({ errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: { mediaKind: 'audiobook', bookId: 2466, title: 'A Very Large Expanse of Sea' } }, 409)
+        : json({ ebook: submitted(41), audiobook: submitted(42) }, 201)
+    route(handlers)
+    const wrapper = await mountPanel()
+
+    expect(calls(`GET ${ADMIN}/41/releases`)).toHaveLength(0)
+    const [message, options] = vi.mocked(toast.warning).mock.lastCall as unknown as [
+      string,
+      { description: string; action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } },
+    ]
+    expect(message).toBe('Not requested: you may already have this')
+    expect(options.description).toBe('You may already have this: A Very Large Expanse of Sea, Audiobook')
+    expect(options.cancel.label).toBe('Open')
+    options.cancel.onClick()
+    expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 2466 } })
+
+    expect(options.action.label).toBe('Request anyway')
+    options.action.onClick()
+    await flushPromises()
+
+    const again = JSON.parse(String(calls('POST /api/v1/book-requests/pairs')[1]![1]!.body))
+    expect(again.audiobook).toEqual({ requestAnyway: true })
+    expect(again.ebook).toEqual({})
+    expect(pickTitle(wrapper, 'audiobook')).toBe('Verity a1')
   })
 
   it('names the copy a half may duplicate', async () => {

@@ -11197,6 +11197,7 @@
       "possiblyInLibrary": "Peut-être déjà dans votre bibliothèque",
       "possiblyOwned": "Vous l'avez peut-être déjà : {title}",
       "possiblyOwnedKind": "Vous l'avez peut-être déjà : {title}, {kind}",
+      "possiblyOwnedHeld": "Pas demandé : vous l'avez peut-être déjà",
       "alreadyRequested": "Déjà demandé par quelqu'un d'autre",
       "alreadyRequestedByYou": "Vous l'avez déjà demandé",
       "preferredFormatsLabel": "Formats préférés",
@@ -11948,7 +11949,8 @@
       "SUBMIT_ON_BEHALF_FORBIDDEN": "Demander des livres pour d'autres personnes ne vous est pas permis",
       "SUBMIT_ON_BEHALF_UNKNOWN_USER": "Aucune demande de livre ne peut être faite pour ce compte",
       "SUBMIT_TARGET_BOOK_NOT_FOUND": "Ce livre n'est pas dans une bibliothèque que vous pouvez atteindre",
-      "SUBMIT_TARGET_BOOK_HAS_MEDIUM": "Ce livre a déjà ce format"
+      "SUBMIT_TARGET_BOOK_HAS_MEDIUM": "Ce livre a déjà ce format",
+      "SUBMIT_POSSIBLY_OWNED": "Vous l'avez peut-être déjà dans votre bibliothèque"
     },
     "actionError": {
       "BOOK_REQUEST_NOT_PENDING": "Seule une demande en attente accepte cette action ; celle-ci est actuellement : {status}",
@@ -13601,6 +13603,7 @@
   "errors": {
     "network": "Impossible de joindre BookOrbit. Vérifiez votre connexion, puis réessayez.",
     "codes": {
+      "SUBMIT_POSSIBLY_OWNED": "Vous l'avez peut-être déjà dans votre bibliothèque",
       "CHAPTERS_STALE": "Quelqu'un d'autre a modifié ces chapitres. Rechargez pour voir sa version.",
       "CHAPTERS_EMPTY_TITLE": "Chaque chapitre doit avoir un titre.",
       "CHAPTERS_FIRST_NOT_ZERO": "Le premier chapitre doit commencer à 0:00.",

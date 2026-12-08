@@ -9,11 +9,20 @@ const state = vi.hoisted(() => ({
   showBookRequests: true,
   toastSuccess: vi.fn<(message: string, options?: { description?: string; action?: { label: string; onClick: () => void } }) => void>(),
   toastError: vi.fn<(message: string) => void>(),
+  toastWarning:
+    vi.fn<
+      (
+        message: string,
+        options?: { description?: string; action?: { label: string; onClick: () => void }; cancel?: { label: string; onClick: () => void } },
+      ) => void
+    >(),
+  push: vi.fn<(to: unknown) => Promise<void>>(),
   libraries: [] as { id: number; organizationMode: string; allowedFormats: string[] }[],
 }))
 
 vi.mock('@/lib/api', () => ({ api: state.api }))
-vi.mock('vue-sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError } }))
+vi.mock('vue-sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError, warning: state.toastWarning } }))
+vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRouter: () => ({ push: state.push }) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: state.hasPermission }) }))
 vi.mock('../composables/useBookRequestVisibility', () => ({
   useBookRequestVisibility: () => ({ showBookRequests: computed(() => state.showBookRequests) }),
@@ -345,6 +354,33 @@ describe('BookMissingFormatRequest', () => {
     await flushPromises()
 
     expect(state.toastSuccess).toHaveBeenCalledWith('Request submitted', { description: 'You may already have this: Dune (Abridged)' })
+  })
+
+  it('holds the request back beside a copy that may already be this format, with Open on it and Request anyway', async () => {
+    const wrapper = await render(['epub'])
+    server.submit = json({ errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: { mediaKind: 'audiobook', bookId: 2466, title: 'A Very Large Expanse of Sea' } }, false)
+
+    await wrapper.get('[data-test="missing-format-action"]').trigger('click')
+    await flushPromises()
+
+    expect(state.toastError).not.toHaveBeenCalled()
+    const [message, options] = state.toastWarning.mock.calls[0]!
+    expect(message).toBe('Not requested: you may already have this')
+    expect(options?.description).toBe('You may already have this: A Very Large Expanse of Sea, Audiobook')
+    expect(options?.cancel?.label).toBe('Open')
+    options!.cancel!.onClick()
+    expect(state.push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 2466 } })
+
+    server.submit = json({ request: requestItem({ id: 80 }), subscribed: false })
+    expect(options?.action?.label).toBe('Request anyway')
+    options!.action!.onClick()
+    await flushPromises()
+
+    const posts = state.api.mock.calls.filter(([path, call]) => path === '/api/v1/book-requests' && call?.method === 'POST')
+    expect(posts).toHaveLength(2)
+    expect(JSON.parse(posts[0]![1]!.body as string)).not.toHaveProperty('requestAnyway')
+    expect(JSON.parse(posts[1]![1]!.body as string)).toMatchObject({ requestAnyway: true, targetBookId: 42 })
+    expect(state.toastSuccess).toHaveBeenLastCalledWith('Request submitted')
   })
 
   it('offers Request anyway when the server settles the request on a copy it is certain of', async () => {

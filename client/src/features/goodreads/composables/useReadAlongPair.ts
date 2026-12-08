@@ -8,6 +8,7 @@ import {
 } from '@bookorbit/types'
 import { useBookRequestActions } from '@/features/book-requests/composables/useBookRequests'
 import { releaseKey, useReleasePicker } from '@/features/book-requests/composables/useReleasePicker'
+import { possiblyOwnedError, type PossiblyOwnedRefusal } from '@/features/book-requests/possiblyOwned'
 import { errorMessage } from '@/lib/api-json'
 import { cancelGoodreadsRequests } from '../api/goodreads.api'
 import { startGoodreadsReadAlong, type ReadAlongRequest } from '../api/readAlong.api'
@@ -30,6 +31,8 @@ export function useReadAlongPair(canManage: () => boolean) {
   const workLanguage = ref<string | null>(null)
   const starting = ref(false)
   const startError = ref<string | null>(null)
+  /** The half the server held back because the shelf may already hold it, until it is asked anyway. */
+  const held = ref<PossiblyOwnedRefusal | null>(null)
   const cancelling = ref(false)
   const chosen = reactive<Record<BookRequestMediaKind, string | null>>({ audiobook: null, ebook: null })
   const grabs = reactive<Record<BookRequestMediaKind, GrabState>>({ audiobook: { ...IDLE }, ebook: { ...IDLE } })
@@ -71,10 +74,15 @@ export function useReadAlongPair(canManage: () => boolean) {
   let filing: { key: string; requests: Promise<ReadAlongRequest[]> } | null = null
 
   /** A press on a book whose earlier press is still filing waits for that one, so its requests stay "created". */
-  function file(item: GoodreadsShelfRow, language: string | null, start: ReadAlongStart, requestAnyway: boolean): Promise<ReadAlongRequest[]> {
+  function file(
+    item: GoodreadsShelfRow,
+    language: string | null,
+    start: ReadAlongStart,
+    anyway: readonly BookRequestMediaKind[],
+  ): Promise<ReadAlongRequest[]> {
     const key = `${item.source}\u0000${item.key}`
     if (filing?.key === key) return filing.requests
-    const current = { key, requests: startGoodreadsReadAlong(item, language, start, requestAnyway) }
+    const current = { key, requests: startGoodreadsReadAlong(item, language, start, anyway) }
     filing = current
     const clear = () => {
       if (filing === current) filing = null
@@ -92,6 +100,7 @@ export function useReadAlongPair(canManage: () => boolean) {
     requests.value = []
     starting.value = false
     startError.value = null
+    held.value = null
     for (const kind of ['audiobook', 'ebook'] as const) {
       chosen[kind] = null
       grabs[kind] = { ...IDLE }
@@ -103,7 +112,13 @@ export function useReadAlongPair(canManage: () => boolean) {
     await Promise.all(requests.value.filter((entry) => pickable(entry.mediaKind)).map((entry) => pickers[entry.mediaKind].fetchReleases(entry.id)))
   }
 
-  async function open(item: GoodreadsShelfRow, plan: Exclude<ReadAlongPlan, { kind: 'none' }>, language: string | null, requestAnyway = false) {
+  /** `anyway` names the halves asked for past the "already in your library" check. */
+  async function open(
+    item: GoodreadsShelfRow,
+    plan: Exclude<ReadAlongPlan, { kind: 'none' }>,
+    language: string | null,
+    anyway: readonly BookRequestMediaKind[] = [],
+  ) {
     const mine = ++generation
     reset()
     owned.value = plan.owned
@@ -120,11 +135,14 @@ export function useReadAlongPair(canManage: () => boolean) {
     } else {
       starting.value = true
       try {
-        const filed = await file(item, language, plan.submission, requestAnyway)
+        const filed = await file(item, language, plan.submission, anyway)
         if (mine !== generation) return
         requests.value = filed
       } catch (reason) {
-        if (mine === generation) startError.value = errorMessage(reason, 'goodreads.requestFailed')
+        if (mine === generation) {
+          held.value = possiblyOwnedError(reason)
+          startError.value = errorMessage(reason, 'goodreads.requestFailed')
+        }
         return
       } finally {
         if (mine === generation) starting.value = false
@@ -176,6 +194,7 @@ export function useReadAlongPair(canManage: () => boolean) {
     owned,
     starting,
     startError,
+    held,
     cancelling,
     grabs,
     created,

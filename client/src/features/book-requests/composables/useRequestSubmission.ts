@@ -487,6 +487,7 @@ function halfPayload(half: BookRequestPairHalfPayload): BookRequestPairHalfPaylo
     targetFolderId: half.targetFolderId ?? null,
     preferredFormats: half.preferredFormats ?? [],
     coverUrl: normalizeCoverUrl(half.coverUrl),
+    ...(half.requestAnyway ? { requestAnyway: true } : {}),
   }
 }
 

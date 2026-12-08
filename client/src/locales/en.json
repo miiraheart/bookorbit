@@ -11646,6 +11646,7 @@
       "possiblyInLibrary": "Possibly in your library",
       "possiblyOwned": "You may already have this: {title}",
       "possiblyOwnedKind": "You may already have this: {title}, {kind}",
+      "possiblyOwnedHeld": "Not requested: you may already have this",
       "alreadyRequested": "Already requested by someone else",
       "alreadyRequestedByYou": "You already requested this",
       "preferredFormatsLabel": "Preferred formats",
@@ -12419,7 +12420,8 @@
       "SUBMIT_ON_BEHALF_FORBIDDEN": "You are not allowed to request books for other people",
       "SUBMIT_ON_BEHALF_UNKNOWN_USER": "That user cannot have a book request made for them",
       "SUBMIT_TARGET_BOOK_NOT_FOUND": "That book is not in a library you can reach",
-      "SUBMIT_TARGET_BOOK_HAS_MEDIUM": "That book already has this format"
+      "SUBMIT_TARGET_BOOK_HAS_MEDIUM": "That book already has this format",
+      "SUBMIT_POSSIBLY_OWNED": "You may already have this in your library"
     },
     "actionError": {
       "BOOK_REQUEST_NOT_PENDING": "Only a pending request supports this action; this request is currently {status}",
@@ -14090,6 +14092,7 @@
   "errors": {
     "network": "Could not reach BookOrbit. Check your connection, then try again.",
     "codes": {
+      "SUBMIT_POSSIBLY_OWNED": "You may already have this in your library",
       "CHAPTERS_STALE": "Someone else changed these chapters. Reload to see their version.",
       "CHAPTERS_EMPTY_TITLE": "Every chapter needs a title.",
       "CHAPTERS_FIRST_NOT_ZERO": "The first chapter has to start at 0:00.",

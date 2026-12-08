@@ -293,6 +293,20 @@ describe('useRequestSubmission for a pair', () => {
     scope.stop()
   })
 
+  it('asks one half of a pair past the check without lifting it for the other', async () => {
+    api.mockResolvedValue({ ok: true, json: async () => ({ ebook: {}, audiobook: {} }) } as Response)
+    const scope = effectScope()
+    const state = scope.run(() => useRequestSubmission())!
+
+    await state.submitPairFreeText({ title: 'Dune' }, { ebook: { targetLibraryId: 1 }, audiobook: { targetLibraryId: 2, requestAnyway: true } })
+
+    const body = JSON.parse(api.mock.calls[0]![1]!.body as string) as Record<string, Record<string, unknown>>
+    expect(body).not.toHaveProperty('requestAnyway')
+    expect(body.audiobook).toMatchObject({ targetLibraryId: 2, requestAnyway: true })
+    expect(body.ebook).not.toHaveProperty('requestAnyway')
+    scope.stop()
+  })
+
   it('submits both halves in one call, each with its own destination, formats and cover', async () => {
     api.mockResolvedValueOnce({
       ok: true,

@@ -1,6 +1,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { useRouter } from 'vue-router'
 import { BOOK_REQUEST_MEDIA_KINDS, type BookCard, type BookRequestMediaKind, type GoodreadsItemDetail } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
@@ -8,13 +9,14 @@ import { ApiError, errorMessage } from '@/lib/api-json'
 import { fetchGoodreadsItem, requestGoodreadsBook } from '../api/goodreads.api'
 import { GOODREADS_MESSAGE_ROOT } from '../i18n'
 import { isLiveRequest } from '../lib/bulk'
-import { announceGoodreadsRequest, settledOnShelf } from '../lib/requestToast'
+import { announceGoodreadsRequest, announceHeldRequest, settledOnShelf } from '../lib/requestToast'
 import { ownedFormats, rowCards } from '../lib/copies'
 import { shownCopy } from '../lib/related'
 
 /** One Goodreads book read by its source and key, so its page survives a reload, and its requests. */
 export function useGoodreadsItem(source: () => string, key: () => string) {
   const { t } = useI18n()
+  const router = useRouter()
   const { hasPermission } = usePermissions()
   const language = useRequestLanguageDefault()
   const detail = shallowRef<GoodreadsItemDetail | null>(null)
@@ -76,7 +78,9 @@ export function useGoodreadsItem(source: () => string, key: () => string) {
       })
       await load()
     } catch (reason) {
-      toast.error(errorMessage(reason, 'goodreads.requestFailed'))
+      if (!announceHeldRequest(t, router, reason, requestAnyway ? null : () => void request(kind, true))) {
+        toast.error(errorMessage(reason, 'goodreads.requestFailed'))
+      }
     } finally {
       requesting.value = null
     }
