@@ -1,4 +1,4 @@
-import { compareWorkKeys, workAgreement, type WorkKeys } from './work-match-keys';
+import { compareWorkKeys, sameTitleAndSurname, workAgreement, type WorkKeys } from './work-match-keys';
 import type { WorkBookRow } from './work-match.repository';
 import { confidenceOf, mediaOf, rowKeys, type WorkMatchConfidence, type WorkMatchReason } from './work-match.service';
 
@@ -6,7 +6,10 @@ import { confidenceOf, mediaOf, rowKeys, type WorkMatchConfidence, type WorkMatc
 export interface UnlinkedWorkPair {
   ebook: WorkBookRow;
   audiobook: WorkBookRow;
-  /** As the matcher grades it: `certain` needs a shared ISBN or edition id with one stated language and alike editions. */
+  /**
+   * As the matcher grades it: `certain` needs a shared ISBN or edition id with one stated language and
+   * alike editions, and for an ISBN also the same whole title and an author surname in common.
+   */
   confidence: WorkMatchConfidence;
   matchedOn: Exclude<WorkMatchReason, 'link' | 'named'>;
 }
@@ -56,8 +59,12 @@ export function findUnlinkedWorkPairs(rows: ReadonlyArray<WorkBookRow>): Unlinke
       if (pairs.has(pairKey)) continue;
       const ebookKeys = keys.get(ebook.bookId)!;
       const matchedOn = compareWorkKeys(audiobookKeys, ebookKeys);
-      if (matchedOn)
-        pairs.set(pairKey, { ebook, audiobook, confidence: confidenceOf(matchedOn, workAgreement(audiobookKeys, ebookKeys)), matchedOn });
+      if (matchedOn) {
+        const confidence = confidenceOf(matchedOn, workAgreement(audiobookKeys, ebookKeys), {
+          sameTitle: sameTitleAndSurname(audiobookKeys, ebookKeys),
+        });
+        pairs.set(pairKey, { ebook, audiobook, confidence, matchedOn });
+      }
     }
   }
   return [...pairs.values()].sort(comparePairs);

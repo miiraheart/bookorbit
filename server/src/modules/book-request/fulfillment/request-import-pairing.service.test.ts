@@ -142,6 +142,41 @@ describe('RequestImportPairingService', () => {
     expect(linkRepo.transaction).not.toHaveBeenCalled();
   });
 
+  it('only puts forward the ebook of another title that shares the request ISBN, though both state English, and links the one of the same title', async () => {
+    const darkening: WorkBookRow = {
+      ...EBOOK_2588,
+      bookId: 2606,
+      title: 'The Darkening',
+      authors: ['Sunya Mara'],
+      isbn13: '9781529355529',
+      providerIds: [],
+    };
+    const imported: WorkBookRow = {
+      ...AUDIOBOOK_6618,
+      bookId: 2499,
+      title: 'The Lightstruck',
+      authors: ['Sunya Mara'],
+      language: 'English',
+      isbn13: null,
+      providerIds: [],
+    };
+    const request = {
+      ...HARPMAN_REQUEST,
+      title: 'The Lightstruck',
+      authors: ['Sunya Mara'],
+      isbn13: '9781529355529',
+      providerKey: null,
+      providerId: null,
+    } as unknown as BookRequestRow;
+
+    const wrong = setup([darkening, imported]);
+    await expect(wrong.service.pairImported(request, 2499)).resolves.toEqual({ kind: 'suggested', bookIds: [2606] });
+    expect(wrong.linkRepo.transaction).not.toHaveBeenCalled();
+
+    const right = setup([{ ...darkening, title: 'The Lightstruck' }, imported]);
+    await expect(right.service.pairImported(request, 2499)).resolves.toEqual({ kind: 'linked', bookId: 2606 });
+  });
+
   describe('an audiobook asked for from the page of an ebook in the Requests library, filed as a book of its own', () => {
     /** The ebook she pressed Get audiobook on: library 19 takes ebooks only, so the import cannot join it. */
     const pageEbook: WorkBookRow = { ...EBOOK_2588, bookId: 501, libraryId: 19 };

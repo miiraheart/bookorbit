@@ -120,18 +120,19 @@ export interface WorkMatchEvidence {
  * (two stated languages that differ, two volumes, abridged against unabridged) is never certain.
  * Otherwise:
  * - explicit intent is certain, whatever a side leaves unsaid;
- * - a guess needs editions plainly the same, and then an ISBN, an edition id or a link reached
- *   through a certain match is certain when both sides state the same language. Without that, an
- *   ISBN shared within one medium is certain only beside the same whole title and an author surname
- *   in common: shelves carry wrong ISBNs, and "Twilight" sharing one with "Breaking Dawn" is no edition;
+ * - a guess needs editions plainly the same, and then an edition id or a link reached through a
+ *   certain match is certain when both sides state the same language;
+ * - a shared ISBN is certain only beside the same whole title and an author surname in common, in
+ *   any language, and then when both sides state the same language or it is shared within one
+ *   medium: shelves carry wrong ISBNs, and "The Darkening" sharing one with "The Lightstruck" is no edition;
  * - everything else (a work id, the same title and a shared surname) is never certain.
  */
 export function confidenceOf(reason: WorkMatchReason, agreement: WorkAgreement, evidence: WorkMatchEvidence = {}): WorkMatchConfidence {
   if (agreement.language === 'conflict' || agreement.edition === 'conflict') return 'probable';
   if (evidence.intended) return 'certain';
   if (agreement.edition !== 'same') return 'probable';
-  if (reason === 'isbn' && evidence.sameMediumIsbn && evidence.sameTitle) return 'certain';
-  return (reason === 'isbn' || reason === 'provider' || reason === 'link') && agreement.language === 'same' ? 'certain' : 'probable';
+  if (reason === 'isbn') return evidence.sameTitle && (evidence.sameMediumIsbn || agreement.language === 'same') ? 'certain' : 'probable';
+  return (reason === 'provider' || reason === 'link') && agreement.language === 'same' ? 'certain' : 'probable';
 }
 
 /**

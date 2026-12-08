@@ -3423,3 +3423,133 @@ describe('an audiobook asked for from the page of an EPUB that states no languag
     expect(shelf.map((row) => row.linkGroupId)).toEqual([40, 40]);
   });
 });
+
+/**
+ * The Darkening and The Lightstruck, two books the live shelf files under one ISBN, both in English.
+ * The Lightstruck EPUB is linked by hand to its audiobook.
+ */
+describe('a book whose ISBN the shelf also files under another title in the same language', () => {
+  const ISBN = '9781529355529';
+  const authors = ['Sunya Mara'];
+
+  function onShelf(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow {
+    return {
+      libraryId: 16,
+      title: null,
+      subtitle: null,
+      authors,
+      language: 'en',
+      abridged: false,
+      isbn10: null,
+      isbn13: ISBN,
+      providerIds: [],
+      formats: ['epub'],
+      linkGroupId: null,
+      ...overrides,
+    };
+  }
+
+  function setup(shelf: WorkBookRow[], pageBookId: number | null = null) {
+    const shelfRepo = {
+      findBooks: vi.fn((ids: number[]) => Promise.resolve(shelf.filter((book) => ids.includes(book.bookId)))),
+      findCandidates: vi.fn().mockResolvedValue(shelf),
+      findLinkMembers: vi.fn((groupIds: number[]) =>
+        Promise.resolve(shelf.filter((book) => book.linkGroupId !== null && groupIds.includes(book.linkGroupId))),
+      ),
+    };
+    const dedupe = new BookRequestDedupeService(
+      { findActiveByDedupeKeys: vi.fn().mockResolvedValue(new Map()), findSubscribedRequestIds: vi.fn().mockResolvedValue(new Set()) } as never,
+      new WorkMatchService(shelfRepo as unknown as WorkMatchRepository),
+    );
+    const fixture = makeService({
+      dedupe: {
+        findOwnedBookFor: dedupe.findOwnedBookFor.bind(dedupe),
+        ownedHint: dedupe.ownedHint.bind(dedupe),
+        findActiveRequestFor: dedupe.findActiveRequestFor.bind(dedupe),
+      },
+      repo: {
+        findBookPlacement: vi
+          .fn()
+          .mockResolvedValue({ bookId: pageBookId, libraryId: 16, status: 'present', organizationMode: 'book_per_folder', allowedFormats: [] }),
+        findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
+      },
+      libraryService: { findAccessibleLibraryIds: vi.fn().mockResolvedValue([14, 16]) },
+    });
+    return { ...fixture, dedupe };
+  }
+
+  const darkening = onShelf({ bookId: 2606, title: 'The Darkening' });
+  const lightstruck = onShelf({ bookId: 2607, title: 'The Lightstruck', linkGroupId: 99 });
+  const lightstruckAudio = onShelf({
+    bookId: 2499,
+    libraryId: 14,
+    title: 'The Lightstruck',
+    language: 'English',
+    isbn13: null,
+    formats: ['mp3'],
+    linkGroupId: 99,
+  });
+  const shelf = [darkening, lightstruck, lightstruckAudio];
+  const fromPage = (book: WorkBookRow) => ({
+    title: book.title!,
+    authors,
+    isbn13: ISBN,
+    language: 'en',
+    mediaKind: 'audiobook' as const,
+    targetLibraryId: 16,
+    targetBookId: book.bookId,
+    fromBookPage: true,
+  });
+  const availabilityOf = (book: WorkBookRow) => ({
+    title: book.title!,
+    author: authors[0],
+    isbn13: ISBN,
+    mediaKind: 'audiobook' as const,
+    bookId: book.bookId,
+    language: 'en',
+  });
+
+  it('neither settles nor shows as owned the audiobook linked to The Lightstruck on the page of The Darkening, only hints at it', async () => {
+    const { service, repo, dedupe } = setup(shelf, 2606);
+
+    const [availability] = await dedupe.checkAvailability([availabilityOf(darkening)], 1, { libraryIds: [14, 16] });
+    expect(availability).toMatchObject({ ownedBookId: null, possiblyOwnedBookId: 2499 });
+
+    const result = await service.submit(fromPage(darkening), user());
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 2499, title: 'The Lightstruck' });
+  });
+
+  it('still owns the audiobook from the page of The Lightstruck, which a person linked to it', async () => {
+    const { service, repo, dedupe } = setup(shelf, 2607);
+
+    const [availability] = await dedupe.checkAvailability([availabilityOf(lightstruck)], 1, { libraryIds: [14, 16] });
+    expect(availability).toMatchObject({ ownedBookId: 2499, possiblyOwnedBookId: null });
+
+    await service.submit(fromPage(lightstruck), user());
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2499 }), expect.any(Array));
+  });
+
+  it('settles a Libro.fm audiobook request only on the audiobook of the same title that carries its ISBN, both in English', async () => {
+    const libroFm = {
+      title: 'The Lightstruck',
+      authors,
+      isbn13: ISBN,
+      language: 'en',
+      mediaKind: 'audiobook' as const,
+      targetLibraryId: 14,
+      providerKey: 'librofm',
+      providerId: ISBN,
+    };
+    const darkeningAudio = onShelf({ bookId: 2498, libraryId: 14, title: 'The Darkening', formats: ['m4b'] });
+
+    const wrong = setup([darkeningAudio]);
+    const result = await wrong.service.submit(libroFm, user());
+    expect(wrong.repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
+    expect(result.possiblyOwned).toEqual({ bookId: 2498, title: 'The Darkening' });
+
+    const right = setup([{ ...darkeningAudio, title: 'The Lightstruck' }]);
+    await right.service.submit(libroFm, user());
+    expect(right.repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2498 }), expect.any(Array));
+  });
+});

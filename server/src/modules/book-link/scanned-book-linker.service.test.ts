@@ -209,6 +209,25 @@ describe('ScannedBookLinker', () => {
     expect(linkRepo.createGroup).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['The Darkening', 'The Lightstruck', ['Sunya Mara'], '9781529355529', 'en'],
+    ['Secret Vendetta (Vendetta Duet Book 1)', 'Silent Vendetta (Vendetta Duet Book 2)', ['Kathy Lockheart'], '9781955017220', 'en'],
+    ["La cité de l'horizon", 'La cité des rêves', ['Gill, Anton'], '9782264019936', 'fr'],
+    ['The Rule of Names', 'The Word of Unbinding', ['Ursula K. Le Guin'], '9780060914349', 'en'],
+  ])(
+    'does not link %s to a download of %s sharing its ISBN, though both state one language',
+    async (shelfTitle, title, authors, isbn13, language) => {
+      const shelved = book({ bookId: 2606, title: shelfTitle, authors, isbn13, language });
+      const { linker, linkRepo } = setup([shelved, download({ title, authors, isbn13, language })]);
+
+      await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+      expect(linkRepo.addMembers).not.toHaveBeenCalled();
+
+      const sameTitle = setup([shelved, download({ title: shelfTitle, authors, isbn13, language })]);
+      await expect(sameTitle.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
+    },
+  );
+
   it('does not link on a shared ISBN when the download states another language', async () => {
     const { linker, linkRepo } = setup([SHELF_EBOOK, download({ isbn13: '9781473570801', language: 'fr' })]);
 

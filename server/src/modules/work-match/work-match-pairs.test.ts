@@ -20,19 +20,36 @@ function book(overrides: Partial<WorkBookRow> & { bookId: number }): WorkBookRow
 
 const ebook = (overrides: Partial<WorkBookRow> & { bookId: number }) => book({ formats: ['epub'], language: 'en', ...overrides });
 const audiobook = (overrides: Partial<WorkBookRow> & { bookId: number }) => book({ formats: ['m4b'], libraryId: 2, language: 'eng', ...overrides });
+const dune = { title: 'Dune', authors: ['Frank Herbert'] };
 
 function summary(rows: WorkBookRow[]) {
   return findUnlinkedWorkPairs(rows).map((pair) => [pair.audiobook.bookId, pair.ebook.bookId, pair.confidence, pair.matchedOn]);
 }
 
 describe('findUnlinkedWorkPairs', () => {
-  it('pairs by ISBN across spellings as certain', () => {
+  it('pairs by ISBN across spellings as certain, beside the same title and author', () => {
     expect(
       summary([
-        ebook({ bookId: 1, title: 'Moi qui ai', isbn10: '2253150800' }),
-        audiobook({ bookId: 2, title: 'Something else entirely', isbn13: '978-2-253-15080-0' }),
+        ebook({ bookId: 1, title: 'Moi qui ai', authors: ['Jacqueline Harpman'], isbn10: '2253150800' }),
+        audiobook({ bookId: 2, title: 'Moi qui ai (Unabridged)', authors: ['Jacqueline Harpman'], isbn13: '978-2-253-15080-0' }),
       ]),
     ).toEqual([[2, 1, 'certain', 'isbn']]);
+  });
+
+  it('pairs a shared ISBN under another title only as probable, even when both state the same language', () => {
+    expect(
+      summary([
+        ebook({ bookId: 2606, title: 'The Darkening', authors: ['Sunya Mara'], isbn13: '9781529355529', language: 'en' }),
+        audiobook({ bookId: 2499, title: 'The Lightstruck', authors: ['Sunya Mara'], isbn13: '9781529355529', language: 'English' }),
+        ebook({ bookId: 4457, title: 'The Rule of Names', authors: ['Ursula K. Le Guin'], isbn13: '9780060914349', language: 'en' }),
+        audiobook({ bookId: 4515, title: 'The Word of Unbinding', authors: ['Ursula K. Le Guin'], isbn13: '9780060914349', language: 'en' }),
+        audiobook({ bookId: 4516, title: 'The Rule of Names', isbn13: '9780060914349', language: 'en' }),
+      ]),
+    ).toEqual([
+      [2499, 2606, 'probable', 'isbn'],
+      [4515, 4457, 'probable', 'isbn'],
+      [4516, 4457, 'probable', 'isbn'],
+    ]);
   });
 
   it('pairs by a shared edition id as certain, but not the same id under another provider', () => {
@@ -105,9 +122,9 @@ describe('findUnlinkedWorkPairs', () => {
   it('leaves out pairs already in one link group and keeps pairs in different groups', () => {
     expect(
       summary([
-        ebook({ bookId: 1, isbn13: '9781945492624', linkGroupId: 270 }),
-        audiobook({ bookId: 2, isbn13: '9781945492624', linkGroupId: 270 }),
-        audiobook({ bookId: 3, isbn13: '9781945492624', linkGroupId: 271 }),
+        ebook({ bookId: 1, ...dune, isbn13: '9781945492624', linkGroupId: 270 }),
+        audiobook({ bookId: 2, ...dune, isbn13: '9781945492624', linkGroupId: 270 }),
+        audiobook({ bookId: 3, ...dune, isbn13: '9781945492624', linkGroupId: 271 }),
       ]),
     ).toEqual([[3, 1, 'certain', 'isbn']]);
   });
@@ -133,11 +150,11 @@ describe('findUnlinkedWorkPairs', () => {
   it('ignores books of one medium on both sides and books without content files', () => {
     expect(
       summary([
-        ebook({ bookId: 1, isbn13: '9780441013593' }),
-        ebook({ bookId: 2, isbn13: '9780441013593' }),
-        book({ bookId: 3, isbn13: '9780441013593' }),
-        audiobook({ bookId: 4, isbn13: '9780441013593', formats: ['m4b'] }),
-        audiobook({ bookId: 5, isbn13: '9780441013593', formats: ['mp3'] }),
+        ebook({ bookId: 1, ...dune, isbn13: '9780441013593' }),
+        ebook({ bookId: 2, ...dune, isbn13: '9780441013593' }),
+        book({ bookId: 3, ...dune, isbn13: '9780441013593' }),
+        audiobook({ bookId: 4, ...dune, isbn13: '9780441013593', formats: ['m4b'] }),
+        audiobook({ bookId: 5, ...dune, isbn13: '9780441013593', formats: ['mp3'] }),
       ]),
     ).toEqual([
       [4, 1, 'certain', 'isbn'],

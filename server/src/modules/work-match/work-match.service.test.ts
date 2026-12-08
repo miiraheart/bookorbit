@@ -70,11 +70,35 @@ const harpmanAudiobook = book({
   language: 'en',
 });
 
+/** Books in the copy of the live shelf that carry one ISBN under two titles, each stating its language. */
+const SHARED_ISBN_TITLES = [
+  { isbn: '9781529355529', language: 'en', authors: ['Sunya Mara'], shelf: 'The Darkening', other: 'The Lightstruck' },
+  {
+    isbn: '9781955017220',
+    language: 'en',
+    authors: ['Kathy Lockheart'],
+    shelf: 'Secret Vendetta (Vendetta Duet Book 1)',
+    other: 'Silent Vendetta (Vendetta Duet Book 2)',
+  },
+  { isbn: '9782264019936', language: 'fr', authors: ['Gill, Anton'], shelf: "La cité de l'horizon", other: 'La cité des rêves' },
+  { isbn: '9780060914349', language: 'en', authors: ['Ursula K. Le Guin'], shelf: 'The Rule of Names', other: 'The Word of Unbinding' },
+  {
+    isbn: '9782264007810',
+    language: 'fr',
+    authors: ['van Gulik, Robert'],
+    shelf: "Le Juge Ti à l'oeuvre (Partie 1)",
+    other: "Le Juge Ti à l'oeuvre (Partie 2)",
+  },
+];
+
 describe('WorkMatchService.findSameWorkBooks', () => {
   it('finds a book by ISBN as certain', async () => {
     const { service } = makeService([harpmanEbook]);
     const matches = await service.findSameWorkBooks(
-      { identity: { isbns: ['978-1-4735-7080-1'], title: 'Other title', language: 'English' }, medium: 'ebook' },
+      {
+        identity: { isbns: ['978-1-4735-7080-1'], title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], language: 'English' },
+        medium: 'ebook',
+      },
       null,
     );
     expect(matches).toEqual([{ bookId: 2588, libraryId: 16, confidence: 'certain', matchedOn: 'isbn', viaBookId: null, media: ['ebook'] }]);
@@ -299,6 +323,61 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     ]);
   });
 
+  it.each(SHARED_ISBN_TITLES)(
+    'keeps an ISBN shared by $shelf and $other probable even though both state $language, and certain only under the same title',
+    async ({ isbn, language, authors, shelf, other }) => {
+      const shelved = book({ bookId: 1, libraryId: 16, title: shelf, authors, isbn13: isbn, formats: ['epub'], language });
+      const scanned = book({ bookId: 2, libraryId: 17, title: other, authors, isbn13: isbn, formats: ['epub'], language });
+      const { service } = makeService([shelved, scanned]);
+      const ask = (title: string) =>
+        service.findSameWorkBooks(
+          { identity: { isbns: [isbn], title, authors, language }, medium: 'ebook', identityMedium: 'ebook', excludeBookIds: [2] },
+          null,
+        );
+
+      expect(await ask(other)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'isbn' })]);
+      expect(await ask(shelf)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'certain', matchedOn: 'isbn' })]);
+      expect(await service.findSameWorkBooks({ identity: {}, fromBookIds: [2] }, null)).toEqual([
+        expect.objectContaining({ bookId: 1, confidence: 'probable', matchedOn: 'isbn' }),
+      ]);
+    },
+  );
+
+  it('does not reach the audiobook linked to The Lightstruck from the page of The Darkening, which shares its ISBN, while the Lightstruck page still owns it', async () => {
+    const darkening = book({
+      bookId: 2606,
+      libraryId: 16,
+      title: 'The Darkening',
+      authors: ['Sunya Mara'],
+      isbn13: '9781529355529',
+      formats: ['epub'],
+      language: 'en',
+    });
+    const lightstruck = book({ ...darkening, bookId: 2607, title: 'The Lightstruck', linkGroupId: 99 });
+    const lightstruckAudio = book({
+      bookId: 2499,
+      libraryId: 14,
+      title: 'The Lightstruck',
+      authors: ['Sunya Mara'],
+      formats: ['mp3'],
+      language: 'English',
+      linkGroupId: 99,
+    });
+    const { service } = makeService([darkening, lightstruck, lightstruckAudio]);
+    const fromPage = (bookId: number, title: string) =>
+      service.findSameWorkBooks(
+        { identity: { isbns: ['9781529355529'], title, authors: ['Sunya Mara'], language: 'en' }, fromBookIds: [bookId], medium: 'audiobook' },
+        null,
+      );
+
+    expect(await fromPage(2606, 'The Darkening')).toEqual([
+      expect.objectContaining({ bookId: 2499, confidence: 'probable', matchedOn: 'link', viaBookId: 2607 }),
+    ]);
+    expect(await fromPage(2607, 'The Lightstruck')).toEqual([
+      expect.objectContaining({ bookId: 2499, confidence: 'certain', matchedOn: 'link', viaBookId: 2607 }),
+    ]);
+  });
+
   it('reads an ISBN not known to name the medium asked for only as a key when asked to, so it never makes a match certain alone, while an edition id still does', async () => {
     const { service } = makeService([harpmanEbook]);
     const ask = (identity: Parameters<typeof service.findSameWorkBooks>[0]['identity'], identityMedium: 'ebook' | null = null) =>
@@ -309,7 +388,7 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     expect(await ask({ ...sameEverything, providerIds: [{ provider: 'goodreads', id: '60811826' }] })).toEqual([
       expect.objectContaining({ bookId: 2588, confidence: 'certain' }),
     ]);
-    expect(await service.findSameWorkBooks({ identity: { isbns: ['9781473570801'], language: 'en' }, medium: 'ebook' }, null)).toEqual([
+    expect(await service.findSameWorkBooks({ identity: sameEverything, medium: 'ebook' }, null)).toEqual([
       expect.objectContaining({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' }),
     ]);
 

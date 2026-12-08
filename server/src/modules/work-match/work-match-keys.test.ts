@@ -61,6 +61,28 @@ describe('workKeys', () => {
       expect([...workKeys({ language: junk }).languages]).toEqual([]);
     },
   );
+
+  const languageOf = (language: string | null) => workKeys({ title: 'Dune', language });
+  const ENGLISH = ['en', 'EN', 'En', 'english', 'English', 'eng', 'en-US', 'en-us', 'EN-US', 'en-GB', 'EN-GB', 'en-CA'];
+  const FRENCH = ['fr', 'FR', 'French', 'fra', 'fr-FR'];
+  const UNKNOWN = ['eee', 'und', 'UND', 'XXX', '??', '', null];
+
+  it('reads every spelling of English the shelf holds as the same language, and French against any of them as a conflict', () => {
+    for (const left of ENGLISH) {
+      for (const right of ENGLISH) expect(workAgreement(languageOf(left), languageOf(right)).language, `${left} ${right}`).toBe('same');
+      for (const french of FRENCH) expect(workAgreement(languageOf(french), languageOf(left)).language, `${french} ${left}`).toBe('conflict');
+    }
+    for (const french of FRENCH) expect(workAgreement(languageOf(french), languageOf('French')).language, french).toBe('same');
+  });
+
+  it('reads eee, und, an empty or a missing language as nobody saying, beside any other', () => {
+    for (const unknown of UNKNOWN) {
+      for (const other of [...ENGLISH, ...FRENCH, ...UNKNOWN]) {
+        expect(workAgreement(languageOf(unknown), languageOf(other)).language, `${unknown} ${other}`).toBe('unknown');
+        expect(workAgreement(languageOf(other), languageOf(unknown)).language, `${other} ${unknown}`).toBe('unknown');
+      }
+    }
+  });
 });
 
 describe('titleVolumes', () => {
