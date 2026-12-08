@@ -32,6 +32,7 @@ function makeService(repoOverrides: Record<string, unknown> = {}) {
     findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
     updateIf: vi.fn().mockResolvedValue({ id: 11 }),
     setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
+    setSourceBookIfUnset: vi.fn().mockResolvedValue(true),
     ...repoOverrides,
   };
   const notifier = { notifyBookAvailable: vi.fn().mockResolvedValue(undefined) };
@@ -167,6 +168,8 @@ describe('RequestCompanionService.handOn', () => {
     await service.handOn(landed, 42);
 
     expect(repo.setTargetBookIfUnset).not.toHaveBeenCalled();
+    // Still the same work by the requester's word, so it is linked to this book once it lands.
+    expect(repo.setSourceBookIfUnset).toHaveBeenCalledWith(11, 42);
   });
 
   it('does nothing for a request made on its own', async () => {

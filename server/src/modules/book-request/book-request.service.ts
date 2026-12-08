@@ -722,15 +722,18 @@ export class BookRequestService {
   }
 
   /**
-   * When one half of a pair is already on the shelf, the half still to come should land beside it
-   * rather than wherever its own metadata would file it. Only within one library that keeps a book
-   * per folder: a pair asked for into two different libraries is two books by the requester's own
+   * When one half of a pair is already on the shelf, the half still to come names that book as its
+   * source, so it is linked to it as the same work wherever it lands. It also lands beside it rather
+   * than wherever its own metadata would file it, but only within one library that keeps a book per
+   * folder: a pair asked for into two different libraries is two books by the requester's own
    * choice, and a loose-file library cannot hold two formats as one book.
    */
   private async pointAtOwnedCompanion(plans: SubmitPlan[]): Promise<void> {
     const owned = plans.find((plan): plan is CreatePlan => plan.kind === 'create' && plan.availableOnCreate);
     const pending = plans.find((plan): plan is CreatePlan => plan.kind === 'create' && !plan.availableOnCreate);
-    if (!owned?.insert.matchedBookId || !pending || pending.insert.targetBookId) return;
+    if (!owned?.insert.matchedBookId || !pending) return;
+    pending.insert.sourceBookId ??= owned.insert.matchedBookId;
+    if (pending.insert.targetBookId) return;
 
     const placement = await this.repo.findBookPlacement(owned.insert.matchedBookId);
     if (!placement || placement.status !== 'present' || placement.organizationMode !== 'book_per_folder') return;

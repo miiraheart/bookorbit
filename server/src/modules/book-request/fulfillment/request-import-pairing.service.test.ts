@@ -5,6 +5,8 @@ import { BookLinkService } from '../../book-link/book-link.service';
 import { emptyReadAlongPairsStore, type ReadAlongPairsStore } from '../../read-aloud-pairs/read-aloud-pairs-store';
 import type { WorkBookRow, WorkMatchRepository, WorkVisibility } from '../../work-match/work-match.repository';
 import { WorkMatchService } from '../../work-match/work-match.service';
+import { UploadValidatorService } from '../../upload/upload-validator.service';
+import { RequestCompanionService } from './request-companion.service';
 import { RequestImportPairingService } from './request-import-pairing.service';
 
 /** Request 109 as it was made from the Requests page: no target book, headed for Audiobooks - English. */
@@ -375,5 +377,108 @@ describe('RequestImportPairingService', () => {
 
     await expect(service.pairImported(HARPMAN_REQUEST, 6618)).resolves.toEqual({ kind: 'failed' });
     expect(linkRepo.transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('a pair owned in neither format, asked for into two libraries', () => {
+  /** What the ebook half became in Requests (19): the file's own tags, in English. */
+  const EBOOK_9101: WorkBookRow = {
+    bookId: 9101,
+    libraryId: 19,
+    title: 'The Midnight Library',
+    subtitle: null,
+    authors: ['Matt Haig'],
+    language: 'en',
+    abridged: false,
+    isbn10: null,
+    isbn13: '9780525559474',
+    providerIds: [],
+    formats: ['epub'],
+    linkGroupId: null,
+  };
+  /** What the audiobook half became in Audiobooks - English (14): another ISBN, and no language in its tags. */
+  const AUDIOBOOK_9102: WorkBookRow = {
+    ...EBOOK_9101,
+    bookId: 9102,
+    libraryId: 14,
+    language: null,
+    isbn13: '9780593294598',
+    formats: ['m4b'],
+  };
+
+  function halves() {
+    const base = {
+      userId: 1,
+      title: 'The Midnight Library',
+      subtitle: null,
+      authors: ['Matt Haig'],
+      isbn10: null,
+      isbn13: null,
+      providerKey: null,
+      providerId: null,
+      metadataSources: [],
+      language: null,
+      targetBookId: null,
+      sourceBookId: null,
+    };
+    const rows = new Map<number, BookRequestRow>([
+      [201, { ...base, id: 201, mediaKind: 'ebook', status: 'importing', companionRequestId: 202, targetLibraryId: 19 } as unknown as BookRequestRow],
+      [
+        202,
+        {
+          ...base,
+          id: 202,
+          mediaKind: 'audiobook',
+          status: 'downloading',
+          companionRequestId: 201,
+          targetLibraryId: 14,
+        } as unknown as BookRequestRow,
+      ],
+    ]);
+    const requests = {
+      findById: vi.fn((id: number) => Promise.resolve(rows.has(id) ? { request: rows.get(id) } : undefined)),
+      findBookMediaKinds: vi.fn((bookId: number) => Promise.resolve(new Set(bookId === 9101 ? ['ebook'] : ['audiobook']))),
+      findBookPlacement: vi.fn().mockResolvedValue({
+        bookId: 9101,
+        libraryId: 19,
+        libraryFolderId: 21,
+        folderPath: '/books/requests/Haig',
+        status: 'present',
+        organizationMode: 'book_per_folder',
+        allowedFormats: ['epub'],
+      }),
+      updateIf: vi.fn().mockResolvedValue(undefined),
+      setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
+      setSourceBookIfUnset: vi.fn((id: number, bookId: number) => {
+        rows.set(id, { ...rows.get(id)!, sourceBookId: rows.get(id)!.sourceBookId ?? bookId });
+        return Promise.resolve(true);
+      }),
+    };
+    const companions = new RequestCompanionService(requests as never, { notifyBookAvailable: vi.fn() } as never, new UploadValidatorService());
+    return { rows, requests, companions };
+  }
+
+  it('ends as one link group: the first half to land is named as the source of the second, which is linked to it', async () => {
+    const shelf = [EBOOK_9101];
+    const { service, linkRepo, store } = setup(shelf, { libraryIds: [14, 19] });
+    const { rows, requests, companions } = halves();
+
+    await companions.handOn(rows.get(201)!, 9101);
+    await expect(service.pairImported(rows.get(201)!, 9101)).resolves.toEqual({ kind: 'none' });
+    expect(requests.setTargetBookIfUnset).not.toHaveBeenCalled();
+    expect(rows.get(202)!.sourceBookId).toBe(9101);
+
+    shelf.push(AUDIOBOOK_9102);
+    await expect(service.pairImported(rows.get(202)!, 9102)).resolves.toEqual({ kind: 'linked', bookId: 9101 });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [9101, 9102], 1);
+    expect(store.suggested).toEqual({});
+  });
+
+  it('would only put the two forward without the source, since the matcher alone is not sure of them', async () => {
+    const { service, linkRepo } = setup([EBOOK_9101, AUDIOBOOK_9102], { libraryIds: [14, 19] });
+    const { rows } = halves();
+
+    await expect(service.pairImported(rows.get(202)!, 9102)).resolves.toEqual({ kind: 'suggested', bookIds: [9101] });
+    expect(linkRepo.addMembers).not.toHaveBeenCalled();
   });
 });

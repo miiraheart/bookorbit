@@ -2379,10 +2379,10 @@ describe('BookRequestService.submitPair', () => {
 
     const [entries] = repo.createPair.mock.calls[0] as [Array<{ data: Record<string, unknown> }>];
     expect(entries[0]!.data).toMatchObject({ status: 'available', matchedBookId: 42, targetBookId: null });
-    expect(entries[1]!.data).toMatchObject({ status: 'pending', targetBookId: 42 });
+    expect(entries[1]!.data).toMatchObject({ status: 'pending', targetBookId: 42, sourceBookId: 42 });
   });
 
-  it('leaves the half still to come alone when it is headed for a different library than the shelved half', async () => {
+  it('lands the half still to come in its own library when that is not where the shelved half is, linked to it as its source', async () => {
     const findOwnedBookFor = vi
       .fn()
       .mockImplementation((work: { mediaKind: string }) => Promise.resolve(work.mediaKind === 'ebook' ? certainCopy(42) : null));
@@ -2409,7 +2409,7 @@ describe('BookRequestService.submitPair', () => {
     );
 
     const [entries] = repo.createPair.mock.calls[0] as [Array<{ data: Record<string, unknown> }>];
-    expect(entries[1]!.data).toMatchObject({ targetBookId: null });
+    expect(entries[1]!.data).toMatchObject({ targetBookId: null, sourceBookId: 42 });
   });
 
   it('plans again after losing an insert race, and joins whichever half the winner claimed', async () => {

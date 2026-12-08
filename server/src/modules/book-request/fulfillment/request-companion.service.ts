@@ -76,8 +76,10 @@ export class RequestCompanionService {
    *
    * A release can carry both formats, and with "all available" both were just filed together. A
    * companion that has not started downloading is then already satisfied, so it is settled here
-   * rather than left to fetch a second copy. Otherwise the companion is pointed at this book, so
-   * when it does arrive it joins it instead of landing wherever its own metadata would file it.
+   * rather than left to fetch a second copy. Otherwise the companion names this book as its source,
+   * so wherever it lands it is linked to this book as the same work (unless the editions conflict),
+   * and when both are headed for the same library it joins this book instead of landing wherever its
+   * own metadata would file it.
    *
    * Returns whether the companion was settled, so the caller knows a second request changed.
    */
@@ -106,6 +108,7 @@ export class RequestCompanionService {
       return true;
     }
 
+    await this.requests.setSourceBookIfUnset(companion.id, bookId);
     const placement = await this.requests.findBookPlacement(bookId);
     if (!placement || placement.organizationMode !== 'book_per_folder' || placement.libraryId !== companion.targetLibraryId) return false;
     await this.requests.setTargetBookIfUnset(companion.id, bookId);
