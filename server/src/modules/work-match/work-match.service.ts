@@ -8,6 +8,8 @@ import {
   mergeWorkKeys,
   sameTitleAndSurname,
   sameTitleHeadAndAuthor,
+  sameTitleWithoutAuthor,
+  titleProbePattern,
   workAgreement,
   workKeys,
   workProbe,
@@ -58,7 +60,8 @@ export interface SameWorkQuery {
   /**
    * A title stated without its subtitle also finds a book stored with one ("Because We Are Bad"
    * against "Because We Are Bad: OCD and a Girl Lost in Thought"), and the other way round, when an
-   * author's whole name is shared. Only ever probable. For a request, often typed by hand.
+   * author's whole name is shared, or by title alone when the identity names no author at all. Only
+   * ever probable. For a request, often typed by hand.
    */
   recallTitleHead?: boolean;
   /**
@@ -248,13 +251,20 @@ export class WorkMatchService {
       };
     });
 
-    const candidates = await this.repo.findCandidates(workProbe(identities.map((identity) => identity.keys)), visibility);
+    // An identity with no author has no surname to probe by, so a title typed alone is looked up by its words.
+    const titles = queries.flatMap((query, index) =>
+      query.recallTitleHead === true && identities[index].keys.surnames.size === 0 ? (titleProbePattern(query.identity.title) ?? []) : [],
+    );
+    const probe = workProbe(identities.map((identity) => identity.keys));
+    const candidates = await this.repo.findCandidates(titles.length > 0 ? { ...probe, titles } : probe, visibility);
     const candidateKeys = new Map(candidates.map((row) => [row.bookId, rowKeys(row)]));
 
     const direct = identities.map(({ keys, authors }, index) =>
       candidates.flatMap((row) => {
         const candidate = candidateKeys.get(row.bookId)!;
-        const recalled = queries[index].recallTitleHead === true && sameTitleHeadAndAuthor(keys, authors, candidate, row.authors);
+        const recalled =
+          queries[index].recallTitleHead === true &&
+          (sameTitleHeadAndAuthor(keys, authors, candidate, row.authors) || sameTitleWithoutAuthor(keys, candidate));
         const reason = compareWorkKeys(keys, candidate) ?? (recalled ? 'title' : null);
         return reason ? [{ row, reason: reason as WorkMatchReason }] : [];
       }),

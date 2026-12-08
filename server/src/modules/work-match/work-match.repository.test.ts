@@ -51,6 +51,16 @@ describe('WorkMatchRepository', () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
+  it('probes a title typed with no author by its words on the unaccent trigram index, at most 50 books per title', async () => {
+    const { repo, query } = makeRepo();
+    await repo.findCandidates({ isbn13s: [], isbn10s: [], providerIds: new Map(), surnames: [], titles: ['Because%We%Are%Bad%'] }, null);
+
+    const [statement, params] = query.mock.calls[0]!;
+    expect(statement.text).toContain('public.bookorbit_unaccent("book_metadata"."title") ILIKE public.bookorbit_unaccent(probe.pattern)');
+    expect(statement.text).toMatch(/LIMIT \$\d+/);
+    expect(params).toEqual(expect.arrayContaining(['Because%We%Are%Bad%', 50]));
+  });
+
   it('scopes to the viewer libraries and content filters', async () => {
     const { repo, query } = makeRepo();
     await repo.findCandidates(probe, {

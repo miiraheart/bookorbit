@@ -3461,6 +3461,24 @@ describe('BookRequestService.submit already-owned check', () => {
       expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: bookId }), expect.any(Array));
     });
 
+    it.each(probes)('refuses a request typed with no author for owned book %i (%s), naming it', async (bookId, title, book) => {
+      const { service, repo } = shelf();
+
+      await expect(service.submit({ ...asked(book), authors: [] }, user())).rejects.toMatchObject(
+        possiblyOwned({ mediaKind: 'ebook', bookId, title }),
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses an audiobook request typed with no author for Because We Are Bad beside owned book 1841, stored with its subtitle', async () => {
+      const { service, repo } = shelf();
+
+      await expect(service.submit({ title: 'Because We Are Bad', mediaKind: 'audiobook', targetLibraryId: 9 }, user())).rejects.toMatchObject(
+        possiblyOwned({ mediaKind: 'audiobook', bookId: 1841, title: 'Because We Are Bad' }),
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
     it('refuses a typed audiobook request for Because We Are Bad beside owned book 1841, stored with its subtitle', async () => {
       const { service, repo } = shelf();
 

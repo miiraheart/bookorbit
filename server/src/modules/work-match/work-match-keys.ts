@@ -504,6 +504,28 @@ export function sameTitleHeadAndAuthor(
 }
 
 /**
+ * A title stated with no author at all against another, by title alone (see `sameWorkTitle`) and
+ * with nothing setting the two apart. Only a recall, for a request typed by hand with no author:
+ * never more than probable, so it only ever hints.
+ */
+export function sameTitleWithoutAuthor(left: WorkKeys, right: WorkKeys): boolean {
+  return left.surnames.size === 0 && sameWorkTitle(left.title, right.title) && editionAgreement(left, right) !== 'conflict';
+}
+
+/**
+ * What the candidate probe looks a title up by: the words before any subtitle, joined by `%`, so a
+ * stored "Because We Are Bad: OCD and a Girl Lost in Thought" or "Don't Look Back" is found from what
+ * was typed whatever its punctuation. Null when no word is long enough to ride the trigram index.
+ */
+export function titleProbePattern(title: string | null | undefined): string | null {
+  const words = (title ?? '')
+    .split(':')[0]!
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  return words.some((word) => word.length >= 3) ? `${words.join('%')}%` : null;
+}
+
+/**
  * Why two records may be the same work, strongest reason first, or null when nothing ties them.
  * A shared ISBN, edition id or work id ties them whatever else they say; how sure that is depends
  * on `editionAgreement`. Otherwise the whole titles, subtitle included, must be equal, at least one
@@ -524,6 +546,8 @@ export interface WorkProbe {
   isbn10s: string[];
   providerIds: Map<ProviderIdColumn, string[]>;
   surnames: string[];
+  /** `titleProbePattern`s, for identities with no author that recall by title alone. */
+  titles?: string[];
 }
 
 export function workProbe(keys: ReadonlyArray<WorkKeys>): WorkProbe {

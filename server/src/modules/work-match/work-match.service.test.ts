@@ -40,7 +40,8 @@ function makeService(shelf: WorkBookRow[]) {
           return (
             [...keys.isbn13s].some((isbn) => probe.isbn13s.includes(isbn)) ||
             [...probe.providerIds.values()].flat().some((id) => row.providerIds.some((entry) => entry.id === id)) ||
-            [...keys.surnames].some((surname) => probe.surnames.includes(surname))
+            [...keys.surnames].some((surname) => probe.surnames.includes(surname)) ||
+            (probe.titles ?? []).some((pattern) => new RegExp(`^${pattern.replaceAll('%', '.*')}`, 'i').test(row.title ?? ''))
           );
         }),
       ),
@@ -437,6 +438,30 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     expect(await ask(typed, false)).toEqual([]);
     expect(await ask({ ...typed, authors: ['Anna Bailey'] })).toEqual([]);
     expect(await ask({ ...typed, title: 'Because We Are Bad: Another Subtitle' })).toEqual([]);
+  });
+
+  it('recalls a book from a title typed with no author, probing its words, only when asked to and only as probable', async () => {
+    const bailey = book({
+      bookId: 1841,
+      libraryId: 9,
+      title: 'Because We Are Bad',
+      subtitle: 'OCD and a Girl Lost in Thought',
+      authors: ['Lily Bailey'],
+      formats: ['m4b'],
+    });
+    const other = book({ bookId: 1842, libraryId: 9, title: 'Because We Are Bad Too', authors: ['Someone Else'], formats: ['m4b'] });
+    const { service, repo } = makeService([bailey, other]);
+    const ask = (title: string, recallTitleHead = true) =>
+      service.findSameWorkBooks({ identity: { title }, medium: 'audiobook', onlySameMediumIsbnsCount: true, recallTitleHead }, null);
+
+    expect(await ask('Because We Are Bad')).toEqual([expect.objectContaining({ bookId: 1841, confidence: 'probable', matchedOn: 'title' })]);
+    expect(repo.findCandidates).toHaveBeenLastCalledWith(expect.objectContaining({ titles: ['Because%We%Are%Bad%'] }), null);
+    expect(await ask('Because We Are Bad: OCD and a Girl Lost in Thought')).toEqual([
+      expect.objectContaining({ bookId: 1841, confidence: 'probable' }),
+    ]);
+    expect(await ask('Because We Are Bad', false)).toEqual([]);
+    expect(repo.findCandidates).toHaveBeenLastCalledWith(expect.not.objectContaining({ titles: expect.anything() }), null);
+    expect(await ask('Because We Are')).toEqual([]);
   });
 
   it("reads an ISBN the book asked about carries as that book's medium, so an audiobook stamped with the ebook's ISBN stays probable", async () => {

@@ -6,7 +6,9 @@ import {
   mergeWorkKeys,
   providerIdColumn,
   sameTitleHeadAndAuthor,
+  sameTitleWithoutAuthor,
   sameWorkTitle,
+  titleProbePattern,
   titleVolumes,
   workAgreement,
   workKeys,
@@ -220,6 +222,26 @@ describe('compareWorkKeys', () => {
         'Lily Bailey',
       ]),
     ).toBe(false);
+  });
+
+  it('recalls a title typed with no author by title alone, its head or whole, unless the editions differ', () => {
+    const typed = workKeys({ title: 'Because We Are Bad' });
+    const stored = workKeys({ title: 'Because We Are Bad', subtitle: 'OCD and a Girl Lost in Thought', authors: ['Lily Bailey'] });
+    expect(sameTitleWithoutAuthor(typed, stored)).toBe(true);
+    expect(sameTitleWithoutAuthor(workKeys({ title: 'Because We Are Bad: Another Subtitle' }), stored)).toBe(false);
+    expect(sameTitleWithoutAuthor(workKeys({ title: 'Because We Are Bad', authors: ['Lily Bailey'] }), stored)).toBe(false);
+    expect(sameTitleWithoutAuthor(workKeys({ title: 'Words of Radiance (Part One)' }), workKeys({ title: 'Words of Radiance (Part Two)' }))).toBe(
+      false,
+    );
+  });
+
+  it('probes a typed title by the words before its subtitle, whatever their punctuation, when one is long enough', () => {
+    expect(titleProbePattern('Because We Are Bad: OCD and a Girl Lost in Thought')).toBe('Because%We%Are%Bad%');
+    expect(titleProbePattern("Don't Look Back")).toBe('Don%t%Look%Back%');
+    expect(titleProbePattern("L'Étranger")).toBe('L%Étranger%');
+    expect(titleProbePattern('It')).toBeNull();
+    expect(titleProbePattern('100% _sure_')).toBe('100%sure%');
+    expect(titleProbePattern(null)).toBeNull();
   });
 
   it('does not match an abridged edition against an unabridged one', () => {

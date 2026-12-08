@@ -40,6 +40,8 @@ export interface WorkBookRow {
 const MIN_PROBE_SURNAME_LENGTH = 3;
 /** Books one surname may bring in; more than twice the shelf's most prolific author. */
 const SURNAME_PROBE_LIMIT = 200;
+/** Books one typed title may bring in; the exact title is checked afterwards. */
+const TITLE_PROBE_LIMIT = 50;
 
 const PROVIDER_ENTRIES = Object.entries(PROVIDER_ID_COLUMNS) as [string, ProviderIdColumn][];
 
@@ -48,8 +50,9 @@ export class WorkMatchRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   /**
-   * Books sharing an ISBN, a provider id or an author surname with the probe. Each key is its own
-   * indexed lookup of book ids, joined by UNION, so no key makes the query read the whole shelf.
+   * Books sharing an ISBN, a provider id, an author surname or, for a title typed with no author,
+   * the title's words with the probe. Each key is its own indexed lookup of book ids, joined by
+   * UNION, so no key makes the query read the whole shelf.
    */
   async findCandidates(probe: WorkProbe, visibility: WorkVisibility): Promise<WorkBookRow[]> {
     const byMetadata = (match: SQL) => sql`SELECT ${bookMetadata.bookId} FROM ${bookMetadata} WHERE ${match}`;
@@ -78,6 +81,22 @@ export class WorkMatchRepository {
           ORDER BY ${bookAuthors.bookId}
           LIMIT ${SURNAME_PROBE_LIMIT}
         ) AS named`);
+    }
+    if (probe.titles?.length) {
+      // Each title's words as an ILIKE pattern on the unaccent trigram index over titles (migration
+      // 0047), at most TITLE_PROBE_LIMIT books per title. The title key is compared afterwards.
+      const patterns = sql.join(
+        probe.titles.map((pattern) => sql`${pattern}`),
+        sql`, `,
+      );
+      keys.push(sql`SELECT titled.book_id FROM unnest(ARRAY[${patterns}]::text[]) AS probe(pattern)
+        CROSS JOIN LATERAL (
+          SELECT ${bookMetadata.bookId} AS book_id
+          FROM ${bookMetadata}
+          WHERE public.bookorbit_unaccent(${bookMetadata.title}) ILIKE public.bookorbit_unaccent(probe.pattern)
+          ORDER BY ${bookMetadata.bookId}
+          LIMIT ${TITLE_PROBE_LIMIT}
+        ) AS titled`);
     }
     if (keys.length === 0) return [];
     return this.selectBooks(sql`${books.id} IN (${sql.join(keys, sql` UNION `)})`, visibility);
