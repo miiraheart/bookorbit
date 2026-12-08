@@ -65,7 +65,11 @@ function visibleTo(visibility: WorkVisibility, row: WorkBookRow): boolean {
 /** The real matcher and the real link service over a faked shelf, so what is linked is what the matcher would say. */
 function setup(
   shelf: WorkBookRow[],
-  options: { libraryIds?: number[]; linkMemberships?: { bookId: number; groupId: number; leadBookId: number | null }[] } = {},
+  options: {
+    libraryIds?: number[];
+    linkMemberships?: { bookId: number; groupId: number; leadBookId: number | null }[];
+    findRequest?: (id: number) => Promise<{ request: BookRequestRow } | undefined>;
+  } = {},
 ) {
   const repo = {
     findBooks: vi.fn((ids: number[], visibility: WorkVisibility) =>
@@ -92,7 +96,7 @@ function setup(
   const auth = { findActingUser: vi.fn().mockResolvedValue(REQUESTER) };
   const libraries = { findAccessibleLibraryIds: vi.fn().mockResolvedValue(options.libraryIds ?? [13, 14, 15, 16]) };
   const works = new WorkMatchService(repo as unknown as WorkMatchRepository);
-  const requests = { updateIf: vi.fn().mockResolvedValue({ id: 1 }) };
+  const requests = { updateIf: vi.fn().mockResolvedValue({ id: 1 }), findById: vi.fn(options.findRequest ?? (() => Promise.resolve(undefined))) };
   const service = new RequestImportPairingService(auth as never, libraries as never, works, links, readAlongPairs as never, requests as never);
   return { service, repo, linkRepo, links, store, readAlongPairs, auth, requests };
 }
@@ -258,7 +262,7 @@ describe('RequestImportPairingService', () => {
       expect(requests.updateIf).toHaveBeenCalledExactlyOnceWith(109, ['available'], {
         statusReason: 'Not linked to the book it named: that book is gone or hidden from the requester',
         failureCode: 'NOT_LINKED_UNAVAILABLE',
-        failureMeta: { bookId: 501 },
+        failureMeta: null,
       });
     });
 
@@ -488,7 +492,7 @@ describe('a pair owned in neither format, asked for into two libraries', () => {
       }),
     };
     const companions = new RequestCompanionService(requests as never, { notifyBookAvailable: vi.fn() } as never, new UploadValidatorService());
-    return { rows, requests, companions };
+    return { rows, requests, companions, findRequest: (id: number) => Promise.resolve(rows.has(id) ? { request: rows.get(id)! } : undefined) };
   }
 
   it('ends as one link group: the first half to land is named as the source of the second, which is linked to it', async () => {
@@ -505,6 +509,26 @@ describe('a pair owned in neither format, asked for into two libraries', () => {
     await expect(service.pairImported(rows.get(202)!, 9102)).resolves.toEqual({ kind: 'linked', bookId: 9101 });
     expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [9101, 9102], 1);
     expect(store.suggested).toEqual({});
+  });
+
+  it('still ends as one group when the second half was asked for anyway beside a copy of its own, linking that copy too', async () => {
+    const heldAudiobook: WorkBookRow = { ...AUDIOBOOK_9102, bookId: 9200, language: 'en' };
+    const shelf = [heldAudiobook, EBOOK_9101];
+    const { rows, companions, findRequest } = halves();
+    rows.set(202, { ...rows.get(202)!, sourceBookId: 9200 });
+    const { service, links } = setup(shelf, { libraryIds: [14, 19], findRequest });
+    const linkSameWork = vi.spyOn(links, 'linkSameWork');
+
+    rows.set(201, { ...rows.get(201)!, status: 'available', matchedBookId: 9101 } as BookRequestRow);
+    await companions.handOn(rows.get(201)!, 9101);
+    expect(rows.get(202)!.sourceBookId).toBe(9200);
+
+    shelf.push(AUDIOBOOK_9102);
+    await expect(service.pairImported(rows.get(202)!, 9102)).resolves.toEqual({ kind: 'linked', bookId: 9101 });
+    expect(linkSameWork.mock.calls.map(([shelfBookId, newBookId]) => [shelfBookId, newBookId])).toEqual([
+      [9101, 9102],
+      [9102, 9200],
+    ]);
   });
 
   it('would only put the two forward without the source, since the matcher alone is not sure of them', async () => {

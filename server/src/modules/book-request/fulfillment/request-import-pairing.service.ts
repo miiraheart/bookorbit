@@ -109,6 +109,10 @@ export class RequestImportPairingService {
       (!sameMediumSource || sameWorkTitle(workTitleKey(request.title, request.subtitle), workTitleKey(source.title, source.subtitle)));
     // Only the request's source: where the files were told to land can be a server match.
     const named = sourceAgrees ? [source.bookId] : [];
+    // The other half of a pair, once landed, is the same work by the requester's word too. It is the
+    // source the half that landed first names, unless this half already names a copy it was asked beside.
+    const companionBookId = await this.landedCompanionBookId(request);
+    const otherNamed = companionBookId === null || named.includes(companionBookId) ? named : [...named, companionBookId];
     const query = (medium: BookRequestMediaKind, namedBookIds: number[]): SameWorkQuery => ({
       // The language the request asked for says nothing about what was downloaded: only the imported
       // book's own counts, so an English file grabbed for a French request is never linked as certain.
@@ -119,7 +123,7 @@ export class RequestImportPairingService {
       medium,
     });
     const [matches, sameMedium = []] = await this.works.findSameWorkBooksMany(
-      [query(OTHER_MEDIUM[request.mediaKind], named), ...(sameMediumSource && sourceAgrees ? [query(request.mediaKind, named)] : [])],
+      [query(OTHER_MEDIUM[request.mediaKind], otherNamed), ...(sameMediumSource && sourceAgrees ? [query(request.mediaKind, named)] : [])],
       visibility,
     );
 
@@ -128,6 +132,9 @@ export class RequestImportPairingService {
     if (certain) {
       const kind = await this.links.linkSameWork(certain.bookId, bookId, request.userId);
       if (kind === 'group_full' && source) await this.recordNotLinked(request, 'group_full', source);
+      // Linked to the other format, and asked for beside a copy in its own: that copy joins the same group.
+      const copy = matches.includes(certain) ? sameMedium.find((match) => match.confidence === 'certain') : undefined;
+      if (copy && (kind === 'linked' || kind === 'already_linked')) await this.links.linkSameWork(bookId, copy.bookId, request.userId);
       return { kind, bookId: certain.bookId };
     }
 
@@ -145,6 +152,13 @@ export class RequestImportPairingService {
     return { kind: 'suggested', bookIds: probable };
   }
 
+  /** The book the other half of this request's pair landed as, when it has. */
+  private async landedCompanionBookId(request: BookRequestRow): Promise<number | null> {
+    if (!request.companionRequestId) return null;
+    const companion = (await this.requests.findById(request.companionRequestId))?.request;
+    return companion?.companionRequestId === request.id && companion.status === 'available' ? companion.matchedBookId : null;
+  }
+
   /**
    * Says on the filed request why the book it named was not linked. Only on an available request,
    * so a later retry or a person's decision is never overwritten, and never fails the import.
@@ -155,7 +169,8 @@ export class RequestImportPairingService {
       await this.requests.updateIf(request.id, ['available'], {
         statusReason: `Not linked to ${title ? `"${title}"` : 'the book it named'}: ${NOT_LINKED_PROSE[reason]}`,
         failureCode: NOT_LINKED_CODES[reason],
-        failureMeta: { bookId: request.sourceBookId!, ...(title ? { title } : {}) },
+        // A book the requester cannot see is never named, not even by its id.
+        failureMeta: source ? { bookId: source.bookId, ...(title ? { title } : {}) } : null,
       });
       this.logger.log(
         `[book_request.import_pairing] [end] requestId=${request.id} sourceBookId=${request.sourceBookId} reason=${reason} - the book the request named was not linked, recorded on the request`,
