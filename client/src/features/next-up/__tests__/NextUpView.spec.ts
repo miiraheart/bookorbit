@@ -40,7 +40,7 @@ async function render() {
 }
 
 function titles(wrapper: Awaited<ReturnType<typeof render>>): string[] {
-  return wrapper.findAll('li button.truncate').map((node) => node.text())
+  return wrapper.findAll('[data-testid="next-up-title"]').map((node) => node.text())
 }
 
 describe('NextUpView', () => {
@@ -88,7 +88,10 @@ describe('NextUpView', () => {
 
     expect(main.classes()).toEqual(expect.arrayContaining(['flex', 'min-w-0', 'flex-1', 'flex-col', 'sm:flex-row']))
     expect(main.element.firstElementChild!.className).toContain('w-full')
-    expect(main.element.firstElementChild!.querySelector('button.truncate')!.textContent).toBe('Book 1')
+    const title = main.get('[data-testid="next-up-title"]')
+    expect(title.text()).toBe('Book 1')
+    expect(title.classes()).toEqual(expect.arrayContaining(['max-sm:line-clamp-2', 'sm:truncate']))
+    expect(title.classes()).not.toContain('truncate')
     expect(main.element.lastElementChild).toBe(open.element)
     expect(open.classes()).not.toContain('truncate')
     expect(wrapper.findAll('[data-testid="next-up-open"]')).toHaveLength(1)

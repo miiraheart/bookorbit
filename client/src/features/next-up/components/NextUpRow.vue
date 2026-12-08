@@ -92,7 +92,11 @@ function handleRemove() {
     <div class="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3" data-testid="next-up-main">
       <div class="w-full min-w-0 sm:w-auto sm:flex-1">
         <p v-if="isFirst" class="text-[11px] font-semibold uppercase tracking-wide text-primary">{{ t('book.nextUpPage.upNext') }}</p>
-        <button class="block max-w-full truncate text-start text-sm font-medium hover:underline" @click="openDetails">{{ book.title }}</button>
+        <button
+          data-testid="next-up-title"
+          class="block max-w-full text-start text-sm font-medium break-words hover:underline max-sm:line-clamp-2 sm:truncate"
+          @click="openDetails"
+        >{{ book.title }}</button>
         <p v-if="authorLine" class="truncate text-xs text-muted-foreground">{{ authorLine }}</p>
       </div>
       <button
