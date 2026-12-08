@@ -877,6 +877,18 @@ describe('RequestSearchPanel free-text fallback', () => {
       expect(wrapper.findAll('button').filter((button) => button.text() === REQUEST_ANYWAY)).toHaveLength(1)
     })
 
+    it('asks past the copy it named, for that format only, when Request anyway is pressed beside it', async () => {
+      state.checkFreeText.mockResolvedValue({ ownedBookId: null, possiblyOwnedBookId: 5120, possiblyOwnedTitle: 'Gallant', existingRequestId: null, alreadySubscribed: false })
+      state.submitFreeText.mockResolvedValue({ request: { id: 37, userId: 7, status: 'pending' }, subscribed: false })
+
+      const wrapper = await typeTitle(await render(), 'Gallant')
+      await settleHint(wrapper)
+      await requestAnyway(wrapper)
+
+      expect(state.submitFreeText).toHaveBeenCalledWith(expect.objectContaining({ title: 'Gallant' }), expect.objectContaining({ requestAnyway: true }))
+      expect(state.toastWarning).not.toHaveBeenCalled()
+    })
+
     it('says what the queue already has, before anything is created', async () => {
       state.checkFreeText.mockResolvedValue({ ownedBookId: null, existingRequestId: 5, alreadySubscribed: false })
 

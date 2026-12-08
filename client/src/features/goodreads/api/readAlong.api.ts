@@ -18,7 +18,7 @@ export interface ReadAlongRequest {
   status: BookRequestStatus
   selfServe: boolean
   created: boolean
-  /** A copy on the shelf that may be this half, which did not stop the request. */
+  /** A copy on the shelf that may be this half. Always null now: the server refuses such a half instead. */
   possiblyOwned: BookRequestOwnedHint | null
 }
 

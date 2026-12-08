@@ -141,8 +141,9 @@ export function useGoodreadsPage() {
     if (created && current) patchRow(key, { request: created, requests: { ...current.requests, [kind]: created } })
   }
 
-  async function handleRequest(row: GoodreadsShelfRow, kind: BookRequestMediaKind = 'ebook', requestAnyway = false) {
-    if (requestingKey.value) return
+  /** True once the server filed it, settled it or joined it; false when nothing was asked or it was refused. */
+  async function handleRequest(row: GoodreadsShelfRow, kind: BookRequestMediaKind = 'ebook', requestAnyway = false): Promise<boolean> {
+    if (requestingKey.value) return false
     requestingKey.value = row.key
     try {
       const outcome = await requestGoodreadsBook(row, language.resolveLanguage(null), kind, requestAnyway)
@@ -153,10 +154,12 @@ export function useGoodreadsPage() {
         message: gt('requested', { title: row.title }),
         again: requestAnyway ? null : () => void handleRequest(row, kind, true),
       })
+      return true
     } catch (reason) {
-      if (announceHeldRequest(t, router, reason, requestAnyway ? null : () => void handleRequest(row, kind, true))) return
+      if (announceHeldRequest(t, router, reason, requestAnyway ? null : () => void handleRequest(row, kind, true))) return false
       toast.error(errorMessage(reason, 'goodreads.requestFailed'))
       void loadRows(false)
+      return false
     } finally {
       requestingKey.value = null
     }
@@ -207,8 +210,7 @@ export function useGoodreadsPage() {
   }
 
   async function handleHeldAnyway(entry: HeldRequest) {
-    heldRequests.value = heldRequests.value.filter((held) => held !== entry)
-    await handleRequest(entry.row, entry.kind, true)
+    if (await handleRequest(entry.row, entry.kind, true)) heldRequests.value = heldRequests.value.filter((held) => held !== entry)
   }
 
   function dismissHeld() {

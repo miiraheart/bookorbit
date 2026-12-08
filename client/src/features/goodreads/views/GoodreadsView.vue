@@ -58,6 +58,13 @@ function handleCancelConfirmClose() {
       </template>
     </PageTitleRow>
 
+    <GoodreadsHeldRequests
+      :held="page.heldRequests"
+      :busy="page.requestingKey !== null"
+      @request-anyway="page.handleHeldAnyway"
+      @dismiss="page.dismissHeld"
+    />
+
     <p v-if="page.error && !page.overview" class="rounded-xl border border-border bg-card p-6 text-sm text-destructive">{{ gt('loadFailed') }}</p>
 
     <GoodreadsToolbar v-else-if="page.overview" :page="page">
@@ -69,13 +76,6 @@ function handleCancelConfirmClose() {
         <Button variant="ghost" size="sm" :disabled="page.loading" @click="page.handleMore">{{ gt('more') }}</Button>
       </div>
     </GoodreadsToolbar>
-
-    <GoodreadsHeldRequests
-      :held="page.heldRequests"
-      :busy="page.requestingKey !== null"
-      @request-anyway="page.handleHeldAnyway"
-      @dismiss="page.dismissHeld"
-    />
 
     <ConfirmDialog
       :open="page.cancelConfirmOpen"

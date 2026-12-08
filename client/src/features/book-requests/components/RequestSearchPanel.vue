@@ -610,7 +610,7 @@ const offersTypedRequest = computed(() => showFreeTextOption.value || showReques
 
 const freeTextBusy = ref(false)
 const freeTextNotice = ref<string | null>(null)
-/** The copy the typed text may already be: named and linked, beside the request it never blocks. */
+/** The copy the typed text may already be: named and linked, beside the Request anyway that asks past it. */
 const freeTextPossiblyOwned = ref<{ bookId: number; title: string | null } | null>(null)
 const freeTextPossiblyOwnedText = computed(() => {
   const title = freeTextPossiblyOwned.value?.title?.trim()
@@ -630,8 +630,8 @@ const noResultsHint = computed(() => {
 
 /**
  * What the library and the queue already know about the typed text, shown before anything is
- * created. Free text is the weakest identity the dedupe rules see, so this is a hint for a person
- * rather than a gate: it can miss a match a provider result would have caught.
+ * created. Free text is the weakest identity the dedupe rules see, so this is a hint for a person;
+ * the gate is the server's own check on submit, and this can miss a match a provider result would have caught.
  *
  * Debounced, because the empty state stays on screen while the requester keeps typing and the
  * unthrottled version asked the server once per keystroke. The generation counter is the other
@@ -766,8 +766,11 @@ async function startFreeTextSearch() {
   await submitTypedRequest(true)
 }
 
+/** Asked with the possible copy already named on screen, so it goes past that copy, for its format only. */
 async function requestAnyway() {
-  await submitTypedRequest(false)
+  if (!freeTextPossiblyOwned.value) await submitTypedRequest(false)
+  else if (pairMode.value) await submitTypedRequest(false, false, [mediaKind.value])
+  else await submitTypedRequest(false, true)
 }
 
 async function requestGroup(group: CandidateGroup) {

@@ -72,7 +72,8 @@ export function removeGoodreadsSource(id: string): Promise<GoodreadsOverview> {
 
 /**
  * What one request from a row came back as. `subscribed` is a request somebody already made, and
- * `possiblyOwned` a copy on the shelf that may be this book, which did not stop the request.
+ * `possiblyOwned` a copy on the shelf that may be this book, always null now that the server refuses
+ * such a request with `SUBMIT_POSSIBLY_OWNED` instead.
  */
 export interface GoodreadsRequestOutcome {
   request: GoodreadsRequestState
@@ -95,7 +96,7 @@ export function goodreadsWork(item: GoodreadsShelfItem, language: string | null)
 
 /**
  * The same route the request form uses, so dedupe, permissions and the audit trail all apply.
- * `requestAnyway` asks even though a copy on the shelf is certain to be this book.
+ * `requestAnyway` asks even though a copy on the shelf is, or may be, this book.
  */
 export async function requestGoodreadsBook(
   item: GoodreadsShelfItem,

@@ -197,7 +197,7 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
   /**
    * Files the request, or joins the one somebody already made. Resolves to the server's answer so
    * the caller can say which happened, or to the refusal body when there was one. `requestAnyway`
-   * asks even though a copy on the shelf is certain to be this format.
+   * asks even though a copy on the shelf is, or may be, this format.
    */
   async function request(
     options: { requestAnyway?: boolean } = {},

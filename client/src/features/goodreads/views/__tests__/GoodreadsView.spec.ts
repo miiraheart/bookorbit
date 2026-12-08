@@ -190,6 +190,24 @@ describe('GoodreadsView', () => {
     expect(wrapper.find('[data-testid="goodreads-held"]').exists()).toBe(false)
   })
 
+  it('keeps a held row listed when asking for it anyway fails', async () => {
+    vi.mocked(requestGoodreadsBook)
+      .mockReset()
+      .mockRejectedValueOnce(new ApiError('held', 409, 'SUBMIT_POSSIBLY_OWNED', null, { mediaKind: 'ebook', bookId: 2677, title: 'Gallant' }))
+      .mockRejectedValueOnce(new ApiError('down', 500, null, null))
+    const wrapper = await mountView()
+    const remote = wrapper.findAll('[data-testid="goodreads-remote"]').find((entry) => entry.text().includes('Book wanted'))!
+    await remote.find('[data-testid="goodreads-row-select"]').trigger('change')
+    await wrapper.find('[data-testid="goodreads-bulk-request"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="goodreads-held-anyway"]').trigger('click')
+    await flushPromises()
+
+    expect(requestGoodreadsBook).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('[data-testid="goodreads-held-row"]')).toHaveLength(1)
+  })
+
   it('opens the Goodreads page of a book that is not in the library', async () => {
     const wrapper = await mountView()
     const router = wrapper.vm.$router

@@ -105,7 +105,7 @@ interface WorkExtras {
   providerKey?: string | null
   providerId?: string | null
   metadataSources?: BookRequestMetadataSource[]
-  /** Ask even though a copy on the shelf is certain to be this work. */
+  /** Ask even though a copy on the shelf is, or may be, this work. */
   requestAnyway?: boolean
 }
 
