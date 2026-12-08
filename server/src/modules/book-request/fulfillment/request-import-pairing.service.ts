@@ -8,7 +8,7 @@ import { BookLinkService, type SameWorkLinkOutcome } from '../../book-link/book-
 import { LibraryService } from '../../library/library.service';
 import { suggestReadAlongCandidate } from '../../read-aloud-pairs/read-aloud-pairs-store';
 import { ReadAloudPairsRepository } from '../../read-aloud-pairs/read-aloud-pairs.repository';
-import { fileEditionKey, sameWorkTitle, workTitleKey } from '../../work-match/work-match-keys';
+import { fileEditionKey, sameFullTitle, sharesAuthorName, workTitleKey } from '../../work-match/work-match-keys';
 import { WorkMatchService, workVisibilityFor, type SameWorkQuery, type WorkBook, type WorkMatchConflict } from '../../work-match/work-match.service';
 import { requestWorkIdentity } from '../book-request-dedupe.service';
 import { BookRequestRepository } from '../book-request.repository';
@@ -25,12 +25,13 @@ export type ImportPairingOutcome =
   { kind: SameWorkLinkOutcome; bookId: number } | { kind: 'suggested'; bookIds: number[] } | { kind: 'none' | 'skipped' | 'failed' };
 
 /** Why the book a request named as the same work was not linked, which the request records and shows. */
-type NotLinkedReason = WorkMatchConflict | 'title' | 'group_full' | 'unavailable' | 'failed';
+type NotLinkedReason = WorkMatchConflict | 'title' | 'author' | 'group_full' | 'unavailable' | 'failed';
 
 const NOT_LINKED_CODES: Record<NotLinkedReason, BookRequestHandbackCode> = {
   language: 'NOT_LINKED_LANGUAGE',
   edition: 'NOT_LINKED_EDITION',
   title: 'NOT_LINKED_TITLE',
+  author: 'NOT_LINKED_AUTHOR',
   group_full: 'NOT_LINKED_GROUP_FULL',
   unavailable: 'NOT_LINKED_UNAVAILABLE',
   failed: 'NOT_LINKED_FAILED',
@@ -40,6 +41,7 @@ const NOT_LINKED_PROSE: Record<NotLinkedReason, string> = {
   language: 'it is in another language',
   edition: 'it is another edition',
   title: 'it has another title',
+  author: 'its author is not one the request names',
   group_full: 'its link group is full',
   unavailable: 'that book is gone or hidden from the requester',
   failed: 'linking failed',
@@ -53,9 +55,10 @@ const NOT_LINKED_PROSE: Record<NotLinkedReason, string> = {
  * filters. A certain match is linked; anything weaker is only put forward on the read-along page.
  * The request's source book was named by the requester (the book whose page it was made from, the
  * other half of its pair once that landed, or the copy it was asked for beside anyway), so it is
- * linked, in either medium, unless its title is another one or the two editions conflict (another
- * stated language, another volume, abridged against unabridged), or the file's own tags or release
- * name say abridged, one part or another volume where that book does not. When that book is not
+ * linked, in either medium, unless its title is another one (or, for a copy in the requested medium,
+ * its author) or the two editions conflict (another stated language, another volume, abridged against
+ * unabridged), or the file's own tags or release name say abridged, one part or another volume where
+ * that book does not. When that book is not
  * linked the request records why, so the import is never a silent orphan. Never fails the import.
  */
 @Injectable()
@@ -101,12 +104,19 @@ export class RequestImportPairingService {
     const visibility = workVisibilityFor(requester, await this.libraries.findAccessibleLibraryIds(requester));
     const [source] = request.sourceBookId === null ? [] : await this.works.describeBooks([request.sourceBookId], visibility);
     // A source in the requested medium is the copy this one was asked for beside anyway: another
-    // edition of it, but only under the same title, since the hold may have rested on a shared ISBN
-    // alone ("The Lightstruck" held against "The Darkening"). The other medium's book was named outright.
+    // edition of it, but only under the same whole title by an author of the same whole name, since
+    // the hold may have rested on a shared ISBN ("The Lightstruck" held against "The Darkening") or a
+    // title head alone ("Dune" held against "Dune: House Atreides"). The other medium's book was named outright.
     const sameMediumSource = source?.media.includes(request.mediaKind) ?? false;
-    const sourceAgrees =
-      source !== undefined &&
-      (!sameMediumSource || sameWorkTitle(workTitleKey(request.title, request.subtitle), workTitleKey(source.title, source.subtitle)));
+    const sourceDiffers: NotLinkedReason | null =
+      !source || !sameMediumSource
+        ? null
+        : !sameFullTitle(workTitleKey(request.title, request.subtitle), workTitleKey(source.title, source.subtitle))
+          ? 'title'
+          : sharesAuthorName(request.authors, source.authors)
+            ? null
+            : 'author';
+    const sourceAgrees = source !== undefined && sourceDiffers === null;
     // Only the request's source: where the files were told to land can be a server match.
     const named = sourceAgrees ? [source.bookId] : [];
     // The other half of a pair, once landed, is the same work by the requester's word too. It is the
@@ -140,7 +150,7 @@ export class RequestImportPairingService {
 
     if (request.sourceBookId !== null) {
       const conflict = [...matches, ...sameMedium].find((match) => match.bookId === request.sourceBookId)?.conflict;
-      await this.recordNotLinked(request, source && !sourceAgrees ? 'title' : (conflict ?? 'unavailable'), source ?? null);
+      await this.recordNotLinked(request, sourceDiffers ?? conflict ?? 'unavailable', source ?? null);
     }
 
     const probable = matches.map((match) => match.bookId);

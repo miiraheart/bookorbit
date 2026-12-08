@@ -8,6 +8,7 @@ import {
   sameTitleHeadAndAuthor,
   sameTitleWithoutAuthor,
   sameWorkTitle,
+  sharesAuthorName,
   titleProbePattern,
   titleVolumes,
   workAgreement,
@@ -161,6 +162,15 @@ describe('authorSurnames', () => {
 
   it('skips imprints that sit in the author field', () => {
     expect([...authorSurnames(['GraphicAudio', 'Full Cast'])]).toEqual([]);
+  });
+});
+
+describe('sharesAuthorName', () => {
+  it('shares an author only by a whole name, in either order, never by a surname alone', () => {
+    expect(sharesAuthorName(['Frank Herbert'], ['Herbert, Frank'])).toBe(true);
+    expect(sharesAuthorName(['Yuval Noah Harari'], ['Yuval Noah Harari', 'David Vandermeulen'])).toBe(true);
+    expect(sharesAuthorName(['Frank Herbert'], ['Brian Herbert', 'Kevin J. Anderson'])).toBe(false);
+    expect(sharesAuthorName([], ['Frank Herbert'])).toBe(false);
   });
 });
 

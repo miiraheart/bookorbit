@@ -485,6 +485,11 @@ function authorNameKeys(authors: ReadonlyArray<string>): Set<string> {
   );
 }
 
+/** An author's whole name in common: a surname alone is not enough, since Frank and Brian Herbert share one. */
+export function sharesAuthorName(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
+  return shares(authorNameKeys(left), authorNameKeys(right));
+}
+
 /**
  * One side's title without its subtitle is the other's whole title (see `sameWorkTitle`), an author's
  * whole name is shared and nothing sets the two apart. Looser than `compareWorkKeys`, so only a recall:

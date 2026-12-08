@@ -12410,6 +12410,7 @@
       "NOT_LINKED_LANGUAGE": "Not linked to {title}: different language",
       "NOT_LINKED_EDITION": "Not linked to {title}: different edition",
       "NOT_LINKED_TITLE": "Not linked to {title}: different title",
+      "NOT_LINKED_AUTHOR": "Not linked to {title}: author not confirmed",
       "NOT_LINKED_GROUP_FULL": "Not linked to {title}: its link group is full",
       "NOT_LINKED_UNAVAILABLE": "Not linked: the book it was requested with is gone or hidden from the requester",
       "NOT_LINKED_FAILED": "Not linked to the book it was requested with: linking failed, link it by hand"

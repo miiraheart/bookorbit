@@ -11939,6 +11939,7 @@
       "NOT_LINKED_LANGUAGE": "Non lié à {title} : langue différente",
       "NOT_LINKED_EDITION": "Non lié à {title} : édition différente",
       "NOT_LINKED_TITLE": "Non lié à {title} : titre différent",
+      "NOT_LINKED_AUTHOR": "Non lié à {title} : auteur non confirmé",
       "NOT_LINKED_GROUP_FULL": "Non lié à {title} : son groupe de liens est plein",
       "NOT_LINKED_UNAVAILABLE": "Non lié : le livre lié à la demande a disparu ou est masqué pour le demandeur",
       "NOT_LINKED_FAILED": "Non lié au livre lié à la demande : la liaison a échoué, liez-le à la main"

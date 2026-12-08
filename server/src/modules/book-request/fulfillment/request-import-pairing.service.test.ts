@@ -613,3 +613,80 @@ describe('a copy asked for anyway beside the book it was held against', () => {
     expect(requests.updateIf).toHaveBeenCalledWith(300, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_LANGUAGE' }));
   });
 });
+
+describe('a copy asked for anyway beside a book whose title only begins the same', () => {
+  const book = (bookId: number, title: string, authors: string[], libraryId = 16): WorkBookRow => ({
+    bookId,
+    libraryId,
+    title,
+    subtitle: null,
+    authors,
+    language: 'en',
+    abridged: false,
+    isbn10: null,
+    isbn13: null,
+    providerIds: [],
+    formats: ['epub'],
+    linkGroupId: null,
+  });
+  const asked = (title: string, authors: string[], sourceBookId: number) =>
+    ({
+      ...HARPMAN_REQUEST,
+      id: 301,
+      mediaKind: 'ebook',
+      title,
+      authors,
+      isbn13: null,
+      providerKey: null,
+      providerId: null,
+      sourceBookId,
+    }) as unknown as BookRequestRow;
+
+  it.each([
+    ['Dune by Frank Herbert', 'Dune: House Atreides', ['Brian Herbert', 'Kevin J. Anderson'], 'Dune', ['Frank Herbert']],
+    ['Dune with no author', 'Dune: House Atreides', ['Brian Herbert', 'Kevin J. Anderson'], 'Dune', []],
+    ['Sapiens by Yuval Noah Harari', 'Sapiens: A Graphic History', ['Yuval Noah Harari', 'David Vandermeulen'], 'Sapiens', ['Yuval Noah Harari']],
+  ])(
+    'never links %s to %s it was held against, and says on the request it has another title',
+    async (_case, heldTitle, heldAuthors, title, authors) => {
+      const { service, linkRepo, requests } = setup(
+        [book(7300, heldTitle, heldAuthors), book(7301, title, authors.length ? authors : ['Frank Herbert'], 19)],
+        {
+          libraryIds: [16, 19],
+        },
+      );
+
+      await expect(service.pairImported(asked(title, authors, 7300), 7301)).resolves.not.toMatchObject({ kind: 'linked' });
+      expect(linkRepo.transaction).not.toHaveBeenCalled();
+      expect(requests.updateIf).toHaveBeenCalledExactlyOnceWith(301, ['available'], {
+        statusReason: `Not linked to "${heldTitle}": it has another title`,
+        failureCode: 'NOT_LINKED_TITLE',
+        failureMeta: { bookId: 7300, title: heldTitle },
+      });
+    },
+  );
+
+  it('never links Dune typed with no author to a Dune it was held against, and says on the request no author is shared', async () => {
+    const { service, linkRepo, requests } = setup([book(7300, 'Dune', ['Frank Herbert']), book(7301, 'Dune', ['Frank Herbert'], 19)], {
+      libraryIds: [16, 19],
+    });
+
+    await expect(service.pairImported(asked('Dune', [], 7300), 7301)).resolves.not.toMatchObject({ kind: 'linked' });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenCalledExactlyOnceWith(301, ['available'], {
+      statusReason: 'Not linked to "Dune": its author is not one the request names',
+      failureCode: 'NOT_LINKED_AUTHOR',
+      failureMeta: { bookId: 7300, title: 'Dune' },
+    });
+  });
+
+  it('still links a true second copy: the same whole title by an author of the same whole name', async () => {
+    const { service, linkRepo, requests } = setup([book(7300, 'Dune', ['Herbert, Frank']), book(7301, 'Dune', ['Frank Herbert'], 19)], {
+      libraryIds: [16, 19],
+    });
+
+    await expect(service.pairImported(asked('Dune', ['Frank Herbert'], 7300), 7301)).resolves.toEqual({ kind: 'linked', bookId: 7300 });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [7300, 7301], 1);
+    expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+});
