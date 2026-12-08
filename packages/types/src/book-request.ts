@@ -319,6 +319,12 @@ export const BOOK_REQUEST_SUBMIT_ERROR_CODES = [
   "SUBMIT_TARGET_BOOK_NOT_FOUND",
   /** The book a request was asked to join already has the requested medium. Carries `mediaKind`. */
   "SUBMIT_TARGET_BOOK_HAS_MEDIUM",
+  /**
+   * A book on the shelf may already be this work in the medium asked for, matched on less than
+   * certain evidence. Answered with 409 so nothing is created until the requester says "request
+   * anyway". Carries `mediaKind`, and `bookId` and `title` when the requester may see that book.
+   */
+  "SUBMIT_POSSIBLY_OWNED",
 ] as const;
 
 export type BookRequestSubmitErrorCode = (typeof BOOK_REQUEST_SUBMIT_ERROR_CODES)[number];
@@ -547,6 +553,8 @@ export interface BookRequestPairHalfPayload {
   preferredFormats?: string[];
   /** The cover this half shows, when it differs from the pair's: audiobook art is square. */
   coverUrl?: string | null;
+  /** Ask for this half past the "already in your library" check, leaving the other half's check alone. */
+  requestAnyway?: boolean;
 }
 
 /**
@@ -581,8 +589,9 @@ export interface BookRequestSubmitResult {
   subscribed: boolean;
   /**
    * A book on the shelf that may be this work, matched on less than certain evidence (the same title
-   * and an author surname, a shared work id, or an ISBN without one stated language). The request
-   * was made all the same; this is only a hint. Absent when nothing was found or the work was joined.
+   * and an author surname, a shared work id, or an ISBN without one stated language). Such a match
+   * now refuses the submission with `SUBMIT_POSSIBLY_OWNED` instead, so this is always null; kept
+   * for clients that still read it.
    */
   possiblyOwned?: BookRequestOwnedHint | null;
 }

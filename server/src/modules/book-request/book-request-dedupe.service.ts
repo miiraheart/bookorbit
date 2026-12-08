@@ -21,7 +21,10 @@ export interface WorkIdentity {
   providerKey?: string | null;
   providerId?: string | null;
   metadataSources?: BookRequestMetadataSource[] | null;
-  /** The language asked for, in any spelling. Without one, no copy on the shelf is certain. */
+  /**
+   * The language asked for, in any spelling. Without one, a copy on the shelf is certain only by an
+   * ISBN shared beside the same whole title and an author surname, or by a book link the requester named.
+   */
   language?: string | null;
   mediaKind: BookRequestMediaKind;
 }
@@ -145,6 +148,7 @@ export class BookRequestDedupeService {
         medium: work.mediaKind,
         identityMedium: statedIsbnMedium(work),
         onlySameMediumIsbnsCount: true,
+        recallTitleHead: true,
         fromBookIds,
       },
       visibility,
@@ -192,6 +196,7 @@ export class BookRequestDedupeService {
           medium: query.mediaKind,
           identityMedium: statedIsbnMedium(query),
           onlySameMediumIsbnsCount: true,
+          recallTitleHead: true,
           fromBookIds: query.bookId ? [query.bookId] : [],
         })),
         visibility,

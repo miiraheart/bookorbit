@@ -7,6 +7,7 @@ import {
   fileEditionDiffers,
   mergeWorkKeys,
   sameTitleAndSurname,
+  sameTitleHeadAndAuthor,
   workAgreement,
   workKeys,
   workProbe,
@@ -46,10 +47,18 @@ export interface SameWorkQuery {
   identityMedium?: BookRequestMediaKind | null;
   /**
    * A shared ISBN not known to name an edition in the matched book's own medium (see `identityMedium`)
-   * is only a key to the work: it finds books, but makes none certain. For a request, whose ISBN is
-   * often the print edition a list or a search found, or the other format's on a book's page.
+   * is only a key to the work: alone it finds books, but makes none certain. For a request, whose ISBN
+   * is often the print edition a list or a search found, or the other format's on a book's page.
+   * Beside the same whole title and an author surname, editions plainly the same and no language
+   * conflict, it still makes the match certain: that is the book on the shelf, in the medium asked for.
    */
   onlySameMediumIsbnsCount?: boolean;
+  /**
+   * A title stated without its subtitle also finds a book stored with one ("Because We Are Bad"
+   * against "Because We Are Bad: OCD and a Girl Lost in Thought"), and the other way round, when an
+   * author's whole name is shared. Only ever probable. For a request, often typed by hand.
+   */
+  recallTitleHead?: boolean;
   /**
    * What the identity's own file says about its edition, from `fileEditionKey`. A book whose edition
    * it differs from (see `fileEditionDiffers`) is in conflict, named or linked alike: a book filed
@@ -124,7 +133,8 @@ export interface WorkMatchEvidence {
  *   certain match is certain when both sides state the same language;
  * - a shared ISBN is certain only beside the same whole title and an author surname in common, in
  *   any language, and then when both sides state the same language or it is shared within one
- *   medium: shelves carry wrong ISBNs, and "The Darkening" sharing one with "The Lightstruck" is no edition;
+ *   medium: shelves carry wrong ISBNs, and "The Darkening" sharing one with "The Lightstruck" is no edition
+ *   (a request's ISBN is weighed apart, see `onlySameMediumIsbnsCount`);
  * - everything else (a work id, the same title and a shared surname) is never certain.
  */
 export function confidenceOf(reason: WorkMatchReason, agreement: WorkAgreement, evidence: WorkMatchEvidence = {}): WorkMatchConfidence {
@@ -226,15 +236,22 @@ export class WorkMatchService {
 
     const identities = queries.map((query) => {
       const own = read(query.fromBookIds);
-      return { keys: own.reduce((keys, row) => mergeWorkKeys(keys, rowKeys(row)), workKeys(query.identity)), own, named: read(query.namedBookIds) };
+      return {
+        keys: own.reduce((keys, row) => mergeWorkKeys(keys, rowKeys(row)), workKeys(query.identity)),
+        authors: [...(query.identity.authors ?? []), ...own.flatMap((row) => row.authors)],
+        own,
+        named: read(query.namedBookIds),
+      };
     });
 
     const candidates = await this.repo.findCandidates(workProbe(identities.map((identity) => identity.keys)), visibility);
     const candidateKeys = new Map(candidates.map((row) => [row.bookId, rowKeys(row)]));
 
-    const direct = identities.map(({ keys }) =>
+    const direct = identities.map(({ keys, authors }, index) =>
       candidates.flatMap((row) => {
-        const reason = compareWorkKeys(keys, candidateKeys.get(row.bookId)!);
+        const candidate = candidateKeys.get(row.bookId)!;
+        const recalled = queries[index].recallTitleHead === true && sameTitleHeadAndAuthor(keys, authors, candidate, row.authors);
+        const reason = compareWorkKeys(keys, candidate) ?? (recalled ? 'title' : null);
         return reason ? [{ row, reason: reason as WorkMatchReason }] : [];
       }),
     );
@@ -270,6 +287,8 @@ export class WorkMatchService {
       const directConfidence = (row: WorkBookRow, reason: WorkMatchReason): WorkMatchConfidence => {
         const candidate = candidateKeys.get(row.bookId) ?? rowKeys(row);
         if (reason === 'isbn' && query.onlySameMediumIsbnsCount === true && !sameMediumIsbn(row)) {
+          const agreement = agreementWith(row);
+          if (sameTitleAndSurname(keys, candidate) && agreement.edition === 'same' && agreement.language !== 'conflict') return 'certain';
           // Weighed as if it carried no ISBN, so an edition id it also shares still counts.
           const other = compareWorkKeys({ ...keys, isbn13s: new Set() }, candidate);
           return other ? confidenceOf(other, agreementWith(row)) : 'probable';

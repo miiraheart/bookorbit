@@ -476,6 +476,33 @@ export function sameTitleAndSurname(left: WorkKeys, right: WorkKeys): boolean {
   return sameFullTitle(left.title, right.title) && shares(left.surnames, right.surnames);
 }
 
+/** Whole author names, accents and punctuation removed, "Bailey, Lily" read as "Lily Bailey". */
+function authorNameKeys(authors: ReadonlyArray<string>): Set<string> {
+  return new Set(
+    authors
+      .map((name) => normalizeWorkToken(name.includes(',') ? name.split(',').reverse().join(' ') : name))
+      .filter((name): name is string => Boolean(name)),
+  );
+}
+
+/**
+ * One side's title without its subtitle is the other's whole title (see `sameWorkTitle`), an author's
+ * whole name is shared and nothing sets the two apart. Looser than `compareWorkKeys`, so only a recall:
+ * "Dune" by Frank Herbert still never finds "Dune: House Atreides" by Brian Herbert.
+ */
+export function sameTitleHeadAndAuthor(
+  left: WorkKeys,
+  leftAuthors: ReadonlyArray<string>,
+  right: WorkKeys,
+  rightAuthors: ReadonlyArray<string>,
+): boolean {
+  return (
+    sameWorkTitle(left.title, right.title) &&
+    shares(authorNameKeys(leftAuthors), authorNameKeys(rightAuthors)) &&
+    editionAgreement(left, right) !== 'conflict'
+  );
+}
+
 /**
  * Why two records may be the same work, strongest reason first, or null when nothing ties them.
  * A shared ISBN, edition id or work id ties them whatever else they say; how sure that is depends

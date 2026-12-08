@@ -3011,7 +3011,9 @@ describe('BookRequestService.submit already-owned check', () => {
       );
     const shelf = {
       findBooks: vi.fn((ids: number[], visibility: WorkVisibility) => Promise.resolve(seen(visibility).filter((row) => ids.includes(row.bookId)))),
-      findLinkMembers: vi.fn().mockResolvedValue([]),
+      findLinkMembers: vi.fn((groupIds: number[], visibility: WorkVisibility) =>
+        Promise.resolve(seen(visibility).filter((row) => row.linkGroupId !== null && groupIds.includes(row.linkGroupId))),
+      ),
       findCandidates: vi.fn((_probe: unknown, visibility: WorkVisibility) => Promise.resolve(seen(visibility))),
     };
     const requests = { findActiveByDedupeKeys: vi.fn().mockResolvedValue(new Map()), findSubscribedRequestIds: vi.fn().mockResolvedValue(new Set()) };
@@ -3040,6 +3042,10 @@ describe('BookRequestService.submit already-owned check', () => {
   const noFilters = { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
   const settled = expect.objectContaining({ status: 'available', matchedBookId: 2588 });
   const opened = expect.objectContaining({ status: 'pending', matchedBookId: null });
+  /** The 409 a copy that may be this work answers with, so nothing is created until the requester asks anyway. */
+  const possiblyOwned = (errorMeta: Record<string, string | number>) => ({
+    response: expect.objectContaining({ statusCode: 409, errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta }),
+  });
 
   it('settles the request on the ebook a user without the exemption can see, by edition id in the same language', async () => {
     const { service, repo } = withShelf([14, 16]);
@@ -3050,14 +3056,14 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(result.possiblyOwned).toBeNull();
   });
 
-  it('only hints at a book sharing an ISBN nothing says is an edition of the medium asked for, such as the print ISBN Goodreads sends', async () => {
+  it('settles on a book in the medium asked for that shares the print ISBN Goodreads sends, beside the same title and author', async () => {
     const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, providerIds: [], formats: ['m4b'] };
     const { service, repo } = withShelf([14, 16], [stamped]);
 
     const result = await service.submit({ ...ebookRequest, mediaKind: 'audiobook', providerKey: 'goodreads', providerId: '1' }, user());
 
-    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'I Who Have Never Known Men' });
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 6618 }), expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
   });
 
   it('settles on the same ISBN, title and author in the same medium when neither side states a language, once the source says which medium the ISBN names', async () => {
@@ -3069,22 +3075,27 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 6618 }), expect.any(Array));
 
     const wrongIsbn = withShelf([14, 16], [{ ...audiobook, title: 'The Lost' }]);
-    const result = await wrongIsbn.service.submit(libroFm, user());
-    expect(wrongIsbn.repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'The Lost' });
+    await expect(wrongIsbn.service.submit(libroFm, user())).rejects.toMatchObject(
+      possiblyOwned({ mediaKind: 'audiobook', bookId: 6618, title: 'The Lost' }),
+    );
+    expect(wrongIsbn.repo.create).not.toHaveBeenCalled();
   });
 
-  it('only hints at a book of another title sharing the ISBN in the same medium when a side does not say its language', async () => {
+  it('refuses beside a book of another title sharing the ISBN in the same medium when a side does not say its language, and creates it when asked anyway', async () => {
     const wrongIsbn: WorkBookRow = { ...harpman, title: 'The Lost', authors: ['Jacqueline Harpman'], language: 'eee' };
     const { service, repo } = withShelf([14, 16], [wrongIsbn]);
 
-    const result = await service.submit({ ...ebookRequest, language: undefined }, user());
+    await expect(service.submit({ ...ebookRequest, language: undefined }, user())).rejects.toMatchObject(
+      possiblyOwned({ mediaKind: 'ebook', bookId: 2588, title: 'The Lost' }),
+    );
+    expect(repo.create).not.toHaveBeenCalled();
 
+    const result = await service.submit({ ...ebookRequest, language: undefined, requestAnyway: true }, user());
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'The Lost' });
+    expect(result.possiblyOwned).toBeNull();
   });
 
-  it('settles neither half of a pair on a book of another title sharing the ISBN, so the other half is aimed at no book', async () => {
+  it('refuses a whole pair when one half may already be on the shelf, then settles neither half on a book of another title once that half is asked anyway', async () => {
     const wrongIsbn: WorkBookRow = { ...harpman, title: 'The Lost', language: 'eee' };
     const ebook = row({ id: 10, mediaKind: 'ebook', companionRequestId: 11 });
     const audiobook = row({ id: 11, mediaKind: 'audiobook', companionRequestId: 10 });
@@ -3092,27 +3103,55 @@ describe('BookRequestService.submit already-owned check', () => {
       createPair: vi.fn().mockResolvedValue([ebook, audiobook]),
       findById: vi.fn().mockImplementation((id: number) => Promise.resolve({ ...joined(), request: id === 10 ? ebook : audiobook })),
     });
+    const pair = {
+      title: 'I Who Have Never Known Men',
+      authors: ['Jacqueline Harpman'],
+      isbn13: '9781473570801',
+      ebook: { targetLibraryId: 16 },
+      audiobook: { targetLibraryId: 14 },
+    };
 
-    const result = await service.submitPair(
-      {
-        title: 'I Who Have Never Known Men',
-        authors: ['Jacqueline Harpman'],
-        isbn13: '9781473570801',
-        ebook: { targetLibraryId: 16 },
-        audiobook: { targetLibraryId: 14 },
-      },
-      user(),
-    );
+    await expect(service.submitPair(pair, user())).rejects.toMatchObject(possiblyOwned({ mediaKind: 'ebook', bookId: 2588, title: 'The Lost' }));
+    expect(repo.createPair).not.toHaveBeenCalled();
 
+    await service.submitPair({ ...pair, ebook: { targetLibraryId: 16, requestAnyway: true } }, user());
     const [entries] = repo.createPair.mock.calls[0] as [Array<{ data: Record<string, unknown> }>];
     expect(entries.map((entry) => entry.data)).toEqual([
       expect.objectContaining({ mediaKind: 'ebook', status: 'pending', matchedBookId: null, targetBookId: null }),
       expect.objectContaining({ mediaKind: 'audiobook', status: 'pending', matchedBookId: null, targetBookId: null }),
     ]);
-    expect(result.ebook.possiblyOwned).toEqual({ bookId: 2588, title: 'The Lost' });
   });
 
-  it('only hints at an audiobook that carries the ISBN of the ebook the request was made from', async () => {
+  it('asks the one hinted half of a pair anyway without lifting the check on the half already owned', async () => {
+    const lostAudio: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, title: 'The Lost', providerIds: [], formats: ['m4b'] };
+    const ebook = row({ id: 10, mediaKind: 'ebook', companionRequestId: 11 });
+    const audiobook = row({ id: 11, mediaKind: 'audiobook', companionRequestId: 10 });
+    const { service, repo } = withShelf([14, 16], [harpman, lostAudio], {
+      createPair: vi.fn().mockResolvedValue([ebook, audiobook]),
+      findById: vi.fn().mockImplementation((id: number) => Promise.resolve({ ...joined(), request: id === 10 ? ebook : audiobook })),
+      findBookPlacement: vi.fn().mockResolvedValue(null),
+    });
+    const pair = {
+      title: 'I Who Have Never Known Men',
+      authors: ['Jacqueline Harpman'],
+      isbn13: '9781473570801',
+      language: 'en',
+      ebook: { targetLibraryId: 16 },
+      audiobook: { targetLibraryId: 14 },
+    };
+
+    await expect(service.submitPair(pair, user())).rejects.toMatchObject(possiblyOwned({ mediaKind: 'audiobook', bookId: 6618, title: 'The Lost' }));
+    expect(repo.createPair).not.toHaveBeenCalled();
+
+    await service.submitPair({ ...pair, audiobook: { targetLibraryId: 14, requestAnyway: true } }, user());
+    const [entries] = repo.createPair.mock.calls[0] as [Array<{ data: Record<string, unknown> }>];
+    expect(entries.map((entry) => entry.data)).toEqual([
+      expect.objectContaining({ mediaKind: 'ebook', status: 'available', matchedBookId: 2588 }),
+      expect.objectContaining({ mediaKind: 'audiobook', status: 'pending', matchedBookId: null }),
+    ]);
+  });
+
+  it('settles on an audiobook of the same title and author that carries the ISBN of the ebook the request was made from', async () => {
     const stamped: WorkBookRow = { ...harpman, bookId: 6618, libraryId: 14, language: null, formats: ['m4b'] };
     const { service, repo } = withShelf([14, 16], [harpman, stamped], {
       findBookPlacement: vi
@@ -3126,17 +3165,17 @@ describe('BookRequestService.submit already-owned check', () => {
       user(),
     );
 
-    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 6618, title: 'I Who Have Never Known Men' });
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 6618 }), expect.any(Array));
+    expect(result.possiblyOwned).toBeNull();
   });
 
-  it('only hints at the ebook found from the record with the wrong author and ISBN, by title and surname', async () => {
+  it('refuses beside the ebook found from the record with the wrong author and ISBN, by title and surname, naming it', async () => {
     const { service, repo } = withShelf([14, 16]);
 
-    const result = await service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user());
-
-    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 2588, title: 'I Who Have Never Known Men' });
+    await expect(service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user())).rejects.toMatchObject(
+      possiblyOwned({ mediaKind: 'ebook', bookId: 2588, title: 'I Who Have Never Known Men' }),
+    );
+    expect(repo.create).not.toHaveBeenCalled();
   });
 
   it('skips the check when asked to request anyway, and logs who asked for what', async () => {
@@ -3162,18 +3201,20 @@ describe('BookRequestService.submit already-owned check', () => {
     expect(sure.repo.create).toHaveBeenCalledWith(settled, expect.any(Array));
 
     const loose = withShelf([14, 16]);
-    await loose.service.submit({ ...ebookRequest, isbn13: '9781945492624' }, user({ contentFilters: exempt }));
-    expect(loose.repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    await expect(loose.service.submit({ ...ebookRequest, isbn13: '9781945492624' }, user({ contentFilters: exempt }))).rejects.toMatchObject(
+      possiblyOwned({ mediaKind: 'ebook' }),
+    );
+    expect(loose.repo.create).not.toHaveBeenCalled();
   });
 
-  it('never names a book the filters hide in a hint, even to a requester exempted for what they request', async () => {
+  it('refuses without naming a book the filters hide, even to a requester exempted for what they request', async () => {
     const { service, repo } = withShelf([14, 16]);
     const exempt = { ...noFilters, excludeTagIds: [HIDDEN_TAG], exemptRequestsFromUserId: 1 };
 
-    const result = await service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user({ contentFilters: exempt }));
-
-    expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
-    expect(result.possiblyOwned).toBeNull();
+    await expect(
+      service.submit({ ...ebookRequest, authors: ['TRN Harpman'], isbn13: '9781945492624' }, user({ contentFilters: exempt })),
+    ).rejects.toMatchObject(possiblyOwned({ mediaKind: 'ebook' }));
+    expect(repo.create).not.toHaveBeenCalled();
   });
 
   it.each<[string, Partial<WorkBookRow>, Record<string, unknown>]>([
@@ -3219,6 +3260,148 @@ describe('BookRequestService.submit already-owned check', () => {
 
     expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
     expect(result.possiblyOwned).toBeNull();
+  });
+
+  /**
+   * Books from a copy of the live shelf, as the matcher read them when a request for each was made
+   * anyway: typed, with its ISBN, and with its ISBN in English. Every one of them was only hinted at,
+   * so the request was created, grabbed and filed as a second book.
+   */
+  describe('probes of books already on the live shelf', () => {
+    const onShelf = (
+      bookId: number,
+      libraryId: number,
+      title: string,
+      author: string,
+      isbn13: string | null,
+      formats: string[],
+      extra: Partial<WorkBookRow> = {},
+    ) =>
+      ({
+        bookId,
+        libraryId,
+        title,
+        subtitle: null,
+        authors: [author],
+        language: 'en',
+        abridged: false,
+        isbn10: null,
+        isbn13,
+        providerIds: [],
+        formats,
+        linkGroupId: null,
+        ...extra,
+      }) satisfies WorkBookRow;
+    const ebooks: WorkBookRow[] = [
+      onShelf(2566, 16, 'A Very Large Expanse of Sea', 'Tahereh Mafi', '9780062866585', ['epub'], { linkGroupId: 20 }),
+      onShelf(2677, 16, 'Gallant', 'V. E. Schwab', '9780062835796', ['epub']),
+      onShelf(6611, 16, 'Rock My Soul', 'bell hooks', '9780743457774', ['epub']),
+      onShelf(2768, 17, '1776', 'David McCullough', '9780743226721', ['epub'], { language: null }),
+      onShelf(3195, 17, 'Água Viva', 'Clarice Lispector', '9780811220729', ['epub'], { language: null }),
+      onShelf(4428, 17, 'The Ones Who Got Away', 'Stephen Graham Jones', '9781504099462', ['epub'], { language: null }),
+      onShelf(
+        8,
+        17,
+        'Complex PTSD: From Surviving to Thriving: A Guide and Map for Recovering From Childhood Trauma',
+        'Pete Walker',
+        '9781492871842',
+        ['epub'],
+        {
+          providerIds: [
+            { provider: 'goodreads', id: '19513818' },
+            { provider: 'google', id: '32AQnwEACAAJ' },
+          ],
+        },
+      ),
+      onShelf(
+        152,
+        2,
+        'Anti-Inflammatory Drinks for Health: 100 Smoothies, Shots, Teas, Broths, and Seltzers to Help Prevent Disease, Lose Weight, Increase Energy, Look Radiant, Reduce Pain, and More!',
+        'Maryea Flaherty',
+        '9781507209592',
+        ['epub'],
+        {
+          isbn10: '1507209584',
+          providerIds: [
+            { provider: 'goodreads', id: '40538848' },
+            { provider: 'google', id: 'hpZ5DwAAQBAJ' },
+          ],
+        },
+      ),
+      onShelf(
+        24,
+        1,
+        'The Complex PTSD Workbook: A Mind-Body Approach to Regaining Emotional Control and Becoming Whole',
+        'Arielle Schwartz',
+        '9781529312157',
+        ['epub'],
+      ),
+    ];
+    const bailey = onShelf(1841, 9, 'Because We Are Bad', 'Lily Bailey', '9780062696182', ['m4b'], {
+      subtitle: 'OCD and a Girl Lost in Thought',
+      language: null,
+    });
+    const mafiAudio = onShelf(2466, 14, 'A Very Large Expanse of Sea', 'Tahereh Mafi', null, ['m4a', 'm4b', 'mp3'], {
+      language: 'English',
+      linkGroupId: 20,
+    });
+    const shelf = () => withShelf([1, 2, 9, 14, 16, 17], [...ebooks, bailey, mafiAudio]);
+    const asked = (book: WorkBookRow) => ({
+      title: book.title!,
+      authors: book.authors,
+      mediaKind: 'ebook' as const,
+      targetLibraryId: book.libraryId,
+    });
+    const probes = ebooks.map((book) => [book.bookId, book.title!, book] as const);
+
+    it.each(probes)('refuses a typed request for owned book %i (%s), naming it, and creates it when asked anyway', async (bookId, title, book) => {
+      const { service, repo } = shelf();
+
+      await expect(service.submit(asked(book), user())).rejects.toMatchObject(possiblyOwned({ mediaKind: 'ebook', bookId, title }));
+      expect(repo.create).not.toHaveBeenCalled();
+
+      await service.submit({ ...asked(book), requestAnyway: true }, user());
+      expect(repo.create).toHaveBeenCalledWith(opened, expect.any(Array));
+    });
+
+    it.each(probes)('settles a request with the ISBN of owned book %i (%s) on it', async (bookId, _title, book) => {
+      const { service, repo } = shelf();
+
+      await service.submit({ ...asked(book), isbn13: book.isbn13! }, user());
+
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: bookId }), expect.any(Array));
+    });
+
+    it.each(probes)('settles a request in English with the ISBN of owned book %i (%s) on it', async (bookId, _title, book) => {
+      const { service, repo } = shelf();
+
+      await service.submit({ ...asked(book), isbn13: book.isbn13!, language: 'en' }, user());
+
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: bookId }), expect.any(Array));
+    });
+
+    it('refuses a typed audiobook request for Because We Are Bad beside owned book 1841, stored with its subtitle', async () => {
+      const { service, repo } = shelf();
+
+      await expect(
+        service.submit({ title: 'Because We Are Bad', authors: ['Lily Bailey'], mediaKind: 'audiobook', targetLibraryId: 9 }, user()),
+      ).rejects.toMatchObject(possiblyOwned({ mediaKind: 'audiobook', bookId: 1841, title: 'Because We Are Bad' }));
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses an audiobook request for A Very Large Expanse of Sea with the ebook ISBN beside owned audiobook 2466, and settles on it in English', async () => {
+      const request = { ...asked(mafiAudio), mediaKind: 'audiobook' as const, isbn13: '9780062866585' };
+
+      const unstated = shelf();
+      await expect(unstated.service.submit(request, user())).rejects.toMatchObject(
+        possiblyOwned({ mediaKind: 'audiobook', bookId: 2466, title: 'A Very Large Expanse of Sea' }),
+      );
+      expect(unstated.repo.create).not.toHaveBeenCalled();
+
+      const english = shelf();
+      await english.service.submit({ ...request, language: 'en' }, user());
+      expect(english.repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2466 }), expect.any(Array));
+    });
   });
 
   it('does not tell a user who cannot see the library', async () => {
@@ -3404,7 +3587,7 @@ describe('an audiobook asked for from the page of an EPUB that states no languag
 
   it.each([
     ['states no language', 'eee', { ownedBookId: 900, possiblyOwnedBookId: null }, 'available'],
-    ['is in another stated language', 'fr', { ownedBookId: null, possiblyOwnedBookId: 900 }, 'pending'],
+    ['is in another stated language', 'fr', { ownedBookId: null, possiblyOwnedBookId: 900 }, 'refused'],
   ])('weighs an audiobook she linked to the EPUB by hand that %s', async (_case, language, answer, status) => {
     const { service, repo, shelf, dedupe } = chain();
     shelf[0]!.language = 'en';
@@ -3418,8 +3601,16 @@ describe('an audiobook asked for from the page of an EPUB that states no languag
     );
     expect(availability).toMatchObject(answer);
 
-    await service.submit({ ...fromPage, language: 'en' }, user());
-    expect(repo.create.mock.calls[0]![0]).toMatchObject({ status });
+    const submitted = service.submit({ ...fromPage, language: 'en' }, user());
+    if (status === 'refused') {
+      await expect(submitted).rejects.toMatchObject({
+        response: expect.objectContaining({ errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: expect.objectContaining({ bookId: 900 }) }),
+      });
+      expect(repo.create).not.toHaveBeenCalled();
+    } else {
+      await submitted;
+      expect(repo.create.mock.calls[0]![0]).toMatchObject({ status });
+    }
     expect(shelf.map((row) => row.linkGroupId)).toEqual([40, 40]);
   });
 });
@@ -3509,15 +3700,19 @@ describe('a book whose ISBN the shelf also files under another title in the same
     language: 'en',
   });
 
-  it('neither settles nor shows as owned the audiobook linked to The Lightstruck on the page of The Darkening, only hints at it', async () => {
+  it('neither settles nor shows as owned the audiobook linked to The Lightstruck on the page of The Darkening, only refuses beside it', async () => {
     const { service, repo, dedupe } = setup(shelf, 2606);
 
     const [availability] = await dedupe.checkAvailability([availabilityOf(darkening)], 1, { libraryIds: [14, 16] });
     expect(availability).toMatchObject({ ownedBookId: null, possiblyOwnedBookId: 2499 });
 
-    const result = await service.submit(fromPage(darkening), user());
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 2499, title: 'The Lightstruck' });
+    await expect(service.submit(fromPage(darkening), user())).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errorCode: 'SUBMIT_POSSIBLY_OWNED',
+        errorMeta: { mediaKind: 'audiobook', bookId: 2499, title: 'The Lightstruck' },
+      }),
+    });
+    expect(repo.create).not.toHaveBeenCalled();
   });
 
   it('still owns the audiobook from the page of The Lightstruck, which a person linked to it', async () => {
@@ -3544,9 +3739,13 @@ describe('a book whose ISBN the shelf also files under another title in the same
     const darkeningAudio = onShelf({ bookId: 2498, libraryId: 14, title: 'The Darkening', formats: ['m4b'] });
 
     const wrong = setup([darkeningAudio]);
-    const result = await wrong.service.submit(libroFm, user());
-    expect(wrong.repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', matchedBookId: null }), expect.any(Array));
-    expect(result.possiblyOwned).toEqual({ bookId: 2498, title: 'The Darkening' });
+    await expect(wrong.service.submit(libroFm, user())).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errorCode: 'SUBMIT_POSSIBLY_OWNED',
+        errorMeta: { mediaKind: 'audiobook', bookId: 2498, title: 'The Darkening' },
+      }),
+    });
+    expect(wrong.repo.create).not.toHaveBeenCalled();
 
     const right = setup([{ ...darkeningAudio, title: 'The Lightstruck' }]);
     await right.service.submit(libroFm, user());

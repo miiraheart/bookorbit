@@ -5,6 +5,7 @@ import {
   isbn13ToIsbn10,
   mergeWorkKeys,
   providerIdColumn,
+  sameTitleHeadAndAuthor,
   sameWorkTitle,
   titleVolumes,
   workAgreement,
@@ -202,6 +203,23 @@ describe('compareWorkKeys', () => {
       compareWorkKeys(frank, workKeys({ title: 'Dune: House Atreides', authors: ['Brian Herbert', 'Kevin J. Anderson'], language: 'en' })),
     ).toBeNull();
     expect(compareWorkKeys(frank, workKeys({ title: 'Dune', subtitle: 'House Atreides', authors: ['Brian Herbert'], language: 'en' }))).toBeNull();
+  });
+
+  it('recalls a title against the same title stored with a subtitle only beside a whole author name in common', () => {
+    const typed = workKeys({ title: 'Because We Are Bad', authors: ['Lily Bailey'] });
+    const stored = workKeys({ title: 'Because We Are Bad', subtitle: 'OCD and a Girl Lost in Thought', authors: ['Lily Bailey'] });
+    expect(compareWorkKeys(typed, stored)).toBeNull();
+    expect(sameTitleHeadAndAuthor(typed, ['Lily Bailey'], stored, ['Lily Bailey'])).toBe(true);
+    expect(sameTitleHeadAndAuthor(stored, ['Lily Bailey'], typed, ['Bailey, Lily'])).toBe(true);
+    const frank = workKeys({ title: 'Dune', authors: ['Frank Herbert'], language: 'en' });
+    const atreides = workKeys({ title: 'Dune: House Atreides', authors: ['Brian Herbert'], language: 'en' });
+    expect(sameTitleHeadAndAuthor(frank, ['Frank Herbert'], atreides, ['Brian Herbert', 'Kevin J. Anderson'])).toBe(false);
+    const french = workKeys({ title: 'Because We Are Bad', subtitle: 'OCD and a Girl Lost in Thought', authors: ['Lily Bailey'], language: 'fr' });
+    expect(
+      sameTitleHeadAndAuthor(workKeys({ title: 'Because We Are Bad', authors: ['Lily Bailey'], language: 'en' }), ['Lily Bailey'], french, [
+        'Lily Bailey',
+      ]),
+    ).toBe(false);
   });
 
   it('does not match an abridged edition against an unabridged one', () => {

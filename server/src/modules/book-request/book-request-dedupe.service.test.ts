@@ -264,6 +264,7 @@ describe('BookRequestDedupeService.findOwnedBookFor', () => {
         medium: 'audiobook',
         identityMedium: null,
         onlySameMediumIsbnsCount: true,
+        recallTitleHead: true,
         fromBookIds: [7],
       },
       visibility,
@@ -345,6 +346,7 @@ describe('BookRequestDedupeService.checkAvailability', () => {
           medium: 'ebook',
           identityMedium: null,
           onlySameMediumIsbnsCount: true,
+          recallTitleHead: true,
           fromBookIds: [],
         },
         {
@@ -352,6 +354,7 @@ describe('BookRequestDedupeService.checkAvailability', () => {
           medium: 'audiobook',
           identityMedium: null,
           onlySameMediumIsbnsCount: true,
+          recallTitleHead: true,
           fromBookIds: [9],
         },
       ],

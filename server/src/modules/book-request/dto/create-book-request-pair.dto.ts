@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, IsUrl, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUrl, MaxLength, Min, ValidateNested } from 'class-validator';
 import type { BookRequestPairHalfPayload } from '@bookorbit/types';
 
 import { BookRequestWorkDto } from './create-book-request.dto';
@@ -30,6 +30,11 @@ export class BookRequestPairHalfDto implements BookRequestPairHalfPayload {
   @MaxLength(2048)
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false }, { message: 'coverUrl must be an http or https address' })
   coverUrl?: string;
+
+  /** Ask for this half past the "already in your library" check, leaving the other half's check alone. */
+  @IsOptional()
+  @IsBoolean()
+  requestAnyway?: boolean;
 }
 
 export class CreateBookRequestPairDto extends BookRequestWorkDto {

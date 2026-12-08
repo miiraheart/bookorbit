@@ -378,19 +378,22 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     ]);
   });
 
-  it('reads an ISBN not known to name the medium asked for only as a key when asked to, so it never makes a match certain alone, while an edition id still does', async () => {
+  it('reads an ISBN not known to name the medium asked for as a key when asked to: certain beside the same title and author unless languages or editions conflict, otherwise only an edition id makes it certain', async () => {
     const { service } = makeService([harpmanEbook]);
     const ask = (identity: Parameters<typeof service.findSameWorkBooks>[0]['identity'], identityMedium: 'ebook' | null = null) =>
       service.findSameWorkBooks({ identity, medium: 'ebook', identityMedium, onlySameMediumIsbnsCount: true }, null);
     const sameEverything = { isbns: ['9781473570801'], title: 'I Who Have Never Known Men', authors: ['Jacqueline Harpman'], language: 'en' };
-    expect(await ask(sameEverything)).toEqual([expect.objectContaining({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' })]);
-    expect(await ask(sameEverything, 'ebook')).toEqual([expect.objectContaining({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' })]);
-    expect(await ask({ ...sameEverything, providerIds: [{ provider: 'goodreads', id: '60811826' }] })).toEqual([
-      expect.objectContaining({ bookId: 2588, confidence: 'certain' }),
-    ]);
-    expect(await service.findSameWorkBooks({ identity: sameEverything, medium: 'ebook' }, null)).toEqual([
-      expect.objectContaining({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' }),
-    ]);
+    const certainIsbn = [expect.objectContaining({ bookId: 2588, confidence: 'certain', matchedOn: 'isbn' })];
+    const probableIsbn = [expect.objectContaining({ bookId: 2588, confidence: 'probable', matchedOn: 'isbn' })];
+    expect(await ask(sameEverything)).toEqual(certainIsbn);
+    expect(await ask({ ...sameEverything, language: null })).toEqual(certainIsbn);
+    expect(await ask(sameEverything, 'ebook')).toEqual(certainIsbn);
+    expect(await ask({ ...sameEverything, language: 'fr' })).toEqual(probableIsbn);
+    expect(await ask({ ...sameEverything, title: 'I Who Have Never Known Men (Abridged)' })).toEqual(probableIsbn);
+    expect(await ask({ isbns: sameEverything.isbns, language: 'en' })).toEqual(probableIsbn);
+    expect(await ask({ ...sameEverything, title: 'The Lost' })).toEqual(probableIsbn);
+    expect(await ask({ ...sameEverything, title: 'The Lost', providerIds: [{ provider: 'goodreads', id: '60811826' }] })).toEqual(certainIsbn);
+    expect(await service.findSameWorkBooks({ identity: sameEverything, medium: 'ebook' }, null)).toEqual(certainIsbn);
 
     const page = book({ ...harpmanEbook, bookId: 1, libraryId: 19 });
     const stamped = book({ ...harpmanEbook, bookId: 2, providerIds: [], formats: ['m4b'] });
@@ -399,7 +402,33 @@ describe('WorkMatchService.findSameWorkBooks', () => {
       { identity: sameEverything, fromBookIds: [1], medium: 'audiobook', onlySameMediumIsbnsCount: true },
       null,
     );
-    expect(audiobook).toMatchObject({ bookId: 2, confidence: 'probable', matchedOn: 'isbn' });
+    expect(audiobook).toMatchObject({ bookId: 2, confidence: 'certain', matchedOn: 'isbn' });
+  });
+
+  it('recalls a book stored with a subtitle from its title alone only when asked to, only as probable, and only beside a whole author name', async () => {
+    const bailey = book({
+      bookId: 1841,
+      libraryId: 9,
+      title: 'Because We Are Bad',
+      subtitle: 'OCD and a Girl Lost in Thought',
+      authors: ['Lily Bailey'],
+      isbn13: '9780062696182',
+      formats: ['m4b'],
+    });
+    const { service } = makeService([bailey]);
+    const ask = (identity: Parameters<typeof service.findSameWorkBooks>[0]['identity'], recallTitleHead = true) =>
+      service.findSameWorkBooks({ identity, medium: 'audiobook', onlySameMediumIsbnsCount: true, recallTitleHead }, null);
+    const typed = { title: 'Because We Are Bad', authors: ['Lily Bailey'] };
+    expect(await ask(typed)).toEqual([expect.objectContaining({ bookId: 1841, confidence: 'probable', matchedOn: 'title' })]);
+    expect(await ask({ ...typed, authors: ['Bailey, Lily'], language: 'en' })).toEqual([
+      expect.objectContaining({ bookId: 1841, confidence: 'probable' }),
+    ]);
+    expect(await ask({ ...typed, isbns: ['9780062696182'] })).toEqual([
+      expect.objectContaining({ bookId: 1841, confidence: 'probable', matchedOn: 'isbn' }),
+    ]);
+    expect(await ask(typed, false)).toEqual([]);
+    expect(await ask({ ...typed, authors: ['Anna Bailey'] })).toEqual([]);
+    expect(await ask({ ...typed, title: 'Because We Are Bad: Another Subtitle' })).toEqual([]);
   });
 
   it("reads an ISBN the book asked about carries as that book's medium, so an audiobook stamped with the ebook's ISBN stays probable", async () => {

@@ -1,5 +1,14 @@
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   ACTIVE_BOOK_REQUEST_DOWNLOAD_STATUSES,
   ACTIVE_BOOK_REQUEST_STATUSES,
@@ -157,6 +166,20 @@ function submitForbidden(errorCode: BookRequestSubmitErrorCode, message: string,
   return new ForbiddenException({ message, errorCode, ...(errorMeta ? { errorMeta } : {}), statusCode: HttpStatus.FORBIDDEN });
 }
 
+/**
+ * A copy on the shelf may already be this work in this medium: nothing is created until the requester
+ * asks again with `requestAnyway`. Names the copy only when `hint` says the requester may see it.
+ */
+function possiblyOwnedRefusal(mediaKind: BookRequestMediaKind, hint: BookRequestOwnedHint | null): ConflictException {
+  const errorMeta: BookRequestFailureMeta = { mediaKind, ...(hint ? { bookId: hint.bookId } : {}), ...(hint?.title ? { title: hint.title } : {}) };
+  return new ConflictException({
+    message: `You may already have this ${mediaKind}${hint?.title ? `: ${hint.title}` : ''}`,
+    errorCode: 'SUBMIT_POSSIBLY_OWNED' satisfies BookRequestSubmitErrorCode,
+    errorMeta,
+    statusCode: HttpStatus.CONFLICT,
+  });
+}
+
 function actionRefusal(errorCode: BookRequestActionErrorCode, message: string, errorMeta?: BookRequestFailureMeta): BadRequestException {
   return new BadRequestException({ message, errorCode, ...(errorMeta ? { errorMeta } : {}), statusCode: HttpStatus.BAD_REQUEST });
 }
@@ -191,6 +214,8 @@ interface SubmitHalf {
   targetBook: BookPlacement | null;
   /** A person pressed the button on `targetBook`'s own page, rather than a server match naming it. */
   fromBookPage: boolean;
+  /** This half alone is asked for past the "already in your library" check. */
+  requestAnyway: boolean;
 }
 
 interface PlanBase {
@@ -218,8 +243,6 @@ interface CreatePlan extends PlanBase {
   autoApproved: boolean;
   availableOnCreate: boolean;
   settledOnCreate: boolean;
-  /** A copy that may be this work, told to the requester beside the request it did not stop. */
-  possiblyOwned: BookRequestOwnedHint | null;
 }
 
 type SubmitPlan = JoinPlan | CreatePlan;
@@ -330,6 +353,7 @@ export class BookRequestService {
       coverUrl: dto.coverUrl ?? null,
       targetBook: dto.targetBookId === undefined ? null : await this.resolveTargetBook(dto.targetBookId, dto.mediaKind, subject),
       fromBookPage: dto.fromBookPage === true,
+      requestAnyway: false,
     };
 
     const plan = await this.planSubmission(dto, half, subject, actor, selfServe);
@@ -388,7 +412,7 @@ export class BookRequestService {
 
     const joined = await this.repo.findById(row.id);
     if (!joined) throw new NotFoundException('Book request not found');
-    return { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned: plan.possiblyOwned };
+    return { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned: null };
   }
 
   /**
@@ -413,6 +437,7 @@ export class BookRequestService {
         coverUrl: half?.coverUrl ?? dto.coverUrl ?? null,
         targetBook: null,
         fromBookPage: false,
+        requestAnyway: half?.requestAnyway === true,
       };
     });
 
@@ -477,8 +502,7 @@ export class BookRequestService {
         }
         const joined = await this.repo.findById(rowIds.get(mediaKind)!);
         if (!joined) throw new NotFoundException('Book request not found');
-        const possiblyOwned = creates.find((plan) => plan.insert.mediaKind === mediaKind)?.possiblyOwned ?? null;
-        results.set(mediaKind, { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned });
+        results.set(mediaKind, { request: await this.toItem(joined, subject.id), subscribed: false, possiblyOwned: null });
       }
 
       this.logger.log(
@@ -558,7 +582,7 @@ export class BookRequestService {
     // Fold into an existing live request rather than opening a second one. A second grab of the
     // same torrent is exactly what the dedupe claim exists to prevent, so even a self-server is
     // folded - but folded as the person who is going to fulfil it, not as a bystander.
-    const requestAnyway = dto.requestAnyway === true;
+    const requestAnyway = dto.requestAnyway === true || half.requestAnyway;
     const existing = await this.dedupe.findActiveRequestFor(work);
     if (existing) return { kind: 'join', existing, selfServe, work, joinsBook, sourceBookId, requestAnyway };
 
@@ -567,14 +591,17 @@ export class BookRequestService {
     // what they request looks past them, since matching that copy is what lets them read it.
     //
     // Only a certain match settles the request as available: a wrong "you have this" is worse than a
-    // missed one. A probable match only rides along as a hint, named only when the filters show it,
-    // and "request anyway" skips the check altogether.
+    // missed one. A probable match refuses the submission instead, so a second copy is never fetched
+    // without the requester saying so; the copy is named only when the filters show it, and "request
+    // anyway" skips the check altogether.
     const reachable = await this.reachableLibraryIds(subject);
     const seesRequestedBooks = subject.contentFilters.exemptRequestsFromUserId === subject.id;
     const ownedScope = workVisibilityFor(subject, reachable, { ignoreContentFilters: seesRequestedBooks });
     const owned = requestAnyway ? null : await this.dedupe.findOwnedBookFor(work, ownedScope, sourceBookId === null ? [] : [sourceBookId]);
-    const existingBookId = owned?.confidence === 'certain' ? owned.bookId : null;
-    const possiblyOwned = owned?.confidence === 'probable' ? await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)) : null;
+    if (owned?.confidence === 'probable') {
+      throw possiblyOwnedRefusal(half.mediaKind, await this.dedupe.ownedHint(owned.bookId, workVisibilityFor(subject, reachable)));
+    }
+    const existingBookId = owned?.bookId ?? null;
 
     let targetLibraryId: number | null = null;
     let targetFolderId: number | null = null;
@@ -674,7 +701,6 @@ export class BookRequestService {
       joinsBook,
       sourceBookId,
       requestAnyway,
-      possiblyOwned,
     };
   }
 

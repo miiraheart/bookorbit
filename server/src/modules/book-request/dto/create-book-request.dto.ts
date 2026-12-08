@@ -119,8 +119,9 @@ export class BookRequestWorkDto {
   selfServe?: boolean;
 
   /**
-   * Ask for it even though a copy already on the shelf is certain to be this work: another edition
-   * is wanted on purpose. Skips the "already in your library" check entirely.
+   * Ask for it even though a copy already on the shelf is, or may be, this work: another edition is
+   * wanted on purpose. Skips the "already in your library" check entirely, which otherwise settles
+   * the request on a certain copy and refuses it with `SUBMIT_POSSIBLY_OWNED` beside a probable one.
    */
   @IsOptional()
   @IsBoolean()
