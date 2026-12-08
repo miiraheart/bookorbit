@@ -2,7 +2,6 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ScannerService } from '../scanner/scanner.service';
-import { compareWorkKeys, editionAgreement, workKeys } from '../work-match/work-match-keys';
 import { WorkMatchService, type SameWorkMatch, type WorkBook } from '../work-match/work-match.service';
 import { BookLinkRepository } from './book-link.repository';
 import { BookLinkService, type SameWorkLinkOutcome } from './book-link.service';
@@ -22,27 +21,6 @@ export interface ScannedBookLinkCounts {
   deferred: number;
   unmatched: number;
   failed: number;
-}
-
-function bookKeys(book: WorkBook) {
-  return workKeys({ title: book.title, subtitle: book.subtitle, authors: book.authors, language: book.language, abridged: book.abridged });
-}
-
-/**
- * Stricter than the matcher's own title match, since nobody reviews these links: the whole title,
- * subtitle included, exactly the same author surnames, the same stated language on both sides, and
- * the same volume or part numbers and edition flags (abridged, omnibus, dramatized). So an omnibus
- * never joins one of its volumes, and a French download never joins the English edition.
- */
-function sameTitleAndAuthors(left: WorkBook, right: WorkBook): boolean {
-  const leftKeys = bookKeys(left);
-  const rightKeys = bookKeys(right);
-  return (
-    compareWorkKeys(leftKeys, rightKeys) === 'title' &&
-    leftKeys.surnames.size === rightKeys.surnames.size &&
-    [...leftKeys.surnames].every((surname) => rightKeys.surnames.has(surname)) &&
-    editionAgreement(leftKeys, rightKeys) === 'same'
-  );
 }
 
 /**
@@ -72,9 +50,10 @@ export class ScannedBookLinker implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Links on a certain match (a shared ISBN, edition id or existing link, in one stated language with
-   * alike editions), or on the same title by exactly the same authors under the same rule; anything
-   * weaker is left alone. Only a book in another library holding the same medium
+   * Links on a certain match only: a shared ISBN or edition id, or an existing link, in one stated
+   * language with alike editions. The same title by the same authors alone is never enough, since
+   * nobody reviews these links; a person finds those among a book's edition suggestions and in
+   * Duplicate Books. Only a book in another library holding the same medium
    * counts. A book in a library that is not a download folder is joined first. A book in another
    * download folder is joined only when its group already holds such a book, so two download
    * folders never start a group of their own that the work in the library proper could not join
@@ -110,26 +89,9 @@ export class ScannedBookLinker implements OnModuleInit, OnModuleDestroy {
       books.map((book) => ({ identity: {}, fromBookIds: [book.bookId] })),
       null,
     );
-    const eligible = books.map((book, index) =>
-      found[index].filter((match) => match.libraryId !== book.libraryId && match.media.some((medium) => book.media.includes(medium))),
-    );
-    const titleOnly = (match: SameWorkMatch) => match.confidence === 'probable' && match.matchedOn === 'title';
-    const titled = new Map(
-      (
-        await this.works.describeBooks(
-          eligible
-            .flat()
-            .filter(titleOnly)
-            .map((match) => match.bookId),
-          null,
-        )
-      ).map((book) => [book.bookId, book]),
-    );
-
     const matched = books.map((book, index) =>
-      eligible[index].filter(
-        (match) =>
-          match.confidence === 'certain' || (titleOnly(match) && titled.has(match.bookId) && sameTitleAndAuthors(book, titled.get(match.bookId)!)),
+      found[index].filter(
+        (match) => match.confidence === 'certain' && match.libraryId !== book.libraryId && match.media.some((medium) => book.media.includes(medium)),
       ),
     );
     const downloadFolders = await this.linkRepo.findLibrariesLinkingNewBooks([...new Set(matched.flat().map((match) => match.libraryId))]);

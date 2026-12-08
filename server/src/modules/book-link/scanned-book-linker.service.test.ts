@@ -150,11 +150,24 @@ describe('ScannedBookLinker', () => {
     expect(linkRepo.addMembers).not.toHaveBeenCalled();
   });
 
-  it('links on the same title by exactly the same authors, however they are spelled', async () => {
-    const { linker, linkRepo } = setup([SHELF_EBOOK, download({ title: 'I WHO HAVE NEVER KNOWN MEN', authors: ['Harpman, Jacqueline'] })]);
+  it('does not link on the same title by exactly the same authors alone, only once an ISBN or edition id is shared as well', async () => {
+    const titleOnly = setup([SHELF_EBOOK, download({ title: 'I WHO HAVE NEVER KNOWN MEN', authors: ['Harpman, Jacqueline'] })]);
+    await expect(titleOnly.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+    expect(titleOnly.linkRepo.addMembers).not.toHaveBeenCalled();
 
-    await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
-    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 7001], null);
+    const withIsbn = setup([
+      SHELF_EBOOK,
+      download({ title: 'I WHO HAVE NEVER KNOWN MEN', authors: ['Harpman, Jacqueline'], isbn13: '9781473570801' }),
+    ]);
+    await expect(withIsbn.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
+    expect(withIsbn.linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2588, 7001], null);
+
+    const asin = [{ provider: 'amazon', id: 'B0CW1K2Y3Z' }];
+    const withEditionId = setup([
+      { ...SHELF_EBOOK, isbn13: null, providerIds: asin },
+      download({ authors: ['Harpman, Jacqueline'], providerIds: asin }),
+    ]);
+    await expect(withEditionId.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
   });
 
   it('never links two volumes of a series that share a title', async () => {
@@ -293,7 +306,12 @@ describe('ScannedBookLinker', () => {
     });
 
     it('joins the work in the library proper, even when the other download folder matches more surely', async () => {
-      const { linker, linkRepo } = setup([{ ...SHELF_EBOOK, isbn13: null }, legacy, download({ isbn13: '9781473570801' })], [], [17, 18]);
+      const asin = [{ provider: 'amazon', id: 'B0CW1K2Y3Z' }];
+      const { linker, linkRepo } = setup(
+        [{ ...SHELF_EBOOK, isbn13: null, providerIds: asin }, legacy, download({ isbn13: '9781473570801', providerIds: asin })],
+        [],
+        [17, 18],
+      );
 
       await expect(linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1 });
       expect(linkRepo.createGroup).toHaveBeenCalledWith({}, 2588, null);
