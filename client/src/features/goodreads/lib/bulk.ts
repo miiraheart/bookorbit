@@ -5,6 +5,7 @@ import {
   type GoodreadsShelfRow,
   type GoodreadsRequestState,
 } from '@bookorbit/types'
+import { possiblyOwnedError, type PossiblyOwnedRefusal } from '@/features/book-requests/possiblyOwned'
 import type { GoodreadsRequestOutcome } from '../api/goodreads.api'
 import { settledOnShelf } from './requestToast'
 
@@ -15,13 +16,20 @@ export function isLiveRequest(state: GoodreadsRequestState | null | undefined): 
   return !!state && !RELEASED_STATUSES.has(state.status)
 }
 
+/** A row the server held back because a copy on the shelf may already be the book, with that copy. */
+export interface HeldRequest {
+  row: GoodreadsShelfRow
+  kind: BookRequestMediaKind
+  refusal: PossiblyOwnedRefusal
+}
+
 export interface BulkRequestSummary {
   requested: number
   owned: number
   alreadyRequested: number
   failed: number
-  /** Requested all the same, beside a copy on the shelf that may be the book. */
-  possiblyOwned: number
+  /** Not requested, in the order asked, each to be opened or requested anyway by hand. */
+  held: HeldRequest[]
 }
 
 export interface BulkCancelSummary {
@@ -51,7 +59,8 @@ export function cancellableRequestIds(rows: GoodreadsShelfRow[]): number[] {
 
 /**
  * One at a time, through the same call as the single Request button, so each book gets the same
- * checks. A book the server settled on a copy it is sure of counts as owned, not requested.
+ * checks. A book the server settled on a copy it is sure of counts as owned, not requested, and one
+ * it held back beside a copy that may be the book is listed in `held`, never requested.
  */
 export async function requestRows(
   rows: GoodreadsShelfRow[],
@@ -61,16 +70,17 @@ export async function requestRows(
 ): Promise<BulkRequestSummary> {
   const wanted = requestableRows(rows, kind)
   const owned = rows.filter((row) => row.bookIds.length > 0).length
-  const summary: BulkRequestSummary = { requested: 0, owned, alreadyRequested: rows.length - owned - wanted.length, failed: 0, possiblyOwned: 0 }
+  const summary: BulkRequestSummary = { requested: 0, owned, alreadyRequested: rows.length - owned - wanted.length, failed: 0, held: [] }
   for (const row of wanted) {
     try {
       const outcome = await request(row)
       onDone(row, outcome)
       if (settledOnShelf(outcome)) summary.owned += 1
       else summary.requested += 1
-      if (outcome?.possiblyOwned) summary.possiblyOwned += 1
-    } catch {
-      summary.failed += 1
+    } catch (reason) {
+      const refusal = possiblyOwnedError(reason)
+      if (refusal) summary.held.push({ row, kind, refusal })
+      else summary.failed += 1
     }
   }
   return summary

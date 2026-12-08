@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { GoodreadsRequestState, GoodreadsShelfRow } from '@bookorbit/types'
+import { ApiError } from '@/lib/api-json'
 import type { GoodreadsRequestOutcome } from '../../api/goodreads.api'
 import { cancelSummary, cancellableRequestIds, isLiveRequest, requestRows, requestableRows } from '../bulk'
 
@@ -75,18 +76,38 @@ describe('goodreads bulk selection', () => {
 
     expect(request.mock.calls.map(([entry]) => (entry as GoodreadsShelfRow).key)).toEqual(['free', 'cancelled'])
     expect(done).toHaveBeenCalledTimes(1)
-    expect(summary).toEqual({ requested: 1, owned: 1, alreadyRequested: 2, failed: 1, possiblyOwned: 0 })
+    expect(summary).toEqual({ requested: 1, owned: 1, alreadyRequested: 2, failed: 1, held: [] })
   })
 
-  it('counts a book the server settled on the shelf as owned, and one it may duplicate as possibly owned', async () => {
+  it('counts a book the server settled on the shelf as owned', async () => {
     const request = vi
       .fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>>()
       .mockResolvedValueOnce({ request: { id: 10, status: 'available' }, subscribed: false, possiblyOwned: null })
-      .mockResolvedValueOnce({ request: { id: 11, status: 'pending' }, subscribed: false, possiblyOwned: { bookId: 5, title: 'Dune' } })
+      .mockResolvedValueOnce({ request: { id: 11, status: 'pending' }, subscribed: false, possiblyOwned: null })
 
     const summary = await requestRows(rows, 'ebook', request, () => undefined)
 
-    expect(summary).toEqual({ requested: 1, owned: 2, alreadyRequested: 2, failed: 0, possiblyOwned: 1 })
+    expect(summary).toEqual({ requested: 1, owned: 2, alreadyRequested: 2, failed: 0, held: [] })
+  })
+
+  it('skips a book the server held back beside a copy that may be it and lists it at the end with that copy, never as requested or failed', async () => {
+    const held = new ApiError('You may already have this', 409, 'SUBMIT_POSSIBLY_OWNED', null, {
+      mediaKind: 'ebook',
+      bookId: 2677,
+      title: 'Gallant',
+    })
+    const hidden = new ApiError('You may already have this', 409, 'SUBMIT_POSSIBLY_OWNED', null, { mediaKind: 'ebook' })
+    const request = vi.fn<(entry: GoodreadsShelfRow) => Promise<GoodreadsRequestOutcome | null>>().mockRejectedValueOnce(held).mockRejectedValueOnce(hidden)
+    const done = vi.fn<(entry: GoodreadsShelfRow, outcome: GoodreadsRequestOutcome | null) => void>()
+
+    const summary = await requestRows(rows, 'ebook', request, done)
+
+    expect(done).not.toHaveBeenCalled()
+    expect(summary).toMatchObject({ requested: 0, owned: 1, alreadyRequested: 2, failed: 0 })
+    expect(summary.held.map((entry) => [entry.row.key, entry.kind, entry.refusal])).toEqual([
+      ['free', 'ebook', { mediaKind: 'ebook', bookId: 2677, title: 'Gallant' }],
+      ['cancelled', 'ebook', { mediaKind: 'ebook', bookId: null, title: null }],
+    ])
   })
 
   it('treats only a cancelled or rejected request as released', () => {

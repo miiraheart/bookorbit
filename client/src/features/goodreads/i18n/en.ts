@@ -50,7 +50,10 @@ export const EN = {
   bulkRequest: 'Request',
   bulkCancel: 'Cancel requests',
   bulkRequested:
-    'Requested {requested}. Skipped {owned} already in library and {already} already requested.{failed, plural, =0 {} other { # failed.}}{possibly, plural, =0 {} other { # may already be in your library.}}',
+    'Requested {requested}. Skipped {owned} already in library and {already} already requested.{failed, plural, =0 {} other { # failed.}}{held, plural, =0 {} other { # held back: you may already have them.}}',
+  heldTitle: '{count, plural, one {# book was not requested} other {# books were not requested}}: you may already have them',
+  heldDescription: 'Open the copy to check, or request it anyway.',
+  heldDismiss: 'Dismiss',
   bulkCancelled:
     'Cancelled {cancelled}. Skipped {owned} in library and {notCancellable} with nothing to cancel.{failed, plural, =0 {} other { # failed.}}',
   cancelFailed: 'Could not cancel those requests',

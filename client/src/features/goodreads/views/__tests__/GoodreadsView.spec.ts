@@ -18,9 +18,11 @@ vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () 
 vi.mock('../../api/goodreads.api', () => ({
   fetchGoodreadsOverview: vi.fn<() => Promise<unknown>>(),
   fetchGoodreadsShelf: vi.fn<() => Promise<unknown>>(),
+  requestGoodreadsBook: vi.fn<() => Promise<unknown>>(),
 }))
 
-import { fetchGoodreadsOverview, fetchGoodreadsShelf } from '../../api/goodreads.api'
+import { ApiError } from '@/lib/api-json'
+import { fetchGoodreadsOverview, fetchGoodreadsShelf, requestGoodreadsBook } from '../../api/goodreads.api'
 import GoodreadsView from '../GoodreadsView.vue'
 
 const SYNCED = '2026-11-25T00:00:00.000Z'
@@ -158,6 +160,34 @@ describe('GoodreadsView', () => {
 
     expect(wrapper.findAll('[data-testid="goodreads-row"]')).toHaveLength(3)
     expect(wrapper.findAll('[data-testid="goodreads-owned"]')).toHaveLength(1)
+  })
+
+  it('lists a book a bulk request held back beside a possible copy, with Open on that copy and Request anyway for that row alone', async () => {
+    vi.mocked(requestGoodreadsBook)
+      .mockReset()
+      .mockRejectedValueOnce(new ApiError('held', 409, 'SUBMIT_POSSIBLY_OWNED', null, { mediaKind: 'ebook', bookId: 2677, title: 'Gallant' }))
+      .mockResolvedValueOnce({ request: { id: 31, status: 'pending' }, subscribed: false, possiblyOwned: null })
+    const wrapper = await mountView()
+    const remote = wrapper.findAll('[data-testid="goodreads-remote"]').find((entry) => entry.text().includes('Book wanted'))!
+    await remote.find('[data-testid="goodreads-row-select"]').trigger('change')
+    await wrapper.find('[data-testid="goodreads-bulk-request"]').trigger('click')
+    await flushPromises()
+
+    const held = wrapper.findAll('[data-testid="goodreads-held-row"]')
+    expect(held).toHaveLength(1)
+    expect(held[0]!.text()).toContain('Book wanted')
+    expect(held[0]!.text()).toContain('Gallant')
+    expect(held[0]!.find('a').attributes('href')).toBe('/book/2677')
+    expect(requestGoodreadsBook).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(requestGoodreadsBook).mock.calls[0]![3]).toBeUndefined()
+
+    await held[0]!.find('[data-testid="goodreads-held-anyway"]').trigger('click')
+    await flushPromises()
+
+    expect(requestGoodreadsBook).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(requestGoodreadsBook).mock.calls[1]!.slice(2)).toEqual(['ebook', true])
+    expect(vi.mocked(requestGoodreadsBook).mock.calls[1]![0]).toMatchObject({ key: 'wanted' })
+    expect(wrapper.find('[data-testid="goodreads-held"]').exists()).toBe(false)
   })
 
   it('opens the Goodreads page of a book that is not in the library', async () => {

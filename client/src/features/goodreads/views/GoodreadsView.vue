@@ -8,6 +8,7 @@ import { COVER_ASPECT_RATIO_KEY } from '@/features/book/lib/cover-aspect-ratio'
 import type { CoverAspectRatio } from '@bookorbit/types'
 import GoodreadsBookDialogs from '../components/GoodreadsBookDialogs.vue'
 import GoodreadsGrid from '../components/GoodreadsGrid.vue'
+import GoodreadsHeldRequests from '../components/GoodreadsHeldRequests.vue'
 import GoodreadsList from '../components/GoodreadsList.vue'
 import GoodreadsToolbar from '../components/GoodreadsToolbar.vue'
 import ReadAlongPairPanel from '../components/readalong/ReadAlongPairPanel.vue'
@@ -68,6 +69,13 @@ function handleCancelConfirmClose() {
         <Button variant="ghost" size="sm" :disabled="page.loading" @click="page.handleMore">{{ gt('more') }}</Button>
       </div>
     </GoodreadsToolbar>
+
+    <GoodreadsHeldRequests
+      :held="page.heldRequests"
+      :busy="page.requestingKey !== null"
+      @request-anyway="page.handleHeldAnyway"
+      @dismiss="page.dismissHeld"
+    />
 
     <ConfirmDialog
       :open="page.cancelConfirmOpen"

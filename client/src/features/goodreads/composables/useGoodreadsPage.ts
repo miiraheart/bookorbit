@@ -13,8 +13,8 @@ import { useReadAlongAccess } from './useReadAlongAccess'
 import { useGoodreadsShelves } from './useGoodreadsShelves'
 import { useGoodreadsSync } from './useGoodreadsSync'
 import { GOODREADS_MESSAGE_ROOT, goodreadsShelfLabel } from '../i18n'
-import { cancelSummary, cancellableRequestIds, requestRows, requestableRows } from '../lib/bulk'
-import { announceGoodreadsRequest, settledOnShelf } from '../lib/requestToast'
+import { cancelSummary, cancellableRequestIds, requestRows, requestableRows, type HeldRequest } from '../lib/bulk'
+import { announceGoodreadsRequest, announceHeldRequest, settledOnShelf } from '../lib/requestToast'
 
 export type GoodreadsViewMode = 'grid' | 'list'
 
@@ -37,6 +37,8 @@ export function useGoodreadsPage() {
   const selectedKeys = ref<Set<string>>(new Set())
   const bulkBusy = ref(false)
   const cancelConfirmOpen = ref(false)
+  /** What the last bulk request held back beside a copy that may already be the book. */
+  const heldRequests = ref<HeldRequest[]>([])
   const readAlongRow = ref<GoodreadsShelfRow | null>(null)
   const viewMode = useLocalStorage<GoodreadsViewMode>('goodreads.viewMode', 'grid')
   const router = useRouter()
@@ -152,6 +154,7 @@ export function useGoodreadsPage() {
         again: requestAnyway ? null : () => void handleRequest(row, kind, true),
       })
     } catch (reason) {
+      if (announceHeldRequest(t, router, reason, requestAnyway ? null : () => void handleRequest(row, kind, true))) return
       toast.error(errorMessage(reason, 'goodreads.requestFailed'))
       void loadRows(false)
     } finally {
@@ -174,10 +177,11 @@ export function useGoodreadsPage() {
         owned: summary.owned,
         already: summary.alreadyRequested,
         failed: summary.failed,
-        possibly: summary.possiblyOwned,
+        held: summary.held.length,
       })
       if (summary.failed > 0) toast.error(message)
       else toast.success(message)
+      heldRequests.value = summary.held
       selectedKeys.value = new Set()
     } finally {
       bulkBusy.value = false
@@ -200,6 +204,15 @@ export function useGoodreadsPage() {
       cancelConfirmOpen.value = false
       void loadRows(false)
     }
+  }
+
+  async function handleHeldAnyway(entry: HeldRequest) {
+    heldRequests.value = heldRequests.value.filter((held) => held !== entry)
+    await handleRequest(entry.row, entry.kind, true)
+  }
+
+  function dismissHeld() {
+    heldRequests.value = []
   }
 
   function setSearchText(value: string | number) {
@@ -241,6 +254,9 @@ export function useGoodreadsPage() {
     selectedKeys,
     bulkBusy,
     cancelConfirmOpen,
+    heldRequests,
+    handleHeldAnyway,
+    dismissHeld,
     readAlongRow,
     viewMode,
     canRequest,
