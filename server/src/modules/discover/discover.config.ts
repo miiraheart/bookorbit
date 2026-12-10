@@ -1,0 +1,147 @@
+import type { DiscoverGenreTab, DiscoverLanguage } from '@bookorbit/types';
+
+import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
+
+/**
+ * The owner's choices, kept in one place. No keyless French trending source works: Goodreads Listopia
+ * has no recent rentree litteraire lists (probed 2026-12-10), so French trending stays off and the page says so.
+ */
+export const DISCOVER_OPTIONS = {
+  frenchTrendingSource: null as string | null,
+  choiceNominees: true,
+  choiceYearsKept: 2,
+  awardYearsKept: 10,
+} as const;
+
+/** One request at a time, spaced out, capped per run; a bot challenge ends the whole pass. */
+export const DISCOVER_POLITENESS = {
+  spacingMs: 6_000,
+  maxRequestsPerRun: 120,
+  retryWaitsMs: [30_000, 60_000] as readonly number[],
+  timeoutMs: PROVIDER_TIMEOUT_MS.SCRAPE,
+  maxAwardPages: 4,
+  minRowsPerFeed: 5,
+} as const;
+
+/** Award feeds change once a year: refreshed when the last success is older than this. */
+export const DISCOVER_AWARD_REFRESH_MS = 6 * 24 * 60 * 60 * 1000;
+
+export const DISCOVER_ROW_LIMITS = { trending: 20, awards: 30 } as const;
+
+export const GOODREADS_BASE_URL = 'https://www.goodreads.com';
+
+export const DISCOVER_HEADERS: HeadersInit = {
+  'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'accept-language': 'en-US,en;q=0.9',
+};
+
+/** `/genres/most_read/<slug>` pages, one trending feed each. Two slugs fold into the mystery and thriller tab. */
+export const TRENDING_GENRES: readonly { slug: string; tab: DiscoverGenreTab }[] = [
+  { slug: 'fantasy', tab: 'fantasy' },
+  { slug: 'science-fiction', tab: 'science-fiction' },
+  { slug: 'thriller', tab: 'mystery-thriller' },
+  { slug: 'mystery', tab: 'mystery-thriller' },
+  { slug: 'romance', tab: 'romance' },
+  { slug: 'literary-fiction', tab: 'literary-fiction' },
+  { slug: 'historical-fiction', tab: 'historical-fiction' },
+  { slug: 'horror', tab: 'horror' },
+  { slug: 'young-adult', tab: 'young-adult' },
+  { slug: 'non-fiction', tab: 'nonfiction' },
+];
+
+/** Choice categories by the category part of their slug. Categories not listed (debut novel, audio) are not fetched. */
+export const CHOICE_CATEGORY_TABS: Readonly<Record<string, readonly DiscoverGenreTab[]>> = {
+  fiction: ['literary-fiction'],
+  'mystery-thriller': ['mystery-thriller'],
+  'historical-fiction': ['historical-fiction'],
+  fantasy: ['fantasy'],
+  romance: ['romance'],
+  romantasy: ['romance'],
+  'science-fiction': ['science-fiction'],
+  horror: ['horror'],
+  'ya-fiction': ['young-adult'],
+  'ya-fantasy-and-science-fiction': ['young-adult'],
+  nonfiction: ['nonfiction'],
+  memoir: ['nonfiction'],
+  'history-bio': ['nonfiction'],
+};
+
+export interface JuriedPrize {
+  key: string;
+  /** Goodreads award page path, pinned from `siteindex.award.xml`. */
+  path: string;
+  name: string;
+  language: DiscoverLanguage;
+  tabs: readonly DiscoverGenreTab[];
+  /** The award line of the main prize; pages also list other categories, essays and longlists. */
+  category: RegExp;
+}
+
+const LITERARY: readonly DiscoverGenreTab[] = ['literary-fiction'];
+const SPECULATIVE: readonly DiscoverGenreTab[] = ['science-fiction', 'fantasy'];
+
+/** Hugo and Nebula pages give no genre, so their novels go to both speculative tabs. */
+export const JURIED_PRIZES: readonly JuriedPrize[] = [
+  { key: 'booker', path: '/award/show/13-booker-prize', name: 'Booker Prize', language: 'en', tabs: LITERARY, category: /^Booker Prize$/ },
+  {
+    key: 'international-booker',
+    path: '/award/show/34922-international-booker-prize',
+    name: 'International Booker Prize',
+    language: 'en',
+    tabs: LITERARY,
+    category: /^International Booker Prize$/,
+  },
+  {
+    key: 'womens-prize',
+    path: '/award/show/13720-women-s-prize-for-fiction',
+    name: "Women's Prize for Fiction",
+    language: 'en',
+    tabs: LITERARY,
+    category: /^Women's Prize for Fiction$/,
+  },
+  {
+    key: 'pulitzer',
+    path: '/award/show/16-pulitzer-prize',
+    name: 'Pulitzer Prize',
+    language: 'en',
+    tabs: LITERARY,
+    category: /^Pulitzer Prize for Fiction$/,
+  },
+  {
+    key: 'national-book-award',
+    path: '/award/show/33-national-book-award',
+    name: 'National Book Award',
+    language: 'en',
+    tabs: LITERARY,
+    category: /^National Book Award for Fiction$/,
+  },
+  {
+    key: 'hugo',
+    path: '/award/show/9-hugo-award',
+    name: 'Hugo Award',
+    language: 'en',
+    tabs: SPECULATIVE,
+    category: /^Hugo Award for (?:Best )?Novel$/,
+  },
+  {
+    key: 'nebula',
+    path: '/award/show/23-nebula-award',
+    name: 'Nebula Award',
+    language: 'en',
+    tabs: SPECULATIVE,
+    category: /^Nebula Award for (?:Best )?Novel$/,
+  },
+  { key: 'goncourt', path: '/award/show/1162-prix-goncourt', name: 'Prix Goncourt', language: 'fr', tabs: LITERARY, category: /^Prix Goncourt$/ },
+  { key: 'renaudot', path: '/award/show/2988-prix-renaudot', name: 'Prix Renaudot', language: 'fr', tabs: LITERARY, category: /^Prix Renaudot$/ },
+  { key: 'femina', path: '/award/show/862-prix-femina', name: 'Prix Femina', language: 'fr', tabs: LITERARY, category: /^Prix Femina$/ },
+  { key: 'medicis', path: '/award/show/1615-prix-m-dicis', name: 'Prix Médicis', language: 'fr', tabs: LITERARY, category: /^Prix Médicis$/ },
+  {
+    key: 'goncourt-lyceens',
+    path: '/award/show/4186-prix-goncourt-des-lyc-ens',
+    name: 'Prix Goncourt des Lycéens',
+    language: 'fr',
+    tabs: LITERARY,
+    category: /^Prix Goncourt des Lycéens$/i,
+  },
+];

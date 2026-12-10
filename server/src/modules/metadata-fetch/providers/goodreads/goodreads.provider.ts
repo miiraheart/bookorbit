@@ -322,7 +322,7 @@ function extractNextData(html: string): GoodreadsNextData | null {
 
 // AWS WAF serves a JavaScript token challenge with a 202 status instead of the
 // real page. A plain fetch cannot solve it, so treat it as a failed fetch.
-function isWafChallenge(status: number, html: string): boolean {
+export function isWafChallenge(status: number, html: string): boolean {
   return status === 202 || /awsWafCookieDomainList|AwsWafIntegration|id=["']challenge-container["']/.test(html);
 }
 
