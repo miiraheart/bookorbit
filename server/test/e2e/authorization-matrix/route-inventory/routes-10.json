@@ -2064,5 +2064,57 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/discover/discover.controller.ts",
+    "className": "DiscoverController",
+    "methodName": "overview",
+    "httpMethod": "GET",
+    "path": "/discover",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/discover/discover.controller.ts",
+    "className": "DiscoverController",
+    "methodName": "tab",
+    "httpMethod": "GET",
+    "path": "/discover/tabs/:tab",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/discover/discover-admin.controller.ts",
+    "className": "DiscoverAdminController",
+    "methodName": "status",
+    "httpMethod": "GET",
+    "path": "/admin/discover/refresh",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/discover/discover-admin.controller.ts",
+    "className": "DiscoverAdminController",
+    "methodName": "start",
+    "httpMethod": "POST",
+    "path": "/admin/discover/refresh",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]
