@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import AccentPicker from '@/components/AccentPicker.vue'
 import BackgroundPicker from '@/components/BackgroundPicker.vue'
+import GlassAppearanceSection from '@/components/GlassAppearanceSection.vue'
 import GlowReachPicker from '@/components/GlowReachPicker.vue'
 import GlowTexturePicker from '@/components/GlowTexturePicker.vue'
 import RadiusPicker from '@/components/RadiusPicker.vue'
@@ -102,6 +103,7 @@ function openSheet() {
             <span class="text-[13px] text-muted-foreground">{{ t('components.appHeader.style') }}</span>
             <StylePicker block />
           </div>
+          <GlassAppearanceSection v-if="themeStore.appearanceControls.glass" layout="popover" />
           <div v-if="themeStore.appearanceControls.surfacePalette" class="space-y-2">
             <span class="text-[13px] text-muted-foreground">{{ t('components.appHeader.surfacePalette') }}</span>
             <SurfacePalettePicker />
@@ -183,6 +185,8 @@ function openSheet() {
             <GlowTexturePicker compact touch />
           </div>
         </section>
+
+        <GlassAppearanceSection v-if="themeStore.appearanceControls.glass" layout="sheet" />
 
         <section v-if="themeStore.appearanceControls.background" class="space-y-2 rounded-lg border border-border bg-card p-3">
           <div class="flex items-baseline justify-between gap-2">
