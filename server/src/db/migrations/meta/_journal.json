@@ -1282,6 +1282,13 @@
       "when": 1796910999875,
       "tag": "0182_fork_add_discover_shelves",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1796937670062,
+      "tag": "0186_fork_extend_discover",
+      "breakpoints": true
     }
   ]
 }

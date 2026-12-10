@@ -1,5 +1,6 @@
 import type { BookCard } from "./book";
 import type { GoodreadsShelfRow } from "./goodreads";
+import type { MetadataCandidate } from "./metadata-fetch";
 
 /** Genre tabs in their fallback order: tabs this user has read nothing in follow the scored ones in this order. */
 export const DISCOVER_GENRE_TABS = [
@@ -27,9 +28,45 @@ export type DiscoverLanguageFilter = "all" | DiscoverLanguage;
 /** Discover items are stored under this source in the item's `source` field. */
 export const DISCOVER_ITEM_SOURCE = "discover";
 
-export type DiscoverShelf = "trending" | "award";
+/**
+ * What kind of page a stored entry came from: a genre's weekly most read (`trending`), an award page,
+ * the site-wide most read charts (`chart`), new releases, a genre's all-time popular shelf, a public
+ * list, or the popular-by-publication-date pages (`dated`).
+ */
+export type DiscoverShelf = "trending" | "award" | "chart" | "new" | "popular" | "list" | "dated";
 
 export type DiscoverAwardRole = "winner" | "nominee";
+
+export type DiscoverPeriod = "week" | "month" | "year";
+
+/** The site-wide charts: everywhere, or read in France. */
+export type DiscoverChartCountry = "all" | "fr";
+
+/** Every shelf a tab can show, in the default order. A user may hide and reorder them. */
+export const DISCOVER_SHELF_KEYS = [
+  "top-week",
+  "top-month",
+  "top-year",
+  "new-releases",
+  "award-winners",
+  "award-nominees",
+  "worth-the-hype",
+  "hidden-gems",
+  "public-lists",
+  "for-you",
+  "because-you-read",
+  "next-in-series",
+  "france",
+  "france-prizes",
+  "popular-all-time",
+  "published-month",
+  "published-year",
+] as const;
+
+export type DiscoverShelfKey = (typeof DISCOVER_SHELF_KEYS)[number];
+
+/** How a shelf is drawn, so the page does not read as one row repeated. */
+export type DiscoverShelfShape = "ranking" | "row" | "spotlight" | "lists" | "compact";
 
 export interface DiscoverTab {
   key: DiscoverTabKey;
@@ -48,12 +85,6 @@ export interface DiscoverFeedStatus {
   itemCount: number;
 }
 
-/** Which rows a language can have at all. A false means there is no source, so the page says so instead of an empty row. */
-export interface DiscoverAvailability {
-  trending: Record<DiscoverLanguage, boolean>;
-  awards: Record<DiscoverLanguage, boolean>;
-}
-
 export interface DiscoverOverview {
   /** "all" first, then genre tabs by score, then the unscored ones in fallback order. */
   tabs: DiscoverTab[];
@@ -61,7 +92,6 @@ export interface DiscoverOverview {
   refreshedAt: string | null;
   refreshing: boolean;
   feeds: DiscoverFeedStatus[];
-  availability: DiscoverAvailability;
 }
 
 export interface DiscoverAward {
@@ -73,13 +103,20 @@ export interface DiscoverAward {
   role: DiscoverAwardRole;
 }
 
-/** One place a book shows up in the stored feeds. */
+/** One place a book shows up in the stored feeds: why it is on Discover. */
 export interface DiscoverAppearance {
   shelf: DiscoverShelf;
-  tab: DiscoverGenreTab;
+  /** The genre tab, or "all" for the site-wide charts, the dated pages and lists. */
+  tab: DiscoverTabKey;
   rank: number;
   award: DiscoverAward | null;
+  /** Set on a site-wide chart. */
+  chart: { country: DiscoverChartCountry; period: DiscoverPeriod } | null;
+  /** Set on a public list. */
+  list: { id: string; title: string } | null;
 }
+
+export type DiscoverMovement = "up" | "down" | "same" | "new";
 
 /**
  * A Goodreads book from a Discover feed, shaped as a Goodreads shelf row so the Goodreads card, menu
@@ -90,11 +127,21 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   avgRating: number | null;
   ratingsCount: number | null;
   publishedYear: number | null;
-  /** Assumed per feed: `fr` for the French prizes, `en` for every other feed. */
+  /** The language a request is filed in: `fr` once any French feed lists the book, else `en`. */
   language: DiscoverLanguage | null;
-  /** The place on the trending list this row is shown for, null on an award row. */
+  /** Every language filter the book belongs to. A book can be in both. */
+  languages: DiscoverLanguage[];
+  /** Genre tabs the book was listed under, by any feed, ever. */
+  genreTabs: DiscoverGenreTab[];
+  /** The place on the genre's weekly most read list, when it is on it. */
   trendingRank: number | null;
-  /** The award this row is shown for, null on a trending row. */
+  /** The place this row is shown at on a ranking shelf or a list. */
+  rank: number | null;
+  /** Compared with the same ranking one period earlier; null when there is no earlier ranking to compare with. */
+  movement: DiscoverMovement | null;
+  /** Votes on a public list, or readers on a chart, as Goodreads shows them. */
+  votes: number | null;
+  /** The award this row is shown for, null elsewhere. */
   award: DiscoverAward | null;
   /** Every other place this book shows up, awards first, so a card can say "also: Booker 2026 winner". */
   appearances: DiscoverAppearance[];
@@ -103,20 +150,119 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   possiblyOwnedTitle: string | null;
 }
 
-export interface DiscoverRow {
-  kind: "trending" | "awards";
-  /** False when the selected language has no source for this row at all. */
-  available: boolean;
+/** How a shelf was computed, for the small print under its title. The client owns the wording. */
+export interface DiscoverBasis {
+  /** i18n key under `discover.basis`, e.g. `nightly`, `globalFiltered`, `goodreadsChart`. */
+  key: string;
+  params: Record<string, string | number>;
+}
+
+export interface DiscoverListCard {
+  id: string;
+  title: string;
+  bookCount: number | null;
+  voters: number | null;
+  /** Up to four covers for the collage, as the list page shows them. */
+  covers: string[];
+  tabs: DiscoverGenreTab[];
+}
+
+/** One period of a compact chart widget, such as most read in France this month. */
+export interface DiscoverChartColumn {
+  period: DiscoverPeriod;
+  basis: DiscoverBasis;
   items: DiscoverItem[];
+}
+
+export interface DiscoverPrizeChip {
+  key: string;
+  name: string;
+}
+
+export interface DiscoverShelfData {
+  /** Unique on the page: the shelf key, or `because-you-read:<goodreadsId>` for each of those rows. */
+  id: string;
+  key: DiscoverShelfKey;
+  shape: DiscoverShelfShape;
+  /** Fills the title, e.g. `{ title: "Piranesi" }` for "Because you read Piranesi". */
+  titleParams: Record<string, string>;
+  basis: DiscoverBasis | null;
+  items: DiscoverItem[];
+  /** The list cards of the public lists shelf. */
+  lists: DiscoverListCard[];
+  /** The compact chart's periods, for "In France now". */
+  columns: DiscoverChartColumn[];
+  /** Prizes present on an award shelf, for its filter chips. */
+  prizes: DiscoverPrizeChip[];
+  /** Books behind "See all"; 0 when the shelf has no grid page. */
+  total: number;
+  /** The date the movement arrows compare with. */
+  comparedWith: string | null;
+}
+
+export type DiscoverHeroReason = "top-week" | "award" | "new-release" | "for-you" | "hidden-gem";
+
+export interface DiscoverHeroPick {
+  reason: DiscoverHeroReason;
+  /** Fills the reason line, e.g. `{ rank: 1 }` or `{ award: "Booker Prize", year: 2026 }`. */
+  params: Record<string, string | number>;
+  item: DiscoverItem;
+}
+
+export interface DiscoverShelfPreferences {
+  /** Every shelf key once, in the order the user wants them. */
+  order: DiscoverShelfKey[];
+  hidden: DiscoverShelfKey[];
 }
 
 export interface DiscoverTabPage {
   tab: DiscoverTabKey;
   lang: DiscoverLanguageFilter;
-  /** The top trending book of the tab this user does not hold, else the newest such award winner. */
-  featured: DiscoverItem | null;
-  rows: DiscoverRow[];
+  /** Up to five picks, each from a different shelf, stable for the day. */
+  hero: DiscoverHeroPick[];
+  /** Shelves with at least four books, in the user's order, hidden ones left out. */
+  shelves: DiscoverShelfData[];
+  preferences: DiscoverShelfPreferences;
   /** Library cards for the owned and possibly owned copies on the page, each book once. */
+  cards: BookCard[];
+}
+
+export const DISCOVER_GRID_SORTS = ["rank", "rating", "ratings", "newest"] as const;
+
+export type DiscoverGridSort = (typeof DISCOVER_GRID_SORTS)[number];
+
+/** "See all" for one shelf of one tab. */
+export interface DiscoverShelfGrid {
+  key: DiscoverShelfKey;
+  tab: DiscoverTabKey;
+  lang: DiscoverLanguageFilter;
+  sort: DiscoverGridSort;
+  titleParams: Record<string, string>;
+  basis: DiscoverBasis | null;
+  items: DiscoverItem[];
+  cards: BookCard[];
+}
+
+export interface DiscoverListPage {
+  list: DiscoverListCard & { fetchedAt: string | null };
+  items: DiscoverItem[];
+  /** Goodreads has more books on a next page that can be loaded. */
+  hasMore: boolean;
+  /** Pages loaded so far, 100 books each. */
+  pages: number;
+  cards: BookCard[];
+}
+
+/** Where the extra book details came from: stored, fetched now, or not available right now. */
+export type DiscoverDetailStatus = "cached" | "fetched" | "unavailable" | "rate-limited";
+
+/** Everything the in-app book sheet shows for a book that is not on the shelf. */
+export interface DiscoverBookDetail {
+  item: DiscoverItem;
+  candidate: MetadataCandidate | null;
+  detailStatus: DiscoverDetailStatus;
+  /** The library author with the same name, for the author works panel. */
+  authorId: number | null;
   cards: BookCard[];
 }
 
