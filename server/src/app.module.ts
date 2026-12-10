@@ -118,6 +118,7 @@ import { ReadAloudModule } from './modules/read-aloud/read-aloud.module';
 import { ReadAloudPairsModule } from './modules/read-aloud-pairs/read-aloud-pairs.module';
 import { CommunityRatingBackfillModule } from './modules/community-rating-backfill/community-rating-backfill.module';
 import { AuthorWorksModule } from './modules/author-works/author-works.module';
+import { DiscoverModule } from './modules/discover/discover.module';
 import { PageLocatorModule } from './modules/page-locator/page-locator.module';
 import { YearReviewModule } from './modules/year-review/year-review.module';
 import { VisualMatchModule } from './modules/visual-match/visual-match.module';
@@ -254,6 +255,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     ReadAloudPairsModule,
     CommunityRatingBackfillModule,
     AuthorWorksModule,
+    DiscoverModule,
     PageLocatorModule,
     YearReviewModule,
     VisualMatchModule,

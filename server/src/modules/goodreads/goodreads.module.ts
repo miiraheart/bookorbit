@@ -9,5 +9,6 @@ import { GoodreadsService } from './goodreads.service';
   imports: [BookModule],
   controllers: [GoodreadsController],
   providers: [GoodreadsRepository, GoodreadsService],
+  exports: [GoodreadsRepository],
 })
 export class GoodreadsModule {}
