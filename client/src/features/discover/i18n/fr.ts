@@ -29,7 +29,7 @@ export const FR: DiscoverMessages = {
   request: 'Demander',
   open: 'Ouvrir',
   openInLibrary: 'Ouvrir dans la bibliothèque',
-  frenchTrendingUnavailable: 'Pas encore de tendances en français. Les choix français viennent des prix littéraires ci-dessous.',
+  frenchTrendingUnavailable: 'Pas encore de tendances en français. Les choix français viennent des prix littéraires.',
   rowUnavailable: 'Pas encore de source pour cette langue.',
   rowEmpty: 'Rien ici pour le moment.',
   empty: 'Rien à découvrir pour le moment',
@@ -42,5 +42,6 @@ export const FR: DiscoverMessages = {
   refreshStarted: 'Actualisation des listes lancée. Elle prend quelques minutes.',
   refreshDone: 'Listes actualisées : {ok} à jour, {failed} en échec',
   refreshFailed: 'Impossible de lancer l’actualisation',
+  refreshStopped: 'Actualisation interrompue : {reason}',
   feedsFailed: '{count, plural, one {# liste en échec la dernière fois} other {# listes en échec la dernière fois}}',
 }

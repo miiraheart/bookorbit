@@ -188,6 +188,24 @@ describe('DiscoverView', () => {
     wrapper.unmount()
   })
 
+  it('follows a running refresh and warns when it stopped early, then reloads the page', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    mocks.permissions.add('manage_metadata_config')
+    mocks.fetchOverview.mockResolvedValue(overview({ refreshing: true }))
+    mocks.fetchRefreshStatus.mockResolvedValue({ running: false, startedAt: null, finishedAt: null, requests: 3, feedsOk: 2, feedsFailed: 1, stopReason: 'challenge' })
+    const { wrapper } = await render()
+    expect(wrapper.get('[data-testid="discover-refresh"]').attributes('disabled')).toBeDefined()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+
+    expect(mocks.fetchRefreshStatus).toHaveBeenCalledOnce()
+    expect(mocks.toast.warning).toHaveBeenCalledWith('Refresh stopped early: challenge')
+    expect(mocks.fetchOverview).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
   it('says there is nothing yet when the lists are empty', async () => {
     mocks.fetchOverview.mockResolvedValue(overview({ refreshedAt: null }))
     mocks.fetchTab.mockResolvedValue(tabPage({ featured: null, rows: [{ kind: 'trending', available: true, items: [] }, { kind: 'awards', available: true, items: [] }] }))

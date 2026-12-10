@@ -42,7 +42,9 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
       schedule()
       return
     }
-    toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: status.value.feedsOk, failed: status.value.feedsFailed }))
+    const { feedsOk, feedsFailed, stopReason } = status.value
+    if (stopReason) toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: stopReason }))
+    else toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: feedsOk, failed: feedsFailed }))
     await reload()
   }
 

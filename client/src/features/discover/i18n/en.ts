@@ -28,7 +28,7 @@ export const EN = {
   request: 'Request',
   open: 'Open',
   openInLibrary: 'Open in library',
-  frenchTrendingUnavailable: 'No French trending list yet. French picks come from the literary prizes below.',
+  frenchTrendingUnavailable: 'No French trending list yet. French picks come from the literary prizes.',
   rowUnavailable: 'No source for this language yet.',
   rowEmpty: 'Nothing here yet.',
   empty: 'Nothing to discover yet',
@@ -41,6 +41,7 @@ export const EN = {
   refreshStarted: 'Refreshing the lists. This takes a few minutes.',
   refreshDone: 'Lists refreshed: {ok} updated, {failed} failed',
   refreshFailed: 'Could not start the refresh',
+  refreshStopped: 'Refresh stopped early: {reason}',
   feedsFailed: '{count, plural, one {# list failed last time} other {# lists failed last time}}',
 }
 
