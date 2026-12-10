@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
+vi.mock('vue-sonner', () => ({
+  toast: {
+    success: vi.fn<(message: string, options?: unknown) => void>(),
+    warning: vi.fn<(message: string, options?: unknown) => void>(),
+    error: vi.fn<(message: string) => void>(),
+  },
+}))
 
 import { toast } from 'vue-sonner'
 import { announceGoodreadsRequest, joinedRequestId } from '../requestToast'
@@ -11,7 +17,7 @@ describe('announceGoodreadsRequest', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('offers to open the request a submission joined', () => {
-    const router = { push: vi.fn() }
+    const router = { push: vi.fn<(to: unknown) => Promise<void>>() }
     announceGoodreadsRequest(t, { settled: false, message: 'created', again: null, joinedRequestId: 42 }, router)
 
     expect(toast.success).toHaveBeenCalledTimes(1)
@@ -24,7 +30,7 @@ describe('announceGoodreadsRequest', () => {
   })
 
   it('says a new request was created, without an action, when nothing was joined', () => {
-    announceGoodreadsRequest(t, { settled: false, message: 'created', again: null, joinedRequestId: null }, { push: vi.fn() })
+    announceGoodreadsRequest(t, { settled: false, message: 'created', again: null, joinedRequestId: null }, { push: vi.fn<(to: unknown) => Promise<void>>() })
     expect(toast.success).toHaveBeenCalledWith('created')
   })
 
