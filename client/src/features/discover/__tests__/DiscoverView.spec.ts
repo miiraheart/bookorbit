@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { ApiError } from '@/lib/api-json'
+import { discoverItem, overview, tabPage } from './fixtures'
+
+const mocks = vi.hoisted(() => ({
+  permissions: new Set<string>(),
+  fetchOverview: vi.fn<() => Promise<unknown>>(),
+  fetchTab: vi.fn<(tab: string, lang: string) => Promise<unknown>>(),
+  startRefresh: vi.fn<() => Promise<unknown>>(),
+  fetchRefreshStatus: vi.fn<() => Promise<unknown>>(),
+  request: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  addNextUp: vi.fn<(selection: { bookIds: number[] }, position: string) => Promise<boolean>>(),
+  toast: {
+    success: vi.fn<(...args: unknown[]) => void>(),
+    error: vi.fn<(...args: unknown[]) => void>(),
+    warning: vi.fn<(...args: unknown[]) => void>(),
+  },
+}))
+
+vi.mock('../api/discover.api', () => ({
+  fetchDiscoverOverview: mocks.fetchOverview,
+  fetchDiscoverTab: mocks.fetchTab,
+  startDiscoverRefresh: mocks.startRefresh,
+  fetchDiscoverRefreshStatus: mocks.fetchRefreshStatus,
+}))
+vi.mock('@/features/goodreads/api/goodreads.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/goodreads/api/goodreads.api')>()),
+  requestGoodreadsBook: mocks.request,
+}))
+vi.mock('@/features/auth/composables/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
+}))
+vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
+  useRequestLanguageDefault: () => ({ load: async () => true, resolveLanguage: () => 'fr' }),
+}))
+vi.mock('@/features/next-up/composables/useNextUp', () => ({
+  useNextUp: () => ({ ensureLoaded: async () => undefined, isQueued: () => false, add: mocks.addNextUp, remove: async () => true }),
+}))
+vi.mock('vue-sonner', () => ({ toast: mocks.toast }))
+
+import DiscoverView from '../views/DiscoverView.vue'
+
+const Passthrough = defineComponent({ template: '<div><slot /></div>' })
+const stubs = {
+  DropdownMenu: Passthrough,
+  DropdownMenuTrigger: Passthrough,
+  DropdownMenuContent: Passthrough,
+  DropdownMenuSeparator: true,
+  DropdownMenuItem: { emits: ['click'], template: '<button type="button" role="menuitem" @click="$emit(\'click\', $event)"><slot /></button>' },
+}
+
+async function render() {
+  const Empty = defineComponent({ render: () => null })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: Empty },
+      { path: '/books/:bookId', name: 'book-detail', component: Empty },
+      { path: '/requests/:id', name: 'book-request-detail', component: Empty },
+    ],
+  })
+  const wrapper = mount(DiscoverView, { global: { plugins: [router], stubs } })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+function card(wrapper: Awaited<ReturnType<typeof render>>['wrapper'], title: string) {
+  const found = wrapper.findAll('[data-testid="discover-card"]').find((node) => node.text().includes(title))
+  if (!found) throw new Error(`No card for ${title}`)
+  return found
+}
+
+describe('DiscoverView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.permissions.clear()
+    mocks.permissions.add('book_request_access')
+    mocks.fetchOverview.mockResolvedValue(overview())
+    mocks.fetchTab.mockResolvedValue(tabPage())
+    mocks.request.mockResolvedValue({ request: { id: 3, status: 'pending' }, subscribed: false })
+    vi.spyOn(window, 'open').mockReturnValue(null)
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('shows the tabs, the featured pick and both rows with what each book is shown for', async () => {
+    const { wrapper } = await render()
+
+    expect(mocks.fetchTab).toHaveBeenCalledWith('all', 'all')
+    expect(wrapper.findAll('[data-testid^="discover-tab-"]').map((node) => node.text())).toEqual(['All', 'Fantasy', 'Literary fiction'])
+    expect(wrapper.get('[data-testid="discover-featured-title"]').text()).toBe('Featured Book')
+    expect(wrapper.get('[data-testid="discover-featured-blurb"]').text()).toBe('A sweeping tale.')
+    expect(wrapper.get('[data-testid="discover-featured-badge"]').text()).toBe('#1 this week')
+    expect(wrapper.get('[data-testid="discover-row-trending"]').findAll('[data-testid="discover-item"]')).toHaveLength(3)
+    expect(card(wrapper, 'Prize Book').get('[data-testid="discover-badge"]').text()).toBe('Booker Prize 2025 winner')
+    expect(card(wrapper, 'Prize Book').get('[data-testid="discover-also"]').text()).toBe('also: Hugo Award 2024 winner')
+    expect(card(wrapper, 'Nominee Book').get('[data-testid="discover-badge"]').text()).toBe('Goodreads Choice: Fantasy 2025 nominee')
+    expect(card(wrapper, 'Maybe Book').get('[data-testid="discover-possibly-owned"]').text()).toBe('You may already have this: Maybe Copy')
+  })
+
+  it('loads another tab and language, and says French has no trending list instead of leaving a gap', async () => {
+    const { wrapper } = await render()
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({ lang: 'fr', featured: null, rows: [{ kind: 'trending', available: false, items: [] }, { kind: 'awards', available: true, items: [discoverItem('600', { language: 'fr' })] }] }),
+    )
+
+    await wrapper.get('[data-testid="discover-tab-fantasy"]').trigger('click')
+    await wrapper.get('[data-testid="discover-lang-fr"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetchTab).toHaveBeenNthCalledWith(2, 'fantasy', 'all')
+    expect(mocks.fetchTab).toHaveBeenLastCalledWith('fantasy', 'fr')
+    expect(wrapper.get('[data-testid="discover-row-unavailable"]').text()).toContain('No French trending list yet')
+    expect(wrapper.find('[data-testid="discover-featured"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discover-empty"]').exists()).toBe(false)
+  })
+
+  it('files a request the Goodreads way, in the book language, and reloads the tab quietly', async () => {
+    const { wrapper } = await render()
+
+    await card(wrapper, 'Prize Book').get('[data-testid="goodreads-menu-request-audiobook"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ key: '400', title: 'Prize Book' }), 'en', 'audiobook', false)
+    expect(mocks.toast.success).toHaveBeenCalledWith('Request created for Prize Book')
+    expect(mocks.fetchTab).toHaveBeenCalledTimes(2)
+  })
+
+  it('says a held request may already be on the shelf and offers to request anyway', async () => {
+    mocks.request.mockRejectedValueOnce(new ApiError('held', 409, 'SUBMIT_POSSIBLY_OWNED', null, { mediaKind: 'ebook', bookId: 9, title: 'Maybe Copy' }))
+    const { wrapper } = await render()
+
+    await card(wrapper, 'Maybe Book').get('[data-testid="goodreads-menu-request-ebook"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.toast.warning).toHaveBeenCalledOnce()
+    const [title, options] = mocks.toast.warning.mock.calls[0] as [string, { action: { onClick: () => void } }]
+    expect(title).toBe('Not requested: you may already have this')
+    options.action.onClick()
+    await flushPromises()
+    expect(mocks.request).toHaveBeenLastCalledWith(expect.objectContaining({ key: '300' }), 'en', 'ebook', true)
+  })
+
+  it('offers Next Up only on a copy that is, or may be, on the shelf', async () => {
+    const { wrapper } = await render()
+
+    expect(card(wrapper, 'Featured Book').find('[data-testid="book-menu-add-to-next-up"]').exists()).toBe(false)
+    expect(card(wrapper, 'Prize Book').find('[data-testid="book-menu-add-to-next-up"]').exists()).toBe(false)
+    await card(wrapper, 'Owned Book').get('[data-testid="book-menu-add-to-next-up"]').trigger('click')
+    await card(wrapper, 'Maybe Book').get('[data-testid="book-menu-add-to-next-up"]').trigger('click')
+
+    expect(mocks.addNextUp).toHaveBeenNthCalledWith(1, { bookIds: [7] }, 'end')
+    expect(mocks.addNextUp).toHaveBeenNthCalledWith(2, { bookIds: [9] }, 'end')
+    expect(card(wrapper, 'Owned Book').find('[data-testid="goodreads-menu-request-ebook"]').exists()).toBe(false)
+  })
+
+  it('opens an owned book in the library and any other on Goodreads', async () => {
+    const { wrapper, router } = await render()
+    const push = vi.spyOn(router, 'push')
+
+    await card(wrapper, 'Owned Book').get('[data-testid="goodreads-open"]').trigger('click')
+    await card(wrapper, 'Maybe Book').get('[data-testid="goodreads-open"]').trigger('click')
+
+    expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 7 } })
+    expect(window.open).toHaveBeenCalledWith('https://www.goodreads.com/book/show/300', '_blank', 'noopener,noreferrer')
+  })
+
+  it('shows Refresh now and failed lists only to a user who may refresh, and starts a run', async () => {
+    const reader = await render()
+    expect(reader.wrapper.find('[data-testid="discover-refresh"]').exists()).toBe(false)
+    expect(reader.wrapper.find('[data-testid="discover-feeds-failed"]').exists()).toBe(false)
+    expect(reader.wrapper.get('[data-testid="discover-status"]').text()).toContain('Lists updated')
+    reader.wrapper.unmount()
+
+    mocks.permissions.add('manage_metadata_config')
+    mocks.startRefresh.mockResolvedValue({ running: true, startedAt: null, finishedAt: null, requests: 0, feedsOk: 0, feedsFailed: 0, stopReason: null })
+    const { wrapper } = await render()
+    expect(wrapper.get('[data-testid="discover-feeds-failed"]').text()).toBe('1 list failed last time')
+
+    await wrapper.get('[data-testid="discover-refresh"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.startRefresh).toHaveBeenCalledOnce()
+    expect(wrapper.get('[data-testid="discover-refresh"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('says there is nothing yet when the lists are empty', async () => {
+    mocks.fetchOverview.mockResolvedValue(overview({ refreshedAt: null }))
+    mocks.fetchTab.mockResolvedValue(tabPage({ featured: null, rows: [{ kind: 'trending', available: true, items: [] }, { kind: 'awards', available: true, items: [] }] }))
+    const { wrapper } = await render()
+
+    expect(wrapper.get('[data-testid="discover-empty"]').text()).toContain('The lists have not been fetched yet.')
+  })
+})

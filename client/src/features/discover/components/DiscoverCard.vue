@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Library, Star } from '@lucide/vue'
+import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
+import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
+import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import { formatNumber } from '@/i18n/formatters'
+import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import { heldBookId } from '../lib/discoverItem'
+import { alsoNote, itemBadge } from '../lib/discoverLabels'
+
+/**
+ * One Discover book in a row: the Goodreads card with its requests in the kebab, what it is shown
+ * for, and, on a copy that is or may be on the shelf, Next Up in the same kebab.
+ */
+const props = defineProps<{ item: DiscoverItem; canRequest: boolean; busy: boolean }>()
+
+const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind] }>()
+
+const { t } = useI18n()
+function dt(key: string, params: Record<string, unknown> = {}): string {
+  return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
+}
+
+const owned = computed(() => props.item.bookIds.length > 0)
+const nextUpBookId = computed(() => heldBookId(props.item))
+const badge = computed(() => itemBadge(dt, props.item))
+const also = computed(() => alsoNote(dt, props.item))
+const nominee = computed(() => props.item.award?.role === 'nominee')
+const possiblyOwnedText = computed(() => {
+  const title = props.item.possiblyOwnedTitle?.trim()
+  return title ? t('bookRequests.search.possiblyOwned', { title }) : t('bookRequests.search.possiblyInLibrary')
+})
+
+function handleOpen() {
+  emit('open')
+}
+
+function handleRequest(kind: BookRequestMediaKind) {
+  emit('request', kind)
+}
+</script>
+
+<template>
+  <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
+    <GoodreadsRemoteCard plain show-label :row="item" :can-request="canRequest && !owned" :busy="busy" @open="handleOpen" @request="handleRequest">
+      <template v-if="nextUpBookId !== null" #menu>
+        <DropdownMenuSeparator />
+        <NextUpMenuItems :book-id="nextUpBookId" />
+      </template>
+    </GoodreadsRemoteCard>
+    <span
+      v-if="badge"
+      class="w-fit max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] leading-3 font-medium"
+      :class="nominee ? 'border border-border text-muted-foreground' : 'bg-primary/15 text-primary'"
+      :title="badge"
+      data-testid="discover-badge"
+      >{{ badge }}</span
+    >
+    <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" data-testid="discover-rating">
+      <Star class="size-3 shrink-0 fill-current text-primary" aria-hidden="true" />
+      <span :title="dt('rating', { rating: formatNumber(item.avgRating, { maximumFractionDigits: 2 }) })">{{
+        formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      }}</span>
+      <template v-if="item.ratingsCount">
+        <span aria-hidden="true">·</span>
+        <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
+      </template>
+    </p>
+    <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
+    <RouterLink
+      v-if="!owned && item.possiblyOwnedBookId !== null"
+      :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"
+      class="inline-flex min-w-0 items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      :title="possiblyOwnedText"
+      data-testid="discover-possibly-owned"
+    >
+      <Library :size="12" class="shrink-0" aria-hidden="true" />
+      <span class="truncate">{{ possiblyOwnedText }}</span>
+    </RouterLink>
+  </div>
+</template>
