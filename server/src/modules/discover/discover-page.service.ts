@@ -147,7 +147,12 @@ export class DiscoverPageService {
       basis: shelf.basis,
       items,
       lists: shelf.lists.slice(0, PAGE_LIMIT.lists),
-      columns: shelf.columns.map((column) => ({ period: column.period, basis: column.basis, items: column.picks.map(toItem) })),
+      columns: shelf.columns.map((column) => ({
+        period: column.period,
+        basis: column.basis,
+        comparedWith: column.comparedWith,
+        items: column.picks.map(toItem),
+      })),
       prizes: shelf.prizes,
       total: shelf.total,
       comparedWith: shelf.comparedWith,

@@ -10,6 +10,8 @@ const props = defineProps<{
   row: GoodreadsShelfRow
   candidate: MetadataCandidate | null
   owned: { ebook: boolean; audio: boolean }
+  /** Leaves out when the source first listed the book, which means nothing outside her own shelves. */
+  hideAdded?: boolean
 }>()
 
 const { t } = useI18n()
@@ -27,7 +29,7 @@ const facts = computed(() => {
     { key: 'pages', label: gt('detail.pages'), value: candidate?.pageCount ? String(candidate.pageCount) : null },
     { key: 'isbn', label: 'ISBN', value: candidate?.isbn13 ?? props.row.isbn13 },
     { key: 'goodreads', label: gt('detail.goodreadsId'), value: props.row.goodreadsId },
-    { key: 'added', label: gt('detail.added'), value: formatDate(new Date(props.row.firstSeenAt), { dateStyle: 'medium' }) },
+    ...(props.hideAdded ? [] : [{ key: 'added', label: gt('detail.added'), value: formatDate(new Date(props.row.firstSeenAt), { dateStyle: 'medium' }) }]),
   ]
 })
 

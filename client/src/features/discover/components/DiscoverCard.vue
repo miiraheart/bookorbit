@@ -15,7 +15,7 @@ import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
  * One Discover book in a row: the Goodreads card with its requests in the kebab, what it is shown
  * for, and, on a copy that is or may be on the shelf, Next Up in the same kebab.
  */
-const props = defineProps<{ item: DiscoverItem; canRequest: boolean; busy: boolean }>()
+const props = defineProps<{ item: DiscoverItem; canRequest: boolean; busy: boolean; hideRank?: boolean }>()
 
 const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind] }>()
 
@@ -27,7 +27,7 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 const owned = computed(() => props.item.bookIds.length > 0)
 const nextUpBookId = computed(() => heldBookId(props.item))
 const maybeOwned = computed(() => !owned.value && props.item.possiblyOwnedBookId !== null)
-const badge = computed(() => itemBadge(dt, props.item))
+const badge = computed(() => (props.hideRank && !props.item.award ? null : itemBadge(dt, props.item)))
 const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
 const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))

@@ -1,5 +1,16 @@
-import type { DiscoverLanguageFilter, DiscoverOverview, DiscoverRefreshStatus, DiscoverTabKey, DiscoverTabPage } from '@bookorbit/types'
-import { apiJson } from '@/lib/api-json'
+import type {
+  DiscoverBookDetail,
+  DiscoverGridSort,
+  DiscoverLanguageFilter,
+  DiscoverListPage,
+  DiscoverOverview,
+  DiscoverRefreshStatus,
+  DiscoverShelfGrid,
+  DiscoverShelfPreferences,
+  DiscoverTabKey,
+  DiscoverTabPage,
+} from '@bookorbit/types'
+import { apiJson, jsonBody } from '@/lib/api-json'
 
 const BASE = '/api/v1/discover'
 const ADMIN_REFRESH = '/api/v1/admin/discover/refresh'
@@ -11,6 +22,29 @@ export function fetchDiscoverOverview(): Promise<DiscoverOverview> {
 export function fetchDiscoverTab(tab: DiscoverTabKey, lang: DiscoverLanguageFilter): Promise<DiscoverTabPage> {
   const query = new URLSearchParams({ lang })
   return apiJson<DiscoverTabPage>(`${BASE}/tabs/${encodeURIComponent(tab)}?${query}`, undefined, 'discover.loadFailed')
+}
+
+/** "See all": one shelf of one tab in full. */
+export function fetchDiscoverShelf(id: string, tab: DiscoverTabKey, lang: DiscoverLanguageFilter, sort: DiscoverGridSort): Promise<DiscoverShelfGrid> {
+  const query = new URLSearchParams({ tab, lang, sort })
+  return apiJson<DiscoverShelfGrid>(`${BASE}/shelves/${encodeURIComponent(id)}?${query}`, undefined, 'discover.grid.failed')
+}
+
+export function fetchDiscoverList(id: string): Promise<DiscoverListPage> {
+  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}`, undefined, 'discover.list.failed')
+}
+
+/** The list's next 100 books, read from Goodreads on demand within the user's allowance. */
+export function loadMoreDiscoverList(id: string): Promise<DiscoverListPage> {
+  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}/more`, { method: 'POST' }, 'discover.list.failed')
+}
+
+export function fetchDiscoverBook(goodreadsId: string): Promise<DiscoverBookDetail> {
+  return apiJson<DiscoverBookDetail>(`${BASE}/books/${encodeURIComponent(goodreadsId)}`, undefined, 'discover.sheet.failed')
+}
+
+export function saveDiscoverPreferences(preferences: DiscoverShelfPreferences): Promise<DiscoverShelfPreferences> {
+  return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', preferences), 'discover.customize.failed')
 }
 
 /** Starts a full pass in the background (admins only); the answer is the run's status at once. */

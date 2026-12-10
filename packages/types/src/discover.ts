@@ -114,6 +114,8 @@ export interface DiscoverAppearance {
   chart: { country: DiscoverChartCountry; period: DiscoverPeriod } | null;
   /** Set on a public list. */
   list: { id: string; title: string } | null;
+  /** Set on the popular-by-publication-date pages. */
+  dated: "month" | "year" | null;
 }
 
 export type DiscoverMovement = "up" | "down" | "same" | "new";
@@ -172,6 +174,7 @@ export interface DiscoverChartColumn {
   period: DiscoverPeriod;
   basis: DiscoverBasis;
   items: DiscoverItem[];
+  comparedWith: string | null;
 }
 
 export interface DiscoverPrizeChip {

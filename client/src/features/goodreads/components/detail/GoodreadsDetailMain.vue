@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { RouteLocationRaw } from 'vue-router'
 import { Loader2, Star } from '@lucide/vue'
 import type { BookCard, GoodreadsShelfRow, MetadataCandidate } from '@bookorbit/types'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
@@ -18,6 +19,10 @@ const props = defineProps<{
   lookingUp: boolean
   cards: BookCard[]
   seriesLabel: string | null
+  /** Leaves out "Your reading", for a book that is not on her shelves, such as one from Discover. */
+  hideReading?: boolean
+  /** Makes the author name a link, such as to the library author's works. */
+  authorTo?: RouteLocationRaw | null
 }>()
 
 const { t } = useI18n()
@@ -48,7 +53,10 @@ function toggleDescription() {
       <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <p v-if="authors" class="text-sm">
           <span class="text-muted-foreground">{{ gt('detail.by') }}</span>
-          <span class="ml-1 font-medium text-foreground">{{ authors }}</span>
+          <RouterLink v-if="authorTo" :to="authorTo" class="ml-1 font-medium text-primary hover:underline" data-testid="goodreads-detail-author-link">{{
+            authors
+          }}</RouterLink>
+          <span v-else class="ml-1 font-medium text-foreground">{{ authors }}</span>
         </p>
         <template v-if="seriesLabel">
           <span class="text-xs text-muted-foreground">·</span>
@@ -102,7 +110,7 @@ function toggleDescription() {
       <p v-else-if="!lookingUp" class="mt-2 text-sm italic text-muted-foreground">{{ gt('detail.noMetadata') }}</p>
     </section>
 
-    <section class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="goodreads-detail-reading">
+    <section v-if="!hideReading" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="goodreads-detail-reading">
       <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{{ gt('detail.yourReading') }}</p>
       <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <span v-if="readOn">{{ readOn }}</span>

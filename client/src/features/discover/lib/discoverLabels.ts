@@ -1,4 +1,13 @@
-import type { DiscoverAward, DiscoverItem } from '@bookorbit/types'
+import type {
+  DiscoverAppearance,
+  DiscoverAward,
+  DiscoverBasis,
+  DiscoverHeroPick,
+  DiscoverItem,
+  DiscoverShelfKey,
+  DiscoverTabKey,
+} from '@bookorbit/types'
+import { formatDate, formatNumber } from '@/i18n/formatters'
 import { otherAward } from './discoverItem'
 
 type Translate = (key: string, params?: Record<string, unknown>) => string
@@ -23,4 +32,63 @@ export function awardYearRole(dt: Translate, award: DiscoverAward): string {
 export function alsoNote(dt: Translate, item: DiscoverItem): string | null {
   const award = otherAward(item)
   return award ? dt('also', awardParams(dt, award)) : null
+}
+
+function shortDate(iso: string): string {
+  return formatDate(new Date(`${iso}T12:00:00`), { day: 'numeric', month: 'short' })
+}
+
+/** A shelf's title; "Because you read" names the book, "Popular all-time" the genre. */
+export function shelfTitle(dt: Translate, key: DiscoverShelfKey, params: Record<string, string>, tab: DiscoverTabKey): string {
+  return dt(`shelves.${key}`, { ...params, genre: dt(`tabs.${tab}`) })
+}
+
+/** The small print under a shelf title: how it was computed. */
+export function basisText(dt: Translate, basis: DiscoverBasis | null): string | null {
+  if (!basis) return null
+  const { period, country } = basis.params
+  switch (basis.key) {
+    case 'goodreadsChart':
+      return dt(`basis.chart.${country}.${period}`)
+    case 'goodreadsGenreWeek':
+      return dt('basis.genreWeek')
+    case 'nightly':
+      return dt('basis.nightly', { nights: basis.params.nights, since: shortDate(String(basis.params.since)) })
+    case 'globalFiltered':
+    case 'globalFilteredShelf':
+    case 'dated':
+      return dt(`basis.${basis.key}.${period}`)
+    case 'hype':
+    case 'gems':
+      return dt(`basis.${basis.key}`, {
+        rating: formatNumber(Number(basis.params.rating), { minimumFractionDigits: 1 }),
+        ratings: formatNumber(Number(basis.params.ratings)),
+        min: formatNumber(Number(basis.params.min)),
+        max: formatNumber(Number(basis.params.max)),
+      })
+    default:
+      return dt(`basis.${basis.key}`)
+  }
+}
+
+/** Why a hero pick is featured: its place this week, its prize, or the shelf it came from. */
+export function heroReason(dt: Translate, pick: DiscoverHeroPick): string {
+  return dt(`hero.reasons.${pick.reason}`, pick.params)
+}
+
+/** The arrow's tooltip: compared with which night. */
+export function movementText(dt: Translate, movement: string, comparedWith: string | null): string | null {
+  return comparedWith ? dt(`movement.${movement}`, { date: shortDate(comparedWith) }) : null
+}
+
+/** One line of "Why it is on Discover" for each place a book shows up. */
+export function appearanceLine(dt: Translate, place: DiscoverAppearance): string {
+  const genre = place.tab === 'all' ? '' : dt(`tabs.${place.tab}`)
+  if (place.award) return dt('awardChip', awardParams(dt, place.award))
+  if (place.chart) return dt(`sheet.chart.${place.chart.country}.${place.chart.period}`, { rank: place.rank })
+  if (place.list) return dt('sheet.listPlace', { rank: place.rank, title: place.list.title })
+  if (place.shelf === 'trending') return dt('sheet.weekly', { rank: place.rank, genre })
+  if (place.shelf === 'new') return dt('sheet.newRelease', { genre })
+  if (place.shelf === 'popular') return dt('sheet.popular', { rank: place.rank, genre })
+  return dt(`sheet.dated.${place.dated ?? 'year'}`, { rank: place.rank })
 }

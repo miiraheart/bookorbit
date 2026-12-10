@@ -88,9 +88,10 @@ export function franceShelf(input: ShelfInput): ShelfDraft | null {
     const ranking = siteChart(input, 'fr', period);
     return { period, basis: ranking.basis, picks: toPicks({ ...input, lang: 'all' }, ranking, genre), comparedWith: ranking.comparedWith };
   });
-  const columns: ShelfColumnDraft[] = full.map(({ period, basis, picks }) => ({
+  const columns: ShelfColumnDraft[] = full.map(({ period, basis, picks, comparedWith }) => ({
     period,
     basis,
+    comparedWith,
     picks: picks.slice(0, DISCOVER_SHELF_LIMITS.ranking),
   }));
   return draft('france', 'compact', full[0].basis, full[0].picks, { columns, comparedWith: full[0].comparedWith });

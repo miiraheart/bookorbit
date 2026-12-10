@@ -44,6 +44,7 @@ export interface ShelfColumnDraft {
   period: DiscoverPeriod;
   basis: DiscoverBasis;
   picks: ShelfPick[];
+  comparedWith: string | null;
 }
 
 export interface ShelfDraft {

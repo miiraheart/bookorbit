@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ListPlus, Loader2, Star } from '@lucide/vue'
+import type { BookRequestMediaKind } from '@bookorbit/types'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import GoodreadsDetailCover from '@/features/goodreads/components/detail/GoodreadsDetailCover.vue'
+import GoodreadsDetailMain from '@/features/goodreads/components/detail/GoodreadsDetailMain.vue'
+import GoodreadsDetailRail from '@/features/goodreads/components/detail/GoodreadsDetailRail.vue'
+import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import { formatNumber } from '@/i18n/formatters'
+import { useDiscoverBook } from '../composables/useDiscoverBook'
+import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import { heldBookId } from '../lib/discoverItem'
+import { appearanceLine } from '../lib/discoverLabels'
+
+/**
+ * A book that is not on the shelf, inside BookOrbit: the Goodreads book page's cover, synopsis and
+ * details in a sheet, why it is on Discover, and its requests. "View on Goodreads" stays a quiet
+ * link inside it, never the default. Esc or the back button closes it.
+ */
+const props = defineProps<{ goodreadsId: string | null }>()
+const emit = defineEmits<{ close: [] }>()
+
+const { t } = useI18n()
+function dt(key: string, params: Record<string, unknown> = {}): string {
+  return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
+}
+
+const book = useDiscoverBook(() => props.goodreadsId)
+const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
+const open = computed(() => props.goodreadsId !== null)
+const why = computed(() => {
+  const current = item.value
+  if (!current) return []
+  const lines = current.appearances.map((place) => appearanceLine(dt, place))
+  return [...new Set(lines)]
+})
+const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-detail', params: { id: book.detail.value.authorId } } : null))
+const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
+const notice = computed(() => {
+  const status = book.detail.value?.detailStatus
+  return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' && !candidate.value ? dt('sheet.unavailable') : null
+})
+
+function handleOpenChange(next: boolean) {
+  if (!next) emit('close')
+}
+
+function handleRequest(kind: BookRequestMediaKind) {
+  void book.request(kind)
+}
+
+function handleReload() {
+  void book.load()
+}
+</script>
+
+<template>
+  <Sheet :open="open" @update:open="handleOpenChange">
+    <SheetContent side="right" class="w-full gap-0 overflow-y-auto p-0 sm:max-w-4xl" data-testid="discover-book-sheet">
+      <SheetTitle class="sr-only">{{ item?.title ?? dt('sheet.loading') }}</SheetTitle>
+      <SheetDescription class="sr-only">{{ item?.authors.join(', ') ?? '' }}</SheetDescription>
+      <p v-if="loading && !item" class="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+        <Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('sheet.loading') }}
+      </p>
+      <p v-else-if="failed && !item" class="p-6 text-sm text-destructive" data-testid="discover-sheet-failed">{{ dt('sheet.failed') }}</p>
+      <div v-else-if="item" class="@container/book-detail p-4 pt-10 sm:p-6 sm:pt-10">
+        <div
+          class="flex flex-col gap-5 @min-[46rem]/book-detail:grid @min-[46rem]/book-detail:grid-cols-[clamp(10rem,22cqi,14rem)_minmax(16rem,1fr)_clamp(13rem,26cqi,16rem)] @min-[46rem]/book-detail:gap-x-6"
+        >
+          <GoodreadsDetailCover
+            :row="item"
+            :cover-src="item.coverUrl"
+            :requestable-kinds="requestableKinds"
+            :requesting="requesting"
+            :library-copy="libraryCopy"
+            @request="handleRequest"
+            @reload="handleReload"
+          />
+          <div class="flex min-w-0 flex-col gap-3 @min-[46rem]/book-detail:col-start-2 @min-[46rem]/book-detail:row-start-1">
+            <GoodreadsDetailMain :row="item" :candidate="candidate" :looking-up="loading" :cards="cards" :series-label="series" :author-to="authorTo" hide-reading />
+            <p v-if="notice" class="text-xs text-muted-foreground" data-testid="discover-sheet-notice">{{ notice }}</p>
+            <section class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-why">
+              <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.why') }}</p>
+              <p v-if="item.avgRating !== null" class="mt-2 flex items-center gap-1.5 text-sm">
+                <Star class="size-4 fill-current text-primary" aria-hidden="true" />
+                {{ dt('sheet.average', { rating: formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) }}
+                <span v-if="item.ratingsCount" class="text-muted-foreground">{{ dt('sheet.averageCount', { count: item.ratingsCount }) }}</span>
+              </p>
+              <ul class="mt-2 flex flex-col gap-1 text-sm">
+                <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
+              </ul>
+            </section>
+            <section v-if="cards.length" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-library">
+              <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>
+              <ul class="mt-2 flex flex-col gap-1 text-sm">
+                <li v-for="card in cards" :key="card.id">
+                  <RouterLink :to="{ name: 'book-detail', params: { bookId: card.id } }" class="text-primary hover:underline">{{ card.title }}</RouterLink>
+                </li>
+              </ul>
+              <DropdownMenu v-if="nextUpId !== null">
+                <DropdownMenuTrigger as-child>
+                  <button type="button" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted" data-testid="discover-sheet-next-up">
+                    <ListPlus class="size-4" aria-hidden="true" />{{ dt('sheet.nextUp') }}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" :collision-padding="8">
+                  <NextUpMenuItems :book-id="nextUpId" />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </section>
+          </div>
+          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" hide-added />
+        </div>
+      </div>
+    </SheetContent>
+  </Sheet>
+</template>

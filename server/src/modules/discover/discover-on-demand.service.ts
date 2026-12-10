@@ -18,7 +18,10 @@ const HOUR_MS = 60 * 60 * 1000;
 /** Too many pages asked for by one user: says when to try again. */
 export class DiscoverUserLimitError extends HttpException {
   constructor(readonly retryAfterSeconds: number) {
-    super({ message: 'Too many Goodreads pages asked for; try again shortly', retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
+    super(
+      { message: 'Too many Goodreads pages asked for; try again shortly', errorCode: 'DISCOVER_RATE_LIMITED', errorMeta: { retryAfterSeconds } },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 }
 

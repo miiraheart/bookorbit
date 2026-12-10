@@ -19,7 +19,9 @@ describe('Discover rows', () => {
       award: null,
       chart: { country: 'fr', period: 'month' },
       list: null,
+      dated: null,
     });
+    expect(appearanceOf(discoverEntry({}, { feedKey: 'gr:dated:year', shelf: 'dated', tab: 'all' }), lists).dated).toBe('year');
     expect(appearanceOf(discoverEntry({}, { feedKey: 'gr:list:50', shelf: 'list', tab: 'all', rank: 7 }), lists).list).toEqual({
       id: '50',
       title: 'The Best Epic Fantasy',

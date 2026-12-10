@@ -17,6 +17,7 @@ import type { StoredDiscoverEntry } from './discover.repository';
 const SERIES_SUFFIX_RE = /\s*\([^()]*\)\s*$/;
 const CHART_KEY_RE = /^gr:chart:(all|fr):(week|month|year)$/;
 const LIST_KEY_RE = /^gr:list:(\d+)$/;
+const DATED_KEY_RE = /^gr:dated:(month|year)$/;
 
 export function bareTitle(title: string): string {
   const bare = title.replace(SERIES_SUFFIX_RE, '').trim();
@@ -39,6 +40,7 @@ export function appearanceOf(entry: StoredDiscoverEntry, listTitles: ReadonlyMap
         : null,
     chart: chart ? { country: chart[1] as DiscoverChartCountry, period: chart[2] as DiscoverPeriod } : null,
     list: listId ? { id: listId, title: listTitles.get(listId) ?? '' } : null,
+    dated: (DATED_KEY_RE.exec(entry.feedKey)?.[1] as 'month' | 'year' | undefined) ?? null,
   };
 }
 
