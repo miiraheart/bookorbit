@@ -144,6 +144,28 @@ describe('GoodreadsRemoteMenu', () => {
     expect(wrapper.emitted('toggle')).toHaveLength(1)
   })
 
+  it('keeps its menu off the screen edge, like the other menus', async () => {
+    const router = makeRouter()
+    await router.push('/')
+    const wrapper = mount(GoodreadsRemoteMenu, {
+      props: { row: row(), canRequest: true, variant: 'label' as const, plain: true },
+      global: {
+        plugins: [router],
+        stubs: {
+          DropdownMenu: passThrough,
+          DropdownMenuTrigger: passThrough,
+          DropdownMenuContent: { props: ['align', 'collisionPadding'], template: '<div data-testid="menu-content" :data-align="align" :data-padding="collisionPadding"><slot /></div>' },
+          DropdownMenuItem: { template: '<div role="menuitem"><slot /></div>' },
+          DropdownMenuSeparator: true,
+        },
+      },
+    })
+
+    const content = wrapper.get('[data-testid="menu-content"]')
+    expect(content.attributes('data-align')).toBe('end')
+    expect(content.attributes('data-padding')).toBe('8')
+  })
+
   it('ends with the items the page passes in, after its own', async () => {
     const router = makeRouter()
     await router.push('/')

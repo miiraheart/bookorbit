@@ -63,7 +63,7 @@ function handleView(kind: BookRequestMediaKind) {
         <MoreVertical v-else class="size-3.5" aria-hidden="true" />
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end">
+    <DropdownMenuContent align="end" :collision-padding="8">
       <DropdownMenuItem
         v-for="kind in requestKinds"
         :key="`request-${kind}`"
