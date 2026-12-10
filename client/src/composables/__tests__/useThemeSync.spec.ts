@@ -18,6 +18,25 @@ function createThemeStore() {
     surfacePalette: 'ash' as NonNullable<ThemePreferences['surfacePalette']>,
     glowReach: 100,
     glowTexture: 'galaxy' as NonNullable<ThemePreferences['glowTexture']>,
+    glassPanelOpacity: 55,
+    glassPanelBlur: 16,
+    wallpaper: 'aurora' as NonNullable<ThemePreferences['wallpaper']>,
+    wallpaperBlur: 0,
+    wallpaperDim: 35,
+    reduceTransparency: false,
+    wallpaperVersion: 0,
+    setGlassSetting(slider: 'glassPanelOpacity' | 'glassPanelBlur' | 'wallpaperBlur' | 'wallpaperDim', value: number) {
+      this[slider] = value
+    },
+    setWallpaper(next: NonNullable<ThemePreferences['wallpaper']>) {
+      this.wallpaper = next
+    },
+    setReduceTransparency(reduce: boolean) {
+      this.reduceTransparency = reduce
+    },
+    setWallpaperVersion(version: number) {
+      this.wallpaperVersion = version
+    },
     setTheme(nextTheme: ThemePreferences['theme']) {
       this.theme = nextTheme
     },
@@ -301,10 +320,70 @@ describe('useThemeSync', () => {
             surfacePalette: 'ash',
             glowReach: 100,
             glowTexture: 'galaxy',
+            glassPanelOpacity: 55,
+            glassPanelBlur: 16,
+            wallpaper: 'aurora',
+            wallpaperBlur: 0,
+            wallpaperDim: 35,
+            reduceTransparency: false,
+            wallpaperVersion: 0,
           },
         }),
       }),
     )
+  })
+
+  it('loads the synchronized glass settings and skips the ones out of range', async () => {
+    apiMock.mockResolvedValueOnce(
+      mockJsonResponse({
+        settings: {
+          theme: 'dark',
+          accent: 'blue',
+          radius: 'rounded',
+          background: 'vinyl',
+          brightness: 35,
+          style: 'glass',
+          glassPanelOpacity: 30,
+          glassPanelBlur: 99,
+          wallpaper: 'custom',
+          wallpaperBlur: 12,
+          wallpaperDim: 'dark',
+          reduceTransparency: true,
+          wallpaperVersion: 1765400000123,
+        },
+      }),
+    )
+
+    const { loadFromServer } = await import('../useThemeSync')
+    await loadFromServer()
+
+    expect(themeStore).toMatchObject({
+      style: 'glass',
+      glassPanelOpacity: 30,
+      glassPanelBlur: 16,
+      wallpaper: 'custom',
+      wallpaperBlur: 12,
+      wallpaperDim: 35,
+      reduceTransparency: true,
+      wallpaperVersion: 1765400000123,
+    })
+  })
+
+  it('saves a glass change like any other appearance setting', async () => {
+    user.value = { settings: { syncThemePreferences: true } }
+    apiMock.mockResolvedValue(mockJsonResponse({}, true))
+
+    const { initThemeSync } = await import('../useThemeSync')
+    initThemeSync()
+
+    themeStore.setWallpaper('ember')
+    themeStore.setGlassSetting('wallpaperBlur', 20)
+    themeStore.setReduceTransparency(true)
+    await vi.advanceTimersByTimeAsync(1600)
+
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    const body = JSON.parse((apiMock.mock.calls[0]![1] as { body: string }).body) as { settings: ThemePreferences }
+    expect(body.settings).toMatchObject({ wallpaper: 'ember', wallpaperBlur: 20, reduceTransparency: true })
   })
 
   it('saves a style or surface palette change like any other appearance setting', async () => {

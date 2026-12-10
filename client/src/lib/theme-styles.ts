@@ -18,6 +18,8 @@ export interface ThemeStyleDefinition {
     surfacePalette: boolean
     /** Whether the style lays a texture under the top glow that the user may choose. */
     glowTexture: boolean
+    /** Whether the style is drawn as glass over a wallpaper, with its own panel opacity and blur. */
+    glass: boolean
   }
   /**
    * Whether the top glow, past full reach, lets its light fall onto the main column's cards. A style with
@@ -39,18 +41,25 @@ const STYLE_DEFINITIONS: Record<Style, Omit<ThemeStyleDefinition, 'id'>> = {
   bookorbit: {
     labelKey: 'settings.appearance.theme.style.bookorbit.label',
     descriptionKey: 'settings.appearance.theme.style.bookorbit.description',
-    controls: { surfacePalette: false, glowTexture: false },
+    controls: { surfacePalette: false, glowTexture: false, glass: false },
     glowSpill: false,
     pinned: {},
   },
   nostalgia: {
     labelKey: 'settings.appearance.theme.style.nostalgia.label',
     descriptionKey: 'settings.appearance.theme.style.nostalgia.description',
-    controls: { surfacePalette: true, glowTexture: true },
+    controls: { surfacePalette: true, glowTexture: true, glass: false },
     glowSpill: true,
     // No pattern behind the glow, solid panels, and no lift: the dark ladder in styles/nostalgia.css is the
     // classic ash ladder as is.
     pinned: { background: 'none', brightness: 0, surfaceOpacity: 100 },
+  },
+  glass: {
+    labelKey: 'settings.appearance.theme.glass.label',
+    descriptionKey: 'settings.appearance.theme.glass.description',
+    controls: { surfacePalette: false, glowTexture: false, glass: true },
+    glowSpill: false,
+    pinned: {},
   },
 }
 
@@ -63,6 +72,7 @@ export function getThemeStyle(id: Style): ThemeStyleDefinition {
 export interface AppearanceControls {
   surfacePalette: boolean
   glowTexture: boolean
+  glass: boolean
   background: boolean
   surfaceOpacity: boolean
   brightness: boolean
@@ -74,8 +84,10 @@ export function getAppearanceControls(style: Style): AppearanceControls {
   return {
     surfacePalette: definition.controls.surfacePalette,
     glowTexture: definition.controls.glowTexture,
+    glass: definition.controls.glass,
     background: definition.pinned.background === undefined,
-    surfaceOpacity: definition.pinned.surfaceOpacity === undefined,
+    // Glass panels take their fill from the glass panel opacity; the shared value stays stored for the other styles.
+    surfaceOpacity: definition.pinned.surfaceOpacity === undefined && !definition.controls.glass,
     brightness: definition.pinned.brightness === undefined,
   }
 }

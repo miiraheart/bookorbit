@@ -1,0 +1,122 @@
+/* ── Glass style ─────────────────────────────────────────────
+   BookOrbit's own colours, laid as frosted panels over a wallpaper
+   (glass-wallpaper.css). The root --background, --card and --popover
+   stay opaque for anything that reads them (charts, theme-color);
+   only the main column re-points --card at a see-through mix.
+
+   The store writes the user's values to --glass-user-* on <html>.
+   Everything else derives from them here, so the solid fallbacks at
+   the end only have to override the derived tokens.
+────────────────────────────────────────────────────────────── */
+html[data-style='glass'] {
+  --glass-panel-alpha: var(--glass-user-panel-opacity, 55%);
+  --glass-panel-blur: var(--glass-user-panel-blur, 16px);
+  --glass-saturate: 160%;
+  --glass-float-alpha: max(var(--glass-panel-alpha), 84%);
+  --glass-sticky-alpha: max(var(--glass-panel-alpha), 88%);
+  --glass-text-alpha: max(var(--glass-panel-alpha), 86%);
+  --glass-panel-backdrop: blur(var(--glass-panel-blur)) saturate(var(--glass-saturate));
+  --glass-float-backdrop: blur(max(var(--glass-panel-blur), 24px)) saturate(var(--glass-saturate));
+  --glass-card-solid: var(--card);
+  --glass-popover-solid: var(--popover);
+  --glass-ground-solid: var(--background);
+  --glass-edge: oklch(1 0 0 / 0.6);
+  --glass-highlight: oklch(1 0 0 / 0.75);
+  --glass-shadow: 0 10px 30px -14px oklch(0 0 0 / 0.28);
+
+  --shell-surface: color-mix(in oklch, var(--sidebar) var(--glass-panel-alpha), transparent);
+  --shell-backdrop: var(--glass-panel-backdrop);
+  --shell-border: var(--glass-edge);
+  --shell-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+html[data-style='glass'].dark {
+  --glass-edge: oklch(1 0 0 / 0.13);
+  --glass-highlight: oklch(1 0 0 / 0.16);
+  --glass-shadow: 0 12px 34px -12px oklch(0 0 0 / 0.65);
+}
+
+html[data-style='glass'] .app-shell-scroll {
+  --card: color-mix(in oklch, var(--glass-card-solid) var(--glass-panel-alpha), transparent);
+}
+
+/* Big panels: the only content surfaces that blur what is behind them. Grid tiles and table rows never do. */
+html[data-style='glass'] .app-shell-scroll :is(.settings-card, [data-slot='widget-frame'], [data-slot='book-detail']) {
+  backdrop-filter: var(--glass-panel-backdrop);
+  -webkit-backdrop-filter: var(--glass-panel-backdrop);
+  border-color: var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
+}
+
+html[data-style='glass'] .settings-card :is(.settings-row, .settings-card-header, .bg-card) {
+  background-color: transparent;
+}
+
+/* Text-heavy surfaces keep a floor under the fill, so body text stays legible over any wallpaper. */
+html[data-style='glass'] .app-shell-scroll [data-slot='book-detail'] {
+  background-color: color-mix(in oklch, var(--glass-card-solid) var(--glass-text-alpha), transparent);
+}
+
+html[data-style='glass'] .app-shell-scroll [data-slot='book-table'] {
+  border-color: var(--glass-edge);
+  background-color: color-mix(in oklch, var(--glass-card-solid) var(--glass-text-alpha), transparent);
+}
+
+html[data-style='glass'] .app-shell-scroll .sticky:is([class*='bg-']):not(thead, tr, th, td) {
+  background-color: color-mix(in oklch, var(--glass-ground-solid) var(--glass-sticky-alpha), transparent);
+  backdrop-filter: var(--glass-float-backdrop);
+  -webkit-backdrop-filter: var(--glass-float-backdrop);
+}
+
+/* Floating layers sit over busy content, so they are more opaque than the panels. */
+html[data-style='glass']
+  :is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='popover-content'],
+    [data-slot='sheet-content'],
+    [role='dialog']:is([class*='bg-card'], [class*='bg-background'], [class*='bg-popover']),
+    [data-sonner-toast]:is([data-type='default'], [data-type='loading'])
+  ) {
+  --tw-enter-opacity: 1;
+  --tw-exit-opacity: 1;
+  background: color-mix(in oklch, var(--glass-popover-solid) var(--glass-float-alpha), transparent);
+  backdrop-filter: var(--glass-float-backdrop);
+  -webkit-backdrop-filter: var(--glass-float-backdrop);
+  border-color: var(--glass-edge);
+}
+
+html[data-style='glass'] [data-slot='tooltip-content'] {
+  background-color: color-mix(in oklch, var(--foreground) max(var(--glass-float-alpha), 90%), transparent);
+  backdrop-filter: var(--glass-float-backdrop);
+  -webkit-backdrop-filter: var(--glass-float-backdrop);
+}
+
+/* A route change fades the page with opacity, which would cut every panel's blur off from the wallpaper. */
+html[data-style='glass'] .app-shell-scroll :is(.page-enter-from, .page-leave-to) {
+  opacity: 1;
+}
+
+html[data-style='glass'][data-glass-solid] {
+  --glass-panel-alpha: 100%;
+  --glass-panel-backdrop: none;
+  --glass-float-backdrop: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-style='glass'] {
+    --glass-panel-alpha: 100%;
+    --glass-panel-backdrop: none;
+    --glass-float-backdrop: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-style='glass'] {
+    --glass-panel-alpha: 100%;
+    --glass-panel-backdrop: none;
+    --glass-float-backdrop: none;
+  }
+}

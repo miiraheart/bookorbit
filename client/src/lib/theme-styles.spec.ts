@@ -21,11 +21,13 @@ describe('theme styles', () => {
   it('only gives Nostalgia the surface palette control', () => {
     expect(getThemeStyle('bookorbit').controls.surfacePalette).toBe(false)
     expect(getThemeStyle('nostalgia').controls.surfacePalette).toBe(true)
+    expect(getThemeStyle('glass').controls.surfacePalette).toBe(false)
   })
 
   it('lets only Nostalgia, whose panels are opaque, spill the top glow onto the cards', () => {
     expect(getThemeStyle('nostalgia').glowSpill).toBe(true)
     expect(getThemeStyle('bookorbit').glowSpill).toBe(false)
+    expect(getThemeStyle('glass').glowSpill).toBe(false)
   })
 
   it('pins no pattern, solid panels and no lift for Nostalgia, and hides those controls', () => {
@@ -33,6 +35,7 @@ describe('theme styles', () => {
     expect(getAppearanceControls('nostalgia')).toEqual({
       surfacePalette: true,
       glowTexture: true,
+      glass: false,
       background: false,
       surfaceOpacity: false,
       brightness: false,
@@ -40,8 +43,21 @@ describe('theme styles', () => {
     expect(getAppearanceControls('bookorbit')).toEqual({
       surfacePalette: false,
       glowTexture: false,
+      glass: false,
       background: true,
       surfaceOpacity: true,
+      brightness: true,
+    })
+  })
+
+  it('pins nothing for Glass, adds its own controls, and hides the shell opacity its panel opacity replaces', () => {
+    expect(getThemeStyle('glass').pinned).toEqual({})
+    expect(getAppearanceControls('glass')).toEqual({
+      surfacePalette: false,
+      glowTexture: false,
+      glass: true,
+      background: true,
+      surfaceOpacity: false,
       brightness: true,
     })
   })

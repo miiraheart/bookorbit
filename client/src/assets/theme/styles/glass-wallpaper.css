@@ -1,0 +1,127 @@
+/* ── Glass wallpaper ─────────────────────────────────────────
+   One fixed layer behind everything, drawn on <html> so it exists
+   from the first paint (theme-init.js sets data-wallpaper and the
+   vars) and never on standalone routes, which paint as BookOrbit.
+   ::before is the picture, pre-blurred and grown past the edges so
+   the blur never shows a rim; ::after is the dim, in the theme's own
+   ground colour. Both sit under the background patterns (z -1). A
+   fixed element, not background-attachment, so iOS draws it right.
+────────────────────────────────────────────────────────────── */
+html[data-style='glass'] {
+  --wallpaper-aurora:
+    radial-gradient(60% 55% at 12% 18%, oklch(0.86 0.1 185) 0%, transparent 70%),
+    radial-gradient(55% 60% at 88% 12%, oklch(0.84 0.11 295) 0%, transparent 70%),
+    radial-gradient(65% 60% at 72% 88%, oklch(0.88 0.09 345) 0%, transparent 70%),
+    radial-gradient(50% 50% at 18% 86%, oklch(0.9 0.08 145) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(0.95 0.03 215), oklch(0.93 0.04 300));
+  --wallpaper-lagoon:
+    radial-gradient(70% 60% at 20% 15%, oklch(0.88 0.08 200) 0%, transparent 70%),
+    radial-gradient(60% 70% at 85% 40%, oklch(0.83 0.1 240) 0%, transparent 70%),
+    radial-gradient(60% 50% at 30% 90%, oklch(0.9 0.09 170) 0%, transparent 70%),
+    linear-gradient(180deg, oklch(0.96 0.02 210), oklch(0.92 0.04 230));
+  --wallpaper-dusk:
+    radial-gradient(70% 55% at 15% 10%, oklch(0.88 0.09 60) 0%, transparent 70%),
+    radial-gradient(60% 60% at 85% 30%, oklch(0.84 0.1 10) 0%, transparent 70%),
+    radial-gradient(70% 60% at 55% 95%, oklch(0.8 0.1 310) 0%, transparent 70%),
+    linear-gradient(170deg, oklch(0.95 0.03 70), oklch(0.9 0.05 330));
+  --wallpaper-meadow:
+    radial-gradient(65% 55% at 15% 20%, oklch(0.92 0.09 110) 0%, transparent 70%),
+    radial-gradient(60% 60% at 80% 20%, oklch(0.9 0.08 160) 0%, transparent 70%),
+    radial-gradient(70% 55% at 50% 95%, oklch(0.88 0.08 135) 0%, transparent 70%),
+    linear-gradient(175deg, oklch(0.97 0.03 100), oklch(0.93 0.04 150));
+  --wallpaper-ember:
+    radial-gradient(60% 55% at 85% 15%, oklch(0.85 0.1 40) 0%, transparent 70%),
+    radial-gradient(65% 60% at 15% 70%, oklch(0.87 0.09 75) 0%, transparent 70%),
+    radial-gradient(55% 50% at 70% 90%, oklch(0.83 0.09 20) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(0.96 0.03 80), oklch(0.92 0.04 35));
+  --wallpaper-nebula:
+    radial-gradient(55% 50% at 20% 25%, oklch(0.83 0.1 275) 0%, transparent 70%),
+    radial-gradient(60% 55% at 80% 30%, oklch(0.85 0.1 330) 0%, transparent 70%),
+    radial-gradient(70% 60% at 50% 90%, oklch(0.86 0.08 230) 0%, transparent 70%),
+    linear-gradient(165deg, oklch(0.94 0.03 270), oklch(0.92 0.04 310));
+}
+
+html[data-style='glass'].dark {
+  --wallpaper-aurora:
+    radial-gradient(60% 55% at 12% 18%, oklch(0.47 0.11 185) 0%, transparent 70%),
+    radial-gradient(55% 60% at 88% 12%, oklch(0.42 0.15 295) 0%, transparent 70%),
+    radial-gradient(65% 60% at 72% 88%, oklch(0.4 0.13 345) 0%, transparent 70%),
+    radial-gradient(50% 50% at 18% 86%, oklch(0.42 0.1 150) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(0.2 0.04 235), oklch(0.17 0.05 295));
+  --wallpaper-lagoon:
+    radial-gradient(70% 60% at 20% 15%, oklch(0.45 0.1 200) 0%, transparent 70%),
+    radial-gradient(60% 70% at 85% 40%, oklch(0.4 0.13 245) 0%, transparent 70%),
+    radial-gradient(60% 50% at 30% 90%, oklch(0.42 0.1 170) 0%, transparent 70%),
+    linear-gradient(180deg, oklch(0.2 0.04 220), oklch(0.16 0.05 245));
+  --wallpaper-dusk:
+    radial-gradient(70% 55% at 15% 10%, oklch(0.5 0.12 55) 0%, transparent 70%),
+    radial-gradient(60% 60% at 85% 30%, oklch(0.43 0.14 10) 0%, transparent 70%),
+    radial-gradient(70% 60% at 55% 95%, oklch(0.38 0.14 310) 0%, transparent 70%),
+    linear-gradient(170deg, oklch(0.22 0.05 40), oklch(0.17 0.06 320));
+  --wallpaper-meadow:
+    radial-gradient(65% 55% at 15% 20%, oklch(0.47 0.1 115) 0%, transparent 70%),
+    radial-gradient(60% 60% at 80% 20%, oklch(0.42 0.09 165) 0%, transparent 70%),
+    radial-gradient(70% 55% at 50% 95%, oklch(0.4 0.09 140) 0%, transparent 70%),
+    linear-gradient(175deg, oklch(0.21 0.04 120), oklch(0.17 0.04 160));
+  --wallpaper-ember:
+    radial-gradient(60% 55% at 85% 15%, oklch(0.47 0.14 40) 0%, transparent 70%),
+    radial-gradient(65% 60% at 15% 70%, oklch(0.45 0.11 70) 0%, transparent 70%),
+    radial-gradient(55% 50% at 70% 90%, oklch(0.4 0.13 20) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(0.21 0.04 60), oklch(0.16 0.05 25));
+  --wallpaper-nebula:
+    radial-gradient(55% 50% at 20% 25%, oklch(0.4 0.15 275) 0%, transparent 70%),
+    radial-gradient(60% 55% at 80% 30%, oklch(0.4 0.15 330) 0%, transparent 70%),
+    radial-gradient(70% 60% at 50% 90%, oklch(0.36 0.1 230) 0%, transparent 70%),
+    linear-gradient(165deg, oklch(0.16 0.05 270), oklch(0.13 0.05 300));
+}
+
+html[data-style='glass'][data-wallpaper='aurora'] {
+  --wallpaper-image: var(--wallpaper-aurora);
+}
+html[data-style='glass'][data-wallpaper='lagoon'] {
+  --wallpaper-image: var(--wallpaper-lagoon);
+}
+html[data-style='glass'][data-wallpaper='dusk'] {
+  --wallpaper-image: var(--wallpaper-dusk);
+}
+html[data-style='glass'][data-wallpaper='meadow'] {
+  --wallpaper-image: var(--wallpaper-meadow);
+}
+html[data-style='glass'][data-wallpaper='ember'] {
+  --wallpaper-image: var(--wallpaper-ember);
+}
+html[data-style='glass'][data-wallpaper='nebula'] {
+  --wallpaper-image: var(--wallpaper-nebula);
+}
+html[data-style='glass'][data-wallpaper='custom'] {
+  --wallpaper-image: var(--wallpaper-custom-image, none);
+}
+
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::before,
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::after {
+  content: '';
+  position: fixed;
+  z-index: -2;
+  pointer-events: none;
+}
+
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::before {
+  inset: calc(var(--wallpaper-blur, 0px) * -2);
+  background-color: var(--background);
+  background-image: var(--wallpaper-image, none);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  filter: blur(var(--wallpaper-blur, 0px));
+}
+
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::after {
+  inset: 0;
+  background-color: color-mix(in oklch, var(--background) var(--wallpaper-dim, 35%), transparent);
+}
+
+.wallpaper-tile {
+  background-color: var(--background);
+  background-position: center;
+  background-size: cover;
+}
