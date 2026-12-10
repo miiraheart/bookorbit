@@ -22,11 +22,11 @@ function dt(key: string): string {
 <template>
   <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <nav
-      class="-mx-4 min-w-0 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%_-_2rem),transparent)] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+      class="min-w-0 overflow-x-auto pb-1 [scrollbar-width:none] max-sm:-ms-(--shell-content-gutter) max-sm:-me-(--shell-gap) max-sm:ps-(--shell-content-gutter) max-sm:pe-(--shell-gap) max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%_-_2rem),transparent)] [&::-webkit-scrollbar]:hidden"
       :aria-label="dt('tabsLabel')"
       data-testid="discover-tabs"
     >
-      <ul class="flex w-max gap-2 max-sm:pe-4 sm:w-auto sm:flex-wrap">
+      <ul class="flex w-max gap-2 max-sm:pe-5 sm:w-auto sm:flex-wrap">
         <li v-for="entry in tabs" :key="entry.key">
           <button
             type="button"

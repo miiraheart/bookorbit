@@ -116,6 +116,7 @@ describe('DiscoverView', () => {
     expect(wrapper.findAll('[data-testid^="discover-tab-"]').map((node) => node.text())).toEqual(['All', 'Fantasy', 'Literary fiction'])
     expect(wrapper.get('[data-testid="discover-tabs"]').classes().join(' ')).toContain('max-sm:[mask-image:')
     expect(wrapper.get('[data-testid="discover-tabs"] ul').classes()).toContain('sm:flex-wrap')
+    expect(wrapper.get('[data-testid="discover-row-trending"] ul').classes()).toContain('max-sm:-ms-(--shell-content-gutter)')
     expect(wrapper.get('[data-testid="discover-featured-title"]').text()).toBe('Featured Book')
     expect(wrapper.get('[data-testid="discover-featured-blurb"]').text()).toBe('A sweeping tale.')
     expect(wrapper.get('[data-testid="discover-featured-badge"]').text()).toBe('#1 this week')

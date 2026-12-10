@@ -44,7 +44,10 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
     >
       {{ emptyText }}
     </p>
-    <ul v-else class="-mx-4 flex snap-x snap-mandatory scroll-px-4 items-start gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:snap-none sm:px-0">
+    <ul
+      v-else
+      class="flex snap-x snap-mandatory items-start gap-4 overflow-x-auto pb-2 max-sm:-ms-(--shell-content-gutter) max-sm:-me-(--shell-gap) max-sm:ps-(--shell-content-gutter) max-sm:pe-(--shell-gap) max-sm:scroll-ps-(--shell-content-gutter) sm:snap-none"
+    >
       <li v-for="item in row.items" :key="`${row.kind}-${item.key}`" class="w-30 shrink-0 snap-start" data-testid="discover-item">
         <DiscoverCard
           :item="item"
