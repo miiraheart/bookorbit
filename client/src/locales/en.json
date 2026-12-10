@@ -15779,6 +15779,10 @@
         "bookRequests": {
           "label": "Book requests",
           "description": "When a book request is submitted, decided, or the book becomes available."
+        },
+        "watches": {
+          "label": "Followed authors and books",
+          "description": "When an author you follow or a book you watch has news."
         }
       }
     },

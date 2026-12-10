@@ -4,7 +4,14 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Save, Sparkles } from '@lucide/vue'
-import { NOTIFICATION_CATEGORY_IDS, NotificationLevel, Permission, resolveNotificationLevel, type NotificationCategory } from '@bookorbit/types'
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_IDS,
+  NotificationLevel,
+  Permission,
+  resolveNotificationLevel,
+  type NotificationCategory,
+} from '@bookorbit/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useWhatsNew } from '@/features/whats-new/composables/useWhatsNew'
@@ -78,7 +85,12 @@ const visibleGroups = computed(() =>
     categories: group.categories.filter(isCategoryVisible),
   })).filter((group) => group.categories.length > 0),
 )
-const visibleCategoryIds = computed(() => visibleGroups.value.flatMap((group) => group.categories))
+/** A reserved category has no types yet, so a level would change nothing; it still takes a push switch. */
+function hasLevels(category: NotificationCategory): boolean {
+  return NOTIFICATION_CATEGORIES[category].length > 0
+}
+
+const visibleCategoryIds = computed(() => visibleGroups.value.flatMap((group) => group.categories).filter(hasLevels))
 const enabledCount = computed(() => visibleCategoryIds.value.filter((key) => preferences.value[key] !== NotificationLevel.Off).length)
 const totalCount = computed(() => visibleCategoryIds.value.length)
 
@@ -171,6 +183,7 @@ async function handleSave() {
             </div>
           </div>
           <NotificationLevelSegmented
+            v-if="hasLevels(category)"
             :model-value="levelFor(category)"
             :category="category"
             :label="categoryLabel(category)"

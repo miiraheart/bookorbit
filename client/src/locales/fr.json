@@ -15284,6 +15284,10 @@
         "bookRequests": {
           "label": "Demandes de livres",
           "description": "Lorsqu'une demande de livre est envoyée, tranchée, ou que le livre devient disponible."
+        },
+        "watches": {
+          "label": "Auteurs et livres suivis",
+          "description": "Lorsqu'un auteur que vous suivez ou un livre que vous surveillez a du nouveau."
         }
       }
     }

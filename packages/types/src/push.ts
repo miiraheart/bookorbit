@@ -67,9 +67,17 @@ export function isPushEnabledForType(prefs: NotificationPushPreferences | null |
   return NOTIFICATION_PUSH_DEFAULTS[type] === true;
 }
 
-/** What an untouched category switch shows: on when any of its types pushes by default. */
+/**
+ * Category switches whose untouched state is fixed instead of derived from their types. `watches`
+ * (followed authors, monitored books) is reserved before it has any type and pushes by default.
+ */
+export const NOTIFICATION_PUSH_CATEGORY_DEFAULTS: Partial<Record<NotificationCategory, boolean>> = {
+  watches: true,
+};
+
+/** What an untouched category switch shows: its fixed default, else on when any of its types pushes by default. */
 export function categoryPushDefault(category: NotificationCategory): boolean {
-  return NOTIFICATION_CATEGORIES[category].some((type) => NOTIFICATION_PUSH_DEFAULTS[type]);
+  return NOTIFICATION_PUSH_CATEGORY_DEFAULTS[category] ?? NOTIFICATION_CATEGORIES[category].some((type) => NOTIFICATION_PUSH_DEFAULTS[type]);
 }
 
 export interface PushVapidPublicKeyResponse {
