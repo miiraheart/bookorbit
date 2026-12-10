@@ -735,15 +735,15 @@ export class MetadataService {
   }
 
   /**
-   * Saves one audio file's length and returns everything its probe read, chapters included, so a
-   * chapter merge in the same pass can reuse it. Null when the file could not be read.
+   * Saves one audio file's length and bitrate and returns everything its probe read, chapters
+   * included, so a chapter merge in the same pass can reuse it. Null when the file could not be read.
    */
   async measureAudioFile(bookId: number, absolutePath: string): Promise<AudioFileProbe | null> {
     const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
     if (probe?.durationSeconds == null) return probe;
     await this.db
       .update(schema.bookFiles)
-      .set({ durationSeconds: probe.durationSeconds })
+      .set({ durationSeconds: probe.durationSeconds, ...(probe.bitrateKbps != null ? { bitrateKbps: probe.bitrateKbps } : {}) })
       .where(and(eq(schema.bookFiles.bookId, bookId), eq(schema.bookFiles.absolutePath, absolutePath)));
     return probe;
   }

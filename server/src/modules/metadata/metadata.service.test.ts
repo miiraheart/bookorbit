@@ -2624,6 +2624,16 @@ describe('MetadataService', () => {
     expect(updateSet).toHaveBeenCalledExactlyOnceWith({ durationSeconds: 3600 });
   });
 
+  it('measureAudioFile saves the bitrate the probe read beside the length', async () => {
+    const { db, updateSet } = makeDb();
+    const service = makeService(db);
+    mockProbeAudioFile.mockResolvedValueOnce({ durationSeconds: 3600, durationMs: 3_600_000, bitrateKbps: 64, chapters: [] });
+
+    await service.measureAudioFile(99, '/tmp/part-01.mp3');
+
+    expect(updateSet).toHaveBeenCalledExactlyOnceWith({ durationSeconds: 3600, bitrateKbps: 64 });
+  });
+
   it('measureAudioFile writes nothing for a file whose length cannot be read', async () => {
     const { db, updateSet } = makeDb();
     const service = makeService(db);

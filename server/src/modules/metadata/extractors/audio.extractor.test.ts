@@ -845,11 +845,13 @@ describe('probeAudioFile', () => {
   beforeEach(() => resetMocks());
 
   it('returns the rounded length in seconds alongside the exact milliseconds and chapters', async () => {
-    makeExecFileSuccess(JSON.stringify({ format: { duration: '7200.4' }, chapters: [{ start_time: '0.000000', tags: { title: 'Opening' } }] }));
+    makeExecFileSuccess(
+      JSON.stringify({ format: { duration: '7200.4', bit_rate: '64021' }, chapters: [{ start_time: '0.000000', tags: { title: 'Opening' } }] }),
+    );
 
     const result = await probeAudioFile('/path/book.m4b');
 
-    expect(result).toEqual({ durationSeconds: 7200, durationMs: 7_200_400, chapters: [{ title: 'Opening', startMs: 0 }] });
+    expect(result).toEqual({ durationSeconds: 7200, durationMs: 7_200_400, bitrateKbps: 64, chapters: [{ title: 'Opening', startMs: 0 }] });
   });
 
   it('rounds seconds from the raw value, not from the rounded milliseconds', async () => {
@@ -865,7 +867,7 @@ describe('probeAudioFile', () => {
 
     const result = await probeAudioFile('/path/no-duration.mp3');
 
-    expect(result).toEqual({ durationSeconds: null, durationMs: null, chapters: [] });
+    expect(result).toEqual({ durationSeconds: null, durationMs: null, bitrateKbps: null, chapters: [] });
   });
 
   it('reports an unknown length when format.duration is not numeric', async () => {
@@ -873,7 +875,7 @@ describe('probeAudioFile', () => {
 
     const result = await probeAudioFile('/path/bad-duration.mp3');
 
-    expect(result).toEqual({ durationSeconds: null, durationMs: null, chapters: [] });
+    expect(result).toEqual({ durationSeconds: null, durationMs: null, bitrateKbps: null, chapters: [] });
   });
 
   it('returns null when ffprobe throws, so a failed read is never taken for a chapterless file', async () => {
@@ -907,6 +909,7 @@ describe('probeAudioFile with the built-in reader', () => {
     makeParsed({
       duration: 21148.235464,
       containerDuration: 21148.235011,
+      bitrate: 125_588,
       chapters: [
         { title: 'Chapter 1', timeScale: 44100, start: 0 },
         { title: 'Chapter 2', timeScale: 44100, start: 24227702 },
@@ -918,6 +921,7 @@ describe('probeAudioFile with the built-in reader', () => {
     expect(result).toEqual({
       durationSeconds: 21148,
       durationMs: 21_148_235,
+      bitrateKbps: 126,
       chapters: [
         { title: 'Chapter 1', startMs: 0 },
         { title: 'Chapter 2', startMs: 549_381 },
@@ -979,7 +983,7 @@ describe('probeAudioFile with the built-in reader', () => {
 
     const result = await probeAudioFile('/books/Book/part.ogg', 'builtin');
 
-    expect(result).toEqual({ durationSeconds: 143, durationMs: 142_958, chapters: [] });
+    expect(result).toEqual({ durationSeconds: 143, durationMs: 142_958, bitrateKbps: null, chapters: [] });
     expect(mockExecFile).toHaveBeenCalledTimes(1);
   });
 

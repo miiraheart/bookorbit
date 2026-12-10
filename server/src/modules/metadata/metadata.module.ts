@@ -2,12 +2,14 @@ import { RegexMetadataService } from './regex/regex-metadata.service';
 import { Module } from '@nestjs/common';
 import { DjvuDocumentModule } from '../djvu/djvu-document.module';
 
+import { AppSettingsModule } from '../app-settings/app-settings.module';
 import { AudiobookChaptersModule } from '../audiobook-chapters/audiobook-chapters.module';
 import { BookMetadataLockModule } from '../book-metadata-lock/book-metadata-lock.module';
 import { BookCoverStoreModule } from '../book-cover-store/book-cover-store.module';
 import { EmbeddingModule } from '../embedding/embedding.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
 import { NarratorModule } from '../narrator/narrator.module';
+import { AudioBitrateBackfillService } from './audio-bitrate-backfill.service';
 import { ComicMetadataRepository } from './comic-metadata.repository';
 import { CoverSlotReconciler } from './cover-slot-reconciler.service';
 import { MetadataExtractionService } from './metadata-extraction.service';
@@ -16,6 +18,7 @@ import { MetadataService } from './metadata.service';
 
 @Module({
   imports: [
+    AppSettingsModule,
     AudiobookChaptersModule,
     BookMetadataLockModule,
     BookCoverStoreModule,
@@ -24,7 +27,15 @@ import { MetadataService } from './metadata.service';
     NarratorModule,
     DjvuDocumentModule,
   ],
-  providers: [RegexMetadataService, MetadataService, MetadataExtractionService, MetadataEventsService, ComicMetadataRepository, CoverSlotReconciler],
+  providers: [
+    RegexMetadataService,
+    MetadataService,
+    MetadataExtractionService,
+    MetadataEventsService,
+    ComicMetadataRepository,
+    CoverSlotReconciler,
+    AudioBitrateBackfillService,
+  ],
   exports: [RegexMetadataService, MetadataService, MetadataExtractionService, MetadataEventsService, ComicMetadataRepository, CoverSlotReconciler],
 })
 export class MetadataModule {}
