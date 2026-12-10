@@ -395,6 +395,33 @@ describe('RequestAutomationPanel', () => {
       }
     })
 
+    it('saves the watch settings of a medium together with its tiers still waiting to be sent', async () => {
+      vi.useFakeTimers()
+      try {
+        const wrapper = await profilePanel()
+        await wrapper.findAll('button[aria-pressed]')[0]!.trigger('click')
+        await wrapper.get('[data-wish-settings="ebook"] [data-found-action]').setValue('alertAndDownload')
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(sentBodies()).toHaveLength(1)
+        const body = lastBody() as { profileSettings: { ebook: { foundAction: string } }; profiles: { ebook: unknown[] } }
+        expect(body.profileSettings.ebook.foundAction).toBe('alertAndDownload')
+        expect(body.profiles.ebook).toHaveLength(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('labels the watch settings as applying to watched books only, and saves blocked words on their own', async () => {
+      const wrapper = await profilePanel()
+      expect(wrapper.get('[data-wish-settings="ebook"]').text()).toContain('These apply to watched books only.')
+
+      await wrapper.get('#release-blocked-words').setValue('summary,')
+      await flushPromises()
+
+      expect(lastBody()).toEqual({ blockedWords: ['summary'] })
+    })
+
     it('says nothing on success, because the editor already shows the change', async () => {
       vi.useFakeTimers()
       try {

@@ -18,11 +18,14 @@ import type {
   BookRequestMediaKind,
   IndexerItem,
   IndexerManagerListResult,
+  ReleaseProfileSettings,
   ReleaseTier,
   RequestDestination,
 } from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import ReleaseProfileEditor from './components/ReleaseProfileEditor.vue'
+import ReleaseBlockedWords from '@/features/release-wish/components/ReleaseBlockedWords.vue'
+import ReleaseProfileWishSettings from '@/features/release-wish/components/ReleaseProfileWishSettings.vue'
 import RequestDestinationRow from './components/RequestDestinationRow.vue'
 import SettingsRow from './components/SettingsRow.vue'
 import SettingsSlider from './components/SettingsSlider.vue'
@@ -225,6 +228,26 @@ function flushProfile(mediaKind: BookRequestMediaKind) {
   const next = pendingProfiles.get(mediaKind)
   pendingProfiles.delete(mediaKind)
   if (next) void persist({ profiles: { [mediaKind]: next } }, null)
+}
+
+/**
+ * Sent with this medium's tiers still waiting in the debounce, if any, so the cutoff is checked
+ * against the list the operator is looking at rather than the one last saved.
+ */
+function handleWishSettingsChange(mediaKind: BookRequestMediaKind, profileSettings: ReleaseProfileSettings) {
+  const handle = profileHandles.get(mediaKind)
+  if (handle) clearTimeout(handle)
+  profileHandles.delete(mediaKind)
+  const tiers = pendingProfiles.get(mediaKind)
+  pendingProfiles.delete(mediaKind)
+  void persist(
+    { profileSettings: { [mediaKind]: profileSettings }, ...(tiers ? { profiles: { [mediaKind]: tiers } } : {}) },
+    'settings.system.requests.automation.saved',
+  )
+}
+
+function handleBlockedWordsChange(blockedWords: string[]) {
+  void persist({ blockedWords }, 'settings.system.requests.automation.saved')
 }
 
 function handleAutoRetryChange(enabled: boolean) {
@@ -486,8 +509,16 @@ function handleVerificationChange(enabled: boolean) {
                   :adapters="adapters"
                   @update="handleProfileChange"
                 />
+                <ReleaseProfileWishSettings
+                  :key="`${mediaKind}-wish-${editorRevision}`"
+                  :media-kind="mediaKind"
+                  :settings="settings.profileSettings[mediaKind]"
+                  :tiers="settings.profiles[mediaKind]"
+                  @update="handleWishSettingsChange"
+                />
               </div>
             </div>
+            <ReleaseBlockedWords :key="`blocked-${editorRevision}`" :words="settings.blockedWords" @update="handleBlockedWordsChange" />
           </div>
         </div>
       </fieldset>

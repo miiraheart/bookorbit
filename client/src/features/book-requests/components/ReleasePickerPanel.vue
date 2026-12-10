@@ -56,6 +56,9 @@ import ReleasePairTabs from './ReleasePairTabs.vue'
 import type { ReleasePairTab } from './ReleasePairTabs.vue'
 import RequestDrawerToolbar from './RequestDrawerToolbar.vue'
 import RequestEmptyState from './RequestEmptyState.vue'
+import ReleaseEditionChips from '@/features/release-wish/components/ReleaseEditionChips.vue'
+import { useReleaseWishText } from '@/features/release-wish/i18n'
+import { editionFailureText, isEditionFailure } from '@/features/release-wish/lib/editionFailureText'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { fulfilmentBase } from '../fulfilmentBase'
 import { formatKey, formatKeys, isSingleSeriesPosition, languageKey, seriesLabel } from '../releaseFacets'
@@ -135,6 +138,7 @@ const TONE_CHIPS = {
   warning: 'border-warning/40 bg-warning/10 text-warning',
   destructive: 'border-destructive/40 bg-destructive/10 text-destructive',
 } as const
+const MUTED_CHIP = 'border-border bg-muted text-muted-foreground'
 
 /** How many readers a chip names on a phone, and on a wide box. */
 const NARRATORS_SHOWN = [1, 2] as const
@@ -716,11 +720,14 @@ function skipShortText(release: ReleaseCandidateItem): string | null {
   const failures = release.profileMismatch?.failures ?? []
   const first = failures[0]
   if (!first) return null
-  const reason = shortFailureText(first)
+  const reason = shortFailureText(first, release.indexerName)
   return failures.length > 1 ? t('bookRequests.releases.profileMismatch.short.more', { reason, count: failures.length - 1 }) : reason
 }
 
-function shortFailureText(failure: ReleaseProfileMismatchFailure): string {
+const wt = useReleaseWishText()
+
+function shortFailureText(failure: ReleaseProfileMismatchFailure, source: string): string {
+  if (isEditionFailure(failure)) return editionFailureText(wt, failure, source, true)
   const key = 'bookRequests.releases.profileMismatch.short'
   const formats = (values: string[]) => formatList(values.map((format) => format.toUpperCase()))
   switch (failure.code) {
@@ -907,6 +914,7 @@ function reasonPoints(points: number): string {
 }
 
 function profileFailureText(release: ReleaseCandidateItem, failure: ReleaseProfileMismatchFailure): string {
+  if (isEditionFailure(failure)) return editionFailureText(wt, failure, release.indexerName, false)
   const key = `bookRequests.releases.profileMismatch.failures.${failure.code}`
   switch (failure.code) {
     case 'formatUnknown':
@@ -1855,9 +1863,13 @@ function showEverySource(): void {
                         <span v-if="release.abridged === true" data-abridged :class="[CHIP, TONE_CHIPS.warning]">{{
                           t('bookRequests.releases.abridged')
                         }}</span>
-                        <span v-if="release.dramatized && !allDramatized" data-dramatized :class="[CHIP, TONE_CHIPS.info]">{{
-                          t('bookRequests.releases.dramatized')
-                        }}</span>
+                        <ReleaseEditionChips
+                          :release="release"
+                          :chip-class="CHIP"
+                          :info-class="TONE_CHIPS.info"
+                          :muted-class="MUTED_CHIP"
+                          :all-dramatized="allDramatized"
+                        />
                         <span v-if="release.freeleech && !allFreeleech" :class="[CHIP, TONE_CHIPS.success]">{{
                           t('bookRequests.releases.freeleech')
                         }}</span>

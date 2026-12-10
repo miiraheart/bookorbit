@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import TokenSelect from '@/components/ui/TokenSelect.vue'
 import { createUuid } from '@/lib/uuid'
 import { formatLanguageName } from '@/i18n/formatters'
+import ReleaseTierEditionFields from '@/features/release-wish/components/ReleaseTierEditionFields.vue'
 
 /**
  * One medium's release profile: an ordered list of the shapes an operator will accept, best first.
@@ -399,6 +400,8 @@ function hasFormat(index: number, format: string): boolean {
               </select>
             </label>
           </div>
+
+          <ReleaseTierEditionFields :tier-id="tier.id" :conditions="tier.conditions" :is-audio="isAudio" @patch="patch(index, $event)" />
 
           <fieldset
             v-if="!usesOnlyNonTorrentSources(tier)"
