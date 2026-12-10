@@ -1990,6 +1990,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "discover-history-repository": {
+    id: "discover-history-repository",
+    name: "Discover History and Lists",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Discover v2 SQL on Postgres: languages as a set and the request language, genre tabs adding up, one chart snapshot per night kept through orphan cleanup and pruned by age, a list page added after the first, genre list catalogues, and per-user shelf choices and cached book details",
+    vitestTarget: "test/discover-history-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-history-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/test/discover-history-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",

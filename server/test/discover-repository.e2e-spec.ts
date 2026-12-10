@@ -13,6 +13,7 @@ import { Pool } from 'pg';
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
 import type { FeedEntry, FeedResult } from '../src/modules/discover/discover-feeds';
+import { DiscoverUserRepository } from '../src/modules/discover/discover-user.repository';
 import { DiscoverRepository } from '../src/modules/discover/discover.repository';
 import type { ParsedBook } from '../src/modules/discover/parsers/goodreads-page-utils';
 
@@ -104,6 +105,8 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
       coverUrl: 'https://img/1.jpg',
       authors: ['Ann Author'],
       language: 'en',
+      languages: ['en'],
+      genreTabs: ['fantasy', 'science-fiction'],
     });
     const prize = await db
       .select()
@@ -127,7 +130,7 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
   it('replaces a feed whole, and drops books no feed lists any more', async () => {
     await repo.replaceFeed(feed('replace', [{ book: book(4), tab: 'horror', rank: 1, award: null }]));
     await repo.replaceFeed(feed('replace', [{ book: book(5), tab: 'horror', rank: 1, award: null }]));
-    const entries = await repo.entries('horror');
+    const entries = await repo.entries({ tabs: ['horror'] });
     expect(entries.filter((entry) => entry.feedKey === key('replace')).map((entry) => entry.item.goodreadsId)).toEqual([gid(5)]);
     expect(await repo.deleteOrphanItems()).toBeGreaterThanOrEqual(1);
     expect(await itemRow(4)).toBeUndefined();
@@ -146,20 +149,20 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
       .from(schema.discoverFeeds)
       .where(eq(schema.discoverFeeds.feedKey, key('flaky')));
     expect(after).toMatchObject({ lastError: 'HTTP 503 on /genres/most_read/romance', itemCount: 1, lastSuccessAt: before.lastSuccessAt });
-    expect((await repo.entries('romance')).some((entry) => entry.feedKey === key('flaky'))).toBe(true);
+    expect((await repo.entries({ tabs: ['romance'] })).some((entry) => entry.feedKey === key('flaky'))).toBe(true);
     await repo.markFeedFailed(key('never'), 'bot challenge');
     const feeds = await repo.listFeeds();
     expect(feeds.find((row) => row.feedKey === key('never'))).toMatchObject({ lastSuccessAt: null, itemCount: 0, lastError: 'bot challenge' });
   });
 
   it('reads a tab, every tab, and every appearance of a book', async () => {
-    const fantasy = (await repo.entries('fantasy')).filter((entry) => entry.feedKey.startsWith(`e2e:${run}:`));
+    const fantasy = (await repo.entries({ tabs: ['fantasy'] })).filter((entry) => entry.feedKey.startsWith(`e2e:${run}:`));
     expect(fantasy.map((entry) => [entry.feedKey, entry.item.goodreadsId, entry.rank])).toEqual([
       [key('prize'), gid(1), 1],
       [key('trending'), gid(1), 1],
       [key('trending'), gid(2), 2],
     ]);
-    const all = (await repo.entries(null)).filter((entry) => entry.feedKey.startsWith(`e2e:${run}:`));
+    const all = (await repo.entries({})).filter((entry) => entry.feedKey.startsWith(`e2e:${run}:`));
     expect(new Set(all.map((entry) => entry.tab))).toEqual(new Set(['fantasy', 'science-fiction', 'literary-fiction', 'horror', 'romance']));
     const item = (await itemRow(1)).id;
     const appearances = await repo.entriesOfItems([item]);
@@ -221,10 +224,11 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
       { userId: user.id, bookId: bookIds[1], status: 'reading' },
       { userId: user.id, bookId: bookIds[3], status: 'want_to_read' },
     ]);
-    const rows = await repo.readGenres(user.id, [bookIds[2]]);
+    const users = new DiscoverUserRepository(db as never);
+    const rows = await users.readGenres(user.id, [bookIds[2]]);
     expect(rows.map((row) => row.bookId).sort((a, b) => a - b)).toEqual([bookIds[0], bookIds[1], bookIds[2]]);
     expect(rows.find((row) => row.bookId === bookIds[1])?.genre).toBe(`Thriller ${run}`);
-    expect((await repo.readGenres(user.id, [])).map((row) => row.bookId).sort((a, b) => a - b)).toEqual([bookIds[0], bookIds[1]]);
+    expect((await users.readGenres(user.id, [])).map((row) => row.bookId).sort((a, b) => a - b)).toEqual([bookIds[0], bookIds[1]]);
     await db.delete(schema.genres).where(inArray(schema.genres.id, [fantasy.id, thriller.id]));
   });
 });
