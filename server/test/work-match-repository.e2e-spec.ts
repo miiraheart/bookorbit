@@ -214,13 +214,14 @@ describe('Work matcher queries (e2e)', { timeout: 60_000 }, () => {
     expect(await links.findBooksGroupedWithOwnLibraries([grouped, alone, pair, own, orphan])).toEqual(new Set([grouped, own]));
   });
 
-  it("reads a shelf book's ISBNs and authors in order for a request made from it", async () => {
-    const book = await seed({ title: `Good Omens ${run}`, authors: ['Terry Pratchett', 'Neil Gaiman'], isbn13: '9780060853983' });
+  it("reads a shelf book's ISBNs, language and authors in order for a request made from it", async () => {
+    const book = await seed({ title: `Good Omens ${run}`, authors: ['Terry Pratchett', 'Neil Gaiman'], isbn13: '9780060853983', language: 'en-US' });
 
     await expect(new BookRequestRepository(db as never).findBookIdentity(book)).resolves.toEqual({
       isbn13: '9780060853983',
       isbn10: null,
       authors: ['Terry Pratchett', 'Neil Gaiman'],
+      language: 'en-US',
     });
   });
 
