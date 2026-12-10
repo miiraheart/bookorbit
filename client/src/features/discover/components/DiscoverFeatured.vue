@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookPlus, ChevronDown, ExternalLink, Headphones, Sparkles } from '@lucide/vue'
+import { BookPlus, ChevronDown, ExternalLink, Headphones, Sparkles, Star } from '@lucide/vue'
 import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type DiscoverItem } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '@/features/goodreads/i18n'
 import { isLiveRequest } from '@/features/goodreads/lib/bulk'
+import { formatNumber } from '@/i18n/formatters'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-import { itemBadge } from '../lib/discoverLabels'
+import { alsoNote, itemBadge } from '../lib/discoverLabels'
 
-/** The day's pick for the tab, as the server chose it: a wide band on a desktop, stacked on a phone. */
+/** The day's pick for the tab, as the server chose it: a wide band on a desktop, stacked on a phone, smaller when it has no blurb. */
 const props = defineProps<{ item: DiscoverItem; canRequest: boolean; busy: boolean }>()
 
 const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind] }>()
@@ -24,6 +25,9 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 const owned = computed(() => props.item.bookIds.length > 0)
 const badge = computed(() => itemBadge(dt, props.item))
 const authorLine = computed(() => props.item.authors.join(', '))
+const also = computed(() => alsoNote(dt, props.item))
+const genres = computed(() => [...new Set(props.item.appearances.map((appearance) => appearance.tab))])
+const compact = computed(() => !props.item.description)
 const requestKinds = computed(() =>
   props.canRequest && !owned.value ? BOOK_REQUEST_MEDIA_KINDS.filter((kind) => !isLiveRequest(props.item.requests[kind])) : [],
 )
@@ -39,7 +43,7 @@ function handleRequest(kind: BookRequestMediaKind) {
 
 <template>
   <section class="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:gap-6 sm:p-5" data-testid="discover-featured">
-    <div class="mx-auto w-32 shrink-0 sm:mx-0 sm:w-40">
+    <div class="mx-auto shrink-0 sm:mx-0" :class="compact ? 'w-24 sm:w-28' : 'w-32 sm:w-40'">
       <GoodreadsRemoteCard plain :row="item" :can-request="canRequest && !owned" :busy="busy" @open="handleOpen" @request="handleRequest" />
     </div>
     <div class="flex min-w-0 flex-1 flex-col gap-2">
@@ -51,10 +55,24 @@ function handleRequest(kind: BookRequestMediaKind) {
       <span v-if="badge" class="w-fit rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary" data-testid="discover-featured-badge">{{
         badge
       }}</span>
+      <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-xs text-muted-foreground" data-testid="discover-featured-rating">
+        <Star class="size-3.5 shrink-0 fill-current text-primary" aria-hidden="true" />
+        {{ formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+        <template v-if="item.ratingsCount">
+          <span aria-hidden="true">·</span>
+          {{ dt('ratings', { count: item.ratingsCount }) }}
+        </template>
+      </p>
+      <p v-if="also" class="text-xs text-muted-foreground" data-testid="discover-featured-also">{{ also }}</p>
+      <ul v-if="genres.length > 0" class="flex flex-wrap gap-1.5" data-testid="discover-featured-genres">
+        <li v-for="genre in genres" :key="genre" class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+          {{ dt(`tabs.${genre}`) }}
+        </li>
+      </ul>
       <p v-if="item.description" class="line-clamp-4 text-sm text-foreground/90 sm:line-clamp-3" data-testid="discover-featured-blurb">
         {{ item.description }}
       </p>
-      <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
+      <div class="flex flex-wrap items-center gap-2 pt-1" :class="{ 'mt-auto': !compact }" data-testid="discover-featured-actions">
         <DropdownMenu v-if="requestKinds.length > 0">
           <DropdownMenuTrigger as-child>
             <Button size="sm" :disabled="busy" data-testid="discover-featured-request">

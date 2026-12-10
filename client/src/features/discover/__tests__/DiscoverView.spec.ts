@@ -143,6 +143,31 @@ describe('DiscoverView', () => {
     expect(setOpenMobile).toHaveBeenCalledWith(true)
   })
 
+  it('keeps the featured band compact when the pick has no blurb, with its prize, rating and genres', async () => {
+    const goncourt = { key: 'goncourt', name: 'Prix Goncourt', year: 2026, role: 'winner' as const }
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        featured: discoverItem('900', {
+          title: 'Prix Book',
+          award: goncourt,
+          avgRating: 3.78,
+          ratingsCount: 456,
+          appearances: [{ shelf: 'trending', tab: 'literary-fiction', rank: 4, award: null }],
+        }),
+      }),
+    )
+    const { wrapper } = await render()
+    const band = wrapper.get('[data-testid="discover-featured"]')
+
+    expect(band.find('[data-testid="discover-featured-blurb"]').exists()).toBe(false)
+    expect(band.get('[data-testid="discover-featured-badge"]').text()).toBe('Prix Goncourt 2026 winner')
+    expect(band.get('[data-testid="discover-featured-rating"]').text()).toContain('3.78')
+    expect(band.get('[data-testid="discover-featured-rating"]').text()).toContain('456 ratings')
+    expect(band.get('[data-testid="discover-featured-genres"]').text()).toBe('Literary fiction')
+    expect(band.get('[data-testid="discover-featured-actions"]').classes()).not.toContain('mt-auto')
+    expect(band.find('.w-24').exists()).toBe(true)
+  })
+
   it('loads another tab and language, and says French has no trending list instead of leaving a gap', async () => {
     const { wrapper } = await render()
     mocks.fetchTab.mockResolvedValue(
