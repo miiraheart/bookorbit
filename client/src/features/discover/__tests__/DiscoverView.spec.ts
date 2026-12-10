@@ -170,6 +170,18 @@ describe('DiscoverView', () => {
     expect(band.find('.w-24').exists()).toBe(true)
   })
 
+  it('leaves the extra facts out of a featured band that has a blurb', async () => {
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({ featured: discoverItem('900', { description: 'A sweeping tale.', avgRating: 4.1, appearances: [{ shelf: 'trending', tab: 'romance', rank: 2, award: null }] }) }),
+    )
+    const { wrapper } = await render()
+    const band = wrapper.get('[data-testid="discover-featured"]')
+
+    expect(band.find('[data-testid="discover-featured-rating"]').exists()).toBe(false)
+    expect(band.find('[data-testid="discover-featured-genres"]').exists()).toBe(false)
+    expect(band.get('[data-testid="discover-featured-actions"]').classes()).toContain('mt-auto')
+  })
+
   it('loads another tab and language, and says French has no trending list instead of leaving a gap', async () => {
     const { wrapper } = await render()
     mocks.fetchTab.mockResolvedValue(

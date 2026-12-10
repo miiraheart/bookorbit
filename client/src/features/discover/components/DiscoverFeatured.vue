@@ -55,20 +55,22 @@ function handleRequest(kind: BookRequestMediaKind) {
       <span v-if="badge" class="w-fit rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary" data-testid="discover-featured-badge">{{
         badge
       }}</span>
-      <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-xs text-muted-foreground" data-testid="discover-featured-rating">
-        <Star class="size-3.5 shrink-0 fill-current text-primary" aria-hidden="true" />
-        {{ formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
-        <template v-if="item.ratingsCount">
-          <span aria-hidden="true">·</span>
-          {{ dt('ratings', { count: item.ratingsCount }) }}
-        </template>
-      </p>
-      <p v-if="also" class="text-xs text-muted-foreground" data-testid="discover-featured-also">{{ also }}</p>
-      <ul v-if="genres.length > 0" class="flex flex-wrap gap-1.5" data-testid="discover-featured-genres">
-        <li v-for="genre in genres" :key="genre" class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-          {{ dt(`tabs.${genre}`) }}
-        </li>
-      </ul>
+      <template v-if="compact">
+        <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-xs text-muted-foreground" data-testid="discover-featured-rating">
+          <Star class="size-3.5 shrink-0 fill-current text-primary" aria-hidden="true" />
+          {{ formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+          <template v-if="item.ratingsCount">
+            <span aria-hidden="true">·</span>
+            {{ dt('ratings', { count: item.ratingsCount }) }}
+          </template>
+        </p>
+        <p v-if="also" class="text-xs text-muted-foreground" data-testid="discover-featured-also">{{ also }}</p>
+        <ul v-if="genres.length > 0" class="flex flex-wrap gap-1.5" data-testid="discover-featured-genres">
+          <li v-for="genre in genres" :key="genre" class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+            {{ dt(`tabs.${genre}`) }}
+          </li>
+        </ul>
+      </template>
       <p v-if="item.description" class="line-clamp-4 text-sm text-foreground/90 sm:line-clamp-3" data-testid="discover-featured-blurb">
         {{ item.description }}
       </p>
