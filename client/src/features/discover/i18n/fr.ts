@@ -31,6 +31,7 @@ export const FR: DiscoverMessages = {
   open: 'Ouvrir',
   openInLibrary: 'Ouvrir dans la bibliothèque',
   maybeInLibrary: 'Peut-être dans la bibliothèque',
+  checkYourCopy: 'Voir votre exemplaire',
   frenchTrendingUnavailable: 'Pas encore de tendances en français. Les choix français viennent des prix littéraires.',
   rowUnavailable: 'Pas encore de source pour cette langue.',
   rowEmpty: 'Rien ici pour le moment.',

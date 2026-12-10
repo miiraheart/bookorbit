@@ -30,6 +30,7 @@ export const EN = {
   open: 'Open',
   openInLibrary: 'Open in library',
   maybeInLibrary: 'Maybe in library',
+  checkYourCopy: 'Check your copy',
   frenchTrendingUnavailable: 'No French trending list yet. French picks come from the literary prizes.',
   rowUnavailable: 'No source for this language yet.',
   rowEmpty: 'Nothing here yet.',
