@@ -97,6 +97,7 @@ function handleView(kind: BookRequestMediaKind) {
         <ListChecks class="size-4 mr-2" aria-hidden="true" />
         {{ gt(selected ? 'deselect' : 'select') }}
       </DropdownMenuItem>
+      <slot />
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

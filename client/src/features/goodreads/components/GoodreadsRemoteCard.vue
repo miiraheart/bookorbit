@@ -162,7 +162,9 @@ function handleToggle() {
                   @read-along="handleReadAlong"
                   @info="handleOpen"
                   @toggle="handleToggle"
-                />
+                >
+                  <slot name="menu" />
+                </GoodreadsRemoteMenu>
               </div>
             </div>
           </div>
@@ -184,7 +186,9 @@ function handleToggle() {
             @read-along="handleReadAlong"
             @info="handleOpen"
             @toggle="handleToggle"
-          />
+          >
+            <slot name="menu" />
+          </GoodreadsRemoteMenu>
         </div>
         <span class="mt-0.5 block truncate text-[0.675rem] leading-[0.875rem] text-muted-foreground">{{ authorLine }}</span>
       </div>

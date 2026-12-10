@@ -143,4 +143,27 @@ describe('GoodreadsRemoteMenu', () => {
     expect(wrapper.emitted('info')).toHaveLength(1)
     expect(wrapper.emitted('toggle')).toHaveLength(1)
   })
+
+  it('ends with the items the page passes in, after its own', async () => {
+    const router = makeRouter()
+    await router.push('/')
+    const wrapper = mount(GoodreadsRemoteMenu, {
+      props: { row: row(), canRequest: true, variant: 'label' as const, plain: true },
+      slots: { default: '<div data-testid="extra-item">Add to Next Up</div>' },
+      global: {
+        plugins: [router],
+        stubs: {
+          DropdownMenu: passThrough,
+          DropdownMenuTrigger: passThrough,
+          DropdownMenuContent: passThrough,
+          DropdownMenuItem: { template: '<div role="menuitem"><slot /></div>' },
+          DropdownMenuSeparator: true,
+        },
+      },
+    })
+
+    const items = wrapper.findAll('[data-testid]').map((node) => node.attributes('data-testid'))
+    expect(items.at(-1)).toBe('extra-item')
+    expect(items).toContain('goodreads-menu-info')
+  })
 })
