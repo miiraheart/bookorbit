@@ -57,8 +57,14 @@ interface Answer {
   retryAfterSeconds?: number;
 }
 
+/** Bot-challenge markers in a body. A real page may mention them, so only a refused answer or a page that parsed to nothing is judged by them. */
+export function hasChallengeMarkers(body: string): boolean {
+  return isWafChallenge(200, body) || /captcha/i.test(body);
+}
+
 function isChallenge(status: number, body: string): boolean {
-  return status === 403 || isWafChallenge(status, body) || /captcha/i.test(body);
+  if (status === 403 || status === 202) return true;
+  return (status < 200 || status >= 300) && hasChallengeMarkers(body);
 }
 
 function isRetryable(status: number): boolean {

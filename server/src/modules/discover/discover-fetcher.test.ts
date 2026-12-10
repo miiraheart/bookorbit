@@ -90,12 +90,18 @@ describe('DiscoverFetcher', () => {
   it.each([
     ['a 202 challenge page', { status: 202 }],
     ['a 403', { status: 403 }],
-    ['a captcha in a 200 page', { status: 200, body: '<form id="captcha-form"></form>' }],
-    ['the AWS WAF script', { status: 200, body: '<script>window.awsWafCookieDomainList = []</script>' }],
+    ['a captcha in a refused page', { status: 503, body: '<form id="captcha-form"></form>' }],
+    ['the AWS WAF script in a refused page', { status: 405, body: '<script>window.awsWafCookieDomainList = []</script>' }],
   ])('stops on %s without retrying', async (_, answer) => {
     const { fetcher } = setup([answer]);
     await expect(fetcher.page('/genres/most_read/fantasy')).rejects.toBeInstanceOf(DiscoverChallengeError);
     expect(fetcher.requests).toBe(1);
+  });
+
+  it('hands back a 200 page that mentions a captcha, for its parser to judge', async () => {
+    const body = '<html><script>var captcha = null;</script></html>';
+    const { fetcher } = setup([{ status: 200, body }]);
+    await expect(fetcher.page('/genres/most_read/fantasy')).resolves.toBe(body);
   });
 
   it('refuses to send past the cap, retries included', async () => {

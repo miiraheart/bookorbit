@@ -21,6 +21,7 @@ const PAGES: Record<string, string> = {
   '/award/show/23-nebula-award': fixture('award-nebula.html'),
   '/award/show/34922-international-booker-prize': fixture('award-international-booker.html'),
   '/award/show/862-prix-femina': fixture('award-femina.html'),
+  '/award/show/2988-prix-renaudot': fixture('award-renaudot.html'),
 };
 
 function pageFor(path: string): { status: number; body: string } {
@@ -124,6 +125,35 @@ describe('DiscoverRefreshService', () => {
     const { service, failed } = setup({ feeds: freshAwards, override: (path) => (path.endsWith('/horror') ? { status: 200, body: thin } : null) });
     await service.run(false);
     expect(failed).toEqual([['gr:most_read:horror', 'only 1 books parsed']]);
+  });
+
+  it('stops the whole pass on a challenge served as a 200 page that parses to nothing', async () => {
+    const { service, paths, failed } = setup({ override: () => ({ status: 200, body: '<html><form id="captcha-form"></form></html>' }) });
+    const status = await service.run(true);
+    expect(paths).toHaveLength(1);
+    expect(failed).toEqual([[`gr:most_read:${TRENDING_GENRES[0].slug}`, `bot challenge on /genres/most_read/${TRENDING_GENRES[0].slug}`]]);
+    expect(status.stopReason).toContain('bot challenge');
+  });
+
+  it('reads a full real award page that mentions a captcha, keeping the main prize only', async () => {
+    const renaudot = '/award/show/2988-prix-renaudot';
+    const { service, replaced } = setup({
+      feeds: freshAwards,
+      override: (path) => (path === renaudot ? { status: 200, body: `${PAGES[renaudot]}<script>var captcha = null;</script>` } : null),
+    });
+    const status = await service.run(true);
+    expect(status.stopReason).toBeNull();
+    const feed = replaced.find((result) => result.feedKey === 'gr:award:renaudot')!;
+    expect(feed.language).toBe('fr');
+    expect(feed.entries.map((entry) => [entry.award?.year, entry.book.title])).toEqual([
+      [2024, 'Jacaranda'],
+      [2023, 'Les Insolents'],
+      [2022, 'Performance'],
+      [2021, 'Premier sang'],
+      [2020, 'Histoire du fils'],
+      [2019, 'La Panthère des neiges'],
+      [2018, 'Le Sillon'],
+    ]);
   });
 
   it('stops the whole pass on a bot challenge, without retrying or touching the feeds after it', async () => {

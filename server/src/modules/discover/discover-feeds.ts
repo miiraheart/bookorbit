@@ -1,7 +1,7 @@
 import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
 
 import { CHOICE_CATEGORY_TABS, DISCOVER_POLITENESS, type JuriedPrize } from './discover.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
 import { parseAwardPage, type AwardRow } from './parsers/goodreads-award.parser';
 import { parseChoiceCategory, parseChoiceIndex, type ChoiceCategoryLink } from './parsers/goodreads-choice.parser';
 import { parseGenreMostRead } from './parsers/goodreads-genre.parser';
@@ -46,24 +46,34 @@ function entriesFor(books: readonly ParsedBook[], tabs: readonly DiscoverGenreTa
   return tabs.flatMap((tab) => books.map((book, index) => ({ book, tab, rank: index + 1, award: award(index) })));
 }
 
+/** A page that parsed to nothing but carries challenge markers was a challenge served as a success. */
+function stopIfChallenge<T>(path: string, html: string, rows: readonly T[]): readonly T[] {
+  if (rows.length === 0 && hasChallengeMarkers(html)) throw new DiscoverChallengeError(path);
+  return rows;
+}
+
 export async function fetchTrendingFeed(fetcher: DiscoverFetcher, slug: string, tab: DiscoverGenreTab): Promise<FeedResult> {
-  const html = await fetcher.page(`/genres/most_read/${slug}`);
+  const path = `/genres/most_read/${slug}`;
+  const html = await fetcher.page(path);
   if (html === null) throw new Error(`no genre page for ${slug}`);
-  return { feedKey: trendingFeedKey(slug), shelf: 'trending', language: 'en', entries: entriesFor(parseGenreMostRead(html), [tab], () => null) };
+  const books = stopIfChallenge(path, html, parseGenreMostRead(html));
+  return { feedKey: trendingFeedKey(slug), shelf: 'trending', language: 'en', entries: entriesFor(books, [tab], () => null) };
 }
 
 /** The year's categories that map to a tab; null when Goodreads has no index for that year yet. */
 export async function fetchChoiceIndex(fetcher: DiscoverFetcher, year: number): Promise<ChoiceCategoryLink[] | null> {
-  const html = await fetcher.page(`/choiceawards/best-books-${year}`);
+  const path = `/choiceawards/best-books-${year}`;
+  const html = await fetcher.page(path);
   if (html === null) return null;
-  const links = parseChoiceIndex(html, year).filter((link) => CHOICE_CATEGORY_TABS[link.category]);
+  const links = stopIfChallenge(path, html, parseChoiceIndex(html, year)).filter((link) => CHOICE_CATEGORY_TABS[link.category]);
   return links.length > 0 ? links : null;
 }
 
 export async function fetchChoiceFeed(fetcher: DiscoverFetcher, year: number, link: ChoiceCategoryLink, withNominees: boolean): Promise<FeedResult> {
-  const html = await fetcher.page(`/choiceawards/${link.slug}`);
+  const path = `/choiceawards/${link.slug}`;
+  const html = await fetcher.page(path);
   if (html === null) throw new Error(`no Choice page ${link.slug}`);
-  const nominees = parseChoiceCategory(html).filter((book) => withNominees || book.role === 'winner');
+  const nominees = stopIfChallenge(path, html, parseChoiceCategory(html)).filter((book) => withNominees || book.role === 'winner');
   const name = `Goodreads Choice: ${link.label}`.slice(0, 120);
   return {
     feedKey: choiceFeedKey(year, link.category),
@@ -92,7 +102,7 @@ export async function fetchPrizeFeed(fetcher: DiscoverFetcher, prize: JuriedPriz
     const html = await fetcher.page(path);
     if (html === null) throw new Error(`no award page ${path}`);
     const parsed = parseAwardPage(html);
-    const selected = selectPrizeRows(parsed.rows, prize, fromYear);
+    const selected = selectPrizeRows(stopIfChallenge(path, html, parsed.rows), prize, fromYear);
     for (const row of selected.kept) if (!kept.some((seen) => seen.goodreadsId === row.goodreadsId)) kept.push(row);
     if (selected.done || selected.kept.length === 0) break;
     path = parsed.nextPath;
