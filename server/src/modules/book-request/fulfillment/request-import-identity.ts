@@ -56,7 +56,10 @@ export function requestImportIdentity(
     (identity as Record<string, unknown>)[field] = own !== undefined ? own : LIST_FIELDS.has(field) ? [] : null;
   }
 
-  identity.language = importLanguage(embedded, fetched, language, disagrees);
+  const filedLanguage = importLanguage(embedded, fetched, language, disagrees);
+  // A file stating junk ("und", "eee") must not have it carried onto the book by the merge.
+  if (filedLanguage !== null) identity.language = filedLanguage;
+  else if (embedded?.language?.trim()) identity.language = null;
 
   const title = request.title.trim() || embedded?.title?.trim();
   if (title) identity.title = title;
