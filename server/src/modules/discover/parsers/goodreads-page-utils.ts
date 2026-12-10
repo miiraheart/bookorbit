@@ -13,6 +13,9 @@ export interface ParsedBook {
 const BOOK_ID_RE = /\/book\/show\/(\d+)/;
 const COVER_SIZE_RE = /\._S[XY]\d+_(?=\.\w+$)/;
 const RATING_RE = /([\d.]+)\s+avg rating\s*[-\u2014\u2013]\s*([\d,]+)\s+ratings?/;
+/** Shelf pages print the label first: "avg rating 4.47 - 11,949,548 ratings". */
+const RATING_LABEL_FIRST_RE = /avg rating\s+([\d.]+)\s*[-\u2014\u2013]\s*([\d,]+)\s+ratings?/;
+const VOTES_RE = /([\d,]+)\s+people\s+(?:voted|read it)/;
 const PUBLISHED_RE = /published\s+(\d{4})/;
 
 export function squash(value: string): string {
@@ -30,11 +33,26 @@ export function largeCover(src: string | undefined): string | null {
 }
 
 export function parseRating(text: string): { avgRating: number | null; ratingsCount: number | null } {
-  const match = RATING_RE.exec(squash(text));
+  const squashed = squash(text);
+  const match = RATING_RE.exec(squashed) ?? RATING_LABEL_FIRST_RE.exec(squashed);
   if (!match) return { avgRating: null, ratingsCount: null };
   const avg = Number(match[1]);
   const count = Number(match[2].replace(/,/g, ''));
   return { avgRating: Number.isFinite(avg) ? avg : null, ratingsCount: Number.isFinite(count) ? count : null };
+}
+
+/** "46,779 people voted" on a list, "29,764 people read it" on a chart. */
+export function parseVotes(text: string): number | null {
+  const match = VOTES_RE.exec(squash(text));
+  if (!match) return null;
+  const count = Number(match[1].replace(/,/g, ''));
+  return Number.isFinite(count) ? count : null;
+}
+
+/** A count printed with thousands separators, such as "4,906". */
+export function parseCount(text: string | undefined): number | null {
+  const digits = text?.replace(/[^\d]/g, '') ?? '';
+  return digits ? Number(digits) : null;
 }
 
 export function parsePublishedYear(text: string): number | null {
