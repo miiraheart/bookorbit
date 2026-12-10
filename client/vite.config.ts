@@ -1,5 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { Agent } from 'node:http'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -13,6 +15,13 @@ const apiAgent = new Agent({ keepAlive: true })
 const apiTarget = process.env.BOOKORBIT_API_TARGET ?? 'http://localhost:6262'
 const offlineShellUrl = '__bookorbit_offline_shell'
 const localeCatalogModule = /[\\/]src[\\/]locales[\\/]([A-Za-z-]+)\.json(?:\?.*)?$/
+// The push handlers live in public/push-sw.js under a fixed name. Versioning the import by its
+// content changes sw.js whenever they change, so the browser installs the new worker and cannot
+// keep running a stale copy of them.
+const pushWorkerVersion = createHash('sha256')
+  .update(readFileSync(new URL('./public/push-sw.js', import.meta.url)))
+  .digest('hex')
+  .slice(0, 12)
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -92,10 +101,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: [`push-sw.js?v=${pushWorkerVersion}`],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         // Lucide icon files and non-English catalogs are fetched on demand and cached at runtime
         // below; precaching them would download every icon and every language on install.
-        globIgnores: ['**/assets/foliate/**', '**/assets/lucide/**', '**/assets/locale-catalog-*.js'],
+        globIgnores: ['**/assets/foliate/**', '**/assets/lucide/**', '**/assets/locale-catalog-*.js', 'push-sw.js'],
         // Keep the offline shell at a separate path. Workbox maps '/' and its query variants to
         // precached index.html before the NetworkFirst route can contact the auth proxy.
         manifestTransforms: [
