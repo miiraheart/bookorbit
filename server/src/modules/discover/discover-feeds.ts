@@ -26,6 +26,8 @@ export interface FeedResult {
   shelf: DiscoverShelf;
   language: DiscoverLanguage;
   entries: FeedEntry[];
+  /** Fewer distinct books than this means the page did not parse: the stored rows stay. Defaults to `minRowsPerFeed`. */
+  minBooks?: number;
 }
 
 export const trendingFeedKey = (slug: string) => `gr:most_read:${slug}`;
@@ -68,6 +70,7 @@ export async function fetchChoiceFeed(fetcher: DiscoverFetcher, year: number, li
     shelf: 'award',
     language: 'en',
     entries: entriesFor(nominees, CHOICE_CATEGORY_TABS[link.category] ?? [], (index) => ({ name, year, role: nominees[index].role })),
+    minBooks: withNominees ? undefined : 1,
   };
 }
 

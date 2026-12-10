@@ -4,7 +4,8 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 
 import { JURIED_PRIZES } from '../discover.config';
-import { selectPrizeRows } from '../discover-feeds';
+import type { DiscoverFetcher } from '../discover-fetcher';
+import { fetchChoiceFeed, selectPrizeRows } from '../discover-feeds';
 import { parseAwardPage } from './goodreads-award.parser';
 import { parseChoiceCategory, parseChoiceIndex } from './goodreads-choice.parser';
 import { parseGenreMostRead } from './goodreads-genre.parser';
@@ -69,6 +70,24 @@ describe('Choice Awards pages', () => {
     expect(nominees[0].description).toContain('Wilbur Budd');
     expect(nominees.slice(1).every((book) => book.role === 'nominee' && book.description === null)).toBe(true);
     expect(nominees[1].coverUrl).toMatch(/_SY475_\.jpg$/);
+  });
+});
+
+describe('Choice feed', () => {
+  const fetcher = { page: () => Promise.resolve(fixture('choice-fantasy-2026.html')) } as unknown as DiscoverFetcher;
+  const link = { category: 'fantasy', slug: 'readers-favorite-fantasy-books-2026', label: 'Fantasy' };
+
+  it('keeps the nominees marked as such, with the default minimum', async () => {
+    const feed = await fetchChoiceFeed(fetcher, 2026, link, true);
+    expect(feed.entries.map((entry) => entry.award?.role)).toEqual(['winner', 'nominee', 'nominee', 'nominee', 'nominee', 'nominee']);
+    expect(feed.entries[0].award).toEqual({ name: 'Goodreads Choice: Fantasy', year: 2026, role: 'winner' });
+    expect(feed.minBooks).toBeUndefined();
+  });
+
+  it('keeps only the winner when nominees are off, and accepts that single book', async () => {
+    const feed = await fetchChoiceFeed(fetcher, 2026, link, false);
+    expect(feed.entries.map((entry) => entry.book.goodreadsId)).toEqual(['242380266']);
+    expect(feed.minBooks).toBe(1);
   });
 });
 

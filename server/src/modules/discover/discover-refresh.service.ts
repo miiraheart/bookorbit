@@ -145,7 +145,7 @@ export class DiscoverRefreshService {
     try {
       const result = await load();
       const books = new Set(result.entries.map((entry) => entry.book.goodreadsId)).size;
-      if (books < DISCOVER_POLITENESS.minRowsPerFeed) {
+      if (books < (result.minBooks ?? DISCOVER_POLITENESS.minRowsPerFeed)) {
         await this.fail(feedKey, new Error(`only ${books} books parsed`));
         return;
       }
