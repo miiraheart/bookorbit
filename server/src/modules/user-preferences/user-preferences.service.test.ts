@@ -17,6 +17,7 @@ import {
   STYLE_IDS,
   SUPPORTED_LOCALES,
   SURFACE_PALETTE_IDS,
+  WALLPAPER_IDS,
 } from '@bookorbit/types';
 
 import { UserPreferencesRepository } from './user-preferences.repository';
@@ -390,6 +391,51 @@ describe('UserPreferencesService', () => {
 
   it.each(['checkers', 'Warp', 1])('upsertThemePreferences rejects glowTexture %s', async (glowTexture) => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, glowTexture } as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
+  it('upsertThemePreferences accepts a full set of glass settings at their bounds', async () => {
+    const preferences: ThemePreferences = {
+      ...validThemePreferences,
+      style: 'glass',
+      glassPanelOpacity: 20,
+      glassPanelBlur: 32,
+      wallpaper: 'custom',
+      wallpaperBlur: 40,
+      wallpaperDim: 0,
+      reduceTransparency: true,
+      wallpaperVersion: 1765400000123,
+    };
+
+    await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+  });
+
+  it.each(WALLPAPER_IDS)('upsertThemePreferences accepts the %s wallpaper', async (wallpaper) => {
+    const preferences = { ...validThemePreferences, wallpaper };
+
+    await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+  });
+
+  it.each([
+    ['glassPanelOpacity', 19],
+    ['glassPanelOpacity', 101],
+    ['glassPanelOpacity', 55.5],
+    ['glassPanelBlur', -1],
+    ['glassPanelBlur', 33],
+    ['wallpaperBlur', 41],
+    ['wallpaperDim', 91],
+    ['wallpaperDim', -5],
+    ['wallpaper', 'beach'],
+    ['wallpaper', 'url(evil)'],
+    ['reduceTransparency', 'yes'],
+    ['wallpaperVersion', -1],
+    ['wallpaperVersion', 1.5],
+  ])('upsertThemePreferences rejects %s %s', async (field, value) => {
+    await expect(service.upsertThemePreferences(11, { ...validThemePreferences, [field]: value } as never)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(repo.upsert).not.toHaveBeenCalled();
   });
 

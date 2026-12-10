@@ -118,7 +118,7 @@ export const DEFAULT_GLOW_TEXTURE: GlowTexture = "galaxy";
 
 /** A whole visual style: surfaces, type, shell material and component accents. Independent of
  *  mode, accent, radius and background, which keep their values when the style changes. */
-export const STYLE_IDS = ["bookorbit", "nostalgia"] as const;
+export const STYLE_IDS = ["bookorbit", "nostalgia", "glass"] as const;
 export type Style = (typeof STYLE_IDS)[number];
 export const DEFAULT_STYLE: Style = "nostalgia";
 
@@ -147,6 +147,31 @@ export const SURFACE_PALETTE_IDS = [
 export type SurfacePalette = (typeof SURFACE_PALETTE_IDS)[number];
 export const DEFAULT_SURFACE_PALETTE: SurfacePalette = "steel";
 
+/** Glass style: how much of the panel colour fills a panel, in percent. */
+export const GLASS_PANEL_OPACITY_MIN = 20;
+export const GLASS_PANEL_OPACITY_MAX = 100;
+export const GLASS_PANEL_OPACITY_DEFAULT = 55;
+
+/** Glass style: backdrop blur behind panels, in px. */
+export const GLASS_PANEL_BLUR_MIN = 0;
+export const GLASS_PANEL_BLUR_MAX = 32;
+export const GLASS_PANEL_BLUR_DEFAULT = 16;
+
+/** The picture behind the glass style: none, a built-in gradient, or the user's own upload ("custom"). */
+export const WALLPAPER_IDS = ["none", "aurora", "lagoon", "dusk", "meadow", "ember", "nebula", "custom"] as const;
+export type Wallpaper = (typeof WALLPAPER_IDS)[number];
+export const DEFAULT_WALLPAPER: Wallpaper = "aurora";
+
+/** Blur applied to the wallpaper itself, in px. */
+export const WALLPAPER_BLUR_MIN = 0;
+export const WALLPAPER_BLUR_MAX = 40;
+export const WALLPAPER_BLUR_DEFAULT = 0;
+
+/** Scrim in the theme's background colour over the wallpaper, in percent. */
+export const WALLPAPER_DIM_MIN = 0;
+export const WALLPAPER_DIM_MAX = 90;
+export const WALLPAPER_DIM_DEFAULT = 35;
+
 export interface ThemePreferences {
   theme: Theme;
   accent: Accent;
@@ -164,4 +189,14 @@ export interface ThemePreferences {
   glowReach?: number;
   /** Optional for the same reason; absent means DEFAULT_GLOW_TEXTURE. */
   glowTexture?: GlowTexture;
+  /** Glass style settings. Each is optional for the same reason; absent means its default. */
+  glassPanelOpacity?: number;
+  glassPanelBlur?: number;
+  wallpaper?: Wallpaper;
+  wallpaperBlur?: number;
+  wallpaperDim?: number;
+  /** Solid panels and no blur, whatever the sliders say. */
+  reduceTransparency?: boolean;
+  /** Version of the uploaded wallpaper (its file time), so its URL changes when the picture does. 0 means none. */
+  wallpaperVersion?: number;
 }
