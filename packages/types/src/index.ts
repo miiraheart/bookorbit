@@ -129,3 +129,4 @@ export * from "./story-guide-fixes";
 export * from "./setup-overview";
 export * from "./goodreads";
 export * from "./author-works";
+export * from "./discover";
