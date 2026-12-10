@@ -715,6 +715,7 @@ describe('Book requests (e2e)', () => {
           closed: 2,
           hidden: 1,
           awaitingManualPick: 1,
+          autoGrabEnabled: false,
         } satisfies BookRequestViewCounts);
 
         const counts = mine.json() as BookRequestViewCounts;
@@ -726,7 +727,16 @@ describe('Book requests (e2e)', () => {
         // The approver hid nothing, so the requester's hidden row is an ordinary closed one here.
         const all = await inject('GET', `/admin/book-requests/view-counts?${q}`, moderator);
         expect(all.statusCode, all.body).toBe(200);
-        expect(all.json()).toEqual({ active: 4, needs_action: 2, in_progress: 0, finished: 0, closed: 3, hidden: 0, awaitingManualPick: 1 });
+        expect(all.json()).toEqual({
+          active: 4,
+          needs_action: 2,
+          in_progress: 0,
+          finished: 0,
+          closed: 3,
+          hidden: 0,
+          awaitingManualPick: 1,
+          autoGrabEnabled: false,
+        });
         expect((await inject('GET', `/admin/book-requests/view-counts?${q}`, requester)).statusCode).toBe(403);
       },
       SCENARIO_TIMEOUT_MS,
@@ -927,9 +937,14 @@ describe('Book requests (e2e)', () => {
         });
         expect(added.statusCode).toBe(201);
         const { request } = added.json() as BookRequestSubmitResult;
-        expect(request.targetBookId).toBe(bookId);
-        // The book decides where the format lands, whatever library the form had selected.
-        expect(request.targetLibraryId).toBe(folderLibrary.libraryId);
+        // The format lands in the library named for it, linked to the book rather than joining its folder.
+        expect(request.targetBookId).toBeNull();
+        expect(request.targetLibraryId).toBe(library.libraryId);
+        const [row] = await ctx.db
+          .select({ sourceBookId: schema.bookRequests.sourceBookId })
+          .from(schema.bookRequests)
+          .where(eq(schema.bookRequests.id, request.id));
+        expect(row?.sourceBookId).toBe(bookId);
 
         const duplicate = await inject('POST', '/book-requests', requester, {
           title: `Joined ${randomUUID()}`,
@@ -984,12 +999,19 @@ describe('Book requests (e2e)', () => {
         ];
         const visible = await inject('POST', '/book-requests/availability', requester, { items: queries });
         expect(visible.statusCode).toBe(200);
-        expect(visible.json()).toMatchObject([{ ownedBookId: bookId }, { ownedBookId: null }]);
+        // A title alone is never a sure match, so the comic is only possibly owned.
+        expect(visible.json()).toMatchObject([
+          { ownedBookId: null, possiblyOwnedBookId: bookId },
+          { ownedBookId: null, possiblyOwnedBookId: null },
+        ]);
 
         const stranger = await createUserAndLogin(ctx, { permissions: REQUESTER_PERMISSIONS });
         const hidden = await inject('POST', '/book-requests/availability', stranger, { items: queries });
         expect(hidden.statusCode).toBe(200);
-        expect(hidden.json()).toMatchObject([{ ownedBookId: null }, { ownedBookId: null }]);
+        expect(hidden.json()).toMatchObject([
+          { ownedBookId: null, possiblyOwnedBookId: null },
+          { ownedBookId: null, possiblyOwnedBookId: null },
+        ]);
       },
       SCENARIO_TIMEOUT_MS,
     );
