@@ -239,6 +239,7 @@ These are the variables you are most likely to need during development. See `ser
 | `APP_DATA_PATH`       | Storage for covers, avatars, cache   | `../local/data`                                           |
 | `LIBRARY_BROWSE_ROOT` | Library folder picker root           | `/`                                                       |
 | `APP_URL`             | Base URL for email links             | `http://localhost:6263`                                   |
+| `PUSH_VAPID_SUBJECT`  | https URL sent to web push services  | `APP_URL` if https, else push is off                      |
 | `SWAGGER_ENABLED`     | Serve Swagger UI and OpenAPI JSON    | `false`                                                   |
 | `DISABLE_LOCAL_AUTH`  | Disable password authentication      | `false`                                                   |
 | `AI_ENCRYPTION_KEY`   | Encrypts AI provider keys            | unset; see [AI_PROVIDERS.md](AI_PROVIDERS.md)             |

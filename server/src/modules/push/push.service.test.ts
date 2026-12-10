@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import * as webPush from 'web-push';
 
 import type { PushTarget } from './push.repository';
@@ -135,13 +135,39 @@ describe('PushService', () => {
       expect(repo.recordOutcomes).toHaveBeenCalledWith({ succeeded: [1], failed: [], expired: [] });
     });
 
-    it('falls back to the project url as VAPID subject when the app url is not https', async () => {
-      service = new PushService(repo as never, { appUrl: 'http://localhost:6263' } as never);
+    it('uses the explicit VAPID subject setting when present', async () => {
+      service = new PushService(repo as never, { appUrl: 'https://books.example.org', pushVapidSubject: 'https://push.example.net' } as never);
       repo.findTargets.mockResolvedValue([target(1)]);
 
       await service.sendToUsers([{ userId: 1, message }]);
 
-      expect(sendNotification.mock.calls[0]![2]!.vapidDetails!.subject).toBe('https://bookorbit.app');
+      expect(sendNotification.mock.calls[0]![2]!.vapidDetails!.subject).toBe('https://push.example.net');
+    });
+
+    it('disables sending with one warning when the app url is not https, instead of inventing a domain', async () => {
+      service = new PushService(repo as never, { appUrl: 'http://localhost:6263' } as never);
+      repo.findTargets.mockResolvedValue([target(1)]);
+
+      const result = await service.sendToUsers([{ userId: 1, message }]);
+
+      expect(service.sendingEnabled).toBe(false);
+      expect(result).toEqual({ devices: 0, sent: 0, failed: 0, expired: 0 });
+      expect(sendNotification).not.toHaveBeenCalled();
+      expect(repo.findTargets).not.toHaveBeenCalled();
+      expect(logs.filter((line) => line.includes('push sending disabled'))).toHaveLength(1);
+      expect(logs.join('\n')).not.toContain('bookorbit.app');
+    });
+
+    it('disables sending when the subject setting is an email address, without logging it', async () => {
+      service = new PushService(repo as never, { appUrl: 'https://books.example.org', pushVapidSubject: 'mailto:someone@example.org' } as never);
+      repo.findTargets.mockResolvedValue([target(1)]);
+
+      await service.sendToUsers([{ userId: 1, message }]);
+
+      expect(service.sendingEnabled).toBe(false);
+      expect(sendNotification).not.toHaveBeenCalled();
+      expect(logs.join('\n')).toContain('PUSH_VAPID_SUBJECT looks like an email address');
+      expect(logs.join('\n')).not.toContain('someone@example.org');
     });
 
     it('deletes subscriptions the push service reports gone (404/410) and counts other failures', async () => {
@@ -234,6 +260,13 @@ describe('PushService', () => {
   });
 
   describe('sendTest', () => {
+    it('answers 503 when sending is disabled', async () => {
+      service = new PushService(repo as never, { appUrl: 'http://192.168.1.20:3000' } as never);
+
+      await expect(service.sendTest(9, {})).rejects.toThrow(ServiceUnavailableException);
+      expect(sendNotification).not.toHaveBeenCalled();
+    });
+
     it("pushes only to the caller's devices with the given text", async () => {
       repo.findTargets.mockResolvedValue([target(5, 9)]);
 

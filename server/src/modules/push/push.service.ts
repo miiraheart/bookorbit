@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, InternalServerErrorException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import * as webPush from 'web-push';
 import type { PushDeliveryResult, PushMessage, SavePushSubscriptionRequest } from '@bookorbit/types';
@@ -7,13 +7,13 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { appConfig } from '../../config/config';
 import { ConcurrencyGate } from './lib/concurrency-gate';
 import { buildPushMessage, isAllowedPushEndpoint, pushEndpointHost } from './lib/push-message';
+import { resolveVapidSubject, VAPID_SUBJECT_SETTING } from './lib/vapid-subject';
 import { PushRepository, type PushTarget } from './push.repository';
 
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 20;
 export const PUSH_SEND_CONCURRENCY = 8;
 export const PUSH_TTL_SECONDS = 24 * 60 * 60;
 const PUSH_SEND_TIMEOUT_MS = 10_000;
-const FALLBACK_VAPID_SUBJECT = 'https://bookorbit.app';
 const TEST_TITLE = 'BookOrbit';
 const TEST_BODY = 'Push notifications work on this device.';
 
@@ -39,11 +39,21 @@ export class PushService {
   private readonly logger = new Logger(PushService.name);
   private readonly gate = new ConcurrencyGate(PUSH_SEND_CONCURRENCY);
   private vapidKeys: Promise<VapidKeyPair> | null = null;
+  private readonly vapidSubject: string | null;
 
   constructor(
     private readonly repo: PushRepository,
-    @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
-  ) {}
+    @Inject(appConfig.KEY) app: ConfigType<typeof appConfig>,
+  ) {
+    const resolved = resolveVapidSubject(app.pushVapidSubject, app.appUrl);
+    this.vapidSubject = resolved.subject;
+    if (resolved.reason) this.logger.warn(`[push.config] [fail] reason="${resolved.reason}" - push sending disabled`);
+  }
+
+  /** False when no usable VAPID subject is configured; subscriptions are still kept for later. */
+  get sendingEnabled(): boolean {
+    return this.vapidSubject !== null;
+  }
 
   async getPublicKey(): Promise<string> {
     return (await this.loadVapidKeys()).publicKey;
@@ -70,6 +80,9 @@ export class PushService {
 
   /** Pushes to the caller's own devices only; the result tells the client whether anything arrived. */
   async sendTest(userId: number, text: { title?: string; body?: string }): Promise<PushDeliveryResult> {
+    if (!this.vapidSubject) {
+      throw new ServiceUnavailableException(`Push sending is disabled on this server: set ${VAPID_SUBJECT_SETTING} to its public https URL`);
+    }
     const message = buildPushMessage({ title: text.title || TEST_TITLE, body: text.body || TEST_BODY, actionUrl: '/', tag: 'push-test' });
     return this.sendToUsers([{ userId, message }]);
   }
@@ -80,7 +93,8 @@ export class PushService {
    */
   async sendToUsers(messages: UserPushMessage[]): Promise<PushDeliveryResult> {
     const result: PushDeliveryResult = { devices: 0, sent: 0, failed: 0, expired: 0 };
-    if (messages.length === 0) return result;
+    const subject = this.vapidSubject;
+    if (messages.length === 0 || !subject) return result;
     const startedAt = Date.now();
     try {
       const targets = await this.repo.findTargets([...new Set(messages.map((m) => m.userId))]);
@@ -91,7 +105,7 @@ export class PushService {
       const sends = messages.flatMap(({ userId, message }) => (byUser.get(userId) ?? []).map((target) => ({ target, message })));
       result.devices = sends.length;
 
-      const outcomes = await Promise.all(sends.map(({ target, message }) => this.gate.run(() => this.sendOne(target, message, keys))));
+      const outcomes = await Promise.all(sends.map(({ target, message }) => this.gate.run(() => this.sendOne(target, message, keys, subject))));
       const ids = { succeeded: [] as number[], failed: [] as number[], expired: [] as number[] };
       outcomes.forEach((outcome, index) => {
         const id = sends[index]!.target.subscriptionId;
@@ -109,10 +123,10 @@ export class PushService {
     return result;
   }
 
-  private async sendOne(target: PushTarget, message: PushMessage, keys: VapidKeyPair): Promise<SendOutcome> {
+  private async sendOne(target: PushTarget, message: PushMessage, keys: VapidKeyPair, subject: string): Promise<SendOutcome> {
     try {
       await webPush.sendNotification({ endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } }, JSON.stringify(message), {
-        vapidDetails: { subject: this.vapidSubject(), publicKey: keys.publicKey, privateKey: keys.privateKey },
+        vapidDetails: { subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
         TTL: PUSH_TTL_SECONDS,
         timeout: PUSH_SEND_TIMEOUT_MS,
         urgency: 'normal',
@@ -128,10 +142,6 @@ export class PushService {
       );
       return 'failed';
     }
-  }
-
-  private vapidSubject(): string {
-    return this.app.appUrl.startsWith('https://') ? this.app.appUrl : FALLBACK_VAPID_SUBJECT;
   }
 
   private loadVapidKeys(): Promise<VapidKeyPair> {
