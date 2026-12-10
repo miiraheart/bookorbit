@@ -1,30 +1,19 @@
 import { Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import {
   BOOK_REQUEST_IMPORT_FORMATS,
   MAX_AUTO_GRAB_ATTEMPTS_LIMIT,
   MAX_AUTO_SEARCH_INTERVAL_HOURS,
   MAX_AUTO_SEARCH_MAX_AGE_DAYS,
-  MAX_RELEASE_TIER_NAME_LENGTH,
-  MAX_RELEASE_TIERS,
+  MAX_RELEASE_BLOCKED_WORDS,
   MIN_AUTO_GRAB_SCORE_FLOOR,
   MIN_AUTO_SEARCH_INTERVAL_HOURS,
+  MAX_RELEASE_WORD_LENGTH,
   MIN_AUTO_SEARCH_MAX_AGE_DAYS,
 } from '@bookorbit/types';
-import type { BookRequestImportFormats, ReleaseFileLayout } from '@bookorbit/types';
+import type { BookRequestImportFormats } from '@bookorbit/types';
+
+import { ReleaseProfilesDto, ReleaseProfileSettingsByMediumDto } from './release-profile.dto';
 
 /**
  * Null clears the default for that medium, which is not the same as omitting it: an omitted
@@ -59,104 +48,6 @@ class RequestDestinationDefaultsDto {
   @ValidateNested()
   @Type(() => RequestDestinationDto)
   audiobook?: RequestDestinationDto;
-}
-
-/**
- * One tier's conditions. Every field is optional, and an omitted one constrains nothing, so an
- * empty object is a tier that matches everything - which is exactly what a catch-all bottom tier
- * is for.
- */
-class ReleaseTierConditionsDto {
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  formats?: string[];
-
-  @IsOptional()
-  @IsIn(['single', 'multi'])
-  fileLayout?: ReleaseFileLayout;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  minBitrateKbps?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  channels?: number;
-
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  languages?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @IsInt({ each: true })
-  indexerIds?: number[];
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  minSeeders?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  maxSizeBytes?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  freeleechOnly?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  excludeVipOnly?: boolean;
-}
-
-class ReleaseTierDto {
-  /** Stable across reorders. The service refuses a duplicate, which a reorder cannot answer for. */
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
-  id!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(MAX_RELEASE_TIER_NAME_LENGTH)
-  name!: string;
-
-  /**
-   * Defaulted rather than optional: a tier that states no conditions matches everything, which is
-   * a legitimate catch-all bottom tier, and the initializer lets a caller omit the key entirely
-   * without the field becoming undefined downstream.
-   */
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => ReleaseTierConditionsDto)
-  conditions: ReleaseTierConditionsDto = {};
-}
-
-/** Spelled out per medium for the same reason the destinations are: a record would take any key. */
-class ReleaseProfilesDto {
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(MAX_RELEASE_TIERS)
-  @ValidateNested({ each: true })
-  @Type(() => ReleaseTierDto)
-  ebook?: ReleaseTierDto[];
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(MAX_RELEASE_TIERS)
-  @ValidateNested({ each: true })
-  @Type(() => ReleaseTierDto)
-  audiobook?: ReleaseTierDto[];
 }
 
 /**
@@ -229,4 +120,16 @@ export class UpdateAutomationSettingsDto {
   @ValidateNested()
   @Type(() => ReleaseProfilesDto)
   profiles?: ReleaseProfilesDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ReleaseProfileSettingsByMediumDto)
+  profileSettings?: ReleaseProfileSettingsByMediumDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_RELEASE_BLOCKED_WORDS)
+  @IsString({ each: true })
+  @MaxLength(MAX_RELEASE_WORD_LENGTH, { each: true })
+  blockedWords?: string[];
 }

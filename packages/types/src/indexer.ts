@@ -2,6 +2,7 @@ import type { BookRequestMediaKind } from "./book-request";
 import type { ReleaseProfileMismatch } from "./book-request-profile";
 import type { BookRequestDownloadSource, DownloadDelivery } from "./download-client";
 import type { NetworkProfile } from "./network-profile";
+import type { ReleaseProduction } from "./release-edition";
 import { REQUEST_CREDENTIAL_ERROR_CODES } from "./request-credential";
 
 /**
@@ -459,8 +460,9 @@ export interface ReleaseCandidateItem {
   formats: string[];
   language: string | null;
   /**
-   * Who reads an audiobook release, in the source's order, where the source names anyone; empty
-   * otherwise. What tells two recordings of the same book apart. Shown and filtered on, never scored.
+   * Who reads an audiobook release, in the source's order, where the source or the release name
+   * ("read by", "narrated by") names anyone; empty otherwise. What tells two recordings of the same
+   * book apart. Shown, filtered and tiered on, never scored.
    */
   narrators: string[];
   /**
@@ -470,8 +472,17 @@ export interface ReleaseCandidateItem {
   series: ReleaseSeriesEntry[];
   /** True where the source calls the release abridged, false where unabridged, null where neither. */
   abridged: boolean | null;
-  /** A full-cast or dramatized production rather than a reading. False where the source says nothing. */
+  /**
+   * A full-cast or dramatized production rather than a reading. False where neither the source nor
+   * the release name says so ("GraphicAudio", "Dramatized Adaptation", "Full Cast").
+   */
   dramatized: boolean;
+  /** The edition's publisher, from the source or from the release name. Null where neither states one. */
+  publisher: string | null;
+  /** Dramatized, one reader or several, read from the fields above. Null where nothing says. */
+  production: ReleaseProduction | null;
+  /** The source's own tags for the release, matched by a tier's word conditions. Empty where it has none. */
+  tags: string[];
   /** How many downloads of the release completed, where the source counts them. */
   grabs: number | null;
   /**

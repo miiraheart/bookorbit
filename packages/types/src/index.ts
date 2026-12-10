@@ -130,3 +130,6 @@ export * from "./setup-overview";
 export * from "./goodreads";
 export * from "./author-works";
 export * from "./discover";
+export * from "./release-edition";
+export * from "./release-profile-settings";
+export * from "./release-tier-edition";

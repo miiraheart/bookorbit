@@ -1,5 +1,7 @@
 import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind } from "./book-request";
 import { languagesAgree } from "./language";
+import type { ReleaseProduction, ReleaseProductionWish } from "./release-edition";
+import { blockedWordFailures, editionTierFailures } from "./release-tier-edition";
 
 /**
  * Release profiles: the edition an operator wants, expressed once, so a release can be grabbed
@@ -64,6 +66,20 @@ export interface ReleaseTierConditions {
   freeleechOnly?: boolean;
   /** Excludes releases the source will refuse without a privileged account. */
   excludeVipOnly?: boolean;
+  /** A full-cast production, or a single reader. Absent matches any production. */
+  production?: ReleaseProductionWish;
+  /** Matches when ANY of these people reads the release. A release naming no reader fails it. */
+  narrators?: string[];
+  /** Fails when ANY of these people reads the release. A release naming no reader passes. */
+  excludeNarrators?: string[];
+  /** Refuses a release the source calls abridged. One that says nothing passes. */
+  unabridgedOnly?: boolean;
+  /** Matches when the publisher is ANY of these. A release stating no publisher fails it. */
+  publishers?: string[];
+  /** Matches when the title or tags hold ANY of these words or phrases. */
+  mustContain?: string[];
+  /** Fails when the title or tags hold ANY of these words or phrases. */
+  mustNotContain?: string[];
 }
 
 export interface ReleaseTier {
@@ -97,6 +113,16 @@ export interface ReleaseTierInput {
   vipOnly: boolean;
   seeders: number | null;
   sizeBytes: number | null;
+  /**
+   * Edition facts, optional so a caller that only knows the fields above still matches the
+   * conditions it always could. A tier stating a condition on one of these treats it as unstated.
+   */
+  title?: string;
+  tags?: readonly string[];
+  narrators?: readonly string[];
+  abridged?: boolean | null;
+  publisher?: string | null;
+  production?: ReleaseProduction | null;
 }
 
 export type ReleaseProfileMismatchFailure =
@@ -113,7 +139,18 @@ export type ReleaseProfileMismatchFailure =
   | { code: "sizeUnknown"; expected: number }
   | { code: "size"; expected: number; actual: number }
   | { code: "freeleech" }
-  | { code: "vipOnly" };
+  | { code: "vipOnly" }
+  | { code: "productionUnknown"; expected: ReleaseProductionWish }
+  | { code: "production"; expected: ReleaseProductionWish; actual: ReleaseProduction }
+  | { code: "narratorUnknown"; expected: string[] }
+  | { code: "narrator"; expected: string[]; actual: string[] }
+  | { code: "excludedNarrator"; actual: string }
+  | { code: "abridged" }
+  | { code: "publisherUnknown"; expected: string[] }
+  | { code: "publisher"; expected: string[]; actual: string }
+  | { code: "missingWords"; expected: string[] }
+  | { code: "forbiddenWord"; actual: string }
+  | { code: "blockedWord"; actual: string };
 
 /** The nearest configured tier and the exact conditions that kept a release out of it. */
 export interface ReleaseProfileMismatch {
@@ -127,7 +164,11 @@ export interface ReleaseProfileMismatch {
  * Every condition a release fails in one tier. Kept alongside `releaseMatchesTier` so the reason
  * shown to an approver cannot drift from the rule automation enforces.
  */
-export function releaseTierFailures(release: ReleaseTierInput, conditions: ReleaseTierConditions): ReleaseProfileMismatchFailure[] {
+export function releaseTierFailures(
+  release: ReleaseTierInput,
+  conditions: ReleaseTierConditions,
+  blockedWords: readonly string[] = [],
+): ReleaseProfileMismatchFailure[] {
   const failures: ReleaseProfileMismatchFailure[] = [];
   const { formats, fileLayout, minBitrateKbps, channels, languages, indexerIds, minSeeders, maxSizeBytes } = conditions;
 
@@ -177,6 +218,7 @@ export function releaseTierFailures(release: ReleaseTierInput, conditions: Relea
   if (conditions.freeleechOnly === true && !release.freeleech) failures.push({ code: "freeleech" });
   if (conditions.excludeVipOnly === true && release.vipOnly) failures.push({ code: "vipOnly" });
 
+  failures.push(...editionTierFailures(release, conditions), ...blockedWordFailures(release, blockedWords));
   return failures;
 }
 
@@ -198,18 +240,22 @@ export function releaseTierFailures(release: ReleaseTierInput, conditions: Relea
  * Seeders sit with the first group for a different reason: a source with no swarm at all reports
  * null, and holding that against it would bar every direct download from every tier wanting seeds.
  */
-export function releaseMatchesTier(release: ReleaseTierInput, conditions: ReleaseTierConditions): boolean {
-  return releaseTierFailures(release, conditions).length === 0;
+export function releaseMatchesTier(release: ReleaseTierInput, conditions: ReleaseTierConditions, blockedWords: readonly string[] = []): boolean {
+  return releaseTierFailures(release, conditions, blockedWords).length === 0;
 }
 
 /**
  * The tier needing the fewest changes for this release, with earlier tiers winning a tie. Null
  * means either no profile is configured or the release already matches a tier.
  */
-export function explainReleaseProfileMismatch(release: ReleaseTierInput, tiers: readonly ReleaseTier[]): ReleaseProfileMismatch | null {
+export function explainReleaseProfileMismatch(
+  release: ReleaseTierInput,
+  tiers: readonly ReleaseTier[],
+  blockedWords: readonly string[] = [],
+): ReleaseProfileMismatch | null {
   let closest: ReleaseProfileMismatch | null = null;
   for (const [index, tier] of tiers.entries()) {
-    const failures = releaseTierFailures(release, tier.conditions);
+    const failures = releaseTierFailures(release, tier.conditions, blockedWords);
     if (failures.length === 0) return null;
     if (closest === null || failures.length < closest.failures.length) {
       closest = { tier: index, tierName: tier.name, failures };
@@ -224,10 +270,10 @@ export function explainReleaseProfileMismatch(release: ReleaseTierInput, tiers: 
  *
  * An empty tier list returns null for everything, which is what makes adopting this feature safe:
  * `releaseProfileIsActive` is false, the tier axis disengages, and auto-grab keeps behaving exactly
- * as it did before any profile existed.
+ * as it did before any profile existed. Blocked words keep a release out of every tier.
  */
-export function matchReleaseTier(release: ReleaseTierInput, tiers: readonly ReleaseTier[]): number | null {
-  const index = tiers.findIndex((tier) => releaseMatchesTier(release, tier.conditions));
+export function matchReleaseTier(release: ReleaseTierInput, tiers: readonly ReleaseTier[], blockedWords: readonly string[] = []): number | null {
+  const index = tiers.findIndex((tier) => releaseMatchesTier(release, tier.conditions, blockedWords));
   return index === -1 ? null : index;
 }
 

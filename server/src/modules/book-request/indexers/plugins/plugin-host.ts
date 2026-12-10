@@ -18,6 +18,7 @@ import { safeFetch } from '../../../../common/utils/safe-fetch';
 import { withDeadline } from '../../../../common/utils/with-deadline.utils';
 import { ensureSafeUrl, RemoteHostResolutionException } from '../../../../common/utils/ssrf.utils';
 import { sniffImageType } from '../../../metadata-http-provider/http-provider.client';
+import { sanitizeTags } from '../release-edition';
 import { buildSearchText } from '../search-text';
 import { MAX_TORRENT_FILE_BYTES } from '../../fulfillment/torrent.utils';
 import type { IndexerCredentialStore } from '../indexer-credential-store';
@@ -402,6 +403,7 @@ function sanitizeCandidate(raw: PluginReleaseCandidate, indexerId: number): Rele
     ...optional('format', text(raw.format, MAX_PLUGIN_TEXT_LENGTH)),
     ...optional('language', text(raw.language, MAX_PLUGIN_TEXT_LENGTH)),
     ...optional('author', text(raw.author, MAX_PLUGIN_TEXT_LENGTH)),
+    ...optional('publisher', text(raw.publisher, MAX_PLUGIN_NAME_LENGTH)),
     ...optionalNames('narrators', raw.narrators),
     ...editionFields(raw),
     ...optional('isbn', text(raw.isbn, MAX_PLUGIN_TEXT_LENGTH)),
@@ -475,6 +477,7 @@ function optionalNames<K extends string>(key: K, value: unknown): Record<K, stri
 function editionFields(raw: PluginReleaseCandidate): Partial<ReleaseCandidate> {
   return {
     ...optionalSeries(raw.series),
+    ...optionalTags(raw.tags),
     ...(typeof raw.abridged === 'boolean' ? { abridged: raw.abridged } : {}),
     ...(raw.dramatized === true ? { dramatized: true } : {}),
     ...optionalNumber('grabs', raw.grabs),
@@ -501,6 +504,11 @@ function optionalSeries(value: unknown): { series: ReleaseSeriesEntry[] } | Reco
     if (series.length === MAX_PLUGIN_SERIES) break;
   }
   return series.length === 0 ? {} : { series };
+}
+
+function optionalTags(value: unknown): { tags: string[] } | Record<string, never> {
+  const tags = sanitizeTags(value);
+  return tags.length === 0 ? {} : { tags };
 }
 
 /** Only an absolute http(s) address: anything else is not something `fetchCover` could have meant. */
