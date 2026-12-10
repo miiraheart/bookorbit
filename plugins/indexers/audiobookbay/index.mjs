@@ -80,6 +80,12 @@ async function askGateway(url, host) {
   return body;
 }
 
+// The gateway passes the post's bitrate line through as written: "64 Kbps", "128 kbps", "VBR".
+function bitrateKbps(text) {
+  const kbps = Number(/(\d{2,3})\s*k/i.exec(String(text || ''))?.[1]);
+  return Number.isFinite(kbps) && kbps >= 8 && kbps <= 512 ? kbps : null;
+}
+
 function toRelease(post) {
   const [bookTitle, author] = post.title.split(/\s+-\s+/, 2);
   const format = post.format ? String(post.format).toLowerCase() : undefined;
@@ -96,12 +102,15 @@ function toRelease(post) {
     seeders: null,
     leechers: null,
     publishedAt: post.posted_date ? parseDate(post.posted_date) : undefined,
+    audio: bitrateKbps(post.bitrate) === null
+      ? undefined
+      : { bitrateKbps: bitrateKbps(post.bitrate), bitrateMode: null, channels: null, samplingRateHz: null, durationSeconds: null, chapterCount: null },
   };
 }
 
 export default {
   apiVersion: 1,
-  version: '3.0.0',
+  version: '3.1.0',
   type: 'audiobookbay',
   label: 'AudiobookBay',
   requiresCredential: false,

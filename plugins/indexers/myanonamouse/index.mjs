@@ -29,9 +29,25 @@ function names(json) {
   }
 }
 
-function pickFormat(filetype) {
-  const types = String(filetype || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+function fileTypes(filetype) {
+  return [...new Set(String(filetype || '').toLowerCase().split(/[\s,]+/).filter(Boolean))];
+}
+
+function pickFormat(types) {
   return PREFERRED_FORMATS.find((format) => types.includes(format)) ?? types[0];
+}
+
+function tagList(tags) {
+  return [...new Set(String(tags || '').split(/\s*[|,;]\s*/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 30);
+}
+
+function edition(row) {
+  const text = [row.tags, row.title, row.description].filter((value) => typeof value === 'string').join(' ');
+  const graphicAudio = /graphic\s*audio/i.test(text);
+  const dramatized = graphicAudio || /\b(?:dramati[sz](?:ed|ation)|full[\s-]+cast|audio\s+drama|radio\s+drama)\b/i.test(text);
+  const abridged = /\bunabridged\b/i.test(text) ? false : /\babridged\b/i.test(text) ? true : undefined;
+  const publisher = typeof row.publisher === 'string' && row.publisher.trim() ? row.publisher.trim() : graphicAudio ? 'GraphicAudio' : undefined;
+  return { dramatized, abridged, publisher };
 }
 
 function freeleechKind(row, config) {
@@ -44,7 +60,10 @@ function freeleechKind(row, config) {
 function toCandidate(row, mediaKind, config) {
   const authors = names(row.author_info);
   const narrators = names(row.narrator_info);
-  const format = pickFormat(row.filetype);
+  const types = fileTypes(row.filetype);
+  const format = pickFormat(types);
+  const facts = edition(row);
+  const sourceTags = tagList(row.tags);
   const free = freeleechKind(row, config);
   const author = authors.join(', ') || undefined;
   const tags = [format, free, Number(row.my_snatched) === 1 ? 'snatched' : null].filter(Boolean);
@@ -55,8 +74,13 @@ function toCandidate(row, mediaKind, config) {
     title: `${[author, row.title].filter(Boolean).join(' - ')}${narration}${tags.length ? ` [${tags.join('] [')}]` : ''}`,
     bookTitle: row.title,
     author,
-    format,
+    format: [format, ...types.filter((type) => type !== format)].join(' ') || undefined,
     language: LANGUAGES[String(row.lang_code || '').toUpperCase()],
+    narrators: mediaKind === 'audiobook' ? narrators : undefined,
+    dramatized: facts.dramatized || undefined,
+    abridged: facts.abridged,
+    publisher: facts.publisher,
+    tags: sourceTags.length ? sourceTags : undefined,
     infoUrl: `${MAM_SITE}/t/${row.id}`,
     sizeBytes: parseSize(row.size),
     seeders: Number(row.seeders) || 0,
@@ -107,7 +131,7 @@ async function searchMam(text, mediaKind, config, host) {
 
 export default {
   apiVersion: 1,
-  version: '1.0.1',
+  version: '1.1.0',
   type: 'myanonamouse',
   label: 'MyAnonamouse',
   requiresCredential: true,
