@@ -28,8 +28,8 @@ export const DISCOVER_POLITENESS = {
 /** Award feeds change once a year: the full award pass runs again when the last one started longer ago than this (weekly, at night). */
 export const DISCOVER_AWARD_REFRESH_MS = 6 * 24 * 60 * 60 * 1000;
 
-/** For this long after a full award pass, a prize it failed or did not reach is retried alone each night: three nights at most. */
-export const DISCOVER_AWARD_RETRY_MS = 3.5 * 24 * 60 * 60 * 1000;
+/** On this many calendar nights after a full award pass, a prize it failed or did not reach is retried alone. */
+export const DISCOVER_AWARD_RETRY_NIGHTS = 3;
 
 export const DISCOVER_ROW_LIMITS = { trending: 20, awards: 30 } as const;
 

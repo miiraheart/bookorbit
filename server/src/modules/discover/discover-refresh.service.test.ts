@@ -124,16 +124,28 @@ describe('DiscoverRefreshService', () => {
     expect(paths).toContain('/award/show/13-booker-prize');
   });
 
+  const HOUR = 60 * 60 * 1000;
   it.each([
-    [1, ['/award/show/16-pulitzer-prize']],
-    [2, ['/award/show/16-pulitzer-prize']],
-    [3, ['/award/show/16-pulitzer-prize']],
-    [4, []],
-    [6, []],
-  ])('night %i after the weekly pass, retries only the prize that keeps failing, for three nights', async (night, awardPaths) => {
-    const { service, paths } = setup({ feeds: awardPass(NOW - night * DAY + 3 * 60_000, ['pulitzer']) });
+    ['nightly', 1, 3 * 60_000, true],
+    ['nightly', 2, 3 * 60_000, true],
+    ['nightly', 3, 3 * 60_000, true],
+    ['nightly', 4, 3 * 60_000, false],
+    ['nightly', 6, 3 * 60_000, false],
+    ['16:00 manual', 0, -11.5 * HOUR, true],
+    ['16:00 manual', 1, -11.5 * HOUR, true],
+    ['16:00 manual', 2, -11.5 * HOUR, true],
+    ['16:00 manual', 3, -11.5 * HOUR, false],
+    ['01:30 manual', 0, -2 * HOUR, false],
+  ])('after a %s pass and %i more days, retries only the prize that keeps failing, three nights at most', async (_, days, offset, retried) => {
+    const { service, paths } = setup({ feeds: awardPass(NOW - days * DAY + offset, ['pulitzer']) });
     await service.run(false);
-    expect(paths).toEqual([...trendingPaths, ...awardPaths]);
+    expect(paths).toEqual([...trendingPaths, ...(retried ? ['/award/show/16-pulitzer-prize'] : [])]);
+  });
+
+  it('dates a full pass that found no Choice index, so the next nights do not redo it', async () => {
+    const { service, failed } = setup({ override: (path) => (path.startsWith('/choiceawards/best-books-') ? { status: 404, body: '' } : null) });
+    await service.run(true);
+    expect(failed).toContainEqual(['gr:choice:2026', 'no Choice Awards index found']);
   });
 
   it('retries alone a prize the weekly pass did not reach', async () => {

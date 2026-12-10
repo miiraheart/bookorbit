@@ -3,7 +3,7 @@ import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
 import {
   DISCOVER_AWARD_REFRESH_MS,
-  DISCOVER_AWARD_RETRY_MS,
+  DISCOVER_AWARD_RETRY_NIGHTS,
   DISCOVER_OPTIONS,
   DISCOVER_POLITENESS,
   JURIED_PRIZES,
@@ -39,6 +39,15 @@ function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCa
 
 /** Only a full award pass reads the Choice index, so its newest attempt dates the last full pass. */
 const CHOICE_INDEX_RE = /^gr:choice:\d{4}$/;
+
+/** Calendar days between two instants, in the server's time zone, so a pass at 16:00 and one at 03:30 count nights alike. */
+function nightsBetween(from: number, to: number): number {
+  const day = (ms: number) => {
+    const date = new Date(ms);
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+  };
+  return day(to) - day(from);
+}
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -97,7 +106,7 @@ export class DiscoverRefreshService {
       try {
         for (const genre of TRENDING_GENRES)
           await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab));
-        const awards = full ? 'full' : await this.awardPlan(deps.now());
+        const awards = full ? 'full' : await this.awardPlan(startedAt);
         if (awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
         const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
         for (const prize of awards === 'full' ? JURIED_PRIZES : awards)
@@ -124,7 +133,8 @@ export class DiscoverRefreshService {
     const feeds = await this.repo.listFeeds();
     const passAt = Math.max(0, ...feeds.filter((feed) => CHOICE_INDEX_RE.test(feed.feedKey)).map((feed) => feed.lastAttemptAt?.getTime() ?? 0));
     if (passAt === 0 || now - passAt > DISCOVER_AWARD_REFRESH_MS) return 'full';
-    if (now - passAt > DISCOVER_AWARD_RETRY_MS) return [];
+    const nights = nightsBetween(passAt, now);
+    if (nights < 1 || nights > DISCOVER_AWARD_RETRY_NIGHTS) return [];
     const byKey = new Map(feeds.map((feed) => [feed.feedKey, feed]));
     return JURIED_PRIZES.filter((prize) => {
       const feed = byKey.get(prizeFeedKey(prize));
@@ -132,7 +142,10 @@ export class DiscoverRefreshService {
     });
   }
 
-  /** The newest Choice years Goodreads has, as many as kept. Once they are known, older years' feeds are dropped. */
+  /**
+   * The newest Choice years Goodreads has, as many as kept. Once they are known, older years' feeds are dropped.
+   * Finding none is noted on this year's index, which also dates the pass.
+   */
   private async choice(fetcher: DiscoverFetcher, currentYear: number): Promise<void> {
     const kept: number[] = [];
     for (
@@ -155,6 +168,7 @@ export class DiscoverRefreshService {
         await this.feed(fetcher, choiceFeedKey(year, link.category), () => fetchChoiceFeed(fetcher, year, link, DISCOVER_OPTIONS.choiceNominees));
       }
     }
+    if (kept.length === 0) await this.fail(choiceIndexKey(currentYear), new Error('no Choice Awards index found'));
     if (kept.length < DISCOVER_OPTIONS.choiceYearsKept) return;
     const stale = (await this.repo.listFeeds())
       .map((feed) => feed.feedKey)
