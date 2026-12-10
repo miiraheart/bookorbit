@@ -19,6 +19,8 @@ import { api } from '@/lib/api'
 import SettingsPageHeader from '@/features/settings/SettingsPageHeader.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import NotificationLevelSegmented from './NotificationLevelSegmented.vue'
+import PushNotificationToggle from './PushNotificationToggle.vue'
+import { mergePushPreferences, pushSwitchesChanged, resolvePushSwitches, type PushSwitchMap } from '../lib/push-preferences'
 import { NOTIFICATION_CATEGORY_GROUPS, NOTIFICATION_CATEGORY_ICONS } from '../lib/notification-category-groups'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 
@@ -54,6 +56,7 @@ async function handleWhatsNewToggle() {
 type LevelMap = Record<NotificationCategory, NotificationLevel>
 
 const preferences = ref<LevelMap>({} as LevelMap)
+const pushSwitches = ref<PushSwitchMap>(resolvePushSwitches(null))
 
 function loadFromUser() {
   const userPrefs = user.value?.settings?.notificationPreferences
@@ -62,13 +65,17 @@ function loadFromUser() {
     result[key] = resolveNotificationLevel(userPrefs?.[key])
   }
   preferences.value = result
+  pushSwitches.value = resolvePushSwitches(user.value?.settings?.notificationPushPreferences)
 }
 
 loadFromUser()
 
 const hasChanges = computed(() => {
   const userPrefs = user.value?.settings?.notificationPreferences
-  return NOTIFICATION_CATEGORY_IDS.some((key) => preferences.value[key] !== resolveNotificationLevel(userPrefs?.[key]))
+  return (
+    NOTIFICATION_CATEGORY_IDS.some((key) => preferences.value[key] !== resolveNotificationLevel(userPrefs?.[key])) ||
+    pushSwitchesChanged(user.value?.settings?.notificationPushPreferences, pushSwitches.value)
+  )
 })
 
 function isCategoryVisible(category: NotificationCategory): boolean {
@@ -110,6 +117,15 @@ function handleLevelChange(category: NotificationCategory, value: NotificationLe
   preferences.value = { ...preferences.value, [category]: value }
 }
 
+/** Push only ever carries what the level lets through, so a muted category has nothing to push. */
+function isPushSwitchDisabled(category: NotificationCategory): boolean {
+  return hasLevels(category) && levelFor(category) === NotificationLevel.Off
+}
+
+function handlePushChange(category: NotificationCategory, value: boolean) {
+  pushSwitches.value = { ...pushSwitches.value, [category]: value }
+}
+
 function discardChanges() {
   loadFromUser()
 }
@@ -117,14 +133,13 @@ function discardChanges() {
 async function handleSave() {
   saving.value = true
   try {
-    const existingSettings = user.value?.settings ?? {}
     const res = await api('/api/v1/users/me/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         settings: {
-          ...existingSettings,
           notificationPreferences: { ...preferences.value },
+          notificationPushPreferences: mergePushPreferences(user.value?.settings?.notificationPushPreferences, pushSwitches.value),
         },
       }),
     })
@@ -163,6 +178,11 @@ async function handleSave() {
   </div>
 
   <div class="space-y-4" :class="{ 'mt-5 md:mt-0': !props.embedded }">
+    <section aria-labelledby="notification-group-push" class="space-y-2">
+      <h2 id="notification-group-push" class="settings-group-label">{{ t('notifications.preferences.push.groupLabel') }}</h2>
+      <PushNotificationToggle />
+    </section>
+
     <section v-for="group in visibleGroups" :key="group.id" :aria-labelledby="`notification-group-${group.id}`" class="space-y-2">
       <div class="flex items-baseline justify-between gap-3">
         <h2 :id="`notification-group-${group.id}`" class="settings-group-label mb-0">
@@ -182,13 +202,24 @@ async function handleSave() {
               <p class="settings-hint">{{ categoryDescription(category) }}</p>
             </div>
           </div>
-          <NotificationLevelSegmented
-            v-if="hasLevels(category)"
-            :model-value="levelFor(category)"
-            :category="category"
-            :label="categoryLabel(category)"
-            @update:model-value="(value) => handleLevelChange(category, value)"
-          />
+          <div class="flex shrink-0 flex-col items-end gap-2">
+            <NotificationLevelSegmented
+              v-if="hasLevels(category)"
+              :model-value="levelFor(category)"
+              :category="category"
+              :label="categoryLabel(category)"
+              @update:model-value="(value) => handleLevelChange(category, value)"
+            />
+            <div class="flex items-center gap-2 text-xs text-muted-foreground" :data-testid="`push-switch-${category}`">
+              <span aria-hidden="true">{{ t('notifications.preferences.push.categorySwitch') }}</span>
+              <ToggleSwitch
+                :model-value="pushSwitches[category]"
+                :disabled="isPushSwitchDisabled(category)"
+                :aria-label="t('notifications.preferences.push.categorySwitchLabel', { category: categoryLabel(category) })"
+                @update:model-value="(value) => handlePushChange(category, value)"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </section>
