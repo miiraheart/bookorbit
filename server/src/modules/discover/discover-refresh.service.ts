@@ -80,26 +80,28 @@ export class DiscoverRefreshService {
     };
     const startedAt = deps.now();
     try {
-      for (const genre of TRENDING_GENRES)
-        await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab));
-      if (full || (await this.awardsDue(deps.now()))) {
-        await this.choice(fetcher, new Date(deps.now()).getFullYear());
-        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-        for (const prize of JURIED_PRIZES) await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+      try {
+        for (const genre of TRENDING_GENRES)
+          await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab));
+        if (full || (await this.awardsDue(deps.now()))) {
+          await this.choice(fetcher, new Date(deps.now()).getFullYear());
+          const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
+          for (const prize of JURIED_PRIZES) await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+        }
+      } catch (err) {
+        if (!isStop(err)) throw err;
+        this.state.stopReason = err.message;
+        this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
-    } catch (err) {
-      if (!isStop(err)) throw err;
-      this.state.stopReason = err.message;
-      this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
+      const orphans = await this.repo.deleteOrphanItems();
+      this.logger.log(
+        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
+      );
     } finally {
       this.state.requests = fetcher.requests;
-      this.state.running = false;
       this.state.finishedAt = new Date(deps.now()).toISOString();
+      this.state.running = false;
     }
-    const orphans = await this.repo.deleteOrphanItems();
-    this.logger.log(
-      `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
-    );
     return this.status();
   }
 

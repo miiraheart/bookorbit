@@ -194,6 +194,21 @@ describe('DiscoverRefreshService', () => {
     expect(repo.deleteFeeds).toHaveBeenCalledWith(['gr:choice:2024:fantasy']);
   });
 
+  it('stays running until the orphan cleanup is done, and stops running even if it fails', async () => {
+    const { service, repo } = setup({ feeds: freshAwards });
+    const seen: boolean[] = [];
+    repo.deleteOrphanItems.mockImplementationOnce(() => {
+      seen.push(service.status().running);
+      return Promise.resolve(0);
+    });
+    await service.run(false);
+    expect(seen).toEqual([true]);
+    expect(service.status().running).toBe(false);
+    repo.deleteOrphanItems.mockRejectedValueOnce(new Error('db gone'));
+    await expect(service.run(false)).rejects.toThrow('db gone');
+    expect(service.status()).toMatchObject({ running: false, finishedAt: expect.any(String) });
+  });
+
   it('runs once at a time', async () => {
     const { service, paths } = setup({ feeds: freshAwards });
     const first = service.start(false);
