@@ -7,6 +7,7 @@ import { mergeBookDockMetadata } from '../../book-dock/book-dock-finalize.servic
 import { BookLinkService } from '../../book-link/book-link.service';
 import { emptyReadAlongPairsStore, type ReadAlongPairsStore } from '../../read-aloud-pairs/read-aloud-pairs-store';
 import type { WorkBookRow, WorkMatchRepository, WorkVisibility } from '../../work-match/work-match.repository';
+import { workKeys } from '../../work-match/work-match-keys';
 import { WorkMatchService } from '../../work-match/work-match.service';
 import { UploadValidatorService } from '../../upload/upload-validator.service';
 import { RequestCompanionService } from './request-companion.service';
@@ -769,6 +770,115 @@ describe('an audiobook asked for from the page of its ebook, which the lookup to
 
     await expect(service.pairImported(INTERMEZZO_REQUEST, 6619)).resolves.toEqual({ kind: 'linked', bookId: 3557 });
     expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [3557, 6619], 1);
+    expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+});
+
+describe('a French book asked for in both formats with no book to be made from', () => {
+  const FRENCH_LOOKUP = {
+    title: 'Ève de ses décombres',
+    authors: ['Ananda Devi'],
+    language: 'French',
+    isbn13: '9782070448951',
+    publisher: 'Gallimard',
+    coverUrl: 'https://covers.example/eve.jpg',
+  } as BookDockMetadata;
+  const ENGLISH_LOOKUP = {
+    ...FRENCH_LOOKUP,
+    title: 'Eve Out of Her Ruins',
+    language: 'English',
+    isbn13: '9781911508267',
+    publisher: 'CB Editions',
+  } as BookDockMetadata;
+  const FRENCH_TAGS = { title: 'Ève de ses décombres', authors: ['Ananda Devi'], language: 'fr' } as BookDockMetadata;
+  const UNTAGGED = { durationSeconds: 5 } as BookDockMetadata;
+
+  function halves(language: string) {
+    const base = {
+      userId: 1,
+      title: 'Ève de ses décombres',
+      subtitle: null,
+      authors: ['Ananda Devi'],
+      isbn10: null,
+      isbn13: null,
+      providerKey: null,
+      providerId: null,
+      metadataSources: [],
+      language,
+      targetBookId: null,
+      sourceBookId: null,
+    };
+    const rows = new Map<number, BookRequestRow>([
+      [401, { ...base, id: 401, mediaKind: 'ebook', status: 'available', companionRequestId: 402, targetLibraryId: 19 } as unknown as BookRequestRow],
+      [
+        402,
+        { ...base, id: 402, mediaKind: 'audiobook', status: 'importing', companionRequestId: 401, targetLibraryId: 14 } as unknown as BookRequestRow,
+      ],
+    ]);
+    const requests = {
+      findById: vi.fn((id: number) => Promise.resolve(rows.has(id) ? { request: rows.get(id) } : undefined)),
+      findBookMediaKinds: vi.fn((bookId: number) => Promise.resolve(new Set(bookId === 9301 ? ['ebook'] : ['audiobook']))),
+      findBookPlacement: vi.fn().mockResolvedValue({
+        bookId: 9301,
+        libraryId: 19,
+        libraryFolderId: 21,
+        folderPath: '/books/requests/Devi',
+        status: 'present',
+        organizationMode: 'book_per_folder',
+        allowedFormats: ['epub'],
+      }),
+      updateIf: vi.fn().mockResolvedValue(undefined),
+      setTargetBookIfUnset: vi.fn().mockResolvedValue(true),
+      setSourceBookIfUnset: vi.fn((id: number, bookId: number) => {
+        rows.set(id, { ...rows.get(id)!, sourceBookId: rows.get(id)!.sourceBookId ?? bookId });
+        return Promise.resolve(true);
+      }),
+    };
+    const companions = new RequestCompanionService(requests as never, { notifyBookAvailable: vi.fn() } as never, new UploadValidatorService());
+    return { rows, companions };
+  }
+
+  /** A book as the Book Dock files it: the file's tags, then the lookup, then the request's identity. */
+  function filedBook(bookId: number, libraryId: number, format: string, embedded: BookDockMetadata | null, filed: BookDockMetadata): WorkBookRow {
+    const metadata = mergeBookDockMetadata(embedded, filed, null) ?? {};
+    return {
+      bookId,
+      libraryId,
+      title: metadata.title ?? null,
+      subtitle: metadata.subtitle ?? null,
+      authors: metadata.authors ?? [],
+      language: metadata.language ?? null,
+      abridged: metadata.abridged ?? false,
+      isbn10: metadata.isbn10 ?? null,
+      isbn13: metadata.isbn13 ?? null,
+      providerIds: [],
+      formats: [format],
+      linkGroupId: null,
+    };
+  }
+
+  it.each([
+    ['tagged French, the audiobook untagged with no lookup', 'fr', FRENCH_TAGS, FRENCH_LOOKUP, UNTAGGED, null],
+    ['tagged French, the audiobook untagged with the English translation looked up', 'fr', FRENCH_TAGS, FRENCH_LOOKUP, UNTAGGED, ENGLISH_LOOKUP],
+    ['untagged with the French record looked up, asked for from an English interface', 'en', null, FRENCH_LOOKUP, FRENCH_TAGS, null],
+  ])('files both halves in French and links them when the ebook is %s', async (_case, language, ebookTags, ebookLookup, audioTags, audioLookup) => {
+    const { rows, companions } = halves(language);
+    const ebookIdentity = requestImportIdentity(rows.get(401)!, ebookTags, ebookLookup, null);
+    const ebook = filedBook(9301, 19, 'epub', ebookTags, mergeBookDockMetadata(ebookLookup, ebookIdentity, null) ?? {});
+    const shelf = [ebook];
+    const { service, linkRepo, requests } = setup(shelf, { libraryIds: [14, 19] });
+
+    await companions.handOn(rows.get(401)!, 9301);
+    expect(rows.get(402)!.sourceBookId).toBe(9301);
+    const source = { isbn13: ebook.isbn13, isbn10: ebook.isbn10, authors: ebook.authors, language: ebook.language };
+    const audioIdentity = requestImportIdentity(rows.get(402)!, audioTags, audioLookup, source);
+    const audiobook = filedBook(9302, 14, 'm4b', audioTags, mergeBookDockMetadata(audioLookup, audioIdentity, null) ?? {});
+    shelf.push(audiobook);
+
+    expect([ebook.language, audiobook.language].map((value) => workKeys({ language: value }).languages)).toEqual([new Set(['fr']), new Set(['fr'])]);
+    expect(audiobook.isbn13).not.toBe('9781911508267');
+    await expect(service.pairImported(rows.get(402)!, 9302)).resolves.toEqual({ kind: 'linked', bookId: 9301 });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [9301, 9302], 1);
     expect(requests.updateIf).not.toHaveBeenCalled();
   });
 });

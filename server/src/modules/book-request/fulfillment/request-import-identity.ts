@@ -31,15 +31,12 @@ const LIST_FIELDS: ReadonlySet<string> = new Set(['authors', 'narrators', 'genre
  *
  * The lookup searches with the file's tags and takes its best guess, which can be another edition
  * or carry a provider's junk author ("TRN Harpman"). The person who made the request picked the
- * work, so what they picked outranks that guess. A lookup in another language than the request states
- * (the book's, when the request states none) found another edition too, and when neither the file
- * nor an agreeing lookup says a language, the stated one is filed.
+ * work, so what they picked outranks that guess. A lookup in another language than the file states
+ * (the source book's, when the file states none) found another edition too. The file's own language
+ * is always filed, and when neither the file nor an agreeing lookup says one, the source book's is.
  */
 export function requestImportIdentity(
-  request: Pick<
-    BookRequestRow,
-    'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'language' | 'providerKey' | 'providerId' | 'metadataSources'
-  >,
+  request: Pick<BookRequestRow, 'title' | 'subtitle' | 'authors' | 'isbn10' | 'isbn13' | 'providerKey' | 'providerId' | 'metadataSources'>,
   embedded: BookDockMetadata | null,
   fetched: BookDockMetadata | null = null,
   source: BookIdentity | null = null,
@@ -49,7 +46,7 @@ export function requestImportIdentity(
   // A lookup that found another work would leave its provider ids on the book, and the next
   // metadata refresh would fetch that record again; its cover, blurb, language, subtitle and series
   // describe that other edition too. Nothing it found is kept: the file's own values stay.
-  const language = statedLanguage(request, source);
+  const language = referenceLanguage(embedded, source);
   const disagrees = lookupDisagrees(request, language, embedded, fetched, source);
   const found = disagrees ? normalizeBookDockMetadata(fetched) : null;
   const file = found ? normalizeBookDockMetadata(embedded) : null;
@@ -59,7 +56,8 @@ export function requestImportIdentity(
     (identity as Record<string, unknown>)[field] = own !== undefined ? own : LIST_FIELDS.has(field) ? [] : null;
   }
 
-  if (language && !namesLanguage(embedded?.language) && (disagrees || !namesLanguage(fetched?.language))) identity.language = language;
+  if (namesLanguage(embedded?.language)) identity.language = embedded.language.trim();
+  else if (language && (disagrees || !namesLanguage(fetched?.language))) identity.language = language;
 
   const title = request.title.trim() || embedded?.title?.trim();
   if (title) identity.title = title;
@@ -111,14 +109,22 @@ function named(authors: ReadonlyArray<string | null | undefined> | null | undefi
   return (authors ?? []).map((author) => author?.trim() ?? '').filter(Boolean);
 }
 
-/** The language the request states, or the book it was made from when the request states none. */
-function statedLanguage(request: Pick<BookRequestRow, 'language'>, source: BookIdentity | null): string | null {
-  return [request.language, source?.language].find(namesLanguage)?.trim() ?? null;
+/**
+ * The two-letter code of the language the file states, else the source book's. Never the request's:
+ * it is often only the requester's interface language, and a release picked by hand can be in any.
+ */
+function referenceLanguage(embedded: BookDockMetadata | null, source: BookIdentity | null): string | null {
+  return [embedded?.language, source?.language].map(languageCode).find((code) => code !== null) ?? null;
+}
+
+/** "en" for "en", "en-US" or "English"; null for a placeholder such as "und". */
+function languageCode(value: string | null | undefined): string | null {
+  return [...workKeys({ language: value }).languages][0] ?? null;
 }
 
 /** Whether a value names a language: "en", "en-US" or "English", never a placeholder such as "und". */
 function namesLanguage(value: string | null | undefined): value is string {
-  return workKeys({ language: value }).languages.size > 0;
+  return languageCode(value) !== null;
 }
 
 /** The lookup's ISBN is the one the book the request was made from carries, which is the other format's. */
@@ -129,8 +135,8 @@ function lookupFoundSource(source: BookIdentity | null, fetched: BookDockMetadat
 }
 
 /**
- * The lookup states another language than the request (see `statedLanguage`), or names authors who
- * share no surname with the request's, or another title by other people ("Dune: House Atreides" by
+ * The lookup states another language than the file or the source book (see `referenceLanguage`), or
+ * names authors who share no surname with the request's, or another title by other people ("Dune: House Atreides" by
  * Brian Herbert for Frank Herbert's "Dune"), or an ISBN neither the request nor the file lists. A
  * request made from a book lists only that book's ISBN, the other format's, so there the file's own
  * edition is expected to carry another one, and an ISBN none of them lists counts only for a lookup

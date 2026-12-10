@@ -14,7 +14,6 @@ const HARPMAN_REQUEST: IdentityRequest = {
   authors: ['Jacqueline Harpman', 'Ros Schwartz', 'Sophie Mackintosh'],
   isbn10: '',
   isbn13: '9781473570801',
-  language: null,
   providerKey: 'amazon',
   providerId: 'B09QJ8L8FF',
   metadataSources: [],
@@ -381,24 +380,65 @@ describe('requestImportIdentity', () => {
     });
   });
 
-  it("files the language the request states, else the book's it was made from, when neither the file nor the lookup says one", () => {
+  it("files the source book's language when neither the file nor the lookup says one, and never the request's", () => {
     const request = { ...HARPMAN_REQUEST, language: 'en' };
     const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'], language: 'en-US' };
+    const agreeing = { ...HARPMAN_LOOKUP, authors: ['Jacqueline Harpman'], isbn13: '9781473570801', isbn10: null } as BookDockMetadata;
 
-    expect(filedAs(request, HARPMAN_TAGS, null)?.language).toBe('en');
-    expect(filedAs({ ...request, language: null }, HARPMAN_TAGS, null, ebook)?.language).toBe('en-US');
-    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null)?.language).toBe('en');
-    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fr' } as BookDockMetadata, null)?.language).toBe('fr');
-    expect(
-      filedAs(request, HARPMAN_TAGS, {
-        ...HARPMAN_LOOKUP,
-        authors: ['Jacqueline Harpman'],
-        isbn13: '9781473570801',
-        isbn10: null,
-        language: 'en-GB',
-      } as BookDockMetadata)?.language,
-    ).toBe('en-GB');
-    expect(filedAs({ ...request, language: null }, HARPMAN_TAGS, null)?.language ?? null).toBeNull();
+    expect(filedAs(request, HARPMAN_TAGS, null, ebook)?.language).toBe('en');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null, ebook)?.language).toBe('en');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fr' } as BookDockMetadata, null, ebook)?.language).toBe('fr');
+    expect(filedAs(request, HARPMAN_TAGS, { ...agreeing, language: 'en-GB' } as BookDockMetadata, ebook)?.language).toBe('en-GB');
+    expect(filedAs(request, HARPMAN_TAGS, null)?.language ?? null).toBeNull();
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null)?.language).toBe('und');
+  });
+
+  describe('a French book asked for from an English interface, with no book to be made from', () => {
+    /** Typed in the search panel: the language is only the interface's, the release was picked by hand. */
+    const request = {
+      ...HARPMAN_REQUEST,
+      title: 'Ève de ses décombres',
+      authors: ['Ananda Devi'],
+      isbn13: null,
+      language: 'en',
+      providerKey: null,
+      providerId: null,
+    };
+    const french = {
+      title: 'Ève de ses décombres',
+      authors: ['Ananda Devi'],
+      language: 'French',
+      isbn13: '9782070448951',
+      publisher: 'Gallimard',
+      description: 'Port-Louis, Troumaron.',
+      coverUrl: 'https://covers.example/eve.jpg',
+    } as BookDockMetadata;
+
+    it('keeps the French record the lookup found for an untagged file: its language, ISBN, cover and blurb', () => {
+      expect(filedAs(request, { durationSeconds: 5 } as BookDockMetadata, french)).toMatchObject({
+        language: 'French',
+        isbn13: '9782070448951',
+        publisher: 'Gallimard',
+        description: 'Port-Louis, Troumaron.',
+        coverUrl: 'https://covers.example/eve.jpg',
+      });
+      expect(filedAs(request, null, null)?.language ?? null).toBeNull();
+    });
+
+    it("keeps a French record for a file tagged French, under the file's own language", () => {
+      const tags = { title: 'Ève de ses décombres', authors: ['Ananda Devi'], language: 'fr' } as BookDockMetadata;
+
+      expect(filedAs(request, tags, french)).toMatchObject({ language: 'fr', isbn13: '9782070448951', coverUrl: 'https://covers.example/eve.jpg' });
+    });
+
+    it('keeps it too for a French file asked for from the page of the English edition, and drops an English lookup for it', () => {
+      const english = { isbn13: null, isbn10: null, authors: ['Ananda Devi'], language: 'en' };
+      const tags = { title: 'Ève de ses décombres', authors: ['Ananda Devi'], language: 'fr' } as BookDockMetadata;
+      const translation = { ...french, title: 'Eve Out of Her Ruins', language: 'English', isbn13: '9781911508267' } as BookDockMetadata;
+
+      expect(filedAs(request, tags, french, english)).toMatchObject({ language: 'fr', isbn13: '9782070448951' });
+      expect(filedAs(request, tags, translation, english)).toMatchObject({ language: 'fr', isbn13: null, coverUrl: null, description: null });
+    });
   });
 
   it("drops a lookup naming an ISBN no edition lists whose edition conflicts, even for a request made from the book's page", () => {
