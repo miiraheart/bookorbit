@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { defineAsyncComponent, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { defineAsyncComponent, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useChangePasswordDialog } from '@/composables/useChangePasswordDialog'
 import ChangePasswordDialog from '@/features/auth/ChangePasswordDialog.vue'
 import WhatsNewDialog from '@/features/whats-new/WhatsNewDialog.vue'
@@ -17,6 +17,7 @@ import LegalNotices from '@/components/legal/LegalNotices.vue'
 import StoryGuideBuildDialog from '@/features/story-guide/components/StoryGuideBuildDialog.vue'
 import { useReadAloudMenuRequest } from '@/features/read-aloud/composables/useReadAloudMenuRequest'
 import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
+import { listenForPushNavigation } from '@/features/notifications/lib/push-device'
 
 const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
 
@@ -30,7 +31,13 @@ const { request: storyGuideBuildRequest, closeStoryGuideBuild } = useStoryGuideB
 const { request: readAloudMenuRequest, closeReadAloudMenu } = useReadAloudMenuRequest()
 
 const route = useRoute()
+const router = useRouter()
 const { user } = useAuth()
+
+const stopPushNavigation = listenForPushNavigation((path) => {
+  void router.push(path)
+})
+onUnmounted(stopPushNavigation)
 const { unreachable: serverUnreachable } = useSessionBootstrap()
 const { popupOpen, evaluate, syncPopup } = useWhatsNew()
 
