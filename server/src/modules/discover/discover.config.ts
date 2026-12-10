@@ -19,6 +19,7 @@ export const DISCOVER_POLITENESS = {
   maxRequestsPerRun: 120,
   retryWaitsMs: [30_000, 60_000] as readonly number[],
   maxRetryAfterMs: 120_000,
+  maxPageBytes: 5 * 1024 * 1024,
   timeoutMs: PROVIDER_TIMEOUT_MS.SCRAPE,
   maxAwardPages: 4,
   minRowsPerFeed: 5,
@@ -30,6 +31,9 @@ export const DISCOVER_AWARD_REFRESH_MS = 6 * 24 * 60 * 60 * 1000;
 export const DISCOVER_ROW_LIMITS = { trending: 20, awards: 30 } as const;
 
 export const GOODREADS_BASE_URL = 'https://www.goodreads.com';
+
+/** Hosts a page may end on after redirects; anything else is not read. */
+export const GOODREADS_HOSTS: readonly string[] = ['www.goodreads.com', 'goodreads.com'];
 
 export const DISCOVER_HEADERS: HeadersInit = {
   'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',

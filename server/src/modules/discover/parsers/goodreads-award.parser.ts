@@ -10,12 +10,13 @@ export interface AwardRow extends ParsedBook {
 
 export interface AwardPage {
   rows: AwardRow[];
-  /** Path of the next page, null on the last one. */
+  /** Path of the next award page, null on the last one or when the link points anywhere else. */
   nextPath: string | null;
 }
 
 const CATEGORY_RE = /^(.*\S)\s*\((\d{4})\)$/;
 const CREDIT_RE = /\((?!Goodreads Author)[^)]+\)/;
+const NEXT_PATH_RE = /^\/award\/show\/\d+[\w%-]*\?page=\d+$/;
 
 /** An `/award/show/<id>` page: every award line it lists, in page order. Translators and illustrators are not authors. */
 export function parseAwardPage(html: string): AwardPage {
@@ -45,5 +46,6 @@ export function parseAwardPage(html: string): AwardPage {
       year: Number(line[2]),
     });
   });
-  return { rows, nextPath: $('a[rel="next"]').first().attr('href') ?? null };
+  const next = $('a[rel="next"]').first().attr('href');
+  return { rows, nextPath: next && NEXT_PATH_RE.test(next) ? next : null };
 }

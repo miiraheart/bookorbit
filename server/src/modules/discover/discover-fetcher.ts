@@ -1,7 +1,8 @@
 import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
-import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_BASE_URL } from './discover.config';
+import { readBoundedText } from '../../common/utils/bounded-response';
+import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_BASE_URL, GOODREADS_HOSTS } from './discover.config';
 
 /** Goodreads asked for proof of a browser: the whole pass stops instead of pressing on. */
 export class DiscoverChallengeError extends Error {
@@ -48,6 +49,8 @@ export interface DiscoverPoliteness {
   retryWaitsMs: readonly number[];
   /** The longest Retry-After honoured; asked to wait longer, the pass stops instead. */
   maxRetryAfterMs: number;
+  /** A larger page is not read. */
+  maxPageBytes: number;
   timeoutMs: number;
 }
 
@@ -116,7 +119,16 @@ export class DiscoverFetcher {
         redirect: 'follow',
         signal: AbortSignal.timeout(this.limits.timeoutMs),
       });
-      return { status: res.status, body: await res.text(), retryAfterSeconds: parseRetryAfterSeconds(res.headers.get('retry-after')) };
+      const host = new URL(res.url).hostname;
+      if (!GOODREADS_HOSTS.includes(host)) {
+        void res.body?.cancel().catch(() => undefined);
+        throw new Error(`redirected off Goodreads to ${host}`);
+      }
+      return {
+        status: res.status,
+        body: await readBoundedText(res, this.limits.maxPageBytes),
+        retryAfterSeconds: parseRetryAfterSeconds(res.headers.get('retry-after')),
+      };
     } catch (err) {
       if (err instanceof ProviderThrottleError) return { status: 429, body: '', retryAfterSeconds: err.retryAfterSeconds };
       throw err;

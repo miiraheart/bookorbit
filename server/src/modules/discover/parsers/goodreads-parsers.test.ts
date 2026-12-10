@@ -105,6 +105,15 @@ describe('juried prize pages', () => {
     expect(page.nextPath).toBe('/award/show/13-booker-prize?page=2');
   });
 
+  it.each([
+    ['another site', 'https://example.com/award/show/13-booker-prize?page=2'],
+    ['a protocol-relative link', '//example.com/award/show/13?page=2'],
+    ['another Goodreads page', '/book/show/42?page=2'],
+  ])('follows no next link to %s', (_, href) => {
+    const html = fixture('award-booker.html').replace('href="/award/show/13-booker-prize?page=2" rel="next"', `href="${href}" rel="next"`);
+    expect(parseAwardPage(html).nextPath).toBeNull();
+  });
+
   it('keeps French titles on the French prize pages', () => {
     const rows = parseAwardPage(fixture('award-goncourt.html')).rows;
     expect(rows[0]).toMatchObject({ goodreadsId: '251060600', category: 'Prix Goncourt', year: 2026 });

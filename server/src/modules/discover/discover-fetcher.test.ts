@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { ResponseTooLargeError } from '../../common/utils/bounded-response';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { DiscoverChallengeError, DiscoverFetcher, DiscoverRequestCapError, DiscoverThrottledError, type DiscoverFetchDeps } from './discover-fetcher';
 
-type Answer = { status: number; body?: string; headers?: Record<string, string> } | Error;
+type Answer = { status: number; body?: string; headers?: Record<string, string>; url?: string } | Error;
 
 function setup(answers: Answer[], cap = 120) {
   let clock = 0;
@@ -21,7 +22,9 @@ function setup(answers: Answer[], cap = 120) {
       clock += 100;
       const answer = answers.shift() ?? { status: 200, body: '<html>ok</html>' };
       if (answer instanceof Error) return Promise.reject(answer);
-      return Promise.resolve(new Response(answer.body ?? '', { status: answer.status, headers: answer.headers }));
+      const res = new Response(answer.body ?? '', { status: answer.status, headers: answer.headers });
+      Object.defineProperty(res, 'url', { value: answer.url ?? url });
+      return Promise.resolve(res);
     }),
   };
   const fetcher = new DiscoverFetcher(deps, {
@@ -29,6 +32,7 @@ function setup(answers: Answer[], cap = 120) {
     maxRequestsPerRun: cap,
     retryWaitsMs: [30_000, 60_000],
     maxRetryAfterMs: 120_000,
+    maxPageBytes: 1_000,
     timeoutMs: 1_000,
   });
   return { fetcher, waits, urls };
@@ -102,6 +106,22 @@ describe('DiscoverFetcher', () => {
     const body = '<html><script>var captcha = null;</script></html>';
     const { fetcher } = setup([{ status: 200, body }]);
     await expect(fetcher.page('/genres/most_read/fantasy')).resolves.toBe(body);
+  });
+
+  it('reads a page that a redirect kept on Goodreads', async () => {
+    const { fetcher } = setup([{ status: 200, body: 'page', url: 'https://goodreads.com/award/show/13-booker-prize' }]);
+    await expect(fetcher.page('/award/show/13-booker-prize')).resolves.toBe('page');
+  });
+
+  it('does not read a page that a redirect took off Goodreads', async () => {
+    const { fetcher } = setup([{ status: 200, body: 'page', url: 'https://www.goodreads.com.example.net/x' }]);
+    await expect(fetcher.page('/x')).rejects.toThrow('redirected off Goodreads to www.goodreads.com.example.net');
+    expect(fetcher.requests).toBe(1);
+  });
+
+  it('does not read a page past the size cap', async () => {
+    const { fetcher } = setup([{ status: 200, body: 'x'.repeat(1_001) }]);
+    await expect(fetcher.page('/x')).rejects.toBeInstanceOf(ResponseTooLargeError);
   });
 
   it('refuses to send past the cap, retries included', async () => {

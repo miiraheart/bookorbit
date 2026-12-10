@@ -68,7 +68,9 @@ function setup(
       paths.push(path);
       const answer = options.override?.(path, paths.length) ?? pageFor(path);
       if (answer instanceof Error) return Promise.reject(answer);
-      return Promise.resolve(new Response(answer.body, { status: answer.status }));
+      const res = new Response(answer.body, { status: answer.status });
+      Object.defineProperty(res, 'url', { value: url });
+      return Promise.resolve(res);
     },
   };
   return { service, repo, paths, replaced, failed };
