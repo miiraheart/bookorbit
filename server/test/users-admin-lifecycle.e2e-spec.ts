@@ -884,6 +884,38 @@ describe('Users admin lifecycle (e2e)', { timeout: 180_000 }, () => {
       });
       expect(readAfterDelete.statusCode).toBe(404);
     });
+
+    it('keeps an uploaded wallpaper readable by its owner only', async () => {
+      const url = '/api/v1/users/me/wallpaper';
+      const upload = (content: Buffer, fileName: string, type: string) => uploadAvatar(regularA.accessToken, fileName, content, type, url);
+      const read = (token: string, extra: Record<string, string> = {}, query = '') =>
+        ctx.app.inject({ method: 'GET', url: `${url}${query}`, headers: { ...authHeader(token), ...extra } });
+
+      expect((await read(regularA.accessToken)).statusCode).toBe(404);
+      expect((await ctx.app.inject({ method: 'GET', url })).statusCode).toBe(401);
+
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>');
+      expectError(await upload(svg, 'wall.svg', 'image/svg+xml'), 400, 'Unsupported image format');
+      expectError(await upload(Buffer.from('invalid-image', 'utf8'), 'wall.png', 'image/png'), 400, 'Invalid image file');
+
+      const stored = await upload(onePixelPng, 'wall.png', 'image/png');
+      expect(stored.statusCode).toBe(201);
+      const { version } = stored.json() as { version: number };
+      expect(Number.isInteger(version) && version > 0).toBe(true);
+
+      const own = await read(regularA.accessToken, {}, `?v=${version}`);
+      expect(own.statusCode).toBe(200);
+      expect(own.headers['content-type']).toContain('image/webp');
+      expect(own.headers.etag).toBe(`"${version}"`);
+      expect(own.headers['cache-control']).toBe('private, max-age=31536000, immutable');
+      expect((await read(regularA.accessToken, { 'if-none-match': `"${version}"` })).statusCode).toBe(304);
+
+      expect((await read(regularB.accessToken)).statusCode).toBe(404);
+
+      const removed = await ctx.app.inject({ method: 'DELETE', url, headers: authHeader(regularA.accessToken) });
+      expect(removed.statusCode).toBe(204);
+      expect((await read(regularA.accessToken)).statusCode).toBe(404);
+    });
   });
 
   describe('password reset and default-password behavior', () => {
@@ -1110,11 +1142,11 @@ describe('Users admin lifecycle (e2e)', { timeout: 180_000 }, () => {
     });
   });
 
-  async function uploadAvatar(token: string, fileName: string, content: Buffer, contentType: string) {
+  async function uploadAvatar(token: string, fileName: string, content: Buffer, contentType: string, url = '/api/v1/users/me/avatar') {
     const { body, boundary } = buildMultipartBody(fileName, content, contentType);
     return ctx.app.inject({
       method: 'POST',
-      url: '/api/v1/users/me/avatar',
+      url,
       headers: {
         ...authHeader(token),
         'content-type': `multipart/form-data; boundary=${boundary}`,

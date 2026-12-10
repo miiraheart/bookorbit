@@ -9,12 +9,14 @@ import { UserAvatarStorageService } from './user-avatar-storage.service';
 import { UserAvatarService } from './user-avatar.service';
 import { UserEventsService } from './user-events.service';
 import { UserController } from './user.controller';
+import { UserWallpaperController } from './user-wallpaper.controller';
+import { UserWallpaperService } from './user-wallpaper.service';
 import { UserRepository } from './user.repository';
 import { UserService } from './user.service';
 
 @Module({
   imports: [CommonModule, AppSettingsModule, UserStatisticsModule],
-  controllers: [UserController],
+  controllers: [UserController, UserWallpaperController],
   providers: [
     UserService,
     UserRepository,
@@ -23,6 +25,7 @@ import { UserService } from './user.service';
     OidcIdentityRepository,
     ContentFilterRepository,
     UserEventsService,
+    UserWallpaperService,
   ],
   exports: [
     UserService,

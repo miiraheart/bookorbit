@@ -9,10 +9,12 @@ import { UserEventsService } from './user-events.service';
 import { UserModule } from './user.module';
 import { UserRepository } from './user.repository';
 import { UserService } from './user.service';
+import { UserWallpaperController } from './user-wallpaper.controller';
+import { UserWallpaperService } from './user-wallpaper.service';
 
 describe('UserModule', () => {
   it('registers expected controller/providers/exports', () => {
-    expect(Reflect.getMetadata('controllers', UserModule)).toEqual([UserController]);
+    expect(Reflect.getMetadata('controllers', UserModule)).toEqual([UserController, UserWallpaperController]);
     expect(Reflect.getMetadata('providers', UserModule)).toEqual([
       UserService,
       UserRepository,
@@ -21,6 +23,7 @@ describe('UserModule', () => {
       OidcIdentityRepository,
       ContentFilterRepository,
       UserEventsService,
+      UserWallpaperService,
     ]);
     expect(Reflect.getMetadata('exports', UserModule)).toEqual([
       UserService,
