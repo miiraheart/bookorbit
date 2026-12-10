@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { nextTick } from 'vue'
 import type { NotificationItem } from '@bookorbit/types'
 import { NotificationType } from '@bookorbit/types'
 
@@ -330,6 +331,46 @@ describe('useNotifications', () => {
       await markAsRead(7)
 
       expect(notifications.value.find((n) => n.id === 7)?.read).toBe(false)
+    })
+  })
+
+  describe('app badge', () => {
+    const setAppBadge = vi.fn<(count?: number) => Promise<void>>().mockResolvedValue(undefined)
+    const clearAppBadge = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+
+    beforeEach(() => {
+      setAppBadge.mockClear()
+      clearAppBadge.mockClear()
+      Object.defineProperty(navigator, 'setAppBadge', { configurable: true, value: setAppBadge })
+      Object.defineProperty(navigator, 'clearAppBadge', { configurable: true, value: clearAppBadge })
+    })
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'setAppBadge')
+      Reflect.deleteProperty(navigator, 'clearAppBadge')
+    })
+
+    it('clears the badge a push left behind once the server says nothing is unread', async () => {
+      const useNotifications = await loadModule()
+      mockApi.mockReturnValueOnce(mockOk({ count: 0 }))
+
+      await useNotifications().fetchUnreadCount()
+
+      expect(clearAppBadge).toHaveBeenCalled()
+    })
+
+    it('shows the unread count, and clears it when everything is marked read', async () => {
+      const useNotifications = await loadModule()
+      const { fetchUnreadCount, markAllAsRead } = useNotifications()
+      mockApi.mockReturnValueOnce(mockOk({ count: 3 }))
+      await fetchUnreadCount()
+      expect(setAppBadge).toHaveBeenLastCalledWith(3)
+
+      mockApi.mockReturnValueOnce(mockOk())
+      await markAllAsRead()
+      await nextTick()
+
+      expect(clearAppBadge).toHaveBeenCalled()
     })
   })
 

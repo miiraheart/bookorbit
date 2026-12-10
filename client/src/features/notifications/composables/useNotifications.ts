@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Socket } from 'socket.io-client'
 import { formatRelativeTime as formatLocaleRelativeTime } from '@/i18n/formatters'
 import { api } from '@/lib/api'
@@ -6,6 +6,7 @@ import { createAuthenticatedSocket } from '@/lib/socket'
 import type { AchievementRarity, NotificationItem, NotificationPage } from '@bookorbit/types'
 import { NotificationType } from '@bookorbit/types'
 import { showAchievementToast } from '@/features/achievements/utils/achievementToast'
+import { syncAppBadge } from '../lib/app-badge'
 
 const PAGE_SIZE = 20
 const ACHIEVEMENT_RARITIES: readonly AchievementRarity[] = ['common', 'rare', 'epic', 'legendary']
@@ -21,6 +22,8 @@ let loaded = false
 let offset = 0
 
 const hasMore = computed(() => notifications.value.length < total.value)
+
+watch(unreadCount, syncAppBadge)
 
 function isAchievementRarity(value: unknown): value is AchievementRarity {
   return typeof value === 'string' && ACHIEVEMENT_RARITIES.includes(value as AchievementRarity)
@@ -76,6 +79,7 @@ function requestUnreadCount(): Promise<void> {
       if (res.ok) {
         const data = await res.json()
         unreadCount.value = data.count
+        syncAppBadge(data.count)
       }
     })
     .catch(() => {})

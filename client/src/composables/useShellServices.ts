@@ -1,12 +1,13 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Permission } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useCommandPalette } from '@/features/command-palette/composables/useCommandPalette'
 import { useLibraryUploadEvents } from '@/features/library/composables/useLibraryUploadEvents'
 import { useNotifications } from '@/features/notifications/composables/useNotifications'
+import { listenForPushNavigation, resyncPushSubscription } from '@/features/notifications/lib/push-device'
 
 /**
  * Work the global header used to own. It lives with the layout, not the sidebar dock, because the
@@ -15,6 +16,7 @@ import { useNotifications } from '@/features/notifications/composables/useNotifi
 export function useShellServices() {
   const { t } = useI18n()
   const route = useRoute()
+  const router = useRouter()
   const { hasPermission, isDemoRestrictedAccount } = usePermissions()
   const { subscribe: subscribeNotifications } = useNotifications()
   const { onLibraryUploadCompleted } = useLibraryUploadEvents()
@@ -46,13 +48,21 @@ export function useShellServices() {
     toast.warning(t('components.appHeader.uploadPartialToast', { uploaded: uploadedLabel, failed: failedLabel }))
   })
 
+  const stopPushNavigation = listenForPushNavigation((path) => {
+    void router.push(path)
+  })
+
   onMounted(() => {
     window.addEventListener('keydown', handleGlobalKeydown)
-    if (hasPermission(Permission.NotificationAccess) && !isDemoRestrictedAccount.value) subscribeNotifications()
+    if (hasPermission(Permission.NotificationAccess) && !isDemoRestrictedAccount.value) {
+      subscribeNotifications()
+      void resyncPushSubscription()
+    }
   })
 
   onUnmounted(() => {
     window.removeEventListener('keydown', handleGlobalKeydown)
     stopLibraryUploadListener()
+    stopPushNavigation()
   })
 }

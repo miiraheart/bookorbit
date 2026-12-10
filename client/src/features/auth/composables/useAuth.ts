@@ -23,6 +23,7 @@ import { disconnectJobsSocket } from '@/features/jobs/lib/jobs-socket'
 import { disconnectScanSocket } from '@/features/scanner/composables/useScanProgress'
 import { resetWhatsNew } from '@/features/whats-new/composables/useWhatsNew'
 import { resetLibraries } from '@/features/library/composables/useLibraries'
+import { detachPushDevice } from '@/features/notifications/lib/push-device'
 import { resetSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import { resetCollections } from '@/features/collection/composables/useCollections'
 import { resetNextUp } from '@/features/next-up/composables/useNextUp'
@@ -244,6 +245,7 @@ export function useAuth() {
 
   async function logout(): Promise<void> {
     try {
+      await detachPushDevice()
       await fetchWithAuthProxyRecovery('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined)
     } finally {
       clearAuth()

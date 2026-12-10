@@ -17,6 +17,7 @@ const disconnectAuthorEnrichmentSocketMock = vi.hoisted(() => vi.fn<VoidFn>())
 const disconnectBookMetadataFetchSocketMock = vi.hoisted(() => vi.fn<VoidFn>())
 const currentRouteMock = vi.hoisted(() => ({ value: { query: {}, meta: {} as { public?: boolean } } }))
 const initThemeSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
+const detachPushDeviceMock = vi.hoisted(() => vi.fn<() => Promise<void>>())
 // Stands in for the real class, which pulls in i18n; identity survives vi.resetModules().
 const NetworkErrorMock = vi.hoisted(() => class NetworkError extends Error {})
 
@@ -85,6 +86,10 @@ vi.mock('@/features/collection/composables/useCollections', () => ({
   resetCollections: resetCollectionsMock,
 }))
 
+vi.mock('@/features/notifications/lib/push-device', () => ({
+  detachPushDevice: detachPushDeviceMock,
+}))
+
 describe('useAuth', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -102,6 +107,8 @@ describe('useAuth', () => {
     disconnectAuthorEnrichmentSocketMock.mockReset()
     disconnectBookMetadataFetchSocketMock.mockReset()
     initThemeSyncMock.mockReset()
+    detachPushDeviceMock.mockReset()
+    detachPushDeviceMock.mockResolvedValue(undefined)
     currentRouteMock.value = { query: {}, meta: {} }
     vi.stubGlobal(
       'fetch',
@@ -142,6 +149,25 @@ describe('useAuth', () => {
     expect(setAccessTokenMock).toHaveBeenCalledWith(null)
     expect(routerPushMock).toHaveBeenCalledWith('/login')
   })
+  it('detaches this device from push before the session ends', async () => {
+    const order: string[] = []
+    detachPushDeviceMock.mockImplementation(async () => {
+      order.push('detach')
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => {
+        order.push('logout')
+        return { ok: true } as Response
+      }),
+    )
+    const { useAuth } = await import('../useAuth')
+
+    await useAuth().logout()
+
+    expect(order).toEqual(['detach', 'logout'])
+  })
+
   it('finishes local sign-out when the server is unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('network unavailable')))
     const { useAuth } = await import('../useAuth')
