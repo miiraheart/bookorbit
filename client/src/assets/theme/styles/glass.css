@@ -36,6 +36,11 @@ html[data-style='glass'].dark {
   --glass-shadow: 0 12px 34px -12px oklch(0 0 0 / 0.65);
 }
 
+/* Written once, unprefixed: the build keeps only one form when both are given, and Chrome needs this one. */
+html[data-style='glass'] .shell-backdrop {
+  backdrop-filter: var(--shell-backdrop);
+}
+
 html[data-style='glass'] .app-shell-scroll {
   --card: color-mix(in oklch, var(--glass-card-solid) var(--glass-panel-alpha), transparent);
 }
@@ -43,7 +48,6 @@ html[data-style='glass'] .app-shell-scroll {
 /* Big panels: the only content surfaces that blur what is behind them. Grid tiles and table rows never do. */
 html[data-style='glass'] .app-shell-scroll :is(.settings-card, [data-slot='widget-frame'], [data-slot='book-detail']) {
   backdrop-filter: var(--glass-panel-backdrop);
-  -webkit-backdrop-filter: var(--glass-panel-backdrop);
   border-color: var(--glass-edge);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
@@ -67,7 +71,6 @@ html[data-style='glass'] .app-shell-scroll [data-slot='book-table'] {
 html[data-style='glass'] .app-shell-scroll .sticky:is([class*='bg-']):not(thead, tr, th, td) {
   background-color: color-mix(in oklch, var(--glass-ground-solid) var(--glass-sticky-alpha), transparent);
   backdrop-filter: var(--glass-float-backdrop);
-  -webkit-backdrop-filter: var(--glass-float-backdrop);
 }
 
 /* Floating layers sit over busy content, so they are more opaque than the panels. */
@@ -84,14 +87,12 @@ html[data-style='glass']
   --tw-exit-opacity: 1;
   background: color-mix(in oklch, var(--glass-popover-solid) var(--glass-float-alpha), transparent);
   backdrop-filter: var(--glass-float-backdrop);
-  -webkit-backdrop-filter: var(--glass-float-backdrop);
   border-color: var(--glass-edge);
 }
 
 html[data-style='glass'] [data-slot='tooltip-content'] {
   background-color: color-mix(in oklch, var(--foreground) max(var(--glass-float-alpha), 90%), transparent);
   backdrop-filter: var(--glass-float-backdrop);
-  -webkit-backdrop-filter: var(--glass-float-backdrop);
 }
 
 /* A route change fades the page with opacity, which would cut every panel's blur off from the wallpaper. */
