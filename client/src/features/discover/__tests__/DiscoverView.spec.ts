@@ -119,7 +119,9 @@ describe('DiscoverView', () => {
     expect(wrapper.get('[data-testid="discover-featured-title"]').text()).toBe('Featured Book')
     expect(wrapper.get('[data-testid="discover-featured-blurb"]').text()).toBe('A sweeping tale.')
     expect(wrapper.get('[data-testid="discover-featured-badge"]').text()).toBe('#1 this week')
-    expect(wrapper.get('[data-testid="discover-row-trending"]').findAll('[data-testid="discover-item"]')).toHaveLength(3)
+    const trending = wrapper.get('[data-testid="discover-row-trending"]')
+    expect(trending.findAll('[data-testid="discover-item"]')).toHaveLength(2)
+    expect(trending.text()).not.toContain('Featured Book')
     expect(card(wrapper, 'Prize Book').get('[data-testid="discover-badge"]').text()).toBe('2025 winner')
     expect(card(wrapper, 'Prize Book').get('[data-testid="discover-badge"]').attributes('title')).toBe('Booker Prize 2025 winner')
     expect(card(wrapper, 'Prize Book').get('[data-testid="discover-award-name"]').text()).toBe('Booker Prize')
@@ -187,7 +189,6 @@ describe('DiscoverView', () => {
   it('offers Next Up only on a copy that is, or may be, on the shelf', async () => {
     const { wrapper } = await render()
 
-    expect(card(wrapper, 'Featured Book').find('[data-testid="book-menu-add-to-next-up"]').exists()).toBe(false)
     expect(card(wrapper, 'Prize Book').find('[data-testid="book-menu-add-to-next-up"]').exists()).toBe(false)
     await card(wrapper, 'Owned Book').get('[data-testid="book-menu-add-to-next-up"]').trigger('click')
     await card(wrapper, 'Maybe Book').get('[data-testid="book-menu-add-to-next-up"]').trigger('click')

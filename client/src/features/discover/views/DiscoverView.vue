@@ -21,7 +21,11 @@ const discover = useDiscover()
 const refresh = useDiscoverRefresh(() => discover.overview, discover.load)
 
 const featured = computed(() => discover.page?.featured ?? null)
-const rows = computed(() => discover.page?.rows ?? [])
+const rows = computed(() => {
+  const all = discover.page?.rows ?? []
+  const key = featured.value?.key
+  return key ? all.map((row) => ({ ...row, items: row.items.filter((item) => item.key !== key) })) : all
+})
 const empty = computed(() => !featured.value && rows.value.every((row) => row.available && row.items.length === 0))
 
 function handleTab(key: DiscoverTabKey) {
