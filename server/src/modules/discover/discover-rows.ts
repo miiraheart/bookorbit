@@ -1,85 +1,64 @@
 import {
-  DISCOVER_GENRE_TABS,
   DISCOVER_ITEM_SOURCE,
   type DiscoverAppearance,
-  type DiscoverGenreTab,
+  type DiscoverChartCountry,
   type DiscoverItem,
-  type DiscoverLanguageFilter,
+  type DiscoverPeriod,
+  type DiscoverTabKey,
   type GoodreadsRequests,
 } from '@bookorbit/types';
 
 import { newestRequest } from '../goodreads/goodreads-requests';
 import { awardKeyOf } from './discover-feeds';
+import type { ShelfPick } from './discover-shelf-input';
 import type { StoredDiscoverEntry } from './discover.repository';
 
 /** "Sunrise on the Reaping (The Hunger Games, #0)": Goodreads appends the series, which no library title carries. */
 const SERIES_SUFFIX_RE = /\s*\([^()]*\)\s*$/;
+const CHART_KEY_RE = /^gr:chart:(all|fr):(week|month|year)$/;
+const LIST_KEY_RE = /^gr:list:(\d+)$/;
 
 export function bareTitle(title: string): string {
   const bare = title.replace(SERIES_SUFFIX_RE, '').trim();
   return bare || title;
 }
 
-export function inLanguage(entries: readonly StoredDiscoverEntry[], lang: DiscoverLanguageFilter): StoredDiscoverEntry[] {
-  return lang === 'all' ? [...entries] : entries.filter((entry) => entry.item.language === lang);
-}
+const SHELF_ORDER: Record<string, number> = { award: 0, chart: 1, trending: 2, list: 3, new: 4, dated: 5, popular: 6 };
 
-function tabIndex(tab: string): number {
-  const index = DISCOVER_GENRE_TABS.indexOf(tab as DiscoverGenreTab);
-  return index === -1 ? DISCOVER_GENRE_TABS.length : index;
-}
-
-function firstPerItem(entries: readonly StoredDiscoverEntry[], limit: number): StoredDiscoverEntry[] {
-  const seen = new Set<number>();
-  const kept: StoredDiscoverEntry[] = [];
-  for (const entry of entries) {
-    if (seen.has(entry.item.id)) continue;
-    seen.add(entry.item.id);
-    kept.push(entry);
-    if (kept.length >= limit) break;
-  }
-  return kept;
-}
-
-/** Most read first; across tabs the places interleave (every genre's first, then every second), each book once. */
-export function trendingRow(entries: readonly StoredDiscoverEntry[], limit: number): StoredDiscoverEntry[] {
-  const trending = entries.filter((entry) => entry.shelf === 'trending');
-  trending.sort((a, b) => a.rank - b.rank || tabIndex(a.tab) - tabIndex(b.tab) || a.feedKey.localeCompare(b.feedKey));
-  return firstPerItem(trending, limit);
-}
-
-/** Winners before nominees, each newest first, then by place on the page. Each book once. */
-export function awardsRow(entries: readonly StoredDiscoverEntry[], limit: number): StoredDiscoverEntry[] {
-  const awards = entries.filter((entry) => entry.shelf === 'award');
-  const roleRank = (entry: StoredDiscoverEntry) => (entry.awardRole === 'nominee' ? 1 : 0);
-  awards.sort(
-    (a, b) => roleRank(a) - roleRank(b) || (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.rank - b.rank || a.feedKey.localeCompare(b.feedKey),
-  );
-  return firstPerItem(awards, limit);
-}
-
-function appearanceOf(entry: StoredDiscoverEntry): DiscoverAppearance {
+/** One place a book shows up, with the prize, the chart or the list it is. */
+export function appearanceOf(entry: StoredDiscoverEntry, listTitles: ReadonlyMap<string, string>): DiscoverAppearance {
+  const chart = CHART_KEY_RE.exec(entry.feedKey);
+  const listId = LIST_KEY_RE.exec(entry.feedKey)?.[1];
   return {
     shelf: entry.shelf,
-    tab: entry.tab as DiscoverGenreTab,
+    tab: entry.tab as DiscoverTabKey,
     rank: entry.rank,
     award:
       entry.shelf === 'award' && entry.awardName && entry.awardYear !== null
         ? { key: awardKeyOf(entry.feedKey), name: entry.awardName, year: entry.awardYear, role: entry.awardRole ?? 'winner' }
         : null,
+    chart: chart ? { country: chart[1] as DiscoverChartCountry, period: chart[2] as DiscoverPeriod } : null,
+    list: listId ? { id: listId, title: listTitles.get(listId) ?? '' } : null,
   };
 }
 
-/** Every other place the book shows up, awards first, one line per feed. */
-export function otherAppearances(entry: StoredDiscoverEntry, all: readonly StoredDiscoverEntry[]): DiscoverAppearance[] {
-  const seen = new Set<string>([entry.feedKey]);
+/** Every place the book shows up apart from the one it is shown for, one per feed: prizes first, newest first, then charts and lists. */
+export function otherAppearances(
+  itemId: number,
+  shownFeedKey: string | null,
+  all: readonly StoredDiscoverEntry[],
+  listTitles: ReadonlyMap<string, string>,
+): DiscoverAppearance[] {
+  const seen = new Set<string>(shownFeedKey ? [shownFeedKey] : []);
   const others: DiscoverAppearance[] = [];
-  for (const other of all) {
-    if (other.item.id !== entry.item.id || seen.has(other.feedKey)) continue;
-    seen.add(other.feedKey);
-    others.push(appearanceOf(other));
+  for (const entry of all) {
+    if (entry.item.id !== itemId || seen.has(entry.feedKey)) continue;
+    seen.add(entry.feedKey);
+    others.push(appearanceOf(entry, listTitles));
   }
-  return others.sort((a, b) => (a.award ? 0 : 1) - (b.award ? 0 : 1) || (b.award?.year ?? 0) - (a.award?.year ?? 0));
+  return others.sort(
+    (a, b) => (SHELF_ORDER[a.shelf] ?? 9) - (SHELF_ORDER[b.shelf] ?? 9) || (b.award?.year ?? 0) - (a.award?.year ?? 0) || a.rank - b.rank,
+  );
 }
 
 export interface ItemOwnership {
@@ -89,8 +68,14 @@ export interface ItemOwnership {
   requests: GoodreadsRequests;
 }
 
-export function toDiscoverItem(entry: StoredDiscoverEntry, others: DiscoverAppearance[], owned: ItemOwnership): DiscoverItem {
-  const { item } = entry;
+export function toDiscoverItem(
+  shown: ShelfPick,
+  others: DiscoverAppearance[],
+  owned: ItemOwnership,
+  trendingRank: number | null,
+  listTitles: ReadonlyMap<string, string>,
+): DiscoverItem {
+  const { item, entry } = shown;
   const certain = owned.bookIds.length > 0;
   return {
     key: item.goodreadsId,
@@ -113,19 +98,15 @@ export function toDiscoverItem(entry: StoredDiscoverEntry, others: DiscoverAppea
     ratingsCount: item.ratingsCount,
     publishedYear: item.publishedYear,
     language: item.language,
-    trendingRank: entry.shelf === 'trending' ? entry.rank : null,
-    award: appearanceOf(entry).award,
+    languages: item.languages,
+    genreTabs: item.genreTabs,
+    trendingRank,
+    rank: shown.rank,
+    movement: shown.movement,
+    votes: entry?.votes ?? null,
+    award: entry ? appearanceOf(entry, listTitles).award : null,
     appearances: others,
     possiblyOwnedBookId: certain ? null : owned.possiblyOwnedBookId,
     possiblyOwnedTitle: certain ? null : owned.possiblyOwnedTitle,
   };
-}
-
-function unheld(item: DiscoverItem): boolean {
-  return item.bookIds.length === 0 && item.possiblyOwnedBookId === null;
-}
-
-/** The top trending book this user holds no copy of, else the newest such award winner. Stable for a day, since feeds refresh nightly. */
-export function pickFeatured(trending: readonly DiscoverItem[], awards: readonly DiscoverItem[]): DiscoverItem | null {
-  return trending.find(unheld) ?? awards.find((item) => item.award?.role === 'winner' && unheld(item)) ?? null;
 }

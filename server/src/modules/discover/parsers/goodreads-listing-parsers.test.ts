@@ -111,7 +111,11 @@ describe('genre pages', () => {
   it('reads new releases with the genre page parser, blurb included', () => {
     const books = parseGenreMostRead(fixture('new-releases-fantasy.html'));
     expect(books).toHaveLength(30);
-    expect(books[0]).toMatchObject({ goodreadsId: '247655090', title: 'The Last King of Faerie (The Wicked Powers, #1)', authors: ['Cassandra Clare'] });
+    expect(books[0]).toMatchObject({
+      goodreadsId: '247655090',
+      title: 'The Last King of Faerie (The Wicked Powers, #1)',
+      authors: ['Cassandra Clare'],
+    });
     expect(books.every((book) => book.description && book.publishedYear && book.avgRating !== null)).toBe(true);
   });
 

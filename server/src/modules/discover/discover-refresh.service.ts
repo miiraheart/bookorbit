@@ -1,15 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
-import {
-  DISCOVER_AWARD_REFRESH_MS,
-  DISCOVER_AWARD_RETRY_NIGHTS,
-  DISCOVER_OPTIONS,
-  DISCOVER_POLITENESS,
-  JURIED_PRIZES,
-  TRENDING_GENRES,
-  type JuriedPrize,
-} from './discover.config';
+import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
@@ -30,23 +22,31 @@ import {
   trendingFeedKey,
   type FeedResult,
 } from './discover-feeds';
+import { DiscoverHistoryRepository } from './discover-history.repository';
+import { DiscoverListsRepository, topListsOf } from './discover-lists.repository';
+import { localDate, planNight } from './discover-night-plan';
+import { DiscoverPace } from './discover-pace';
+import {
+  chartFeedKey,
+  datedFeedKey,
+  fetchChartFeed,
+  fetchDatedFeed,
+  fetchListCatalogue,
+  fetchListPage,
+  fetchNewReleasesFeed,
+  fetchPopularShelfFeed,
+  listCatalogueKey,
+  listFeedKey,
+  newFeedKey,
+  popularFeedKey,
+  type ListPageResult,
+} from './discover-source-feeds';
+import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, GENRE_SOURCES } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
 
 /** Ends the whole pass: the feeds not reached keep yesterday's rows. */
 function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError {
   return err instanceof DiscoverChallengeError || err instanceof DiscoverRequestCapError || err instanceof DiscoverThrottledError;
-}
-
-/** Only a full award pass reads the Choice index, so its newest attempt dates the last full pass. */
-const CHOICE_INDEX_RE = /^gr:choice:\d{4}$/;
-
-/** Calendar days between two instants, in the server's time zone, so a pass at 16:00 and one at 03:30 count nights alike. */
-function nightsBetween(from: number, to: number): number {
-  const day = (ms: number) => {
-    const date = new Date(ms);
-    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
-  };
-  return day(to) - day(from);
 }
 
 function message(err: unknown): string {
@@ -70,7 +70,12 @@ export class DiscoverRefreshService {
   fetchDeps: DiscoverFetchDeps = defaultFetchDeps;
   politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
 
-  constructor(private readonly repo: DiscoverRepository) {}
+  constructor(
+    private readonly repo: DiscoverRepository,
+    private readonly lists: DiscoverListsRepository,
+    private readonly history: DiscoverHistoryRepository,
+    private readonly pace: DiscoverPace,
+  ) {}
 
   status(): DiscoverRefreshStatus {
     return { ...this.state };
@@ -85,13 +90,14 @@ export class DiscoverRefreshService {
   }
 
   /**
-   * Trending every time. The full award pass when `full` or once the last one is a week old; on the
-   * nights right after it, only the prizes it failed or did not reach.
+   * Every night: the site-wide and France charts, the weekly genre pages, the dated pages and the top
+   * lists. Twice a week the genre catalogues, new releases and popular shelves. Awards as their plan says.
+   * Charts come first so a stopped pass never costs a night of chart history.
    */
   async run(full: boolean): Promise<DiscoverRefreshStatus> {
     if (this.state.running) return this.status();
     const deps = this.fetchDeps;
-    const fetcher = new DiscoverFetcher(deps, this.politeness);
+    const fetcher = new DiscoverFetcher(deps, this.politeness, this.pace);
     this.state = {
       running: true,
       startedAt: new Date(deps.now()).toISOString(),
@@ -102,20 +108,34 @@ export class DiscoverRefreshService {
       stopReason: null,
     };
     const startedAt = deps.now();
+    const snapshotDate = localDate(startedAt);
     try {
       try {
+        const plan = planNight(await this.repo.listFeeds(), startedAt, full);
+        for (const chart of CHART_FEEDS) {
+          await this.feed(
+            fetcher,
+            chartFeedKey(chart.country, chart.period),
+            () => fetchChartFeed(fetcher, chart.country, chart.period),
+            snapshotDate,
+          );
+        }
         for (const genre of TRENDING_GENRES)
-          await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab));
-        const awards = full ? 'full' : await this.awardPlan(startedAt);
-        if (awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
+          await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
+        for (const period of ['month', 'year'] as const)
+          await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
+        if (plan.periodic) await this.periodic(fetcher);
+        await this.topLists(fetcher);
+        if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
         const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-        for (const prize of awards === 'full' ? JURIED_PRIZES : awards)
+        for (const prize of plan.awards === 'full' ? JURIED_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
         if (!isStop(err)) throw err;
         this.state.stopReason = err.message;
         this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
+      await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
         `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
@@ -128,18 +148,45 @@ export class DiscoverRefreshService {
     return this.status();
   }
 
-  /** `full` when the full award pass is due; otherwise the prizes to retry alone tonight, none once the retry nights are over. */
-  private async awardPlan(now: number): Promise<'full' | JuriedPrize[]> {
-    const feeds = await this.repo.listFeeds();
-    const passAt = Math.max(0, ...feeds.filter((feed) => CHOICE_INDEX_RE.test(feed.feedKey)).map((feed) => feed.lastAttemptAt?.getTime() ?? 0));
-    if (passAt === 0 || now - passAt > DISCOVER_AWARD_REFRESH_MS) return 'full';
-    const nights = nightsBetween(passAt, now);
-    if (nights < 1 || nights > DISCOVER_AWARD_RETRY_NIGHTS) return [];
-    const byKey = new Map(feeds.map((feed) => [feed.feedKey, feed]));
-    return JURIED_PRIZES.filter((prize) => {
-      const feed = byKey.get(prizeFeedKey(prize));
-      return !feed?.lastAttemptAt || feed.lastError !== null || feed.lastAttemptAt.getTime() < passAt;
-    });
+  /** Each genre's list catalogue first, so tonight's top lists come from it, then its new releases and popular shelf. */
+  private async periodic(fetcher: DiscoverFetcher): Promise<void> {
+    for (const source of GENRE_SOURCES) {
+      const key = listCatalogueKey(source.tab);
+      try {
+        const lists = await fetchListCatalogue(fetcher, source.slug);
+        if (lists.length < DISCOVER_POLITENESS.minRowsPerFeed) throw new Error(`only ${lists.length} lists parsed`);
+        await this.lists.replaceCatalogue(source.tab, lists);
+        await this.repo.markFeedOk(key, lists.length);
+        this.state.feedsOk += 1;
+      } catch (err) {
+        await this.fail(key, err);
+        if (isStop(err)) throw err;
+      } finally {
+        this.state.requests = fetcher.requests;
+      }
+    }
+    for (const source of GENRE_SOURCES) {
+      await this.feed(fetcher, newFeedKey(source.slug), () => fetchNewReleasesFeed(fetcher, source.slug, source.tab));
+      await this.feed(fetcher, popularFeedKey(source.slug), () => fetchPopularShelfFeed(fetcher, source.slug, source.tab));
+    }
+  }
+
+  /** The first page of each genre's best placed lists; a list in two genres is read once. */
+  private async topLists(fetcher: DiscoverFetcher): Promise<void> {
+    const stored = await this.lists.all();
+    const seen = new Set<string>();
+    for (const source of GENRE_SOURCES) {
+      for (const list of topListsOf(stored, source.tab, DISCOVER_LISTS.topPerTab)) {
+        if (seen.has(list.id)) continue;
+        seen.add(list.id);
+        const read: { page: ListPageResult | null } = { page: null };
+        const kept = await this.feed(fetcher, listFeedKey(list.id), async () => {
+          read.page = await fetchListPage(fetcher, list, 1);
+          return read.page.feed;
+        });
+        if (kept && read.page) await this.lists.markFetched(list.id, 1, read.page.hasMore, read.page.header);
+      }
+    }
   }
 
   /**
@@ -177,19 +224,21 @@ export class DiscoverRefreshService {
   }
 
   /** One feed: stored when it parsed enough rows, otherwise yesterday's rows stay and the error is noted. */
-  private async feed(fetcher: DiscoverFetcher, feedKey: string, load: () => Promise<FeedResult>): Promise<void> {
+  private async feed(fetcher: DiscoverFetcher, feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string): Promise<boolean> {
     try {
       const result = await load();
       const books = new Set(result.entries.map((entry) => entry.book.goodreadsId)).size;
       if (books < (result.minBooks ?? DISCOVER_POLITENESS.minRowsPerFeed)) {
         await this.fail(feedKey, new Error(`only ${books} books parsed`));
-        return;
+        return false;
       }
-      await this.repo.replaceFeed(result);
+      await this.repo.replaceFeed(result, new Date(this.fetchDeps.now()), { snapshotDate });
       this.state.feedsOk += 1;
+      return true;
     } catch (err) {
       await this.fail(feedKey, err);
       if (isStop(err)) throw err;
+      return false;
     } finally {
       this.state.requests = fetcher.requests;
     }

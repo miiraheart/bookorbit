@@ -2,21 +2,20 @@ import type { DiscoverGenreTab, DiscoverLanguage } from '@bookorbit/types';
 
 import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
 
-/**
- * The owner's choices, kept in one place. No keyless French trending source works: Goodreads Listopia
- * has no recent rentree litteraire lists (probed 2026-12-10), so French trending stays off and the page says so.
- */
+/** The owner's choices, kept in one place. French trending comes from Goodreads' most read in France charts. */
 export const DISCOVER_OPTIONS = {
-  frenchTrendingSource: null as string | null,
   choiceNominees: true,
   choiceYearsKept: 2,
   awardYearsKept: 10,
 } as const;
 
-/** One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass. */
+/**
+ * One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass.
+ * The cap sits above the largest planned pass (a full admin pass, about 135 requests) and stops a runaway one.
+ */
 export const DISCOVER_POLITENESS = {
   spacingMs: 6_000,
-  maxRequestsPerRun: 120,
+  maxRequestsPerRun: 160,
   retryWaitsMs: [30_000, 60_000] as readonly number[],
   maxRetryAfterMs: 120_000,
   maxPageBytes: 5 * 1024 * 1024,
@@ -30,8 +29,6 @@ export const DISCOVER_AWARD_REFRESH_MS = 6 * 24 * 60 * 60 * 1000;
 
 /** On this many calendar nights after a full award pass, a prize it failed or did not reach is retried alone. */
 export const DISCOVER_AWARD_RETRY_NIGHTS = 3;
-
-export const DISCOVER_ROW_LIMITS = { trending: 20, awards: 30 } as const;
 
 export const GOODREADS_BASE_URL = 'https://www.goodreads.com';
 

@@ -233,6 +233,7 @@ export type DiscoverGridSort = (typeof DISCOVER_GRID_SORTS)[number];
 
 /** "See all" for one shelf of one tab. */
 export interface DiscoverShelfGrid {
+  id: string;
   key: DiscoverShelfKey;
   tab: DiscoverTabKey;
   lang: DiscoverLanguageFilter;
@@ -240,6 +241,8 @@ export interface DiscoverShelfGrid {
   titleParams: Record<string, string>;
   basis: DiscoverBasis | null;
   items: DiscoverItem[];
+  /** The list cards, for the public lists shelf. */
+  lists: DiscoverListCard[];
   cards: BookCard[];
 }
 

@@ -13,6 +13,8 @@ export function discoverItem(overrides: Partial<StoredDiscoverItem> = {}): Store
     ratingsCount: null,
     publishedYear: null,
     language: 'en',
+    languages: ['en'],
+    genreTabs: [],
     firstSeenAt: new Date('2026-12-01T00:00:00Z'),
     ...overrides,
   };
@@ -28,6 +30,7 @@ export function discoverEntry(item: Partial<StoredDiscoverItem> = {}, entry: Par
     awardName: null,
     awardYear: null,
     awardRole: null,
+    votes: null,
     ...entry,
     item: discoverItem(item),
   };
