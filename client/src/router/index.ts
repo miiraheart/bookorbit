@@ -1,4 +1,5 @@
 import { GOODREADS_TITLE_KEY } from '@/features/goodreads/i18n'
+import { DISCOVER_TITLE_KEY } from '@/features/discover/i18n'
 import {
   createRouter,
   createWebHistory,
@@ -668,6 +669,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'next-up',
         component: () => import('@/features/next-up/views/NextUpView.vue'),
         meta: { titleRow: true, title: () => t('titles.nextUp') },
+      },
+      {
+        path: '/discover',
+        name: 'discover',
+        component: () => import('@/features/discover/views/DiscoverView.vue'),
+        meta: { titleRow: true, title: () => t(DISCOVER_TITLE_KEY) },
       },
       {
         path: '/collections',

@@ -92,6 +92,7 @@ describe('sidebar nav registry', () => {
     expect(allowedIds(makeContext())).toEqual([
       'dashboard',
       'next-up',
+      'discover',
       'statistics',
       'reading-history',
       'achievements',
@@ -103,10 +104,19 @@ describe('sidebar nav registry', () => {
     ])
   })
 
-  it('places Dashboard, Next Up, Book Dock, Requests, Goodreads, Tools and Jobs in the primary zone, above the entity sections', () => {
+  it('places Dashboard, Next Up, Discover, Book Dock, Requests, Goodreads, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'next-up', 'book-dock', 'book-requests', 'goodreads', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'next-up', 'discover', 'book-dock', 'book-requests', 'goodreads', 'tools', 'jobs'])
+  })
+
+  it('opens Discover from its own entry, right under Next Up, for any signed-in user', () => {
+    const { zones } = useSidebarNav()
+    const discover = zones.value.find((zone) => zone.id === 'primary')?.entries.find((candidate) => candidate.id === 'discover')
+
+    expect(discover?.to).toEqual({ name: 'discover' })
+    expect(discover?.label).toBe('discover.title')
+    expect(entry('discover').isActive(makeRoute('discover'))).toBe(true)
   })
 
   it('shows Jobs to anyone holding a permission that sees jobs, whatever the story-guide switches', () => {
