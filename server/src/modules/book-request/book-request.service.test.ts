@@ -109,6 +109,8 @@ function makeService(
     companions?: Record<string, unknown>;
     /** The user a delegated submission names, as `AuthService` would resolve them. */
     actingUser?: RequestUser | null;
+    /** The requester's own default request language. */
+    defaultLanguage?: string | null;
   } = {},
 ) {
   const repo = {
@@ -202,6 +204,7 @@ function makeService(
   const attribution = new BookRequestAttributionService(auth as never);
 
   const companions = { handOn: vi.fn().mockResolvedValue(false), ...overrides.companions };
+  const preferences = { getBookRequestPreferences: vi.fn().mockResolvedValue({ defaultLanguage: overrides.defaultLanguage ?? null }) };
 
   const service = new BookRequestService(
     repo as never,
@@ -217,9 +220,24 @@ function makeService(
     {} as never,
     companions as never,
     libraryScope as never,
+    preferences as never,
   );
 
-  return { service, repo, dedupe, libraryService, notifications, downloads, automation, automationSettings, removal, gateway, auth, companions };
+  return {
+    service,
+    repo,
+    dedupe,
+    libraryService,
+    notifications,
+    downloads,
+    automation,
+    automationSettings,
+    removal,
+    gateway,
+    auth,
+    companions,
+    preferences,
+  };
 }
 
 const dto = { title: 'Dune', mediaKind: 'ebook' as const, authors: ['Frank Herbert'] };
@@ -890,6 +908,38 @@ describe('BookRequestService.submit language', () => {
     await service.submit({ title: 'Dune', mediaKind: 'ebook', language: '' } as never, user());
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: null }), expect.any(Array));
   });
+
+  it.each([
+    ['en-US', 'en'],
+    ['eng', 'en'],
+    ['ENG', 'en'],
+    ['English', 'en'],
+    ['fra', 'fr'],
+    ['fre', 'fr'],
+    ['French', 'fr'],
+    ['français', 'fr'],
+  ])('stores %s as %s without asking for the requester default', async (given, stored) => {
+    const { service, repo, preferences } = makeService({ defaultLanguage: 'de' });
+    await service.submit({ title: 'Dune', mediaKind: 'ebook', language: given } as never, user());
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: stored }), expect.any(Array));
+    expect(preferences.getBookRequestPreferences).not.toHaveBeenCalled();
+  });
+
+  it.each(['eee', 'und', 'UND', 'XXX', 'xx', 'zz-ZZ', 'mul', 'Klingon'])(
+    'never stores the junk code %s, and falls back to the requester default language',
+    async (given) => {
+      const { service, repo, dedupe } = makeService({ defaultLanguage: 'fr' });
+      await service.submit({ title: 'Dune', mediaKind: 'ebook', language: given } as never, user());
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: 'fr' }), expect.any(Array));
+      expect(dedupe.findActiveRequestFor).toHaveBeenCalledWith(expect.objectContaining({ language: 'fr' }));
+    },
+  );
+
+  it('asks for any language when a junk code meets no requester default', async () => {
+    const { service, repo } = makeService({ defaultLanguage: null });
+    await service.submit({ title: 'Dune', mediaKind: 'ebook', language: 'eee' } as never, user());
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: null }), expect.any(Array));
+  });
 });
 
 /**
@@ -1098,6 +1148,12 @@ describe('BookRequestService.setLanguage', () => {
   it('refuses a language nothing could ever be matched against', async () => {
     const { service } = makeService();
     await expect(service.setLanguage(10, 'klingon', user())).rejects.toThrow(BadRequestException);
+  });
+
+  it.each(['eee', 'und', 'XXX'])('refuses the junk code %s rather than storing a language it does not name', async (given) => {
+    const { service, repo } = makeService();
+    await expect(service.setLanguage(10, given, user())).rejects.toThrow(BadRequestException);
+    expect(repo.updateIf).not.toHaveBeenCalled();
   });
 
   it('refuses a stranger', async () => {

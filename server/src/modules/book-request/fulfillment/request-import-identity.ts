@@ -1,4 +1,4 @@
-import { canonicalizeBookRequestIsbn, type BookDockMetadata } from '@bookorbit/types';
+import { canonicalizeBookRequestIsbn, toRequestLanguage, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
 import { normalizeBookDockMetadata } from '../../book-dock/book-dock-metadata.utils';
@@ -56,8 +56,7 @@ export function requestImportIdentity(
     (identity as Record<string, unknown>)[field] = own !== undefined ? own : LIST_FIELDS.has(field) ? [] : null;
   }
 
-  if (namesLanguage(embedded?.language)) identity.language = embedded.language.trim();
-  else if (language && (disagrees || !namesLanguage(fetched?.language))) identity.language = language;
+  identity.language = importLanguage(embedded, fetched, language, disagrees);
 
   const title = request.title.trim() || embedded?.title?.trim();
   if (title) identity.title = title;
@@ -114,17 +113,24 @@ function named(authors: ReadonlyArray<string | null | undefined> | null | undefi
  * it is often only the requester's interface language, and a release picked by hand can be in any.
  */
 function referenceLanguage(embedded: BookDockMetadata | null, source: BookIdentity | null): string | null {
-  return [embedded?.language, source?.language].map(languageCode).find((code) => code !== null) ?? null;
+  return [embedded?.language, source?.language].map(toRequestLanguage).find((code) => code !== null) ?? null;
 }
 
-/** "en" for "en", "en-US" or "English"; null for a placeholder such as "und". */
-function languageCode(value: string | null | undefined): string | null {
-  return [...workKeys({ language: value }).languages][0] ?? null;
-}
-
-/** Whether a value names a language: "en", "en-US" or "English", never a placeholder such as "und". */
-function namesLanguage(value: string | null | undefined): value is string {
-  return languageCode(value) !== null;
+/**
+ * The language the imported book is filed under, always as a two-letter code: the file's, else the
+ * lookup's where it agrees, else the reference one. "English" is filed as
+ * "en", and a placeholder or junk code ("und", "eee") is never filed at all.
+ */
+function importLanguage(
+  embedded: BookDockMetadata | null,
+  fetched: BookDockMetadata | null,
+  reference: string | null,
+  disagrees: boolean,
+): string | null {
+  const fromFile = toRequestLanguage(embedded?.language);
+  if (fromFile) return fromFile;
+  const fromLookup = disagrees ? null : toRequestLanguage(fetched?.language);
+  return fromLookup ?? reference;
 }
 
 /** The lookup's ISBN is the one the book the request was made from carries, which is the other format's. */

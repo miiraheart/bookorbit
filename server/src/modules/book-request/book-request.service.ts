@@ -68,6 +68,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { principalCacheKey, type RequestUser } from '../../common/types/request-user';
 import type { BookRequestRow, NewBookRequestRow } from '../../db/schema';
 import { LibraryService } from '../library/library.service';
+import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { workVisibilityFor } from '../work-match/work-match.service';
 import { BookRequestAttributionService } from './book-request-attribution.service';
 import { BookRequestDedupeService, dedupeKeyCandidates, primaryDedupeKey, type WorkIdentity } from './book-request-dedupe.service';
@@ -287,7 +288,24 @@ export class BookRequestService {
     private readonly indexers: IndexerConfigService,
     private readonly companions: RequestCompanionService,
     private readonly libraryScope: LibraryScopeService,
+    private readonly preferences: UserPreferencesService,
   ) {}
+
+  /**
+   * The language a new request matches releases against. A value that names no language ("und",
+   * "xxx", or junk such as "eee" carried by a book's metadata) is not a filter: it would refuse
+   * every release. It gives way to the requester's own default language instead. Nothing sent stays
+   * nothing, which is how the form asks for any language.
+   */
+  private async requestLanguageFor(sent: string | null | undefined, userId: number): Promise<string | null> {
+    const language = toRequestLanguage(sent);
+    if (language !== null || !sent?.trim()) return language;
+    const { defaultLanguage } = await this.preferences.getBookRequestPreferences(userId);
+    this.logger.log(
+      `[book_request.language] [end] userId=${userId} sent="${sanitizeLogValue(sent)}" used=${toRequestLanguage(defaultLanguage) ?? 'any'} - an unknown language gave way to the requester default`,
+    );
+    return toRequestLanguage(defaultLanguage);
+  }
 
   canManageAll(user: RequestUser): boolean {
     return user.isSuperuser || user.permissions.includes(Permission.ManageBookRequests);
@@ -552,6 +570,7 @@ export class BookRequestService {
     selfServe: boolean,
   ): Promise<SubmitPlan> {
     const metadataSources = normalizeMetadataSources(dto.metadataSources);
+    const language = await this.requestLanguageFor(dto.language, subject.id);
     const work: WorkIdentity = {
       title: dto.title.trim(),
       subtitle: dto.subtitle ?? null,
@@ -561,7 +580,7 @@ export class BookRequestService {
       providerKey: dto.providerKey ?? null,
       providerId: dto.providerId ?? null,
       metadataSources,
-      language: dto.language ?? null,
+      language,
       mediaKind: half.mediaKind,
     };
 
@@ -681,7 +700,7 @@ export class BookRequestService {
       // Normalised on the way in, because providers state it every which way: "spa", "English",
       // or nothing at all. The matcher compares codes, so anything else is a filter that either
       // rejects everything or agrees by accident.
-      language: toRequestLanguage(dto.language),
+      language: work.language,
       coverUrl: half.coverUrl,
       providerKey: dto.providerKey ?? null,
       providerId: dto.providerId ?? null,
