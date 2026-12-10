@@ -237,6 +237,32 @@ describe('WorkMatchService.findSameWorkBooks', () => {
     }
   });
 
+  it('reads a book of several tracks titled after its first as the work, but not a single file or a set that names another part', async () => {
+    const ebook = book({ bookId: 1, title: 'Braiding Sweetgrass', authors: ['Robin Wall Kimmerer'], formats: ['epub'], language: 'en' });
+    const audiobook = (title: string, fileCount: number) =>
+      book({
+        bookId: 2,
+        libraryId: 2,
+        title,
+        authors: ['Robin Wall Kimmerer'],
+        formats: ['mp3'],
+        fileCount,
+        language: 'en',
+        providerIds: [{ provider: 'audible', id: 'B086KV4MF5' }],
+      });
+    const ask = async (title: string, fileCount: number) => {
+      const { service } = makeService([{ ...ebook, providerIds: [{ provider: 'audible', id: 'B086KV4MF5' }] }, audiobook(title, fileCount)]);
+      return service.findSameWorkBooks({ identity: {}, fromBookIds: [2], medium: 'ebook' }, null);
+    };
+
+    expect(await ask('Braiding Sweetgrass - Part 01', 17)).toEqual([
+      expect.objectContaining({ bookId: 1, confidence: 'certain', matchedOn: 'provider' }),
+    ]);
+    expect(await ask('The Caves of Steel Disc 1', 6)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'certain', matchedOn: 'provider' })]);
+    expect(await ask('Braiding Sweetgrass - Part 01', 1)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'probable' })]);
+    expect(await ask('Braiding Sweetgrass, Part 2', 17)).toEqual([expect.objectContaining({ bookId: 1, confidence: 'probable' })]);
+  });
+
   it('returns a named book, and the books linked to it, as certain unless the editions conflict, saying which side conflicts', async () => {
     const imported = book({ bookId: 10, title: 'Dune', formats: ['m4b'] });
     const named = book({ bookId: 1, libraryId: 19, title: 'Dune', formats: ['epub'], language: 'en', linkGroupId: 5 });

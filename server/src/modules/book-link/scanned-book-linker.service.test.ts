@@ -101,6 +101,20 @@ describe('ScannedBookLinker', () => {
     expect(scanner.setNewBookLinker).toHaveBeenNthCalledWith(2, null);
   });
 
+  it('links a scanned set of tracks titled after its first track to the audiobook already on the shelf', async () => {
+    const audible = [{ provider: 'audible', id: 'B01N0PQ1T3' }];
+    const shelf = book({ bookId: 2300, libraryId: 14, title: 'The Wild Robot', authors: ['Peter Brown'], formats: ['m4b'], providerIds: audible });
+    const tracks = (fileCount: number) =>
+      download({ title: 'The Wild Robot - Part 1', authors: ['Peter Brown'], formats: ['mp3'], fileCount, providerIds: audible });
+
+    const set = setup([shelf, tracks(80)]);
+    await expect(set.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 1, unmatched: 0 });
+    expect(set.linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [2300, 7001], null);
+
+    const single = setup([shelf, tracks(1)]);
+    await expect(single.linker.linkNewBooks(17, [7001])).resolves.toMatchObject({ linked: 0, unmatched: 1 });
+  });
+
   it('links a download to the ebook in another library that shares its ISBN, as a system link', async () => {
     const { linker, linkRepo } = setup([SHELF_EBOOK, download({ title: 'I Who Have Never Known Men (Vintage)', isbn13: '9781473570801' })]);
 

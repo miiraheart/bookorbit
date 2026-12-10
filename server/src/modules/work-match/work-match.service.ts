@@ -9,6 +9,7 @@ import {
   sameTitleAndSurname,
   sameTitleHeadAndAuthor,
   sameTitleWithoutAuthor,
+  setVolumes,
   titleProbePattern,
   workAgreement,
   workKeys,
@@ -103,9 +104,12 @@ export interface WorkBook {
 
 const REASON_ORDER: Record<WorkMatchReason, number> = { named: 0, isbn: 1, provider: 2, link: 3, work: 4, title: 5 };
 
-/** A matcher row reduced to the keys it is compared on. */
+/**
+ * A matcher row reduced to the keys it is compared on. A book of several tracks may be titled after
+ * its first ("Braiding Sweetgrass - Part 01"), so its volumes are read as `setVolumes` reads them.
+ */
 export function rowKeys(row: WorkBookRow): WorkKeys {
-  return workKeys({
+  const keys = workKeys({
     isbns: [row.isbn13, row.isbn10],
     providerIds: row.providerIds,
     title: row.title,
@@ -114,6 +118,7 @@ export function rowKeys(row: WorkBookRow): WorkKeys {
     language: row.language,
     abridged: row.abridged,
   });
+  return keys.edition ? { ...keys, edition: { ...keys.edition, volumes: setVolumes(keys.edition.volumes, row.fileCount ?? 1) } } : keys;
 }
 
 /** The media a matcher row holds, judged by its content files. */

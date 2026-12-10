@@ -132,6 +132,31 @@ describe('Work matcher queries (e2e)', { timeout: 60_000 }, () => {
     expect(found[0]).toMatchObject({ authors: ['Frank Herbert', 'Kevin J. Anderson'], formats: ['epub'], language: 'en', linkGroupId: null });
   });
 
+  it('counts the most content files a book holds in one format, so a set of tracks tells itself from a single file', async () => {
+    const single = await seed({ title: `Braiding Sweetgrass ${run}`, authors: ['Robin Wall Kimmerer'] });
+    const tracks = await seed({ title: `Braiding Sweetgrass ${run} - Part 01`, authors: ['Robin Wall Kimmerer'], format: 'mp3' });
+    const file = (index: number, format: string, role: 'content' | 'cover') => ({
+      bookId: tracks,
+      libraryFolderId: main.folderId,
+      absolutePath: `/e2e/${run}/tracks/${index}.${format}`,
+      ino: BigInt(tracks * 100 + index),
+      format,
+      role,
+    });
+    await db
+      .insert(schema.bookFiles)
+      .values([
+        ...Array.from({ length: 16 }, (_, index) => file(index + 2, 'MP3', 'content')),
+        file(40, 'm4b', 'content'),
+        file(41, 'jpg', 'cover'),
+        file(42, 'jpg', 'cover'),
+      ]);
+
+    const rows = await works.findBooks([single, tracks], null);
+
+    expect(Object.fromEntries(rows.map((row) => [row.bookId, row.fileCount]))).toEqual({ [single]: 1, [tracks]: 17 });
+  });
+
   it('matches a surname as a whole word, accents aside, and never as part of a longer name', async () => {
     const zola = await seed({ title: `Germinal ${run}`, authors: ['Émile Zolà'] });
     const zolander = await seed({ title: `Other ${run}`, authors: ['Emile Zolander'] });

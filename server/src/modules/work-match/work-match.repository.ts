@@ -33,6 +33,8 @@ export interface WorkBookRow {
   providerIds: { provider: string; id: string | null }[];
   /** Lower-cased formats of the book's content files. */
   formats: string[];
+  /** The most content files the book holds in one format; above one, its title may be a track's. Absent: one. */
+  fileCount?: number;
   linkGroupId: number | null;
 }
 
@@ -126,6 +128,14 @@ export class WorkMatchRepository {
       FROM ${bookFiles}
       WHERE ${bookFiles.bookId} = ${books.id} AND ${bookFiles.role} = 'content' AND ${bookFiles.format} IS NOT NULL
     )`;
+    const fileCount = sql<number | null>`(
+      SELECT max(per_format.files) FROM (
+        SELECT count(*)::int AS files
+        FROM ${bookFiles}
+        WHERE ${bookFiles.bookId} = ${books.id} AND ${bookFiles.role} = 'content'
+        GROUP BY lower(${bookFiles.format})
+      ) AS per_format
+    )`;
     const providerColumns = Object.fromEntries(PROVIDER_ENTRIES.map(([provider, column]) => [provider, bookMetadata[column]]));
 
     const rows = await this.db
@@ -141,6 +151,7 @@ export class WorkMatchRepository {
         linkGroupId: bookLinks.groupId,
         authors: authorNames,
         formats,
+        fileCount,
         ...providerColumns,
       })
       .from(books)
@@ -162,6 +173,7 @@ export class WorkMatchRepository {
         isbn13: row.isbn13,
         providerIds: PROVIDER_ENTRIES.map(([provider]) => ({ provider, id: values[provider] ?? null })).filter((entry) => entry.id),
         formats: row.formats ?? [],
+        fileCount: row.fileCount ?? 1,
         linkGroupId: row.linkGroupId,
       };
     });
