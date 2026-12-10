@@ -234,8 +234,9 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     expect(folded.bookTotal).toBe(12);
     expect(folded.items).toHaveLength(8);
     const dune = folded.items.filter((item) => item.title === 'Dune');
-    expect(dune.map((item) => item.id)).toEqual([ids.duneEbook]);
-    expect(dune[0]!.linked).toMatchObject({ memberCount: 2, books: [{ bookId: ids.duneAudio }] });
+    // Nobody has opened Dune, so the work starts as its audiobook.
+    expect(dune.map((item) => item.id)).toEqual([ids.duneAudio]);
+    expect(dune[0]!.linked).toMatchObject({ memberCount: 2, books: [{ bookId: ids.duneEbook }] });
   });
 
   it('G2: a user who sees one library gets no badge, no count and no trace of the other member', async () => {
@@ -274,7 +275,7 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     expect(desc.items.map((item) => item.id)).toEqual([
       ids.caliban,
       ids.leviathanEpub,
-      ids.duneEbook,
+      ids.duneAudio,
       ids.solarisEbook,
       ids.mid,
       ids.zeta,
@@ -283,7 +284,7 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     ]);
     expect(asc.items.map((item) => item.id)).toEqual([
       ids.alpha,
-      ids.duneEbook,
+      ids.duneAudio,
       ids.hyperionPdf,
       ids.zeta,
       ids.solarisEbook,
@@ -596,7 +597,8 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
 
   it('counts an audiobook position without a listening session as the edition read last', async () => {
     const duneCard = (page: BooksPage) => page.items.filter((item) => item.title === 'Dune').map((item) => item.id);
-    expect(duneCard(await listAll(reader.accessToken, { collapseLinked: true }))).toEqual([ids.duneEbook]);
+    // Unread, the work already starts as its audiobook; the sorts below are what the position moves.
+    expect(duneCard(await listAll(reader.accessToken, { collapseLinked: true }))).toEqual([ids.duneAudio]);
 
     // Later than every other read in this suite; the rescan that touched the row a year on does not count.
     const capturedAt = new Date(Date.UTC(2026, 5, 20, 12));
