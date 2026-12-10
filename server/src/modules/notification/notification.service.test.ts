@@ -55,7 +55,7 @@ describe('NotificationService', () => {
       emitAllRead: vi.fn(),
       emitCleared: vi.fn(),
     };
-    service = new NotificationService(repo as never, gateway as never);
+    service = new NotificationService(repo as never, gateway as never, { sendToUsers: vi.fn().mockResolvedValue(undefined) } as never);
   });
 
   function makeInserted(userId: number, overrides?: Partial<{ id: number; type: string; title: string; count: number }>) {
