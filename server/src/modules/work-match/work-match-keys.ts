@@ -485,9 +485,23 @@ function authorNameKeys(authors: ReadonlyArray<string>): Set<string> {
   );
 }
 
-/** An author's whole name in common: a surname alone is not enough, since Frank and Brian Herbert share one. */
+/**
+ * An author's whole name in common: a surname alone is not enough, since Frank and Brian Herbert share one.
+ * A name may leave out the other's initials ("Ursula Le Guin" for "Ursula K. Le Guin") but keep two words.
+ */
 export function sharesAuthorName(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
-  return shares(authorNameKeys(left), authorNameKeys(right));
+  return shares(authorNameKeys(left), authorNameKeys(right)) || left.some((one) => right.some((other) => sameNameButInitials(one, other)));
+}
+
+function sameNameButInitials(left: string, right: string): boolean {
+  const words = (name: string) =>
+    (name.includes(',') ? name.split(',').reverse().join(' ') : name)
+      .split(/[\s.]+/)
+      .map(normalizeWorkToken)
+      .filter(Boolean);
+  const withoutInitials = (name: string[]) => name.filter((word) => word.length > 1).join(' ');
+  const [one, other] = [words(left), words(right)];
+  return (other.length > 1 && withoutInitials(one) === other.join(' ')) || (one.length > 1 && withoutInitials(other) === one.join(' '));
 }
 
 /**

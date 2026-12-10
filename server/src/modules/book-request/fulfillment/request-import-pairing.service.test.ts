@@ -694,6 +694,27 @@ describe('a copy asked for anyway beside a book whose title only begins the same
     expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [7300, 7301], 1);
     expect(requests.updateIf).not.toHaveBeenCalled();
   });
+
+  it('links a second copy whose author leaves out an initial the book on the shelf gives', async () => {
+    const shelf = [book(7300, 'The Dispossessed', ['Ursula Le Guin']), book(7301, 'The Dispossessed', ['Ursula K. Le Guin'], 19)];
+    const { service, linkRepo, requests } = setup(shelf, { libraryIds: [16, 19] });
+
+    await expect(service.pairImported(asked('The Dispossessed', ['Ursula K. Le Guin'], 7300), 7301)).resolves.toEqual({
+      kind: 'linked',
+      bookId: 7300,
+    });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [7300, 7301], 1);
+    expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+
+  it('still leaves The Dispossessed typed with no author unlinked', async () => {
+    const shelf = [book(7300, 'The Dispossessed', ['Ursula Le Guin']), book(7301, 'The Dispossessed', ['Ursula K. Le Guin'], 19)];
+    const { service, linkRepo, requests } = setup(shelf, { libraryIds: [16, 19] });
+
+    await expect(service.pairImported(asked('The Dispossessed', [], 7300), 7301)).resolves.not.toMatchObject({ kind: 'linked' });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenCalledWith(301, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_AUTHOR' }));
+  });
 });
 
 describe('an audiobook asked for from the page of its ebook, which the lookup took for another language', () => {

@@ -172,6 +172,15 @@ describe('sharesAuthorName', () => {
     expect(sharesAuthorName(['Frank Herbert'], ['Brian Herbert', 'Kevin J. Anderson'])).toBe(false);
     expect(sharesAuthorName([], ['Frank Herbert'])).toBe(false);
   });
+
+  it('shares a name that only leaves out an initial, never one left with a surname alone', () => {
+    expect(sharesAuthorName(['Ursula K. Le Guin'], ['Ursula Le Guin'])).toBe(true);
+    expect(sharesAuthorName(['Le Guin, Ursula'], ['Ursula K. Le Guin'])).toBe(true);
+    expect(sharesAuthorName(['Frank Herbert'], ['F. Herbert'])).toBe(false);
+    expect(sharesAuthorName(['K. Herbert'], ['Herbert'])).toBe(false);
+    expect(sharesAuthorName(['Ursula K. Le Guin'], ['Ursula Q. Le Guin'])).toBe(false);
+    expect(sharesAuthorName(['Kevin J. Anderson'], ['Brian Herbert'])).toBe(false);
+  });
 });
 
 describe('compareWorkKeys', () => {
