@@ -43,6 +43,7 @@ export interface DiscoverFeedStatus {
   key: string;
   lastAttemptAt: string | null;
   lastSuccessAt: string | null;
+  /** Why the last attempt failed. Sent only to users who may refresh the feeds; null for everyone else. */
   lastError: string | null;
   itemCount: number;
 }

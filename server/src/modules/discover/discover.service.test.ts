@@ -10,7 +10,8 @@ import { DiscoverController } from './discover.controller';
 import { discoverEntry } from './discover.fixtures';
 import { DiscoverService } from './discover.service';
 
-const user = { id: 7 } as RequestUser;
+const user = { id: 7, isSuperuser: false, permissions: [] as Permission[] } as RequestUser;
+const metadataAdmin = { ...user, permissions: [Permission.ManageMetadataConfig] } as RequestUser;
 
 function setup() {
   const entries = [
@@ -83,7 +84,7 @@ describe('DiscoverService', () => {
 
   it('orders tabs by what this user read, and reports each feed and the language sources', async () => {
     const { service, repo } = setup();
-    const overview = await service.overview(user);
+    const overview = await service.overview(metadataAdmin);
     expect(repo.readGenres).toHaveBeenCalledWith(7, [50, 99]);
     expect(overview.tabs.slice(0, 2).map((tab) => tab.key)).toEqual(['all', 'fantasy']);
     expect(overview.refreshedAt).toBe('2026-12-10T03:31:00.000Z');
@@ -95,6 +96,15 @@ describe('DiscoverService', () => {
       itemCount: 0,
     });
     expect(overview.availability).toEqual({ trending: { en: true, fr: false }, awards: { en: true, fr: true } });
+  });
+
+  it('keeps the feed error text for those who may refresh, and gives others the counts only', async () => {
+    const { service } = setup();
+    const plain = await service.overview(user);
+    expect(plain.feeds.map((feed) => feed.lastError)).toEqual([null, null]);
+    expect(plain.feeds[1]).toMatchObject({ key: 'gr:award:booker', lastAttemptAt: '2026-12-10T03:40:00.000Z', itemCount: 0 });
+    const superuser = await service.overview({ ...user, isSuperuser: true } as RequestUser);
+    expect(superuser.feeds[1].lastError).toBe('HTTP 503');
   });
 });
 

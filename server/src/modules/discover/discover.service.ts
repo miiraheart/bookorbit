@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   DISCOVER_GENRE_TABS,
+  Permission,
   type DiscoverAvailability,
   type DiscoverItem,
   type DiscoverLanguageFilter,
@@ -45,7 +46,9 @@ export class DiscoverService {
     private readonly refresh: DiscoverRefreshService,
   ) {}
 
+  /** Why a feed failed is for those who may refresh; everyone else sees when and how many, not the error. */
   async overview(user: RequestUser): Promise<DiscoverOverview> {
+    const showErrors = user.isSuperuser || user.permissions.includes(Permission.ManageMetadataConfig);
     const { readBookIds } = readSnapshot(await this.goodreads.findSnapshot(user.id));
     const [genres, feeds] = await Promise.all([this.repo.readGenres(user.id, readBookIds), this.repo.listFeeds()]);
     const refreshedAt = feeds.reduce<Date | null>(
@@ -60,7 +63,7 @@ export class DiscoverService {
         key: feed.feedKey,
         lastAttemptAt: feed.lastAttemptAt?.toISOString() ?? null,
         lastSuccessAt: feed.lastSuccessAt?.toISOString() ?? null,
-        lastError: feed.lastError,
+        lastError: showErrors ? feed.lastError : null,
         itemCount: feed.itemCount,
       })),
       availability: discoverAvailability(),
