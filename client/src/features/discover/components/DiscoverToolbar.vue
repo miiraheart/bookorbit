@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { DiscoverLanguageFilter, DiscoverTab, DiscoverTabKey } from '@bookorbit/types'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 
-/** The genre tabs, one scrolling strip on a phone, and the All / English / Français switch. */
+/** The genre tabs (a scrolling strip that fades out at its edge on a phone, wrapped lines above it) and the All / English / Français switch. */
 defineProps<{ tabs: DiscoverTab[]; tab: DiscoverTabKey; lang: DiscoverLanguageFilter }>()
 
 const emit = defineEmits<{ 'update:tab': [key: DiscoverTabKey]; 'update:lang': [lang: DiscoverLanguageFilter] }>()
@@ -20,9 +20,13 @@ function dt(key: string): string {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <nav class="-mx-4 min-w-0 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" :aria-label="dt('tabsLabel')">
-      <ul class="flex w-max gap-2">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <nav
+      class="-mx-4 min-w-0 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%_-_2rem),transparent)] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+      :aria-label="dt('tabsLabel')"
+      data-testid="discover-tabs"
+    >
+      <ul class="flex w-max gap-2 max-sm:pe-4 sm:w-auto sm:flex-wrap">
         <li v-for="entry in tabs" :key="entry.key">
           <button
             type="button"
