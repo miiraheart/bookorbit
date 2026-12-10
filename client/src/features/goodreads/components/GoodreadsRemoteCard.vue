@@ -24,6 +24,8 @@ const props = defineProps<{
   readAlongAccess?: ReadAlongAccess | null
   /** A card outside a shelf: no selection box, NEW badge or own rating under it. */
   plain?: boolean
+  /** Said instead of "Not in library" when the page knows a copy may be this book. */
+  pillLabel?: string
 }>()
 
 const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind]; readAlong: []; toggle: [] }>()
@@ -39,7 +41,7 @@ const pillText = computed(() => {
   if (props.unavailable) return gt('unavailableCopy')
   if (props.row.bookIds.length > 0) return gt('inLibrary')
   if (props.row.request) return t(`bookRequests.status.${props.row.request.status}`)
-  return gt('notInLibrary')
+  return props.pillLabel ?? gt('notInLibrary')
 })
 
 function handleCardClick() {

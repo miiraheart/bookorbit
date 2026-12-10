@@ -76,6 +76,19 @@ describe('GoodreadsRemoteCard', () => {
     ).toBe(t('goodreads.unavailableCopy'))
   })
 
+  it('says what the page knows instead of Not in library, but never over a held copy or a request', () => {
+    expect(mountCard({ pillLabel: 'Maybe in library' }).find('[data-testid="goodreads-remote-pill"]').text()).toBe('Maybe in library')
+    expect(mountCard({ row: row({ bookIds: [5] }), pillLabel: 'Maybe in library' }).find('[data-testid="goodreads-remote-pill"]').text()).toBe(
+      t('goodreads.inLibrary'),
+    )
+    const pending = { id: 4, status: 'pending' as const }
+    expect(
+      mountCard({ row: row({ request: pending, requests: { ebook: pending } }), pillLabel: 'Maybe in library' })
+        .find('[data-testid="goodreads-remote-pill"]')
+        .text(),
+    ).toBe(t('bookRequests.status.pending'))
+  })
+
   it('toggles the selection instead of opening while the page is selecting', async () => {
     const wrapper = mountCard({ selectionMode: true, selected: true })
 

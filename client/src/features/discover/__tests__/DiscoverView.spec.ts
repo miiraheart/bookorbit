@@ -131,6 +131,8 @@ describe('DiscoverView', () => {
     expect(card(wrapper, 'Owned Book').get('[data-testid="discover-badge"]').text()).toBe('#2 this week')
     expect(card(wrapper, 'Owned Book').find('[data-testid="discover-award-name"]').exists()).toBe(false)
     expect(card(wrapper, 'Maybe Book').get('[data-testid="discover-possibly-owned"]').text()).toBe('You may already have this: Maybe Copy')
+    expect(card(wrapper, 'Maybe Book').get('[data-testid="goodreads-remote-pill"]').text()).toBe('Maybe in library')
+    expect(card(wrapper, 'Prize Book').get('[data-testid="goodreads-remote-pill"]').text()).toBe('Not in library')
   })
 
   it('opens the phone navigation from its own title row', async () => {

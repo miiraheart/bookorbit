@@ -26,6 +26,7 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 
 const owned = computed(() => props.item.bookIds.length > 0)
 const nextUpBookId = computed(() => heldBookId(props.item))
+const maybeOwned = computed(() => !owned.value && props.item.possiblyOwnedBookId !== null)
 const badge = computed(() => itemBadge(dt, props.item))
 const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
@@ -46,7 +47,16 @@ function handleRequest(kind: BookRequestMediaKind) {
 
 <template>
   <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
-    <GoodreadsRemoteCard plain show-label :row="item" :can-request="canRequest && !owned" :busy="busy" @open="handleOpen" @request="handleRequest">
+    <GoodreadsRemoteCard
+      plain
+      show-label
+      :row="item"
+      :can-request="canRequest && !owned"
+      :busy="busy"
+      :pill-label="maybeOwned ? dt('maybeInLibrary') : undefined"
+      @open="handleOpen"
+      @request="handleRequest"
+    >
       <template v-if="nextUpBookId !== null" #menu>
         <DropdownMenuSeparator />
         <NextUpMenuItems :book-id="nextUpBookId" />
@@ -77,7 +87,7 @@ function handleRequest(kind: BookRequestMediaKind) {
     </p>
     <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
     <RouterLink
-      v-if="!owned && item.possiblyOwnedBookId !== null"
+      v-if="maybeOwned"
       :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"
       class="inline-flex min-w-0 items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       :title="possiblyOwnedText"

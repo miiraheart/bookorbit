@@ -30,6 +30,7 @@ export const FR: DiscoverMessages = {
   request: 'Demander',
   open: 'Ouvrir',
   openInLibrary: 'Ouvrir dans la bibliothèque',
+  maybeInLibrary: 'Peut-être dans la bibliothèque',
   frenchTrendingUnavailable: 'Pas encore de tendances en français. Les choix français viennent des prix littéraires.',
   rowUnavailable: 'Pas encore de source pour cette langue.',
   rowEmpty: 'Rien ici pour le moment.',
