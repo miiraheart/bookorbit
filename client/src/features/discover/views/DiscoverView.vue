@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Compass } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem, DiscoverLanguageFilter, DiscoverTabKey } from '@bookorbit/types'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import DiscoverFeatured from '../components/DiscoverFeatured.vue'
 import DiscoverRefreshBar from '../components/DiscoverRefreshBar.vue'
 import DiscoverShelfRow from '../components/DiscoverShelfRow.vue'
@@ -49,12 +50,9 @@ function handleFeaturedRequest(kind: BookRequestMediaKind) {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 pt-2 pb-6">
     <header class="flex flex-col gap-2">
-      <h1 class="flex items-center gap-2 text-xl font-semibold text-foreground">
-        <Compass class="size-5 text-primary" aria-hidden="true" />
-        {{ dt('title') }}
-      </h1>
+      <PageTitleRow :title="dt('title')" :icon="Compass" />
       <p class="text-sm text-muted-foreground">{{ dt('subtitle') }}</p>
       <DiscoverRefreshBar :refreshed-at="discover.overview?.refreshedAt ?? null" :refresh="refresh" />
     </header>

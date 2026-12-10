@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { provideSidebarContext } from '@/components/ui/sidebar/utils'
 import { ApiError } from '@/lib/api-json'
 import { discoverItem, overview, tabPage } from './fixtures'
 
@@ -52,7 +53,23 @@ const stubs = {
   DropdownMenuItem: { emits: ['click'], template: '<button type="button" role="menuitem" @click="$emit(\'click\', $event)"><slot /></button>' },
 }
 
-async function render() {
+function sidebarContext(setOpenMobile: (value: boolean) => void) {
+  return {
+    state: computed(() => 'expanded' as const),
+    open: ref(true),
+    setOpen: vi.fn<(value: boolean) => void>(),
+    isMobile: ref(true),
+    openMobile: ref(false),
+    setOpenMobile,
+    toggleSidebar: vi.fn<() => void>(),
+    widthPx: ref(256),
+    setWidth: vi.fn<(value: number) => void>(),
+    minWidthPx: 200,
+    maxWidthPx: 400,
+  }
+}
+
+async function render(setOpenMobile?: (value: boolean) => void) {
   const Empty = defineComponent({ render: () => null })
   const router = createRouter({
     history: createMemoryHistory(),
@@ -62,7 +79,13 @@ async function render() {
       { path: '/requests/:id', name: 'book-request-detail', component: Empty },
     ],
   })
-  const wrapper = mount(DiscoverView, { global: { plugins: [router], stubs } })
+  const Shell = defineComponent({
+    setup() {
+      if (setOpenMobile) provideSidebarContext(sidebarContext(setOpenMobile))
+      return () => h(DiscoverView)
+    },
+  })
+  const wrapper = mount(Shell, { global: { plugins: [router], stubs } })
   await flushPromises()
   return { wrapper, router }
 }
@@ -99,6 +122,16 @@ describe('DiscoverView', () => {
     expect(card(wrapper, 'Prize Book').get('[data-testid="discover-also"]').text()).toBe('also: Hugo Award 2024 winner')
     expect(card(wrapper, 'Nominee Book').get('[data-testid="discover-badge"]').text()).toBe('Goodreads Choice: Fantasy 2025 nominee')
     expect(card(wrapper, 'Maybe Book').get('[data-testid="discover-possibly-owned"]').text()).toBe('You may already have this: Maybe Copy')
+  })
+
+  it('opens the phone navigation from its own title row', async () => {
+    const setOpenMobile = vi.fn<(value: boolean) => void>()
+    const { wrapper } = await render(setOpenMobile)
+
+    expect(wrapper.get('[data-testid="page-title-row"] h1').text()).toBe('Discover')
+    await wrapper.get('[aria-label="Open sidebar"]').trigger('click')
+
+    expect(setOpenMobile).toHaveBeenCalledWith(true)
   })
 
   it('loads another tab and language, and says French has no trending list instead of leaving a gap', async () => {
