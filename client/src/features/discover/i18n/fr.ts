@@ -22,6 +22,7 @@ export const FR: DiscoverMessages = {
   featured: 'À la une',
   trendingRank: 'n° {rank} cette semaine',
   awardChip: '{name} {year} {role}',
+  awardYearRole: '{role} {year}',
   roles: { winner: 'lauréat', nominee: 'nommé' },
   also: 'aussi : {name} {year} {role}',
   rating: '{rating} sur Goodreads',

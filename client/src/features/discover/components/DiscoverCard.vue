@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Library, Star } from '@lucide/vue'
+import { Award, Library, Star, Trophy } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
@@ -9,7 +9,7 @@ import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heldBookId } from '../lib/discoverItem'
-import { alsoNote, itemBadge } from '../lib/discoverLabels'
+import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
 
 /**
  * One Discover book in a row: the Goodreads card with its requests in the kebab, what it is shown
@@ -29,6 +29,7 @@ const nextUpBookId = computed(() => heldBookId(props.item))
 const badge = computed(() => itemBadge(dt, props.item))
 const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
+const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))
 const possiblyOwnedText = computed(() => {
   const title = props.item.possiblyOwnedTitle?.trim()
   return title ? t('bookRequests.search.possiblyOwned', { title }) : t('bookRequests.search.possiblyInLibrary')
@@ -53,12 +54,17 @@ function handleRequest(kind: BookRequestMediaKind) {
     </GoodreadsRemoteCard>
     <span
       v-if="badge"
-      class="w-fit max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] leading-3 font-medium"
+      class="inline-flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-3 font-medium"
       :class="nominee ? 'border border-border text-muted-foreground' : 'bg-primary/15 text-primary'"
       :title="badge"
       data-testid="discover-badge"
-      >{{ badge }}</span
     >
+      <component :is="nominee ? Award : Trophy" v-if="item.award" class="size-3 shrink-0" aria-hidden="true" />
+      <span class="truncate">{{ badgeText }}</span>
+    </span>
+    <p v-if="item.award" class="truncate text-[10px] leading-3 text-muted-foreground" :title="badge ?? undefined" data-testid="discover-award-name">
+      {{ item.award.name }}
+    </p>
     <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" data-testid="discover-rating">
       <Star class="size-3 shrink-0 fill-current text-primary" aria-hidden="true" />
       <span :title="dt('rating', { rating: formatNumber(item.avgRating, { maximumFractionDigits: 2 }) })">{{

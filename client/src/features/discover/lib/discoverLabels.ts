@@ -14,6 +14,11 @@ export function itemBadge(dt: Translate, item: DiscoverItem): string | null {
   return null
 }
 
+/** The short badge of an award card ("2025 winner"), its prize named on its own line under it. */
+export function awardYearRole(dt: Translate, award: DiscoverAward): string {
+  return dt('awardYearRole', awardParams(dt, award))
+}
+
 /** "also: Booker Prize 2025 winner" when the book shows up under another prize too. */
 export function alsoNote(dt: Translate, item: DiscoverItem): string | null {
   const award = otherAward(item)

@@ -21,6 +21,7 @@ export const EN = {
   featured: 'Featured pick',
   trendingRank: '#{rank} this week',
   awardChip: '{name} {year} {role}',
+  awardYearRole: '{year} {role}',
   roles: { winner: 'winner', nominee: 'nominee' },
   also: 'also: {name} {year} {role}',
   rating: '{rating} on Goodreads',
