@@ -19,6 +19,8 @@ const OTHER_MEDIUM: Record<BookRequestMediaKind, BookRequestMediaKind> = { ebook
 export interface ImportedFileNames {
   embedded?: { title?: string | null; subtitle?: string | null; abridged?: boolean | null } | null;
   releaseTitle?: string | null;
+  /** The import's content files in its own format; above one, the tag title is the first track's. */
+  fileCount?: number;
 }
 
 export type ImportPairingOutcome =
@@ -128,7 +130,7 @@ export class RequestImportPairingService {
       identity: { ...requestWorkIdentity(request), language: null },
       fromBookIds: [bookId],
       namedBookIds,
-      fileEdition: fileEditionKey(file.embedded ?? null, file.releaseTitle ?? null),
+      fileEdition: fileEditionKey(file.embedded ?? null, file.releaseTitle ?? null, file.fileCount),
       medium,
     });
     const [matches, sameMedium = []] = await this.works.findSameWorkBooksMany(

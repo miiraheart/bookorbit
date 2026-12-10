@@ -333,6 +333,7 @@ describe('RequestVerificationService against the configured threshold', () => {
       findById: vi
         .fn()
         .mockResolvedValue({ id: 100, fileName: 'dune.epub', fetchedMetadata: metadata({ authors: ['F. Herbert'] }), embeddedMetadata: null }),
+      findUnitFiles: vi.fn().mockResolvedValue([]),
     };
     const dock = { discardFile: vi.fn().mockResolvedValue(undefined) };
     const finalizeService = { finalizeManagedFile: vi.fn().mockResolvedValue({ success: true, bookId: 55 }) };
@@ -419,7 +420,11 @@ describe('RequestVerificationService against the configured threshold', () => {
 
     await ingest();
 
-    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, { embedded: null, releaseTitle: undefined });
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, {
+      embedded: null,
+      releaseTitle: undefined,
+      fileCount: 1,
+    });
     expect(companions.handOn).toHaveBeenCalledBefore(pairing.pairImported);
   });
 
@@ -446,6 +451,7 @@ describe('RequestVerificationService against the configured threshold', () => {
     expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, {
       embedded,
       releaseTitle: grabbed.releaseTitle,
+      fileCount: 1,
     });
 
     const chapter = makeService(70);
@@ -460,6 +466,35 @@ describe('RequestVerificationService against the configured threshold', () => {
     expect(chapter.pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, {
       embedded: null,
       releaseTitle: grabbed.releaseTitle,
+      fileCount: 1,
+    });
+  });
+
+  it('tells pairing how many tracks of its own format the import holds, counted before it is filed', async () => {
+    const { ingest, pairing, dockRepo, finalizeService } = makeService(70);
+    const embedded = metadata({ title: 'Dune - Part 01' });
+    dockRepo.findById.mockResolvedValue({
+      id: 100,
+      fileName: 'Dune-Part01.mp3',
+      format: 'mp3',
+      unitDirectory: '/dock/dune',
+      fetchedMetadata: metadata({ authors: ['F. Herbert'] }),
+      embeddedMetadata: embedded,
+    });
+    const unit = (fileName: string, format: string, role: string) => ({ fileName, format, role });
+    dockRepo.findUnitFiles.mockResolvedValue([
+      ...[1, 2, 3, 4].map((part) => unit(`Dune-Part0${part}.mp3`, 'mp3', 'content')),
+      unit('cover.jpg', 'jpg', 'cover'),
+      unit('Dune.epub', 'epub', 'content'),
+    ]);
+
+    await ingest();
+
+    expect(dockRepo.findUnitFiles).toHaveBeenCalledBefore(finalizeService.finalizeManagedFile);
+    expect(pairing.pairImported).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }), 55, {
+      embedded,
+      releaseTitle: undefined,
+      fileCount: 4,
     });
   });
 

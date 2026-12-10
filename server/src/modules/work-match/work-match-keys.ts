@@ -328,17 +328,31 @@ function editionFlags(input: WorkIdentityInput): string {
 const FILE_EDITION_FLAGS: ReadonlySet<string> = new Set(['abridged', 'summary', 'omnibus', 'part_of']);
 
 /**
+ * The volumes a title states once it is known to be one file's of a set of `fileCount` (the most
+ * content files of one format): a lone 1 is then the first track's own number, as in "After The
+ * Quake - Part 01", not a volume of the work. Any other number, as in a set tagged "Part 2", stands.
+ */
+export function setVolumes(volumes: string, fileCount: number): string {
+  return fileCount > 1 && volumes === '1' ? '' : volumes;
+}
+
+/**
  * What a file says about its own edition, read before it is filed under the request's title: the
  * flags its tags or its release name state, and the volume or part numbers its embedded title names
  * with a marker word ("Part One", "Book 2"). A bare number in a tag can be a track or a year, and a
  * release name carries years and bitrates, so neither counts. Null when nothing is said.
+ * In a set of `fileCount` files the tag title is the first file's, so its "Part 1 of 4" says nothing
+ * and neither does a lone volume 1 (see `setVolumes`); the release name still speaks for the set.
  */
 export function fileEditionKey(
   embedded: { title?: string | null; subtitle?: string | null; abridged?: boolean | null } | null,
   releaseTitle: string | null,
+  fileCount = 1,
 ): WorkEditionKey | null {
-  const flags = new Set([...words(embedded ? editionFlags(embedded) : ''), ...words(releaseTitle ? editionFlags({ title: releaseTitle }) : '')]);
-  const volumes = [...markedVolumes(volumeText(embedded?.title))].sort((left, right) => left - right).join(' ');
+  const tagFlags = words(embedded ? editionFlags(embedded) : '');
+  if (fileCount > 1) tagFlags.delete('part_of');
+  const flags = new Set([...tagFlags, ...words(releaseTitle ? editionFlags({ title: releaseTitle }) : '')]);
+  const volumes = setVolumes([...markedVolumes(volumeText(embedded?.title))].sort((left, right) => left - right).join(' '), fileCount);
   return flags.size > 0 || volumes ? { volumes, flags: [...flags].sort().join(' ') } : null;
 }
 

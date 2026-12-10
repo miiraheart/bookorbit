@@ -2,9 +2,11 @@ import {
   authorSurnames,
   compareWorkKeys,
   editionAgreement,
+  fileEditionKey,
   isbn13ToIsbn10,
   mergeWorkKeys,
   providerIdColumn,
+  setVolumes,
   sameTitleHeadAndAuthor,
   sameTitleWithoutAuthor,
   sameWorkTitle,
@@ -86,6 +88,35 @@ describe('workKeys', () => {
         expect(workAgreement(languageOf(other), languageOf(unknown)).language, `${other} ${unknown}`).toBe('unknown');
       }
     }
+  });
+});
+
+describe('fileEditionKey', () => {
+  const release = 'Haruki Murakami - After The Quake (read by Rupert Degas) [mp3]';
+
+  it('reads a single file whose tags name a part as that part', () => {
+    expect(fileEditionKey({ title: 'After The Quake - Part 01' }, release)).toEqual({ volumes: '1', flags: '' });
+    expect(fileEditionKey({ title: 'After the Quake, Part 1 of 2' }, release)).toEqual({ volumes: '1', flags: 'part_of' });
+    expect(fileEditionKey({ title: 'After the Quake, Book 2' }, release, 1)).toEqual({ volumes: '2', flags: '' });
+  });
+
+  it("takes the first track's own number in a set of files for no volume, but keeps what the set itself says", () => {
+    expect(fileEditionKey({ title: 'After The Quake - Part 01' }, release, 4)).toBeNull();
+    expect(fileEditionKey({ title: 'After The Quake - Part 1 of 4' }, release, 4)).toBeNull();
+    expect(fileEditionKey({ title: 'After the Quake, Part 2' }, release, 4)).toEqual({ volumes: '2', flags: '' });
+    expect(fileEditionKey({ title: 'After The Quake - Part 01', abridged: true }, release, 4)).toEqual({ volumes: '', flags: 'abridged' });
+    expect(fileEditionKey({ title: 'After The Quake - Part 01' }, 'Haruki Murakami - After The Quake Part 1 of 2 [mp3]', 4)).toEqual({
+      volumes: '',
+      flags: 'part_of',
+    });
+    expect(fileEditionKey({ title: 'After The Quake - Part 01' }, 'After the Quake Omnibus [mp3]', 4)).toEqual({ volumes: '', flags: 'omnibus' });
+  });
+
+  it('drops only a lone 1, and only from a set', () => {
+    expect(setVolumes('1', 4)).toBe('');
+    expect(setVolumes('1', 1)).toBe('1');
+    expect(setVolumes('1 2', 4)).toBe('1 2');
+    expect(setVolumes('3', 17)).toBe('3');
   });
 });
 

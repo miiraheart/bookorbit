@@ -795,6 +795,94 @@ describe('an audiobook asked for from the page of its ebook, which the lookup to
   });
 });
 
+describe('an audiobook in four mp3 parts asked for from the page of its ebook', () => {
+  /** Request 112, made from the page of ebook 5241, grabbed from MyAnonamouse as four mp3 files. */
+  const QUAKE_REQUEST = {
+    ...HARPMAN_REQUEST,
+    id: 112,
+    title: 'After the Quake',
+    subtitle: null,
+    authors: ['Haruki Murakami'],
+    isbn10: null,
+    isbn13: null,
+    language: 'en',
+    providerKey: null,
+    providerId: null,
+    sourceBookId: 5241,
+    targetBookId: null,
+  } as unknown as BookRequestRow;
+  const EBOOK_5241: WorkBookRow = {
+    ...EBOOK_2588,
+    bookId: 5241,
+    libraryId: 17,
+    title: 'After the Quake: Stories',
+    authors: ['Haruki Murakami'],
+    language: 'en',
+    isbn13: null,
+    providerIds: [],
+    formats: ['epub'],
+  };
+  const RELEASE = 'Haruki Murakami - After The Quake (read by Rupert Degas) [mp3]';
+  /** What the first of the four files says of itself: no album tag, so its own track title. */
+  const FIRST_TRACK = { title: 'After The Quake - Part 01', authors: ['Haruki Murakami'], durationSeconds: 3897 } as BookDockMetadata;
+
+  function filedAs(embedded: BookDockMetadata): WorkBookRow {
+    const identity = requestImportIdentity(QUAKE_REQUEST, embedded, null, {
+      isbn13: null,
+      isbn10: null,
+      authors: ['Haruki Murakami'],
+      language: 'en',
+    });
+    const filed = mergeBookDockMetadata(embedded, identity, null) ?? {};
+    return {
+      bookId: 6620,
+      libraryId: 14,
+      title: filed.title ?? null,
+      subtitle: filed.subtitle ?? null,
+      authors: filed.authors ?? [],
+      language: filed.language ?? null,
+      abridged: filed.abridged ?? false,
+      isbn10: null,
+      isbn13: null,
+      providerIds: [],
+      formats: ['mp3'],
+      linkGroupId: null,
+    };
+  }
+
+  it('files it as After the Quake and links it to ebook 5241, since a track numbered Part 01 is no volume of the work', async () => {
+    const audiobook = filedAs(FIRST_TRACK);
+    expect(audiobook).toMatchObject({ title: 'After the Quake', language: 'en' });
+    const { service, linkRepo, requests } = setup([EBOOK_5241, audiobook], { libraryIds: [14, 17] });
+
+    await expect(service.pairImported(QUAKE_REQUEST, 6620, { embedded: FIRST_TRACK, releaseTitle: RELEASE, fileCount: 4 })).resolves.toEqual({
+      kind: 'linked',
+      bookId: 5241,
+    });
+    expect(linkRepo.addMembers).toHaveBeenCalledWith({}, 40, [5241, 6620], 1);
+    expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'a single file whose tags say it is part one of two',
+      { embedded: { title: 'After the Quake, Part 1 of 2' }, releaseTitle: RELEASE, fileCount: 1 },
+    ],
+    ['a single file whose tags say Part 01', { embedded: FIRST_TRACK, releaseTitle: RELEASE, fileCount: 1 }],
+    [
+      'four files whose release is only the first of two parts',
+      { embedded: FIRST_TRACK, releaseTitle: 'Haruki Murakami - After The Quake, Part 1 of 2 (read by Rupert Degas) [mp3]', fileCount: 4 },
+    ],
+    ['four files tagged as the second part', { embedded: { title: 'After the Quake, Part 2' }, releaseTitle: RELEASE, fileCount: 4 }],
+  ])('still only suggests the ebook for %s, and says it is another edition', async (_case, file) => {
+    const { service, linkRepo, requests } = setup([EBOOK_5241, filedAs(FIRST_TRACK)], { libraryIds: [14, 17] });
+
+    await expect(service.pairImported(QUAKE_REQUEST, 6620, file)).resolves.toEqual({ kind: 'suggested', bookIds: [5241] });
+    expect(linkRepo.transaction).not.toHaveBeenCalled();
+    expect(requests.updateIf).toHaveBeenCalledWith(112, ['available'], expect.objectContaining({ failureCode: 'NOT_LINKED_EDITION' }));
+  });
+});
+
 describe('a French book asked for in both formats with no book to be made from', () => {
   const FRENCH_LOOKUP = {
     title: 'Ève de ses décombres',

@@ -252,6 +252,8 @@ export class RequestVerificationService implements OnModuleInit {
     // The book the request was made from, whose edition the lookup may have found instead of the file's.
     const sourceBookId = request.sourceBookId ?? request.targetBookId ?? null;
     const source = sourceBookId === null ? null : ((await this.requests.findBookIdentity(sourceBookId)) ?? null);
+    // Counted before filing, which removes the dock row and its unit files.
+    const fileCount = await this.contentFileCount(file);
     const result = await this.finalizeService.finalizeManagedFile(file.id, {
       libraryId: libraryId ?? undefined,
       folderId,
@@ -301,10 +303,19 @@ export class RequestVerificationService implements OnModuleInit {
       meta: { requestId: request.id, bookId: result.bookId ?? null },
     });
     if (result.bookId != null) await this.companions.handOn(request, result.bookId);
-    if (result.bookId != null && !join) await this.pairing.pairImported(request, result.bookId, importedFileNames(download, file.embeddedMetadata));
+    if (result.bookId != null && !join)
+      await this.pairing.pairImported(request, result.bookId, importedFileNames(download, file.embeddedMetadata, fileCount));
     this.gateway.emitChanged();
 
     return { ok: true, bookId: result.bookId ?? null };
+  }
+
+  /** The import's content files in the format of the one its tags were read from: above one, a set of tracks. */
+  private async contentFileCount(file: BookDockFileRow): Promise<number> {
+    if (!file.unitDirectory) return 1;
+    const format = file.format?.toLowerCase();
+    const unitFiles = await this.dockRepo.findUnitFiles(file.id);
+    return Math.max(1, unitFiles.filter((unit) => unit.role === 'content' && unit.format?.toLowerCase() === format).length);
   }
 
   private async resolvePinnedFormatFallback(request: BookRequestRow, fileName: string): Promise<RequestDestination | null> {
@@ -954,11 +965,12 @@ function isCount(value: number | null | undefined): value is number {
 }
 
 /** The names the file came with, for pairing to read its edition from; a chapter-like tag title says nothing. */
-function importedFileNames(download: BookRequestDownloadRow, embedded: BookDockMetadata | null): ImportedFileNames {
+function importedFileNames(download: BookRequestDownloadRow, embedded: BookDockMetadata | null, fileCount = 1): ImportedFileNames {
   const title = embedded?.title?.trim();
   return {
     embedded: embedded && title && !isChapterLikeTitle(title) ? embedded : null,
     releaseTitle: download.releaseTitle,
+    fileCount,
   };
 }
 
