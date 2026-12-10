@@ -44,6 +44,19 @@ const MIN_BOOKS = 4;
 const PERSONAL = new Set(['for-you', 'because-you-read', 'next-in-series']);
 const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'popular', 'dated'] as const;
 
+/** Places a card notes under itself; the sheet reads them all. */
+const CARD_APPEARANCES = 4;
+
+/** What a shelf's widget does not draw stays off the page: blurbs only on spotlight cards (the hero keeps its own), a few appearances per card. */
+function slim(shelf: DiscoverShelfData): DiscoverShelfData {
+  const keep = (item: DiscoverItem): DiscoverItem => ({
+    ...item,
+    description: shelf.shape === 'spotlight' ? item.description : null,
+    appearances: item.appearances.slice(0, CARD_APPEARANCES),
+  });
+  return { ...shelf, items: shelf.items.map(keep), columns: shelf.columns.map((column) => ({ ...column, items: column.items.map(keep) })) };
+}
+
 export function isDiscoverTab(tab: string): tab is DiscoverTabKey {
   return tab === 'all' || (DISCOVER_GENRE_TABS as readonly string[]).includes(tab);
 }
@@ -132,7 +145,8 @@ export class DiscoverPageService {
         (shelf) =>
           (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
       );
-    return { tab, lang, hero: pickHero(shelves, input.today), shelves, preferences, cards: decorated.cards };
+    const hero = pickHero(shelves, input.today);
+    return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards };
   }
 
   /** Personal shelves leave out books she already holds and has read: the library knows those, the feeds do not. */

@@ -68,6 +68,8 @@ function setup(
       firstSeenAt: '2026-12-01T00:00:00Z',
       rank: pick.rank,
       award: null,
+      description: pick.item.description,
+      appearances: [],
     }) as unknown as DiscoverItem;
   const items = { prepare: vi.fn(() => Promise.resolve({ toItem, cards: [] })) };
   const pages = new DiscoverPageService(
@@ -99,6 +101,14 @@ describe('DiscoverPageService', () => {
     expect(page.shelves[1]).toMatchObject({ shape: 'ranking', total: 5, basis: { key: 'goodreadsGenreWeek' } });
     expect(page.preferences.hidden).toEqual(['for-you']);
     expect(items.prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps blurbs off cards that do not draw them, while the hero keeps its own', async () => {
+    const withBlurbs = entries.map((entry) => ({ ...entry, item: { ...entry.item, description: `About ${entry.item.title}` } }));
+    const { pages } = setup({ entries: withBlurbs });
+    const page = await pages.page(user, 'fantasy', 'all');
+    expect(page.shelves.flatMap((shelf) => shelf.items).every((item) => item.description === null)).toBe(true);
+    expect(page.hero[0].item.description).toBe('About Book 1');
   });
 
   it('features up to five books from different shelves, none she holds, the same all day', async () => {
