@@ -1,124 +1,149 @@
-import { NotFoundException } from '@nestjs/common';
-import { Permission } from '@bookorbit/types';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { Permission, type DiscoverItem } from '@bookorbit/types';
 
-import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { DiscoverAdminController } from './discover-admin.controller';
-import type { DiscoverRefreshService } from './discover-refresh.service';
-import { DiscoverController } from './discover.controller';
+import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
+import type { DiscoverHistoryRepository } from './discover-history.repository';
+import type { DiscoverItemsService } from './discover-items.service';
+import type { DiscoverListsRepository } from './discover-lists.repository';
+import { DiscoverPageService } from './discover-page.service';
+import type { DiscoverRefreshService } from './discover-refresh.service';
+import type { ShelfPick } from './discover-shelf-input';
+import type { DiscoverUserRepository } from './discover-user.repository';
 import { DiscoverService } from './discover.service';
+import type { DiscoverRepository, StoredDiscoverEntry } from './discover.repository';
 
-const user = { id: 7, isSuperuser: false, permissions: [] as Permission[] } as RequestUser;
-const metadataAdmin = { ...user, permissions: [Permission.ManageMetadataConfig] } as RequestUser;
+const user = { id: 1, isSuperuser: false, permissions: [] } as unknown as RequestUser;
 
-function setup() {
-  const entries = [
-    discoverEntry({ id: 1, goodreadsId: '11', title: 'Owned (Saga, #1)' }, { rank: 1 }),
-    discoverEntry({ id: 2, goodreadsId: '12' }, { rank: 2 }),
-    discoverEntry(
-      { id: 3, goodreadsId: '13', language: 'fr' },
-      { shelf: 'award', feedKey: 'gr:award:goncourt', awardName: 'Prix Goncourt', awardYear: 2026, awardRole: 'winner' },
-    ),
-  ];
-  const repo = {
-    entries: vi.fn().mockResolvedValue(entries),
-    entriesOfItems: vi.fn().mockResolvedValue(entries),
-    listFeeds: vi.fn().mockResolvedValue([
-      {
-        feedKey: 'gr:most_read:fantasy',
-        lastAttemptAt: new Date('2026-12-10T03:31:00Z'),
-        lastSuccessAt: new Date('2026-12-10T03:31:00Z'),
-        lastError: null,
-        itemCount: 40,
-      },
-      { feedKey: 'gr:award:booker', lastAttemptAt: new Date('2026-12-10T03:40:00Z'), lastSuccessAt: null, lastError: 'HTTP 503', itemCount: 0 },
-    ]),
-    readGenres: vi.fn().mockResolvedValue([{ bookId: 5, genre: 'Fantasy' }]),
-  };
-  const goodreads = {
-    findSnapshot: vi.fn().mockResolvedValue({ items: [{ goodreadsId: '11', bookIds: [50, 99], shelves: ['read'] }] }),
-    findRequests: vi.fn().mockResolvedValue(new Map()),
-  };
-  const requests = {
-    checkAvailability: vi.fn((queries: unknown[]) =>
-      Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }))),
-    ),
-  };
-  const books = { findCardsByIds: vi.fn((_: RequestUser, ids: number[]) => Promise.resolve(ids.filter((id) => id !== 99).map((id) => ({ id })))) };
-  const refresh = { status: vi.fn().mockReturnValue({ running: false }) };
-  const service = new DiscoverService(repo as never, goodreads as never, requests as never, books as never, refresh as never);
-  return { service, repo, goodreads, requests, books };
+function book(id: number, extra: Record<string, unknown> = {}) {
+  return { id, title: `Book ${id}`, genreTabs: ['fantasy' as const], avgRating: 3 + id / 10, ratingsCount: id * 100, ...extra };
 }
 
-describe('DiscoverService', () => {
-  it('builds a tab with one availability call, synced copies, visible cards only, and a featured book not held', async () => {
-    const { service, requests, repo } = setup();
-    const page = await service.tab(user, 'fantasy', 'all');
-    expect(repo.entries).toHaveBeenCalledWith('fantasy');
-    expect(requests.checkAvailability).toHaveBeenCalledTimes(1);
-    const queries = requests.checkAvailability.mock.calls[0][0] as { title: string; providerKey: string; providerId: string; language: string }[];
-    expect(queries).toHaveLength(6);
-    expect(queries[0]).toMatchObject({ title: 'Owned', providerKey: 'goodreads', providerId: '11', language: 'en' });
-    const [trending, awards] = page.rows;
-    expect(trending.items.map((item) => item.goodreadsId)).toEqual(['11', '12']);
-    expect(trending.items[0].bookIds).toEqual([50]);
-    expect(awards.items[0]).toMatchObject({ goodreadsId: '13', award: { key: 'goncourt', name: 'Prix Goncourt', year: 2026, role: 'winner' } });
-    expect(page.cards.map((card) => card.id)).toEqual([50]);
-    expect(page.featured?.goodreadsId).toBe('12');
+function feed(feedKey: string, shelf: StoredDiscoverEntry['shelf'], tab: string, ids: number[]) {
+  return ids.map((id, index) => discoverEntry(book(id), { feedKey, shelf, tab, rank: index + 1 }));
+}
+
+function setup(
+  options: { entries?: StoredDiscoverEntry[]; preferences?: Record<string, unknown> | null; held?: Record<string, number[]>; read?: number[] } = {},
+) {
+  const entries = options.entries ?? [];
+  const repo = {
+    entries: vi.fn((filter: { feedKeys?: string[] }) => Promise.resolve(filter.feedKeys ? [] : entries)),
+    itemsByIds: vi.fn(() => Promise.resolve([])),
+    listFeeds: vi.fn(() =>
+      Promise.resolve([
+        { feedKey: 'gr:chart:all:week', lastAttemptAt: null, lastSuccessAt: new Date('2026-12-10T03:31:00Z'), lastError: 'HTTP 503', itemCount: 50 },
+      ]),
+    ),
+  };
+  const users = {
+    readGenres: vi.fn(() => Promise.resolve([{ bookId: 1, genre: 'Fantasy' }])),
+    readBooks: vi.fn(() =>
+      Promise.resolve(
+        (options.read ?? []).map((bookId) => ({
+          bookId,
+          title: null,
+          authors: [],
+          seriesName: null,
+          seriesIndex: null,
+          status: 'read',
+          finishedAt: null,
+        })),
+      ),
+    ),
+    preferences: vi.fn(() => Promise.resolve(options.preferences ?? null)),
+    savePreferences: vi.fn(() => Promise.resolve()),
+  };
+  const toItem = (pick: ShelfPick) =>
+    ({
+      key: pick.item.goodreadsId,
+      title: pick.item.title,
+      bookIds: options.held?.[pick.item.goodreadsId] ?? [],
+      possiblyOwnedBookId: null,
+      avgRating: pick.item.avgRating,
+      ratingsCount: pick.item.ratingsCount,
+      publishedYear: pick.item.publishedYear,
+      firstSeenAt: '2026-12-01T00:00:00Z',
+      rank: pick.rank,
+      award: null,
+    }) as unknown as DiscoverItem;
+  const items = { prepare: vi.fn(() => Promise.resolve({ toItem, cards: [] })) };
+  const pages = new DiscoverPageService(
+    repo as unknown as DiscoverRepository,
+    { snapshots: () => Promise.resolve([]) } as unknown as DiscoverHistoryRepository,
+    { all: () => Promise.resolve([]) } as unknown as DiscoverListsRepository,
+    users as unknown as DiscoverUserRepository,
+    { findSnapshot: () => Promise.resolve(null) } as unknown as GoodreadsRepository,
+    items as unknown as DiscoverItemsService,
+  );
+  pages.now = () => new Date(2026, 11, 10, 12).getTime();
+  const discover = new DiscoverService(repo as unknown as DiscoverRepository, users as unknown as DiscoverUserRepository, pages, {
+    status: () => ({ running: false }),
+  } as unknown as DiscoverRefreshService);
+  return { pages, discover, items, users };
+}
+
+describe('DiscoverPageService', () => {
+  const entries = [
+    ...feed('gr:most_read:fantasy', 'trending', 'fantasy', [1, 2, 3, 4, 5]),
+    ...feed('gr:new:fantasy', 'new', 'fantasy', [6, 7, 8, 9]),
+    ...feed('gr:popular:fantasy', 'popular', 'fantasy', [10, 11, 12]),
+  ];
+
+  it('shows shelves of four books or more in her order, leaves hidden ones out, and asks about ownership once', async () => {
+    const { pages, items } = setup({ entries, preferences: { order: ['new-releases', 'top-week'], hidden: ['for-you'] } });
+    const page = await pages.page(user, 'fantasy', 'all');
+    expect(page.shelves.map((shelf) => shelf.id)).toEqual(['new-releases', 'top-week']);
+    expect(page.shelves[1]).toMatchObject({ shape: 'ranking', total: 5, basis: { key: 'goodreadsGenreWeek' } });
+    expect(page.preferences.hidden).toEqual(['for-you']);
+    expect(items.prepare).toHaveBeenCalledTimes(1);
   });
 
-  it('has no trending row in French, and says it is unavailable rather than empty', async () => {
-    const { service } = setup();
-    const page = await service.tab(user, 'all', 'fr');
-    expect(page.rows[0]).toEqual({ kind: 'trending', available: false, items: [] });
-    expect(page.rows[1].items.map((item) => item.goodreadsId)).toEqual(['13']);
-    expect(page.featured?.goodreadsId).toBe('13');
+  it('features up to five books from different shelves, none she holds, the same all day', async () => {
+    const { pages } = setup({ entries, held: { '1001': [5] } });
+    const first = await pages.page(user, 'fantasy', 'all');
+    const again = await pages.page(user, 'fantasy', 'all');
+    expect(first.hero.map((pick) => pick.reason)).toEqual(['top-week', 'new-release', 'for-you']);
+    expect(first.hero[0]).toMatchObject({ params: { rank: 2 }, item: { key: '1002' } });
+    expect(new Set(first.hero.map((pick) => pick.item.key)).size).toBe(first.hero.length);
+    expect(again.hero.map((pick) => pick.item.key)).toEqual(first.hero.map((pick) => pick.item.key));
   });
 
-  it('refuses an unknown tab', async () => {
-    const { service } = setup();
-    await expect(service.tab(user, 'cookbooks', 'all')).rejects.toBeInstanceOf(NotFoundException);
+  it('leaves out of the personal shelves the books she holds and has read', async () => {
+    const { pages } = setup({ entries, held: { '1001': [5], '1002': [6] }, read: [5] });
+    const page = await pages.page(user, 'fantasy', 'all');
+    const forYou = page.shelves.find((shelf) => shelf.key === 'for-you')!;
+    expect(forYou.items.map((item) => item.key)).not.toContain('1001');
+    expect(forYou.items.map((item) => item.key)).toContain('1002');
+    expect(page.shelves.find((shelf) => shelf.key === 'top-week')!.items.map((item) => item.key)).toContain('1001');
   });
 
-  it('orders tabs by what this user read, and reports each feed and the language sources', async () => {
-    const { service, repo } = setup();
-    const overview = await service.overview(metadataAdmin);
-    expect(repo.readGenres).toHaveBeenCalledWith(7, [50, 99]);
-    expect(overview.tabs.slice(0, 2).map((tab) => tab.key)).toEqual(['all', 'fantasy']);
-    expect(overview.refreshedAt).toBe('2026-12-10T03:31:00.000Z');
-    expect(overview.feeds[1]).toEqual({
-      key: 'gr:award:booker',
-      lastAttemptAt: '2026-12-10T03:40:00.000Z',
-      lastSuccessAt: null,
-      lastError: 'HTTP 503',
-      itemCount: 0,
-    });
-    expect(overview.availability).toEqual({ trending: { en: true, fr: false }, awards: { en: true, fr: true } });
-  });
-
-  it('keeps the feed error text for those who may refresh, and gives others the counts only', async () => {
-    const { service } = setup();
-    const plain = await service.overview(user);
-    expect(plain.feeds.map((feed) => feed.lastError)).toEqual([null, null]);
-    expect(plain.feeds[1]).toMatchObject({ key: 'gr:award:booker', lastAttemptAt: '2026-12-10T03:40:00.000Z', itemCount: 0 });
-    const superuser = await service.overview({ ...user, isSuperuser: true } as RequestUser);
-    expect(superuser.feeds[1].lastError).toBe('HTTP 503');
+  it('opens a full shelf in the order asked for, and refuses an unknown shelf or tab', async () => {
+    const { pages } = setup({ entries });
+    const grid = await pages.grid(user, 'top-week', 'fantasy', 'all', 'ratings');
+    expect(grid.items.map((item) => item.key)).toEqual(['1005', '1004', '1003', '1002', '1001']);
+    await expect(pages.grid(user, 'nope', 'fantasy', 'all', 'rank')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(pages.page(user, 'cooking', 'all')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
-describe('Discover controllers', () => {
-  it('lets any signed-in user read the page, and only metadata admins start a refresh', () => {
-    expect(Reflect.getMetadata(PERMISSION_KEY, DiscoverController)).toBeUndefined();
-    expect(Reflect.getMetadata(PERMISSION_KEY, DiscoverController.prototype.tab)).toBeUndefined();
-    expect(Reflect.getMetadata(PERMISSION_KEY, DiscoverAdminController)).toBe(Permission.ManageMetadataConfig);
+describe('DiscoverService', () => {
+  it('orders tabs by what she read, and keeps feed errors for those who may refresh', async () => {
+    const { discover } = setup();
+    const plain = await discover.overview(user);
+    expect(plain.tabs.slice(0, 2).map((tab) => tab.key)).toEqual(['all', 'fantasy']);
+    expect(plain.feeds[0]).toMatchObject({ key: 'gr:chart:all:week', lastError: null, itemCount: 50 });
+    const admin = await discover.overview({ ...user, permissions: [Permission.ManageMetadataConfig] } as unknown as RequestUser);
+    expect(admin.feeds[0].lastError).toBe('HTTP 503');
   });
 
-  it('starts a full refresh from the admin route', () => {
-    const refresh = { start: vi.fn().mockReturnValue({ running: true }), status: vi.fn() };
-    const controller = new DiscoverAdminController(refresh as unknown as DiscoverRefreshService);
-    expect(controller.start()).toEqual({ running: true });
-    expect(refresh.start).toHaveBeenCalledWith(true);
+  it('saves shelf choices made whole, and refuses unknown shelves', async () => {
+    const { discover, users } = setup();
+    const saved = await discover.savePreferences(user, { order: ['hidden-gems'], hidden: ['top-year'] });
+    expect(saved.order[0]).toBe('hidden-gems');
+    expect(users.savePreferences).toHaveBeenCalledWith(1, { order: saved.order, hidden: ['top-year'] });
+    await expect(discover.savePreferences(user, { order: ['x'], hidden: [] })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
