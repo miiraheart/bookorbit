@@ -13,11 +13,12 @@ export const DISCOVER_OPTIONS = {
   awardYearsKept: 10,
 } as const;
 
-/** One request at a time, spaced out, capped per run; a bot challenge ends the whole pass. */
+/** One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass. */
 export const DISCOVER_POLITENESS = {
   spacingMs: 6_000,
   maxRequestsPerRun: 120,
   retryWaitsMs: [30_000, 60_000] as readonly number[],
+  maxRetryAfterMs: 120_000,
   timeoutMs: PROVIDER_TIMEOUT_MS.SCRAPE,
   maxAwardPages: 4,
   minRowsPerFeed: 5,

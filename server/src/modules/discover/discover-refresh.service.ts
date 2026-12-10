@@ -6,6 +6,7 @@ import {
   DiscoverChallengeError,
   DiscoverFetcher,
   DiscoverRequestCapError,
+  DiscoverThrottledError,
   defaultFetchDeps,
   type DiscoverFetchDeps,
   type DiscoverPoliteness,
@@ -24,8 +25,8 @@ import {
 import { DiscoverRepository } from './discover.repository';
 
 /** Ends the whole pass: the feeds not reached keep yesterday's rows. */
-function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError {
-  return err instanceof DiscoverChallengeError || err instanceof DiscoverRequestCapError;
+function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError {
+  return err instanceof DiscoverChallengeError || err instanceof DiscoverRequestCapError || err instanceof DiscoverThrottledError;
 }
 
 function message(err: unknown): string {

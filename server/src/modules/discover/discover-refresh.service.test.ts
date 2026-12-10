@@ -3,6 +3,7 @@ import { join } from 'path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
 import type { FeedResult } from './discover-feeds';
 import { DiscoverRefreshService } from './discover-refresh.service';
@@ -30,7 +31,10 @@ function pageFor(path: string): { status: number; body: string } {
 }
 
 function setup(
-  options: { feeds?: Partial<StoredDiscoverFeed>[]; override?: (path: string, call: number) => { status: number; body: string } | null } = {},
+  options: {
+    feeds?: Partial<StoredDiscoverFeed>[];
+    override?: (path: string, call: number) => { status: number; body: string } | Error | null;
+  } = {},
 ) {
   let clock = NOW;
   const paths: string[] = [];
@@ -62,6 +66,7 @@ function setup(
       const path = url.replace('https://www.goodreads.com', '');
       paths.push(path);
       const answer = options.override?.(path, paths.length) ?? pageFor(path);
+      if (answer instanceof Error) return Promise.reject(answer);
       return Promise.resolve(new Response(answer.body, { status: answer.status }));
     },
   };
@@ -103,13 +108,13 @@ describe('DiscoverRefreshService', () => {
     expect(paths).toContain('/award/show/13-booker-prize');
   });
 
-  it('keeps yesterday rows of a feed that fails after its retries, and goes on with the others', async () => {
+  it('keeps yesterday rows of a feed that fails, and goes on with the others', async () => {
     const { service, failed, replaced } = setup({
       feeds: freshAwards,
-      override: (path) => (path === '/genres/most_read/fantasy' ? { status: 503, body: '' } : null),
+      override: (path) => (path === '/genres/most_read/fantasy' ? { status: 410, body: '' } : null),
     });
     await service.run(false);
-    expect(failed).toEqual([['gr:most_read:fantasy', 'HTTP 503 on /genres/most_read/fantasy']]);
+    expect(failed).toEqual([['gr:most_read:fantasy', 'HTTP 410 on /genres/most_read/fantasy']]);
     expect(replaced.map((feed) => feed.feedKey)).not.toContain('gr:most_read:fantasy');
     expect(replaced).toHaveLength(TRENDING_GENRES.length - 1);
   });
@@ -129,6 +134,15 @@ describe('DiscoverRefreshService', () => {
     expect(status.stopReason).toContain('bot challenge');
     expect(repo.replaceFeed).toHaveBeenCalledTimes(2);
     expect(repo.deleteOrphanItems).toHaveBeenCalled();
+  });
+
+  it('stops the whole pass when Goodreads keeps throttling through the retries', async () => {
+    const { service, paths, failed, repo } = setup({ override: () => new ProviderThrottleError(30) });
+    const status = await service.run(true);
+    expect(paths).toEqual(Array(3).fill(`/genres/most_read/${TRENDING_GENRES[0].slug}`));
+    expect(failed).toEqual([[`gr:most_read:${TRENDING_GENRES[0].slug}`, `throttled on /genres/most_read/${TRENDING_GENRES[0].slug} (HTTP 429)`]]);
+    expect(status).toMatchObject({ requests: 3, feedsOk: 0, feedsFailed: 1, stopReason: expect.stringContaining('throttled') });
+    expect(repo.replaceFeed).not.toHaveBeenCalled();
   });
 
   it('stops at the request cap', async () => {

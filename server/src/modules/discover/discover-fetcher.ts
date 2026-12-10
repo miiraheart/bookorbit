@@ -1,4 +1,4 @@
-import { fetchWithThrottle } from '../metadata-fetch/fetch-with-throttle';
+import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_BASE_URL } from './discover.config';
@@ -8,6 +8,17 @@ export class DiscoverChallengeError extends Error {
   constructor(readonly path: string) {
     super(`bot challenge on ${path}`);
     this.name = 'DiscoverChallengeError';
+  }
+}
+
+/** Goodreads kept refusing (429 or 5xx) through the retries, or asked for a longer wait than allowed: the whole pass stops. */
+export class DiscoverThrottledError extends Error {
+  constructor(
+    readonly path: string,
+    readonly status: number,
+  ) {
+    super(`throttled on ${path} (HTTP ${status})`);
+    this.name = 'DiscoverThrottledError';
   }
 }
 
@@ -35,7 +46,15 @@ export interface DiscoverPoliteness {
   spacingMs: number;
   maxRequestsPerRun: number;
   retryWaitsMs: readonly number[];
+  /** The longest Retry-After honoured; asked to wait longer, the pass stops instead. */
+  maxRetryAfterMs: number;
   timeoutMs: number;
+}
+
+interface Answer {
+  status: number;
+  body: string;
+  retryAfterSeconds?: number;
 }
 
 function isChallenge(status: number, body: string): boolean {
@@ -60,19 +79,24 @@ export class DiscoverFetcher {
     return this.sent;
   }
 
-  /** The page body, or null for a page that does not exist (404). Throws on a challenge, the cap, or a failure after the retries. */
+  /**
+   * The page body, or null for a page that does not exist (404). Throws on a challenge, the cap, a
+   * throttle that outlasts the retries, or any other failure. A retry waits at least what Retry-After asks.
+   */
   async page(path: string): Promise<string | null> {
     for (let attempt = 0; ; attempt += 1) {
-      const { status, body } = await this.send(path);
+      const { status, body, retryAfterSeconds } = await this.send(path);
       if (status === 404) return null;
       if (isChallenge(status, body)) throw new DiscoverChallengeError(path);
       if (status >= 200 && status < 300) return body;
-      if (!isRetryable(status) || attempt >= this.limits.retryWaitsMs.length) throw new Error(`HTTP ${status} on ${path}`);
-      await this.deps.sleep(this.limits.retryWaitsMs[attempt]);
+      if (!isRetryable(status)) throw new Error(`HTTP ${status} on ${path}`);
+      const wait = Math.max(this.limits.retryWaitsMs[attempt] ?? 0, (retryAfterSeconds ?? 0) * 1000);
+      if (attempt >= this.limits.retryWaitsMs.length || wait > this.limits.maxRetryAfterMs) throw new DiscoverThrottledError(path, status);
+      await this.deps.sleep(wait);
     }
   }
 
-  private async send(path: string): Promise<{ status: number; body: string }> {
+  private async send(path: string): Promise<Answer> {
     if (this.sent >= this.limits.maxRequestsPerRun) throw new DiscoverRequestCapError(this.limits.maxRequestsPerRun);
     if (this.lastSentAt !== null) {
       const wait = this.lastSentAt + this.limits.spacingMs - this.deps.now();
@@ -86,9 +110,9 @@ export class DiscoverFetcher {
         redirect: 'follow',
         signal: AbortSignal.timeout(this.limits.timeoutMs),
       });
-      return { status: res.status, body: await res.text() };
+      return { status: res.status, body: await res.text(), retryAfterSeconds: parseRetryAfterSeconds(res.headers.get('retry-after')) };
     } catch (err) {
-      if (err instanceof ProviderThrottleError) return { status: 429, body: '' };
+      if (err instanceof ProviderThrottleError) return { status: 429, body: '', retryAfterSeconds: err.retryAfterSeconds };
       throw err;
     } finally {
       this.lastSentAt = this.deps.now();

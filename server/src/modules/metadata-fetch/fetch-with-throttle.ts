@@ -1,7 +1,7 @@
 import { providerRequestKey, recordProviderRequest, recordProviderRequestError } from '../../common/provider-cache/provider-call-context';
 import { ProviderThrottleError } from './provider-throttle.error';
 
-function parseRetryAfterSeconds(retryAfter: string | null): number | undefined {
+export function parseRetryAfterSeconds(retryAfter: string | null): number | undefined {
   if (!retryAfter) return undefined;
 
   const numeric = Number(retryAfter);

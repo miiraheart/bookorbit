@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
-import { DiscoverChallengeError, DiscoverFetcher, DiscoverRequestCapError, type DiscoverFetchDeps } from './discover-fetcher';
+import { DiscoverChallengeError, DiscoverFetcher, DiscoverRequestCapError, DiscoverThrottledError, type DiscoverFetchDeps } from './discover-fetcher';
 
-type Answer = { status: number; body?: string } | Error;
+type Answer = { status: number; body?: string; headers?: Record<string, string> } | Error;
 
 function setup(answers: Answer[], cap = 120) {
   let clock = 0;
@@ -21,10 +21,16 @@ function setup(answers: Answer[], cap = 120) {
       clock += 100;
       const answer = answers.shift() ?? { status: 200, body: '<html>ok</html>' };
       if (answer instanceof Error) return Promise.reject(answer);
-      return Promise.resolve(new Response(answer.body ?? '', { status: answer.status }));
+      return Promise.resolve(new Response(answer.body ?? '', { status: answer.status, headers: answer.headers }));
     }),
   };
-  const fetcher = new DiscoverFetcher(deps, { spacingMs: 6_000, maxRequestsPerRun: cap, retryWaitsMs: [30_000, 60_000], timeoutMs: 1_000 });
+  const fetcher = new DiscoverFetcher(deps, {
+    spacingMs: 6_000,
+    maxRequestsPerRun: cap,
+    retryWaitsMs: [30_000, 60_000],
+    maxRetryAfterMs: 120_000,
+    timeoutMs: 1_000,
+  });
   return { fetcher, waits, urls };
 }
 
@@ -50,10 +56,35 @@ describe('DiscoverFetcher', () => {
     expect(fetcher.requests).toBe(3);
   });
 
-  it('gives up after the second retry', async () => {
+  it('gives up after the second retry with a throttle that stops the pass', async () => {
     const { fetcher } = setup([{ status: 500 }, { status: 502 }, { status: 503 }, { status: 200 }]);
-    await expect(fetcher.page('/x')).rejects.toThrow('HTTP 503 on /x');
+    const failure = fetcher.page('/x');
+    await expect(failure).rejects.toBeInstanceOf(DiscoverThrottledError);
+    await expect(failure).rejects.toThrow('throttled on /x (HTTP 503)');
     expect(fetcher.requests).toBe(3);
+  });
+
+  it('waits what Retry-After asks when it is longer than the planned wait', async () => {
+    const { fetcher, waits } = setup([
+      new ProviderThrottleError(90),
+      { status: 503, headers: { 'retry-after': '75' } },
+      { status: 200, body: 'page' },
+    ]);
+    await expect(fetcher.page('/x')).resolves.toBe('page');
+    expect(waits).toEqual([90_000, 75_000]);
+  });
+
+  it('stops at once, without retrying, when Retry-After asks for more than two minutes', async () => {
+    const { fetcher, waits } = setup([new ProviderThrottleError(600), { status: 200 }]);
+    await expect(fetcher.page('/x')).rejects.toBeInstanceOf(DiscoverThrottledError);
+    expect(fetcher.requests).toBe(1);
+    expect(waits).toEqual([]);
+  });
+
+  it('does not retry a plain client error', async () => {
+    const { fetcher } = setup([{ status: 410 }]);
+    await expect(fetcher.page('/x')).rejects.toThrow('HTTP 410 on /x');
+    expect(fetcher.requests).toBe(1);
   });
 
   it.each([
