@@ -301,6 +301,21 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.get('[data-test="missing-format-action"]').attributes('aria-label')).toBe('Join the audiobook request')
   })
 
+  it('offers Open request on the request a submission joined', async () => {
+    server.availability = { ...NOTHING, existingRequestId: 9, existingRequestStatus: 'pending' }
+    const wrapper = await render(['epub'])
+    server.submit = json({ request: requestItem({ id: 9 }), subscribed: true })
+
+    await wrapper.get('[data-test="missing-format-action"]').trigger('click')
+    await flushPromises()
+
+    const [message, options] = state.toastSuccess.mock.calls[0]!
+    expect(message).toBe('Added you to the existing request')
+    expect(options?.action?.label).toBe('Open request')
+    options!.action!.onClick()
+    expect(state.push).toHaveBeenCalledWith({ name: 'book-request-detail', params: { id: 9 }, query: { tab: 'mine' } })
+  })
+
   it('says In your library only when the server is certain, naming the linked edition library', async () => {
     server.availability = { ...NOTHING, ownedBookId: 7 }
     const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
