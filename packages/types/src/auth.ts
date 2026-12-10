@@ -56,6 +56,8 @@ export interface UserSettings {
     tourCompleted?: boolean;
   };
   notificationPreferences?: import("./notification").NotificationPreferences;
+  /** Separate key so a client rewriting notificationPreferences cannot wipe the push switches. */
+  notificationPushPreferences?: import("./push").NotificationPushPreferences;
   seriesCollapsePreferences?: import("./series-collapse").SeriesCollapsePreferences;
   dashboardConfig?: import("./dashboard").DashboardConfig;
   /** Separate from dashboardConfig so legacy clients replacing it preserve shelf preferences. */
