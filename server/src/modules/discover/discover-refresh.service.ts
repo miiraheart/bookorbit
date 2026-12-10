@@ -1,0 +1,167 @@
+import { Injectable, Logger } from '@nestjs/common';
+import type { DiscoverRefreshStatus } from '@bookorbit/types';
+
+import { DISCOVER_AWARD_REFRESH_MS, DISCOVER_OPTIONS, DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import {
+  DiscoverChallengeError,
+  DiscoverFetcher,
+  DiscoverRequestCapError,
+  defaultFetchDeps,
+  type DiscoverFetchDeps,
+  type DiscoverPoliteness,
+} from './discover-fetcher';
+import {
+  choiceFeedKey,
+  choiceIndexKey,
+  fetchChoiceFeed,
+  fetchChoiceIndex,
+  fetchPrizeFeed,
+  fetchTrendingFeed,
+  prizeFeedKey,
+  trendingFeedKey,
+  type FeedResult,
+} from './discover-feeds';
+import { DiscoverRepository } from './discover.repository';
+
+/** Ends the whole pass: the feeds not reached keep yesterday's rows. */
+function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError {
+  return err instanceof DiscoverChallengeError || err instanceof DiscoverRequestCapError;
+}
+
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** The Discover feeds, refreshed one polite request at a time. One run at a time; the nightly job and the admin button share it. */
+@Injectable()
+export class DiscoverRefreshService {
+  private readonly logger = new Logger(DiscoverRefreshService.name);
+  private state: DiscoverRefreshStatus = {
+    running: false,
+    startedAt: null,
+    finishedAt: null,
+    requests: 0,
+    feedsOk: 0,
+    feedsFailed: 0,
+    stopReason: null,
+  };
+  /** Swapped in tests so nothing really waits or leaves the box. */
+  fetchDeps: DiscoverFetchDeps = defaultFetchDeps;
+  politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
+
+  constructor(private readonly repo: DiscoverRepository) {}
+
+  status(): DiscoverRefreshStatus {
+    return { ...this.state };
+  }
+
+  /** Starts a run in the background and answers at once; a run already going is left alone. */
+  start(full: boolean): DiscoverRefreshStatus {
+    if (!this.state.running) {
+      void this.run(full).catch((err: unknown) => this.logger.error(`[discover.refresh] [fail] - ${message(err)}`));
+    }
+    return this.status();
+  }
+
+  /** Trending every time; award feeds when `full`, or when any of them is a week old or never landed. */
+  async run(full: boolean): Promise<DiscoverRefreshStatus> {
+    if (this.state.running) return this.status();
+    const deps = this.fetchDeps;
+    const fetcher = new DiscoverFetcher(deps, this.politeness);
+    this.state = {
+      running: true,
+      startedAt: new Date(deps.now()).toISOString(),
+      finishedAt: null,
+      requests: 0,
+      feedsOk: 0,
+      feedsFailed: 0,
+      stopReason: null,
+    };
+    const startedAt = deps.now();
+    try {
+      for (const genre of TRENDING_GENRES)
+        await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab));
+      if (full || (await this.awardsDue(deps.now()))) {
+        await this.choice(fetcher, new Date(deps.now()).getFullYear());
+        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
+        for (const prize of JURIED_PRIZES) await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+      }
+    } catch (err) {
+      if (!isStop(err)) throw err;
+      this.state.stopReason = err.message;
+      this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
+    } finally {
+      this.state.requests = fetcher.requests;
+      this.state.running = false;
+      this.state.finishedAt = new Date(deps.now()).toISOString();
+    }
+    const orphans = await this.repo.deleteOrphanItems();
+    this.logger.log(
+      `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
+    );
+    return this.status();
+  }
+
+  private async awardsDue(now: number): Promise<boolean> {
+    const feeds = new Map((await this.repo.listFeeds()).map((feed) => [feed.feedKey, feed]));
+    return JURIED_PRIZES.some((prize) => {
+      const success = feeds.get(prizeFeedKey(prize))?.lastSuccessAt;
+      return !success || now - success.getTime() > DISCOVER_AWARD_REFRESH_MS;
+    });
+  }
+
+  /** The newest Choice years Goodreads has, as many as kept. Once they are known, older years' feeds are dropped. */
+  private async choice(fetcher: DiscoverFetcher, currentYear: number): Promise<void> {
+    const kept: number[] = [];
+    for (
+      let year = currentYear;
+      year > currentYear - DISCOVER_OPTIONS.choiceYearsKept - 1 && kept.length < DISCOVER_OPTIONS.choiceYearsKept;
+      year -= 1
+    ) {
+      let links;
+      try {
+        links = await fetchChoiceIndex(fetcher, year);
+      } catch (err) {
+        if (isStop(err)) throw err;
+        await this.fail(choiceIndexKey(year), err);
+        return;
+      }
+      if (!links) continue;
+      kept.push(year);
+      await this.repo.markFeedOk(choiceIndexKey(year), links.length);
+      for (const link of links) {
+        await this.feed(fetcher, choiceFeedKey(year, link.category), () => fetchChoiceFeed(fetcher, year, link, DISCOVER_OPTIONS.choiceNominees));
+      }
+    }
+    if (kept.length < DISCOVER_OPTIONS.choiceYearsKept) return;
+    const stale = (await this.repo.listFeeds())
+      .map((feed) => feed.feedKey)
+      .filter((key) => /^gr:choice:\d{4}/.test(key) && !kept.some((year) => key.startsWith(choiceIndexKey(year))));
+    await this.repo.deleteFeeds(stale);
+  }
+
+  /** One feed: stored when it parsed enough rows, otherwise yesterday's rows stay and the error is noted. */
+  private async feed(fetcher: DiscoverFetcher, feedKey: string, load: () => Promise<FeedResult>): Promise<void> {
+    try {
+      const result = await load();
+      const books = new Set(result.entries.map((entry) => entry.book.goodreadsId)).size;
+      if (books < DISCOVER_POLITENESS.minRowsPerFeed) {
+        await this.fail(feedKey, new Error(`only ${books} books parsed`));
+        return;
+      }
+      await this.repo.replaceFeed(result);
+      this.state.feedsOk += 1;
+    } catch (err) {
+      await this.fail(feedKey, err);
+      if (isStop(err)) throw err;
+    } finally {
+      this.state.requests = fetcher.requests;
+    }
+  }
+
+  private async fail(feedKey: string, err: unknown): Promise<void> {
+    this.state.feedsFailed += 1;
+    this.logger.warn(`[discover.refresh] [fail] feed=${feedKey} - ${message(err)}`);
+    await this.repo.markFeedFailed(feedKey, message(err));
+  }
+}

@@ -1,0 +1,160 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { describe, expect, it, vi } from 'vitest';
+
+import { DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import type { FeedResult } from './discover-feeds';
+import { DiscoverRefreshService } from './discover-refresh.service';
+import type { DiscoverRepository, StoredDiscoverFeed } from './discover.repository';
+
+const fixture = (name: string) => readFileSync(join(__dirname, 'test-fixtures', name), 'utf8');
+const NOW = Date.parse('2026-12-10T03:30:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+
+const PAGES: Record<string, string> = {
+  '/choiceawards/best-books-2026': fixture('choice-index-2026.html'),
+  '/choiceawards/best-books-2025': fixture('choice-index-2025.html'),
+  '/award/show/13-booker-prize': fixture('award-booker.html'),
+  '/award/show/1162-prix-goncourt': fixture('award-goncourt.html'),
+  '/award/show/23-nebula-award': fixture('award-nebula.html'),
+  '/award/show/34922-international-booker-prize': fixture('award-international-booker.html'),
+  '/award/show/862-prix-femina': fixture('award-femina.html'),
+};
+
+function pageFor(path: string): { status: number; body: string } {
+  if (path.startsWith('/genres/most_read/')) return { status: 200, body: fixture('genre-most-read-fiction.html') };
+  if (path.startsWith('/choiceawards/readers-favorite-')) return { status: 200, body: fixture('choice-fantasy-2026.html') };
+  const body = PAGES[path.split('?')[0]];
+  return body ? { status: 200, body } : { status: 404, body: '' };
+}
+
+function setup(
+  options: { feeds?: Partial<StoredDiscoverFeed>[]; override?: (path: string, call: number) => { status: number; body: string } | null } = {},
+) {
+  let clock = NOW;
+  const paths: string[] = [];
+  const replaced: FeedResult[] = [];
+  const failed: [string, string][] = [];
+  const feeds = (options.feeds ?? []).map((feed) => ({ lastAttemptAt: null, lastSuccessAt: null, lastError: null, itemCount: 0, ...feed }));
+  const repo = {
+    replaceFeed: vi.fn((feed: FeedResult) => {
+      replaced.push(feed);
+      return Promise.resolve();
+    }),
+    markFeedFailed: vi.fn((key: string, error: string) => {
+      failed.push([key, error]);
+      return Promise.resolve();
+    }),
+    markFeedOk: vi.fn(() => Promise.resolve()),
+    listFeeds: vi.fn(() => Promise.resolve(feeds)),
+    deleteFeeds: vi.fn(() => Promise.resolve()),
+    deleteOrphanItems: vi.fn(() => Promise.resolve(0)),
+  };
+  const service = new DiscoverRefreshService(repo as unknown as DiscoverRepository);
+  service.fetchDeps = {
+    now: () => clock,
+    sleep: (ms) => {
+      clock += ms;
+      return Promise.resolve();
+    },
+    fetch: (url) => {
+      const path = url.replace('https://www.goodreads.com', '');
+      paths.push(path);
+      const answer = options.override?.(path, paths.length) ?? pageFor(path);
+      return Promise.resolve(new Response(answer.body, { status: answer.status }));
+    },
+  };
+  return { service, repo, paths, replaced, failed };
+}
+
+const freshAwards = JURIED_PRIZES.map((prize) => ({ feedKey: `gr:award:${prize.key}`, lastSuccessAt: new Date(NOW - DAY) }));
+
+describe('DiscoverRefreshService', () => {
+  it('refreshes only the trending feeds while the award feeds are recent', async () => {
+    const { service, paths, replaced } = setup({ feeds: freshAwards });
+    const status = await service.run(false);
+    expect(paths).toEqual(TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`));
+    expect(replaced.map((feed) => feed.feedKey)).toEqual(TRENDING_GENRES.map((genre) => `gr:most_read:${genre.slug}`));
+    expect(status).toMatchObject({ running: false, requests: TRENDING_GENRES.length, feedsOk: TRENDING_GENRES.length, stopReason: null });
+  });
+
+  it('runs the award feeds when asked for a full pass, juried winners in the window only', async () => {
+    const { service, replaced, paths } = setup({ feeds: freshAwards });
+    await service.run(true);
+    const booker = replaced.find((feed) => feed.feedKey === 'gr:award:booker')!;
+    expect(booker).toMatchObject({ shelf: 'award', language: 'en' });
+    expect(booker.entries.map((entry) => entry.award?.year)).toEqual([2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2019, 2018, 2017]);
+    expect(paths.filter((path) => path.startsWith('/award/show/13-'))).toHaveLength(1);
+    expect(booker.entries[0]).toMatchObject({ tab: 'literary-fiction', rank: 1, award: { name: 'Booker Prize', year: 2026, role: 'winner' } });
+    const goncourt = replaced.find((feed) => feed.feedKey === 'gr:award:goncourt')!;
+    expect(goncourt.language).toBe('fr');
+    const choice = replaced.find((feed) => feed.feedKey === 'gr:choice:2026:fantasy')!;
+    expect(choice.entries.filter((entry) => entry.award?.role === 'winner')).toHaveLength(1);
+    expect(choice.entries.some((entry) => entry.award?.role === 'nominee')).toBe(true);
+    expect(replaced.some((feed) => feed.feedKey === 'gr:choice:2025:fiction')).toBe(true);
+  });
+
+  it('goes for the award feeds on its own when one of them is a week old', async () => {
+    const stale = freshAwards.map((feed, index) => (index === 0 ? { ...feed, lastSuccessAt: new Date(NOW - 8 * DAY) } : feed));
+    const { service, paths } = setup({ feeds: stale });
+    await service.run(false);
+    expect(paths).toContain('/choiceawards/best-books-2026');
+    expect(paths).toContain('/award/show/13-booker-prize');
+  });
+
+  it('keeps yesterday rows of a feed that fails after its retries, and goes on with the others', async () => {
+    const { service, failed, replaced } = setup({
+      feeds: freshAwards,
+      override: (path) => (path === '/genres/most_read/fantasy' ? { status: 503, body: '' } : null),
+    });
+    await service.run(false);
+    expect(failed).toEqual([['gr:most_read:fantasy', 'HTTP 503 on /genres/most_read/fantasy']]);
+    expect(replaced.map((feed) => feed.feedKey)).not.toContain('gr:most_read:fantasy');
+    expect(replaced).toHaveLength(TRENDING_GENRES.length - 1);
+  });
+
+  it('keeps the stored rows when a page parses into too few books', async () => {
+    const thin = '<div class="coverWrapper" id="bookCover1_42"><a href="/book/show/42-x"><img alt="Only One" src="x._SY75_.jpg"></a></div>';
+    const { service, failed } = setup({ feeds: freshAwards, override: (path) => (path.endsWith('/horror') ? { status: 200, body: thin } : null) });
+    await service.run(false);
+    expect(failed).toEqual([['gr:most_read:horror', 'only 1 books parsed']]);
+  });
+
+  it('stops the whole pass on a bot challenge, without retrying or touching the feeds after it', async () => {
+    const { service, paths, failed, repo } = setup({ override: (_, call) => (call === 3 ? { status: 202, body: '' } : null) });
+    const status = await service.run(true);
+    expect(paths).toHaveLength(3);
+    expect(failed).toEqual([[`gr:most_read:${TRENDING_GENRES[2].slug}`, `bot challenge on /genres/most_read/${TRENDING_GENRES[2].slug}`]]);
+    expect(status.stopReason).toContain('bot challenge');
+    expect(repo.replaceFeed).toHaveBeenCalledTimes(2);
+    expect(repo.deleteOrphanItems).toHaveBeenCalled();
+  });
+
+  it('stops at the request cap', async () => {
+    const { service, paths, repo } = setup();
+    service.politeness = { ...DISCOVER_POLITENESS, maxRequestsPerRun: 4 };
+    const status = await service.run(true);
+    expect(paths).toHaveLength(4);
+    expect(status).toMatchObject({ requests: 4, stopReason: 'request cap of 4 reached' });
+    expect(repo.replaceFeed).toHaveBeenCalledTimes(4);
+  });
+
+  it('drops the feeds of Choice years no longer kept, once the kept years are known', async () => {
+    const { service, repo } = setup({
+      feeds: [{ feedKey: 'gr:choice:2024:fantasy' }, { feedKey: 'gr:choice:2026:fantasy' }, { feedKey: 'gr:award:booker' }],
+    });
+    await service.run(true);
+    expect(repo.deleteFeeds).toHaveBeenCalledWith(['gr:choice:2024:fantasy']);
+  });
+
+  it('runs once at a time', async () => {
+    const { service, paths } = setup({ feeds: freshAwards });
+    const first = service.start(false);
+    const second = service.start(true);
+    expect(first.running).toBe(true);
+    expect(second.running).toBe(true);
+    await vi.waitFor(() => expect(service.status().running).toBe(false));
+    expect(paths).toHaveLength(TRENDING_GENRES.length);
+  });
+});

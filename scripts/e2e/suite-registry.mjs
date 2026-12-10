@@ -1973,6 +1973,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "discover-repository": {
+    id: "discover-repository",
+    name: "Discover Queries",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Discover SQL on Postgres: one item per Goodreads book across feeds, the upsert that keeps another feed's fields and a French prize's language, whole-feed replace, a failed feed keeping its rows, orphan cleanup, tab and appearance reads, and the read-genre query behind the tab order",
+    vitestTarget: "test/discover-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/test/discover-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",
