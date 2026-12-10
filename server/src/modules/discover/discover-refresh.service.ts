@@ -1,7 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
-import { DISCOVER_AWARD_REFRESH_MS, DISCOVER_OPTIONS, DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import {
+  DISCOVER_AWARD_REFRESH_MS,
+  DISCOVER_AWARD_RETRY_MS,
+  DISCOVER_OPTIONS,
+  DISCOVER_POLITENESS,
+  JURIED_PRIZES,
+  TRENDING_GENRES,
+  type JuriedPrize,
+} from './discover.config';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
@@ -28,6 +36,9 @@ import { DiscoverRepository } from './discover.repository';
 function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError {
   return err instanceof DiscoverChallengeError || err instanceof DiscoverRequestCapError || err instanceof DiscoverThrottledError;
 }
+
+/** Only a full award pass reads the Choice index, so its newest attempt dates the last full pass. */
+const CHOICE_INDEX_RE = /^gr:choice:\d{4}$/;
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -64,7 +75,10 @@ export class DiscoverRefreshService {
     return this.status();
   }
 
-  /** Trending every time; award feeds when `full`, or when any of them is a week old or never landed. */
+  /**
+   * Trending every time. The full award pass when `full` or once the last one is a week old; on the
+   * nights right after it, only the prizes it failed or did not reach.
+   */
   async run(full: boolean): Promise<DiscoverRefreshStatus> {
     if (this.state.running) return this.status();
     const deps = this.fetchDeps;
@@ -83,11 +97,11 @@ export class DiscoverRefreshService {
       try {
         for (const genre of TRENDING_GENRES)
           await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab));
-        if (full || (await this.awardsDue(deps.now()))) {
-          await this.choice(fetcher, new Date(deps.now()).getFullYear());
-          const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-          for (const prize of JURIED_PRIZES) await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
-        }
+        const awards = full ? 'full' : await this.awardPlan(deps.now());
+        if (awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
+        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
+        for (const prize of awards === 'full' ? JURIED_PRIZES : awards)
+          await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
         if (!isStop(err)) throw err;
         this.state.stopReason = err.message;
@@ -105,11 +119,16 @@ export class DiscoverRefreshService {
     return this.status();
   }
 
-  private async awardsDue(now: number): Promise<boolean> {
-    const feeds = new Map((await this.repo.listFeeds()).map((feed) => [feed.feedKey, feed]));
-    return JURIED_PRIZES.some((prize) => {
-      const success = feeds.get(prizeFeedKey(prize))?.lastSuccessAt;
-      return !success || now - success.getTime() > DISCOVER_AWARD_REFRESH_MS;
+  /** `full` when the full award pass is due; otherwise the prizes to retry alone tonight, none once the retry nights are over. */
+  private async awardPlan(now: number): Promise<'full' | JuriedPrize[]> {
+    const feeds = await this.repo.listFeeds();
+    const passAt = Math.max(0, ...feeds.filter((feed) => CHOICE_INDEX_RE.test(feed.feedKey)).map((feed) => feed.lastAttemptAt?.getTime() ?? 0));
+    if (passAt === 0 || now - passAt > DISCOVER_AWARD_REFRESH_MS) return 'full';
+    if (now - passAt > DISCOVER_AWARD_RETRY_MS) return [];
+    const byKey = new Map(feeds.map((feed) => [feed.feedKey, feed]));
+    return JURIED_PRIZES.filter((prize) => {
+      const feed = byKey.get(prizeFeedKey(prize));
+      return !feed?.lastAttemptAt || feed.lastError !== null || feed.lastAttemptAt.getTime() < passAt;
     });
   }
 

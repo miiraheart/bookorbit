@@ -76,13 +76,27 @@ function setup(
   return { service, repo, paths, replaced, failed };
 }
 
-const freshAwards = JURIED_PRIZES.map((prize) => ({ feedKey: `gr:award:${prize.key}`, lastSuccessAt: new Date(NOW - DAY) }));
+/** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */
+function awardPass(passAt: number, failing: readonly string[] = []): Partial<StoredDiscoverFeed>[] {
+  const at = new Date(passAt + 60_000);
+  return [
+    { feedKey: 'gr:choice:2026', lastAttemptAt: new Date(passAt), lastSuccessAt: new Date(passAt) },
+    ...JURIED_PRIZES.map((prize) =>
+      failing.includes(prize.key)
+        ? { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: null, lastError: 'HTTP 410 on /award' }
+        : { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: at },
+    ),
+  ];
+}
+
+const freshAwards = awardPass(NOW - DAY);
+const trendingPaths = TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`);
 
 describe('DiscoverRefreshService', () => {
   it('refreshes only the trending feeds while the award feeds are recent', async () => {
     const { service, paths, replaced } = setup({ feeds: freshAwards });
     const status = await service.run(false);
-    expect(paths).toEqual(TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`));
+    expect(paths).toEqual(trendingPaths);
     expect(replaced.map((feed) => feed.feedKey)).toEqual(TRENDING_GENRES.map((genre) => `gr:most_read:${genre.slug}`));
     expect(status).toMatchObject({ running: false, requests: TRENDING_GENRES.length, feedsOk: TRENDING_GENRES.length, stopReason: null });
   });
@@ -103,12 +117,32 @@ describe('DiscoverRefreshService', () => {
     expect(replaced.some((feed) => feed.feedKey === 'gr:choice:2025:fiction')).toBe(true);
   });
 
-  it('goes for the award feeds on its own when one of them is a week old', async () => {
-    const stale = freshAwards.map((feed, index) => (index === 0 ? { ...feed, lastSuccessAt: new Date(NOW - 8 * DAY) } : feed));
-    const { service, paths } = setup({ feeds: stale });
+  it('runs the full award pass on its own once the last one is a week old', async () => {
+    const { service, paths } = setup({ feeds: awardPass(NOW - 7 * DAY + 3 * 60_000) });
     await service.run(false);
     expect(paths).toContain('/choiceawards/best-books-2026');
     expect(paths).toContain('/award/show/13-booker-prize');
+  });
+
+  it.each([
+    [1, ['/award/show/16-pulitzer-prize']],
+    [2, ['/award/show/16-pulitzer-prize']],
+    [3, ['/award/show/16-pulitzer-prize']],
+    [4, []],
+    [6, []],
+  ])('night %i after the weekly pass, retries only the prize that keeps failing, for three nights', async (night, awardPaths) => {
+    const { service, paths } = setup({ feeds: awardPass(NOW - night * DAY + 3 * 60_000, ['pulitzer']) });
+    await service.run(false);
+    expect(paths).toEqual([...trendingPaths, ...awardPaths]);
+  });
+
+  it('retries alone a prize the weekly pass did not reach', async () => {
+    const feeds = awardPass(NOW - DAY).map((feed) =>
+      feed.feedKey === 'gr:award:booker' ? { ...feed, lastAttemptAt: new Date(NOW - 8 * DAY), lastSuccessAt: new Date(NOW - 8 * DAY) } : feed,
+    );
+    const { service, paths } = setup({ feeds });
+    await service.run(false);
+    expect(paths).toEqual([...trendingPaths, '/award/show/13-booker-prize']);
   });
 
   it('keeps yesterday rows of a feed that fails, and goes on with the others', async () => {
