@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { BookRequestMediaKind, BookRequestStatus } from '@bookorbit/types';
+import type { BookRequestMediaKind, BookRequestStatus, SeriesFollowSummary } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -103,10 +103,7 @@ export class SeriesFactsRepository {
   }
 
   /** The reader's live book watches on volumes, and her series follows. */
-  async follows(userId: number): Promise<{
-    volumes: Map<number, WatchFacts>;
-    series: Map<number, { watchId: number; formats: BookRequestMediaKind[]; scope: 'alerts' | 'download' }>;
-  }> {
+  async follows(userId: number): Promise<{ volumes: Map<number, WatchFacts>; series: Map<number, SeriesFollowSummary> }> {
     const rows = await this.db
       .select({
         id: schema.watches.id,
@@ -115,14 +112,26 @@ export class SeriesFactsRepository {
         volumeId: schema.watches.volumeId,
         formats: schema.watches.formats,
         scope: schema.watches.scope,
+        includeMissing: schema.watches.includeMissing,
+        alertBelowWish: schema.watches.alertBelowWish,
+        cutoffTiers: schema.watches.cutoffTiers,
       })
       .from(schema.watches)
       .where(and(eq(schema.watches.userId, userId), isNull(schema.watches.stoppedAt)));
     const volumes = new Map<number, WatchFacts>();
-    const series = new Map<number, { watchId: number; formats: BookRequestMediaKind[]; scope: 'alerts' | 'download' }>();
+    const series = new Map<number, SeriesFollowSummary>();
     for (const row of rows) {
       if (row.kind === 'book' && row.volumeId !== null) volumes.set(row.volumeId, { watchId: row.id, formats: row.formats });
-      if (row.kind === 'series' && row.seriesId !== null) series.set(row.seriesId, { watchId: row.id, formats: row.formats, scope: row.scope });
+      if (row.kind === 'series' && row.seriesId !== null) {
+        series.set(row.seriesId, {
+          watchId: row.id,
+          formats: row.formats,
+          scope: row.scope,
+          includeMissing: row.includeMissing,
+          alertBelowWish: row.alertBelowWish,
+          cutoffTiers: row.cutoffTiers,
+        });
+      }
     }
     return { volumes, series };
   }

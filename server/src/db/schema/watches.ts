@@ -33,6 +33,8 @@ export const watches = pgTable(
     includeMissing: boolean('include_missing').notNull().default(false),
     /** Tell her about a release below the wish. */
     alertBelowWish: boolean('alert_below_wish').notNull().default(false),
+    /** A follow's satisfied-at tier per format, given to every book watch it makes. */
+    cutoffTiers: jsonb('cutoff_tiers').$type<Partial<Record<BookRequestMediaKind, number | null>>>().notNull().default({}),
     language: varchar('language', { length: 10 }),
     stoppedAt: timestamp('stopped_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

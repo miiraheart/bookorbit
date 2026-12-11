@@ -18,6 +18,7 @@ function volume(id: number, position: number | null, extra: Partial<VolumeRow> =
     releaseDate: '2020-01-01',
     audioReleaseDate: null,
     hardcoverBookId: id,
+    hardcoverSlug: null,
     asin: null,
     isbn13: null,
     goodreadsId: null,
@@ -169,6 +170,22 @@ describe('series volume state', () => {
     );
     expect(orderRows(rows, 'publication').map((row) => row.id)).toEqual([2, 1, 3]);
     expect(orderRows(rows, [3, 1]).map((row) => row.id)).toEqual([3, 1, 2]);
+  });
+});
+
+describe('title matching for read state and requests', () => {
+  it('reads a Goodreads title with its series tag as that book, and never as another one', () => {
+    const rows = buildVolumeRows(
+      input({
+        volumes: [volume(1, 1, { title: 'Red Rising' }), volume(2, 2, { title: 'Golden Son' })],
+        shelf: [{ title: 'Golden Son (Red Rising Saga, #2)', goodreadsId: null, isbn13: null, shelves: ['read'] }],
+        requests: [{ id: 7, title: 'Red Rising Collector Box', mediaKind: 'ebook', status: 'pending', seriesName: null, seriesIndex: null }],
+      }),
+    );
+    expect(rows.map((row) => [row.title, row.read, row.ebook.state])).toEqual([
+      ['Red Rising', 'unread', 'out'],
+      ['Golden Son', 'read', 'out'],
+    ]);
   });
 });
 

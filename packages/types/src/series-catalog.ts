@@ -47,6 +47,8 @@ export interface SeriesVolumeRow {
   audioReleaseDate: string | null;
   narrators: string[];
   hardcoverBookId: number | null;
+  /** Hardcover's slug for the book: the id requests and metadata use for Hardcover. */
+  hardcoverSlug: string | null;
   isbn13: string | null;
   source: SeriesVolumeSource;
   pinned: boolean;
@@ -103,6 +105,9 @@ export interface SeriesFollowSummary {
   watchId: number;
   formats: BookRequestMediaKind[];
   scope: WatchScope;
+  includeMissing: boolean;
+  alertBelowWish: boolean;
+  cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>>;
 }
 
 export type WatchScope = "alerts" | "download";
@@ -185,7 +190,7 @@ export type MySeriesBucket = (typeof MY_SERIES_BUCKETS)[number];
 export interface MySeriesNext {
   volumeId: number;
   position: number | null;
-  hardcoverBookId: number | null;
+  hardcoverSlug: string | null;
   isbn13: string | null;
   label: string | null;
   title: string;

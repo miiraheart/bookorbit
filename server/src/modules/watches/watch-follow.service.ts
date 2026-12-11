@@ -52,23 +52,30 @@ export class WatchFollowService {
     this.assertFormats(dto.formats);
     const timeline = await this.view.timeline(seriesId, user);
     const existing = await this.repository.activeSeriesFollow(user.id, seriesId);
-    const values = {
-      formats: dto.formats,
-      scope: dto.scope,
-      includeMissing: dto.includeMissing,
-      alertBelowWish: dto.alertBelowWish ?? false,
-      language: dto.language ?? null,
-    };
-    const watchId = existing
-      ? (await this.repository.update(existing.id, values), existing.id)
-      : await this.repository.create({ userId: user.id, kind: 'series', seriesId, title: timeline.name, ...values }, []);
+    if (existing) return this.update(existing.id, dto, user);
+    const watchId = await this.repository.create(
+      {
+        userId: user.id,
+        kind: 'series',
+        seriesId,
+        title: timeline.name,
+        authorName: timeline.authors[0] ?? null,
+        formats: dto.formats,
+        scope: dto.scope,
+        includeMissing: dto.includeMissing,
+        alertBelowWish: dto.alertBelowWish ?? false,
+        language: dto.language ?? null,
+        cutoffTiers: dto.cutoffTiers ?? {},
+      },
+      [],
+    );
     const watch = (await this.repository.find(watchId))!;
-    await this.syncSeries(watch, timeline.volumes, dto.cutoffTiers ?? {});
+    await this.syncSeries(watch, timeline.volumes);
     return this.present(watch);
   }
 
-  /** Makes the book watches a follow is missing. Returns the volumes that got one, for "new book" alerts. */
-  async syncSeries(follow: WatchRow, rows: SeriesVolumeRow[], cutoffTiers: FollowSeriesPayload['cutoffTiers'] = {}): Promise<SeriesVolumeRow[]> {
+  /** Makes the book watches a follow is missing, with the follow's settings. Returns the volumes that got one, for "new book" alerts. */
+  async syncSeries(follow: WatchRow, rows: SeriesVolumeRow[]): Promise<SeriesVolumeRow[]> {
     const made: SeriesVolumeRow[] = [];
     for (const row of volumesToWatch(rows, follow.formats, follow.includeMissing)) {
       if (await this.repository.activeVolumeWatch(follow.userId, row.id)) continue;
@@ -77,8 +84,9 @@ export class WatchFollowService {
         scope: follow.scope,
         alertBelowWish: follow.alertBelowWish,
         language: follow.language,
-        cutoffTiers,
+        cutoffTiers: follow.cutoffTiers,
         seriesId: follow.seriesId,
+        authorName: follow.authorName,
       });
       made.push(row);
     }
@@ -101,6 +109,7 @@ export class WatchFollowService {
       language: null,
       cutoffTiers: dto.cutoffTiers ?? {},
       seriesId,
+      authorName: timeline.authors[0] ?? null,
     });
     return this.present((await this.repository.find(id))!);
   }
@@ -114,28 +123,64 @@ export class WatchFollowService {
     return this.present(await this.owned(watchId, user));
   }
 
+  /**
+   * Changes a follow or a watch. A follow passes its scope, alert switch, tiers and pause on to
+   * every book watch it made, adds tracks for a format it now wants and stops the ones it no longer
+   * does, then makes book watches for volumes it now covers.
+   */
   async update(watchId: number, dto: UpdateWatchPayload, user: RequestUser): Promise<Watch> {
     const watch = await this.owned(watchId, user);
     if (dto.formats) this.assertFormats(dto.formats);
+    const cutoffTiers = dto.cutoffTiers ? { ...watch.cutoffTiers, ...dto.cutoffTiers } : watch.cutoffTiers;
     await this.repository.update(watchId, {
       ...(dto.formats ? { formats: dto.formats } : {}),
       ...(dto.scope ? { scope: dto.scope } : {}),
       ...(dto.includeMissing !== undefined ? { includeMissing: dto.includeMissing } : {}),
       ...(dto.alertBelowWish !== undefined ? { alertBelowWish: dto.alertBelowWish } : {}),
+      cutoffTiers,
     });
+    const updated = (await this.repository.find(watchId))!;
+    const books = watch.kind === 'book' ? [updated] : (await this.repository.children(watchId)).filter((child) => child.stoppedAt === null);
+    const timeline = updated.seriesId !== null ? await this.view.timeline(updated.seriesId, user) : null;
+    for (const book of books) {
+      if (book.id !== watchId) {
+        await this.repository.update(book.id, {
+          scope: updated.scope,
+          alertBelowWish: updated.alertBelowWish,
+          cutoffTiers,
+          ...(dto.formats ? { formats: dto.formats } : {}),
+        });
+      }
+      const row = timeline?.volumes.find((volume) => volume.id === book.volumeId) ?? null;
+      await this.applyToTracks(book.id, dto, cutoffTiers, dto.formats && row ? missingFormats(row, dto.formats) : null, row);
+    }
+    if (updated.kind === 'series' && timeline) await this.syncSeries(updated, timeline.volumes);
+    return this.present(updated);
+  }
+
+  /** Tiers and pause onto each track; with `formats`, a track for each newly wanted format and stopped tracks for the dropped ones. */
+  private async applyToTracks(
+    watchId: number,
+    dto: UpdateWatchPayload,
+    cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>>,
+    formats: BookRequestMediaKind[] | null,
+    row: SeriesVolumeRow | null,
+  ): Promise<void> {
     const tracks = await this.repository.tracksOf([watchId]);
     for (const track of tracks) {
-      const cutoff = dto.cutoffTiers?.[track.mediaKind];
+      const dropped = formats !== null && !formats.includes(track.mediaKind) && track.state !== 'owned';
       await this.repository.updateTrack(track.id, {
-        ...(cutoff !== undefined ? { cutoffTier: cutoff } : {}),
+        cutoffTier: cutoffTiers[track.mediaKind] ?? null,
         ...(dto.pausedUntil !== undefined ? { pausedUntil: dto.pausedUntil ? new Date(dto.pausedUntil) : null } : {}),
+        ...(dropped ? { state: 'stopped' as const } : {}),
+        ...(formats?.includes(track.mediaKind) && track.state === 'stopped' ? { state: 'announced' as const, nextSearchAt: this.now() } : {}),
       });
     }
-    if (watch.kind === 'series' && watch.seriesId !== null) {
-      const timeline = await this.view.timeline(watch.seriesId, user);
-      await this.syncSeries((await this.repository.find(watchId))!, timeline.volumes, dto.cutoffTiers ?? {});
+    if (formats && row) {
+      for (const kind of formats.filter((format) => !tracks.some((track) => track.mediaKind === format))) {
+        await this.repository.addTrack(watchId, this.newTrack(row, kind, cutoffTiers));
+      }
     }
-    return this.present((await this.repository.find(watchId))!);
   }
 
   async stop(watchId: number, user: RequestUser): Promise<void> {
@@ -162,12 +207,12 @@ export class WatchFollowService {
       scope: WatchRow['scope'];
       alertBelowWish: boolean;
       language: string | null;
-      cutoffTiers: FollowSeriesPayload['cutoffTiers'];
+      cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>> | undefined;
       seriesId: number | null;
+      authorName: string | null;
     },
   ): Promise<number> {
-    const now = this.now();
-    const today = now.toISOString().slice(0, 10);
+    const cutoffTiers = options.cutoffTiers ?? {};
     return this.repository.create(
       {
         userId,
@@ -176,24 +221,31 @@ export class WatchFollowService {
         seriesId: options.seriesId,
         volumeId: row.id,
         title: row.title,
+        authorName: options.authorName,
         formats,
         scope: options.scope,
         alertBelowWish: options.alertBelowWish,
         language: options.language,
+        cutoffTiers,
       },
-      formats.map((mediaKind) => {
-        const releaseDate = mediaKind === 'audiobook' ? (row.audioReleaseDate ?? row.releaseDate) : row.releaseDate;
-        const chip = mediaKind === 'ebook' ? row.ebook : row.audiobook;
-        const state = chip.state === 'out' ? 'released' : stateFromDate(releaseDate, today);
-        return {
-          mediaKind,
-          state,
-          releaseDate,
-          cutoffTier: options.cutoffTiers?.[mediaKind] ?? null,
-          nextSearchAt: nextSearchAt(state === 'released' ? (releaseDate ?? today) : releaseDate, now),
-        };
-      }),
+      formats.map((mediaKind) => this.newTrack(row, mediaKind, cutoffTiers)),
     );
+  }
+
+  /** A track as the volume stands: out, dated or announced, with its first search planned. */
+  private newTrack(row: SeriesVolumeRow, mediaKind: BookRequestMediaKind, cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>>) {
+    const now = this.now();
+    const today = now.toISOString().slice(0, 10);
+    const releaseDate = mediaKind === 'audiobook' ? (row.audioReleaseDate ?? row.releaseDate) : row.releaseDate;
+    const chip = mediaKind === 'ebook' ? row.ebook : row.audiobook;
+    const state = chip.state === 'out' ? ('released' as const) : stateFromDate(releaseDate, today);
+    return {
+      mediaKind,
+      state,
+      releaseDate,
+      cutoffTier: cutoffTiers[mediaKind] ?? null,
+      nextSearchAt: nextSearchAt(state === 'released' ? (releaseDate ?? today) : releaseDate, now),
+    };
   }
 
   private async owned(watchId: number, user: RequestUser): Promise<WatchRow> {

@@ -11,7 +11,6 @@ import { Pool } from 'pg';
 
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
-import { ReadBackfillRepository } from '../src/modules/series-catalog/read-backfill.repository';
 import { SeriesCatalogRepository } from '../src/modules/series-catalog/series-catalog.repository';
 import { SeriesFactsRepository } from '../src/modules/series-catalog/series-facts.repository';
 import { SeriesOrdersRepository } from '../src/modules/series-catalog/series-orders.repository';
@@ -93,6 +92,7 @@ describe('Series catalogue and follows (e2e)', { timeout: 60_000 }, () => {
 
   const draft = (id: number, position: number | null, title: string, extra: Record<string, unknown> = {}) => ({
     hardcoverBookId: id,
+    hardcoverSlug: `slug-${id}`,
     position,
     label: position === null ? null : String(position),
     kind: (position === null ? 'companion' : Number.isInteger(position) ? 'main' : 'novella') as 'main',
@@ -181,7 +181,7 @@ describe('Series catalogue and follows (e2e)', { timeout: 60_000 }, () => {
     const [one, two, three] = await catalog.findVolumes(seriesId);
     const ebook = await book(where, 'One', 'epub', { seriesId, index: '1' });
     await catalog.link(one!.id, ebook, 'auto', 'title');
-    await new ReadBackfillRepository(db as never).setStatus(owner, ebook, 'read', new Date());
+    await db.insert(schema.userBookStatus).values({ userId: owner, bookId: ebook, status: 'read', source: 'manual', finishedAt: new Date() });
     await orders.markVolumesRead(owner, [two!.id], true);
 
     const libraries = { findAccessibleLibraryIds: () => Promise.resolve([where.libraryId]) };

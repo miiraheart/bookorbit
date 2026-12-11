@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { GOODREADS_OWN_SOURCE_ID, type ReadBackfillReport } from '@bookorbit/types';
 
 import { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import { UserBookStatusService } from '../user-book-status/user-book-status.service';
 import { planReadBackfill, shelfTarget, type ShelfItem } from './read-backfill';
 import { ReadBackfillRepository } from './read-backfill.repository';
 
@@ -17,6 +18,7 @@ export class ReadBackfillService {
   constructor(
     private readonly goodreads: GoodreadsRepository,
     private readonly repository: ReadBackfillRepository,
+    private readonly statuses: UserBookStatusService,
   ) {}
 
   async run(userId: number, dryRun: boolean): Promise<ReadBackfillReport> {
@@ -33,8 +35,9 @@ export class ReadBackfillService {
     const plan = planReadBackfill(items, books, statuses);
     if (!dryRun) {
       for (const change of plan.changes) {
-        const finished = change.finishedAt && !Number.isNaN(Date.parse(change.finishedAt)) ? new Date(change.finishedAt) : null;
-        await this.repository.setStatus(userId, change.bookId, change.to, finished);
+        const endedOn =
+          change.to === 'read' && change.finishedAt && /^\d{4}-\d{2}-\d{2}/.test(change.finishedAt) ? change.finishedAt.slice(0, 10) : undefined;
+        await this.statuses.updateManual(userId, change.bookId, { status: change.to }, endedOn ? { endedOn } : undefined);
       }
     }
     this.logger.log(

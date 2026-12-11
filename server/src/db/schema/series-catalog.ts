@@ -39,6 +39,7 @@ export const seriesVolumes = pgTable(
     releaseDate: date('release_date', { mode: 'string' }),
     audioReleaseDate: date('audio_release_date', { mode: 'string' }),
     hardcoverBookId: integer('hardcover_book_id'),
+    hardcoverSlug: varchar('hardcover_slug', { length: 255 }),
     asin: varchar('asin', { length: 20 }),
     isbn13: varchar('isbn13', { length: 13 }),
     goodreadsId: varchar('goodreads_id', { length: 50 }),

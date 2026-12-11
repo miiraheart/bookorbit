@@ -3,6 +3,7 @@ import type { SeriesMatchCandidate } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
+import { UserBookStatusService } from '../user-book-status/user-book-status.service';
 import type {
   AddSeriesVolumeDto,
   ReadingOrderDto,
@@ -10,7 +11,6 @@ import type {
   UpdateSeriesCatalogDto,
   UpdateSeriesVolumeDto,
 } from './dto/series-catalog.dto';
-import { ReadBackfillRepository } from './read-backfill.repository';
 import { SeriesCatalogRepository } from './series-catalog.repository';
 import { SeriesCatalogService } from './series-catalog.service';
 import { SeriesOrdersRepository } from './series-orders.repository';
@@ -27,7 +27,7 @@ export class SeriesActionsService {
     private readonly catalog: SeriesCatalogService,
     private readonly orders: SeriesOrdersRepository,
     private readonly view: SeriesViewService,
-    private readonly reads: ReadBackfillRepository,
+    private readonly statuses: UserBookStatusService,
     private readonly books: BookService,
   ) {}
 
@@ -101,10 +101,7 @@ export class SeriesActionsService {
     const chosen = timeline.volumes.filter((row) => volumeIds.includes(row.id));
     const bookIds = chosen.flatMap((row) => row.bookIds);
     const unowned = chosen.filter((row) => row.bookIds.length === 0 && row.id > 0).map((row) => row.id);
-    for (const bookId of bookIds) {
-      if (read) await this.reads.setStatus(user.id, bookId, 'read', new Date());
-      else await this.reads.setUnread(user.id, bookId);
-    }
+    await this.statuses.bulkSetManual(user.id, bookIds, read ? 'read' : 'unread');
     await this.orders.markVolumesRead(user.id, unowned, read);
   }
 

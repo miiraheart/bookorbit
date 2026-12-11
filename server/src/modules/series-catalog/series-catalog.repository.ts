@@ -107,6 +107,7 @@ export class SeriesCatalogRepository {
           releaseDate: draft.releaseDate,
           audioReleaseDate: draft.audioReleaseDate,
           asin: draft.asin,
+          hardcoverSlug: draft.hardcoverSlug,
           isbn13: draft.isbn13,
           narrators: draft.narrators,
         };
@@ -153,6 +154,11 @@ export class SeriesCatalogRepository {
       .from(seriesVolumeBooks)
       .innerJoin(seriesVolumes, eq(seriesVolumes.id, seriesVolumeBooks.volumeId))
       .where(inArray(seriesVolumes.seriesId, seriesIds));
+  }
+
+  async findVolumeBookIds(volumeId: number): Promise<number[]> {
+    const rows = await this.db.select({ bookId: seriesVolumeBooks.bookId }).from(seriesVolumeBooks).where(eq(seriesVolumeBooks.volumeId, volumeId));
+    return rows.map((row) => row.bookId);
   }
 
   async link(volumeId: number, bookId: number, origin: 'auto' | 'manual', matchedBy: string): Promise<void> {

@@ -84,8 +84,24 @@ export class WatchPassService {
         seen.add(row.id) &&
         (!row.isCompleted || !row.catalogCheckedAt || now.getTime() - row.catalogCheckedAt.getTime() > 30 * DAY),
     );
-    for (let index = 0; index < toRefresh.length; index += 20) await this.catalog.refreshMany(toRefresh.slice(index, index + 20));
-    await this.audioDates(followed, now);
+    for (let index = 0; index < toRefresh.length; index += 20) {
+      try {
+        await this.catalog.refreshMany(toRefresh.slice(index, index + 20));
+      } catch (error) {
+        // A throttled or failed refresh must not keep the follows and dates below from running.
+        this.logger.warn(
+          `[watches.daily] [fail] error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - catalogue refresh stopped early`,
+        );
+        break;
+      }
+    }
+    try {
+      await this.audioDates(followed, now);
+    } catch (error) {
+      this.logger.warn(
+        `[watches.daily] [fail] error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - audio dates skipped`,
+      );
+    }
 
     const batch = new AlertBatch();
     for (const follow of follows) await this.syncFollow(follow, batch);
@@ -99,7 +115,10 @@ export class WatchPassService {
     const now = this.now();
     const batch = new AlertBatch();
     await this.followRequests(batch);
-    const budget = Math.min(SEARCHES_PER_TICK, SEARCHES_PER_DAY - (await this.repository.searchesSince(new Date(now.getTime() - DAY))));
+    const budget = Math.min(
+      SEARCHES_PER_TICK,
+      SEARCHES_PER_DAY - (await this.repository.countAllEvents('source_search', new Date(now.getTime() - DAY))),
+    );
     if (budget > 0) {
       const settings = await this.automation.get();
       for (const { watch, track } of await this.repository.dueForSearch(now, budget)) {
@@ -175,7 +194,9 @@ export class WatchPassService {
       }
       const fromDate = stateFromDate(date, today);
       const searchable = ['announced', 'dated'].includes(track.state);
-      if (searchable && fromDate === 'released' && date === today) {
+      // Out within the last few days: a pass that did not run on the day itself still says so, once.
+      const recent = date !== null && date <= today && Date.parse(today) - Date.parse(date) <= 3 * DAY;
+      if (searchable && fromDate === 'released' && recent) {
         batch.add({
           userId: watch.userId,
           group,
@@ -185,7 +206,7 @@ export class WatchPassService {
           watchId: watch.id,
           trackId: track.id,
           actionUrl,
-          title: (count) => (count === 1 ? 'Out today' : `${count} books out today`),
+          title: (count) => (count === 1 ? 'Out now' : `${count} books out now`),
           meta: { watchId: watch.id, mediaKind: track.mediaKind },
         });
       }
@@ -257,11 +278,13 @@ export class WatchPassService {
       language: watch.language,
     };
     await this.repository.updateTrack(track.id, { lastSearchedAt: now, nextSearchAt: nextSearchAt(track.releaseDate, now) });
-
-    if (watch.scope === 'download') {
-      await this.startDownload(watch, track, user, work);
-      return;
-    }
+    await this.repository.recordEvent({
+      userId: watch.userId,
+      watchId: watch.id,
+      trackId: track.id,
+      kind: 'source_search',
+      dedupeKey: `search:${track.id}:${now.toISOString()}`,
+    });
 
     const result = await this.search.search(
       {
@@ -290,7 +313,9 @@ export class WatchPassService {
     for (const release of judged.matching) await this.repository.seeRelease(track.id, release.key, release.title, release.tier);
     const group = watch.seriesId !== null ? `series:${watch.seriesId}` : `watch:${watch.id}`;
     const actionUrl = watch.seriesId !== null ? `/series/${watch.seriesId}` : '/watching';
-    if (judged.wish) {
+    if (judged.wish && watch.scope === 'download') {
+      await this.startDownload(watch, track, user, work, volume.id);
+    } else if (judged.wish) {
       await this.repository.updateTrack(track.id, { state: 'found_wish' });
       batch.add({
         userId: watch.userId,
@@ -324,17 +349,19 @@ export class WatchPassService {
   }
 
   /**
-   * The follow asked for the book itself: a normal request, which the request automation searches
-   * and grabs by the release profile. Never past the "already in your library" check, and no more
-   * than a few a day per reader.
+   * The follow asked for the book itself, and a release that meets the wish is at a source: a normal
+   * request, which the request automation grabs by the release profile, beside the other format
+   * when that one is on the shelf. Never past the "already in your library" check, and no more than
+   * a few a day per reader. A refusal leaves the track to be looked at again.
    */
   private async startDownload(
     watch: WatchRow,
     track: TrackRow,
     user: RequestUser,
     work: { title: string; authors: string[]; seriesName: string | null; seriesIndex: number | null; isbn13: string | null; language: string | null },
+    volumeId: number,
   ): Promise<void> {
-    if (track.requestId !== null || track.state === 'dated') return;
+    if (track.requestId !== null) return;
     const started = await this.repository.recordEvent({
       userId: watch.userId,
       watchId: watch.id,
@@ -349,9 +376,11 @@ export class WatchPassService {
       await this.repository.forgetEvent(`download:${track.id}`);
       return;
     }
+    const shelf = (await this.catalogRepository.findVolumeBookIds(volumeId))[0] ?? null;
     try {
       const result = await this.requests.submit(
         {
+          ...(shelf !== null ? { targetBookId: shelf, fromBookPage: true } : {}),
           mediaKind: track.mediaKind,
           title: work.title,
           ...(work.authors.length ? { authors: work.authors } : {}),
@@ -365,7 +394,9 @@ export class WatchPassService {
       await this.repository.updateTrack(track.id, { state: 'requested', requestId: result.request.id });
     } catch (error) {
       const code = error instanceof HttpException ? ((error.getResponse() as { errorCode?: string }).errorCode ?? null) : null;
-      if (code === 'SUBMIT_POSSIBLY_OWNED') await this.repository.updateTrack(track.id, { state: 'found_below_wish' });
+      await this.repository.forgetEvent(`download:${track.id}`);
+      if (code === 'SUBMIT_POSSIBLY_OWNED' || code === 'SUBMIT_TARGET_BOOK_HAS_MEDIUM')
+        await this.repository.updateTrack(track.id, { state: 'found_below_wish' });
       this.logger.log(`[watches.download] [end] trackId=${track.id} code=${code ?? 'error'} - follow download not started`);
     }
   }

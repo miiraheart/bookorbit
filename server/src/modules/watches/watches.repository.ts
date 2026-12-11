@@ -128,11 +128,12 @@ export class WatchesRepository {
       .limit(limit);
   }
 
-  async searchesSince(since: Date): Promise<number> {
+  /** Events of a kind since a time, for every reader: the source searches of the last day. */
+  async countAllEvents(kind: string, since: Date): Promise<number> {
     const [row] = await this.db
       .select({ count: sql<number>`count(*)::int` })
-      .from(watchTracks)
-      .where(gte(watchTracks.lastSearchedAt, since));
+      .from(watchEvents)
+      .where(and(eq(watchEvents.kind, kind), gte(watchEvents.createdAt, since)));
     return row?.count ?? 0;
   }
 

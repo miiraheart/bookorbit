@@ -19,7 +19,8 @@ export class SeriesNudgesRepository {
       .select({ userId: schema.userBookStatus.userId, bookId: schema.userBookStatus.bookId, seriesId: schema.bookSeriesMemberships.seriesId })
       .from(schema.userBookStatus)
       .innerJoin(schema.bookSeriesMemberships, eq(schema.bookSeriesMemberships.bookId, schema.userBookStatus.bookId))
-      .where(and(eq(schema.userBookStatus.status, 'read'), gte(schema.userBookStatus.updatedAt, since)));
+      .where(and(eq(schema.userBookStatus.status, 'read'), gte(schema.userBookStatus.updatedAt, since)))
+      .orderBy(schema.userBookStatus.updatedAt);
   }
 
   /** Asked once per finished book: true when this is the first time. */
@@ -30,6 +31,15 @@ export class SeriesNudgesRepository {
       .onConflictDoNothing()
       .returning({ id: seriesFollowPrompts.id });
     return inserted.length > 0;
+  }
+
+  async hasOpenPrompt(userId: number, seriesId: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: seriesFollowPrompts.id })
+      .from(seriesFollowPrompts)
+      .where(and(eq(seriesFollowPrompts.userId, userId), eq(seriesFollowPrompts.seriesId, seriesId), eq(seriesFollowPrompts.status, 'asked')))
+      .limit(1);
+    return !!row;
   }
 
   open(userId: number) {

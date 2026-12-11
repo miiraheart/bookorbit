@@ -45,22 +45,4 @@ export class ReadBackfillRepository {
       .where(and(eq(schema.userBookStatus.userId, userId), inArray(schema.userBookStatus.bookId, bookIds)));
     return new Map(rows.map((row) => [row.bookId, { status: row.status, source: row.source }]));
   }
-
-  /** Sets what the shelf says, marked as set by hand so reading progress never lowers it again. */
-  async setStatus(userId: number, bookId: number, status: 'read' | 'reading', finishedAt: Date | null): Promise<void> {
-    const values = { status, source: 'manual' as const, finishedAt: status === 'read' ? finishedAt : null };
-    await this.db
-      .insert(schema.userBookStatus)
-      .values({ userId, bookId, ...values })
-      .onConflictDoUpdate({ target: [schema.userBookStatus.userId, schema.userBookStatus.bookId], set: values });
-  }
-
-  /** Back to unread, by hand. */
-  async setUnread(userId: number, bookId: number): Promise<void> {
-    const values = { status: 'unread' as const, source: 'manual' as const, startedAt: null, finishedAt: null };
-    await this.db
-      .insert(schema.userBookStatus)
-      .values({ userId, bookId, ...values })
-      .onConflictDoUpdate({ target: [schema.userBookStatus.userId, schema.userBookStatus.bookId], set: values });
-  }
 }

@@ -53,6 +53,7 @@ export function syntheticVolumes(seriesId: number, members: MembershipFact[]): {
       releaseDate: null,
       audioReleaseDate: null,
       hardcoverBookId: null,
+      hardcoverSlug: null,
       asin: null,
       isbn13: null,
       goodreadsId: null,
@@ -120,7 +121,7 @@ export class SeriesViewService {
         ...custom.map((order) => ({ key: `custom:${order.id}`, name: order.name, custom: true })),
       ],
       orderKey: customMatch ? orderKey : orderKey === 'publication' ? 'publication' : 'series',
-      follow: follow ? { watchId: follow.watchId, formats: follow.formats, scope: follow.scope } : null,
+      follow: follow ?? null,
       pendingMatches: pending,
     };
   }
@@ -260,7 +261,7 @@ export class SeriesViewService {
     return {
       volumeId: row.id,
       position: row.position,
-      hardcoverBookId: row.hardcoverBookId,
+      hardcoverSlug: row.hardcoverSlug,
       isbn13: row.isbn13,
       label: row.label,
       title: row.title,

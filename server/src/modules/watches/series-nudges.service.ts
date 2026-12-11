@@ -26,6 +26,16 @@ export function isoWeek(date: Date): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
+/**
+ * One finished book per reader and series: the one finished last. More than two finished in the
+ * same window is a bulk change (a read backfill, "mark read up to here"), not reading, and asks nothing.
+ */
+export function finishedOnePerSeries<T extends { userId: number; seriesId: number; bookId: number }>(rows: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) groups.set(`${row.userId}:${row.seriesId}`, [...(groups.get(`${row.userId}:${row.seriesId}`) ?? []), row]);
+  return [...groups.values()].filter((group) => group.length <= 2).map((group) => group[group.length - 1]!);
+}
+
 export interface DigestContent {
   stalled: string[];
   upNextMissing: string[];
@@ -87,12 +97,13 @@ export class SeriesNudgesService {
   async askAfterFinishing(since: Date): Promise<number> {
     let asked = 0;
     const users = new Map<number, RequestUser | null>();
-    for (const finished of await this.repository.finishedSince(since)) {
+    for (const finished of finishedOnePerSeries(await this.repository.finishedSince(since))) {
       if (!users.has(finished.userId)) users.set(finished.userId, await this.auth.findActingUser(finished.userId));
       const user = users.get(finished.userId);
       if (!user) continue;
       const follows = await this.facts.follows(user.id);
       if (follows.series.has(finished.seriesId)) continue;
+      if (await this.repository.hasOpenPrompt(user.id, finished.seriesId)) continue;
       const timeline = await this.view.timeline(finished.seriesId, user).catch(() => null);
       if (!timeline) continue;
       const remaining = timeline.volumes.filter((row) => countsTowardComplete(row) && row.read !== 'read').length;

@@ -1,5 +1,5 @@
 {
-  "id": "b1dee52e-f8c3-4552-a8dc-67c8317312d9",
+  "id": "73154e44-108b-46db-8e81-c9da8dd62e94",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -32867,6 +32867,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "hardcover_slug": {
+          "name": "hardcover_slug",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "asin": {
           "name": "asin",
           "type": "varchar(20)",
@@ -33497,6 +33503,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "cutoff_tiers": {
+          "name": "cutoff_tiers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "language": {
           "name": "language",

@@ -5,6 +5,7 @@ import type { HardcoverBookSeriesRow, HardcoverContributorRow, HardcoverSeriesRe
 /** A volume as Hardcover describes it, before it meets the stored row. Unreleased books are kept. */
 export interface VolumeDraft {
   hardcoverBookId: number;
+  hardcoverSlug: string | null;
   position: number | null;
   label: string | null;
   kind: SeriesVolumeKind;
@@ -70,6 +71,7 @@ function draft(row: HardcoverBookSeriesRow, omnibus: boolean): VolumeDraft | nul
     .sort();
   return {
     hardcoverBookId: book.id,
+    hardcoverSlug: book.slug?.trim() || null,
     position,
     label: row.details?.trim().slice(0, 20) || (position !== null ? String(position) : null),
     kind: omnibus ? 'omnibus' : kindOf(position),

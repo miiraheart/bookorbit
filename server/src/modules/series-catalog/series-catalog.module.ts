@@ -6,6 +6,7 @@ import { LibraryModule } from '../library/library.module';
 import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
 import { NotificationModule } from '../notification/notification.module';
 import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-data.module';
+import { UserBookStatusModule } from '../user-book-status/user-book-status.module';
 import { HardcoverSeriesClient } from './hardcover-series.client';
 import { ReadBackfillRepository } from './read-backfill.repository';
 import { ReadBackfillService } from './read-backfill.service';
@@ -19,7 +20,15 @@ import { SeriesViewService } from './series-view.service';
 
 /** Series as catalogues: volumes from Hardcover, matching, read state, the series screens' data. */
 @Module({
-  imports: [BookModule, GoodreadsModule, LibraryModule, MetadataPreferencesModule, NotificationModule, ReadAloudPairsDataModule],
+  imports: [
+    BookModule,
+    GoodreadsModule,
+    LibraryModule,
+    MetadataPreferencesModule,
+    NotificationModule,
+    ReadAloudPairsDataModule,
+    UserBookStatusModule,
+  ],
   controllers: [SeriesCatalogController],
   providers: [
     HardcoverSeriesClient,

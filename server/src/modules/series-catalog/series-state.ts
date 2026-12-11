@@ -11,6 +11,7 @@ import {
 } from '@bookorbit/types';
 
 import type { VolumeRow } from './series-catalog.repository';
+import { sameWorkTitle, workTitleKey } from '../work-match/work-match-keys';
 import { titleSimilarity } from './series-match';
 
 export interface BookFacts {
@@ -57,6 +58,21 @@ export interface SeriesStateInput {
   totalOverride: number | null;
 }
 
+/**
+ * The same book by title: series tags such as "(Red Rising Saga, #2)", "Book 2" and "A Novel" are
+ * set aside, then the whole titles must agree. "Golden Son" is never "Red Rising".
+ */
+export function sameTitle(left: string | null, right: string | null): boolean {
+  return sameWorkTitle(workTitleKey(withoutSeriesTag(left)), workTitleKey(withoutSeriesTag(right)));
+}
+
+/** Goodreads writes the series into the title: "Golden Son (Red Rising Saga, #2)". */
+const SERIES_TAG = /\s*\([^()]*#\s*\d+(?:\.\d+)?(?:\s*-\s*\d+)?\)\s*$/;
+
+function withoutSeriesTag(title: string | null): string | null {
+  return title ? title.replace(SERIES_TAG, '').trim() || title : title;
+}
+
 const DOWNLOADING: ReadonlySet<string> = new Set(['searching', 'grabbed', 'downloading', 'importing', 'needs_review']);
 const REQUESTED: ReadonlySet<string> = new Set(['pending', 'approved']);
 const EBOOK_FORMATS: ReadonlySet<string> = new Set(BOOK_REQUEST_FORMATS_BY_MEDIA_KIND.ebook.map((format) => format.toLowerCase()));
@@ -83,7 +99,7 @@ function readState(
     (item) =>
       (volume.goodreadsId && item.goodreadsId === volume.goodreadsId) ||
       (volume.isbn13 && item.isbn13 === volume.isbn13) ||
-      titleSimilarity(item.title, volume.title) >= 0.99,
+      sameTitle(item.title, volume.title),
   );
   if (shelfItem?.shelves.includes('read')) return { read: 'read', source: 'goodreads' };
   if (shelfItem?.shelves.includes('currently-reading')) return { read: 'reading', source: 'goodreads' };
@@ -95,7 +111,7 @@ function requestFor(volume: VolumeRow, kind: BookRequestMediaKind, input: Series
     input.requests.find(
       (request) =>
         request.mediaKind === kind &&
-        (titleSimilarity(request.title, volume.title) >= 0.85 ||
+        (sameTitle(request.title, volume.title) ||
           (request.seriesIndex !== null &&
             volume.position !== null &&
             request.seriesIndex === volume.position &&
@@ -181,6 +197,7 @@ export function buildVolumeRows(input: SeriesStateInput): SeriesVolumeRow[] {
       audioReleaseDate: volume.audioReleaseDate,
       narrators: volume.narrators,
       hardcoverBookId: volume.hardcoverBookId,
+      hardcoverSlug: volume.hardcoverSlug,
       isbn13: volume.isbn13,
       source: volume.source,
       pinned: volume.pinned,
