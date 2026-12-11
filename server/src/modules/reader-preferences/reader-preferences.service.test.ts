@@ -5,7 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
 import { ReaderPreferencesService } from './reader-preferences.service';
-import { CBX_READER_DEFAULTS, EMPTY_CONTENT_FILTER_RULES, EPUB_READER_DEFAULTS } from '@bookorbit/types';
+import { CBX_READER_DEFAULTS, EMPTY_CONTENT_FILTER_RULES, EPUB_COMFORT_KEYS, EPUB_READER_DEFAULTS } from '@bookorbit/types';
 
 function makeUser(overrides?: Partial<RequestUser>): RequestUser {
   return {
@@ -523,7 +523,10 @@ describe('ReaderPreferencesService', () => {
       it('writes only the keys the caller sent, with the built-in defaults underneath', async () => {
         await service.patchDefault(9, 'epub', { themeName: 'sepia', isDark: true });
 
-        expect(mockRepo.patchDefault).toHaveBeenCalledWith(9, 'epub', EPUB_READER_DEFAULTS, { themeName: 'sepia', isDark: true });
+        const builtinWithoutComfort = Object.fromEntries(
+          Object.entries(EPUB_READER_DEFAULTS).filter(([key]) => !(EPUB_COMFORT_KEYS as string[]).includes(key)),
+        );
+        expect(mockRepo.patchDefault).toHaveBeenCalledWith(9, 'epub', builtinWithoutComfort, { themeName: 'sepia', isDark: true });
       });
 
       it('leaves every untouched key out of the patch, so the stored row keeps its own value', async () => {

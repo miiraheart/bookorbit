@@ -14,6 +14,7 @@ import {
   type CustomReaderTheme,
   type EpubReaderSettings,
   type FontStyle,
+  isSafeFontFamily,
 } from '@bookorbit/types'
 import { themes } from '../constants/themes'
 import { resolveTheme } from '../../comfort/lib/custom-themes'
@@ -157,12 +158,12 @@ export function useReaderState() {
     // a bold or italic base style does not flatten the emphasis the book marked up.
     // Both are emitted only when moved off the default, leaving untouched books as they were.
     const bodyDeclarations = [
-      ff ? `font-family: ${ff} !important;` : '',
+      ff && isSafeFontFamily(ff) ? `font-family: ${ff} !important;` : '',
       fw === defaults.fontWeight ? '' : `font-weight: ${fw} !important;`,
       fst === defaults.fontStyle ? '' : `font-style: ${fst} !important;`,
     ].filter(Boolean)
 
-    const inheritFamilyRule = ff
+    const inheritFamilyRule = ff && isSafeFontFamily(ff)
       ? `
         body * {
             font-family: inherit !important;

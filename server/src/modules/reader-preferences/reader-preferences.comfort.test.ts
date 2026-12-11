@@ -24,6 +24,7 @@ const user: RequestUser = {
 };
 
 const repo = {
+  findAllDefaults: vi.fn<(...args: [number]) => Promise<Array<{ formatGroup: string; settings: Record<string, unknown> }>>>(),
   upsertDefault: vi.fn<(...args: [number, string, Record<string, unknown>]) => Promise<void>>(),
   patchDefault: vi.fn<(...args: [number, string, Record<string, unknown>, Record<string, unknown>]) => Promise<void>>(),
   patchPreference: vi.fn<(...args: [number, number, Record<string, unknown>, string[]]) => Promise<void>>(),
@@ -38,6 +39,7 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     repo.upsertDefault.mockResolvedValue(undefined);
+    repo.findAllDefaults.mockResolvedValue([]);
     repo.patchDefault.mockResolvedValue(undefined);
     repo.patchPreference.mockResolvedValue(undefined);
     books.verifyFileAccess.mockResolvedValue({ format: 'epub' });
@@ -47,6 +49,48 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
   it('stores every comfort default as given, so a full epub object round-trips unchanged', async () => {
     await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, customThemes: [calm] });
     expect(repo.upsertDefault).toHaveBeenCalledWith(3, 'epub', { ...EPUB_READER_DEFAULTS, customThemes: [calm] });
+  });
+
+  it('keeps stored read-along settings and colour themes when an older client sends a full epub object without them', async () => {
+    repo.findAllDefaults.mockResolvedValueOnce([
+      { formatGroup: 'pdf', settings: {} },
+      { formatGroup: 'epub', settings: { ...EPUB_READER_DEFAULTS, readAlongRate: 1.5, lineFocus: true, customThemes: [calm] } },
+    ]);
+    const legacy: Record<string, unknown> = { ...EPUB_READER_DEFAULTS, fontSize: 22 };
+    for (const key of Object.keys(EPUB_COMFORT_DEFAULTS)) delete legacy[key];
+    await service.upsertDefault(user.id, 'epub', legacy);
+    expect(repo.upsertDefault.mock.calls[0]?.[2]).toMatchObject({
+      fontSize: 22,
+      readAlongRate: 1.5,
+      lineFocus: true,
+      customThemes: [calm],
+      bionicReading: false,
+    });
+  });
+
+  it('lets a full PUT that carries the comfort keys replace them', async () => {
+    await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 2 });
+    expect(repo.findAllDefaults).not.toHaveBeenCalled();
+    expect(repo.upsertDefault.mock.calls[0]?.[2]).toMatchObject({ readAlongRate: 2, customThemes: [] });
+  });
+
+  it('does not fold comfort defaults into a row on a one-key patch', async () => {
+    await service.patchDefault(user.id, 'epub', { themeName: 'sepia' });
+    const builtin = repo.patchDefault.mock.calls[0]?.[2] ?? {};
+    for (const key of Object.keys(EPUB_COMFORT_DEFAULTS)) expect(builtin).not.toHaveProperty(key);
+    expect(builtin).toHaveProperty('fontSize', EPUB_READER_DEFAULTS.fontSize);
+  });
+
+  it.each(['BoComfortLexend, sans-serif', '__userfont_my_font', "'Atkinson Hyperlegible', serif", 'serif'])(
+    'accepts the font family %s',
+    async (fontFamily) => {
+      await service.patchDefault(user.id, 'epub', { fontFamily });
+      expect(repo.patchDefault.mock.calls[0]?.[3]).toEqual({ fontFamily });
+    },
+  );
+
+  it.each(['serif; } body { display: none', 'x</style>', 'url(evil)', 'a'.repeat(201), ''])('refuses the font family %s', async (fontFamily) => {
+    await expect(service.patchDefault(user.id, 'epub', { fontFamily })).rejects.toThrow(BadRequestException);
   });
 
   it('still accepts a full epub object from a client that predates the comfort keys', async () => {
