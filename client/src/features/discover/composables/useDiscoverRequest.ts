@@ -7,7 +7,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { requestGoodreadsBook } from '@/features/goodreads/api/goodreads.api'
 import { GOODREADS_MESSAGE_ROOT, installGoodreadsMessages } from '@/features/goodreads/i18n'
-import { announceGoodreadsRequest, announceHeldRequest, settledOnShelf } from '@/features/goodreads/lib/requestToast'
+import { announceGoodreadsRequest, announceHeldRequest, joinedRequestId, settledOnShelf } from '@/features/goodreads/lib/requestToast'
 import { errorMessage } from '@/lib/api-json'
 
 installGoodreadsMessages()
@@ -34,7 +34,8 @@ export function useDiscoverRequest(afterRequest: () => Promise<void> | void) {
         settled: settledOnShelf(outcome),
         message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: item.title }),
         again: requestAnyway ? null : () => void request(item, kind, true),
-      })
+        joinedRequestId: joinedRequestId(outcome),
+      }, router)
       await afterRequest()
     } catch (reason) {
       if (!announceHeldRequest(t, router, reason, requestAnyway ? null : () => void request(item, kind, true))) {

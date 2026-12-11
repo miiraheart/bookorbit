@@ -141,6 +141,17 @@ describe('DiscoverView', () => {
     expect(mocks.fetchTab).toHaveBeenCalledTimes(2)
   })
 
+  it('offers to open the request a press joined', async () => {
+    mocks.request.mockResolvedValue({ request: { id: 151, status: 'pending' }, subscribed: true })
+    const { wrapper, router } = await render()
+    await wrapper.find('[data-testid="discover-hero-request-ebook"]').trigger('click')
+    await flushPromises()
+    const options = mocks.toast.success.mock.calls[0][1] as { action: { onClick: () => void } }
+    options.action.onClick()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/requests/151?tab=mine')
+  })
+
   it('saves the shelf choices from Customize, then reloads the tab', async () => {
     mocks.savePreferences.mockImplementation((preferences) => Promise.resolve(preferences))
     const { wrapper } = await render()
