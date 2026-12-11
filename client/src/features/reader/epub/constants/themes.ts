@@ -7,11 +7,17 @@ export interface ThemeMode {
 export interface Theme {
   name: string
   labelKey: string
+  /** A reader-made theme shows its own name instead of a message key. */
+  label?: string
   light: ThemeMode
   dark: ThemeMode
   fg?: string
   bg?: string
   link?: string
+  /** Read-along highlight the theme suggests. */
+  highlight?: string
+  /** A dark palette in both modes: picking it also switches the reader to dark. */
+  forceDark?: boolean
 }
 
 export const themes: Theme[] = [
@@ -94,3 +100,40 @@ export const themes: Theme[] = [
     dark: { fg: '#ffffff', bg: '#000000', link: '#77bbee' },
   },
 ]
+
+/** Reading-comfort palettes, each at least 4.5:1 for text and links on its page colour. */
+export const comfortThemes: Theme[] = [
+  {
+    name: 'cream',
+    labelKey: 'readerComfort.themes.cream',
+    light: { fg: '#3b3127', bg: '#f8f1e3', link: '#7a4b14' },
+    dark: { fg: '#eadfc8', bg: '#2a241d', link: '#e0b56e' },
+  },
+  {
+    name: 'pale-yellow',
+    labelKey: 'readerComfort.themes.paleYellow',
+    light: { fg: '#33301f', bg: '#fbf6d1', link: '#5a4a00' },
+    dark: { fg: '#ece6b8', bg: '#2b2918', link: '#e2cf6a' },
+  },
+  {
+    name: 'pale-blue',
+    labelKey: 'readerComfort.themes.paleBlue',
+    light: { fg: '#1f2d3d', bg: '#e6f0fa', link: '#1d4f91' },
+    dark: { fg: '#d6e4f2', bg: '#1c2633', link: '#8ab8ee' },
+  },
+  {
+    name: 'soft-grey',
+    labelKey: 'readerComfort.themes.softGrey',
+    light: { fg: '#2b2b2b', bg: '#ececec', link: '#1f4f86' },
+    dark: { fg: '#dcdcdc', bg: '#2e2e2e', link: '#9cc2f0' },
+  },
+  {
+    name: 'warm-night',
+    labelKey: 'readerComfort.themes.warmNight',
+    light: { fg: '#f0d9b5', bg: '#1f1a16', link: '#e8a868' },
+    dark: { fg: '#f0d9b5', bg: '#1f1a16', link: '#e8a868' },
+    forceDark: true,
+  },
+]
+
+export const allBuiltInThemes: Theme[] = [...themes, ...comfortThemes]

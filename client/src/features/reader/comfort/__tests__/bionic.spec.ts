@@ -1,0 +1,99 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { applyBionic, bionicLength, BIONIC_CLASS, removeBionic } from '../lib/bionic'
+
+type Cfi = {
+  fromRange: (range: Range) => string
+  toRange: (doc: Document, parts: unknown) => Range
+  parse: (cfi: string) => unknown
+}
+
+let CFI: Cfi
+
+beforeAll(async () => {
+  Object.assign(globalThis, { NodeFilter: window.NodeFilter, Node: window.Node })
+  const path = '../../../../../public/assets/foliate/epubcfi.js'
+  CFI = (await import(/* @vite-ignore */ path)) as Cfi
+})
+
+const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
+<h1 id="h">Chapter One</h1>
+<p id="p1">Reading is <em>wonderful</em> today, isn't it?</p>
+<p id="p2"><span id="s1">A small cat.</span> <span id="s2">Élan vital!</span></p>
+<pre id="code">const x = 1</pre>
+</body></html>`
+
+function chapter(): Document {
+  return new DOMParser().parseFromString(CHAPTER, 'text/html')
+}
+
+function textRange(doc: Document, id: string, start: number, end: number): Range {
+  const walker = doc.createTreeWalker(doc.getElementById(id)!, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text)
+  const locate = (offset: number): [Text, number] => {
+    let sum = 0
+    for (const node of nodes) {
+      if (sum + node.length >= offset) return [node, offset - sum]
+      sum += node.length
+    }
+    throw new Error('offset out of range')
+  }
+  const range = doc.createRange()
+  range.setStart(...locate(start))
+  range.setEnd(...locate(end))
+  return range
+}
+
+describe('bionic emphasis', () => {
+  it('bolds the first part of each word', () => {
+    expect([1, 2, 3, 4, 5, 8, 10].map(bionicLength)).toEqual([1, 1, 1, 2, 2, 4, 4])
+    const doc = chapter()
+    applyBionic(doc)
+    const p1 = doc.getElementById('p1')!
+    expect(p1.textContent).toBe("Reading is wonderful today, isn't it?")
+    expect(Array.from(p1.querySelectorAll(`b.${BIONIC_CLASS}`)).map((b) => b.textContent)).toEqual(['Rea', 'i', 'wond', 'to', 'i', 't', 'i'])
+    expect(doc.getElementById('s2')!.querySelector('b')!.textContent).toBe('Él')
+  })
+
+  it('leaves code, ids and the narrated sentences in place', () => {
+    const doc = chapter()
+    applyBionic(doc)
+    expect(doc.getElementById('code')!.querySelector('b')).toBeNull()
+    expect(doc.getElementById('s1')!.textContent).toBe('A small cat.')
+    expect(doc.querySelectorAll(`b.${BIONIC_CLASS}:not([data-bo-inert])`)).toHaveLength(0)
+  })
+
+  it('is applied once and removed back to the original markup', () => {
+    const doc = chapter()
+    const before = doc.body.innerHTML
+    applyBionic(doc)
+    const count = doc.querySelectorAll(`b.${BIONIC_CLASS}`).length
+    applyBionic(doc)
+    expect(doc.querySelectorAll(`b.${BIONIC_CLASS}`)).toHaveLength(count)
+    removeBionic(doc)
+    expect(doc.body.innerHTML).toBe(before)
+  })
+
+  it('gives the same locations with the emphasis on or off', () => {
+    const plain = chapter()
+    const cases: [string, number, number][] = [
+      ['p1', 0, 7],
+      ['p1', 3, 15],
+      ['p1', 12, 25],
+      ['s2', 2, 9],
+      ['p2', 4, 20],
+    ]
+    const plainCfis = cases.map(([id, start, end]) => CFI.fromRange(textRange(plain, id, start, end)))
+
+    const bionic = chapter()
+    applyBionic(bionic)
+    const bionicCfis = cases.map(([id, start, end]) => CFI.fromRange(textRange(bionic, id, start, end)))
+    expect(bionicCfis).toEqual(plainCfis)
+
+    for (const [i, cfi] of plainCfis.entries()) {
+      const [id, start, end] = cases[i]!
+      const expected = textRange(plain, id, start, end).toString()
+      expect(CFI.toRange(bionic, CFI.parse(cfi)).toString()).toBe(expected)
+    }
+  })
+})

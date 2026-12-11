@@ -17,6 +17,8 @@ export interface RelocateDetail {
   cfi?: string | null
   fraction?: number
   index?: number
+  /** The visible text, in the chapter document. */
+  range?: Range
   source?: string | null
   koboLocationType?: string | null
   koboLocationValue?: string | null
@@ -35,7 +37,8 @@ export interface FoliateRenderer {
   setStyles?: (css: string) => void
   setAttribute: (name: string, value: string) => void
   removeAttribute: (name: string) => void
-  getContents?: () => { index: number }[]
+  getAttribute?: (name: string) => string | null
+  getContents?: () => { index: number; doc?: Document }[]
 }
 
 export interface FoliateLocationContext {
@@ -418,6 +421,7 @@ export function useFoliate(
     addAnnotation: (cfi: string, color = '#FACC15', style = 'highlight') => annotations.addAnnotation(viewRef.value, cfi, color, style),
     addAnnotations: (anns: { cfi: string; color: string; style: string }[]) => annotations.addAnnotations(viewRef.value, anns),
     deleteAnnotation: (cfi: string) => annotations.deleteAnnotation(viewRef.value, cfi),
+    redrawAnnotations: () => annotations.reAddAll(viewRef.value),
     redrawAnnotation: (cfi: string, color: string, style: string) => annotations.redrawAnnotation(viewRef.value, cfi, color, style),
     setTextSelectedHandler: selection.setHandler,
     setSelectionInteractionStartHandler: selection.setInteractionStartHandler,
