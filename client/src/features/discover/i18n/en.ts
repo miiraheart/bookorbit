@@ -53,10 +53,14 @@ export const EN = {
       year: 'From this year’s most read, filtered by genre, then the genre’s all-time favourites',
     },
     dated: { month: 'Popular books published this month', year: 'Popular books published this year' },
-    frGenreChart: {
-      week: 'Most read in France this week, in this genre',
-      month: 'Most read in France this month, in this genre',
-      year: 'Most read in France this year, in this genre',
+    appleChart: { week: 'Apple Books France best sellers tonight, French editions only' },
+    appleSoFar: {
+      month: 'Apple Books France best sellers tonight: the month ranking starts after 7 kept nights',
+      year: 'Apple Books France best sellers tonight: the year ranking starts after 30 kept nights',
+    },
+    appleNightly: {
+      month: 'Apple Books France, {nights, plural, one {# nightly chart} other {# nightly charts}} since {since}',
+      year: 'Apple Books France, {nights, plural, one {# nightly chart} other {# nightly charts}} since {since}',
     },
     newReleases: 'New releases tagged with this genre',
     newReleasesMix: 'New releases in the genres you read most',

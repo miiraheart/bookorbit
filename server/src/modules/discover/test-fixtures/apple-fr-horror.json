@@ -1,0 +1,1281 @@
+{
+ "feed": {
+  "entry": [
+   {
+    "im:name": {
+     "label": "Plant Lady"
+    },
+    "im:artist": {
+     "label": "Minyoung Kang & Shanna Tan",
+     "attributes": {
+      "href": "https://books.apple.com/fr/artist/minyoung-kang/1725863237?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b8/32/7a/b8327a4f-8be7-9db1-d2af-4512d434a5b7/9781529959000.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b8/32/7a/b8327a4f-8be7-9db1-d2af-4512d434a5b7/9781529959000.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b8/32/7a/b8327a4f-8be7-9db1-d2af-4512d434a5b7/9781529959000.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-07-30T00:00:00-07:00",
+     "attributes": {
+      "label": "30 30 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/plant-lady/id6754727703?uo=2",
+     "attributes": {
+      "im:id": "6754727703"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Somber Jann Dark Edition"
+    },
+    "im:artist": {
+     "label": "Cynthia Havendean",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/cynthia-havendean/id1154591337?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/23/c1/67/23c167d3-1991-2acf-2876-2260cf28d8c4/9782898320774.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/23/c1/67/23c167d3-1991-2acf-2876-2260cf28d8c4/9782898320774.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/23/c1/67/23c167d3-1991-2acf-2876-2260cf28d8c4/9782898320774.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2024-03-28T00:00:00-07:00",
+     "attributes": {
+      "label": "28 28 2024"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/somber-jann-dark-edition/id6480527535?uo=2",
+     "attributes": {
+      "im:id": "6480527535"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Je ne suis pas venu apporter la paix"
+    },
+    "im:artist": {
+     "label": "Nicolas Martin",
+     "attributes": {
+      "href": "https://music.apple.com/fr/artist/nicolas-martin/85259389?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/08/83/48/088348d9-3efa-8dc3-264b-6d3e3835b1b3/9791030708240.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/08/83/48/088348d9-3efa-8dc3-264b-6d3e3835b1b3/9791030708240.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/08/83/48/088348d9-3efa-8dc3-264b-6d3e3835b1b3/9791030708240.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-09-03T00:00:00-07:00",
+     "attributes": {
+      "label": "3 03 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/je-ne-suis-pas-venu-apporter-la-paix/id6773385206?uo=2",
+     "attributes": {
+      "im:id": "6773385206"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "9031",
+      "term": "Fiction & Literature",
+      "scheme": "https://books.apple.com/fr/genre/livres-romans-et-litt%C3%A9rature/id9031?uo=2",
+      "label": "Romans et littérature"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Les Régulateurs"
+    },
+    "im:artist": {
+     "label": "Richard Bachman & William Olivier Desmond",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/richard-bachman/id258501568?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication3/v4/48/95/c8/4895c87d-b043-6a63-1604-adf09ac015ca/9782226336361-X.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication3/v4/48/95/c8/4895c87d-b043-6a63-1604-adf09ac015ca/9782226336361-X.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication3/v4/48/95/c8/4895c87d-b043-6a63-1604-adf09ac015ca/9782226336361-X.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2014-12-01T00:00:00-07:00",
+     "attributes": {
+      "label": "1 01 2014"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/les-r%C3%A9gulateurs/id943369187?uo=2",
+     "attributes": {
+      "im:id": "943369187"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La Poupée Sanglante"
+    },
+    "im:artist": {
+     "label": "Gaston Leroux",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/gaston-leroux/id2705650?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/6b/28/b9/6b28b91b-8ed2-3a18-d450-435aed56c562/9786726026548.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/6b/28/b9/6b28b91b-8ed2-3a18-d450-435aed56c562/9786726026548.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/6b/28/b9/6b28b91b-8ed2-3a18-d450-435aed56c562/9786726026548.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-04-05T00:00:00-07:00",
+     "attributes": {
+      "label": "5 05 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-poup%C3%A9e-sanglante/id6761692135?uo=2",
+     "attributes": {
+      "im:id": "6761692135"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Guerrier du Silence 3"
+    },
+    "im:artist": {
+     "label": "Nicholas Gagnon",
+     "attributes": {
+      "href": "https://music.apple.com/fr/artist/nicholas-gagnon/274234465?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/42/3a/76/423a769a-5975-5b8d-f03d-8c94334c8c1e/0004050333.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/42/3a/76/423a769a-5975-5b8d-f03d-8c94334c8c1e/0004050333.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/42/3a/76/423a769a-5975-5b8d-f03d-8c94334c8c1e/0004050333.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-12-24T00:00:00-07:00",
+     "attributes": {
+      "label": "24 24 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/guerrier-du-silence-3/id6756985624?uo=2",
+     "attributes": {
+      "im:id": "6756985624"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "9031",
+      "term": "Fiction & Literature",
+      "scheme": "https://books.apple.com/fr/genre/livres-romans-et-litt%C3%A9rature/id9031?uo=2",
+      "label": "Romans et littérature"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "The Haunting in Barry's Lodge: A Suspenseful Horror Novel"
+    },
+    "im:artist": {
+     "label": "Annie Walters",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/annie-walters/id1409445487?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication122/v4/63/78/aa/6378aa2b-f456-94fb-779a-b01a507f3af4/0000345284.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication122/v4/63/78/aa/6378aa2b-f456-94fb-779a-b01a507f3af4/0000345284.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication122/v4/63/78/aa/6378aa2b-f456-94fb-779a-b01a507f3af4/0000345284.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2018-07-08T00:00:00-07:00",
+     "attributes": {
+      "label": "8 08 2018"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/the-haunting-in-barrys-lodge-a-suspenseful-horror-novel/id1409445130?uo=2",
+     "attributes": {
+      "im:id": "1409445130"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Scholomance (Tome 2) - Promotion funeste"
+    },
+    "im:artist": {
+     "label": "Naomi Novik",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/naomi-novik/id218416878?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication112/v4/40/1d/51/401d5172-1144-78fd-fab0-a0f968d5c95b/9782756434384.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication112/v4/40/1d/51/401d5172-1144-78fd-fab0-a0f968d5c95b/9782756434384.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication112/v4/40/1d/51/401d5172-1144-78fd-fab0-a0f968d5c95b/9782756434384.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2023-01-18T00:00:00-07:00",
+     "attributes": {
+      "label": "18 18 2023"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/scholomance-tome-2-promotion-funeste/id6445091131?uo=2",
+     "attributes": {
+      "im:id": "6445091131"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Les chroniques de St Mary - Tome 01 Un monde après l'autre"
+    },
+    "im:artist": {
+     "label": "Jodi Taylor",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/jodi-taylor/id668283899?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication115/v4/f0/90/a4/f090a425-f3da-8278-16f1-4b5dc763908f/9782357203587.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication115/v4/f0/90/a4/f090a425-f3da-8278-16f1-4b5dc763908f/9782357203587.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication115/v4/f0/90/a4/f090a425-f3da-8278-16f1-4b5dc763908f/9782357203587.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2018-02-08T00:00:00-07:00",
+     "attributes": {
+      "label": "8 08 2018"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/les-chroniques-de-st-mary-tome-01-un-monde-apr%C3%A8s-lautre/id1301185711?uo=2",
+     "attributes": {
+      "im:id": "1301185711"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La Route du Diable"
+    },
+    "im:artist": {
+     "label": "Franck Thilliez",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/franck-thilliez/id416100063?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/c3/1b/3e/c31b3ec6-0c17-c72e-7c18-545f29af525e/9782265160187.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/c3/1b/3e/c31b3ec6-0c17-c72e-7c18-545f29af525e/9782265160187.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/c3/1b/3e/c31b3ec6-0c17-c72e-7c18-545f29af525e/9782265160187.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-09-10T00:00:00-07:00",
+     "attributes": {
+      "label": "10 10 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-route-du-diable/id6781140307?uo=2",
+     "attributes": {
+      "im:id": "6781140307"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "À la dure"
+    },
+    "im:artist": {
+     "label": "Stephen King",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/stephen-king/id2024797?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication2/v4/c4/12/ce/c412cef5-51f3-a262-634a-562923f5802e/9782253178798-X.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication2/v4/c4/12/ce/c412cef5-51f3-a262-634a-562923f5802e/9782253178798-X.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication2/v4/c4/12/ce/c412cef5-51f3-a262-634a-562923f5802e/9782253178798-X.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2014-05-21T00:00:00-07:00",
+     "attributes": {
+      "label": "21 21 2014"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/%C3%A0-la-dure/id879385795?uo=2",
+     "attributes": {
+      "im:id": "879385795"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "L'Appel de Cthulhu"
+    },
+    "im:artist": {
+     "label": "H. P. Lovecraft",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/h-p-lovecraft/id278412351?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication111/v4/87/c7/5a/87c75ae8-129f-5b54-7b0b-8365c6dc0e7b/1.png/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication111/v4/87/c7/5a/87c75ae8-129f-5b54-7b0b-8365c6dc0e7b/1.png/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication111/v4/87/c7/5a/87c75ae8-129f-5b54-7b0b-8365c6dc0e7b/1.png/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2017-01-19T00:00:00-07:00",
+     "attributes": {
+      "label": "19 19 2017"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/lappel-de-cthulhu/id1196712050?uo=2",
+     "attributes": {
+      "im:id": "1196712050"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Les chroniques de St Mary - Tome 08 Le reste appartient a l'histoire"
+    },
+    "im:artist": {
+     "label": "Jodi Taylor",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/jodi-taylor/id668283899?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication125/v4/43/e8/4e/43e84e77-f79f-d641-2568-1a67d823183e/9782357206380.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication125/v4/43/e8/4e/43e84e77-f79f-d641-2568-1a67d823183e/9782357206380.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication125/v4/43/e8/4e/43e84e77-f79f-d641-2568-1a67d823183e/9782357206380.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2021-10-07T00:00:00-07:00",
+     "attributes": {
+      "label": "7 07 2021"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/les-chroniques-de-st-mary-tome-08-le-reste/id1568626319?uo=2",
+     "attributes": {
+      "im:id": "1568626319"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Le Noeud de la sorcière"
+    },
+    "im:artist": {
+     "label": "Deborah Harkness",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/deborah-harkness/id406087177?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/c6/ed/5a/c6ed5a46-2929-dee3-5b38-92b697100794/9782253197034-001-x.jpeg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/c6/ed/5a/c6ed5a46-2929-dee3-5b38-92b697100794/9782253197034-001-x.jpeg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/c6/ed/5a/c6ed5a46-2929-dee3-5b38-92b697100794/9782253197034-001-x.jpeg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-10-29T00:00:00-07:00",
+     "attributes": {
+      "label": "29 29 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/le-noeud-de-la-sorci%C3%A8re/id6754921448?uo=2",
+     "attributes": {
+      "im:id": "6754921448"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Between Two Fires"
+    },
+    "im:artist": {
+     "label": "Christopher Buehlman",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/christopher-buehlman/id440417572?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/0e/3d/65/0e3d6533-1d72-4364-a8a5-a67c952160aa/9781250439215.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/0e/3d/65/0e3d6533-1d72-4364-a8a5-a67c952160aa/9781250439215.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/0e/3d/65/0e3d6533-1d72-4364-a8a5-a67c952160aa/9781250439215.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-08-12T00:00:00-07:00",
+     "attributes": {
+      "label": "12 12 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/between-two-fires/id6749543815?uo=2",
+     "attributes": {
+      "im:id": "6749543815"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "The Bayou"
+    },
+    "im:artist": {
+     "label": "Arden Powell",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/arden-powell/id891784058?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/b3/da/db/b3dadb2b-0e27-06b1-9305-9882dae5cf42/0003161649.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/b3/da/db/b3dadb2b-0e27-06b1-9305-9882dae5cf42/0003161649.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/b3/da/db/b3dadb2b-0e27-06b1-9305-9882dae5cf42/0003161649.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2021-01-12T00:00:00-07:00",
+     "attributes": {
+      "label": "12 12 2021"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/the-bayou/id6752869752?uo=2",
+     "attributes": {
+      "im:id": "6752869752"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La ligne verte"
+    },
+    "im:artist": {
+     "label": "Stephen King",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/stephen-king/id2024797?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/23/0a/7d/230a7d93-003c-4c43-2822-38995c3510f2/9782253175117-001-x.jpeg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/23/0a/7d/230a7d93-003c-4c43-2822-38995c3510f2/9782253175117-001-x.jpeg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/23/0a/7d/230a7d93-003c-4c43-2822-38995c3510f2/9782253175117-001-x.jpeg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2013-01-29T00:00:00-07:00",
+     "attributes": {
+      "label": "29 29 2013"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-ligne-verte/id598898613?uo=2",
+     "attributes": {
+      "im:id": "598898613"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "L'École de la nuit"
+    },
+    "im:artist": {
+     "label": "Deborah Harkness",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/deborah-harkness/id406087177?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/e8/84/ba/e884ba9e-d14c-74b2-044f-ad4dc62a8adf/9782253197010-001-x.jpeg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/e8/84/ba/e884ba9e-d14c-74b2-044f-ad4dc62a8adf/9782253197010-001-x.jpeg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/e8/84/ba/e884ba9e-d14c-74b2-044f-ad4dc62a8adf/9782253197010-001-x.jpeg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-10-29T00:00:00-07:00",
+     "attributes": {
+      "label": "29 29 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/l%C3%A9cole-de-la-nuit/id6754921368?uo=2",
+     "attributes": {
+      "im:id": "6754921368"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Frankenstein"
+    },
+    "im:artist": {
+     "label": "Mary Shelley",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/mary-shelley/id2683453?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/ec/45/24/ec4524d5-b0fd-110b-676d-18227be77097/cover.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/ec/45/24/ec4524d5-b0fd-110b-676d-18227be77097/cover.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/ec/45/24/ec4524d5-b0fd-110b-676d-18227be77097/cover.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2012-08-12T00:00:00-07:00",
+     "attributes": {
+      "label": "12 12 2012"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/frankenstein/id552802899?uo=2",
+     "attributes": {
+      "im:id": "552802899"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Sale gosse"
+    },
+    "im:artist": {
+     "label": "Stephen King",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/stephen-king/id2024797?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication/v4/4f/a6/4f/4fa64f87-56f4-d518-b7cd-dd24069805a6/9782226311399-X.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication/v4/4f/a6/4f/4fa64f87-56f4-d518-b7cd-dd24069805a6/9782226311399-X.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication/v4/4f/a6/4f/4fa64f87-56f4-d518-b7cd-dd24069805a6/9782226311399-X.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2014-03-14T00:00:00-07:00",
+     "attributes": {
+      "label": "14 14 2014"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/sale-gosse/id835916513?uo=2",
+     "attributes": {
+      "im:id": "835916513"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Docteur Sleep"
+    },
+    "im:artist": {
+     "label": "Stephen King & Nadine Gassie",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/stephen-king/id2024797?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication125/v4/ef/e3/c0/efe3c06b-b5ee-6e52-081d-81c496eb270f/9782226299864.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication125/v4/ef/e3/c0/efe3c06b-b5ee-6e52-081d-81c496eb270f/9782226299864.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication125/v4/ef/e3/c0/efe3c06b-b5ee-6e52-081d-81c496eb270f/9782226299864.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2013-11-01T00:00:00-07:00",
+     "attributes": {
+      "label": "1 01 2013"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/docteur-sleep/id715454377?uo=2",
+     "attributes": {
+      "im:id": "715454377"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "L'Institut"
+    },
+    "im:artist": {
+     "label": "Stephen King & Jean Esch",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/stephen-king/id2024797?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/c0/21/4e/c0214e5c-34d3-2c57-b3d5-f224ae3f970a/9782226449481-001-x.jpeg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/c0/21/4e/c0214e5c-34d3-2c57-b3d5-f224ae3f970a/9782226449481-001-x.jpeg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/c0/21/4e/c0214e5c-34d3-2c57-b3d5-f224ae3f970a/9782226449481-001-x.jpeg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2020-02-03T00:00:00-07:00",
+     "attributes": {
+      "label": "3 03 2020"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/linstitut/id1492214980?uo=2",
+     "attributes": {
+      "im:id": "1492214980"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Joyland"
+    },
+    "im:artist": {
+     "label": "Stephen King, Nadine Gassie & Océane Bies",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/stephen-king/id2024797?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication4/v4/2e/6c/bd/2e6cbd0b-4d5e-73a1-c8d6-439d3c109714/9782226311078-X.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication4/v4/2e/6c/bd/2e6cbd0b-4d5e-73a1-c8d6-439d3c109714/9782226311078-X.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication4/v4/2e/6c/bd/2e6cbd0b-4d5e-73a1-c8d6-439d3c109714/9782226311078-X.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2014-05-02T00:00:00-07:00",
+     "attributes": {
+      "label": "2 02 2014"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/joyland/id863311578?uo=2",
+     "attributes": {
+      "im:id": "863311578"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Les douze"
+    },
+    "im:artist": {
+     "label": "Justin Cronin",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/justin-cronin/id375467392?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication128/v4/a7/14/fc/a714fc84-a962-fdc3-e45f-25b7d9591429/9782221138595.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication128/v4/a7/14/fc/a714fc84-a962-fdc3-e45f-25b7d9591429/9782221138595.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication128/v4/a7/14/fc/a714fc84-a962-fdc3-e45f-25b7d9591429/9782221138595.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2013-05-07T00:00:00-07:00",
+     "attributes": {
+      "label": "7 07 2013"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/les-douze/id641789727?uo=2",
+     "attributes": {
+      "im:id": "641789727"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10048",
+      "term": "Horror",
+      "scheme": "https://books.apple.com/fr/genre/livres-horreur/id10048?uo=2",
+      "label": "Horreur"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Née pour être liée"
+    },
+    "im:artist": {
+     "label": "Addison Cain",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/addison-cain/id1120912263?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication115/v4/a0/ed/06/a0ed06bd-d379-7b9e-5718-26df13d6e941/0000515696.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication115/v4/a0/ed/06/a0ed06bd-d379-7b9e-5718-26df13d6e941/0000515696.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication115/v4/a0/ed/06/a0ed06bd-d379-7b9e-5718-26df13d6e941/0000515696.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2020-01-06T00:00:00-07:00",
+     "attributes": {
+      "label": "6 06 2020"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/n%C3%A9e-pour-%C3%AAtre-li%C3%A9e/id1493902302?uo=2",
+     "attributes": {
+      "im:id": "1493902302"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "9031",
+      "term": "Fiction & Literature",
+      "scheme": "https://books.apple.com/fr/genre/livres-romans-et-litt%C3%A9rature/id9031?uo=2",
+      "label": "Romans et littérature"
+     }
+    }
+   }
+  ]
+ }
+}

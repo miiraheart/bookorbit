@@ -144,7 +144,7 @@ describe('DiscoverPageService', () => {
     await pages.grid(user, 'top-week', 'fantasy', 'all', 'rank');
     expect(repo.entries).toHaveBeenCalledTimes(2);
     expect(history.load).toHaveBeenCalledTimes(1);
-    expect(history.load.mock.calls[0][0]).toHaveLength(11);
+    expect(history.load.mock.calls[0][0]).toHaveLength(16);
     expect(users.readBooks).toHaveBeenCalledTimes(3);
     await pages.page(user, 'all', 'all');
     expect(history.load).toHaveBeenCalledTimes(2);

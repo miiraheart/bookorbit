@@ -5,7 +5,18 @@ import { awardKeyOf } from './discover-feeds';
 import { franceShelf, topShelf } from './discover-chart-shelves';
 import { CORE_SHELVES, withFallback } from './discover-fallbacks';
 import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
-import { draft, interleave, isGenreTab, pick, speaks, uniquePicks, type ShelfDraft, type ShelfInput, type ShelfPick } from './discover-shelf-input';
+import {
+  draft,
+  interleave,
+  isFrench,
+  isGenreTab,
+  pick,
+  speaks,
+  uniquePicks,
+  type ShelfDraft,
+  type ShelfInput,
+  type ShelfPick,
+} from './discover-shelf-input';
 import { DISCOVER_QUALITY, DISCOVER_SHELF_LIMITS } from './discover-sources.config';
 import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds';
 import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
@@ -124,7 +135,7 @@ const FRENCH_WORDS_RE = /\b(le|la|les|des|du|de|et|livres?|romans?|meilleurs?|li
 export function isFrenchList(list: StoredDiscoverList, entries: readonly StoredDiscoverEntry[]): boolean {
   if (/[àâçéèêëîïôûùüÿœ]/i.test(list.title) || (list.title.match(FRENCH_WORDS_RE)?.length ?? 0) >= 2) return true;
   const books = entries.filter((entry) => entry.feedKey === listFeedKey(list.id)).map((entry) => entry.item);
-  return books.length >= 10 && books.filter((item) => item.languages.includes('fr') || item.frTitle).length * 2 >= books.length;
+  return books.length >= 10 && books.filter(isFrench).length * 2 >= books.length;
 }
 
 function publicLists(input: ShelfInput): ShelfDraft {

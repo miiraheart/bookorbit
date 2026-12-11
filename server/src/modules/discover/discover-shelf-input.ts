@@ -73,9 +73,17 @@ export function draft(
   return { id: key, key, shape, titleParams: {}, basis, picks, lists: [], columns: [], prizes: [], comparedWith: null, notice: null, ...extra };
 }
 
-/** Books in the chosen language; a book can be in both. */
+/**
+ * Books in the chosen language. French means a book written or published in French, or one whose French
+ * edition is known; being read in France (the France chart) is not enough. A book can be in both.
+ */
 export function speaks(item: StoredDiscoverItem, lang: DiscoverLanguageFilter): boolean {
+  if (lang === 'fr') return isFrench(item);
   return lang === 'all' || item.languages.includes(lang);
+}
+
+export function isFrench(item: Pick<StoredDiscoverItem, 'language' | 'frTitle'>): boolean {
+  return item.language === 'fr' || item.frTitle !== null;
 }
 
 export function pick(item: StoredDiscoverItem, entry: StoredDiscoverEntry | null = null, rank: number | null = null): ShelfPick {

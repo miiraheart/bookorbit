@@ -4,7 +4,10 @@ import { join } from 'path';
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
 import { TRENDING_GENRES } from './discover.config';
-import { ALL_PRIZES } from './discover-french.config';
+import { APPLE_ORIGIN } from './discover.config';
+import { APPLE_CHARTS, appleChartPath } from './discover-apple.config';
+import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
+import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
@@ -53,6 +56,9 @@ export function pageFor(path: string): { status: number; body: string } {
     const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
     return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
   }
+  if (path.startsWith('https://itunes.apple.com/'))
+    return { status: 200, body: fixture(path.includes('genre=10048') ? 'apple-fr-horror.json' : 'apple-fr-fantasy.json') };
+  if (/^\/book\/auto_complete\?format=json&q=97[89]\d{10}$/.test(path)) return { status: 200, body: '[]' };
   if (path.startsWith('/book/auto_complete')) return { status: 200, body: fixture('autocomplete-festin.json') };
   if (path.startsWith('/genres/most_read/')) return { status: 200, body: fixture('genre-most-read-fiction.html') };
   if (path.startsWith('/genres/new_releases/')) return { status: 200, body: fixture('new-releases-fantasy.html') };
@@ -205,6 +211,27 @@ export const chartPaths = CHART_FEEDS.map(
 );
 export const trendingPaths = TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`);
 export const datedPaths = ['/book/popular_by_date/2026/12', '/book/popular_by_date/2026'];
+/** Apple's French charts in order, each followed by the ISBN lookups of its French books not asked yet, within the run's budget. */
+function appleNight(): { paths: string[]; lookups: number } {
+  const asked = new Set<string>();
+  const paths: string[] = [];
+  for (const chart of APPLE_CHARTS) {
+    const path = `${APPLE_ORIGIN.base}${appleChartPath(chart.genreId)}`;
+    paths.push(path);
+    for (const book of parseAppleChart(pageFor(path).body)) {
+      if (!isFrenchIsbn(book.isbn13) || asked.has(book.isbn13!) || asked.size >= DISCOVER_MATCHING.lookupsPerRun) continue;
+      asked.add(book.isbn13!);
+      paths.push(`/book/auto_complete?format=json&q=${book.isbn13}`);
+    }
+  }
+  return { paths, lookups: asked.size };
+}
+
+const apple = appleNight();
+/** Lookups each night spends on Apple's French books (the budget left goes to the Wikipedia winners). */
+export const appleLookups = apple.lookups;
 /** The pages every night reads, before any list. */
-export const nightlyPaths = [...chartPaths, ...trendingPaths, ...datedPaths];
+export const nightlyPaths = [...chartPaths, ...apple.paths, ...trendingPaths, ...datedPaths];
+/** The feeds every night stores (the lookups are not feeds). */
+export const nightlyFeeds = nightlyPaths.length - appleLookups;
 export const quietNight = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)];

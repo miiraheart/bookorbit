@@ -1,0 +1,1281 @@
+{
+ "feed": {
+  "entry": [
+   {
+    "im:name": {
+     "label": "Les couronnes de glace"
+    },
+    "im:artist": {
+     "label": "Céline Badaroux & Krista Street",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/c%C3%A9line-badaroux/id1552708901?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/30/79/a3/3079a3d3-3383-9eee-17ff-d3e2bffefb3c/9791038139145.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/30/79/a3/3079a3d3-3383-9eee-17ff-d3e2bffefb3c/9791038139145.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/30/79/a3/3079a3d3-3383-9eee-17ff-d3e2bffefb3c/9791038139145.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-12-09T00:00:00-07:00",
+     "attributes": {
+      "label": "9 09 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/les-couronnes-de-glace/id6788566476?uo=2",
+     "attributes": {
+      "im:id": "6788566476"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Fury Bound - The Wolves of Ruin Tome 2 (Édition Française)"
+    },
+    "im:artist": {
+     "label": "Sable Sorensen",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/sable-sorensen/id1815202566?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b5/63/10/b5631078-7103-e7d6-ab77-239a01c41320/9782017349563-001-x.jpeg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b5/63/10/b5631078-7103-e7d6-ab77-239a01c41320/9782017349563-001-x.jpeg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b5/63/10/b5631078-7103-e7d6-ab77-239a01c41320/9782017349563-001-x.jpeg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-12-10T00:00:00-07:00",
+     "attributes": {
+      "label": "10 10 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/fury-bound-the-wolves-of-ruin-tome-2-%C3%A9dition-fran%C3%A7aise/id6817279379?uo=2",
+     "attributes": {
+      "im:id": "6817279379"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La Cour de l’Hiver"
+    },
+    "im:artist": {
+     "label": "Céline Badaroux & Krista Street",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/c%C3%A9line-badaroux/id1552708901?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/a6/d2/63/a6d263f4-62fd-386c-cfb8-2f61776ec9c7/9791038139428.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/a6/d2/63/a6d263f4-62fd-386c-cfb8-2f61776ec9c7/9791038139428.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/a6/d2/63/a6d263f4-62fd-386c-cfb8-2f61776ec9c7/9791038139428.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-07-09T00:00:00-07:00",
+     "attributes": {
+      "label": "9 09 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-cour-de-lhiver/id6759938643?uo=2",
+     "attributes": {
+      "im:id": "6759938643"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "D'or et de ruines - Tome 2"
+    },
+    "im:artist": {
+     "label": "Julie Bradfer",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/julie-bradfer/id1314873316?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/33/da/42/33da42a0-95c8-b588-b6f5-1e0bc0da59dd/9782386710957.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/33/da/42/33da42a0-95c8-b588-b6f5-1e0bc0da59dd/9782386710957.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/33/da/42/33da42a0-95c8-b588-b6f5-1e0bc0da59dd/9782386710957.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-01-22T00:00:00-07:00",
+     "attributes": {
+      "label": "22 22 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/dor-et-de-ruines-tome-2/id6753999562?uo=2",
+     "attributes": {
+      "im:id": "6753999562"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Gobelin"
+    },
+    "im:artist": {
+     "label": "Roca",
+     "attributes": {
+      "href": "https://music.apple.com/fr/artist/roca/1370092958?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/d4/37/32/d43732c7-dcf8-b391-24f7-a56f2e69e238/0004408104.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/d4/37/32/d43732c7-dcf8-b391-24f7-a56f2e69e238/0004408104.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/d4/37/32/d43732c7-dcf8-b391-24f7-a56f2e69e238/0004408104.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-10-04T00:00:00-07:00",
+     "attributes": {
+      "label": "4 04 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/gobelin/id6807974036?uo=2",
+     "attributes": {
+      "im:id": "6807974036"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "11002",
+      "term": "Epic",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy-%C3%A9pop%C3%A9es-fantasy/id11002?uo=2",
+      "label": "Épopées fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "House of Sky and Breath"
+    },
+    "im:artist": {
+     "label": "Sarah J. Maas",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/sarah-j-maas/id535404063?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/4a/d1/f6/4ad1f6fb-7dfa-5103-ef54-b89123646e14/1033916774.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/4a/d1/f6/4ad1f6fb-7dfa-5103-ef54-b89123646e14/1033916774.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/4a/d1/f6/4ad1f6fb-7dfa-5103-ef54-b89123646e14/1033916774.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2022-02-15T00:00:00-07:00",
+     "attributes": {
+      "label": "15 15 2022"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/house-of-sky-and-breath/id1569123237?uo=2",
+     "attributes": {
+      "im:id": "1569123237"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Opération Bounce House"
+    },
+    "im:artist": {
+     "label": "Matt Dinniman",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/matt-dinniman/id713342715?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/bc/bc/20/bcbc206b-20bf-03b9-d70c-02ed10deb5b0/9782387220165.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/bc/bc/20/bcbc206b-20bf-03b9-d70c-02ed10deb5b0/9782387220165.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/bc/bc/20/bcbc206b-20bf-03b9-d70c-02ed10deb5b0/9782387220165.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-11-05T00:00:00-07:00",
+     "attributes": {
+      "label": "5 05 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/op%C3%A9ration-bounce-house/id6778229699?uo=2",
+     "attributes": {
+      "im:id": "6778229699"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La Trilogie de la Bibliothèque, T3 : Le livre qui détenait son coeur"
+    },
+    "im:artist": {
+     "label": "Mark Lawrence & Claire Kreutzberger",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/mark-lawrence/id78984635?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/08/92/04/08920457-9dc3-3630-3136-68d7fcbdb616/9791028130510-001-x.jpeg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/08/92/04/08920457-9dc3-3630-3136-68d7fcbdb616/9791028130510-001-x.jpeg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/08/92/04/08920457-9dc3-3630-3136-68d7fcbdb616/9791028130510-001-x.jpeg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-06-10T00:00:00-07:00",
+     "attributes": {
+      "label": "10 10 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-trilogie-de-la-biblioth%C3%A8que-t3-le-livre-qui/id6757850516?uo=2",
+     "attributes": {
+      "im:id": "6757850516"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Tiramisus et père Noël spirituel"
+    },
+    "im:artist": {
+     "label": "Liz E. Myers",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/liz-e-myers/id1434562507?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/e7/1a/d2/e71ad2f8-4f12-ff64-4266-8cd32b618b6b/cover.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/e7/1a/d2/e71ad2f8-4f12-ff64-4266-8cd32b618b6b/cover.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/e7/1a/d2/e71ad2f8-4f12-ff64-4266-8cd32b618b6b/cover.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-12-05T00:00:00-07:00",
+     "attributes": {
+      "label": "5 05 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/tiramisus-et-p%C3%A8re-no%C3%ABl-spirituel/id6836303969?uo=2",
+     "attributes": {
+      "im:id": "6836303969"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Le Calendrier de l'Avent des Scorpi"
+    },
+    "im:artist": {
+     "label": "Roxane Dambre",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/roxane-dambre/id588128978?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/f9/56/c9/f956c9f4-cc2e-a0a2-bb4a-241f63704fc3/0004495934.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/f9/56/c9/f956c9f4-cc2e-a0a2-bb4a-241f63704fc3/0004495934.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/f9/56/c9/f956c9f4-cc2e-a0a2-bb4a-241f63704fc3/0004495934.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-11-20T00:00:00-07:00",
+     "attributes": {
+      "label": "20 20 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/le-calendrier-de-lavent-des-scorpi/id6831374052?uo=2",
+     "attributes": {
+      "im:id": "6831374052"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "11001",
+      "term": "Contemporary",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy-contemporain/id11001?uo=2",
+      "label": "Contemporain"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Le Royaume d'Eauroche - Livre 01 Le Chevalier et la Phalène (e-book)"
+    },
+    "im:artist": {
+     "label": "Rachel Gillig",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/rachel-gillig/id1582411143?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/9d/e6/30/9de63078-48dd-3e8f-650e-aad0baf9c7e6/9782378768065.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/9d/e6/30/9de63078-48dd-3e8f-650e-aad0baf9c7e6/9782378768065.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/9d/e6/30/9de63078-48dd-3e8f-650e-aad0baf9c7e6/9782378768065.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-09-25T00:00:00-07:00",
+     "attributes": {
+      "label": "25 25 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/le-royaume-deauroche-livre-01-le-chevalier-et-la-phal%C3%A8ne/id6751252674?uo=2",
+     "attributes": {
+      "im:id": "6751252674"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La brume des dragons"
+    },
+    "im:artist": {
+     "label": "L. N. Winter",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/l-n-winter/id1868702724?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/8e/1e/05/8e1e05fe-dd53-017f-c64b-c15d741d3c24/cover.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/8e/1e/05/8e1e05fe-dd53-017f-c64b-c15d741d3c24/cover.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/8e/1e/05/8e1e05fe-dd53-017f-c64b-c15d741d3c24/cover.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-09-26T00:00:00-07:00",
+     "attributes": {
+      "label": "26 26 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-brume-des-dragons/id6814920272?uo=2",
+     "attributes": {
+      "im:id": "6814920272"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Le problème à trois corps"
+    },
+    "im:artist": {
+     "label": "Cixin Liu",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/cixin-liu/id866937937?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/30/2b/a1/302ba156-ad04-ea54-8c30-397093599ef7/9782330071035.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/30/2b/a1/302ba156-ad04-ea54-8c30-397093599ef7/9782330071035.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/30/2b/a1/302ba156-ad04-ea54-8c30-397093599ef7/9782330071035.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2016-10-04T00:00:00-07:00",
+     "attributes": {
+      "label": "4 04 2016"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/le-probl%C3%A8me-%C3%A0-trois-corps/id1162309974?uo=2",
+     "attributes": {
+      "im:id": "1162309974"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "9020",
+      "term": "Sci-Fi & Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy/id9020?uo=2",
+      "label": "SF et fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Le Trône de fer - L'Intégrale 1 (Tomes 1 et 2)"
+    },
+    "im:artist": {
+     "label": "George R.R. Martin",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/george-r-r-martin/id2067983?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/0a/6a/01/0a6a019f-e817-f736-1aeb-a5d41bbcda7f/9782756420363.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/0a/6a/01/0a6a019f-e817-f736-1aeb-a5d41bbcda7f/9782756420363.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/0a/6a/01/0a6a019f-e817-f736-1aeb-a5d41bbcda7f/9782756420363.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2016-04-11T00:00:00-07:00",
+     "attributes": {
+      "label": "11 11 2016"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/le-tr%C3%B4ne-de-fer-lint%C3%A9grale-1-tomes-1-et-2/id1099748539?uo=2",
+     "attributes": {
+      "im:id": "1099748539"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "11002",
+      "term": "Epic",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy-%C3%A9pop%C3%A9es-fantasy/id11002?uo=2",
+      "label": "Épopées fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La Guerre des deux Reines (e-book) - Tome 04"
+    },
+    "im:artist": {
+     "label": "Jennifer L. Armentrout",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/jennifer-l-armentrout/id531528746?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/5c/68/70/5c68702a-261e-59e0-d636-b2b2a8f37325/9782378764432.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/5c/68/70/5c68702a-261e-59e0-d636-b2b2a8f37325/9782378764432.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/5c/68/70/5c68702a-261e-59e0-d636-b2b2a8f37325/9782378764432.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2024-05-23T00:00:00-07:00",
+     "attributes": {
+      "label": "23 23 2024"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-guerre-des-deux-reines-e-book-tome-04/id6499003170?uo=2",
+     "attributes": {
+      "im:id": "6499003170"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Dungeon Crawler Carl : L'Ogive du jugement dernier - Tome 2 : une aventure de LitRPG. Saga de science-fiction et fantasy post apocalyptique aux millions de lecteurs"
+    },
+    "im:artist": {
+     "label": "Matt Dinniman",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/matt-dinniman/id713342715?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/4c/a4/35/4ca43564-b64c-85bb-02e7-95f4a44899ba/9782487700161.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/4c/a4/35/4ca43564-b64c-85bb-02e7-95f4a44899ba/9782487700161.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/4c/a4/35/4ca43564-b64c-85bb-02e7-95f4a44899ba/9782487700161.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-03-20T00:00:00-07:00",
+     "attributes": {
+      "label": "20 20 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/dungeon-crawler-carl-logive-du-jugement-dernier-tome/id6738161329?uo=2",
+     "attributes": {
+      "im:id": "6738161329"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Simetierre"
+    },
+    "im:artist": {
+     "label": "François Lasquin & Stephen King",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/fran%C3%A7ois-lasquin/id548423679?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/c4/08/31/c40831ce-ba2e-8bb9-e1c4-8f787b0df841/9782226216298.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/c4/08/31/c40831ce-ba2e-8bb9-e1c4-8f787b0df841/9782226216298.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/c4/08/31/c40831ce-ba2e-8bb9-e1c4-8f787b0df841/9782226216298.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2011-02-15T00:00:00-07:00",
+     "attributes": {
+      "label": "15 15 2011"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/simetierre/id420648516?uo=2",
+     "attributes": {
+      "im:id": "420648516"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Runes d'argent"
+    },
+    "im:artist": {
+     "label": "Anna Briac",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/anna-briac/id1304309747?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/a3/0a/c6/a30ac64f-8987-97b7-5303-6eaef49c0b0e/cover.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/a3/0a/c6/a30ac64f-8987-97b7-5303-6eaef49c0b0e/cover.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/a3/0a/c6/a30ac64f-8987-97b7-5303-6eaef49c0b0e/cover.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-06-06T00:00:00-07:00",
+     "attributes": {
+      "label": "6 06 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/runes-dargent/id6743933365?uo=2",
+     "attributes": {
+      "im:id": "6743933365"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "L'Académie des Mages ( Tome 2 )"
+    },
+    "im:artist": {
+     "label": "Atome",
+     "attributes": {
+      "href": "https://music.apple.com/fr/artist/atome/334226741?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/9e/9d/cf/9e9dcf8f-c3a2-f626-8599-2275f735cc04/0004143019.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/9e/9d/cf/9e9dcf8f-c3a2-f626-8599-2275f735cc04/0004143019.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/9e/9d/cf/9e9dcf8f-c3a2-f626-8599-2275f735cc04/0004143019.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-02-26T00:00:00-07:00",
+     "attributes": {
+      "label": "26 26 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/lacad%C3%A9mie-des-mages-tome-2/id6759758178?uo=2",
+     "attributes": {
+      "im:id": "6759758178"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Ruine"
+    },
+    "im:artist": {
+     "label": "John Gwynne",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/john-gwynne/id561610688?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/ac/fc/01/acfc01e9-02fa-ffb4-d2de-12e4ba48b37f/cover.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/ac/fc/01/acfc01e9-02fa-ffb4-d2de-12e4ba48b37f/cover.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/ac/fc/01/acfc01e9-02fa-ffb4-d2de-12e4ba48b37f/cover.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2023-11-23T00:00:00-07:00",
+     "attributes": {
+      "label": "23 23 2023"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/ruine/id6471481776?uo=2",
+     "attributes": {
+      "im:id": "6471481776"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Iron Prince - Tome 1 - Partie 2 : Une aventure de Progression fantasy et LitRPG. Saga nouveauté Science Fiction 2026"
+    },
+    "im:artist": {
+     "label": "Bryce O'Connor & Luke Chmilenko",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/bryce-oconnor/id1064641196?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/b0/d1/00/b0d10056-d52f-8e2c-01ba-333cf2155279/9782487700765.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/b0/d1/00/b0d10056-d52f-8e2c-01ba-333cf2155279/9782487700765.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/b0/d1/00/b0d10056-d52f-8e2c-01ba-333cf2155279/9782487700765.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-02-26T00:00:00-07:00",
+     "attributes": {
+      "label": "26 26 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/iron-prince-tome-1-partie-2-une-aventure-de/id6757589100?uo=2",
+     "attributes": {
+      "im:id": "6757589100"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "1% ( Tome 1 )"
+    },
+    "im:artist": {
+     "label": "Kross Shadows",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/kross-shadows/id1881668328?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b2/06/02/b206028f-0d13-e119-cf2b-a75cd8991774/0004148650.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b2/06/02/b206028f-0d13-e119-cf2b-a75cd8991774/0004148650.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/b2/06/02/b206028f-0d13-e119-cf2b-a75cd8991774/0004148650.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-03-02T00:00:00-07:00",
+     "attributes": {
+      "label": "2 02 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/1-tome-1/id6759921585?uo=2",
+     "attributes": {
+      "im:id": "6759921585"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "La Guerre du pavot - Livre 01 (e-book)"
+    },
+    "im:artist": {
+     "label": "Rebecca F. Kuang",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/rebecca-f-kuang/id1498748970?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/9b/07/aa/9b07aaa4-4086-6d6a-3f1e-417117ede47b/9782378766894.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/9b/07/aa/9b07aaa4-4086-6d6a-3f1e-417117ede47b/9782378766894.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/9b/07/aa/9b07aaa4-4086-6d6a-3f1e-417117ede47b/9782378766894.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-05-07T00:00:00-07:00",
+     "attributes": {
+      "label": "7 07 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/la-guerre-du-pavot-livre-01-e-book/id6744262608?uo=2",
+     "attributes": {
+      "im:id": "6744262608"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Le Sablier Noir - Tome 1"
+    },
+    "im:artist": {
+     "label": "Pierre Grimbert",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/pierre-grimbert/id373630778?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/d8/70/f2/d870f21f-2124-0812-4b54-23b927dd4abb/9782487700680.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/d8/70/f2/d870f21f-2124-0812-4b54-23b927dd4abb/9782487700680.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/d8/70/f2/d870f21f-2124-0812-4b54-23b927dd4abb/9782487700680.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2026-09-03T00:00:00-07:00",
+     "attributes": {
+      "label": "3 03 2026"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/le-sablier-noir-tome-1/id6784111075?uo=2",
+     "attributes": {
+      "im:id": "6784111075"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   },
+   {
+    "im:name": {
+     "label": "Katabasis"
+    },
+    "im:artist": {
+     "label": "R.F. Kuang",
+     "attributes": {
+      "href": "https://books.apple.com/fr/author/r-f-kuang/id1334921468?uo=2"
+     }
+    },
+    "im:image": [
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/32/b1/32/32b1329c-196d-7dd6-1105-98b3db218607/9780008501884.jpg/0x55bb.png",
+      "attributes": {
+       "height": "55"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/32/b1/32/32b1329c-196d-7dd6-1105-98b3db218607/9780008501884.jpg/0x60bb.png",
+      "attributes": {
+       "height": "60"
+      }
+     },
+     {
+      "label": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/32/b1/32/32b1329c-196d-7dd6-1105-98b3db218607/9780008501884.jpg/0x170bb.png",
+      "attributes": {
+       "height": "170"
+      }
+     }
+    ],
+    "im:releaseDate": {
+     "label": "2025-08-26T00:00:00-07:00",
+     "attributes": {
+      "label": "26 26 2025"
+     }
+    },
+    "id": {
+     "label": "https://books.apple.com/fr/book/katabasis/id6479743548?uo=2",
+     "attributes": {
+      "im:id": "6479743548"
+     }
+    },
+    "category": {
+     "attributes": {
+      "im:id": "10044",
+      "term": "Fantasy",
+      "scheme": "https://books.apple.com/fr/genre/livres-sf-et-fantasy-fantasy/id10044?uo=2",
+      "label": "Fantasy"
+     }
+    }
+   }
+  ]
+ }
+}

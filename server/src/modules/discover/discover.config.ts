@@ -44,6 +44,8 @@ export interface DiscoverOrigin {
 export const GOODREADS_ORIGIN: DiscoverOrigin = { base: GOODREADS_BASE_URL, hosts: GOODREADS_HOSTS };
 /** French Wikipedia, for prize winners Goodreads does not list; only `/wiki/` pages, which its robots allow. */
 export const WIKIPEDIA_FR_ORIGIN: DiscoverOrigin = { base: 'https://fr.wikipedia.org', hosts: ['fr.wikipedia.org'] };
+/** Apple's documented top-chart feeds for the French Books store. */
+export const APPLE_ORIGIN: DiscoverOrigin = { base: 'https://itunes.apple.com', hosts: ['itunes.apple.com'] };
 
 export const DISCOVER_HEADERS: HeadersInit = {
   'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',

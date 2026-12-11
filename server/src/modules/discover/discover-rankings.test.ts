@@ -66,14 +66,14 @@ describe('Discover rankings', () => {
   });
 
   it('asks the history for a bounded number of small answers per tab, never the nights themselves', () => {
-    expect(historyNeeds('all', TODAY)).toHaveLength(6);
+    expect(historyNeeds('all', TODAY)).toHaveLength(11);
     const fantasy = historyNeeds('fantasy', TODAY);
-    expect(fantasy).toHaveLength(11);
-    expect(fantasy.filter((need) => need.kind === 'standing')).toHaveLength(4);
-    expect(new Set(fantasy.map(historyKey)).size).toBe(11);
-    expect(historyNeeds('mystery-thriller', TODAY).find((need) => need.kind === 'standing')?.feedKeys).toEqual([
-      'gr:most_read:thriller',
-      'gr:most_read:mystery',
-    ]);
+    expect(fantasy).toHaveLength(16);
+    expect(fantasy.filter((need) => need.kind === 'standing')).toHaveLength(8);
+    expect(new Set(fantasy.map(historyKey)).size).toBe(16);
+    expect(fantasy.filter((need) => need.feedKeys.includes('ap:chart:fr:fantasy'))).toHaveLength(5);
+    expect(historyNeeds('mystery-thriller', TODAY).find((need) => need.kind === 'standing' && !need.feedKeys[0].startsWith('ap:'))?.feedKeys).toEqual(
+      ['gr:most_read:thriller', 'gr:most_read:mystery'],
+    );
   });
 });

@@ -93,6 +93,14 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-see-all"]').attributes('href')).toBe('/discover/shelves/top-week?tab=fantasy&lang=fr')
   })
 
+  it('asks for French books at once when the address says Français, and shows Français chosen', async () => {
+    const { wrapper } = await render('/discover?lang=fr')
+    expect(mocks.fetchTab).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchTab).toHaveBeenCalledWith('all', 'fr')
+    expect(wrapper.find('[data-testid="discover-lang-fr"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-testid="discover-lang-all"]').attributes('aria-pressed')).toBe('false')
+  })
+
   it('opens a book on the shelf in the library and any other in the in-app sheet, never on Goodreads', async () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     const { wrapper, router } = await render()

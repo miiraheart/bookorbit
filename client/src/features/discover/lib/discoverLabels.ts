@@ -58,8 +58,11 @@ export function basisText(dt: Translate, basis: DiscoverBasis | null): string | 
     case 'globalFiltered':
     case 'globalFilteredShelf':
     case 'dated':
-    case 'frGenreChart':
+    case 'appleChart':
+    case 'appleSoFar':
       return dt(`basis.${basis.key}.${period}`)
+    case 'appleNightly':
+      return dt(`basis.appleNightly.${period}`, { nights: basis.params.nights, since: shortDate(String(basis.params.since)) })
     case 'becauseGenre':
       return dt('basis.becauseGenre', { title: String(basis.params.title) })
     case 'hype':

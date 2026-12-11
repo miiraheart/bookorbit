@@ -5,10 +5,13 @@ import { readBoundedText } from '../../common/utils/bounded-response';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace } from './discover-pace';
 
-/** Goodreads asked for proof of a browser: the whole pass stops instead of pressing on. */
+/** A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on; another site stops only its own source. */
 export class DiscoverChallengeError extends Error {
-  constructor(readonly path: string) {
-    super(`bot challenge on ${path}`);
+  constructor(
+    readonly path: string,
+    readonly host = GOODREADS_HOST,
+  ) {
+    super(host === GOODREADS_HOST ? `bot challenge on ${path}` : `bot challenge on ${host}${path}`);
     this.name = 'DiscoverChallengeError';
   }
 }
@@ -18,8 +21,9 @@ export class DiscoverThrottledError extends Error {
   constructor(
     readonly path: string,
     readonly status: number,
+    readonly host = GOODREADS_HOST,
   ) {
-    super(`throttled on ${path} (HTTP ${status})`);
+    super(host === GOODREADS_HOST ? `throttled on ${path} (HTTP ${status})` : `throttled on ${host}${path} (HTTP ${status})`);
     this.name = 'DiscoverThrottledError';
   }
 }
@@ -66,6 +70,17 @@ export function hasChallengeMarkers(body: string): boolean {
   return isWafChallenge(200, body) || /captcha/i.test(body);
 }
 
+const GOODREADS_HOST = new URL(GOODREADS_ORIGIN.base).hostname;
+
+function hostOf(origin: DiscoverOrigin): string {
+  return new URL(origin.base).hostname;
+}
+
+/** A challenge or throttle from a site other than Goodreads: only that source stops. */
+export function isOtherSiteStop(err: unknown): err is DiscoverChallengeError | DiscoverThrottledError {
+  return (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && err.host !== GOODREADS_HOST;
+}
+
 function isChallenge(status: number, body: string): boolean {
   if (status === 403 || status === 202) return true;
   return (status < 200 || status >= 300) && hasChallengeMarkers(body);
@@ -100,11 +115,12 @@ export class DiscoverFetcher {
     for (let attempt = 0; ; attempt += 1) {
       const { status, body, retryAfterSeconds } = await this.send(path, origin);
       if (status === 404) return null;
-      if (isChallenge(status, body)) throw new DiscoverChallengeError(path);
+      if (isChallenge(status, body)) throw new DiscoverChallengeError(path, hostOf(origin));
       if (status >= 200 && status < 300) return body;
       if (!isRetryable(status)) throw new Error(`HTTP ${status} on ${path}`);
       const wait = Math.max(this.limits.retryWaitsMs[attempt] ?? 0, (retryAfterSeconds ?? 0) * 1000);
-      if (attempt >= this.limits.retryWaitsMs.length || wait > this.limits.maxRetryAfterMs) throw new DiscoverThrottledError(path, status);
+      if (attempt >= this.limits.retryWaitsMs.length || wait > this.limits.maxRetryAfterMs)
+        throw new DiscoverThrottledError(path, status, hostOf(origin));
       await this.deps.sleep(wait);
     }
   }

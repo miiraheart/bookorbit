@@ -54,10 +54,14 @@ export const FR: DiscoverMessages = {
       year: 'D’après les plus lus de l’année filtrés par genre, puis les favoris de toujours du genre',
     },
     dated: { month: 'Livres populaires parus ce mois-ci', year: 'Livres populaires parus cette année' },
-    frGenreChart: {
-      week: 'Les plus lus en France cette semaine, dans ce genre',
-      month: 'Les plus lus en France ce mois-ci, dans ce genre',
-      year: 'Les plus lus en France cette année, dans ce genre',
+    appleChart: { week: 'Meilleures ventes Apple Books France ce soir, éditions françaises seulement' },
+    appleSoFar: {
+      month: 'Meilleures ventes Apple Books France ce soir : le classement du mois commence après 7 nuits gardées',
+      year: 'Meilleures ventes Apple Books France ce soir : le classement de l’année commence après 30 nuits gardées',
+    },
+    appleNightly: {
+      month: 'Apple Books France, {nights, plural, one {# classement nocturne} other {# classements nocturnes}} depuis le {since}',
+      year: 'Apple Books France, {nights, plural, one {# classement nocturne} other {# classements nocturnes}} depuis le {since}',
     },
     newReleases: 'Nouveautés classées dans ce genre',
     newReleasesMix: 'Nouveautés dans les genres que vous lisez le plus',

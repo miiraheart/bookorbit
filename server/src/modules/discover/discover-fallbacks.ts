@@ -45,11 +45,11 @@ export function withFallback(input: ShelfInput, shelf: ShelfDraft): ShelfDraft {
   const params = { lang: input.lang, genre: genre ?? 'all' };
   const period = PERIOD[shelf.key];
   if (period) {
-    if (!genre) return { ...shelf, notice: { key: 'noChart', params: { ...params, period } } };
+    if (!genre && input.lang !== 'fr') return { ...shelf, notice: { key: 'noChart', params: { ...params, period } } };
     const site = siteChartPicks(input, period);
     return {
       ...shelf,
-      notice: { key: 'noGenreChart', params: { ...params, period } },
+      notice: { key: genre ? 'noGenreChart' : 'noChart', params: { ...params, period } },
       basis: site.basis,
       picks: site.picks.map((p, index) => ({ ...p, rank: index + 1 })),
     };

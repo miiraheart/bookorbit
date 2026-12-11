@@ -56,7 +56,7 @@ describe('Discover shelves', () => {
   });
 
   it("uses the genre's own nightly charts once seven nights are kept", () => {
-    const monthNow = historyNeeds('fantasy', TODAY).filter((need) => need.kind === 'standing')[0];
+    const monthNow = historyNeeds('fantasy', TODAY).filter((need) => need.kind === 'standing' && !need.feedKeys[0].startsWith('ap:'))[0];
     const history = {
       previous: new Map(),
       standings: new Map([[historyKey(monthNow), { ids: [9, 1, 7, 8], nights: 7, firstNight: shiftDate(TODAY, -6) }]]),
@@ -74,8 +74,12 @@ describe('Discover shelves', () => {
   it('reads the All tab top 10s from the site charts, and from the France charts in French, leaving out the France widget there', () => {
     const list = [
       ...entries('gr:chart:all:week', 'chart', 'all', [book(1), book(2)]),
-      ...entries('gr:chart:fr:week', 'chart', 'all', [book(3, { languages: ['fr'] }), book(4, { languages: ['en', 'fr'] })]),
-      ...entries('gr:award:goncourt', 'award', 'literary-fiction', [book(5, { languages: ['fr'] })], {
+      ...entries('gr:chart:fr:week', 'chart', 'all', [
+        book(3, { languages: ['fr'], language: 'fr' }),
+        book(4, { languages: ['en', 'fr'], frTitle: 'Le livre 4' }),
+        book(6, { languages: ['en', 'fr'] }),
+      ]),
+      ...entries('gr:award:goncourt', 'award', 'literary-fiction', [book(5, { languages: ['fr'], language: 'fr' })], {
         awardName: 'Prix Goncourt',
         awardYear: 2026,
         awardRole: 'winner',
@@ -84,7 +88,7 @@ describe('Discover shelves', () => {
     const all = buildShelves(input(list, { tab: 'all' }));
     expect(ids(shelf(all, 'top-week')!.picks)).toEqual([1, 2]);
     expect(shelf(all, 'france')!.columns.map((column) => [column.period, ids(column.picks)])).toEqual([
-      ['week', [3, 4]],
+      ['week', [3, 4, 6]],
       ['month', []],
       ['year', []],
     ]);
@@ -96,7 +100,11 @@ describe('Discover shelves', () => {
   });
 
   it('keeps a book that is in both languages under both filters', () => {
-    const list = entries('gr:new:fantasy', 'new', 'fantasy', [book(1, { languages: ['en', 'fr'] }), book(2), book(3, { languages: ['fr'] })]);
+    const list = entries('gr:new:fantasy', 'new', 'fantasy', [
+      book(1, { languages: ['en', 'fr'], frTitle: 'Livre 1' }),
+      book(2),
+      book(3, { languages: ['fr'], language: 'fr' }),
+    ]);
     expect(ids(shelf(buildShelves(input(list, { lang: 'en' })), 'new-releases')!.picks)).toEqual([1, 2]);
     expect(ids(shelf(buildShelves(input(list, { lang: 'fr' })), 'new-releases')!.picks)).toEqual([1, 3]);
   });

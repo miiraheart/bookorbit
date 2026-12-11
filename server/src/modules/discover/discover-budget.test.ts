@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { DISCOVER_POLITENESS } from './discover.config';
-import { awardPass, DAY, nightlyPaths, NOW, periodicPass, setup, storedList } from './discover-refresh.test-helpers';
+import { DISCOVER_MATCHING } from './discover-french.config';
+import { appleLookups, awardPass, DAY, nightlyPaths, NOW, periodicPass, setup, storedList } from './discover-refresh.test-helpers';
 import { GENRE_SOURCES } from './discover-sources.config';
 
-/** Four Wikipedia prize pages and at most 25 winners matched by autocomplete, on the twice-weekly nights. */
-const FRENCH_WIKI = 4 + 25;
+/** Four Wikipedia prize pages and the winners matched with the lookups Apple's books left, on the twice-weekly nights. */
+const FRENCH_WIKI = 4 + DISCOVER_MATCHING.lookupsPerRun - appleLookups;
 /** The French genre prizes' Goodreads pages in this harness (paged ones up to their page cap, the others answer 404 once). */
 const FRENCH_AWARDS = 11;
 
@@ -29,7 +30,7 @@ describe('Discover request budget', () => {
   });
 
   /** 46 award pages here: two Choice indexes and their 26 categories, then one page per prize (Goodreads needs a second for some). */
-  it('keeps every kind of night under about 150 requests, and the admin pass under the cap', async () => {
+  it('keeps every kind of night under about 160 requests (16 minutes), and the admin pass under the cap', async () => {
     const plain = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)]);
     const twiceWeekly = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - 3 * DAY)]);
     const awards = await requestsFor([...awardPass(NOW - 7 * DAY), ...periodicPass(NOW - 3 * DAY)]);
@@ -40,8 +41,8 @@ describe('Discover request budget', () => {
       awards: nightlyPaths.length + 45 + 46 + FRENCH_AWARDS,
       admin: nightlyPaths.length + 27 + FRENCH_WIKI + 45 + 46 + FRENCH_AWARDS,
     });
-    expect(Math.max(plain, twiceWeekly, awards)).toBeLessThan(150);
+    expect(Math.max(plain, twiceWeekly, awards)).toBeLessThan(160);
     expect(admin).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
-    expect((Math.max(plain, twiceWeekly, awards) * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(15);
+    expect((Math.max(plain, twiceWeekly, awards) * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(16);
   }, 60_000);
 });

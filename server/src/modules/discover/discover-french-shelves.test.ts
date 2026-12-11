@@ -3,7 +3,8 @@ import type { DiscoverShelfKey } from '@bookorbit/types';
 
 import { discoverEntry } from './discover.fixtures';
 import { storedList } from './discover-refresh.test-helpers';
-import { EMPTY_HISTORY } from './discover-rankings';
+import { historyNeeds } from './discover-chart-shelves';
+import { EMPTY_HISTORY, historyKey } from './discover-rankings';
 import { toDiscoverItem } from './discover-rows';
 import type { ShelfInput } from './discover-shelf-input';
 import { buildShelves } from './discover-shelves';
@@ -16,15 +17,23 @@ function entries(feedKey: string, shelf: StoredDiscoverEntry['shelf'], tab: stri
   return items.map((item, index) => discoverEntry(item, { feedKey, shelf, tab, rank: index + 1, ...extra }));
 }
 
-const fr = (id: number, extra: ItemPart = {}): ItemPart => ({ id, title: `Livre ${id}`, genreTabs: ['fantasy'], languages: ['fr'], ...extra });
+const fr = (id: number, extra: ItemPart = {}): ItemPart => ({
+  id,
+  title: `Livre ${id}`,
+  genreTabs: ['fantasy'],
+  languages: ['fr'],
+  language: 'fr',
+  ...extra,
+});
 const en = (id: number, extra: ItemPart = {}): ItemPart => ({ id, title: `Book ${id}`, genreTabs: ['fantasy'], languages: ['en'], ...extra });
+const TODAY = '2026-12-11';
 const won = (name: string, year: number) => ({ awardName: name, awardYear: year, awardRole: 'winner' as const });
 
 function input(list: StoredDiscoverEntry[], extra: Partial<ShelfInput> = {}): ShelfInput {
   return {
     tab: 'fantasy',
     lang: 'fr',
-    today: '2026-12-11',
+    today: TODAY,
     topTabs: ['fantasy'],
     entries: list,
     items: new Map(list.map((entry) => [entry.item.id, entry.item])),
@@ -39,26 +48,28 @@ const shelf = (shelves: ReturnType<typeof buildShelves>, key: DiscoverShelfKey) 
 const ids = (picks: { item: { id: number } }[]) => picks.map((p) => p.item.id);
 
 describe('Discover shelves in French', () => {
-  it("ranks a genre's French top 10 from the France chart, keeping that genre's books and numbering them anew", () => {
-    const list = entries('gr:chart:fr:week', 'chart', 'all', [fr(1), fr(2, { genreTabs: ['romance'] }), fr(3), fr(4), fr(5)]);
-    const week = shelf(buildShelves(input(list)), 'top-week');
+  it("ranks a genre's French top 10s from Apple Books France, month and year saying they wait for kept nights", () => {
+    const list = entries('ap:chart:fr:fantasy', 'chart', 'fantasy', [fr(1), fr(3), fr(4), fr(5)]);
+    const shelves = buildShelves(input(list));
+    const week = shelf(shelves, 'top-week');
     expect(ids(week.picks)).toEqual([1, 3, 4, 5]);
     expect(week.picks.map((p) => p.rank)).toEqual([1, 2, 3, 4]);
-    expect(week.basis).toEqual({ key: 'frGenreChart', params: { period: 'week' } });
+    expect(week.basis).toEqual({ key: 'appleChart', params: { period: 'week' } });
     expect(week.notice).toBeNull();
+    expect(shelf(shelves, 'top-month').basis).toEqual({ key: 'appleSoFar', params: { period: 'month' } });
+    const monthNow = historyNeeds('fantasy', TODAY).filter((need) => need.kind === 'standing' && need.feedKeys[0] === 'ap:chart:fr:fantasy')[0];
+    const history = { previous: new Map(), standings: new Map([[historyKey(monthNow), { ids: [5, 4, 3, 1], nights: 9, firstNight: '2026-12-03' }]]) };
+    const month = shelf(buildShelves(input(list, { history })), 'top-month');
+    expect(ids(month.picks)).toEqual([5, 4, 3, 1]);
+    expect(month.basis).toEqual({ key: 'appleNightly', params: { nights: 9, since: '2026-12-03', period: 'month' } });
   });
 
-  it('says when a genre has no French chart, and shows the France chart of every genre instead', () => {
-    const list = entries('gr:chart:fr:month', 'chart', 'all', [
-      fr(1),
-      fr(2, { genreTabs: ['romance'] }),
-      fr(3, { genreTabs: [] }),
-      fr(4, { genreTabs: [] }),
-    ]);
-    const month = shelf(buildShelves(input(list, { tab: 'horror' })), 'top-month');
-    expect(month.notice).toEqual({ key: 'noGenreChart', params: { lang: 'fr', genre: 'horror', period: 'month' } });
-    expect(ids(month.picks)).toEqual([1, 2, 3, 4]);
-    expect(month.basis).toEqual({ key: 'goodreadsChart', params: { period: 'month', country: 'fr' } });
+  it("falls back from a genre's empty Apple chart to the whole French store's, saying so", () => {
+    const list = entries('ap:chart:fr:all', 'chart', 'all', [fr(1), fr(2, { genreTabs: ['romance'] }), fr(3), fr(4)]);
+    const week = shelf(buildShelves(input(list, { tab: 'horror' })), 'top-week');
+    expect(week.notice).toEqual({ key: 'noGenreChart', params: { lang: 'fr', genre: 'horror', period: 'week' } });
+    expect(ids(week.picks)).toEqual([1, 2, 3, 4]);
+    expect(week.basis).toEqual({ key: 'appleChart', params: { period: 'week' } });
   });
 
   it("shows a genre's French prize winners among its award winners, and keeps English prizes out of French", () => {
@@ -103,6 +114,20 @@ describe('Discover shelves in French', () => {
     expect(releases.notice).toEqual({ key: 'noFrenchNew', params: { lang: 'fr', genre: 'fantasy' } });
     expect(ids(releases.picks)).toEqual([5, 6, 7, 8]);
     expect(releases.basis).toEqual({ key: 'frenchPrizes', params: {} });
+  });
+
+  it('leaves out English editions France reads on Goodreads, unless their French edition is known', () => {
+    const readInFrance = (id: number, extra: ItemPart = {}) => en(id, { languages: ['en', 'fr'], ...extra });
+    const list = entries('gr:chart:fr:week', 'chart', 'all', [
+      readInFrance(1),
+      readInFrance(2, { frTitle: 'Quatrième aile' }),
+      fr(3),
+      readInFrance(4),
+    ]);
+    const shelves = buildShelves(input(list, { tab: 'all' }));
+    expect(ids(shelf(shelves, 'top-week').picks)).toEqual([2, 3]);
+    expect(shelves.flatMap((s) => [...s.picks, ...s.columns.flatMap((c) => c.picks)]).some((p) => [1, 4].includes(p.item.id))).toBe(false);
+    expect(ids(shelf(buildShelves(input(list, { tab: 'all', lang: 'all' })), 'france').columns[0].picks)).toEqual([1, 2, 3, 4]);
   });
 
   it('keeps an empty core shelf on the page with its notice in English too, instead of dropping it', () => {

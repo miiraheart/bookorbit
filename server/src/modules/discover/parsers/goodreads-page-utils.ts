@@ -29,7 +29,8 @@ export function bookIdFromHref(href: string | undefined): string | null {
 }
 
 /** Covers are only taken from Goodreads' own image hosts, over https; anything else is no cover. */
-const COVER_HOST_RE = /(^|\.)gr-assets\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com)$/;
+const COVER_HOST_RE =
+  /(^|\.)(gr-assets|mzstatic)\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com|covers\.openlibrary\.org)$/;
 
 export function safeCover(src: string | undefined | null): string | null {
   if (!src) return null;

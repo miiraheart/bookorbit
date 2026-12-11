@@ -60,6 +60,17 @@ export function unmatchedBook(winner: Pick<WikiWinner, 'title' | 'author'>): Par
   };
 }
 
+/** A book a store lists by ISBN, with its own title, author and cover. */
+export interface IsbnBook {
+  isbn13: string;
+  title: string;
+  author: string;
+  coverUrl: string | null;
+  publishedYear: number | null;
+}
+
+export const isbnKey = (book: Pick<IsbnBook, 'isbn13'>) => `isbn:${book.isbn13}`;
+
 export interface StoredMatch {
   goodreadsId: string | null;
   checkedAt: Date;
@@ -96,17 +107,43 @@ export class TitleMatcher {
     return books;
   }
 
+  /**
+   * Books known by ISBN (a store's chart): the Goodreads edition with that ISBN, by the same cached and
+   * budgeted autocomplete; a book without a Goodreads edition stays as its title, author and cover.
+   */
+  async resolveIsbns(books: readonly IsbnBook[]): Promise<ParsedBook[]> {
+    const known = await this.store.matches(books.map(isbnKey));
+    const resolved: ParsedBook[] = [];
+    for (const book of books) {
+      const found = await this.lookup(isbnKey(book), known.get(isbnKey(book)), book.isbn13, () => true);
+      const own: ParsedBook = { ...unmatchedBook(book), coverUrl: book.coverUrl, publishedYear: book.publishedYear };
+      resolved.push(found ? { ...own, ...found, title: book.title, coverUrl: book.coverUrl ?? found.coverUrl ?? null, source: 'goodreads' } : own);
+    }
+    return resolved;
+  }
+
   private async one(winner: WikiWinner, known: StoredMatch | undefined): Promise<ParsedBook> {
-    if (known?.goodreadsId) return { ...unmatchedBook(winner), goodreadsId: known.goodreadsId, source: 'goodreads' };
+    const found = await this.lookup(matchKey(winner), known, `${winner.title} ${winner.author}`, (hit) => sameBook(winner, hit));
+    return found ? { ...unmatchedBook(winner), ...found, source: 'goodreads' } : unmatchedBook(winner);
+  }
+
+  /** The Goodreads book for a key: its kept id, or the hit asked once (budget allowing) and kept; null when unknown. */
+  private async lookup(
+    key: string,
+    known: StoredMatch | undefined,
+    query: string,
+    accept: (hit: AutocompleteBook) => boolean,
+  ): Promise<Partial<AutocompleteBook> | null> {
+    if (known?.goodreadsId) return { goodreadsId: known.goodreadsId };
     const fresh = known && this.now() - known.checkedAt.getTime() < DISCOVER_MATCHING.retryMissAfterMs;
-    if (fresh || this.lookups >= this.budget) return unmatchedBook(winner);
+    if (fresh || this.lookups >= this.budget) return null;
     this.lookups += 1;
-    const path = `/book/auto_complete?format=json&q=${encodeURIComponent(`${winner.title} ${winner.author}`)}`;
+    const path = `/book/auto_complete?format=json&q=${encodeURIComponent(query)}`;
     const body = await this.fetcher.page(path);
     const hits = body === null ? [] : parseAutocomplete(body);
     if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
-    const hit = hits.find((candidate) => sameBook(winner, candidate)) ?? null;
-    await this.store.saveMatch(matchKey(winner), hit?.goodreadsId ?? null, new Date(this.now()));
-    return hit ? { ...hit, title: hit.title, source: 'goodreads' } : unmatchedBook(winner);
+    const hit = hits.find(accept) ?? null;
+    await this.store.saveMatch(key, hit?.goodreadsId ?? null, new Date(this.now()));
+    return hit;
   }
 }
