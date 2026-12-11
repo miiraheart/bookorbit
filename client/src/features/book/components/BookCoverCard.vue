@@ -700,9 +700,11 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               class="flex items-center gap-[3px] bg-black/60 rounded-full px-1.5 py-0.5 transition-opacity duration-150"
               :class="restFadeClass"
             >
-              <CardBadgeTip :label="t('book.editions.card.count', { count: editionCount })" class="flex items-center gap-[3px]">
-                <Layers class="size-[9px] text-white" aria-hidden="true" />
-                <span class="text-[9px] font-bold text-white leading-none" aria-hidden="true">{{ formatNumber(editionCount) }}</span>
+              <CardBadgeTip :label="t('book.editions.card.count', { count: editionCount })">
+                <span class="flex items-center gap-[3px]">
+                  <Layers class="size-[9px] text-white" aria-hidden="true" />
+                  <span class="text-[9px] font-bold text-white leading-none" aria-hidden="true">{{ formatNumber(editionCount) }}</span>
+                </span>
               </CardBadgeTip>
             </div>
           </div>
@@ -713,7 +715,8 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 bg-black/60 rounded-full px-1.5 py-0.5 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
-            <CardBadgeTip :label="ratingTooltip" class="flex items-center gap-0.5">
+            <CardBadgeTip :label="ratingTooltip">
+            <span class="flex items-center gap-0.5">
             <template v-if="book.rating != null">
               <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
               <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
@@ -722,6 +725,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               <Star class="size-3 text-white/80" />
               <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
             </template>
+            </span>
             </CardBadgeTip>
           </div>
 

@@ -47,8 +47,8 @@ function kindTooltip(entry: CardFormatKind): string {
     data-testid="card-formats-row"
   >
     <CardBadgeTip v-if="readAlongReady" :label="t(readAlongMarkKey('ready'))">
-      <span class="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm" data-testid="card-read-along">
-        <ReadAlongIcon :size="11" />
+      <span class="flex h-4 items-center justify-center rounded-xs bg-emerald-600 px-1 text-white shadow-sm" data-testid="card-read-along">
+        <ReadAlongIcon :size="13" />
       </span>
     </CardBadgeTip>
     <CardBadgeTip v-for="entry in kinds" :key="entry.kind" :label="kindTooltip(entry)">
