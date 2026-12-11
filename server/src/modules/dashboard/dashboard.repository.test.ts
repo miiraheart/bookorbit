@@ -65,7 +65,7 @@ describe('DashboardRepository', () => {
     const db = { select: vi.fn(), execute: vi.fn() };
     const repo = new DashboardRepository(db as never);
 
-    await expect(repo.findRecentlyAddedBookIds([], 20)).resolves.toEqual([]);
+    await expect(repo.findRecentlyAddedBookIds([], 1, 20)).resolves.toEqual([]);
     await expect(repo.findContinueReadingBookIds([], 1, 20)).resolves.toEqual([]);
     await expect(repo.findContinueListeningBookIds([], 1, 20)).resolves.toEqual([]);
     await expect(repo.findWantToReadBookIds([], 1, 20)).resolves.toEqual([]);
@@ -77,35 +77,48 @@ describe('DashboardRepository', () => {
     expect(db.execute).not.toHaveBeenCalled();
   });
 
-  it('maps recently added rows to id list', async () => {
-    const listChain = makeLimitChain([{ id: 5 }, { id: 2 }]);
-    const db = { select: vi.fn().mockReturnValue(listChain) };
+  it('lists recently added books newest first, folding linked editions into their representative', async () => {
+    const db = { execute: vi.fn().mockResolvedValue({ rows: [{ card_id: 5 }, { card_id: 2 }] }) };
     const repo = new DashboardRepository(db as never);
 
-    const result = await repo.findRecentlyAddedBookIds([10], 2);
+    const result = await repo.findRecentlyAddedBookIds([10], 55, 2);
+    const query = new PgDialect().sqlToQuery(db.execute.mock.calls[0]?.[0] as SQL);
+    const text = query.sql.replaceAll(/\s+/g, ' ');
 
     expect(result).toEqual([5, 2]);
-    expect(listChain.limit).toHaveBeenCalledWith(2);
+    expect(text).toContain('link_members AS MATERIALIZED');
+    expect(text).toContain('coalesce(rep.id, "books"."id") AS card_id');
+    expect(text).toContain('rep.pref_rn = 1');
+    expect(text).toContain('lm.sort_rn > 1');
+    expect(text).toContain('row_number() OVER (PARTITION BY bl.group_id ORDER BY "books"."added_at" DESC, "books"."id" DESC) AS sort_rn');
+    expect(query.params).toEqual(expect.arrayContaining([10, 55, 2]));
   });
 
-  it('maps continue-reading rows to id list and excludes unread plus terminal read statuses', async () => {
+  it('keeps one in-progress edition per work on continue reading, the one read most recently', async () => {
+    const reading = { id: sql`id`, lastReadAt: sql`last_read_at`, workRank: sql`work_rank` };
+    const readingChain = { ...makeLimitChain([]), as: vi.fn().mockReturnValue(reading) };
+    readingChain.from.mockReturnValue(readingChain);
+    readingChain.leftJoin.mockReturnValue(readingChain);
+    readingChain.where.mockReturnValue(readingChain);
     const listChain = makeLimitChain([{ id: 40 }, { id: 9 }]);
-    const db = { select: vi.fn().mockReturnValue(listChain) };
+    const db = { select: vi.fn().mockReturnValueOnce(readingChain).mockReturnValue(listChain) };
     const repo = new DashboardRepository(db as never);
 
     const result = await repo.findContinueReadingBookIds([8], 55, 10);
-    const whereArg = listChain.where.mock.calls[0]?.[0];
-    const whereValues = collectValues(whereArg);
+    const whereValues = collectValues(readingChain.where.mock.calls[0]?.[0]);
 
     expect(result).toEqual([40, 9]);
-    expect(listChain.leftJoin).toHaveBeenCalledTimes(3);
-    expect(listChain.leftJoin.mock.calls[0]?.[0]).toBe(bookFiles);
-    expect(listChain.leftJoin.mock.calls[1]?.[0]).toBe(readingProgress);
-    expect(listChain.leftJoin.mock.calls[2]?.[0]).toBe(userBookStatus);
-    expect(listChain.leftJoin.mock.calls.some((call) => call[0] === audiobookProgress)).toBe(false);
+    expect(readingChain.leftJoin).toHaveBeenCalledTimes(3);
+    expect(readingChain.leftJoin.mock.calls[0]?.[0]).toBe(bookFiles);
+    expect(readingChain.leftJoin.mock.calls[1]?.[0]).toBe(readingProgress);
+    expect(readingChain.leftJoin.mock.calls[2]?.[0]).toBe(userBookStatus);
+    expect(readingChain.leftJoin.mock.calls.some((call) => call[0] === audiobookProgress)).toBe(false);
     expect(whereValues).toEqual(expect.arrayContaining(['unread', 'read', 'skimmed', 'abandoned']));
-    expect(listChain.innerJoin).not.toHaveBeenCalled();
-    expect(listChain.orderBy).toHaveBeenCalledTimes(1);
+    const workRank = compileSql((db.select.mock.calls[0]?.[0] as { workRank: { sql: SQL } }).workRank.sql);
+    expect(workRank).toContain("partition by coalesce('g' || (SELECT bl.group_id FROM book_links bl");
+    expect(workRank).toContain('"reading_progress"."last_read_at" desc nulls last, "books"."id" desc');
+    expect(compileSql(listChain.where.mock.calls[0]?.[0])).toBe('work_rank = 1');
+    expect(compileSql(listChain.orderBy.mock.calls[0]?.[0])).toBe('last_read_at desc nulls last');
     expect(listChain.limit).toHaveBeenCalledWith(10);
   });
 
@@ -137,7 +150,9 @@ describe('DashboardRepository', () => {
       expect(sql).toContain('lower("book_files"."format") = \'epub\'');
       expect(sql).toContain('"reading_progress"."narration_percentage" > 0 and "reading_progress"."narration_percentage" < 100');
       expect(sql).toContain('group by "books"."id"');
-      expect(sql).toContain('order by max("listened_at") desc, "books"."id" desc');
+      expect(sql).toContain('order by max("listened_at") desc, "books"."id" desc) as "work_rank"');
+      expect(sql).toContain("partition by coalesce('g' || (SELECT bl.group_id FROM book_links bl");
+      expect(sql).toContain('"listening" where "work_rank" = 1 order by "listened_at" desc, "id" desc');
       expect(params).toEqual(expect.arrayContaining([55, 8, 10, 'unread', 'read', 'skimmed', 'abandoned']));
     });
 
@@ -153,12 +168,12 @@ describe('DashboardRepository', () => {
       expect(narration).toContain('"reading_progress"."narration_updated_at" is not null');
     });
 
-    it('counts each book once when it has an audiobook and narration under way', async () => {
+    it('counts each work once when it has an audiobook and narration under way', async () => {
       const { repo, queries } = repositoryAnswering([{ value: 3 }]);
 
       await expect(repo.countContinueListeningBooks([8], 55)).resolves.toBe(3);
 
-      expect(queries[0]!.sql).toContain('count(distinct "books"."id")');
+      expect(queries[0]!.sql).toContain("count(distinct coalesce('g' || (SELECT bl.group_id FROM book_links bl");
       expect(queries[0]!.sql).toContain(' union all ');
     });
   });
@@ -266,7 +281,10 @@ describe('DashboardRepository', () => {
     expect(queryText).toMatch(
       /not exists \( select 1 from "user_book_status" where "user_book_status"\."book_id" = "books"\."id" and .*? offset 0 \)/,
     );
-    expect(queryText.match(/offset 0/g)).toHaveLength(6);
+    expect(queryText.match(/offset 0/g)).toHaveLength(8);
+    expect(queryText).toContain(
+      'inner join "book_links" other_link on other_link.group_id = own_link.group_id and other_link.book_id < own_link.book_id',
+    );
     expect(queryText).not.toContain('left join "user_book_status"');
     expect(queryText).toContain('where forward_candidate.id is null');
     expect(queryText).toContain('order by "books"."id" desc');

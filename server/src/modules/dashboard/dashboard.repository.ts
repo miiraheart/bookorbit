@@ -5,10 +5,12 @@ import { BOOK_FORMATS, isAudioFormat, type ContentFilterRules, type ReadStatus }
 
 import { DB } from '../../db';
 import { workKeySql } from '../../db/book-work-key';
+import { LINK_FOLDED_BY_SORT_SQL, linkMembersCte } from '../../db/link-collapse-sql';
 import * as schema from '../../db/schema';
 import {
   audiobookProgress,
   bookFiles,
+  bookLinks,
   bookMetadata,
   books,
   collectionBooks,
@@ -50,22 +52,37 @@ export class DashboardRepository {
 
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  /**
+   * Newest first, one card per work: linked editions fold the way a library listing folds them. The
+   * card is the group's representative (`linkMembersCte`: present, last read by this viewer, then an
+   * audiobook, then the lead) at the position of the newest edition.
+   */
   async findRecentlyAddedBookIds(
     accessibleLibraryIds: number[],
+    userId: number,
     limit: number,
     contentFilters?: ContentFilterRules,
     options: ScrollerSelectionOptions = {},
   ): Promise<number[]> {
     if (accessibleLibraryIds.length === 0) return [];
     const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
-    const rows = await this.db
-      .select({ id: books.id })
-      .from(books)
-      .where(and(inArray(books.libraryId, accessibleLibraryIds), ...cfClauses, ...selectionClauses(options)))
-      .orderBy(desc(books.addedAt), desc(books.id))
-      .limit(limit);
+    const visibleWhere = and(inArray(books.libraryId, accessibleLibraryIds), ...cfClauses, ...selectionClauses(options))!;
+    const result = await this.db.execute<{ card_id: number }>(sql`
+      WITH ${linkMembersCte(visibleWhere, userId, [sql`${books.addedAt} DESC`, sql`${books.id} DESC`])}
+      page AS (
+        SELECT coalesce(rep.id, ${books.id}) AS card_id, ${books.addedAt} AS added_at, ${books.id} AS id
+        FROM ${books}
+        LEFT JOIN ${bookMetadata} ON ${bookMetadata.bookId} = ${books.id}
+        LEFT JOIN link_members member ON member.id = ${books.id} AND member.matched_members > 1
+        LEFT JOIN link_members rep ON rep.group_id = member.group_id AND rep.pref_rn = 1
+        WHERE ${visibleWhere} AND ${LINK_FOLDED_BY_SORT_SQL}
+        ORDER BY ${books.addedAt} DESC, ${books.id} DESC
+        LIMIT ${limit}
+      )
+      SELECT card_id FROM page ORDER BY added_at DESC, id DESC
+    `);
 
-    return rows.map((row) => row.id);
+    return result.rows.map((row) => Number(row.card_id));
   }
 
   /**
@@ -88,7 +105,7 @@ export class DashboardRepository {
     if (accessibleLibraryIds.length === 0) return 0;
     const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
     const rows = await this.db
-      .select({ value: sql<number>`count(*)::int` })
+      .select({ value: sql<number>`count(distinct ${workKeySql(books.id)})::int` })
       .from(books)
       .where(and(inArray(books.libraryId, accessibleLibraryIds), gte(books.addedAt, sql`date_trunc('month', now())`), ...cfClauses));
 
@@ -105,8 +122,17 @@ export class DashboardRepository {
     if (accessibleLibraryIds.length === 0) return [];
 
     const cfClauses = [...(contentFilters ? buildContentFilterClauses(contentFilters, this.db) : []), ...selectionClauses(options)];
-    const rows = await this.db
-      .select({ id: books.id })
+    // Two editions of one work in progress show once, as the one read most recently: the copy the
+    // reader is actually in, which is also the one a library listing would show for them.
+    const reading = this.db
+      .select({
+        id: sql<number>`${books.id}`.as('id'),
+        lastReadAt: sql<Date | null>`${readingProgress.lastReadAt}`.as('last_read_at'),
+        workRank:
+          sql<number>`row_number() over (partition by ${workKeySql(books.id)} order by ${readingProgress.lastReadAt} desc nulls last, ${books.id} desc)`.as(
+            'work_rank',
+          ),
+      })
       .from(books)
       .leftJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
       .leftJoin(readingProgress, and(eq(readingProgress.bookFileId, bookFiles.id), eq(readingProgress.userId, userId)))
@@ -121,17 +147,22 @@ export class DashboardRepository {
           ...cfClauses,
         ),
       )
-      .orderBy(desc(readingProgress.lastReadAt), desc(books.id))
+      .as('reading');
+    const rows = await this.db
+      .select({ id: reading.id })
+      .from(reading)
+      .where(sql`${reading.workRank} = 1`)
+      .orderBy(sql`${reading.lastReadAt} desc nulls last`, desc(reading.id))
       .limit(limit);
 
-    return rows.map((row) => row.id);
+    return rows.map((row) => Number(row.id));
   }
 
   async countContinueReadingBooks(accessibleLibraryIds: number[], userId: number, contentFilters?: ContentFilterRules): Promise<number> {
     if (accessibleLibraryIds.length === 0) return 0;
     const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
     const rows = await this.db
-      .select({ value: sql<number>`count(*)::int` })
+      .select({ value: sql<number>`count(distinct ${workKeySql(books.id)})::int` })
       .from(books)
       .leftJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
       .leftJoin(readingProgress, and(eq(readingProgress.bookFileId, bookFiles.id), eq(readingProgress.userId, userId)))
@@ -161,8 +192,16 @@ export class DashboardRepository {
 
     const cfClauses = [...(contentFilters ? buildContentFilterClauses(contentFilters, this.db) : []), ...selectionClauses(options)];
     const activity = this.listeningActivity(userId);
-    const rows = await this.db
-      .select({ id: books.id })
+    // Two editions of one work in progress show once, as the one listened to most recently.
+    const listening = this.db
+      .select({
+        id: sql<number>`${books.id}`.as('id'),
+        listenedAt: sql<Date>`max(${activity.listenedAt})`.as('listened_at'),
+        workRank:
+          sql<number>`row_number() over (partition by ${workKeySql(books.id)} order by max(${activity.listenedAt}) desc, ${books.id} desc)`.as(
+            'work_rank',
+          ),
+      })
       .from(books)
       .innerJoin(activity, eq(activity.bookId, books.id))
       .leftJoin(userBookStatus, and(eq(userBookStatus.bookId, books.id), eq(userBookStatus.userId, userId)))
@@ -175,10 +214,15 @@ export class DashboardRepository {
         ),
       )
       .groupBy(books.id)
-      .orderBy(desc(max(activity.listenedAt)), desc(books.id))
+      .as('listening');
+    const rows = await this.db
+      .select({ id: listening.id })
+      .from(listening)
+      .where(sql`${listening.workRank} = 1`)
+      .orderBy(desc(listening.listenedAt), desc(listening.id))
       .limit(limit);
 
-    return rows.map((row) => row.id);
+    return rows.map((row) => Number(row.id));
   }
 
   async countContinueListeningBooks(accessibleLibraryIds: number[], userId: number, contentFilters?: ContentFilterRules): Promise<number> {
@@ -186,7 +230,7 @@ export class DashboardRepository {
     const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
     const activity = this.listeningActivity(userId);
     const rows = await this.db
-      .select({ value: sql<number>`count(distinct ${books.id})::int` })
+      .select({ value: sql<number>`count(distinct ${workKeySql(books.id)})::int` })
       .from(books)
       .innerJoin(activity, eq(activity.bookId, books.id))
       .where(and(inArray(books.libraryId, accessibleLibraryIds), eq(books.status, 'present'), ...cfClauses));
@@ -597,10 +641,22 @@ export class DashboardRepository {
         and earlier_book.status = 'present'
       offset 0
     )`;
+    // One card per work: of linked editions, only the lowest id present in these libraries is drawn.
+    const isWorkLead = sql`not exists (
+      select 1
+      from ${bookLinks} own_link
+      inner join ${bookLinks} other_link on other_link.group_id = own_link.group_id and other_link.book_id < own_link.book_id
+      inner join ${books} other_book on other_book.id = other_link.book_id
+      where own_link.book_id = ${books.id}
+        and other_book.status = 'present'
+        and ${inArray(sql.raw('other_book.library_id'), accessibleLibraryIds)}
+      offset 0
+    )`;
     const eligibility = and(
       inArray(books.libraryId, accessibleLibraryIds),
       eq(books.status, 'present'),
       hasNoProgress,
+      isWorkLead,
       hasNoExcludedReadStatus,
       isSeriesOpener,
       ...cfClauses,
@@ -630,6 +686,12 @@ export class DashboardRepository {
     }
 
     return [...sampledIds, ...fallbackRows.map((row) => row.id)].slice(0, limit);
+  }
+
+  /** What a card's linked editions are matched against: the books this viewer may see. */
+  visibleBooksWhere(accessibleLibraryIds: number[], contentFilters?: ContentFilterRules): SQL {
+    const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
+    return and(inArray(books.libraryId, accessibleLibraryIds), ...cfClauses)!;
   }
 
   /**

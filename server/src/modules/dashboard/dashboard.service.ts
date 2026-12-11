@@ -28,14 +28,19 @@ export class DashboardService {
     private readonly coverStore: BookCoverStore,
   ) {}
 
-  private async loadCardsByIds(bookIds: number[], userId: number): Promise<BookCard[]> {
+  /** Cards in the order given, with their linked editions (the "+N formats" a library card shows). */
+  private async loadCardsByIds(bookIds: number[], user: RequestUser, accessibleLibraryIds: number[]): Promise<BookCard[]> {
     if (bookIds.length === 0) return [];
     const { rows, authorRows, fileRows, genreRows, progressRows, statusRows, narratorRows, tagRows } = await this.bookReadService.findCardsByBookIds(
       bookIds,
-      userId,
+      user.id,
     );
     const cards = assembleBookCards(rows, authorRows, fileRows, genreRows, progressRows, statusRows, narratorRows, tagRows);
     await this.coverStore.enrichCardFaces(cards);
+    await this.bookReadService.attachCardLinks(
+      cards,
+      this.dashboardRepo.visibleBooksWhere(accessibleLibraryIds, user.isSuperuser ? undefined : user.contentFilters),
+    );
     const cardsById = new Map(cards.map((card) => [card.id, card]));
     return bookIds.map((id) => cardsById.get(id)).filter((card): card is BookCard => card != null);
   }
@@ -70,7 +75,7 @@ export class DashboardService {
     this.logger.debug(`[dashboard.card_hydration] [start] userId=${user.id} uniqueBookCount=${uniqueBookIds.length} - shared card hydration started`);
     let cards: BookCard[];
     try {
-      cards = await this.loadCardsByIds(uniqueBookIds, user.id);
+      cards = await this.loadCardsByIds(uniqueBookIds, user, accessibleLibraryIds);
       this.logger.debug(
         `[dashboard.card_hydration] [end] userId=${user.id} uniqueBookCount=${uniqueBookIds.length} resultCount=${cards.length} durationMs=${Date.now() - hydrationStartedAt} - shared card hydration completed`,
       );
@@ -129,7 +134,10 @@ export class DashboardService {
     // which libraries are in play, and asking twice invites them to disagree.
     const accessibleLibraryIds = resolveDashboardLibraryIds(await this.libraryService.findAccessibleLibraryIds(user), user);
     const bookIds = await this.findScrollerBookIdsForLibraries(type, user, clampedLimit, accessibleLibraryIds);
-    const [books, total] = await Promise.all([this.loadCardsByIds(bookIds, user.id), this.countScroller(type, user, accessibleLibraryIds)]);
+    const [books, total] = await Promise.all([
+      this.loadCardsByIds(bookIds, user, accessibleLibraryIds),
+      this.countScroller(type, user, accessibleLibraryIds),
+    ]);
 
     return { books, total };
   }
@@ -221,7 +229,7 @@ export class DashboardService {
     const contentFilters = user.isSuperuser ? undefined : user.contentFilters;
     switch (type) {
       case ScrollerType.RECENTLY_ADDED:
-        return this.dashboardRepo.findRecentlyAddedBookIds(accessibleLibraryIds, clampedLimit, contentFilters, options);
+        return this.dashboardRepo.findRecentlyAddedBookIds(accessibleLibraryIds, user.id, clampedLimit, contentFilters, options);
       case ScrollerType.CONTINUE_READING:
         return this.dashboardRepo.findContinueReadingBookIds(accessibleLibraryIds, user.id, clampedLimit, contentFilters, options);
       case ScrollerType.CONTINUE_LISTENING:
