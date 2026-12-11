@@ -103,9 +103,9 @@ const gridItems = computed(() => {
   const cols = Math.floor((availableWidth.value + gapPx.value) / targetCellSize.value)
   return Number.isFinite(cols) && cols > 0 ? cols : 1
 })
-const itemSecondarySize = computed(() => {
-  return Math.max(1, Math.floor((availableWidth.value + gapPx.value) / gridItems.value))
-})
+// Cells never stretch to fill the row: every card is exactly the chosen cover size wherever it shows,
+// so a rail gutter or a window that fits one column fewer cannot make one library's cards bigger.
+const itemSecondarySize = computed(() => Math.max(1, Math.min(targetCellSize.value, availableWidth.value + gapPx.value)))
 const coverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const aspectMultiplier = computed(() => (coverAspectRatio.value === '1/1' ? 1 : 3 / 2))
 
@@ -131,7 +131,7 @@ const scrollerStyle = computed(() => ({
 
 const staticGridStyle = computed(() => ({
   gap: `${gapPx.value}px`,
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${coverPx.value}px), 1fr))`,
+  gridTemplateColumns: `repeat(auto-fill, min(100%, ${coverPx.value}px))`,
 }))
 
 const staticBooks = computed(() => props.books.filter((slot): slot is BookCard => !isBookPlaceholder(slot)))

@@ -10,14 +10,15 @@ const scrollToItemMock = vi.fn<(index: number, options?: { align?: string }) => 
 vi.mock('vue-virtual-scroller', () => ({
   RecycleScroller: {
     name: 'RecycleScroller',
-    props: ['items'],
+    props: ['items', 'gridItems', 'itemSecondarySize'],
     emits: ['update'],
     methods: {
       scrollToItem(index: number, options?: { align?: string }) {
         scrollToItemMock(index, options)
       },
     },
-    template: '<div data-testid="recycle-scroller"><slot v-for="item in items" :key="item.id" :item="item" /></div>',
+    template:
+      '<div data-testid="recycle-scroller" :data-columns="gridItems" :data-cell="itemSecondarySize"><slot v-for="item in items" :key="item.id" :item="item" /></div>',
   },
 }))
 
@@ -102,6 +103,27 @@ describe('VirtualBookGrid', () => {
 
     expect(wrapper.find('[data-testid="recycle-scroller"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="book-grid-static"]').exists()).toBe(false)
+  })
+
+  it('keeps every card at the chosen cover size, whatever the width left beside it', async () => {
+    const widths = [1000, 800, 1300]
+    for (const width of widths) {
+      window.innerWidth = width
+      window.dispatchEvent(new Event('resize'))
+      const wrapper = mount(VirtualBookGrid, { props: { books: [makeBook(1)], coverSize: 130, gridGap: 28 } })
+      await nextTick()
+      const scroller = wrapper.get('[data-testid="recycle-scroller"]')
+
+      expect(scroller.attributes('data-cell')).toBe('158')
+      expect(Number(scroller.attributes('data-columns'))).toBe(Math.floor((width - 48 + 28) / 158))
+      wrapper.unmount()
+    }
+  })
+
+  it('lays the direct grid out in fixed tracks of the cover size', () => {
+    const wrapper = mount(VirtualBookGrid, { props: { books: [makeBook(1)], coverSize: 130, gridGap: 28, virtualized: false } })
+
+    expect(wrapper.get('[data-testid="book-grid-static"]').attributes('style')).toContain('grid-template-columns: repeat(auto-fill, min(100%, 130px))')
   })
 
   it('renders every book directly when virtualization is disabled', () => {
@@ -236,7 +258,7 @@ describe('VirtualBookGrid', () => {
 
       const cards = wrapper.findAll('[data-testid="book-card"]')
       expect(cards.map((card) => card.attributes('data-cover-ratio'))).toEqual(['2/3', '2/3'])
-      expect(wrapper.get('[data-testid="book-grid-static"]').attributes('style')).toContain('minmax(min(100%, 120px), 1fr)')
+      expect(wrapper.get('[data-testid="book-grid-static"]').attributes('style')).toContain('repeat(auto-fill, min(100%, 120px))')
     }
   })
 
