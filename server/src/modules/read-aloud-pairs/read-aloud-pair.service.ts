@@ -25,6 +25,7 @@ import {
   undismissReadAlongCandidate,
   type ReadAlongPairEntry,
 } from './read-aloud-pairs-store';
+import { ReadAlongPairBuildService } from './read-along-pair-build.service';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 
 const QUARTZNET_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
@@ -81,6 +82,7 @@ export class ReadAloudPairService {
     private readonly index: ReadAlongMatchIndex,
     private readonly files: ReadAloudMatchIndexRepository,
     private readonly books: BookService,
+    private readonly builds: ReadAlongPairBuildService,
   ) {}
 
   async pair(bookId: number, dto: PairEbookRequest, user: RequestUser): Promise<PairEbookResponse> {
@@ -104,8 +106,10 @@ export class ReadAloudPairService {
       source: 'manual',
       language: pairLanguage(view, bookId, dto.ebookBookId, chosen),
     });
+    let isNew = true;
     await this.pairs.update((store) => {
       const previous = store.pairs[String(bookId)];
+      isNew = previous?.ebookBookId !== dto.ebookBookId;
       if (dto.dismissPrevious && previous && previous.ebookBookId !== dto.ebookBookId) {
         dismissReadAlongCandidate(store, bookId, previous.ebookBookId);
       }
@@ -115,6 +119,9 @@ export class ReadAloudPairService {
     this.index.invalidate();
 
     const outputs = await this.files.findReadAlongOutputs([bookId]);
+    if (isNew && outputs.length === 0) {
+      await this.builds.buildIfAutomatic({ audiobookBookId: bookId, ebookBookId: dto.ebookBookId, ebookFileId: file.id }, user);
+    }
     return {
       pair: toReadAlongPair(bookId, entry),
       readAlongStale: outputs.some((output) => output.epubFileId !== null && !madeFromPair(output, entry)),
