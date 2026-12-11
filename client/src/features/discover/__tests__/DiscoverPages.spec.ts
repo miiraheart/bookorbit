@@ -117,6 +117,9 @@ describe('Discover See all page', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.sort).toBe('rating')
     expect(mocks.fetchShelf).toHaveBeenLastCalledWith('top-week', 'fantasy', 'fr', 'rating')
+    await wrapper.find('[data-testid="discover-grid-lang-en"]').trigger('click')
+    await flushPromises()
+    expect(mocks.fetchShelf).toHaveBeenLastCalledWith('top-week', 'fantasy', 'en', 'rating')
   })
 
   it('shows the public lists shelf as list cards', async () => {

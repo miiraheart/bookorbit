@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Compass, Loader2 } from '@lucide/vue'
-import { DISCOVER_GRID_SORTS, type BookRequestMediaKind, type DiscoverGridSort, type DiscoverItem, type DiscoverShelfGrid } from '@bookorbit/types'
+import { DISCOVER_GRID_SORTS, type BookRequestMediaKind, type DiscoverGridSort, type DiscoverItem, type DiscoverLanguageFilter, type DiscoverShelfGrid } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { fetchDiscoverShelf } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
@@ -25,6 +25,7 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
 
+const LANGUAGES: DiscoverLanguageFilter[] = ['all', 'en', 'fr']
 const id = computed(() => String(route.params.id ?? ''))
 const tab = computed(() => queryTab(route.query.tab))
 const lang = computed(() => queryLang(route.query.lang))
@@ -59,6 +60,10 @@ function handleSort(next: DiscoverGridSort) {
   void router.replace({ query: { ...route.query, sort: next === 'rank' ? undefined : next } })
 }
 
+function handleLanguage(next: DiscoverLanguageFilter) {
+  void router.replace({ query: { ...route.query, lang: next === 'all' ? undefined : next } })
+}
+
 function handleOpen(item: DiscoverItem) {
   sheet.open(item)
 }
@@ -84,6 +89,21 @@ watch([id, tab, lang, sort], () => void load(), { immediate: true })
       <p v-if="note" class="text-sm text-muted-foreground">{{ note }}</p>
     </header>
 
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div class="flex gap-1 rounded-full border p-0.5" role="group" :aria-label="dt('languageLabel')">
+      <button
+        v-for="entry in LANGUAGES"
+        :key="entry"
+        type="button"
+        class="h-7 rounded-full px-3 text-xs font-medium transition-colors"
+        :class="entry === lang ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+        :aria-pressed="entry === lang"
+        :data-testid="`discover-grid-lang-${entry}`"
+        @click="handleLanguage(entry)"
+      >
+        {{ dt(`languages.${entry}`) }}
+      </button>
+    </div>
     <div v-if="grid && grid.items.length > 1" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="dt('sort.label')">
       <span class="me-1 text-xs text-muted-foreground">{{ dt('sort.label') }}</span>
       <button
@@ -98,6 +118,7 @@ watch([id, tab, lang, sort], () => void load(), { immediate: true })
       >
         {{ dt(`sort.${entry}`) }}
       </button>
+    </div>
     </div>
 
     <p v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('grid.loading') }}</p>
