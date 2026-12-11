@@ -112,6 +112,12 @@ describe('comfort rules', () => {
     expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, largeText: false })).not.toContain('text-align: start')
   })
 
+  it('leaves the long-standing highlight alone while its settings are untouched', () => {
+    const css = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
+    expect(css).not.toContain('.-epub-media-overlay-active')
+    expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightOpacity: 0.5 } })).toContain('.-epub-media-overlay-active')
+  })
+
   it('uses a custom theme highlight when none is chosen', () => {
     expect(comfortCss({ ...base, themeHighlight: '#ffd54f', comfort: EPUB_COMFORT_DEFAULTS })).toContain('#ffd54f')
   })
