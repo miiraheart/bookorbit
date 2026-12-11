@@ -36,7 +36,16 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   const userIds: number[] = [];
 
   function book(n: number): ParsedBook {
-    return { goodreadsId: gid(n), title: `Book ${n}`, authors: ['Ann Author'], coverUrl: null, description: null, avgRating: null, ratingsCount: null, publishedYear: null };
+    return {
+      goodreadsId: gid(n),
+      title: `Book ${n}`,
+      authors: ['Ann Author'],
+      coverUrl: null,
+      description: null,
+      avgRating: null,
+      ratingsCount: null,
+      publishedYear: null,
+    };
   }
 
   function entry(n: number, tab: FeedEntry['tab'], rank: number): FeedEntry {
@@ -48,7 +57,10 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   }
 
   async function itemRow(n: number) {
-    const [row] = await db.select().from(schema.discoverItems).where(eq(schema.discoverItems.sourceId, gid(n)));
+    const [row] = await db
+      .select()
+      .from(schema.discoverItems)
+      .where(eq(schema.discoverItems.sourceId, gid(n)));
     return row;
   }
 
@@ -90,9 +102,15 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   });
 
   it("keeps one ranking per chart and night, a second pass replacing the night's first", async () => {
-    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(6, 'fantasy', 2)], { snapshot: true }), new Date(), { snapshotDate: '2026-12-09' });
-    await repo.replaceFeed(feed('weekly', [entry(6, 'fantasy', 1), entry(5, 'fantasy', 2)], { snapshot: true }), new Date(), { snapshotDate: '2026-12-10' });
-    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(7, 'fantasy', 2)], { snapshot: true }), new Date(), { snapshotDate: '2026-12-10' });
+    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(6, 'fantasy', 2)], { snapshot: true }), new Date(), {
+      snapshotDate: '2026-12-09',
+    });
+    await repo.replaceFeed(feed('weekly', [entry(6, 'fantasy', 1), entry(5, 'fantasy', 2)], { snapshot: true }), new Date(), {
+      snapshotDate: '2026-12-10',
+    });
+    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(7, 'fantasy', 2)], { snapshot: true }), new Date(), {
+      snapshotDate: '2026-12-10',
+    });
     const rows = await history.snapshots([key('weekly')], '2026-12-01');
     const ids = new Map([5, 6, 7].map((n) => [n, n]));
     const byItem = new Map<number, number>();
@@ -121,14 +139,24 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
     await repo.replaceFeed(feed('list', page(1, 3), { shelf: 'list' }));
     await repo.replaceFeed(feed('list', page(101, 2), { shelf: 'list' }), new Date(), { fromRank: 101 });
     expect((await repo.entries({ feedKeys: [key('list')] })).map((row) => row.rank)).toEqual([1, 2, 3, 101, 102]);
-    const [feedRow] = await db.select().from(schema.discoverFeeds).where(eq(schema.discoverFeeds.feedKey, key('list')));
+    const [feedRow] = await db
+      .select()
+      .from(schema.discoverFeeds)
+      .where(eq(schema.discoverFeeds.feedKey, key('list')));
     expect(feedRow.itemCount).toBe(3);
     await repo.replaceFeed(feed('list', page(1, 2), { shelf: 'list' }));
     expect((await repo.entries({ feedKeys: [key('list')] })).map((row) => row.rank)).toEqual([1, 2]);
   });
 
   it('keeps each genre catalogue apart: a list in two genres has both places, and leaves a genre that no longer shows it', async () => {
-    const card = (n: number) => ({ id: listId(n), path: `/list/show/${listId(n)}.L`, title: `${run} list ${n}`, bookCount: 10 * n, voters: n, covers: [`https://c/${n}.jpg`] });
+    const card = (n: number) => ({
+      id: listId(n),
+      path: `/list/show/${listId(n)}.L`,
+      title: `${run} list ${n}`,
+      bookCount: 10 * n,
+      voters: n,
+      covers: [`https://c/${n}.jpg`],
+    });
     await lists.replaceCatalogue('fantasy', [card(1), card(2)]);
     await lists.replaceCatalogue('romance', [card(2)]);
     await lists.replaceCatalogue('fantasy', [card(1)]);
@@ -142,7 +170,10 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   });
 
   it('keeps shelf choices per user, and book details per book', async () => {
-    const [user] = await db.insert(schema.users).values({ username: `disc2-${run}`, name: 'Discover', passwordHash: 'x' }).returning({ id: schema.users.id });
+    const [user] = await db
+      .insert(schema.users)
+      .values({ username: `disc2-${run}`, name: 'Discover', passwordHash: 'x' })
+      .returning({ id: schema.users.id });
     userIds.push(user.id);
     expect(await users.preferences(user.id)).toBeNull();
     await users.savePreferences(user.id, { order: ['for-you'], hidden: [] });
