@@ -66,7 +66,7 @@ export function volumePayload(row: SeriesVolumeRow, timeline: Pick<SeriesTimelin
     ...(row.isbn13 ? { isbn13: row.isbn13 } : {}),
     ...(row.coverUrl && /^https?:/.test(row.coverUrl) ? { coverUrl: row.coverUrl } : {}),
     ...(language ? { language } : {}),
-    ...(row.hardcoverBookId ? { providerKey: 'hardcover', providerId: String(row.hardcoverBookId) } : {}),
+    ...(row.hardcoverSlug ? { providerKey: 'hardcover', providerId: row.hardcoverSlug } : {}),
     ...(shelf !== null ? { targetBookId: shelf } : {}),
   }
 }
@@ -118,7 +118,7 @@ export function nextPayload(row: MySeriesRow, language: string | null): BulkRequ
     ...(next.isbn13 ? { isbn13: next.isbn13 } : {}),
     ...(next.coverUrl && /^https?:/.test(next.coverUrl) ? { coverUrl: next.coverUrl } : {}),
     ...(language ? { language } : {}),
-    ...(next.hardcoverBookId ? { providerKey: 'hardcover', providerId: String(next.hardcoverBookId) } : {}),
+    ...(next.hardcoverSlug ? { providerKey: 'hardcover', providerId: next.hardcoverSlug } : {}),
   }
 }
 

@@ -80,10 +80,13 @@ async function run(action: () => Promise<unknown>) {
 async function handleSave() {
   await run(async () => {
     if (props.mode === 'series') {
+      const nextHardcover = numberOrNull(hardcoverId.value)
+      const nextEnded = ended.value === 'unknown' ? null : ended.value === 'yes'
+      const nextTotal = numberOrNull(total.value)
       await updateSeriesCatalog(props.timeline.seriesId, {
-        hardcoverSeriesId: numberOrNull(hardcoverId.value),
-        isCompleted: ended.value === 'unknown' ? null : ended.value === 'yes',
-        totalOverride: numberOrNull(total.value),
+        ...(nextHardcover !== props.timeline.hardcoverSeriesId ? { hardcoverSeriesId: nextHardcover } : {}),
+        ...(nextEnded !== props.timeline.isCompleted ? { isCompleted: nextEnded } : {}),
+        ...(nextTotal !== props.timeline.totalOverride ? { totalOverride: nextTotal } : {}),
       })
     } else if (props.mode === 'add') {
       await addSeriesVolume(props.timeline.seriesId, {

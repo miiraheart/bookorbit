@@ -49,6 +49,13 @@ watch(
     if (!open) return
     formats.value = props.current?.formats ? [...props.current.formats] : ['ebook', 'audiobook']
     scope.value = props.current?.scope ?? 'alerts'
+    includeMissing.value = props.current?.includeMissing ?? false
+    alertBelowWish.value = props.current?.alertBelowWish ?? false
+    const tiers = props.current?.cutoffTiers ?? {}
+    cutoff.value = {
+      ebook: tiers.ebook === null || tiers.ebook === undefined ? '' : String(tiers.ebook),
+      audiobook: tiers.audiobook === null || tiers.audiobook === undefined ? '' : String(tiers.audiobook),
+    }
     if (profiles.value === null && hasPermission('manage_app_settings')) {
       try {
         const response = await api('/api/v1/admin/book-request-automation')

@@ -174,6 +174,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     badge: (context) => (context.nextUpTotal ? { value: context.nextUpTotal } : null),
   },
   {
+    id: 'discover',
+    labelKey: DISCOVER_TITLE_KEY,
+    icon: Compass,
+    zone: 'primary',
+    to: { name: 'discover' },
+    isActive: (route) => route.name === 'discover',
+  },
+  {
     id: 'my-series',
     labelKey: `${SERIES_CATALOG_MESSAGE_ROOT}.mySeries.nav`,
     icon: LibraryBig,
@@ -188,14 +196,6 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'upcoming' },
     isActive: (route) => route.name === 'upcoming',
-  },
-  {
-    id: 'discover',
-    labelKey: DISCOVER_TITLE_KEY,
-    icon: Compass,
-    zone: 'primary',
-    to: { name: 'discover' },
-    isActive: (route) => route.name === 'discover',
   },
   {
     id: 'statistics',

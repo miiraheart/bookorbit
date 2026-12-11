@@ -39,6 +39,7 @@ function row(id: number, fields: Partial<SeriesVolumeRow>): SeriesVolumeRow {
     audioReleaseDate: null,
     narrators: [],
     hardcoverBookId: id,
+    hardcoverSlug: null,
     isbn13: null,
     source: 'hardcover',
     pinned: false,

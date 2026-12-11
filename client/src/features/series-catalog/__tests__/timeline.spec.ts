@@ -20,6 +20,7 @@ function row(id: number, fields: Partial<SeriesVolumeRow> = {}): SeriesVolumeRow
     audioReleaseDate: null,
     narrators: [],
     hardcoverBookId: 100 + id,
+    hardcoverSlug: `book-${id}`,
     isbn13: null,
     source: 'hardcover',
     pinned: false,
@@ -62,7 +63,7 @@ describe('series timeline helpers', () => {
       seriesIndex: 2,
       language: 'en',
       providerKey: 'hardcover',
-      providerId: '102',
+      providerId: 'book-2',
       targetBookId: 21,
     })
     expect(volumePayload(rows[2]!, { name: 'Saga', authors: [] }, null)).not.toHaveProperty('seriesIndex')
@@ -85,9 +86,9 @@ describe('series timeline helpers', () => {
       seriesId: 1,
       name: 'Saga',
       authors: ['A. Writer'],
-      next: { volumeId: 9, position: 4, hardcoverBookId: 77, isbn13: '978', label: '4', title: 'Four', bookId: null, coverBookId: null, coverUrl: null, releaseDate: null, formats: [] },
+      next: { volumeId: 9, position: 4, hardcoverSlug: 'four', isbn13: '978', label: '4', title: 'Four', bookId: null, coverBookId: null, coverUrl: null, releaseDate: null, formats: [] },
     } as unknown as MySeriesRow
-    expect(nextPayload(mine, 'fr')).toMatchObject({ key: 'vol-9', title: 'Four', seriesIndex: 4, isbn13: '978', providerId: '77', language: 'fr' })
+    expect(nextPayload(mine, 'fr')).toMatchObject({ key: 'vol-9', title: 'Four', seriesIndex: 4, isbn13: '978', providerId: 'four', language: 'fr' })
     expect(nextPayload({ ...mine, next: null }, null)).toBeNull()
   })
 })
