@@ -22,6 +22,7 @@ import { z } from 'zod';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
+import { EPUB_COMFORT_SCHEMA_SHAPE } from './reader-comfort.schema';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
 
 const VALID_FORMAT_GROUPS = Object.keys(READER_GROUP_DEFAULTS) as ReaderFormatGroup[];
@@ -50,6 +51,7 @@ const EPUB_SETTINGS_SCHEMA = z
     overrideBookFormatting: z.boolean(),
     footerDisplayMode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     fixedLayoutSpread: z.enum(['auto', 'none']),
+    ...EPUB_COMFORT_SCHEMA_SHAPE,
   })
   .strict();
 

@@ -1,0 +1,89 @@
+import { BadRequestException } from '@nestjs/common';
+import { EMPTY_CONTENT_FILTER_RULES, EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS, type CustomReaderTheme } from '@bookorbit/types';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { BookService } from '../book/book.service';
+import { ReaderPreferencesRepository } from './reader-preferences.repository';
+import { ReaderPreferencesService } from './reader-preferences.service';
+
+const user: RequestUser = {
+  id: 3,
+  username: 'reader',
+  name: 'Reader',
+  email: null,
+  active: true,
+  isSuperuser: false,
+  isDefaultPassword: false,
+  tokenVersion: 1,
+  settings: {},
+  avatarUrl: null,
+  provisioningMethod: 'local',
+  permissions: [],
+  contentFilters: EMPTY_CONTENT_FILTER_RULES,
+};
+
+const repo = {
+  upsertDefault: vi.fn<(...args: [number, string, Record<string, unknown>]) => Promise<void>>(),
+  patchDefault: vi.fn<(...args: [number, string, Record<string, unknown>, Record<string, unknown>]) => Promise<void>>(),
+  patchPreference: vi.fn<(...args: [number, number, Record<string, unknown>, string[]]) => Promise<void>>(),
+};
+const books = { verifyFileAccess: vi.fn<(...args: [number, RequestUser]) => Promise<{ format: string | null }>>() };
+
+const calm: CustomReaderTheme = { id: 'calm-1', name: 'Calm', bg: '#f4efe4', fg: '#2b2620', link: '#1f5f8b', highlight: '#ffd54f' };
+
+describe('ReaderPreferencesService comfort and read-along keys', () => {
+  let service: ReaderPreferencesService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    repo.upsertDefault.mockResolvedValue(undefined);
+    repo.patchDefault.mockResolvedValue(undefined);
+    repo.patchPreference.mockResolvedValue(undefined);
+    books.verifyFileAccess.mockResolvedValue({ format: 'epub' });
+    service = new ReaderPreferencesService(repo as unknown as ReaderPreferencesRepository, books as unknown as BookService);
+  });
+
+  it('stores every comfort default as given, so a full epub object round-trips unchanged', async () => {
+    await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, customThemes: [calm] });
+    expect(repo.upsertDefault).toHaveBeenCalledWith(3, 'epub', { ...EPUB_READER_DEFAULTS, customThemes: [calm] });
+  });
+
+  it('still accepts a full epub object from a client that predates the comfort keys', async () => {
+    const legacy: Record<string, unknown> = { ...EPUB_READER_DEFAULTS };
+    for (const key of Object.keys(EPUB_COMFORT_DEFAULTS)) delete legacy[key];
+    await service.upsertDefault(user.id, 'epub', legacy);
+    expect(repo.upsertDefault.mock.calls[0]?.[2]).not.toHaveProperty('readAlongRate');
+  });
+
+  it('patches only the read-along keys that were sent', async () => {
+    await service.patchDefault(user.id, 'epub', { readAlongRate: 1.5, readAlongLyrics: true, readAlongHighlightColor: '#22aa88' });
+    expect(repo.patchDefault.mock.calls[0]?.[3]).toEqual({ readAlongRate: 1.5, readAlongLyrics: true, readAlongHighlightColor: '#22aa88' });
+  });
+
+  it('accepts the new 72 px maximum and refuses anything above it', async () => {
+    await service.patchPreference(user, 5, { fontSize: 72 }, undefined);
+    expect(repo.patchPreference).toHaveBeenCalledWith(3, 5, { fontSize: 72 }, []);
+    await expect(service.patchPreference(user, 5, { fontSize: 73 }, undefined)).rejects.toThrow(BadRequestException);
+  });
+
+  it('lets a book unset a comfort key so it falls back to the account', async () => {
+    await service.patchPreference(user, 5, undefined, ['readingRuler', 'maxLineChars']);
+    expect(repo.patchPreference).toHaveBeenCalledWith(3, 5, {}, ['readingRuler', 'maxLineChars']);
+  });
+
+  it.each([
+    ['a colour that is not hex', { readAlongHighlightColor: 'red; background:url(x)' }],
+    ['a custom theme colour that could break out of the stylesheet', { customThemes: [{ ...calm, bg: '#fff}body{' }] }],
+    ['an unknown highlight style', { readAlongHighlightStyle: 'blink' }],
+    ['a speed past 4x', { readAlongRate: 5 }],
+    ['a line length below the minimum', { maxLineChars: 10 }],
+    ['an empty custom theme name', { customThemes: [{ ...calm, name: '  ' }] }],
+    ['two custom themes with one id', { customThemes: [calm, { ...calm, name: 'Copy' }] }],
+    ['thirteen custom themes', { customThemes: Array.from({ length: 13 }, (_, i) => ({ ...calm, id: `t-${i}` })) }],
+    ['an unknown key on a custom theme', { customThemes: [{ ...calm, css: 'x' }] }],
+  ])('refuses %s', async (_label, set) => {
+    await expect(service.patchDefault(user.id, 'epub', set)).rejects.toThrow(BadRequestException);
+    expect(repo.patchDefault).not.toHaveBeenCalled();
+  });
+});
