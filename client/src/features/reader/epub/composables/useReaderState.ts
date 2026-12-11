@@ -49,6 +49,8 @@ export interface ApplyReaderStateOptions {
   flow?: ReaderState['flow']
   /** Columns that still fit at the current size; never more than the setting. */
   maxColumnCount?: number
+  /** A page width floor, so very large text still gets a readable line length. */
+  minInlineSize?: number
 }
 
 const defaults: ReaderState = {
@@ -300,7 +302,7 @@ export function useReaderState() {
     const rendererFlow = options.flow ?? s.flow
     renderer.setAttribute('max-column-count', String(Math.min(s.maxColumnCount, options.maxColumnCount ?? s.maxColumnCount)))
     renderer.setAttribute('gap', `${s.gap * 100}%`)
-    renderer.setAttribute('max-inline-size', `${s.maxInlineSize}px`)
+    renderer.setAttribute('max-inline-size', `${Math.max(s.maxInlineSize, options.minInlineSize ?? 0)}px`)
     renderer.setAttribute('max-block-size', `${s.maxBlockSize}px`)
     if (rendererFlow === 'paginated') {
       renderer.setAttribute('margin', '40px')

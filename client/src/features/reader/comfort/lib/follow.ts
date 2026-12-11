@@ -28,6 +28,11 @@ export function followOffset({ top, height, viewport, content }: FollowGeometry,
 export const MIN_COLUMN_CHARACTERS = 25
 const AVERAGE_CHARACTER_EM = 0.5
 
+/** The narrowest column that still holds about 25 characters at this size. */
+export function minColumnWidth(fontSize: number): number {
+  return Math.round(MIN_COLUMN_CHARACTERS * AVERAGE_CHARACTER_EM * fontSize)
+}
+
 export function columnsThatFit(width: number, fontSize: number, requested: number): number {
   if (!(width > 0) || !(fontSize > 0)) return Math.max(1, requested)
   const fit = Math.floor(width / (MIN_COLUMN_CHARACTERS * AVERAGE_CHARACTER_EM * fontSize))

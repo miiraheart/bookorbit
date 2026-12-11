@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { columnsThatFit, followOffset } from '../lib/follow'
+import { columnsThatFit, followOffset, minColumnWidth } from '../lib/follow'
 import { fragmentId, lyricsLines, lyricsWindow } from '../lib/lyrics'
 
 describe('centring maths', () => {
@@ -34,6 +34,11 @@ describe('columns at large text sizes', () => {
 
   it('keeps two columns at 16 px on the same screen', () => {
     expect(columnsThatFit(1440, 16, 2)).toBe(2)
+  })
+
+  it('widens the page at 72 px so a line still holds about 25 characters', () => {
+    expect(minColumnWidth(72)).toBe(900)
+    expect(minColumnWidth(16)).toBe(200)
   })
 
   it('never asks for more than the setting, nor fewer than one', () => {

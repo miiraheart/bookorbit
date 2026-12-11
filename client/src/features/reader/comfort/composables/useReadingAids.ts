@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { applyBionic, removeBionic } from '../lib/bionic'
-import { applyComfortStyle, focusBlockOf, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, firstBlockIn, focusBlockOf, setLineFocus } from '../lib/comfort-css'
 
 export interface RulerBand {
   top: number
@@ -81,7 +81,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const target = event.target instanceof Element ? event.target : null
     const doc = target?.ownerDocument ?? (event.currentTarget as Document)
     pointer = { doc, y: event.clientY, target }
-    focus(doc, focusBlockOf(target))
+    const block = focusBlockOf(target)
+    if (block) focus(doc, block)
     measure()
   }
 
@@ -120,8 +121,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
   /** After a page turn or scroll without narration, the first visible paragraph takes the focus. */
   function onRelocate(range: Range | null | undefined) {
     if (!options.narrating() && range && options.comfort().lineFocus) {
-      const doc = range.startContainer.ownerDocument
-      if (doc) focus(doc, focusBlockOf(range.startContainer))
+      const block = firstBlockIn(range)
+      if (block) focus(block.ownerDocument, block)
     }
     measure()
   }
