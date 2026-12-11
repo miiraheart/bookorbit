@@ -670,6 +670,25 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "book-file-bitrate": {
+    id: "book-file-bitrate",
+    name: "Book File Bitrate",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Audio bitrate backfill on Postgres: the repository stores bitrate_kbps and leaves updated_at and every other book_files column as they were",
+    vitestTarget: "test/book-file-bitrate.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/book-file-bitrate-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/metadata/audio-bitrate-backfill.repository.ts",
+      "server/src/modules/metadata/audio-bitrate-backfill.service.ts",
+      "server/src/db/schema/books.ts",
+      "server/test/book-file-bitrate.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-requests": {
     id: "book-requests",
     name: "Book Requests",
