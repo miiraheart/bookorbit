@@ -45,6 +45,35 @@ export class WatchesRepository {
     return row ?? null;
   }
 
+  async activeAuthorFollow(userId: number, hardcoverAuthorId: number): Promise<WatchRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(watches)
+      .where(
+        and(eq(watches.userId, userId), eq(watches.kind, 'author'), eq(watches.hardcoverAuthorId, hardcoverAuthorId), isNull(watches.stoppedAt)),
+      );
+    return row ?? null;
+  }
+
+  activeAuthorFollows(): Promise<WatchRow[]> {
+    return this.db
+      .select()
+      .from(watches)
+      .where(and(eq(watches.kind, 'author'), isNull(watches.stoppedAt)));
+  }
+
+  /** The Hardcover books a reader already watches, by an author follow or as a series volume. */
+  async watchedHardcoverBooks(userId: number): Promise<Set<number>> {
+    const rows = await this.db.execute<{ id: number }>(sql`
+      select w.hardcover_book_id as id from watches w
+      where w.user_id = ${userId} and w.kind = 'book' and w.stopped_at is null and w.hardcover_book_id is not null
+      union
+      select v.hardcover_book_id from watches w join series_volumes v on v.id = w.volume_id
+      where w.user_id = ${userId} and w.kind = 'book' and w.stopped_at is null and v.hardcover_book_id is not null
+    `);
+    return new Set(rows.rows.map((row) => Number(row.id)));
+  }
+
   async activeVolumeWatch(userId: number, volumeId: number): Promise<WatchRow | null> {
     const [row] = await this.db
       .select()

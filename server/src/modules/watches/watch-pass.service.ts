@@ -13,6 +13,7 @@ import { SeriesViewService } from '../series-catalog/series-view.service';
 import { AudnexusDatesClient } from './audnexus-dates.client';
 import { AlertBatch, WatchAlertsService } from './watch-alerts';
 import { WatchFollowService } from './watch-follow.service';
+import { WatchAuthorService } from './watch-author.service';
 import { WatchDownloadService } from './watch-download.service';
 import { WatchUpgradeService } from './watch-upgrade.service';
 import { dateChanged, judgeReleases, nextSearchAt, patienceCutoff, stateFromDate } from './watch-steps';
@@ -24,6 +25,17 @@ const SERIES_PER_PASS = 200;
 /** Source searches in one hourly tick, and in a day: every search hits every source. */
 const SEARCHES_PER_TICK = 8;
 const SEARCHES_PER_DAY = 120;
+
+/** What a book watch is about: its series volume, or, for a book an author follow found, the watch itself. */
+interface WatchedWork {
+  id: number | null;
+  title: string;
+  label: string | null;
+  position: number | null;
+  isbn13: string | null;
+  releaseDate: string | null;
+  audioReleaseDate: string | null;
+}
 
 function label(row: SeriesVolumeRow): string {
   return row.label ? `#${row.label} ${row.title}` : row.title;
@@ -55,6 +67,7 @@ export class WatchPassService {
     private readonly search: IndexerSearchService,
     private readonly automation: RequestAutomationSettingsService,
     private readonly upgrades: WatchUpgradeService,
+    private readonly authors: WatchAuthorService,
   ) {}
 
   @SystemCron('0 4 * * *')
@@ -104,7 +117,15 @@ export class WatchPassService {
 
     const batch = new AlertBatch();
     for (const follow of follows) await this.syncFollow(follow, batch);
-    await this.datesAndReleases(batch, now, await this.automation.get());
+    const settings = await this.automation.get();
+    try {
+      await this.authors.syncAll(batch, settings.profiles);
+    } catch (error) {
+      this.logger.warn(
+        `[watches.daily] [fail] error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - author follows skipped`,
+      );
+    }
+    await this.datesAndReleases(batch, now, settings);
     const sent = await this.alerts.flush(batch);
     this.logger.log(`[watches.daily] [end] refreshed=${toRefresh.length} follows=${follows.length} alerts=${sent} - daily follow pass done`);
   }
@@ -166,14 +187,12 @@ export class WatchPassService {
     const today = now.toISOString().slice(0, 10);
     const rows = await this.repository.liveBookWatches();
     const owned = await this.ownedFormats(rows.map(({ watch }) => watch));
-    const volumes = new Map<number, Awaited<ReturnType<SeriesCatalogRepository['findVolume']>>>();
+    const volumes = new Map<number, WatchedWork | null>();
     for (const { watch, track } of rows) {
-      if (watch.volumeId === null) continue;
-      if (!volumes.has(watch.volumeId)) volumes.set(watch.volumeId, await this.catalogRepository.findVolume(watch.volumeId));
-      const volume = volumes.get(watch.volumeId);
+      const volume = await this.workOf(watch, volumes);
       if (!volume) continue;
-      const ownedBy = owned.get(`${watch.userId}:${watch.volumeId}:${track.mediaKind}`);
-      if (ownedBy !== undefined) {
+      const ownedBy = watch.volumeId !== null ? owned.get(`${watch.userId}:${watch.volumeId}:${track.mediaKind}`) : undefined;
+      if (ownedBy !== undefined && watch.volumeId !== null) {
         const tiers = settings.profiles[track.mediaKind] ?? [];
         const shelf = [...(await this.catalogRepository.findVolumeBookIds(watch.volumeId)), ...(ownedBy !== null ? [ownedBy] : [])];
         if (!(await this.upgrades.settleShelf(watch, track, shelf, tiers, batch, now)))
@@ -259,6 +278,23 @@ export class WatchPassService {
     });
   }
 
+  private async workOf(watch: WatchRow, cache: Map<number, WatchedWork | null>): Promise<WatchedWork | null> {
+    if (watch.volumeId === null) {
+      if (watch.hardcoverBookId === null) return null;
+      return {
+        id: null,
+        title: watch.title,
+        label: null,
+        position: null,
+        isbn13: watch.isbn13,
+        releaseDate: watch.releaseDate,
+        audioReleaseDate: watch.audioReleaseDate,
+      };
+    }
+    if (!cache.has(watch.volumeId)) cache.set(watch.volumeId, await this.catalogRepository.findVolume(watch.volumeId));
+    return cache.get(watch.volumeId) ?? null;
+  }
+
   /** Which watched volumes are already on the shelf in a format, by reader, volume and format, read from each series once. */
   private async ownedFormats(watches: WatchRow[]): Promise<Map<string, number | null>> {
     const owned = new Map<string, number | null>();
@@ -304,7 +340,7 @@ export class WatchPassService {
     now: Date,
   ): Promise<void> {
     const user = await this.auth.findActingUser(watch.userId);
-    const volume = watch.volumeId !== null ? await this.catalogRepository.findVolume(watch.volumeId) : null;
+    const volume = await this.workOf(watch, new Map());
     if (!user || !volume) {
       await this.repository.updateTrack(track.id, { state: 'stopped' });
       return;

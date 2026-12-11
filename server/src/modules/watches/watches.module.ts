@@ -16,6 +16,7 @@ import { SeriesNudgesService } from './series-nudges.service';
 import { WatchAlertsService } from './watch-alerts';
 import { WatchCalendarService } from './watch-calendar.service';
 import { WatchFollowService } from './watch-follow.service';
+import { WatchAuthorService } from './watch-author.service';
 import { WatchDownloadService } from './watch-download.service';
 import { WatchPassService } from './watch-pass.service';
 import { WatchUpgradeService } from './watch-upgrade.service';
@@ -44,6 +45,7 @@ import { WatchesRepository } from './watches.repository';
     SeriesNudgesService,
     WatchAlertsService,
     WatchCalendarService,
+    WatchAuthorService,
     WatchDownloadService,
     WatchFollowService,
     WatchPassService,

@@ -45,6 +45,13 @@ export interface Watch {
   alertBelowWish: boolean;
   language: string | null;
   patienceDays: number | null;
+  cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>>;
+  /** An author follow's Hardcover slug. */
+  authorSlug: string | null;
+  /** A book watch outside any series: its release dates and Hardcover slug. */
+  releaseDate: string | null;
+  audioReleaseDate: string | null;
+  hardcoverSlug: string | null;
   createdAt: string;
   tracks: WatchTrack[];
   /** For a follow: how many book watches it made. */
@@ -69,10 +76,6 @@ export interface FollowSeriesPayload {
   cutoffTiers?: Partial<Record<BookRequestMediaKind, number | null>>;
   alertBelowWish?: boolean;
   language?: string | null;
-}
-
-export interface FollowAuthorPayload extends FollowSeriesPayload {
-  authorName: string;
 }
 
 export interface MonitorVolumePayload {
@@ -139,4 +142,23 @@ export interface WatchUpgrade {
   /** What was carried over: "status", "nextUp", "readAlong", "link". */
   moved: string[];
   createdAt: string;
+}
+
+/** An author found on Hardcover, to follow. */
+export interface AuthorHit {
+  slug: string;
+  name: string;
+  booksCount: number | null;
+  /** A few of the author's best-known titles, to tell namesakes apart. */
+  books: string[];
+}
+
+export interface FollowAuthorPayload {
+  slug: string;
+  formats: BookRequestMediaKind[];
+  scope: WatchScope;
+  alertBelowWish?: boolean;
+  cutoffTiers?: Partial<Record<BookRequestMediaKind, number | null>>;
+  patienceDays?: number | null;
+  language?: string | null;
 }

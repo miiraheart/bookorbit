@@ -7,8 +7,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { CalendarQueryDto, FollowSeriesDto, MonitorVolumeDto, UpdateWatchDto } from './dto/watches.dto';
+import { AuthorSearchDto, CalendarQueryDto, FollowAuthorDto, FollowSeriesDto, MonitorVolumeDto, UpdateWatchDto } from './dto/watches.dto';
 import { SeriesNudgesService } from './series-nudges.service';
+import { WatchAuthorService } from './watch-author.service';
 import { WatchCalendarService } from './watch-calendar.service';
 import { WatchFollowService } from './watch-follow.service';
 import { WatchUpgradeService } from './watch-upgrade.service';
@@ -21,6 +22,7 @@ export class WatchesController {
     private readonly calendar: WatchCalendarService,
     private readonly nudges: SeriesNudgesService,
     private readonly upgrades: WatchUpgradeService,
+    private readonly authors: WatchAuthorService,
   ) {}
 
   @Get()
@@ -41,6 +43,16 @@ export class WatchesController {
   @Post('calendar/feed/rotate')
   rotate(@Req() req: { headers: Record<string, string | undefined>; protocol?: string }, @CurrentUser() user: RequestUser) {
     return this.calendar.feed(user, true, origin(req));
+  }
+
+  @Get('authors/search')
+  searchAuthors(@Query() query: AuthorSearchDto) {
+    return this.authors.search(query.q);
+  }
+
+  @Post('authors')
+  async followAuthor(@Body() dto: FollowAuthorDto, @CurrentUser() user: RequestUser) {
+    return this.follow.get(await this.authors.follow(dto, user), user);
   }
 
   @Get('upgrades')

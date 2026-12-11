@@ -2781,5 +2781,31 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "searchAuthors",
+    "httpMethod": "GET",
+    "path": "/watches/authors/search",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "followAuthor",
+    "httpMethod": "POST",
+    "path": "/watches/authors",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

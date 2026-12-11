@@ -1,4 +1,4 @@
-import type { CalendarFeed, FollowSeriesPayload, MonitorVolumePayload, SeriesFollowPromptItem, UpcomingCalendar, UpdateWatchPayload, Watch, WatchUpgrade } from '@bookorbit/types'
+import type { AuthorHit, CalendarFeed, FollowAuthorPayload, FollowSeriesPayload, MonitorVolumePayload, SeriesFollowPromptItem, UpcomingCalendar, UpdateWatchPayload, Watch, WatchUpgrade } from '@bookorbit/types'
 import { apiJson, apiSend, jsonBody } from '@/lib/api-json'
 
 const BASE = '/api/v1/watches'
@@ -52,4 +52,12 @@ export function keepBothCopies(upgradeId: number): Promise<void> {
 
 export function removeOldCopy(upgradeId: number): Promise<void> {
   return apiSend(`${BASE}/upgrades/${upgradeId}/remove-old`, { method: 'POST' }, 'seriesCatalog.saveFailed')
+}
+
+export function searchAuthors(query: string): Promise<AuthorHit[]> {
+  return apiJson<AuthorHit[]>(`${BASE}/authors/search?${new URLSearchParams({ q: query }).toString()}`, undefined, 'seriesCatalog.loadFailed')
+}
+
+export function followAuthor(payload: FollowAuthorPayload): Promise<Watch> {
+  return apiJson<Watch>(`${BASE}/authors`, jsonBody('POST', payload), 'seriesCatalog.followFailed')
 }

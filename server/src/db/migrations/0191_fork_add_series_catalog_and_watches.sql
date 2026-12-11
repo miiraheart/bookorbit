@@ -129,6 +129,12 @@ CREATE TABLE IF NOT EXISTS "watches" (
 	"volume_id" integer,
 	"author_name" varchar(500),
 	"hardcover_author_id" integer,
+	"author_slug" varchar(200),
+	"hardcover_book_id" integer,
+	"hardcover_slug" varchar(200),
+	"isbn13" varchar(13),
+	"release_date" date,
+	"audio_release_date" date,
 	"title" varchar(500) NOT NULL,
 	"formats" jsonb DEFAULT '["ebook"]'::jsonb NOT NULL,
 	"scope" varchar(10) DEFAULT 'alerts' NOT NULL,
@@ -151,6 +157,12 @@ ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "catalog_checked_at" timestam
 ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "patience_days" integer;--> statement-breakpoint
 ALTER TABLE "watch_tracks" ADD COLUMN IF NOT EXISTS "upgrade_from_book_id" integer;--> statement-breakpoint
 ALTER TABLE "watch_tracks" ADD COLUMN IF NOT EXISTS "patience_steps" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "author_slug" varchar(200);--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "hardcover_book_id" integer;--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "hardcover_slug" varchar(200);--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "isbn13" varchar(13);--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "release_date" date;--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "audio_release_date" date;--> statement-breakpoint
 DO $$ BEGIN
 	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'series_follow_prompts_user_id_users_id_fk' AND conrelid = 'public.series_follow_prompts'::regclass) THEN
 		ALTER TABLE "series_follow_prompts" ADD CONSTRAINT "series_follow_prompts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
@@ -304,5 +316,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "watch_upgrades_old_new_uidx" ON "watch_upgrad
 CREATE INDEX IF NOT EXISTS "watches_user_idx" ON "watches" USING btree ("user_id","kind");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "watches_parent_idx" ON "watches" USING btree ("parent_id");--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "watches_user_series_uidx" ON "watches" USING btree ("user_id","series_id") WHERE "watches"."kind" = 'series' and "watches"."stopped_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "watches_user_author_uidx" ON "watches" USING btree ("user_id","hardcover_author_id") WHERE "watches"."kind" = 'author' and "watches"."stopped_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "watches_user_hc_book_uidx" ON "watches" USING btree ("user_id","hardcover_book_id") WHERE "watches"."kind" = 'book' and "watches"."hardcover_book_id" is not null and "watches"."stopped_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "watches_user_volume_uidx" ON "watches" USING btree ("user_id","volume_id") WHERE "watches"."kind" = 'book' and "watches"."volume_id" is not null and "watches"."stopped_at" is null;--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "book_series_hardcover_idx" ON "book_series" USING btree ("hardcover_series_id");

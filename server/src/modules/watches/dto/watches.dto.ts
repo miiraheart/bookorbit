@@ -16,7 +16,14 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { BOOK_REQUEST_MEDIA_KINDS } from '@bookorbit/types';
-import type { BookRequestMediaKind, FollowSeriesPayload, MonitorVolumePayload, UpdateWatchPayload, WatchScope } from '@bookorbit/types';
+import type {
+  BookRequestMediaKind,
+  FollowAuthorPayload,
+  FollowSeriesPayload,
+  MonitorVolumePayload,
+  UpdateWatchPayload,
+  WatchScope,
+} from '@bookorbit/types';
 
 const SCOPES: WatchScope[] = ['alerts', 'download'];
 
@@ -138,4 +145,45 @@ export class CalendarQueryDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   to?: string;
+}
+
+export class FollowAuthorDto implements FollowAuthorPayload {
+  @IsString()
+  @Matches(/^[a-z0-9][a-z0-9-]{0,199}$/)
+  slug!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(2)
+  @IsIn(BOOK_REQUEST_MEDIA_KINDS, { each: true })
+  formats!: BookRequestMediaKind[];
+
+  @IsIn(SCOPES)
+  scope!: WatchScope;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CutoffTiersDto)
+  cutoffTiers?: CutoffTiersDto;
+
+  @IsOptional()
+  @IsBoolean()
+  alertBelowWish?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(730)
+  patienceDays?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  language?: string | null;
+}
+
+export class AuthorSearchDto {
+  @IsString()
+  @MaxLength(200)
+  q!: string;
 }

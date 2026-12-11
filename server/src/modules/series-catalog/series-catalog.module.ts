@@ -44,6 +44,7 @@ import { SeriesViewService } from './series-view.service';
     SeriesViewService,
   ],
   exports: [
+    HardcoverSeriesClient,
     SeriesSettingsRepository,
     SeriesCatalogRepository,
     SeriesCatalogService,

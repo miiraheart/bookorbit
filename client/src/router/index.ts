@@ -753,6 +753,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t(`${SERIES_CATALOG_MESSAGE_ROOT}.upcoming.title`) },
       },
       {
+        path: '/following',
+        name: 'following',
+        component: () => import('@/features/series-catalog/views/FollowingView.vue'),
+        meta: { titleRow: true, title: () => t(`${SERIES_CATALOG_MESSAGE_ROOT}.following.title`) },
+      },
+      {
         path: '/series/:seriesId',
         name: 'series-detail',
         component: () => import('@/features/series/views/SeriesDetailView.vue'),

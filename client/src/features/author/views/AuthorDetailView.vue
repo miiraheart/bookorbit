@@ -27,6 +27,7 @@ import AuthorConfirmDialog from '../components/AuthorConfirmDialog.vue'
 import AuthorFactsFields from '../components/AuthorFactsFields.vue'
 import AuthorMatchSheet from '../components/AuthorMatchSheet.vue'
 import AuthorWorksPanel from '@/features/author-works/components/AuthorWorksPanel.vue'
+import FollowAuthorLink from '@/features/series-catalog/components/FollowAuthorLink.vue'
 import { authorFactsDraft, authorFactsPayload, sameFactsDraft, type AuthorFactsDraft, type AuthorFactsField } from '../lib/author-facts'
 import {
   deleteAuthorImage,
@@ -613,6 +614,7 @@ defineOptions({ name: 'AuthorDetailView' })
           @find-match="openMatchSheet"
           @delete="confirmDeleteOpen = true"
         />
+        <div v-if="author" class="mt-3"><FollowAuthorLink :name="author.name" /></div>
         <AuthorMatchSheet v-if="author && matchSheetOpen && canUpdate" :author="author" @close="closeMatchSheet" @updated="handleMatchUpdated" />
 
         <div v-if="metadataPreviewError" class="mt-3 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">

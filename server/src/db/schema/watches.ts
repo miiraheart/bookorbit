@@ -26,6 +26,14 @@ export const watches = pgTable(
     volumeId: integer('volume_id').references(() => seriesVolumes.id, { onDelete: 'cascade' }),
     authorName: varchar('author_name', { length: 500 }),
     hardcoverAuthorId: integer('hardcover_author_id'),
+    /** An author follow: the author's Hardcover slug, the key their books are read by. */
+    authorSlug: varchar('author_slug', { length: 200 }),
+    /** A book watch for a work outside any followed series: who it is on Hardcover, and its dates. */
+    hardcoverBookId: integer('hardcover_book_id'),
+    hardcoverSlug: varchar('hardcover_slug', { length: 200 }),
+    isbn13: varchar('isbn13', { length: 13 }),
+    releaseDate: date('release_date', { mode: 'string' }),
+    audioReleaseDate: date('audio_release_date', { mode: 'string' }),
     title: varchar('title', { length: 500 }).notNull(),
     formats: jsonb('formats').$type<BookRequestMediaKind[]>().notNull().default(['ebook']),
     scope: varchar('scope', { length: 10 }).$type<WatchScope>().notNull().default('alerts'),
@@ -48,6 +56,12 @@ export const watches = pgTable(
     uniqueIndex('watches_user_series_uidx')
       .on(t.userId, t.seriesId)
       .where(sql`${t.kind} = 'series' and ${t.stoppedAt} is null`),
+    uniqueIndex('watches_user_author_uidx')
+      .on(t.userId, t.hardcoverAuthorId)
+      .where(sql`${t.kind} = 'author' and ${t.stoppedAt} is null`),
+    uniqueIndex('watches_user_hc_book_uidx')
+      .on(t.userId, t.hardcoverBookId)
+      .where(sql`${t.kind} = 'book' and ${t.hardcoverBookId} is not null and ${t.stoppedAt} is null`),
     uniqueIndex('watches_user_volume_uidx')
       .on(t.userId, t.volumeId)
       .where(sql`${t.kind} = 'book' and ${t.volumeId} is not null and ${t.stoppedAt} is null`),

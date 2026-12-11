@@ -361,4 +361,32 @@ describe('Series catalogue and follows (e2e)', { timeout: 60_000 }, () => {
     await db.transaction((tx) => new BookConsolidationRepository().moveSeriesRows(tx, better, other));
     expect(await upgrades.pending(owner)).toEqual([]);
   });
+
+  it('finds an author follow, the books it already watches, and the author books on the shelf', async () => {
+    const owner = await user('author');
+    const where = await library();
+    const name = `Author ${run}`;
+    const [writer] = await db.insert(schema.authors).values({ name }).returning({ id: schema.authors.id });
+    const shelfBook = await book(where, 'Red God', 'epub');
+    await db.insert(schema.bookAuthors).values({ bookId: shelfBook, authorId: writer!.id });
+    const upgrades = new WatchUpgradesRepository(db as never);
+    expect(await upgrades.booksByAuthor(name.toUpperCase())).toEqual([{ bookId: shelfBook, title: 'Red God' }]);
+
+    const followId = await watches.create(
+      { userId: owner, kind: 'author', title: name, authorName: name, hardcoverAuthorId: 900, authorSlug: 'author-x' },
+      [],
+    );
+    expect((await watches.activeAuthorFollow(owner, 900))?.id).toBe(followId);
+    expect((await watches.activeAuthorFollows()).some((row) => row.id === followId)).toBe(true);
+    await watches.create({ userId: owner, kind: 'book', parentId: followId, title: 'New One', hardcoverBookId: 901, releaseDate: '2027-01-01' }, [
+      { mediaKind: 'ebook', state: 'dated', releaseDate: '2027-01-01' },
+    ]);
+    const seriesId = await series('Author series');
+    await catalog.applyDrafts(seriesId, [draft(902, 1, 'Series One')]);
+    const [volume] = await catalog.findVolumes(seriesId);
+    await watches.create({ userId: owner, kind: 'book', seriesId, volumeId: volume!.id, title: 'Series One' }, []);
+    expect([...(await watches.watchedHardcoverBooks(owner))].sort()).toEqual([901, 902]);
+    await db.delete(schema.bookAuthors).where(eq(schema.bookAuthors.authorId, writer!.id));
+    await db.delete(schema.authors).where(eq(schema.authors.id, writer!.id));
+  });
 });

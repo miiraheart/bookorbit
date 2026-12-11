@@ -151,13 +151,14 @@ export class SeriesCatalogService {
     return { id };
   }
 
-  private async apiKey(): Promise<string | null> {
+  /** The Hardcover key from the metadata settings, or null when Hardcover is off. Never logged. */
+  async apiKey(): Promise<string | null> {
     const { enabled, apiKey } = (await this.providerConfig.getConfig()).hardcover;
     return enabled && apiKey ? apiKey : null;
   }
 
   /** Says once a day that Hardcover refuses the key, to those who manage the instance. */
-  private async tokenRefused(): Promise<void> {
+  async tokenRefused(): Promise<void> {
     if (Date.now() - this.lastTokenAlert < TOKEN_ALERT_MS) return;
     this.lastTokenAlert = Date.now();
     try {

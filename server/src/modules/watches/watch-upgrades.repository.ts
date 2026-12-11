@@ -62,6 +62,17 @@ export class WatchUpgradesRepository {
       .filter((copy): copy is ShelfCopy => copy !== null);
   }
 
+  /** Library books credited to an author, by name, for telling which of their works are on the shelf. */
+  async booksByAuthor(name: string): Promise<{ bookId: number; title: string | null }[]> {
+    if (!name.trim()) return [];
+    return this.db
+      .select({ bookId: schema.bookAuthors.bookId, title: schema.bookMetadata.title })
+      .from(schema.bookAuthors)
+      .innerJoin(schema.authors, eq(schema.authors.id, schema.bookAuthors.authorId))
+      .innerJoin(schema.bookMetadata, eq(schema.bookMetadata.bookId, schema.bookAuthors.bookId))
+      .where(sql`lower(${schema.authors.name}) = lower(${name.trim()})`);
+  }
+
   /** The plain EPUB file of a book, for read-along pairing. */
   async epubFileId(bookId: number): Promise<number | null> {
     const [row] = await this.db

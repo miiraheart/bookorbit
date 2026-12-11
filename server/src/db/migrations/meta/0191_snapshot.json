@@ -1,5 +1,5 @@
 {
-  "id": "6e3f65ff-6f92-4a38-a109-ca33bd2552a3",
+  "id": "26933f6b-9d1e-4972-9ccc-d389f03083f7",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -33662,6 +33662,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "author_slug": {
+          "name": "author_slug",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hardcover_book_id": {
+          "name": "hardcover_book_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hardcover_slug": {
+          "name": "hardcover_slug",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isbn13": {
+          "name": "isbn13",
+          "type": "varchar(13)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_date": {
+          "name": "release_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_release_date": {
+          "name": "audio_release_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "varchar(500)",
@@ -33791,6 +33827,50 @@
           ],
           "isUnique": true,
           "where": "\"watches\".\"kind\" = 'series' and \"watches\".\"stopped_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "watches_user_author_uidx": {
+          "name": "watches_user_author_uidx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hardcover_author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"watches\".\"kind\" = 'author' and \"watches\".\"stopped_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "watches_user_hc_book_uidx": {
+          "name": "watches_user_hc_book_uidx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hardcover_book_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"watches\".\"kind\" = 'book' and \"watches\".\"hardcover_book_id\" is not null and \"watches\".\"stopped_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

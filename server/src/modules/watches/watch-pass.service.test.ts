@@ -150,6 +150,7 @@ function setup(
     search as never,
     automation as never,
     upgrades,
+    { syncAll: vi.fn(() => Promise.resolve()) } as never,
   );
   service.now = () => NOW;
   return { service, repository, search, requests, notifications, catalog, catalogRepository, tracks, events, upgradeStore, statuses, links };

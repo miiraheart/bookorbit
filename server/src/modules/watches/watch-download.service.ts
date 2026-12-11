@@ -34,7 +34,7 @@ export class WatchDownloadService {
     track: TrackRow,
     user: RequestUser,
     work: { title: string; authors: string[]; seriesName: string | null; seriesIndex: number | null; isbn13: string | null; language: string | null },
-    volumeId: number,
+    volumeId: number | null,
   ): Promise<void> {
     if (track.requestId !== null) return;
     const started = await this.repository.recordEvent({
@@ -51,7 +51,7 @@ export class WatchDownloadService {
       await this.repository.forgetEvent(`download:${track.id}`);
       return;
     }
-    const shelf = (await this.catalogRepository.findVolumeBookIds(volumeId))[0] ?? null;
+    const shelf = volumeId !== null ? ((await this.catalogRepository.findVolumeBookIds(volumeId))[0] ?? null) : null;
     try {
       const result = await this.requests.submit(
         {

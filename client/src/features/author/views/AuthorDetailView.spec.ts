@@ -47,6 +47,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.routerPush, back: mocks.routerBack }),
 }))
 
+vi.mock('@/features/series-catalog/components/FollowAuthorLink.vue', () => ({ default: { name: 'FollowAuthorLink', template: '<span />' } }))
 vi.mock('vue-sonner', () => ({
   toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>(), warning: vi.fn<(message: string) => void>() },
 }))

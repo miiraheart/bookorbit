@@ -7,6 +7,7 @@ import {
   BookMarked,
   BookPlus,
   CalendarDays,
+  UserRoundCheck,
   Compass,
   Highlighter,
   History,
@@ -196,6 +197,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'upcoming' },
     isActive: (route) => route.name === 'upcoming',
+  },
+  {
+    id: 'following',
+    labelKey: `${SERIES_CATALOG_MESSAGE_ROOT}.following.nav`,
+    icon: UserRoundCheck,
+    zone: 'primary',
+    to: { name: 'following' },
+    isActive: (route) => route.name === 'following',
   },
   {
     id: 'statistics',

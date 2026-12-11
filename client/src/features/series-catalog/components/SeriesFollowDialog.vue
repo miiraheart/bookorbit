@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/api-json'
-import { followSeries, monitorVolume, stopWatch, updateWatch } from '../api/watches.api'
+import { followAuthor, followSeries, monitorVolume, stopWatch, updateWatch } from '../api/watches.api'
 import { SERIES_CATALOG_MESSAGE_ROOT } from '../i18n'
 
 /**
@@ -18,8 +18,10 @@ import { SERIES_CATALOG_MESSAGE_ROOT } from '../i18n'
  */
 const props = defineProps<{
   open: boolean
-  seriesId: number
+  seriesId: number | null
   seriesName: string
+  /** Set to follow this author instead of a series. */
+  author?: { slug: string; name: string } | null
   /** Set to monitor this one volume instead of following the series. */
   volume: { id: number; title: string } | null
   current: SeriesFollowSummary | null
@@ -42,7 +44,10 @@ const cutoff = ref<Record<BookRequestMediaKind, string>>({ ebook: '', audiobook:
 const profiles = ref<ReleaseProfiles | null>(null)
 const busy = ref(false)
 
-const title = computed(() => (props.volume ? st('follow.monitorTitle', { title: props.volume.title }) : st('follow.title', { series: props.seriesName })))
+const title = computed(() => {
+  if (props.author) return st('follow.authorTitle', { name: props.author.name })
+  return props.volume ? st('follow.monitorTitle', { title: props.volume.title }) : st('follow.title', { series: props.seriesName })
+})
 const editing = computed(() => !props.volume && props.current !== null)
 
 watch(
@@ -84,11 +89,21 @@ async function handleSave() {
   busy.value = true
   try {
     let result: Watch
-    if (props.volume) {
+    if (props.volume && props.seriesId !== null) {
       result = await monitorVolume(props.seriesId, props.volume.id, { formats: formats.value, scope: scope.value, cutoffTiers: cutoffTiers(), alertBelowWish: alertBelowWish.value, patienceDays: patienceDays.value })
     } else if (props.current) {
       result = await updateWatch(props.current.watchId, { formats: formats.value, scope: scope.value, includeMissing: includeMissing.value, alertBelowWish: alertBelowWish.value, cutoffTiers: cutoffTiers(), patienceDays: patienceDays.value })
-    } else {
+    } else if (props.author) {
+      result = await followAuthor({
+        slug: props.author.slug,
+        formats: formats.value,
+        scope: scope.value,
+        alertBelowWish: alertBelowWish.value,
+        cutoffTiers: cutoffTiers(),
+        patienceDays: patienceDays.value,
+      })
+      toast.success(st('follow.followed', { series: props.author.name }))
+    } else if (props.seriesId !== null) {
       result = await followSeries(props.seriesId, {
         formats: formats.value,
         scope: scope.value,
@@ -98,6 +113,8 @@ async function handleSave() {
         patienceDays: patienceDays.value,
       })
       toast.success(st('follow.followed', { series: props.seriesName }))
+    } else {
+      return
     }
     emit('changed', result)
     emit('close')
@@ -147,7 +164,7 @@ function handleOpenChange(open: boolean) {
           <label class="flex items-center gap-2"><input v-model="scope" type="radio" value="alerts" class="accent-primary" />{{ st('follow.scopeAlerts') }}</label>
           <label class="flex items-center gap-2"><input v-model="scope" type="radio" value="download" class="accent-primary" data-testid="follow-scope-download" />{{ st('follow.scopeDownload') }}</label>
         </fieldset>
-        <label v-if="!volume" class="flex items-start gap-2">
+        <label v-if="!volume && !author" class="flex items-start gap-2">
           <input v-model="includeMissing" type="checkbox" class="mt-0.5 size-4 accent-primary" data-testid="follow-include-missing" />
           {{ st('follow.includeMissing') }}
         </label>

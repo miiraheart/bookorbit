@@ -30,7 +30,7 @@ export interface SeriesDraft {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function day(value: string | null | undefined): string | null {
+export function day(value: string | null | undefined): string | null {
   return value && DATE.test(value.slice(0, 10)) ? value.slice(0, 10) : null;
 }
 

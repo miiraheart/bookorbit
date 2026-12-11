@@ -95,6 +95,7 @@ describe('sidebar nav registry', () => {
       'discover',
       'my-series',
       'upcoming',
+      'following',
       'statistics',
       'reading-history',
       'achievements',
@@ -109,7 +110,7 @@ describe('sidebar nav registry', () => {
   it('places Dashboard, Next Up, Discover, My series, Upcoming, Book Dock, Requests, Goodreads, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'next-up', 'discover', 'my-series', 'upcoming', 'book-dock', 'book-requests', 'goodreads', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'next-up', 'discover', 'my-series', 'upcoming', 'following', 'book-dock', 'book-requests', 'goodreads', 'tools', 'jobs'])
   })
 
   it('opens Discover from its own entry, right under Next Up, for any signed-in user', () => {
