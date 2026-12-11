@@ -63,7 +63,7 @@ describe('Words (e2e)', { timeout: 120_000 }, () => {
   function saveBody(annotationId: number | null) {
     return {
       lemma: 'chuchoter',
-      pos: 'VER',
+      pos: 'v',
       translations: ['whispered'],
       surface: 'chuchotait',
       sentence: 'Elle chuchotait des mots.',

@@ -16,7 +16,7 @@
  * This is a port of the logic, not a copy of either code base.
  */
 import { load } from 'cheerio';
-import type { WordConjugation, WordConjugationTense, WordExample, WordTranslation } from '@bookorbit/types';
+import type { WordConjugation, WordConjugationTense, WordExample, WordTranslation, WordVerbForm } from '@bookorbit/types';
 
 export const MAX_TRANSLATIONS = 6;
 export const MAX_EXAMPLES = 4;
@@ -44,6 +44,7 @@ interface RawTranslation {
 export interface ParsedTranslation {
   translations: WordTranslation[];
   examples: WordExample[];
+  pos: string | null;
 }
 
 /** Keeps only Reverso's own `<em>` marks; every other tag in an example is dropped as text. */
@@ -97,12 +98,16 @@ export function parseTranslation(json: unknown): ParsedTranslation {
     // The first source is the form as written; later ones (its base form) come after it.
     translations.push(...fromSource.sort((a, b) => b.count - a.count));
   }
-  return { translations: translations.slice(0, MAX_TRANSLATIONS), examples };
+  return { translations: translations.slice(0, MAX_TRANSLATIONS), examples, pos: dictionaryPos(json) };
 }
 
-/** Reads the conjugator page: one entry per mood and tense, with the person and form joined. */
-export function parseConjugation(html: string, infinitive: string): WordConjugation {
+/**
+ * Reads the conjugator page. Reverso resolves an inflected form to its infinitive on the page
+ * itself (`rendit` gives the table of `rendre`), named in `#ch_lblVerb`.
+ */
+export function parseConjugation(html: string): WordConjugation {
   const $ = load(html);
+  const infinitive = $('#ch_lblVerb').first().text().trim();
   const tenses: WordConjugationTense[] = [];
   $('.blue-box-wrap').each((_, box) => {
     const title = ($(box).attr('mobile-title') ?? '').trim();
@@ -116,6 +121,53 @@ export function parseConjugation(html: string, infinitive: string): WordConjugat
     const mood = title && title.endsWith(tense) ? title.slice(0, title.length - tense.length).trim() : title;
     tenses.push({ mood: mood || tense, tense, forms });
   });
-  if (tenses.length === 0) throw new ReversoReplyError('The conjugator page has no table');
+  if (!infinitive || tenses.length === 0) throw new ReversoReplyError('The conjugator page has no table');
   return { infinitive, tenses };
+}
+
+export function normalizeWord(word: string): string {
+  return word
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'");
+}
+
+/** A table entry like `il/elle chuchotait` or `j'ai rendu`: the verb form is its last word. */
+function splitForm(entry: string): { person: string | null; form: string } {
+  const words = entry.trim().split(/\s+/);
+  const last = normalizeWord(words.at(-1) ?? '').replace(/^(?:j|qu)'/, '');
+  const person = words.slice(0, -1).join(' ').trim();
+  return { person: person || null, form: last };
+}
+
+/** Every written form in the table, for underlining a saved verb wherever it appears. */
+export function conjugatedForms(conjugation: WordConjugation): string[] {
+  const forms = new Set<string>([normalizeWord(conjugation.infinitive)]);
+  for (const tense of conjugation.tenses) for (const entry of tense.forms) forms.add(splitForm(entry).form);
+  return [...forms];
+}
+
+/**
+ * Where the word sits in the table. Empty when the word is not one of its forms: Reverso's
+ * conjugator also answers for nouns with the nearest verb (`maison` gives `mailler`), and such a
+ * page says nothing about the word.
+ */
+export function verbFormsOf(conjugation: WordConjugation, word: string): WordVerbForm[] {
+  const target = normalizeWord(word);
+  const found: WordVerbForm[] = [];
+  if (target === normalizeWord(conjugation.infinitive)) found.push({ mood: 'Infinitif', tense: 'Présent', person: null });
+  for (const tense of conjugation.tenses) {
+    for (const entry of tense.forms) {
+      const { person, form } = splitForm(entry);
+      if (form === target) found.push({ mood: tense.mood, tense: tense.tense, person });
+    }
+  }
+  return found;
+}
+
+/** The part of speech Reverso's dictionary gives, from its first translation that has one. */
+export function dictionaryPos(json: unknown): string | null {
+  const sources = (json as { sources?: { translations?: { pos?: unknown }[] }[] } | null)?.sources ?? [];
+  for (const source of sources) for (const t of source.translations ?? []) if (typeof t.pos === 'string' && t.pos.trim()) return t.pos.trim();
+  return null;
 }

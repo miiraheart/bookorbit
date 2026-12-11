@@ -20,7 +20,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { WordRow, WordSessionRow } from '../../db/schema';
 import { AnnotationService } from '../annotation/annotation.service';
 import { BookService } from '../book/book.service';
-import { Lemmatizer, normalizeForm } from './lexique/lemmatizer';
+import { conjugatedForms, normalizeWord } from './reverso/reverso.parse';
 import { WordsLookupService } from './words-lookup.service';
 import { WordsRepository, type OccurrenceWithBook } from './words.repository';
 
@@ -84,7 +84,6 @@ export class WordsService {
     private readonly books: BookService,
     private readonly annotations: AnnotationService,
     private readonly lookup: WordsLookupService,
-    private readonly lemmatizer: Lemmatizer,
   ) {}
 
   async list(user: RequestUser, query: WordListQuery): Promise<WordListResponse> {
@@ -107,7 +106,7 @@ export class WordsService {
 
   /** Saves a word met in a book: the word once per lemma, plus this occurrence, in the open lesson if any. */
   async save(user: RequestUser, request: SaveWordRequest): Promise<Word> {
-    const lemma = normalizeForm(request.lemma).slice(0, WORD_MAX_LENGTH);
+    const lemma = normalizeWord(request.lemma).slice(0, WORD_MAX_LENGTH);
     const surface = request.surface.replace(/\s+/g, ' ').trim().slice(0, WORD_MAX_LENGTH);
     const sentence = request.sentence.replace(/\s+/g, ' ').trim().slice(0, WORD_SENTENCE_MAX_LENGTH);
     if (!lemma || !surface) throw new BadRequestException('A word and its lemma are needed');
@@ -178,15 +177,17 @@ export class WordsService {
     if (row.annotationId !== null) await this.removeHighlight(user, row.bookId, row.annotationId);
   }
 
-  /** Saved lemmas met in this book, with every written form, so the reader can underline them. */
+  /** Saved lemmas with every written form Reverso's conjugator gave for them, so the reader can underline them. */
   async savedLemmas(user: RequestUser, bookId?: number): Promise<SavedLemma[]> {
     if (bookId !== undefined) await this.books.verifyBookAccess(bookId, user);
     const rows = await this.repo.savedLemmas(user.id);
-    return rows.map(({ lemma, status, surfaces }) => ({
-      lemma,
-      status: status as WordStatus,
-      forms: [...new Set([...this.lemmatizer.formsOf(lemma), ...surfaces.map(normalizeForm)])],
-    }));
+    const out: SavedLemma[] = [];
+    for (const { lemma, status, surfaces } of rows) {
+      const table = await this.lookup.cachedConjugation(lemma);
+      const forms = [...(table ? conjugatedForms(table) : []), lemma, ...surfaces].map(normalizeWord);
+      out.push({ lemma, status: status as WordStatus, forms: [...new Set(forms)] });
+    }
+    return out;
   }
 
   async sessions(user: RequestUser): Promise<WordSession[]> {

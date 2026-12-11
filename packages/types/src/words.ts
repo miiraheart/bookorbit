@@ -33,15 +33,7 @@ export interface WordExample {
   target: string;
 }
 
-export interface WordLemma {
-  lemma: string;
-  /** Lexique category: VER, NOM, ADJ, ADV, ... */
-  category: string | null;
-  /** Lexique verb codes, e.g. `ind:pas:3s` (indicatif passé simple, 3rd singular). */
-  verbForms: string[];
-}
-
-export type WordProviderState = "ok" | "unavailable" | "capped";
+export type WordProviderState = "ok" | "unavailable";
 
 export interface WordLookupRequest {
   word: string;
@@ -50,25 +42,11 @@ export interface WordLookupRequest {
   wordPos: number;
 }
 
-export interface WordLookupResult {
-  word: string;
-  lemmas: WordLemma[];
-  translations: WordTranslation[];
-  examples: WordExample[];
-  /** True when the selection had several words and Reverso translated it as a phrase. */
-  phrase: boolean;
-  /** The infinitive to ask the conjugator for, when the word is a verb. */
-  infinitive: string | null;
-  provider: WordProviderStatus;
-  cached: boolean;
-}
-
-export interface WordProviderStatus {
-  state: WordProviderState;
-  /** ISO time Reverso is tried again, when unavailable. */
-  retryAt: string | null;
-  usedToday: number;
-  dailyCap: number;
+/** Where a verb form sits in Reverso's conjugation table, e.g. Indicatif, Imparfait, il/elle. */
+export interface WordVerbForm {
+  mood: string;
+  tense: string;
+  person: string | null;
 }
 
 export interface WordConjugationTense {
@@ -80,6 +58,31 @@ export interface WordConjugationTense {
 export interface WordConjugation {
   infinitive: string;
   tenses: WordConjugationTense[];
+}
+
+/** Everything here comes from Reverso; nothing is guessed from another source. */
+export interface WordLookupResult {
+  word: string;
+  /** The infinitive Reverso's conjugator gives for a verb form, else the word as written. */
+  lemma: string;
+  /** Part of speech as Reverso's dictionary gives it (n, v, adj...), or "v" when only its conjugator knows the form. */
+  pos: string | null;
+  /** Where the word sits in the conjugation table, when it is a verb form. */
+  verbForms: WordVerbForm[];
+  translations: WordTranslation[];
+  examples: WordExample[];
+  /** True when the selection had several words and Reverso translated it as a phrase. */
+  phrase: boolean;
+  /** Reverso's conjugation table, when the word is a verb form. */
+  conjugation: WordConjugation | null;
+  provider: WordProviderStatus;
+  cached: boolean;
+}
+
+export interface WordProviderStatus {
+  state: WordProviderState;
+  /** ISO time Reverso is tried again, when it failed or blocked. */
+  retryAt: string | null;
 }
 
 export const WORD_AI_KINDS = ["define", "explain"] as const;

@@ -8,7 +8,7 @@ import { wordLookupCache } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
-export type WordCacheKind = 'translate' | 'segment' | 'conjugation' | 'define' | 'explain';
+export type WordCacheKind = 'translate' | 'segment' | 'verb' | 'conjugation' | 'define' | 'explain';
 
 @Injectable()
 export class WordsCacheRepository {

@@ -1,43 +1,34 @@
-/** Readable labels for Lexique's categories and verb codes, and Reverso's marked examples. */
+/** Readable labels for Reverso's part of speech and verb forms, and its marked examples. */
+
+import type { WordVerbForm } from '@bookorbit/types'
 
 export type WordLabelKey = string
 
-const CATEGORY_KEYS: Record<string, WordLabelKey> = {
-  VER: 'category.verb',
-  AUX: 'category.auxiliary',
-  NOM: 'category.noun',
-  ADJ: 'category.adjective',
-  ADV: 'category.adverb',
-  PRE: 'category.preposition',
-  CON: 'category.conjunction',
-  PRO: 'category.pronoun',
-  ART: 'category.article',
-  ONO: 'category.interjection',
+/** Reverso's dictionary codes; any other code is shown as Reverso wrote it. */
+const POS_KEYS: Record<string, WordLabelKey> = {
+  v: 'category.verb',
+  n: 'category.noun',
+  nm: 'category.noun',
+  nf: 'category.noun',
+  adj: 'category.adjective',
+  adv: 'category.adverb',
+  prep: 'category.preposition',
+  conj: 'category.conjunction',
+  pron: 'category.pronoun',
+  art: 'category.article',
+  det: 'category.article',
+  interj: 'category.interjection',
 }
 
-const MOODS: Record<string, WordLabelKey> = { ind: 'mood.ind', sub: 'mood.sub', cnd: 'mood.cnd', imp: 'mood.imp', inf: 'mood.inf', par: 'mood.par' }
-const TENSES: Record<string, WordLabelKey> = { pre: 'tense.pre', imp: 'tense.imp', pas: 'tense.pas', fut: 'tense.fut' }
-
-export function categoryKey(category: string | null | undefined): WordLabelKey | null {
-  if (!category) return null
-  return CATEGORY_KEYS[category.split(':')[0] ?? ''] ?? null
+export function posKey(pos: string | null | undefined): WordLabelKey | null {
+  if (!pos) return null
+  return POS_KEYS[pos.toLowerCase().replace(/[.\s]/g, '')] ?? null
 }
 
-export interface VerbFormLabel {
-  mood: WordLabelKey | null
-  tense: WordLabelKey | null
-  /** e.g. `3s`: third person singular. */
-  person: string | null
-}
-
-/** `ind:pas:3s` is indicatif, passé simple, 3rd person singular. */
-export function verbFormLabel(code: string): VerbFormLabel {
-  const [mood, tense, person] = code.split(':')
-  return {
-    mood: (mood && MOODS[mood]) || null,
-    tense: (tense && TENSES[tense]) || null,
-    person: person && /^[123][sp]$/.test(person) ? person : null,
-  }
+/** `Indicatif Imparfait, il/elle`, in Reverso's own French words. */
+export function verbFormLine(form: WordVerbForm): string {
+  const when = form.mood === form.tense ? form.tense : `${form.mood} ${form.tense}`
+  return form.person ? `${when}, ${form.person}` : when
 }
 
 export interface ExamplePart {

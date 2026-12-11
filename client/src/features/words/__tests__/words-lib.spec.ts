@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AnkiConnectClient, AnkiConnectError, corsConfigLine, explainFetchFailure, isSafari } from '../lib/anki-connect'
 import { sentencesOf, wordContext, wordRangeAt } from '../lib/sentence'
 import { formsToUnderline, savedWordRanges } from '../lib/underline'
-import { categoryKey, exampleParts, verbFormLabel } from '../lib/word-labels'
+import { exampleParts, posKey, verbFormLine } from '../lib/word-labels'
 
 const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
@@ -60,10 +60,12 @@ describe('underlining saved words', () => {
 })
 
 describe('labels', () => {
-  it('reads Lexique categories and verb codes', () => {
-    expect(categoryKey('VER')).toBe('category.verb')
-    expect(categoryKey('XYZ')).toBeNull()
-    expect(verbFormLabel('ind:pas:3s')).toEqual({ mood: 'mood.ind', tense: 'tense.pas', person: '3s' })
+  it("names Reverso's parts of speech and keeps its verb form words", () => {
+    expect(posKey('v')).toBe('category.verb')
+    expect(posKey('N.')).toBe('category.noun')
+    expect(posKey('xyz')).toBeNull()
+    expect(verbFormLine({ mood: 'Indicatif', tense: 'Imparfait', person: 'il/elle' })).toBe('Indicatif Imparfait, il/elle')
+    expect(verbFormLine({ mood: 'Infinitif', tense: 'Présent', person: null })).toBe('Infinitif Présent')
   })
 
   it('renders Reverso examples as text with marked parts, never as markup', () => {

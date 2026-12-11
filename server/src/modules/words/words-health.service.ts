@@ -31,8 +31,6 @@ export class WordsHealthService {
 
   @SystemCron('0 15 9 * * *')
   async dailyCheck(): Promise<boolean> {
-    const status = this.reverso.status();
-    if (status.state === 'capped') return true;
     try {
       const parsed = await this.reverso.translateWord(HEALTH_WORD.word, HEALTH_WORD.sentence, HEALTH_WORD.wordPos, 'fr-en');
       if (parsed.translations.length === 0) throw new Error('Reverso returned no translation for a known word');

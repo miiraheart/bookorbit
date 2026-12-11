@@ -5,7 +5,6 @@ import { AnnotationModule } from '../annotation/annotation.module';
 import { BookModule } from '../book/book.module';
 import { PushModule } from '../push/push.module';
 import { EpubModule } from '../reader/epub/epub.module';
-import { Lemmatizer } from './lexique/lemmatizer';
 import { ReversoClient } from './reverso/reverso.client';
 import { WordsAiService } from './words-ai.service';
 import { WordsAudioService } from './words-audio.service';
@@ -22,7 +21,6 @@ import { WordsService } from './words.service';
   controllers: [WordsController],
   providers: [
     { provide: ReversoClient, useFactory: () => new ReversoClient() },
-    { provide: Lemmatizer, useFactory: () => new Lemmatizer() },
     WordsRepository,
     WordsCacheRepository,
     WordsLookupService,

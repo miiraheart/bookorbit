@@ -9,20 +9,19 @@ import {
   type WordLookupRequest,
   type WordLookupResult,
   type WordProviderStatus,
+  type WordVerbForm,
 } from '@bookorbit/types';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { Lemmatizer, normalizeForm } from './lexique/lemmatizer';
 import { ReversoClient } from './reverso/reverso.client';
 import { ReversoUnavailableError } from './reverso/reverso.pacer';
-import type { ParsedTranslation } from './reverso/reverso.parse';
+import { normalizeWord, verbFormsOf, type ParsedTranslation } from './reverso/reverso.parse';
 import { WordsCacheRepository } from './words-cache.repository';
 
 const DIRECTION: WordDirection = 'fr-en';
 /** Lookups no saved word relies on are forgotten after this long without use. */
 export const LOOKUP_CACHE_DAYS = 90;
-const INFINITIVE = /^[\p{L}][\p{L}' -]{0,59}$/u;
 
 export function sentenceHash(sentence: string): string {
   return createHash('sha256').update(sentence.replace(/\s+/g, ' ').trim()).digest('hex');
@@ -31,12 +30,32 @@ export function sentenceHash(sentence: string): string {
 /** What a lookup is cached under: the word, its sentence and the direction, never who asked. */
 export function lookupKey(word: string, sentence: string, direction: WordDirection = DIRECTION): string {
   return createHash('sha256')
-    .update(JSON.stringify({ word: normalizeForm(word), sentence: sentenceHash(sentence), direction }))
+    .update(JSON.stringify({ word: normalizeWord(word), sentence: sentenceHash(sentence), direction }))
     .digest('hex');
 }
 
 export function isPhrase(word: string): boolean {
   return /\s/.test(word.trim());
+}
+
+/** A verb's table is cached under its infinitive. */
+export function conjugationKey(infinitive: string): string {
+  return createHash('sha256').update(normalizeWord(infinitive)).digest('hex');
+}
+
+function verbKey(word: string): string {
+  return createHash('sha256').update(normalizeWord(word)).digest('hex');
+}
+
+/** What the conjugator said about one written word: the table it belongs to, if any. */
+interface VerbAnswer {
+  table: WordConjugation | null;
+}
+
+interface VerbInfo {
+  lemma: string;
+  verbForms: WordVerbForm[];
+  conjugation: WordConjugation | null;
 }
 
 @Injectable()
@@ -46,7 +65,6 @@ export class WordsLookupService {
   constructor(
     private readonly reverso: ReversoClient,
     private readonly cache: WordsCacheRepository,
-    private readonly lemmatizer: Lemmatizer,
   ) {}
 
   providerStatus(): WordProviderStatus {
@@ -59,48 +77,61 @@ export class WordsLookupService {
     if (!word || word.length > WORD_MAX_LENGTH) throw new BadRequestException('A word of 1 to 120 characters is needed');
     if (sentence.length > WORD_SENTENCE_MAX_LENGTH) throw new BadRequestException('The sentence is too long');
     const phrase = isPhrase(word);
-    const lemmas = phrase ? [] : this.lemmatizer.lemmas(word);
-    const infinitive = phrase ? null : this.lemmatizer.infinitive(lemmas);
-    const base = { word, lemmas, phrase, infinitive };
     const key = lookupKey(word, sentence || word);
     const kind = phrase ? 'segment' : 'translate';
-
-    const cached = await this.cache.take<ParsedTranslation>(kind, key);
-    if (cached) return { ...base, ...cached, provider: this.reverso.status(), cached: true };
-
     const wordPos = Math.max(0, Math.min(sentence.length, request.wordPos));
     try {
-      const parsed = phrase
-        ? await this.reverso.translateSegment(word, sentence || word, wordPos, DIRECTION)
-        : await this.reverso.translateWord(word, sentence || word, wordPos, DIRECTION);
-      await this.cache.put(kind, key, parsed);
-      return { ...base, ...parsed, provider: this.reverso.status(), cached: false };
+      const fromCache = await this.cache.take<ParsedTranslation>(kind, key);
+      const parsed =
+        fromCache ??
+        (phrase
+          ? await this.reverso.translateSegment(word, sentence || word, wordPos, DIRECTION)
+          : await this.reverso.translateWord(word, sentence || word, wordPos, DIRECTION));
+      if (!fromCache) await this.cache.put(kind, key, parsed);
+      const verb = phrase ? { info: null, cached: true } : await this.verbOf(word).catch(unavailableAsNoVerb);
+      const { translations, examples, pos } = parsed;
+      return {
+        word,
+        lemma: verb.info?.lemma ?? word,
+        pos: pos ?? (verb.info ? 'v' : null),
+        verbForms: verb.info?.verbForms ?? [],
+        conjugation: verb.info?.conjugation ?? null,
+        translations,
+        examples,
+        phrase,
+        provider: this.reverso.status(),
+        cached: !!fromCache && verb.cached,
+      };
     } catch (error) {
       if (!(error instanceof ReversoUnavailableError)) throw error;
-      return { ...base, translations: [], examples: [], provider: error.status, cached: false };
+      return { ...emptyLookup(word, phrase), provider: error.status, cached: false };
     }
   }
 
-  /** Conjugation is the same for everyone and never changes, so it is kept for good. */
-  async conjugation(infinitive: string): Promise<WordConjugation | null> {
-    const verb = normalizeForm(infinitive);
-    if (!INFINITIVE.test(verb)) throw new BadRequestException('Not an infinitive');
-    const key = createHash('sha256').update(verb).digest('hex');
-    const cached = await this.cache.take<WordConjugation>('conjugation', key);
-    if (cached) return cached;
-    try {
-      const conjugation = await this.reverso.conjugation(verb);
-      await this.cache.put('conjugation', key, conjugation, true);
-      return conjugation;
-    } catch (error) {
-      if (error instanceof ReversoUnavailableError) return null;
-      throw error;
-    }
+  /**
+   * Asks Reverso's conjugator about the written word. Its answer counts only when the word is one
+   * of the table's forms: for a noun it shows the nearest verb (`maison` gives `mailler`).
+   */
+  private async verbOf(word: string): Promise<{ info: VerbInfo | null; cached: boolean }> {
+    const key = verbKey(word);
+    const cached = await this.cache.take<VerbAnswer>('verb', key);
+    const table = cached ? cached.table : await this.reverso.conjugation(normalizeWord(word));
+    if (!cached) await this.cache.put('verb', key, { table } satisfies VerbAnswer);
+    const verbForms = table ? verbFormsOf(table, word) : [];
+    if (!table || verbForms.length === 0) return { info: null, cached: !!cached };
+    if (!cached) await this.cache.put('conjugation', conjugationKey(table.infinitive), table, true);
+    return { info: { lemma: table.infinitive, verbForms, conjugation: table }, cached: !!cached };
+  }
+
+  /** The table a saved verb belongs to, only if a lookup already brought it: no Reverso request. */
+  cachedConjugation(lemma: string): Promise<WordConjugation | null> {
+    return this.cache.take<WordConjugation>('conjugation', conjugationKey(lemma));
   }
 
   /** A saved word keeps its lookup for good. */
   async keepLookup(word: string, sentence: string): Promise<void> {
     await this.cache.keep(isPhrase(word) ? 'segment' : 'translate', lookupKey(word, sentence || word));
+    if (!isPhrase(word)) await this.cache.keep('verb', verbKey(word));
   }
 
   @SystemCron(CronExpression.EVERY_DAY_AT_4AM)
@@ -113,4 +144,14 @@ export class WordsLookupService {
       this.logger.warn(`[words.cache] [fail] errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - could not sweep lookups`);
     }
   }
+}
+
+function emptyLookup(word: string, phrase: boolean): Omit<WordLookupResult, 'provider' | 'cached'> {
+  return { word, lemma: word, pos: null, verbForms: [], conjugation: null, translations: [], examples: [], phrase };
+}
+
+/** Translations still show when only the conjugator failed. */
+function unavailableAsNoVerb(error: unknown): { info: null; cached: false } {
+  if (error instanceof ReversoUnavailableError) return { info: null, cached: false };
+  throw error;
 }

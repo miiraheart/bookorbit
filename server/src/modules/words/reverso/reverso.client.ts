@@ -79,14 +79,19 @@ export class ReversoClient {
     });
   }
 
-  conjugation(infinitive: string): Promise<WordConjugation> {
+  /**
+   * The conjugator resolves an inflected form to its verb (`rendit` gives `rendre`). A word it does
+   * not know is a 404: an answer, not a failure, so null.
+   */
+  conjugation(word: string): Promise<WordConjugation | null> {
     return this.call('conjugation', async () => {
-      const res = await this.fetchImpl(`${REVERSO_CONJUGATOR_URL}${encodeURIComponent(infinitive)}.html`, {
+      const res = await this.fetchImpl(`${REVERSO_CONJUGATOR_URL}${encodeURIComponent(word)}.html`, {
         headers: { 'User-Agent': USER_AGENT },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+      if (res.status === 404) return null;
       if (!res.ok) throw new ReversoBlockedError(`HTTP ${res.status}`);
-      return parseConjugation(await readBoundedText(res, MAX_BYTES), infinitive);
+      return parseConjugation(await readBoundedText(res, MAX_BYTES));
     });
   }
 

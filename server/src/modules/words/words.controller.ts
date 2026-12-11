@@ -21,7 +21,6 @@ import type {
   Word,
   WordAiAnswer,
   WordAppInfo,
-  WordConjugation,
   WordListResponse,
   WordLookupResult,
   WordProviderStatus,
@@ -75,14 +74,6 @@ export class WordsController {
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
   lookup(@Body() dto: WordLookupDto): Promise<WordLookupResult> {
     return this.lookups.lookup(dto);
-  }
-
-  @Get('conjugation/:infinitive')
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async conjugation(@Param('infinitive') infinitive: string): Promise<WordConjugation> {
-    const conjugation = await this.lookups.conjugation(infinitive);
-    if (!conjugation) throw new NotFoundException('Conjugation unavailable for now');
-    return conjugation;
   }
 
   @Post('ai')

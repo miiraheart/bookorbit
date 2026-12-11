@@ -15,10 +15,9 @@ import {
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { ParsedTranslation } from './reverso/reverso.parse';
-import { Lemmatizer } from './lexique/lemmatizer';
 import { WordsAudioService } from './words-audio.service';
 import { WordsCacheRepository } from './words-cache.repository';
-import { isPhrase, lookupKey } from './words-lookup.service';
+import { isPhrase, lookupKey, WordsLookupService } from './words-lookup.service';
 import { WordsService } from './words.service';
 
 const PAGE = 200;
@@ -122,7 +121,7 @@ export class WordsExportService {
   constructor(
     private readonly words: WordsService,
     private readonly cache: WordsCacheRepository,
-    private readonly lemmatizer: Lemmatizer,
+    private readonly lookups: WordsLookupService,
     private readonly audio: WordsAudioService,
   ) {}
 
@@ -154,10 +153,7 @@ export class WordsExportService {
             lookupKey(first.surface, first.sentence || first.surface),
           )
         : null;
-      const infinitive = this.lemmatizer.infinitive(this.lemmatizer.lemmas(word.lemma));
-      const conjugation = infinitive
-        ? await this.cache.take<WordConjugation>('conjugation', createHash('sha256').update(infinitive).digest('hex'))
-        : null;
+      const conjugation = await this.lookups.cachedConjugation(word.lemma);
       const withClip = first?.hasAudio && withAudio && clips < MAX_AUDIO_PER_EXPORT ? first : null;
       const audio = withClip ? await this.audio.occurrenceClip(user, withClip.id).catch(() => null) : null;
       if (audio) clips++;

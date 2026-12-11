@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ReversoClient, REVERSO_TRANSLATE_WORD_URL } from './reverso.client';
 import { ReversoPacer, ReversoUnavailableError } from './reverso.pacer';
-import { cleanExample, parseConjugation, parseTranslation, ReversoReplyError } from './reverso.parse';
+import { cleanExample, conjugatedForms, parseConjugation, parseTranslation, ReversoReplyError, verbFormsOf } from './reverso.parse';
 
 /** Saved once from the server on 2026-12-11; never fetched by the tests. */
 const fixture = (name: string) => readFileSync(resolve(__dirname, '..', 'test-fixtures', name), 'utf8');
@@ -17,6 +17,7 @@ describe('Reverso parsing (saved real replies)', () => {
   it('reads a verb: translations by frequency, examples with only the em marks kept', () => {
     const parsed = parseTranslation(JSON.parse(fixture('translate-word-chuchotait.json')));
     expect(parsed.translations[0]).toEqual({ text: 'whispered', count: 227, pos: null });
+    expect(parsed.pos).toBe('v');
     expect(parsed.translations.map((t) => t.text)).not.toContain('...');
     expect(parsed.examples.length).toBeGreaterThan(0);
     expect(parsed.examples[0]!.source).toContain('<em>chuchotait</em>');
@@ -29,6 +30,7 @@ describe('Reverso parsing (saved real replies)', () => {
       { text: 'house', count: 621268, pos: 'n' },
       { text: 'home', count: 354248, pos: 'n' },
     ]);
+    expect(parsed.pos).toBe('n');
   });
 
   it('reads a phrase reply, which has examples but no usable translation', () => {
@@ -37,53 +39,53 @@ describe('Reverso parsing (saved real replies)', () => {
     expect(parsed.examples[0]!.source).toContain('<em>');
   });
 
-  it('reads the conjugation table of a verb', () => {
-    const conjugation = parseConjugation(fixture('conjugation-chuchoter.html'), 'chuchoter');
+  it('reads the conjugation table of a verb, with the infinitive the page names', () => {
+    const conjugation = parseConjugation(fixture('conjugation-chuchoter.html'));
+    expect(conjugation.infinitive).toBe('chuchoter');
     const imparfait = conjugation.tenses.find((t) => t.mood === 'Indicatif' && t.tense === 'Imparfait');
     expect(imparfait?.forms).toContain('il/elle chuchotait');
     expect(conjugation.tenses.find((t) => t.tense === 'Présent')?.forms[0]).toBe('je chuchote');
     expect(conjugation.tenses.length).toBeGreaterThan(10);
+    expect(conjugatedForms(conjugation)).toEqual(expect.arrayContaining(['chuchoter', 'chuchotait', 'chuchoté', 'chuchotons']));
+  });
+
+  it('takes the infinitive Reverso resolves an inflected form to, and where the form sits', () => {
+    const conjugation = parseConjugation(fixture('conjugation-rendit.html'));
+    expect(conjugation.infinitive).toBe('rendre');
+    expect(verbFormsOf(conjugation, 'Rendit')).toContainEqual({ mood: 'Indicatif', tense: 'Passé simple', person: 'il/elle' });
+    expect(verbFormsOf(conjugation, 'rendre')[0]).toEqual({ mood: 'Infinitif', tense: 'Présent', person: null });
+  });
+
+  it('ignores the nearest verb the conjugator shows for a noun', () => {
+    const conjugation = parseConjugation(fixture('conjugation-maison.html'));
+    expect(conjugation.infinitive).toBe('mailler');
+    expect(verbFormsOf(conjugation, 'maison')).toEqual([]);
   });
 
   it('refuses a failed reply, a page without a table and stray markup', () => {
     expect(() => parseTranslation({ success: false, sources: [] })).toThrow(ReversoReplyError);
     expect(() => parseTranslation('<html>')).toThrow(ReversoReplyError);
-    expect(() => parseConjugation('<html><body>Just a moment...</body></html>', 'x')).toThrow(ReversoReplyError);
+    expect(() => parseConjugation('<html><body>Just a moment...</body></html>')).toThrow(ReversoReplyError);
     expect(cleanExample('a <b onclick="x">b</b> <em>c</em><script>d</script>')).toBe('a b <em>c</em>d');
   });
 });
 
 describe('Reverso pacing and back-off', () => {
-  it('runs one request at a time, at least 2.5 s apart', async () => {
-    let now = 0;
-    const waits: number[] = [];
-    const pacer = new ReversoPacer({
-      now: () => now,
-      sleep: (ms) => {
-        waits.push(ms);
-        now += ms;
-        return Promise.resolve();
-      },
-    });
+  it('runs one request at a time, each right after the one before, with no daily limit', async () => {
+    const pacer = new ReversoPacer();
     const order: string[] = [];
-    await Promise.all([
-      pacer.run(() => Promise.resolve(order.push('a'))),
-      pacer.run(() => Promise.resolve(order.push('b'))),
-      pacer.run(() => Promise.resolve(order.push('c'))),
-    ]);
+    let inFlight = 0;
+    const task = (name: string) => async () => {
+      inFlight++;
+      expect(inFlight).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      order.push(name);
+      inFlight--;
+    };
+    await Promise.all([pacer.run(task('a')), pacer.run(task('b')), pacer.run(task('c'))]);
     expect(order).toEqual(['a', 'b', 'c']);
-    expect(waits).toEqual([2500, 2500]);
-  });
-
-  it('stops at the daily cap and starts again the next day', async () => {
-    let now = new Date(2026, 11, 11, 10).getTime();
-    const pacer = new ReversoPacer({ dailyCap: 2, minGapMs: 0, now: () => now, sleep: () => Promise.resolve() });
-    await pacer.run(() => Promise.resolve(1));
-    await pacer.run(() => Promise.resolve(2));
-    await expect(pacer.run(() => Promise.resolve(3))).rejects.toBeInstanceOf(ReversoUnavailableError);
-    expect(pacer.status().state).toBe('capped');
-    now += 24 * 60 * 60 * 1000;
-    expect(pacer.status()).toMatchObject({ state: 'ok', usedToday: 0 });
+    for (let i = 0; i < 1000; i++) await pacer.run(() => Promise.resolve(i));
+    expect(pacer.status()).toEqual({ state: 'ok', retryAt: null });
   });
 
   it('backs off an hour after a failure, doubling while failures continue, and recovers on success', () => {
@@ -102,7 +104,7 @@ describe('Reverso pacing and back-off', () => {
 describe('Reverso client', () => {
   function client(reply: () => Promise<Response>) {
     const fetchImpl = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(reply);
-    return { fetchImpl, reverso: new ReversoClient(new ReversoPacer({ minGapMs: 0, sleep: () => Promise.resolve() }), fetchImpl) };
+    return { fetchImpl, reverso: new ReversoClient(new ReversoPacer(), fetchImpl) };
   }
 
   it('sends only the word, its sentence and the extension fields, with a Chrome agent', async () => {
@@ -140,5 +142,11 @@ describe('Reverso client', () => {
     expect(reverso.status().state).toBe('unavailable');
     await expect(reverso.translateWord('maison', 'La maison.', 3, 'fr-en')).rejects.toBeInstanceOf(ReversoUnavailableError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a 404 from the conjugator as "not a verb", not as Reverso failing', async () => {
+    const { reverso } = client(() => Promise.resolve(new Response('', { status: 404 })));
+    expect(await reverso.conjugation('xqzvbwk')).toBeNull();
+    expect(reverso.status().state).toBe('ok');
   });
 });

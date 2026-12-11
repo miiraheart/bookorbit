@@ -5,7 +5,6 @@ import {
   WORD_HIGHLIGHT_STYLE,
   type Word,
   type WordAiKind,
-  type WordConjugation,
   type WordLookupResult,
   type WordStatus,
 } from '@bookorbit/types'
@@ -41,7 +40,7 @@ interface AiState {
 
 const info = shallowRef<{ aiEnabled: boolean } | null>(null)
 
-/** The word popup in the reader: lookup, conjugation, AI buttons, save, status and the sentence clip. */
+/** The word popup in the reader: Reverso lookup with its conjugation, AI buttons, save, status and the sentence clip. */
 export function useWordPopup(options: WordPopupOptions) {
   const { wt } = useWordsI18n()
   const session = useWordSession()
@@ -52,7 +51,6 @@ export function useWordPopup(options: WordPopupOptions) {
   const result = shallowRef<WordLookupResult | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
-  const conjugation = reactive<{ state: 'idle' | 'loading' | 'ready' | 'unavailable'; data: WordConjugation | null }>({ state: 'idle', data: null })
   const ai = reactive<Record<WordAiKind, AiState>>({ define: { loading: false, text: null, error: null }, explain: { loading: false, text: null, error: null } })
   const saved = shallowRef<Word | null>(null)
   const saving = ref(false)
@@ -61,7 +59,7 @@ export function useWordPopup(options: WordPopupOptions) {
 
   const lemma = computed(() => {
     const word = target.value?.word ?? ''
-    return result.value?.phrase ? word.toLowerCase() : (result.value?.lemmas[0]?.lemma ?? word.toLowerCase())
+    return (result.value?.phrase ? word : (result.value?.lemma ?? word)).toLowerCase()
   })
   const aiEnabled = computed(() => info.value?.aiEnabled ?? false)
   const canPlay = computed(() => options.hasNarration() && !!target.value?.fragment)
@@ -69,8 +67,6 @@ export function useWordPopup(options: WordPopupOptions) {
   function reset() {
     result.value = null
     error.value = null
-    conjugation.state = 'idle'
-    conjugation.data = null
     for (const kind of ['define', 'explain'] as const) Object.assign(ai[kind], { loading: false, text: null, error: null })
     saved.value = null
   }
@@ -101,18 +97,6 @@ export function useWordPopup(options: WordPopupOptions) {
     audio?.pause()
   }
 
-  async function loadConjugation(): Promise<void> {
-    const infinitive = result.value?.infinitive
-    if (!infinitive || conjugation.state === 'loading' || conjugation.state === 'ready') return
-    conjugation.state = 'loading'
-    try {
-      conjugation.data = await wordsApi.conjugation(infinitive)
-      conjugation.state = 'ready'
-    } catch {
-      conjugation.state = 'unavailable'
-    }
-  }
-
   async function askAi(kind: WordAiKind): Promise<void> {
     const t = target.value
     if (!t || ai[kind].loading) return
@@ -138,7 +122,7 @@ export function useWordPopup(options: WordPopupOptions) {
         : null
       const word = await wordsApi.save({
         lemma: lemma.value,
-        pos: result.value?.lemmas[0]?.category ?? (result.value?.phrase ? 'phrase' : null),
+        pos: result.value?.pos ?? (result.value?.phrase ? 'phrase' : null),
         translations,
         surface: t.word,
         sentence: t.sentence,
@@ -186,7 +170,7 @@ export function useWordPopup(options: WordPopupOptions) {
     await audio.play().catch(() => toast.error(wt('playFailed')))
   }
 
-  return { open, target, result, loading, error, conjugation, ai, saved, saving, lemma, aiEnabled, canPlay, openFor, close, loadConjugation, askAi, save, setStatus, play }
+  return { open, target, result, loading, error, ai, saved, saving, lemma, aiEnabled, canPlay, openFor, close, askAi, save, setStatus, play }
 }
 
 export type WordPopupController = ReturnType<typeof useWordPopup>

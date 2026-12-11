@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { ANKI_DECK_ID, ANKI_NOTE_FIELDS, ANKI_NOTE_TYPE_ID, type Word } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { Lemmatizer } from './lexique/lemmatizer';
 import { clipFor, ffmpegClipArgs } from './words-audio.service';
 import type { WordsAudioService } from './words-audio.service';
 import type { WordsCacheRepository } from './words-cache.repository';
+import type { WordsLookupService } from './words-lookup.service';
 import { ankiNoteId, csvCell, fieldsHash, markedSentence, noteFields, WordsExportService } from './words-export.service';
 import type { WordsService } from './words.service';
 
@@ -18,7 +18,7 @@ function word(id: number, translations: string[]): Word {
     id,
     language: 'fr',
     lemma: 'chuchoter',
-    pos: 'VER',
+    pos: 'v',
     status: 'learning',
     translations,
     notes: null,
@@ -52,7 +52,8 @@ function exporter(words: Word[]) {
   } as unknown as WordsService;
   const cache = { take: vi.fn(() => Promise.resolve(null)) } as unknown as WordsCacheRepository;
   const audio = { occurrenceClip: vi.fn(() => Promise.resolve(null)) } as unknown as WordsAudioService;
-  return new WordsExportService(service, cache, new Lemmatizer(() => 'chuchoter\tchuchoter\tVER\tinf;\t1'), audio);
+  const lookups = { cachedConjugation: vi.fn(() => Promise.resolve(null)) } as unknown as WordsLookupService;
+  return new WordsExportService(service, cache, lookups, audio);
 }
 
 async function collection(apkg: Buffer): Promise<string> {

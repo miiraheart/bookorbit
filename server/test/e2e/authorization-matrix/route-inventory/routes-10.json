@@ -2354,19 +2354,6 @@
   {
     "file": "server/src/modules/words/words.controller.ts",
     "className": "WordsController",
-    "methodName": "conjugation",
-    "httpMethod": "GET",
-    "path": "/words/conjugation/:infinitive",
-    "permissions": [],
-    "libraryAccess": [],
-    "isPublic": false,
-    "allowDefault": false,
-    "useGuards": [],
-    "apiKey": "read"
-  },
-  {
-    "file": "server/src/modules/words/words.controller.ts",
-    "className": "WordsController",
     "methodName": "answer",
     "httpMethod": "POST",
     "path": "/words/ai",

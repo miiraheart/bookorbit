@@ -5,7 +5,6 @@ import type { RequestUser } from '../../common/types/request-user';
 import type { WordRow } from '../../db/schema';
 import type { AnnotationService } from '../annotation/annotation.service';
 import type { BookService } from '../book/book.service';
-import { Lemmatizer } from './lexique/lemmatizer';
 import type { WordsLookupService } from './words-lookup.service';
 import type { WordsRepository } from './words.repository';
 import { cleanTranslations, WordsService } from './words.service';
@@ -17,7 +16,7 @@ const row = (patch: Partial<WordRow> = {}): WordRow => ({
   userId: 3,
   language: 'fr',
   lemma: 'chuchoter',
-  pos: 'VER',
+  pos: 'v',
   status: 'new',
   translations: ['whispered'],
   notes: null,
@@ -44,14 +43,17 @@ function setup() {
   };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)), verifyFileAccess: vi.fn(() => Promise.resolve({ bookId: 9 })) };
   const annotations = { deleteAnnotation: vi.fn(() => Promise.resolve(undefined)) };
-  const lookup = { keepLookup: vi.fn(() => Promise.resolve(undefined)) };
-  const lemmatizer = new Lemmatizer(() => 'chuchotait\tchuchoter\tVER\tind:imp:3s;\t4\nchuchoter\tchuchoter\tVER\tinf;\t3');
+  const lookup = {
+    keepLookup: vi.fn(() => Promise.resolve(undefined)),
+    cachedConjugation: vi.fn(() =>
+      Promise.resolve({ infinitive: 'chuchoter', tenses: [{ mood: 'Indicatif', tense: 'Présent', forms: ['nous chuchotons'] }] }),
+    ),
+  };
   const service = new WordsService(
     repo as unknown as WordsRepository,
     books as unknown as BookService,
     annotations as unknown as AnnotationService,
     lookup as unknown as WordsLookupService,
-    lemmatizer,
   );
   return { repo, books, annotations, lookup, service };
 }
@@ -119,7 +121,7 @@ describe('WordsService', () => {
   it('lists the written forms of saved lemmas for underlining', async () => {
     const lemmas = await ctx.service.savedLemmas(reader, 9);
     expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(9, reader);
-    expect(lemmas).toEqual([{ lemma: 'chuchoter', status: 'learning', forms: expect.arrayContaining(['chuchotait', 'chuchoter']) }]);
+    expect(lemmas).toEqual([{ lemma: 'chuchoter', status: 'learning', forms: expect.arrayContaining(['chuchotait', 'chuchoter', 'chuchotons']) }]);
   });
 
   it('refuses a lesson change that changes nothing', async () => {

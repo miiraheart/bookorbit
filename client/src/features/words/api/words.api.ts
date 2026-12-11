@@ -8,7 +8,6 @@ import type {
   WordAiAnswer,
   WordAiRequest,
   WordAppInfo,
-  WordConjugation,
   WordExportScope,
   WordListQuery,
   WordListResponse,
@@ -57,7 +56,6 @@ function query(params: Record<string, string | number | undefined>): string {
 export const wordsApi = {
   info: () => json<WordAppInfo & { provider: WordProviderStatus }>('/info'),
   lookup: (request: WordLookupRequest) => send<WordLookupResult>('/lookup', 'POST', request),
-  conjugation: (infinitive: string) => json<WordConjugation>(`/conjugation/${encodeURIComponent(infinitive)}`),
   ai: (request: WordAiRequest) => send<WordAiAnswer>('/ai', 'POST', request),
   save: (request: SaveWordRequest) => send<Word>('', 'POST', request),
   update: (id: number, request: UpdateWordRequest) => send<Word>(`/${id}`, 'PATCH', request),

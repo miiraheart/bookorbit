@@ -1,27 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { computed, defineComponent, h, nextTick } from 'vue'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { Word, WordLookupResult } from '@bookorbit/types'
 
 const apiMock = vi.hoisted(() => vi.fn<(path: string, init?: RequestInit) => Promise<Response>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 const toastMock = vi.hoisted(() => ({ success: vi.fn<(...a: unknown[]) => void>(), error: vi.fn<(...a: unknown[]) => void>() }))
 vi.mock('vue-sonner', () => ({ toast: toastMock }))
+const managesSettings = vi.hoisted(() => ({ value: true }))
+vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => managesSettings.value }) }))
 
 import { useWordPopup, type WordPopupController } from '../composables/useWordPopup'
 import WordPopupBody from '../components/WordPopupBody.vue'
 
 const LOOKUP: WordLookupResult = {
   word: 'chuchotait',
-  lemmas: [{ lemma: 'chuchoter', category: 'VER', verbForms: ['ind:imp:3s'] }],
+  lemma: 'chuchoter',
+  pos: 'v',
+  verbForms: [{ mood: 'Indicatif', tense: 'Imparfait', person: 'il/elle' }],
   translations: [
     { text: 'whispered', count: 227, pos: null },
     { text: 'murmured', count: 12, pos: null },
   ],
   examples: [{ source: 'Elle <em>chuchotait</em> à son fils.', target: 'She <em>whispered</em> to her son.' }],
   phrase: false,
-  infinitive: 'chuchoter',
-  provider: { state: 'ok', retryAt: null, usedToday: 3, dailyCap: 300 },
+  conjugation: { infinitive: 'chuchoter', tenses: [{ mood: 'Indicatif', tense: 'Imparfait', forms: ['il/elle chuchotait'] }] },
+  provider: { state: 'ok', retryAt: null },
   cached: false,
 }
 
@@ -29,7 +33,7 @@ const SAVED: Word = {
   id: 7,
   language: 'fr',
   lemma: 'chuchoter',
-  pos: 'VER',
+  pos: 'v',
   status: 'new',
   translations: ['whispered', 'murmured'],
   notes: null,
@@ -91,7 +95,9 @@ describe('word popup', () => {
     const wrapper = mount(WordPopupBody, { props: { popup } })
     await flushPromises()
     expect(wrapper.get('[data-testid="word-popup-word"]').text()).toBe('chuchotait')
-    expect(wrapper.text()).toContain('chuchoter, verb, indicative, imperfect, 3rd person singular')
+    expect(wrapper.get('[data-testid="word-reading"]').text()).toBe('chuchoter, verb, Indicatif Imparfait, il/elle')
+    expect(wrapper.text()).toContain('Conjugation · chuchoter')
+    expect(apiMock.mock.calls.some(([path]) => path.includes('/conjugation'))).toBe(false)
     expect(wrapper.get('[data-testid="word-translations"]').text()).toContain('whispered')
     expect(wrapper.find('mark').text()).toBe('chuchotait')
     expect(wrapper.text()).toContain('Translations and examples from Reverso')
@@ -126,7 +132,7 @@ describe('word popup', () => {
   it('shows when Reverso is unavailable instead of failing', async () => {
     apiMock.mockImplementation((path, init) =>
       path.endsWith('/words/lookup')
-        ? respond({ ...LOOKUP, translations: [], examples: [], provider: { state: 'unavailable', retryAt: '2026-12-11T18:00:00.000Z', usedToday: 3, dailyCap: 300 } })
+        ? respond({ ...LOOKUP, translations: [], examples: [], provider: { state: 'unavailable', retryAt: '2026-12-11T18:00:00.000Z' } })
         : route(path, init),
     )
     const { popup } = setup()
@@ -135,5 +141,23 @@ describe('word popup', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Reverso is not answering')
     expect(wrapper.text()).toContain('Reverso has no translation for this.')
+  })
+
+  it('says plainly when Define and Explain are off, with a link to turn them on for an admin', async () => {
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), null, { x: 0, top: 0, bottom: 0 })
+    const off = { ...popup, aiEnabled: computed(() => false) }
+    const stubs = { RouterLink: RouterLinkStub }
+    const admin = mount(WordPopupBody, { props: { popup: off }, global: { stubs } })
+    await flushPromises()
+    expect(admin.find('[data-testid="word-define"]').exists()).toBe(false)
+    expect(admin.get('[data-testid="word-ai-off"]').text()).toContain('Define and Explain are off')
+    expect(admin.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'settings-admin-ai' })
+
+    managesSettings.value = false
+    const reader = mount(WordPopupBody, { props: { popup: off }, global: { stubs } })
+    expect(reader.findComponent(RouterLinkStub).exists()).toBe(false)
+    expect(reader.get('[data-testid="word-ai-off"]').text()).toContain('An admin can turn on Words')
+    managesSettings.value = true
   })
 })
