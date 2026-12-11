@@ -609,6 +609,8 @@ const offersTypedRequest = computed(() => showFreeTextOption.value || showReques
 
 const freeTextBusy = ref(false)
 const freeTextNotice = ref<string | null>(null)
+/** The request the typed title already has, so the notice can open it. */
+const freeTextRequestId = ref<number | null>(null)
 /** The copy the typed text may already be: named and linked, beside the Request anyway that asks past it. */
 const freeTextPossiblyOwned = ref<{ bookId: number; title: string | null } | null>(null)
 const freeTextPossiblyOwnedText = computed(() => {
@@ -643,6 +645,7 @@ let hintGeneration = 0
 
 watch([offersTypedRequest, title, author, mediaKind], () => {
   freeTextNotice.value = null
+  freeTextRequestId.value = null
   freeTextPossiblyOwned.value = null
   hintGeneration++
   if (hintHandle !== null) clearTimeout(hintHandle)
@@ -654,7 +657,10 @@ watch([offersTypedRequest, title, author, mediaKind], () => {
     if (generation !== hintGeneration) return
     if (found?.ownedBookId) freeTextNotice.value = t('bookRequests.search.alreadyInLibrary')
     else if (found?.possiblyOwnedBookId) freeTextPossiblyOwned.value = { bookId: found.possiblyOwnedBookId, title: found.possiblyOwnedTitle ?? null }
-    else if (found?.existingRequestId) freeTextNotice.value = t('bookRequests.search.alreadyRequested')
+    else if (found?.existingRequestId) {
+      freeTextNotice.value = t('bookRequests.search.alreadyRequested')
+      freeTextRequestId.value = found.alreadySubscribed ? found.existingRequestId : null
+    }
   }, FREE_TEXT_HINT_DEBOUNCE_MS)
 })
 
@@ -1239,7 +1245,17 @@ function mediaIconFor(kind: BookRequestMediaKind) {
       <div class="min-w-0 flex-1 space-y-0.5">
         <p class="text-sm font-medium text-foreground">{{ t('bookRequests.search.noResultsTitle') }}</p>
         <p class="text-sm text-muted-foreground">{{ noResultsHint }}</p>
-        <p v-if="freeTextNotice" class="pt-1 text-sm text-muted-foreground">{{ freeTextNotice }}</p>
+        <p v-if="freeTextNotice" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1 text-sm text-muted-foreground">
+          {{ freeTextNotice }}
+          <RouterLink
+            v-if="freeTextRequestId !== null"
+            :to="{ name: 'book-request-detail', params: { id: freeTextRequestId }, query: { tab: 'mine' } }"
+            class="font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            data-test="free-text-open-request"
+          >
+            {{ t('bookRequests.rowMenu.open') }}
+          </RouterLink>
+        </p>
         <p
           v-else-if="freeTextPossiblyOwned"
           class="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1 text-sm text-muted-foreground"
@@ -1429,6 +1445,14 @@ function mediaIconFor(kind: BookRequestMediaKind) {
                   group.availability.alreadySubscribed ? t('bookRequests.search.alreadyRequestedByYou') : t('bookRequests.search.alreadyRequested')
                 }}
               </span>
+              <RouterLink
+                v-if="group.availability.alreadySubscribed"
+                :to="{ name: 'book-request-detail', params: { id: group.availability.existingRequestId }, query: { tab: 'mine' } }"
+                class="font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                data-test="open-existing-request"
+              >
+                {{ t('bookRequests.rowMenu.open') }}
+              </RouterLink>
             </template>
           </div>
         </div>
