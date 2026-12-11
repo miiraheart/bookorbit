@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Circle, CircleDashed, Contrast } from '@lucide/vue'
+import { Check, Circle, CircleDashed, Contrast, ImageOff } from '@lucide/vue'
 import type { DiscoverItem } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import BookCardFormatsRow from '@/features/book/components/BookCardFormatsRow.vue'
@@ -13,9 +13,10 @@ type State = 'owned' | 'partial' | 'absent' | 'checking'
 /**
  * What the library holds of a Discover book, drawn inside the cover like the library cards: a status icon in
  * the top left corner (green check, half circle for one medium, red hollow circle, grey dotted circle while
- * matching) and the format chips in the bottom right. Every badge says what it means on hover or long press.
+ * matching) and the format chips in the bottom right; a book with no cover found says so in the bottom left.
+ * Every badge says what it means on hover or long press.
  */
-const props = defineProps<{ item: Pick<DiscoverItem, 'bookIds' | 'holdings' | 'checking'> }>()
+const props = defineProps<{ item: Pick<DiscoverItem, 'bookIds' | 'holdings' | 'checking' | 'coverUrl'> }>()
 
 const { t } = useI18n()
 const dt = (key: string, params: Record<string, unknown> = {}) => t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
@@ -58,6 +59,19 @@ const TONE: Record<State, string> = {
         </span>
       </TooltipTrigger>
       <TooltipContent>{{ label }}</TooltipContent>
+    </Tooltip>
+    <Tooltip v-if="!item.coverUrl">
+      <TooltipTrigger as-child>
+        <span
+          class="pointer-events-auto absolute bottom-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-white/90 text-zinc-500 shadow-sm"
+          role="img"
+          :aria-label="dt('holdings.noCover')"
+          data-testid="discover-no-cover"
+        >
+          <ImageOff class="size-3" aria-hidden="true" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{{ dt('holdings.noCover') }}</TooltipContent>
     </Tooltip>
     <BookCardFormatsRow v-if="ownKeys.length" :own-keys="ownKeys" />
   </span>

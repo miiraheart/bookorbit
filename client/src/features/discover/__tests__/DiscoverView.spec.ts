@@ -384,4 +384,18 @@ describe('DiscoverView', () => {
     await flushPromises()
     expect(mocks.saveHidden.mock.calls.at(-1)![0].hiddenLists).toEqual([expect.objectContaining({ key: '1', label: 'List 1' })])
   })
+
+  it('marks a book with no cover found, and points a missing French new-release source to the settings', async () => {
+    const shelves = [
+      { ...tabPage().shelves[4], items: [discoverItem('t:1', { coverUrl: null, matched: false, goodreadsId: null }), discoverItem('1002', { coverUrl: 'https://i.gr-assets.com/a.jpg' }), discoverItem('1003', { coverUrl: 'https://i.gr-assets.com/b.jpg' }), discoverItem('1004', { coverUrl: 'https://i.gr-assets.com/c.jpg' })] },
+      { ...tabPage().shelves[4], id: 'new-releases-fr', key: 'new-releases' as const, items: [], notice: { key: 'noFrenchNew', params: { lang: 'fr', genre: 'all' } } },
+    ]
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], lang: 'fr', shelves }))
+    const { wrapper } = await render('/discover?lang=fr')
+    expect(wrapper.findAll('[data-testid="discover-no-cover"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="discover-no-cover"]').attributes('aria-label')).toBe('No cover found')
+    const link = wrapper.find('[data-testid="discover-notice-settings"]')
+    expect(link.text()).toBe('Add a Google Books key in Settings')
+    expect(link.attributes('href')).toBe('/settings/account/discover')
+  })
 })

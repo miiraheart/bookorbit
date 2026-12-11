@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { ArrowDown, ArrowUp, Loader2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, GripVertical, Loader2 } from '@lucide/vue'
 import { Permission, type DiscoverHiddenEntry, type DiscoverSourceStatus } from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
@@ -72,10 +72,23 @@ function toggle(index: number, enabled: boolean): void {
   void save(sources.value.map((source, at) => (at === index ? { ...source, enabled } : source)))
 }
 
-function move(index: number, by: -1 | 1): void {
-  const next = sources.value.filter((_, at) => at !== index)
-  next.splice(index + by, 0, sources.value[index] as DiscoverSourceStatus)
+function moveTo(from: number, to: number): void {
+  if (from === to || to < 0 || to >= sources.value.length) return
+  const next = sources.value.filter((_, at) => at !== from)
+  next.splice(to, 0, sources.value[from] as DiscoverSourceStatus)
   void save(next)
+}
+
+function move(index: number, by: -1 | 1): void {
+  moveTo(index, index + by)
+}
+
+/** Drag a source onto another's place; the arrows do the same from the keyboard. */
+const dragging = ref<number | null>(null)
+
+function handleDrop(index: number): void {
+  if (dragging.value !== null && !saving.value) moveTo(dragging.value, index)
+  dragging.value = null
 }
 
 function stats(source: DiscoverSourceStatus): string {
@@ -103,7 +116,19 @@ function unhide(kind: HiddenKind, key: string): void {
         <p class="settings-hint">{{ dt('sources.hint') }}</p>
       </div>
       <ol class="divide-y divide-border">
-        <li v-for="(source, index) in sources" :key="source.key" class="flex items-start gap-3 px-4 py-3 md:px-5" :data-testid="`discover-source-${source.key}`">
+        <li
+          v-for="(source, index) in sources"
+          :key="source.key"
+          class="flex items-start gap-3 px-4 py-3 md:px-5"
+          :class="dragging === index ? 'opacity-50' : ''"
+          draggable="true"
+          :data-testid="`discover-source-${source.key}`"
+          @dragstart="dragging = index"
+          @dragend="dragging = null"
+          @dragover.prevent
+          @drop.prevent="handleDrop(index)"
+        >
+          <GripVertical class="mt-0.5 size-4 shrink-0 cursor-grab text-muted-foreground" :aria-label="dt('sources.drag')" />
           <span class="w-5 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{{ source.priority }}</span>
           <div class="min-w-0 flex-1">
             <p class="text-sm font-medium">{{ dt(`sources.names.${source.key}`) }}</p>

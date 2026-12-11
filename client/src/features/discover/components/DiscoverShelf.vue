@@ -51,7 +51,17 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
       <div class="min-w-0">
         <h2 class="text-lg leading-tight font-bold tracking-tight text-foreground sm:text-xl">{{ title }}</h2>
         <p v-if="notice" class="mt-1 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400" data-testid="discover-shelf-notice">
-          <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{ notice }}
+          <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+          <span
+            >{{ notice }}
+            <RouterLink
+              v-if="shelf.notice?.key === 'noFrenchNew'"
+              :to="{ name: 'settings-account-discover' }"
+              class="underline underline-offset-2 hover:text-foreground"
+              data-testid="discover-notice-settings"
+              >{{ dt('notice.addGoogleKey') }}</RouterLink
+            ></span
+          >
         </p>
         <p v-if="note" class="mt-0.5 text-xs text-muted-foreground" data-testid="discover-shelf-basis">{{ note }}</p>
       </div>

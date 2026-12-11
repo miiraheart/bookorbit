@@ -109,14 +109,15 @@ export const FR: DiscoverMessages = {
     noGenrePrize: { genre: 'Pas encore de prix français en {genre} : voici les derniers lauréats des prix français.', all: 'Pas encore de lauréats de prix français.' },
     noPrize: { genre: 'Pas encore de livres primés en {genre}.', all: 'Pas encore de livres primés.' },
     noFrenchNew: {
-      genre: 'Pas de source de nouveautés françaises en {genre} : voici des lauréats récents de prix français.',
-      all: 'Pas de source de nouveautés françaises : voici des lauréats récents de prix français.',
+      genre: 'Pas encore de nouveautés françaises en {genre}.',
+      all: 'Pas encore de nouveautés françaises.',
     },
     noNew: { genre: 'Pas encore de nouveautés en {genre}.', all: 'Pas encore de nouveautés.' },
     noFrenchLists: {
-      genre: 'Pas de liste publique française en {genre} : voici des lauréats de prix français.',
-      all: 'Pas de liste publique française : voici des lauréats de prix français.',
+      genre: 'Pas encore de liste publique française en {genre}.',
+      all: 'Pas encore de liste publique française.',
     },
+    addGoogleKey: 'Ajouter une clé Google Books dans les paramètres',
     noLists: { genre: 'Pas encore de liste publique en {genre}.', all: 'Pas encore de liste publique.' },
   },
   originalTitle: 'Titre listé : {title}',
@@ -199,6 +200,7 @@ export const FR: DiscoverMessages = {
     description: 'Sources, livres et auteurs masqués',
   },
   sources: {
+    drag: 'Faire glisser pour changer la priorité',
     needsKey: 'Il faut une clé API Google Books : collez-la ci-dessous',
     keyLabel: 'Clé API Google Books',
     keyPlaceholder: 'Collez la clé API',
@@ -255,6 +257,7 @@ export const FR: DiscoverMessages = {
     failed: 'Impossible de modifier ce que Découvrir masque',
   },
   holdings: {
+    noCover: 'Aucune couverture trouvée',
     absent: 'Pas dans la bibliothèque',
     owned: 'Dans la bibliothèque',
     both: 'Dans la bibliothèque : {formats}',

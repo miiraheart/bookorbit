@@ -107,4 +107,14 @@ describe('Discover settings', () => {
     expect(wrapper.find('[data-testid="discover-google-key-set"]').text()).toContain('API key saved.')
     expect(wrapper.html()).not.toContain('AIza-test')
   })
+
+  it('reorders sources by drag and drop', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    await wrapper.find('[data-testid="discover-source-paris"]').trigger('dragstart')
+    await wrapper.find('[data-testid="discover-source-goodreads-charts"]').trigger('drop')
+    await flushPromises()
+    expect(mocks.saveSources.mock.calls.at(-1)![0].order[0]).toBe('paris')
+  })
 })
