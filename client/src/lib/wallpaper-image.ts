@@ -2,7 +2,7 @@ import { customWallpaperUrl } from './glass-settings'
 
 const CUSTOM_IMAGE_VAR = '--wallpaper-custom-image'
 
-let fetched: { version: number; url: string } | null = null
+let fetched: { key: string; url: string } | null = null
 let latest = 0
 
 function cssUrl(url: string): string {
@@ -37,14 +37,15 @@ export function clearCustomWallpaper(root: HTMLElement): void {
  * once the app shell shows it (`confirm`) a failed load is fetched again through the API, which
  * renews the session, and painted from memory.
  */
-export async function showCustomWallpaper(root: HTMLElement, version: number, confirm: boolean): Promise<void> {
+export async function showCustomWallpaper(root: HTMLElement, owner: number, version: number, confirm: boolean): Promise<void> {
   const request = ++latest
-  if (fetched?.version === version) {
+  const key = `${owner}:${version}`
+  if (fetched?.key === key) {
     root.style.setProperty(CUSTOM_IMAGE_VAR, cssUrl(fetched.url))
     return
   }
 
-  const direct = customWallpaperUrl(version)
+  const direct = customWallpaperUrl(owner, version)
   root.style.setProperty(CUSTOM_IMAGE_VAR, cssUrl(direct))
   if (!confirm || typeof Image === 'undefined' || (await loads(direct))) return
 
@@ -55,6 +56,6 @@ export async function showCustomWallpaper(root: HTMLElement, version: number, co
     return
   }
   if (fetched) URL.revokeObjectURL(fetched.url)
-  fetched = { version, url: objectUrl }
+  fetched = { key, url: objectUrl }
   root.style.setProperty(CUSTOM_IMAGE_VAR, cssUrl(objectUrl))
 }

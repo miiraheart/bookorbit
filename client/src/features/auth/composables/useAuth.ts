@@ -11,7 +11,7 @@ import {
 } from '@/lib/api'
 import router from '@/router'
 import { cancelPendingDisplaySettingsSync, initDisplaySettingsSync, loadDisplaySettingsFromServer } from '@/composables/useDisplaySettingsSync'
-import { cancelPendingThemeSync, initThemeSync, loadFromServer } from '@/composables/useThemeSync'
+import { cancelPendingThemeSync, forgetCustomWallpaper, initThemeSync, loadFromServer } from '@/composables/useThemeSync'
 import { cancelPendingLocaleSync, hydrateLocalePreference, initLocaleSync } from '@/composables/useLocaleSync'
 import { useSetupStatus } from './useSetupStatus'
 import { disconnectAuthorEnrichmentSocket } from '@/features/settings/composables/useAuthorEnrichmentStatus'
@@ -72,6 +72,7 @@ if (typeof document !== 'undefined') {
 
 function clearAuth() {
   cancelPendingThemeSync()
+  forgetCustomWallpaper()
   cancelPendingDisplaySettingsSync()
   cancelPendingLocaleSync()
   stopSessionRefresh()

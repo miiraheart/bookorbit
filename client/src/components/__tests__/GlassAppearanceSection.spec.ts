@@ -12,6 +12,7 @@ const themeStore = reactive({
   wallpaperDim: 35,
   reduceTransparency: false,
   wallpaperVersion: 0,
+  wallpaperOwner: 0,
   setGlassSetting: vi.fn<(slider: string, value: number) => void>((slider: string, value: number) => {
     ;(themeStore as Record<string, unknown>)[slider] = value
   }),
@@ -32,6 +33,10 @@ const themeStore = reactive({
 })
 
 vi.mock('@/stores/theme', () => ({ useThemeStore: () => themeStore }))
+vi.mock('@/features/auth/composables/useAuth', async () => {
+  const { ref } = await import('vue')
+  return { useAuth: () => ({ user: ref({ id: 3 }) }) }
+})
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<Response>>(() => Promise.resolve(new Response(null, { status: 404 }))) }))
 
 describe('GlassAppearanceSection', () => {

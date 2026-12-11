@@ -127,7 +127,7 @@ export async function loadFromServer(): Promise<void> {
       if (prefs.surfacePalette !== undefined) store.setSurfacePalette(prefs.surfacePalette)
       if (prefs.glowReach !== undefined) store.setGlowReach(prefs.glowReach)
       if (prefs.glowTexture !== undefined) store.setGlowTexture(prefs.glowTexture)
-      applyGlassPrefs(store, prefs)
+      applyGlassPrefs(store, prefs, useAuth().user.value?.id ?? 0)
     } finally {
       isApplyingServerPrefs = false
     }
@@ -162,6 +162,11 @@ export async function saveToServer(prefs: ThemePreferences): Promise<void> {
   } catch {
     toast.error(i18n.global.t('settings.appearance.theme.syncSaveFailed'))
   }
+}
+
+/** On sign-out the uploaded wallpaper is dropped from this browser, so the next account never paints it. */
+export function forgetCustomWallpaper(): void {
+  useThemeStore().forgetCustomWallpaper()
 }
 
 export function cancelPendingThemeSync(): void {

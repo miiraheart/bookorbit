@@ -12,6 +12,7 @@ const resetSmartScopesMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetCollectionsMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetWhatsNewMock = vi.hoisted(() => vi.fn<VoidFn>())
 const cancelPendingThemeSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
+const forgetCustomWallpaperMock = vi.hoisted(() => vi.fn<VoidFn>())
 const cancelPendingDisplaySettingsSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
 const disconnectAuthorEnrichmentSocketMock = vi.hoisted(() => vi.fn<VoidFn>())
 const disconnectBookMetadataFetchSocketMock = vi.hoisted(() => vi.fn<VoidFn>())
@@ -40,6 +41,7 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('@/composables/useThemeSync', () => ({
   cancelPendingThemeSync: cancelPendingThemeSyncMock,
+  forgetCustomWallpaper: forgetCustomWallpaperMock,
   initThemeSync: initThemeSyncMock,
   loadFromServer: vi.fn<() => Promise<void>>(),
 }))
@@ -146,6 +148,7 @@ describe('useAuth', () => {
     expect(resetLibrariesMock).toHaveBeenCalledTimes(1)
     expect(resetSmartScopesMock).toHaveBeenCalledTimes(1)
     expect(resetCollectionsMock).toHaveBeenCalledTimes(1)
+    expect(forgetCustomWallpaperMock).toHaveBeenCalled()
     expect(setAccessTokenMock).toHaveBeenCalledWith(null)
     expect(routerPushMock).toHaveBeenCalledWith('/login')
   })

@@ -62,13 +62,14 @@
   var wallpaper = readStoredValue('wallpaper', 'aurora')
   if (WALLPAPER_IDS.indexOf(wallpaper) === -1) wallpaper = 'aurora'
   var wallpaperVersion = Number(localStorage.getItem('wallpaperVersion'))
+  var wallpaperOwner = Number(localStorage.getItem('wallpaperOwner'))
   root.setAttribute('data-wallpaper', wallpaper)
   root.style.setProperty('--glass-user-panel-opacity', readSlider('glassPanelOpacity') + '%')
   root.style.setProperty('--glass-user-panel-blur', readSlider('glassPanelBlur') + 'px')
   root.style.setProperty('--wallpaper-blur', readSlider('wallpaperBlur') + 'px')
   root.style.setProperty('--wallpaper-dim', readSlider('wallpaperDim') + '%')
   if (localStorage.getItem('reduceTransparency') === 'true') root.setAttribute('data-glass-solid', '')
-  if (wallpaper === 'custom' && wallpaperVersion > 0 && wallpaperVersion % 1 === 0) {
-    root.style.setProperty('--wallpaper-custom-image', 'url("/api/v1/users/me/wallpaper?v=' + wallpaperVersion + '")')
+  if (wallpaper === 'custom' && wallpaperVersion > 0 && wallpaperVersion % 1 === 0 && wallpaperOwner > 0 && wallpaperOwner % 1 === 0) {
+    root.style.setProperty('--wallpaper-custom-image', 'url("/api/v1/users/' + wallpaperOwner + '/wallpaper?v=' + wallpaperVersion + '")')
   }
 })()

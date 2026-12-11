@@ -32,12 +32,13 @@ export function sanitizeGlassPrefs(raw: Record<string, unknown>): GlassPreferenc
   return out
 }
 
-export function applyGlassPrefs(store: ThemeStore, prefs: GlassPreferences): void {
+/** `owner` is the signed-in user: an uploaded wallpaper's URL carries its owner, so another account never reuses it. */
+export function applyGlassPrefs(store: ThemeStore, prefs: GlassPreferences, owner: number): void {
+  if (prefs.wallpaper !== undefined) store.setWallpaper(prefs.wallpaper)
   for (const slider of GLASS_SLIDERS) {
     const value = prefs[slider]
     if (value !== undefined) store.setGlassSetting(slider, value)
   }
-  if (prefs.wallpaper !== undefined) store.setWallpaper(prefs.wallpaper)
   if (prefs.reduceTransparency !== undefined) store.setReduceTransparency(prefs.reduceTransparency)
-  if (prefs.wallpaperVersion !== undefined) store.setWallpaperVersion(prefs.wallpaperVersion)
+  if (prefs.wallpaperVersion !== undefined) store.setWallpaperVersion(prefs.wallpaperVersion, owner)
 }

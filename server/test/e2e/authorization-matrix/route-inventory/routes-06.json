@@ -986,9 +986,9 @@
   {
     "file": "server/src/modules/user/user-wallpaper.controller.ts",
     "className": "UserWallpaperController",
-    "methodName": "getMyWallpaper",
+    "methodName": "getWallpaper",
     "httpMethod": "GET",
-    "path": "/users/me/wallpaper",
+    "path": "/users/:id/wallpaper",
     "permissions": [],
     "libraryAccess": [],
     "isPublic": false,

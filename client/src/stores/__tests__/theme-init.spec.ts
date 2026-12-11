@@ -205,15 +205,19 @@ describe('theme-init', () => {
     expect(root.hasAttribute('data-glass-solid')).toBe(true)
   })
 
-  it('points the first paint at the uploaded wallpaper only when one is chosen and versioned', () => {
+  it('points the first paint at the uploaded wallpaper only when one is chosen, versioned and owned', () => {
     localStorage.setItem('wallpaper', JSON.stringify('custom'))
     runThemeInit(false)
     expect(document.documentElement.style.getPropertyValue('--wallpaper-custom-image')).toBe('')
 
     localStorage.setItem('wallpaperVersion', '1765400000123')
     runThemeInit(false)
+    expect(document.documentElement.style.getPropertyValue('--wallpaper-custom-image')).toBe('')
+
+    localStorage.setItem('wallpaperOwner', '3')
+    runThemeInit(false)
     expect(document.documentElement.getAttribute('data-wallpaper')).toBe('custom')
-    expect(document.documentElement.style.getPropertyValue('--wallpaper-custom-image')).toBe('url("/api/v1/users/me/wallpaper?v=1765400000123")')
+    expect(document.documentElement.style.getPropertyValue('--wallpaper-custom-image')).toBe('url("/api/v1/users/3/wallpaper?v=1765400000123")')
   })
 
   it('ignores stored values that are not strings', () => {

@@ -84,8 +84,15 @@ export function wallpaperLabelKey(id: Wallpaper): string {
   return `settings.appearance.theme.glass.wallpapers.${id}`
 }
 
-export function customWallpaperUrl(version: number): string {
-  return `/api/v1/users/me/wallpaper?v=${version}`
+/** An uploaded picture starts under a stronger dim than the built-in gradients, which are calm by design. */
+export const CUSTOM_WALLPAPER_DIM_DEFAULT = 50
+
+export function wallpaperEndpoint(owner: number): string {
+  return `/api/v1/users/${owner}/wallpaper`
+}
+
+export function customWallpaperUrl(owner: number, version: number): string {
+  return `${wallpaperEndpoint(owner)}?v=${version}`
 }
 
 export interface GlassPreset {

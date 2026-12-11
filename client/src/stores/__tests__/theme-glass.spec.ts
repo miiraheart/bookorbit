@@ -130,13 +130,43 @@ describe('theme store, glass settings', () => {
     store.setWallpaper('custom')
     expect(painted().customImage).toBe('')
 
-    store.setWallpaperVersion(1765400000123)
-    expect(painted().customImage).toBe('url("/api/v1/users/me/wallpaper?v=1765400000123")')
+    store.setWallpaperVersion(1765400000123, 3)
+    expect(painted().customImage).toBe('url("/api/v1/users/3/wallpaper?v=1765400000123")')
     await nextTick()
     expect(localStorage.getItem('wallpaperVersion')).toBe('1765400000123')
 
     store.setWallpaper('dusk')
     expect(painted()).toMatchObject({ wallpaper: 'dusk', customImage: '' })
+  })
+
+  it('starts an uploaded picture under a 50% dim and gives the gradients their 35% back, unless the user moved it', () => {
+    const store = freshStore()
+
+    store.setWallpaper('custom')
+    expect(store.wallpaperDim).toBe(50)
+    store.setWallpaper('dusk')
+    expect(store.wallpaperDim).toBe(35)
+
+    store.setGlassSetting('wallpaperDim', 20)
+    store.setWallpaper('custom')
+    expect(store.wallpaperDim).toBe(20)
+  })
+
+  it('forgets the uploaded picture on sign-out, so the next account never paints it', async () => {
+    const store = freshStore()
+    store.setWallpaperVersion(42, 3)
+    store.setWallpaper('custom')
+
+    store.forgetCustomWallpaper()
+    await nextTick()
+
+    expect([store.wallpaper, store.wallpaperVersion, store.wallpaperOwner, store.wallpaperDim]).toEqual(['aurora', 0, 0, 35])
+    expect(painted().customImage).toBe('')
+    expect([localStorage.getItem('wallpaper'), localStorage.getItem('wallpaperVersion'), localStorage.getItem('wallpaperOwner')]).toEqual([
+      '"aurora"',
+      '0',
+      '0',
+    ])
   })
 
   it('keeps the shared settings of the other styles out of glass and leaves their values alone', () => {
