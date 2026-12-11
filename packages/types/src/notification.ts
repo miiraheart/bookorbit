@@ -45,6 +45,24 @@ export const NotificationType = {
   BulkRunCompletedWithErrors: "bulk_run_completed_with_errors",
   BulkRunFailed: "bulk_run_failed",
   BulkRunInterrupted: "bulk_run_interrupted",
+  /** Hardcover answers that the saved API key is not accepted any more. */
+  HardcoverTokenInvalid: "hardcover_token_invalid",
+  /** A followed series or author has a new book; `meta` holds `{ watchId, seriesId?, volumeId?, count }`. */
+  WatchNewBook: "watch_new_book",
+  /** A followed book got a release date, or its date moved; `meta` holds `{ watchId, releaseDate }`. */
+  WatchDateChanged: "watch_date_changed",
+  /** A followed book is out today in a format; `meta` holds `{ watchId, mediaKind }`. */
+  WatchOutToday: "watch_out_today",
+  /** A release that meets the wish was found at a source; `meta` holds `{ watchId, mediaKind, requestId? }`. */
+  WatchAvailable: "watch_available",
+  /** Only a release below the wish was found, and the follow asked to hear about it. */
+  WatchBelowWish: "watch_below_wish",
+  /** The next book of a followed series is now in the library. */
+  WatchLanded: "watch_landed",
+  /** "Follow this series?", asked when a book of a series that is not followed was finished. */
+  SeriesFollowPrompt: "series_follow_prompt",
+  /** The weekly series digest: stalled series, next books not owned, new books in series not followed. */
+  SeriesDigest: "series_digest",
 } as const;
 
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
@@ -135,6 +153,15 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationTypeMe
   [NotificationType.BulkRunCompletedWithErrors]: { category: "bulkActions", severity: "warning" },
   [NotificationType.BulkRunFailed]: { category: "bulkActions", severity: "error" },
   [NotificationType.BulkRunInterrupted]: { category: "bulkActions", severity: "warning" },
+  [NotificationType.HardcoverTokenInvalid]: { category: "metadata", severity: "error" },
+  [NotificationType.WatchNewBook]: { category: "watches", severity: "success" },
+  [NotificationType.WatchDateChanged]: { category: "watches", severity: "success" },
+  [NotificationType.WatchOutToday]: { category: "watches", severity: "success" },
+  [NotificationType.WatchAvailable]: { category: "watches", severity: "success" },
+  [NotificationType.WatchBelowWish]: { category: "watches", severity: "warning" },
+  [NotificationType.WatchLanded]: { category: "watches", severity: "success" },
+  [NotificationType.SeriesFollowPrompt]: { category: "watches", severity: "success" },
+  [NotificationType.SeriesDigest]: { category: "watches", severity: "success" },
 };
 
 export const NOTIFICATION_CATEGORIES: Record<NotificationCategory, readonly NotificationType[]> = NOTIFICATION_CATEGORY_IDS.reduce(

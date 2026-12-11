@@ -56,6 +56,15 @@ export const NOTIFICATION_PUSH_DEFAULTS: Record<NotificationType, boolean> = {
   [NotificationType.BulkRunCompletedWithErrors]: false,
   [NotificationType.BulkRunFailed]: false,
   [NotificationType.BulkRunInterrupted]: false,
+  [NotificationType.HardcoverTokenInvalid]: false,
+  [NotificationType.WatchNewBook]: true,
+  [NotificationType.WatchDateChanged]: true,
+  [NotificationType.WatchOutToday]: true,
+  [NotificationType.WatchAvailable]: true,
+  [NotificationType.WatchBelowWish]: true,
+  [NotificationType.WatchLanded]: true,
+  [NotificationType.SeriesFollowPrompt]: true,
+  [NotificationType.SeriesDigest]: true,
 };
 
 /** Tolerates junk in stored settings: anything that is not a boolean counts as unset. */

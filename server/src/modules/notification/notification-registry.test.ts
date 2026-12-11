@@ -24,13 +24,8 @@ describe('notification registry', () => {
     expect(bucketed.sort()).toEqual(Object.values(NotificationType).sort());
   });
 
-  it('leaves no category empty except the reserved watches category', () => {
-    const reserved = ['watches'];
+  it('leaves no category empty', () => {
     for (const category of NOTIFICATION_CATEGORY_IDS) {
-      if (reserved.includes(category)) {
-        expect(NOTIFICATION_CATEGORIES[category], `${category} is reserved`).toEqual([]);
-        continue;
-      }
       expect(NOTIFICATION_CATEGORIES[category].length, `${category} has no types`).toBeGreaterThan(0);
     }
   });
@@ -78,7 +73,7 @@ describe('degenerate categories', () => {
 });
 
 describe('push category defaults', () => {
-  it('pushes the reserved watches category by default before it has types', () => {
+  it('pushes the watches category by default', () => {
     expect(categoryPushDefault('watches')).toBe(true);
   });
 
