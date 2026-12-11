@@ -63,6 +63,15 @@ interface IndexerSearchOptions {
   indexerMode?: IndexerSearchMode;
 }
 
+/**
+ * What a search needs to know about the work. A request row is one; a followed book that is not a
+ * request yet is another, with a negative id so its cached answers never mix with a request's.
+ */
+export type IndexerSearchSubject = Pick<
+  BookRequestRow,
+  'id' | 'mediaKind' | 'title' | 'authors' | 'seriesName' | 'seriesIndex' | 'isbn10' | 'isbn13' | 'preferredFormats' | 'language' | 'metadataSources'
+>;
+
 @Injectable()
 export class IndexerSearchService {
   private readonly logger = new Logger(IndexerSearchService.name);
@@ -75,7 +84,7 @@ export class IndexerSearchService {
     private readonly operationLock: IndexerOperationLock,
   ) {}
 
-  async search(request: BookRequestRow, options: IndexerSearchOptions = {}): Promise<ReleaseSearchResult> {
+  async search(request: IndexerSearchSubject, options: IndexerSearchOptions = {}): Promise<ReleaseSearchResult> {
     const mediaKind = request.mediaKind;
     if (!isBookRequestMediaKind(mediaKind)) throw new BadRequestException(RETIRED_MEDIUM_REFUSAL);
 
@@ -497,7 +506,7 @@ function toQuery(request: ScoringRequest): ReleaseQuery {
 }
 
 function prepareScoringRequest(
-  request: BookRequestRow & { mediaKind: BookRequestMediaKind },
+  request: IndexerSearchSubject & { mediaKind: BookRequestMediaKind },
   tiers: readonly ReleaseTier[],
   overrides?: ReleaseSearchOverrides,
   blockedWords: readonly string[] = [],
@@ -539,7 +548,7 @@ function toSearchCriteria(request: ScoringRequest, availableIsbns: string[]): Re
   };
 }
 
-export function bookRequestSearchIsbns(request: BookRequestRow): string[] {
+export function bookRequestSearchIsbns(request: Pick<BookRequestRow, 'isbn10' | 'isbn13' | 'metadataSources'>): string[] {
   const values = [
     canonicalizeBookRequestIsbn(request.isbn10, request.isbn13),
     ...(request.metadataSources ?? []).map((source) => canonicalizeBookRequestIsbn(source.isbn10, source.isbn13)),

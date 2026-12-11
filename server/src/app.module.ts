@@ -120,6 +120,8 @@ import { CommunityRatingBackfillModule } from './modules/community-rating-backfi
 import { AuthorWorksModule } from './modules/author-works/author-works.module';
 import { DiscoverModule } from './modules/discover/discover.module';
 import { BookCompleteModule } from './modules/book-complete/book-complete.module';
+import { SeriesCatalogModule } from './modules/series-catalog/series-catalog.module';
+import { WatchesModule } from './modules/watches/watches.module';
 import { PageLocatorModule } from './modules/page-locator/page-locator.module';
 import { YearReviewModule } from './modules/year-review/year-review.module';
 import { VisualMatchModule } from './modules/visual-match/visual-match.module';
@@ -258,6 +260,8 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     AuthorWorksModule,
     DiscoverModule,
     BookCompleteModule,
+    SeriesCatalogModule,
+    WatchesModule,
     PageLocatorModule,
     YearReviewModule,
     VisualMatchModule,

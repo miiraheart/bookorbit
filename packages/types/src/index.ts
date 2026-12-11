@@ -47,6 +47,8 @@ export * from "./kobo";
 export * from "./koreader";
 export * from "./book-dock";
 export * from "./book-complete";
+export * from "./series-catalog";
+export * from "./watches";
 export * from "./book-request";
 export * from "./book-request-automation";
 export * from "./book-request-destination";

@@ -60,3 +60,5 @@ export * from './story-guide-fixes';
 export * from './discover';
 export * from './push';
 export * from './book-complete';
+export * from './series-catalog';
+export * from './watches';

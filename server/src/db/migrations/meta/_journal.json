@@ -1324,6 +1324,13 @@
       "when": 1797003665680,
       "tag": "0188_fork_add_bulk_requests_and_completions",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797017048697,
+      "tag": "0191_fork_add_series_catalog_and_watches",
+      "breakpoints": true
     }
   ]
 }
