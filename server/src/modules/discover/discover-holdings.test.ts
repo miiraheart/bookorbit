@@ -97,7 +97,7 @@ describe('Settling ownership by Goodreads work', () => {
     ]);
   });
 
-  it("checks first the edition language of books a French prize lists, then the pairs, within the allowance", async () => {
+  it('checks first the edition language of books a French prize lists, then the pairs, within the allowance', async () => {
     const { run, paths, saved, holdings } = setup(
       [{ itemKey: 'gr:2767052', libraryKey: 'gr:18626858' }],
       {},
@@ -136,9 +136,10 @@ describe('Ownership on the page', () => {
       alreadySubscribed: false,
     }) as BookRequestAvailability;
 
-  function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[]) {
+  function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[], pending: string[] = []) {
     const holdings = {
       sameWork: vi.fn(() => Promise.resolve(sameWork)),
+      checking: vi.fn(() => Promise.resolve(new Set(pending))),
       withLinked: vi.fn((ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, id === 6121 ? [6121, 4255] : [id]])))),
       formats: vi.fn(() =>
         Promise.resolve(
@@ -173,11 +174,13 @@ describe('Ownership on the page', () => {
     expect(page.toItem(pick)).not.toHaveProperty('possiblyOwnedBookId');
   });
 
-  it('never counts a title alike as ownership: no proven copy reads "not in library"', async () => {
-    const service = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255]);
-    const page = await service.prepare(user, [hungerGames.item], 'all');
-    expect(page.toItem(pick)).toMatchObject({ bookIds: [], holdings: null });
+  it('never counts a title alike as ownership: while a copy of its title is matched it is checking, then not in library', async () => {
+    const pending = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255], ['2767052']);
+    const page = await pending.prepare(user, [hungerGames.item], 'all');
+    expect(page.toItem(pick)).toMatchObject({ bookIds: [], holdings: null, checking: true });
     expect(page.cards).toEqual([]);
+    const settled = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255]);
+    expect((await settled.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ bookIds: [], checking: false });
   });
 
   it('keeps a copy the request module is certain of, and leaves out the copies this user cannot see', async () => {

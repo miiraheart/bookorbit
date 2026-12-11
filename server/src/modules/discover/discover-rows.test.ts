@@ -52,7 +52,7 @@ describe('Discover rows', () => {
   it('shapes a book as a Goodreads shelf row with its place, arrow and languages, and what the library holds of it', () => {
     const entry = discoverEntry({ id: 3, languages: ['en', 'fr'], genreTabs: ['fantasy'], language: 'fr' }, { votes: 120 });
     const holdings = { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false };
-    const owned = { bookIds: [7], holdings, requests: {} };
+    const owned = { bookIds: [7], holdings, checking: true, requests: {} };
     const item = toDiscoverItem({ item: entry.item, entry, rank: 2, movement: 'up' }, [], owned, 4, lists);
     expect(item).toMatchObject({
       key: '1003',
@@ -69,6 +69,7 @@ describe('Discover rows', () => {
       holdings,
     });
     const none = toDiscoverItem({ item: entry.item, entry: null, rank: null, movement: null }, [], { ...owned, bookIds: [] }, null, lists);
-    expect(none).toMatchObject({ bookIds: [], holdings: null, votes: null, award: null });
+    expect(none).toMatchObject({ bookIds: [], holdings: null, checking: true, votes: null, award: null });
+    expect(item.checking).toBe(false);
   });
 });

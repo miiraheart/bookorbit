@@ -53,7 +53,7 @@ export function foldOwnership(
   const entryOf = (goodreadsId: string) => {
     let entry = folded.get(goodreadsId);
     if (!entry) {
-      entry = { bookIds: [...(shelfBookIds.get(goodreadsId) ?? [])], holdings: null, requests: {}, active: {} };
+      entry = { bookIds: [...(shelfBookIds.get(goodreadsId) ?? [])], holdings: null, checking: false, requests: {}, active: {} };
       folded.set(goodreadsId, entry);
     }
     return entry;

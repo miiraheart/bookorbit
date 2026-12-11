@@ -164,7 +164,7 @@ export class DiscoverRefreshService {
         this.state.stopReason = err.message;
         this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
-      if (!this.state.stopReason) checks = await this.checkBooks(full);
+      if (!this.state.stopReason) checks = await this.checkBooks();
       await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
@@ -180,8 +180,8 @@ export class DiscoverRefreshService {
   }
 
   /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
-  private async checkBooks(full: boolean): Promise<number> {
-    const budget = full ? DISCOVER_OWNERSHIP.checksPerFullPass : DISCOVER_OWNERSHIP.checksPerNight;
+  private async checkBooks(): Promise<number> {
+    const budget = DISCOVER_OWNERSHIP.checksPerNight;
     const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, maxRequestsPerRun: budget }, this.pace);
     try {
       await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);

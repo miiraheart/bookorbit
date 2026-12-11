@@ -157,6 +157,8 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   appearances: DiscoverAppearance[];
   /** What the library holds of this book, from copies proven to be it (same Goodreads edition, ISBN or work); null when none. */
   holdings: DiscoverHoldings | null;
+  /** Not in the library as far as proven yet: a copy of the same title is still being matched to this book's editions. */
+  checking: boolean;
   /** Set when the title and cover shown are the French edition's: the title the feed listed. */
   originalTitle: string | null;
   /** False for a prize winner known by title and author only: no Goodreads book, so it opens a search instead. */

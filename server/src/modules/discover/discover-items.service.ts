@@ -13,7 +13,7 @@ import { otherAppearances, toDiscoverItem } from './discover-rows';
 import type { ShelfPick } from './discover-shelf-input';
 import { DISCOVER_SOURCE_TITLE, DiscoverRepository, type StoredDiscoverItem } from './discover.repository';
 
-const NO_OWNERSHIP = { bookIds: [], holdings: null, requests: {} };
+const NO_OWNERSHIP = { bookIds: [], holdings: null, checking: false, requests: {} };
 
 export interface DecoratedPage {
   /** The item as shown in one place: with that place's rank, arrow and award. */
@@ -41,7 +41,7 @@ export class DiscoverItemsService {
     if (all.length === 0) return { toItem: (pick) => toDiscoverItem(pick, [], NO_OWNERSHIP, null, new Map(), french), cards: [] };
     const shown = all.filter((item) => item.source !== DISCOVER_SOURCE_TITLE);
     const { index, queries } = availabilityQueries(shown);
-    const [answers, snapshot, ownRequests, appearances, lists, sameWork] = await Promise.all([
+    const [answers, snapshot, ownRequests, appearances, lists, sameWork, checking] = await Promise.all([
       this.requests.checkAvailability(queries, user),
       this.goodreads.findSnapshot(user.id),
       this.goodreads.findRequests(
@@ -51,6 +51,7 @@ export class DiscoverItemsService {
       this.repo.entriesOfItems(all.map((item) => item.id)),
       this.lists.all(),
       this.holdings.sameWork(shown.map((item) => item.goodreadsId)),
+      this.holdings.checking(shown.map((item) => item.goodreadsId)),
     ]);
     const ownership = foldOwnership(index, answers, readSnapshot(snapshot).bookIdsByGoodreadsId, ownRequests);
     for (const [goodreadsId, bookIds] of sameWork) {
@@ -67,6 +68,7 @@ export class DiscoverItemsService {
       owned.bookIds = owned.bookIds.filter((id) => visible.has(id));
       owned.holdings = holdingsOf([...new Set(owned.bookIds.flatMap((id) => formats.get(id) ?? []))]);
     }
+    for (const [goodreadsId, owned] of ownership) owned.checking = checking.has(goodreadsId);
     const listTitles = new Map(lists.map((list) => [list.id, list.title]));
     const weekly = new Map<number, number>();
     for (const entry of appearances) {

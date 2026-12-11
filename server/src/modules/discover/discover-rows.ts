@@ -68,6 +68,8 @@ export interface ItemOwnership {
   bookIds: number[];
   /** What the proven copies hold; null when the library has none. */
   holdings: DiscoverHoldings | null;
+  /** A library copy of the same title is still being matched to this book. */
+  checking: boolean;
   requests: GoodreadsRequests;
 }
 
@@ -112,6 +114,7 @@ export function toDiscoverItem(
     award: entry ? appearanceOf(entry, listTitles).award : null,
     appearances: others,
     holdings: owned.bookIds.length > 0 ? owned.holdings : null,
+    checking: owned.bookIds.length === 0 && owned.checking,
     originalTitle: frenchEdition ? item.title : null,
     matched,
   };

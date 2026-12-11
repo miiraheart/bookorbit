@@ -32,6 +32,7 @@ const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
 const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))
 const holdingsText = computed(() => holdingsLabel(dt, props.item.holdings))
+const checkingHint = computed(() => (props.item.checking && !owned.value ? dt('holdings.checkingHint') : undefined))
 
 function handleOpen() {
   emit('open')
@@ -43,7 +44,7 @@ function handleRequest(kind: BookRequestMediaKind) {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
+  <div class="flex min-w-0 flex-col gap-1" :title="checkingHint" data-testid="discover-card">
     <GoodreadsRemoteCard
       plain
       show-label
@@ -51,6 +52,7 @@ function handleRequest(kind: BookRequestMediaKind) {
       :can-request="canRequest && !owned && item.matched"
       :busy="busy"
       :owned-label="holdingsText ?? undefined"
+      :pill-label="item.checking ? dt('holdings.checking') : undefined"
       @open="handleOpen"
       @request="handleRequest"
     >

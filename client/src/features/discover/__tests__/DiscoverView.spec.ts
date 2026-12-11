@@ -312,6 +312,7 @@ describe('DiscoverView', () => {
       discoverItem('1002', { bookIds: [8], holdings: { formats: ['M4B'], ebook: false, audiobook: true } }),
       discoverItem('1003', { bookIds: [9], holdings: { formats: ['EPUB', 'M4B'], ebook: true, audiobook: true } }),
       discoverItem('1004'),
+      discoverItem('1005', { checking: true }),
     ]
     mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items }] }))
     const { wrapper } = await render()
@@ -320,7 +321,10 @@ describe('DiscoverView', () => {
       'Audiobook only: M4B',
       'In library: EPUB, M4B',
       'Not in library',
+      'Checking...',
     ])
+    expect(wrapper.findAll('[data-testid="discover-card"]')[4].attributes('title')).toBe('Matching your editions')
+    expect(wrapper.findAll('[data-testid="discover-card"]')[3].attributes('title')).toBeUndefined()
     expect(wrapper.text()).not.toMatch(/maybe|may already/i)
   })
 })

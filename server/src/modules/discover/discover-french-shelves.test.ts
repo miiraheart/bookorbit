@@ -83,8 +83,20 @@ describe('Discover shelves in French', () => {
     expect(winners.prizes.map((prize) => prize.key)).toEqual(['grand-prix-imaginaire']);
   });
 
-  it("leaves out a French prize winner Goodreads lists in its English translation, unless the French edition is known", () => {
-    const list = entries('gr:award:goncourt', 'award', 'literary-fiction', [fr(1), fr(2, { editionLanguage: 'english' }), fr(3, { editionLanguage: 'french' }), fr(4, { editionLanguage: 'english', frTitle: 'Le titre' }), fr(5)], won('Prix Goncourt', 2026));
+  it('leaves out a French prize winner Goodreads lists in its English translation, unless the French edition is known', () => {
+    const list = entries(
+      'gr:award:goncourt',
+      'award',
+      'literary-fiction',
+      [
+        fr(1),
+        fr(2, { editionLanguage: 'english' }),
+        fr(3, { editionLanguage: 'french' }),
+        fr(4, { editionLanguage: 'english', frTitle: 'Le titre' }),
+        fr(5),
+      ],
+      won('Prix Goncourt', 2026),
+    );
     expect(ids(shelf(buildShelves(input(list, { tab: 'literary-fiction' })), 'award-winners').picks)).toEqual([1, 3, 4, 5]);
   });
 
@@ -166,7 +178,7 @@ describe('Discover items in French', () => {
     frIsbn13: '9782017224468',
     language: 'en',
   });
-  const owned = { bookIds: [], holdings: null, requests: {} };
+  const owned = { bookIds: [], holdings: null, checking: false, requests: {} };
   const pick = { item: item.item, entry: item, rank: 1, movement: null };
 
   it('shows the French edition under Français, keeping the listed title, and requests it in French', () => {

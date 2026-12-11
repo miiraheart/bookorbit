@@ -38,6 +38,7 @@ export function discoverItem(key: string, overrides: Partial<DiscoverItem> = {})
     award: null,
     appearances: [],
     holdings: null,
+    checking: false,
     originalTitle: null,
     matched: true,
     ...overrides,

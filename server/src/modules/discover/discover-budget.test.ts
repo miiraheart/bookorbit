@@ -13,9 +13,8 @@ const WIKI_PAGES = 4;
 /** French reader lists due: three Livraddict tops and the Paris list (all ten tops on a full pass). */
 const READERS = READER_LISTS.livraddictPerNight + 1;
 const READERS_FULL = LIVRADDICT_TOPS.length + 1;
-/** Book checks after the pass, on their own allowance. */
+/** Book checks after every pass, full ones included, on their own allowance. */
 const CHECKS = DISCOVER_OWNERSHIP.checksPerNight;
-const CHECKS_FULL = DISCOVER_OWNERSHIP.checksPerFullPass;
 /** nooSFere's month page and its new book pages, on the twice-weekly nights. */
 const NOOSFERE = NOOSFERE_LIMITS.months + NOOSFERE_LIMITS.bookPagesPerRun;
 /** The French genre prizes' Goodreads pages in this harness (paged ones up to their page cap, the others answer 404 once). */
@@ -53,11 +52,11 @@ describe('Discover request budget', () => {
       plain: nightlyPaths.length + EXTRA_LOOKUPS + READERS + 45 + CHECKS,
       twiceWeekly: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + NOOSFERE + READERS + 45 + CHECKS,
       awards: nightlyPaths.length + 45 + 46 + FRENCH_AWARDS + EXTRA_LOOKUPS + READERS + CHECKS,
-      admin: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + NOOSFERE + READERS_FULL + 45 + 46 + FRENCH_AWARDS + CHECKS_FULL,
+      admin: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + NOOSFERE + READERS_FULL + 45 + 46 + FRENCH_AWARDS + CHECKS,
     });
     const nights = Math.max(plain, twiceWeekly, awards);
     expect(nights).toBeLessThan(200);
     expect((nights * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(20);
-    expect(Math.max(nights - CHECKS, admin - CHECKS_FULL)).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
+    expect(Math.max(nights - CHECKS, admin - CHECKS)).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
   }, 60_000);
 });

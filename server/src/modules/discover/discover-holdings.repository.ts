@@ -25,6 +25,32 @@ async function rows<T>(db: Db, query: SQL): Promise<T[]> {
 }
 
 /**
+ * Pairs of a shown Goodreads book (filtered by `shownWhere`) and a present library copy of the same title,
+ * series in brackets left out, that a work check can settle: the copy has a Goodreads id or an ISBN. A copy
+ * with neither cannot be matched to an edition, so it is never paired.
+ */
+function pairsOf(shownWhere: SQL): SQL {
+  return sql`
+    with shown as (
+      select i.source_id as gid, lower(regexp_replace(i.title, '\\s*\\([^()]*\\)\\s*$', '')) as t, min(e.rank) as best
+      from discover_items i join discover_entries e on e.item_id = i.id
+      where i.source = 'goodreads'
+      group by i.source_id, i.title
+    ),
+    copies as (
+      select distinct m.goodreads_id as gid, m.isbn13, lower(m.title) as t
+      from books b join book_metadata m on m.book_id = b.id
+      where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
+    ),
+    pairs as (
+      select s.best, 'gr:' || s.gid as item_key,
+        case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
+      from shown s join copies c on c.t = s.t
+      where c.gid is distinct from s.gid and ${shownWhere}
+    )`;
+}
+
+/**
  * Which library copies are a Discover book, proven by Goodreads: the copy's Goodreads edition (or its
  * ISBN's) belongs to the same Goodreads work. A title alike proves nothing; it only picks the pairs worth
  * checking.
@@ -33,32 +59,12 @@ async function rows<T>(db: Db, query: SQL): Promise<T[]> {
 export class DiscoverHoldingsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /**
-   * Pairs of a shown Goodreads book and a present library copy of the same title (series in brackets left
-   * out) that a work check could settle: the copy has a Goodreads id or an ISBN, and a key of the pair is
-   * not known yet (a miss is asked again after a while).
-   */
+  /** The pairs `pairsOf` gives whose two works are not both known yet (a miss is asked again after a while), top-ranked books first. */
   async unsettledPairs(checkedSince: Date, limit: number): Promise<OwnershipPair[]> {
     return rows<OwnershipPair>(
       this.db,
       sql`
-        with shown as (
-          select i.source_id as gid, lower(regexp_replace(i.title, '\\s*\\([^()]*\\)\\s*$', '')) as t, min(e.rank) as best
-          from discover_items i join discover_entries e on e.item_id = i.id
-          where i.source = 'goodreads'
-          group by i.source_id, i.title
-        ),
-        copies as (
-          select distinct m.goodreads_id as gid, m.isbn13, lower(m.title) as t
-          from books b join book_metadata m on m.book_id = b.id
-          where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
-        ),
-        pairs as (
-          select s.best, 'gr:' || s.gid as item_key,
-            case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
-          from shown s join copies c on c.t = s.t
-          where c.gid is distinct from s.gid
-        ),
+        ${pairsOf(sql`true`)},
         known as (
           select key from discover_title_matches where work_id is not null or checked_at > ${checkedSince}
         )
@@ -69,6 +75,21 @@ export class DiscoverHoldingsRepository {
         limit ${limit}
       `,
     );
+  }
+
+  /** The books still being matched: a library copy of the same title waits for one side's work to be known. */
+  async checking(goodreadsIds: readonly string[]): Promise<Set<string>> {
+    if (goodreadsIds.length === 0) return new Set();
+    const found = await rows<{ gid: string }>(
+      this.db,
+      sql`
+        ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
+        select distinct substr(item_key, 4) as gid from pairs p
+        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and d.work_id is not null)
+           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and d.work_id is not null)
+      `,
+    );
+    return new Set(found.map((row) => row.gid));
   }
 
   /** Goodreads books listed by a French prize whose edition language is not checked yet: Goodreads may list a translation. */
