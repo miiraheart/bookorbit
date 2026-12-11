@@ -7,7 +7,7 @@ import BookCardLabel from './BookCardLabel.vue'
 import BookMediaMarks from './BookMediaMarks.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
-import { cardMediaView } from '../lib/card-media'
+import { cardMediaView, workBookFace } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
 import { readStatusLabel } from '../lib/read-status-label'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
@@ -124,12 +124,20 @@ const ownFormatKeys = computed(() => {
 const hasFormatBadges = computed(() => ownFormatKeys.value.length > 0 || (props.book.linked?.books.length ?? 0) > 0)
 const displayMediaKind = computed(() => mediaView.value?.kind ?? mediaProfile.value.primaryMediaKind)
 const isAudiobook = computed(() => displayMediaKind.value === 'audiobook')
+const workFace = computed(() => workBookFace(props.book, props.mediaKind))
+/** The cover is drawn as a square audiobook only when the work has no book edition to wear. */
+const showsAudioFace = computed(() => isAudiobook.value && !workFace.value)
+const cardHasCover = computed(() => workFace.value?.hasCover ?? props.book.hasCover)
 const isComic = computed(() => displayMediaKind.value === 'comic')
 
 const isMultiTrackAudio = computed(() => formatEntries.value.some((entry) => entry.audio && entry.files.length > 1))
 
 const { coverUrl, bumpVersion } = useCoverVersions()
-const coverSrc = computed(() => coverUrl(props.book.id, 'thumbnail', props.book.coverVersion, mediaView.value?.coverMedium))
+const coverSrc = computed(() =>
+  workFace.value
+    ? coverUrl(workFace.value.bookId, 'thumbnail', workFace.value.coverVersion, workFace.value.coverMedium)
+    : coverUrl(props.book.id, 'thumbnail', props.book.coverVersion, mediaView.value?.coverMedium),
+)
 
 const { refreshing, refreshWithFeedback } = useRefreshMetadata()
 const { isRefreshing } = useRefreshingBooks()
@@ -187,7 +195,8 @@ function openSendDialog() {
 const { cardOverlays, formatBadgeStyle, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const effectiveCoverAspectRatio = computed<CoverAspectRatio>(
-  () => props.coverAspectRatio ?? mediaView.value?.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value,
+  () =>
+    props.coverAspectRatio ?? workFace.value?.coverAspectRatio ?? mediaView.value?.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value,
 )
 const showSendDialog = ref(false)
 
@@ -238,7 +247,7 @@ const showHoverBlur = computed(() => !props.selectionMode && (coverHovered.value
 const root = ref<HTMLElement | null>(null)
 const coverSlotRatio = computed(() => coverAspectRatioValue(String(effectiveCoverAspectRatio.value)))
 const coverOverlayFrameStyle = computed(() => {
-  if (bookCoverDisplayMode.value !== 'natural-bottom' || !props.book.hasCover || !coverLoaded.value || coverFailed.value) return { inset: '0' }
+  if (bookCoverDisplayMode.value !== 'natural-bottom' || !cardHasCover.value || !coverLoaded.value || coverFailed.value) return { inset: '0' }
   return fittedCoverFrameStyle(coverImageRatio.value, coverSlotRatio.value, 'bottom')
 })
 
@@ -434,7 +443,7 @@ function openAuthorBrowse() {
 }
 
 const showHoverTitle = computed(
-  () => (cardInfoMode.value === 'hover-overlay' || !props.showLabel) && (coverLoaded.value || !props.book.hasCover || coverFailed.value),
+  () => (cardInfoMode.value === 'hover-overlay' || !props.showLabel) && (coverLoaded.value || !cardHasCover.value || coverFailed.value),
 )
 /**
  * The hover panel restates what the badges say, so every badge gives way to it. Only keyboard focus reveals it: a click leaves focus
@@ -615,7 +624,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
         class="book-cover-surface--spine-fitted relative w-full rounded-sm overflow-hidden transition-[box-shadow,transform,ring] duration-150 will-change-transform"
         :class="coverLiftClass"
         :interactive="!isMissing && !selectionMode"
-        :disable-spine="isAudiobook"
+        :disable-spine="showsAudioFace"
         :is-comic="isComic"
         :style="{ aspectRatio: effectiveCoverAspectRatio }"
       >
@@ -624,16 +633,16 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
 
         <BookCoverArtwork
           :src="coverSrc"
-          :has-cover="book.hasCover"
+          :has-cover="cardHasCover"
           :title="book.title"
           :author-line="authorLine"
-          :is-audio="isAudiobook"
+          :is-audio="showsAudioFace"
           :seed="book.title ?? String(book.id)"
           :alt="book.title ?? ''"
           :frame-aspect-ratio="effectiveCoverAspectRatio"
           :image-class="isMissing ? 'brightness-50' : ''"
           :hover-blur="showHoverBlur"
-          :spine="!isAudiobook"
+          :spine="!showsAudioFace"
           :is-comic="isComic"
           :authors="book.authors"
           :subtitle="book.subtitle"

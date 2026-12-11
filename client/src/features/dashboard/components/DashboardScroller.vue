@@ -11,7 +11,7 @@ import AddToCollectionSheet from '@/features/collection/components/AddToCollecti
 import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
 import { useDashboardScroller } from '../composables/useDashboardScroller'
 import { useDeleteBook } from '@/features/book/composables/useDeleteBook'
-import { cardMediaView } from '@/features/book/lib/card-media'
+import { cardCoverAspectRatio } from '@/features/book/lib/card-media'
 import { MIN_SHELF_ROWS, chunkIntoBands, effectiveShelfRows, shelfBookLimit } from '../lib/shelf-rows'
 
 defineOptions({
@@ -106,7 +106,7 @@ function handleBookAction(book: BookCard, action: BookActionType) {
 }
 
 function shelfCoverAspectRatio(book: BookCard): CoverAspectRatio {
-  return cardMediaView(book, shelfMediaKind.value)?.coverAspectRatio ?? book.coverAspectRatio
+  return cardCoverAspectRatio(book, shelfMediaKind.value)
 }
 
 function coverWidthClass(book: BookCard): string {

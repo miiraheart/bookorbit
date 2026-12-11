@@ -45,7 +45,16 @@ export type LinkedBookProgress = {
 export type BookCardLinkInfo = {
   groupId: number;
   /** Other present members, never the card's own book. */
-  books: Array<{ bookId: number; libraryId: number; formats: string[]; mediaKind: BookMediaKind }>;
+  books: Array<{
+    bookId: number;
+    libraryId: number;
+    formats: string[];
+    mediaKind: BookMediaKind;
+    /** Whether it has a cover of its own, so a work card can wear it. Absent from older servers. */
+    hasCover?: boolean;
+    /** Changes when its cover does; the cache token for its thumbnail. Absent from older servers. */
+    coverVersion?: string | null;
+  }>;
   /** Members a collapsed card stands for, the card's own book included. */
   memberCount: number;
 };

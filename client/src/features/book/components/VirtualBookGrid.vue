@@ -6,7 +6,7 @@ import type { BookCard, ConcreteBookMediaKind, CoverAspectRatio, JumpBucketKind 
 import BookCoverCard from './BookCoverCard.vue'
 import BookCoverSkeleton from './BookCoverSkeleton.vue'
 import CollapsedSeriesCard from './CollapsedSeriesCard.vue'
-import { cardMediaView } from '../lib/card-media'
+import { cardCoverAspectRatio } from '../lib/card-media'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '../lib/cover-aspect-ratio'
 import { isBookPlaceholder, type BookSlot } from '../composables/useBookWindow'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -163,7 +163,7 @@ function staticItemStyle(book: BookCard): { width: string; maxWidth: string } {
 }
 
 function staticCoverAspectRatio(book: BookCard): CoverAspectRatio {
-  return cardMediaView(book, props.mediaKind)?.coverAspectRatio ?? book.coverAspectRatio ?? coverAspectRatio.value
+  return cardCoverAspectRatio(book, props.mediaKind) ?? coverAspectRatio.value
 }
 
 function handleScrollerUpdate(startIndex: number, endIndex: number) {

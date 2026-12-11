@@ -798,6 +798,47 @@ describe('BookCoverCard', () => {
       expect(wrapper.getComponent({ name: 'BookFormatChip' }).props('formatKey')).toBe('epub')
     })
 
+    it('dresses a linked audiobook as the book of its work: ebook cover, portrait frame, spine, its format chips kept', async () => {
+      const book = makeBook({
+        id: 42,
+        hasCover: true,
+        coverAspectRatio: '1/1',
+        files: [makeFile({ id: 11, format: 'm4b', role: 'primary' })],
+        linked: {
+          groupId: 3,
+          memberCount: 2,
+          books: [{ bookId: 77, libraryId: 2, formats: ['epub'], mediaKind: 'ebook', hasCover: true, coverVersion: 'link:2026-12-01T00:00:00.000Z' }],
+        },
+      })
+      const wrapper = mountCard({ book })
+
+      expect(mockCoverUrl).toHaveBeenLastCalledWith(77, 'thumbnail', 'link:2026-12-01T00:00:00.000Z', 'ebook')
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
+      const artwork = wrapper.getComponent({ name: 'BookCoverArtwork' })
+      expect(artwork.props('isAudio')).toBe(false)
+      expect(artwork.props('spine')).toBe(true)
+      const badges = wrapper.getComponent({ name: 'BookCardFormatBadges' })
+      expect(badges.props('ownKeys')).toEqual(['m4b'])
+      expect(badges.props('linked')).toEqual(book.linked)
+
+      await wrapper.get('[data-testid="grid-card-primary-action"]').trigger('click')
+      expect(mockRouterPush).not.toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ bookId: 77 }) }))
+    })
+
+    it('keeps the square audiobook look for a work with no book edition', () => {
+      const book = makeBook({
+        id: 42,
+        coverAspectRatio: '1/1',
+        files: [makeFile({ id: 11, format: 'm4b', role: 'primary' })],
+        linked: { groupId: 3, memberCount: 2, books: [{ bookId: 78, libraryId: 2, formats: ['mp3'], mediaKind: 'audiobook' }] },
+      })
+      const wrapper = mountCard({ book })
+
+      expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, undefined)
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:1/1')
+      expect(wrapper.getComponent({ name: 'BookCoverArtwork' }).props('isAudio')).toBe(true)
+    })
+
     it('lets an explicit grid frame win over the medium frame', () => {
       const wrapper = mountCard({ book: dualFormatBook('epub'), mediaKind: 'audiobook', coverAspectRatio: '2/3' })
 
