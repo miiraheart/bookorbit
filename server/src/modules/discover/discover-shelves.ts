@@ -10,6 +10,9 @@ import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds
 import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
 import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
 
+/** A "Because you read" row needs this many books really linked to the book; otherwise it is labelled by genre. */
+const MIN_LINKED = 4;
+
 const FRENCH_PRIZE_FEEDS = new Set(JURIED_PRIZES.filter((prize) => prize.language === 'fr').map(prizeFeedKey));
 
 /** The All tab mixes her three most read genres; with no reading yet, the first three. */
@@ -155,11 +158,28 @@ function published(input: ShelfInput, period: 'month' | 'year'): ShelfDraft {
 function personal(input: ShelfInput, pool: StoredDiscoverItem[]): Map<DiscoverShelfKey, ShelfDraft[]> {
   const toPicks = (items: StoredDiscoverItem[]) => items.filter((item) => speaks(item, input.lang)).map((item) => pick(item));
   const charted = new Set(input.entries.filter((entry) => entry.shelf === 'trending' || entry.shelf === 'chart').map((entry) => entry.item.id));
-  const because = input.taste.anchors.slice(0, DISCOVER_SHELF_LIMITS.becauseRows).map((anchor, index) => ({
-    ...draft('because-you-read', 'row', { key: 'because', params: {} }, toPicks(becauseYouRead(input.taste, anchor, pool, charted))),
-    id: `because-you-read:${anchor.goodreadsId ?? index}`,
-    titleParams: { title: anchor.title.replace(/\s*\([^()]*\)\s*$/, '') },
-  }));
+  const because: ShelfDraft[] = [];
+  const genresShown = new Set<string>();
+  for (const [index, anchor] of input.taste.anchors.slice(0, DISCOVER_SHELF_LIMITS.becauseRows).entries()) {
+    const title = anchor.title.replace(/\s*\([^()]*\)\s*$/, '');
+    const found = becauseYouRead(input.taste, anchor, pool, charted);
+    const linked = toPicks(found.linked);
+    if (linked.length >= MIN_LINKED) {
+      because.push({
+        ...draft('because-you-read', 'row', { key: 'because', params: {} }, linked),
+        id: `because-you-read:${anchor.goodreadsId ?? index}`,
+        titleParams: { title },
+      });
+    } else if (found.genre && !genresShown.has(found.genre)) {
+      genresShown.add(found.genre);
+      const basis = { key: 'becauseGenre', params: { title } };
+      because.push({
+        ...draft('because-you-read', 'row', basis, toPicks(found.sameGenre)),
+        id: `because-you-read:genre:${found.genre}`,
+        titleParams: { title, genreTab: found.genre },
+      });
+    }
+  }
   return new Map<DiscoverShelfKey, ShelfDraft[]>([
     ['for-you', [draft('for-you', 'row', { key: 'forYou', params: {} }, toPicks(forYou(input.taste, pool)))]],
     ['because-you-read', because],

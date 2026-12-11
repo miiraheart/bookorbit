@@ -208,6 +208,39 @@ describe('DiscoverView', () => {
     expect(router.currentRoute.value.query).toEqual({ tab: 'fantasy' })
   })
 
+  it('says plainly when Goodreads gave no details, and tries again on asking', async () => {
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'unavailable' }))
+    const { wrapper } = await render('/discover?book=1001')
+    expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('could not be read from Goodreads')
+    expect(wrapper.find('[data-testid="goodreads-detail-facts"]').text()).not.toContain('Publisher')
+    await wrapper.find('[data-testid="discover-sheet-retry"]').trigger('click')
+    await flushPromises()
+    expect(mocks.fetchBook).toHaveBeenCalledTimes(2)
+  })
+
+  it('titles a genre fallback row by its genre, not as a link to the book', async () => {
+    const row = (id: string, titleParams: Record<string, string>, basis: { key: string; params: Record<string, string> }) => ({
+      ...tabPage().shelves[4],
+      id,
+      key: 'because-you-read' as const,
+      titleParams,
+      basis,
+    })
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        shelves: [
+          row('because-you-read:1', { title: 'Fourth Wing' }, { key: 'because', params: {} }),
+          row('because-you-read:genre:science-fiction', { title: 'Project Hail Mary', genreTab: 'science-fiction' }, { key: 'becauseGenre', params: { title: 'Project Hail Mary' } }),
+        ],
+      }),
+    )
+    const { wrapper } = await render()
+    expect(wrapper.findAll('section[data-shape] h2').map((node) => node.text())).toEqual(['Because you read Fourth Wing', 'More science fiction for you'])
+    expect(wrapper.find('[data-testid="discover-shelf-because-you-read:genre:science-fiction"] [data-testid="discover-shelf-basis"]').text()).toBe(
+      'Chart books in the genre of Project Hail Mary, a recent favourite of yours',
+    )
+  })
+
   it('says in the sheet when details wait on the allowance', async () => {
     mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'rate-limited', item: discoverItem('1009') }))
     const { wrapper } = await render('/discover?book=1009')

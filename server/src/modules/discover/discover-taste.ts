@@ -138,16 +138,17 @@ export function nextInSeries(taste: Taste, pool: readonly StoredDiscoverItem[]):
   return [...best.values()];
 }
 
-/**
- * For one favourite read: the same author's other books, the next volume of its series, then books of
- * its genres from the charts. Its genres come from the stored copy of that book, when Discover has one.
- */
-export function becauseYouRead(
-  taste: Taste,
-  anchor: TasteAnchor,
-  pool: readonly StoredDiscoverItem[],
-  charted: ReadonlySet<number>,
-): StoredDiscoverItem[] {
+export interface BecauseYouRead {
+  /** Books really linked to it: the next volume of its series, then the same author's other books. */
+  linked: StoredDiscoverItem[];
+  /** Its main genre (the one she reads most among its genres), when Discover stores the book. */
+  genre: DiscoverGenreTab | null;
+  /** Chart books of its genres, most rated first: only a genre match, never called a link. */
+  sameGenre: StoredDiscoverItem[];
+}
+
+/** For one favourite read: what is really linked to it, and apart from that, chart books of its genres. */
+export function becauseYouRead(taste: Taste, anchor: TasteAnchor, pool: readonly StoredDiscoverItem[], charted: ReadonlySet<number>): BecauseYouRead {
   const authors = new Set(anchor.authors.map(foldName));
   const own = pool.find((item) => item.goodreadsId === anchor.goodreadsId);
   const genres = new Set(own?.genreTabs ?? []);
@@ -160,5 +161,7 @@ export function becauseYouRead(
   const sameGenre = unread
     .filter((item) => charted.has(item.id) && item.genreTabs.some((tab) => genres.has(tab)))
     .sort((a, b) => (b.ratingsCount ?? 0) - (a.ratingsCount ?? 0));
-  return [...new Map([...nextVolume, ...sameAuthor, ...sameGenre].map((item) => [item.id, item])).values()];
+  const linked = [...new Map([...nextVolume, ...sameAuthor].map((item) => [item.id, item])).values()];
+  const genre = [...genres].sort((a, b) => (taste.tabWeights.get(b) ?? 0) - (taste.tabWeights.get(a) ?? 0))[0] ?? null;
+  return { linked, genre, sameGenre: sameGenre.filter((item) => !linked.includes(item)) };
 }

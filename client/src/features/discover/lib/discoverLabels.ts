@@ -40,6 +40,7 @@ function shortDate(iso: string): string {
 
 /** A shelf's title; "Because you read" names the book, "Popular all-time" the genre. */
 export function shelfTitle(dt: Translate, key: DiscoverShelfKey, params: Record<string, string>, tab: DiscoverTabKey): string {
+  if (key === 'because-you-read' && params.genreTab) return dt('shelves.becauseGenre', { genre: dt(`tabs.${params.genreTab}`).toLowerCase() })
   return dt(`shelves.${key}`, { ...params, genre: dt(`tabs.${tab}`) })
 }
 
@@ -58,6 +59,8 @@ export function basisText(dt: Translate, basis: DiscoverBasis | null): string | 
     case 'globalFilteredShelf':
     case 'dated':
       return dt(`basis.${basis.key}.${period}`)
+    case 'becauseGenre':
+      return dt('basis.becauseGenre', { title: String(basis.params.title) })
     case 'hype':
     case 'gems':
       return dt(`basis.${basis.key}`, {

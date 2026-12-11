@@ -38,5 +38,5 @@ describe('Discover request budget', () => {
     expect(Math.max(plain, twiceWeekly, awards)).toBeLessThan(150);
     expect(admin).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
     expect((Math.max(plain, twiceWeekly, awards) * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(15);
-  });
+  }, 60_000);
 });

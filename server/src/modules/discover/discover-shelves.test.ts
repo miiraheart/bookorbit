@@ -167,6 +167,37 @@ describe('Discover shelves', () => {
     expect(ids(shelf(shelves, 'for-you')!.picks)).toEqual([2, 3]);
     expect(ids(shelf(shelves, 'next-in-series')!.picks)).toEqual([2]);
     const because = shelves.filter((draft) => draft.key === 'because-you-read');
-    expect(because.map((draft) => [draft.id, draft.titleParams.title, ids(draft.picks)])).toEqual([['because-you-read:1001', 'Fourth Wing', [2, 3]]]);
+    expect(because.map((draft) => [draft.id, draft.titleParams, draft.basis?.key, ids(draft.picks)])).toEqual([
+      ['because-you-read:genre:fantasy', { title: 'Fourth Wing', genreTab: 'fantasy' }, 'becauseGenre', [3]],
+    ]);
+  });
+
+  it('calls a row "Because you read" only when four books or more are really linked to that book', () => {
+    const snapshot = {
+      items: [
+        {
+          goodreadsId: '1001',
+          title: 'Fourth Wing (The Empyrean, #1)',
+          authors: ['Rebecca Yarros'],
+          rating: 5,
+          shelves: ['read'],
+          readAt: '2026-11-01',
+        },
+      ],
+    };
+    const taste = buildTaste(snapshot, [], new Map([['fantasy', 3]]));
+    const yarros = (id: number, title: string) => book(id, { title, authors: ['Rebecca Yarros'] });
+    const list = entries('gr:most_read:fantasy', 'trending', 'fantasy', [
+      yarros(1, 'Fourth Wing (The Empyrean, #1)'),
+      yarros(2, 'Iron Flame (The Empyrean, #2)'),
+      yarros(3, 'Onyx Storm (The Empyrean, #3)'),
+      yarros(4, 'The Things We Leave Unfinished'),
+      yarros(5, 'Great and Precious Things'),
+      book(6, { title: 'Other Fantasy', authors: ['Someone'] }),
+    ]);
+    const because = buildShelves(input(list, { taste })).filter((draft) => draft.key === 'because-you-read');
+    expect(because.map((draft) => [draft.id, draft.titleParams.title, draft.basis?.key, ids(draft.picks)])).toEqual([
+      ['because-you-read:1001', 'Fourth Wing', 'because', [2, 3, 4, 5]],
+    ]);
   });
 });

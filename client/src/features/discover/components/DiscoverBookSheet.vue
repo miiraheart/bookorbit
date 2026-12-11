@@ -41,7 +41,7 @@ const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-d
 const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
-  return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' && !candidate.value ? dt('sheet.unavailable') : null
+  return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' ? dt('sheet.unavailable') : null
 })
 
 function handleOpenChange(next: boolean) {
@@ -81,7 +81,16 @@ function handleReload() {
           />
           <div class="flex min-w-0 flex-col gap-3 @min-[46rem]/book-detail:col-start-2 @min-[46rem]/book-detail:row-start-1">
             <GoodreadsDetailMain :row="item" :candidate="candidate" :looking-up="loading" :cards="cards" :series-label="series" :author-to="authorTo" hide-reading />
-            <p v-if="notice" class="text-xs text-muted-foreground" data-testid="discover-sheet-notice">{{ notice }}</p>
+            <div
+              v-if="notice"
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground"
+              data-testid="discover-sheet-notice"
+            >
+              <span>{{ notice }}</span>
+              <button type="button" class="font-medium text-primary hover:underline disabled:opacity-50" :disabled="loading" data-testid="discover-sheet-retry" @click="handleReload">
+                {{ dt('sheet.retry') }}
+              </button>
+            </div>
             <section class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-why">
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.why') }}</p>
               <p v-if="item.avgRating !== null" class="mt-2 flex items-center gap-1.5 text-sm">
