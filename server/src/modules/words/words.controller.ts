@@ -34,6 +34,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import {
   AnkiNotesQueryDto,
   AnkiSyncedDto,
+  ClipQueryDto,
   ExportQueryDto,
   SavedLemmasQueryDto,
   SaveWordDto,
@@ -145,6 +146,14 @@ export class WordsController {
   async ankiSynced(@CurrentUser() user: RequestUser, @Body() dto: AnkiSyncedDto): Promise<void> {
     await this.words.get(user, dto.wordId);
     await this.repo.recordAnkiSync(user.id, dto.wordId, dto.noteId, dto.hash);
+  }
+
+  /** The narrated sentence a word sits in, for Play before the word is saved. */
+  @Get('clip')
+  async clip(@CurrentUser() user: RequestUser, @Query() query: ClipQueryDto): Promise<StreamableFile> {
+    const clip = await this.audio.sentenceClip(user, query.bookId, query.fileId, query.fragment);
+    if (!clip) throw new NotFoundException('No narration for this sentence');
+    return new StreamableFile(clip, { type: 'audio/mpeg', length: clip.length });
   }
 
   @Get('occurrences/:id/audio')

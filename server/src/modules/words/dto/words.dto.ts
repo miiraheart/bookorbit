@@ -214,6 +214,23 @@ export class ExportQueryDto {
   deck?: string;
 }
 
+export class ClipQueryDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  bookId!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  fileId!: number;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  fragment!: string;
+}
+
 export class AnkiNotesQueryDto {
   @IsString()
   @MaxLength(2000)

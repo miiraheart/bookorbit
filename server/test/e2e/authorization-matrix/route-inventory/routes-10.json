@@ -2497,6 +2497,19 @@
   {
     "file": "server/src/modules/words/words.controller.ts",
     "className": "WordsController",
+    "methodName": "clip",
+    "httpMethod": "GET",
+    "path": "/words/clip",
+    "permissions": ["Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
     "methodName": "occurrenceAudio",
     "httpMethod": "GET",
     "path": "/words/occurrences/:id/audio",
