@@ -1,0 +1,192 @@
+import { computed, reactive, ref, shallowRef } from 'vue'
+import { toast } from 'vue-sonner'
+import {
+  WORD_HIGHLIGHT_COLOR,
+  WORD_HIGHLIGHT_STYLE,
+  type Word,
+  type WordAiKind,
+  type WordConjugation,
+  type WordLookupResult,
+  type WordStatus,
+} from '@bookorbit/types'
+import { wordsApi, WordsApiError } from '../api/words.api'
+import { wordContext, type WordContext } from '../lib/sentence'
+import { useAnki } from './useAnki'
+import { useWordSession } from './useWordSession'
+import { useWordsI18n } from '../i18n'
+
+export interface WordAnchor {
+  x: number
+  top: number
+  bottom: number
+}
+
+export interface WordPopupOptions {
+  bookId: number
+  fileId: number
+  /** The book has narration, so the sentence can be played and kept for the Anki card. */
+  hasNarration: () => boolean
+  chapterTitle: () => string | null
+  /** Draws and stores the vocab highlight; returns its id, or null when it could not be saved. */
+  saveHighlight: (data: { cfi: string; text: string; color: string; style: string; note: string; chapterTitle: string | null }) => Promise<number | null>
+  /** Called after a word is saved, to refresh underlines. */
+  onSaved?: (word: Word) => void
+}
+
+interface AiState {
+  loading: boolean
+  text: string | null
+  error: string | null
+}
+
+const info = shallowRef<{ aiEnabled: boolean } | null>(null)
+
+/** The word popup in the reader: lookup, conjugation, AI buttons, save, status and the sentence clip. */
+export function useWordPopup(options: WordPopupOptions) {
+  const { wt } = useWordsI18n()
+  const session = useWordSession()
+  const anki = useAnki()
+
+  const open = ref(false)
+  const target = shallowRef<(WordContext & { cfi: string | null; anchor: WordAnchor }) | null>(null)
+  const result = shallowRef<WordLookupResult | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+  const conjugation = reactive<{ state: 'idle' | 'loading' | 'ready' | 'unavailable'; data: WordConjugation | null }>({ state: 'idle', data: null })
+  const ai = reactive<Record<WordAiKind, AiState>>({ define: { loading: false, text: null, error: null }, explain: { loading: false, text: null, error: null } })
+  const saved = shallowRef<Word | null>(null)
+  const saving = ref(false)
+  let lookupId = 0
+  let audio: HTMLAudioElement | null = null
+
+  const lemma = computed(() => {
+    const word = target.value?.word ?? ''
+    return result.value?.phrase ? word.toLowerCase() : (result.value?.lemmas[0]?.lemma ?? word.toLowerCase())
+  })
+  const aiEnabled = computed(() => info.value?.aiEnabled ?? false)
+  const canPlay = computed(() => options.hasNarration() && !!target.value?.fragment)
+
+  function reset() {
+    result.value = null
+    error.value = null
+    conjugation.state = 'idle'
+    conjugation.data = null
+    for (const kind of ['define', 'explain'] as const) Object.assign(ai[kind], { loading: false, text: null, error: null })
+    saved.value = null
+  }
+
+  /** Opens the popup for a word or phrase range in the chapter. */
+  async function openFor(range: Range, cfi: string | null, anchor: WordAnchor): Promise<void> {
+    const context = wordContext(range)
+    if (!context) return
+    reset()
+    target.value = { ...context, fragment: options.hasNarration() ? context.fragment : null, cfi, anchor }
+    open.value = true
+    loading.value = true
+    const id = ++lookupId
+    if (!info.value) void wordsApi.info().then((value) => (info.value = value)).catch(() => undefined)
+    try {
+      const looked = await wordsApi.lookup({ word: context.word, sentence: context.sentence, wordPos: context.wordPos })
+      if (id === lookupId) result.value = looked
+    } catch (e) {
+      if (id === lookupId) error.value = e instanceof Error ? e.message : String(e)
+    } finally {
+      if (id === lookupId) loading.value = false
+    }
+  }
+
+  function close() {
+    open.value = false
+    lookupId++
+    audio?.pause()
+  }
+
+  async function loadConjugation(): Promise<void> {
+    const infinitive = result.value?.infinitive
+    if (!infinitive || conjugation.state === 'loading' || conjugation.state === 'ready') return
+    conjugation.state = 'loading'
+    try {
+      conjugation.data = await wordsApi.conjugation(infinitive)
+      conjugation.state = 'ready'
+    } catch {
+      conjugation.state = 'unavailable'
+    }
+  }
+
+  async function askAi(kind: WordAiKind): Promise<void> {
+    const t = target.value
+    if (!t || ai[kind].loading) return
+    Object.assign(ai[kind], { loading: true, error: null })
+    try {
+      ai[kind].text = (await wordsApi.ai({ kind, word: t.word, lemma: lemma.value, sentence: t.sentence })).text
+    } catch (e) {
+      ai[kind].error = e instanceof WordsApiError ? e.message : wt('aiFailed')
+    } finally {
+      ai[kind].loading = false
+    }
+  }
+
+  async function save(): Promise<void> {
+    const t = target.value
+    if (!t || saving.value || saved.value) return
+    saving.value = true
+    try {
+      const translations = (result.value?.translations ?? []).slice(0, 3).map((tr) => tr.text)
+      const note = translations.length ? `${lemma.value}: ${translations.join(', ')}` : lemma.value
+      const annotationId = t.cfi
+        ? await options.saveHighlight({ cfi: t.cfi, text: t.word, color: WORD_HIGHLIGHT_COLOR, style: WORD_HIGHLIGHT_STYLE, note, chapterTitle: options.chapterTitle() })
+        : null
+      const word = await wordsApi.save({
+        lemma: lemma.value,
+        pos: result.value?.lemmas[0]?.category ?? (result.value?.phrase ? 'phrase' : null),
+        translations,
+        surface: t.word,
+        sentence: t.sentence,
+        bookId: options.bookId,
+        bookFileId: options.fileId,
+        cfi: t.cfi,
+        chapterTitle: options.chapterTitle(),
+        fragment: t.fragment,
+        annotationId,
+        definition: ai.define.text,
+      })
+      saved.value = word
+      const lesson = session.active.value
+      toast.success(lesson ? wt('savedInLesson', { word: t.word, lesson: lesson.title }) : wt('savedToast', { word: t.word }))
+      options.onSaved?.(word)
+      if (anki.prefs.value.sendOnSave) {
+        const outcome = await anki.send([word.id])
+        if (outcome.failure) toast.error(wt('anki.sendFailed', { reason: wt(`anki.failure.${outcome.failure}`, { message: outcome.message ?? '' }) }))
+      }
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? `${wt('saveFailed')}: ${e.message}` : wt('saveFailed'))
+    } finally {
+      saving.value = false
+    }
+  }
+
+  async function setStatus(status: WordStatus): Promise<void> {
+    if (!saved.value) return
+    saved.value = await wordsApi.update(saved.value.id, { status })
+  }
+
+  async function play(): Promise<void> {
+    const t = target.value
+    if (!t?.fragment) return
+    const occurrence = saved.value?.occurrences.at(-1)
+    const path = occurrence?.hasAudio ? `/api/v1/words/occurrences/${occurrence.id}/audio` : wordsApi.clipPath(options.bookId, options.fileId, t.fragment)
+    const blob = await wordsApi.blob(path).catch(() => null)
+    if (!blob) {
+      toast.error(wt('playFailed'))
+      return
+    }
+    audio?.pause()
+    audio = new Audio(URL.createObjectURL(blob))
+    audio.addEventListener('ended', () => URL.revokeObjectURL(audio?.src ?? ''), { once: true })
+    await audio.play().catch(() => toast.error(wt('playFailed')))
+  }
+
+  return { open, target, result, loading, error, conjugation, ai, saved, saving, lemma, aiEnabled, canPlay, openFor, close, loadConjugation, askAi, save, setStatus, play }
+}
+
+export type WordPopupController = ReturnType<typeof useWordPopup>

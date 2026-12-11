@@ -53,6 +53,9 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
+import { useReaderWords, type WordsView } from '@/features/words/composables/useReaderWords'
+import WordPopup from '@/features/words/components/WordPopup.vue'
+import ReaderWordsMenu from '@/features/words/components/ReaderWordsMenu.vue'
 import { fragmentId, lyricsLines, type LyricsLine } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
@@ -404,6 +407,7 @@ function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
   currentChapterDoc = doc
   setFoliateSource(doc, viewEl)
   readerComfort.onChapterLoad(doc)
+  readerWords.onChapterLoad(doc)
   if (getMediaOverlay()) {
     injectMediaOverlayHighlightCss(doc, getMediaActiveClass())
     showResumeNarrationHighlight(doc)
@@ -971,6 +975,26 @@ const readerComfort = useReaderComfort({
   goTo: (target) => goTo(target),
 })
 
+const readerWords = useReaderWords({
+  bookId,
+  fileId,
+  hasNarration: () => isMediaOverlayAvailable.value,
+  chapterTitle: () => chapterTitle.value || null,
+  getView: () => foliateView.value as WordsView | null,
+  onOpen: () => selection.dismiss(),
+  saveHighlight: async (data) => {
+    const created = await annotations.create(bookId, { ...data, bookFileId: fileId })
+    if (!created) return null
+    addAnnotation(data.cfi, data.color, data.style)
+    return created.id
+  },
+})
+
+function handleWordLookup() {
+  const range = selection.selectionRange.value
+  if (range) readerWords.openRange(range.cloneRange(), selection.cfi.value)
+}
+
 const lyricsFontFamily = computed(() => {
   const family = state.value.fontFamily
   return family && isCustomFontCssFamily(family) ? `'${family}', sans-serif` : family
@@ -1458,6 +1482,9 @@ onUnmounted(() => {
         @togglePin="togglePinned"
         @toggleTapZones="toggleTapZones"
       >
+        <template #actions>
+          <ReaderWordsMenu v-if="!isPeekMode" v-model:underline="readerWords.underline.value" />
+        </template>
         <template #settingsPanel>
           <ReaderSettingsPanel
             :state="state"
@@ -1851,7 +1878,10 @@ onUnmounted(() => {
       @deleteAnnotation="handleDeleteAnnotation"
       @dismiss="selection.dismiss()"
       @readFromHere="handleReadFromHere"
+      @word="handleWordLookup"
     />
+
+    <WordPopup :popup="readerWords.popup" />
 
     <Teleport to="body">
       <Transition name="tts-resume-fade">

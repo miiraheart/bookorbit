@@ -2,13 +2,15 @@
 import { computed, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
-import { BookA, Check, Copy, FileText, Headphones, Highlighter, Languages, Search, Trash2 } from '@lucide/vue'
+import { BookA, BookMarked, Check, Copy, FileText, Headphones, Highlighter, Languages, Search, Trash2 } from '@lucide/vue'
+import { useWordsI18n } from '@/features/words/i18n'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyToClipboard } from '@/lib/clipboard'
 import type { SelectionDetail } from '../composables/useFoliateSelection'
 
 const { t } = useI18n()
+const { wt } = useWordsI18n()
 
 const props = defineProps<{
   visible: boolean
@@ -28,6 +30,7 @@ const emit = defineEmits<{
   deleteAnnotation: [id: number]
   dismiss: []
   readFromHere: []
+  word: []
 }>()
 
 const showColorPicker = ref(false)
@@ -200,6 +203,20 @@ async function onCopy() {
                 </button>
               </TooltipTrigger>
               <TooltipContent>{{ t('reader.selection.translate') }}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <button
+                  class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-muted transition-colors text-primary hover:text-primary"
+                  :aria-label="wt('open')"
+                  data-testid="selection-word"
+                  @click="emit('word')"
+                >
+                  <BookMarked :size="15" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{{ wt('open') }}</TooltipContent>
             </Tooltip>
 
             <Tooltip>

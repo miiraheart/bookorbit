@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { Word, WordLookupResult } from '@bookorbit/types'
+
+const apiMock = vi.hoisted(() => vi.fn<(path: string, init?: RequestInit) => Promise<Response>>())
+vi.mock('@/lib/api', () => ({ api: apiMock }))
+const toastMock = vi.hoisted(() => ({ success: vi.fn<(...a: unknown[]) => void>(), error: vi.fn<(...a: unknown[]) => void>() }))
+vi.mock('vue-sonner', () => ({ toast: toastMock }))
+
+import { useWordPopup, type WordPopupController } from '../composables/useWordPopup'
+import WordPopupBody from '../components/WordPopupBody.vue'
+
+const LOOKUP: WordLookupResult = {
+  word: 'chuchotait',
+  lemmas: [{ lemma: 'chuchoter', category: 'VER', verbForms: ['ind:imp:3s'] }],
+  translations: [
+    { text: 'whispered', count: 227, pos: null },
+    { text: 'murmured', count: 12, pos: null },
+  ],
+  examples: [{ source: 'Elle <em>chuchotait</em> à son fils.', target: 'She <em>whispered</em> to her son.' }],
+  phrase: false,
+  infinitive: 'chuchoter',
+  provider: { state: 'ok', retryAt: null, usedToday: 3, dailyCap: 300 },
+  cached: false,
+}
+
+const SAVED: Word = {
+  id: 7,
+  language: 'fr',
+  lemma: 'chuchoter',
+  pos: 'VER',
+  status: 'new',
+  translations: ['whispered', 'murmured'],
+  notes: null,
+  definition: null,
+  occurrences: [],
+  createdAt: '2026-12-11T10:00:00.000Z',
+  updatedAt: '2026-12-11T10:00:00.000Z',
+}
+
+function respond(body: unknown, status = 200) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
+}
+
+function route(path: string, init?: RequestInit) {
+  if (path.endsWith('/words/info')) return respond({ aiEnabled: true, provider: LOOKUP.provider })
+  if (path.endsWith('/words/lookup')) return respond(LOOKUP)
+  if (path.endsWith('/words/ai')) return respond({ kind: 'define', text: 'Parler à voix basse.', cached: false })
+  if (path.endsWith('/words') && init?.method === 'POST') return respond(SAVED)
+  if (path.includes('/words/sessions/active')) return respond({ session: null })
+  return respond({}, 404)
+}
+
+function setup() {
+  const saveHighlight = vi.fn<(data: { cfi: string; color: string; note: string }) => Promise<number | null>>(() => Promise.resolve(55))
+  let popup!: WordPopupController
+  mount(
+    defineComponent({
+      setup() {
+        popup = useWordPopup({ bookId: 6498, fileId: 24283, hasNarration: () => true, chapterTitle: () => 'Chapitre 3', saveHighlight })
+        return () => h('div')
+      },
+    }),
+  )
+  return { popup, saveHighlight }
+}
+
+function sentenceRange(): Range {
+  const doc = new DOMParser().parseFromString('<html><body><p><span id="s2">Elle chuchotait des mots.</span></p></body></html>', 'text/html')
+  const text = doc.getElementById('s2')!.firstChild!
+  const range = doc.createRange()
+  range.setStart(text, 5)
+  range.setEnd(text, 15)
+  return range
+}
+
+describe('word popup', () => {
+  beforeEach(() => {
+    apiMock.mockReset()
+    apiMock.mockImplementation(route)
+    localStorage.clear()
+  })
+
+  it('looks the word up with its sentence and shows lemma, translations by frequency and marked examples', async () => {
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), 'epubcfi(/6/4!/4/2,/1:5,/1:15)', { x: 100, top: 50, bottom: 70 })
+    const lookupCall = apiMock.mock.calls.find(([path]) => path.endsWith('/words/lookup'))!
+    expect(JSON.parse(String(lookupCall[1]!.body))).toEqual({ word: 'chuchotait', sentence: 'Elle chuchotait des mots.', wordPos: 5 })
+
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="word-popup-word"]').text()).toBe('chuchotait')
+    expect(wrapper.text()).toContain('chuchoter, verb, indicative, imperfect, 3rd person singular')
+    expect(wrapper.get('[data-testid="word-translations"]').text()).toContain('whispered')
+    expect(wrapper.find('mark').text()).toBe('chuchotait')
+    expect(wrapper.text()).toContain('Translations and examples from Reverso')
+  })
+
+  it('saves the word with a purple highlight and the narration fragment, then offers the status', async () => {
+    const { popup, saveHighlight } = setup()
+    await popup.openFor(sentenceRange(), 'epubcfi(/6/4!/4/2,/1:5,/1:15)', { x: 100, top: 50, bottom: 70 })
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await wrapper.get('[data-testid="word-save"]').trigger('click')
+    await flushPromises()
+    expect(saveHighlight).toHaveBeenCalledWith(expect.objectContaining({ color: '#C084FC', note: 'chuchoter: whispered, murmured' }))
+    const saveCall = apiMock.mock.calls.find(([path, init]) => path.endsWith('/words') && init?.method === 'POST')!
+    expect(JSON.parse(String(saveCall[1]!.body))).toMatchObject({ lemma: 'chuchoter', surface: 'chuchotait', annotationId: 55, fragment: '#s2', bookId: 6498, bookFileId: 24283 })
+    await nextTick()
+    expect(wrapper.text()).toContain('Saved')
+    expect(wrapper.text()).toContain('Learning')
+  })
+
+  it('asks the AI only when the button is pressed, and labels the answer as not from Reverso', async () => {
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), null, { x: 0, top: 0, bottom: 0 })
+    await flushPromises()
+    expect(apiMock.mock.calls.some(([path]) => path.endsWith('/words/ai'))).toBe(false)
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await wrapper.get('[data-testid="word-define"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="word-ai-define"]').text()).toContain('Definition written by your AI model, not Reverso')
+    expect(wrapper.get('[data-testid="word-ai-define"]').text()).toContain('Parler à voix basse.')
+  })
+
+  it('shows when Reverso is unavailable instead of failing', async () => {
+    apiMock.mockImplementation((path, init) =>
+      path.endsWith('/words/lookup')
+        ? respond({ ...LOOKUP, translations: [], examples: [], provider: { state: 'unavailable', retryAt: '2026-12-11T18:00:00.000Z', usedToday: 3, dailyCap: 300 } })
+        : route(path, init),
+    )
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), null, { x: 0, top: 0, bottom: 0 })
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Reverso is not answering')
+    expect(wrapper.text()).toContain('Reverso has no translation for this.')
+  })
+})
