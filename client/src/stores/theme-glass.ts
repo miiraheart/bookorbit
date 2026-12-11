@@ -4,6 +4,7 @@ import {
   CUSTOM_WALLPAPER_DIM_DEFAULT,
   clampGlassSetting,
   clampWallpaperVersion,
+  isPhotoWallpaper,
   isWallpaper,
   type GlassPreset,
   type GlassSlider,
@@ -33,8 +34,8 @@ export function createGlassAppearance(root: HTMLElement, appliedStyle: Ref<Style
   }
 
   function setWallpaper(next: Wallpaper) {
-    const entering = next === 'custom' && wallpaper.value !== 'custom'
-    const leaving = next !== 'custom' && wallpaper.value === 'custom'
+    const entering = isPhotoWallpaper(next) && !isPhotoWallpaper(wallpaper.value)
+    const leaving = !isPhotoWallpaper(next) && isPhotoWallpaper(wallpaper.value)
     if (entering && wallpaperDim.value === WALLPAPER_DIM_DEFAULT) wallpaperDim.value = CUSTOM_WALLPAPER_DIM_DEFAULT
     if (leaving && wallpaperDim.value === CUSTOM_WALLPAPER_DIM_DEFAULT) wallpaperDim.value = WALLPAPER_DIM_DEFAULT
     wallpaper.value = next

@@ -51,7 +51,7 @@ describe('GlassAppearanceSection', () => {
 
     expect(wrapper.findAll('[data-glass-preset]').map((preset) => preset.text())).toEqual(['Frosted', 'Clear', 'Midnight', 'Paper'])
     expect(wrapper.findAll('[data-glass-slider]').map((slider) => slider.attributes('aria-valuetext'))).toEqual(['55%', '16 px', '0 px', '35%'])
-    expect(wrapper.findAll('[data-wallpaper-tile]')).toHaveLength(7)
+    expect(wrapper.findAll('[data-wallpaper-tile]')).toHaveLength(12)
     expect(wrapper.get('[data-glass-reduce]').attributes('aria-checked')).toBe('false')
   })
 

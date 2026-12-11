@@ -52,12 +52,41 @@ describe('WallpaperPicker', () => {
     await flushPromises()
 
     const tiles = wrapper.findAll('[data-wallpaper-tile]')
-    expect(tiles.map((tile) => tile.attributes('data-wallpaper-tile'))).toEqual(['none', 'aurora', 'lagoon', 'dusk', 'meadow', 'ember', 'nebula'])
-    expect(tiles.map((tile) => tile.attributes('aria-pressed'))).toEqual(['false', 'true', 'false', 'false', 'false', 'false', 'false'])
+    expect(tiles.map((tile) => tile.attributes('data-wallpaper-tile'))).toEqual([
+      'none',
+      'aurora',
+      'lagoon',
+      'dusk',
+      'meadow',
+      'ember',
+      'nebula',
+      'flames',
+      'rings',
+      'chroma',
+      'citrus',
+      'celestials',
+    ])
+    expect(tiles.map((tile) => tile.attributes('aria-pressed')).filter((pressed) => pressed === 'true')).toHaveLength(1)
+    expect(tiles[1]!.attributes('aria-pressed')).toBe('true')
     expect(tiles[2]!.find('.wallpaper-tile').attributes('style')).toContain('var(--wallpaper-lagoon)')
 
     await tiles[3]!.trigger('click')
     expect(themeStore.setWallpaper).toHaveBeenCalledWith('dusk')
+  })
+
+  it('offers the painted pictures as a gallery of thumbnails, one click to apply, with the upload beside them', async () => {
+    const wrapper = mount(WallpaperPicker)
+    await flushPromises()
+
+    const gallery = wrapper.get('[data-wallpaper-group="pictures"]')
+    expect(gallery.text()).toContain('Pictures')
+    const thumbs = gallery.findAll('[data-wallpaper-tile]')
+    expect(thumbs.map((tile) => tile.attributes('aria-label'))).toEqual(['Flames', 'Rings', 'Chroma', 'Citrus', 'Celestials'])
+    expect(thumbs[0]!.find('.wallpaper-tile').attributes('style')).toContain('/wallpapers/thumbs/flames.webp')
+
+    await thumbs[4]!.trigger('click')
+    expect(themeStore.setWallpaper).toHaveBeenCalledWith('celestials')
+    expect(wrapper.find('[data-wallpaper-drop]').exists()).toBe(true)
   })
 
   it('learns the version of a picture uploaded from another device', async () => {

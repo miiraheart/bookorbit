@@ -6,7 +6,7 @@ import type { Wallpaper } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useWallpaperUpload } from '@/composables/useWallpaperUpload'
-import { BUILT_IN_WALLPAPERS, customWallpaperUrl, wallpaperLabelKey } from '@/lib/glass-settings'
+import { BUILT_IN_WALLPAPERS, PICTURE_WALLPAPERS, customWallpaperUrl, pictureWallpaperUrl, wallpaperLabelKey } from '@/lib/glass-settings'
 import { useThemeStore } from '@/stores/theme'
 
 const props = withDefaults(defineProps<{ touch?: boolean }>(), { touch: false })
@@ -24,10 +24,24 @@ const customImage = computed(() =>
 )
 const errorLabel = computed(() => (error.value ? t(`settings.appearance.theme.glass.upload.${error.value}`) : ''))
 
-const tiles = computed<{ id: Wallpaper; image: string }[]>(() => [
-  { id: 'none', image: 'none' },
-  ...BUILT_IN_WALLPAPERS.map((id) => ({ id, image: `var(--wallpaper-${id})` })),
-  ...(hasCustom.value ? [{ id: 'custom' as const, image: customImage.value }] : []),
+type Tile = { id: Wallpaper; image: string }
+
+const groups = computed<{ key: string; label: string | null; columns: string; tiles: Tile[] }[]>(() => [
+  {
+    key: 'gradients',
+    label: null,
+    columns: 'grid-cols-4',
+    tiles: [{ id: 'none', image: 'none' }, ...BUILT_IN_WALLPAPERS.map((id) => ({ id, image: `var(--wallpaper-${id})` }))],
+  },
+  {
+    key: 'pictures',
+    label: t('settings.appearance.theme.glass.pictures'),
+    columns: 'grid-cols-3',
+    tiles: [
+      ...PICTURE_WALLPAPERS.map((id) => ({ id, image: `url("${pictureWallpaperUrl(id, 'thumb')}")` })),
+      ...(hasCustom.value ? [{ id: 'custom' as const, image: customImage.value }] : []),
+    ],
+  },
 ])
 
 function chooseFile() {
@@ -57,8 +71,10 @@ onMounted(() => {
 
 <template>
   <div class="space-y-2">
-    <div class="grid grid-cols-4 gap-2">
-      <Tooltip v-for="tile in tiles" :key="tile.id">
+    <div v-for="group in groups" :key="group.key" class="space-y-1.5" :data-wallpaper-group="group.key">
+      <p v-if="group.label" class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{{ group.label }}</p>
+      <div class="grid gap-2" :class="group.columns">
+      <Tooltip v-for="tile in group.tiles" :key="tile.id">
         <TooltipTrigger as-child>
           <button
             type="button"
@@ -82,6 +98,7 @@ onMounted(() => {
         </TooltipTrigger>
         <TooltipContent>{{ t(wallpaperLabelKey(tile.id)) }}</TooltipContent>
       </Tooltip>
+      </div>
     </div>
 
     <div

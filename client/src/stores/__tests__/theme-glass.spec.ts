@@ -152,6 +152,19 @@ describe('theme store, glass settings', () => {
     expect(store.wallpaperDim).toBe(20)
   })
 
+  it('treats a painted picture like an upload: it starts under the 50% dim and syncs as a wallpaper id', async () => {
+    const store = freshStore()
+
+    store.setWallpaper('citrus')
+    await nextTick()
+
+    expect([store.wallpaper, store.wallpaperDim]).toEqual(['citrus', 50])
+    expect(painted()).toMatchObject({ wallpaper: 'citrus', customImage: '' })
+    expect(localStorage.getItem('wallpaper')).toBe('"citrus"')
+    store.setWallpaper('lagoon')
+    expect(store.wallpaperDim).toBe(35)
+  })
+
   it('forgets the uploaded picture on sign-out, so the next account never paints it', async () => {
     const store = freshStore()
     store.setWallpaperVersion(42, 3)

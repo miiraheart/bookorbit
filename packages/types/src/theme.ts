@@ -158,7 +158,8 @@ export const GLASS_PANEL_BLUR_MAX = 32;
 export const GLASS_PANEL_BLUR_DEFAULT = 16;
 
 /** The picture behind the glass style: none, a built-in gradient, or the user's own upload ("custom"). */
-export const WALLPAPER_IDS = ["none", "aurora", "lagoon", "dusk", "meadow", "ember", "nebula", "custom"] as const;
+/** Gradients drawn in CSS, then painted pictures shipped as images (flames to celestials), then the user's upload. */
+export const WALLPAPER_IDS = ["none", "aurora", "lagoon", "dusk", "meadow", "ember", "nebula", "flames", "rings", "chroma", "citrus", "celestials", "custom"] as const;
 export type Wallpaper = (typeof WALLPAPER_IDS)[number];
 export const DEFAULT_WALLPAPER: Wallpaper = "aurora";
 

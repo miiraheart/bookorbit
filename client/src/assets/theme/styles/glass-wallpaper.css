@@ -93,6 +93,21 @@ html[data-style='glass'][data-wallpaper='ember'] {
 html[data-style='glass'][data-wallpaper='nebula'] {
   --wallpaper-image: var(--wallpaper-nebula);
 }
+html[data-style='glass'][data-wallpaper='flames'] {
+  --wallpaper-image: url('/wallpapers/flames.webp');
+}
+html[data-style='glass'][data-wallpaper='rings'] {
+  --wallpaper-image: url('/wallpapers/rings.webp');
+}
+html[data-style='glass'][data-wallpaper='chroma'] {
+  --wallpaper-image: url('/wallpapers/chroma.webp');
+}
+html[data-style='glass'][data-wallpaper='citrus'] {
+  --wallpaper-image: url('/wallpapers/citrus.webp');
+}
+html[data-style='glass'][data-wallpaper='celestials'] {
+  --wallpaper-image: url('/wallpapers/celestials.webp');
+}
 html[data-style='glass'][data-wallpaper='custom'] {
   --wallpaper-image: var(--wallpaper-custom-image, none);
 }
