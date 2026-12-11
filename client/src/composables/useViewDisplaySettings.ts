@@ -1,92 +1,56 @@
-import { computed, ref, watch, type Ref } from 'vue'
-import type { CoverAspectRatio } from '@bookorbit/types'
+import { ref, watch, type Ref } from 'vue'
 import { storage } from '@/services/storage'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
-import { DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
 
 type ViewType = 'library' | 'smartScope' | 'collection' | 'series' | 'genre' | 'tag'
-type CoverShapeGroup = 'portrait' | 'square'
 
-function coverSizeKey(type: ViewType, id: number, group: CoverShapeGroup) {
-  return `bookorbit:coverSize:${type}:${id}:${group}`
+// Every card is portrait now, so one size per view. The key keeps its old `portrait` suffix so sizes
+// the user already set stay; the old square sizes and the unsuffixed keys from before shapes are not read.
+function coverSizeKey(type: ViewType, id: number) {
+  return `bookorbit:coverSize:${type}:${id}:portrait`
 }
 
-function gridGapKey(type: ViewType, id: number, group: CoverShapeGroup) {
-  return `bookorbit:gridGap:${type}:${id}:${group}`
+function gridGapKey(type: ViewType, id: number) {
+  return `bookorbit:gridGap:${type}:${id}:portrait`
 }
 
-function legacyCoverSizeKey(type: ViewType, id: number) {
-  return `bookorbit:coverSize:${type}:${id}`
-}
+export function useViewDisplaySettings(viewType: ViewType, viewId: Readonly<Ref<number | null>>) {
+  const { portraitCoverSize, coverSizeScope, portraitGridGap } = useDisplaySettings()
 
-function legacyGridGapKey(type: ViewType, id: number) {
-  return `bookorbit:gridGap:${type}:${id}`
-}
-
-const DEFAULT_GRID_GAP = 28
-
-export function useViewDisplaySettings(
-  viewType: ViewType,
-  viewId: Readonly<Ref<number | null>>,
-  coverAspectRatio: Readonly<Ref<CoverAspectRatio>> = ref(DEFAULT_COVER_ASPECT_RATIO),
-) {
-  const { portraitCoverSize, squareCoverSize, coverSizeScope, portraitGridGap, squareGridGap } = useDisplaySettings()
-  const fallbackGridGap = storage.get('gridGap', DEFAULT_GRID_GAP)
-
-  const coverShapeGroup = computed<CoverShapeGroup>(() => (coverAspectRatio.value === '1/1' ? 'square' : 'portrait'))
-  const globalCoverSizeForGroup = computed(() => (coverShapeGroup.value === 'square' ? squareCoverSize.value : portraitCoverSize.value))
-  const globalGridGapForGroup = computed(() => (coverShapeGroup.value === 'square' ? squareGridGap.value : portraitGridGap.value))
-
-  const coverSize = ref(globalCoverSizeForGroup.value)
-  const gridGap = ref(globalGridGapForGroup.value)
+  const coverSize = ref(portraitCoverSize.value)
+  const gridGap = ref(portraitGridGap.value)
 
   function loadForView() {
     const id = viewId.value
-    if (id === null || !Number.isFinite(id)) {
-      coverSize.value = globalCoverSizeForGroup.value
-      gridGap.value = globalGridGapForGroup.value
+    if (id === null || !Number.isFinite(id) || coverSizeScope.value === 'synced') {
+      coverSize.value = portraitCoverSize.value
+      gridGap.value = portraitGridGap.value
       return
     }
-
-    if (coverSizeScope.value === 'synced') {
-      coverSize.value = globalCoverSizeForGroup.value
-    } else {
-      const fallback = storage.get(legacyCoverSizeKey(viewType, id), globalCoverSizeForGroup.value)
-      coverSize.value = storage.get(coverSizeKey(viewType, id, coverShapeGroup.value), fallback)
-    }
-
-    if (coverSizeScope.value === 'synced') {
-      gridGap.value = globalGridGapForGroup.value
-    } else {
-      const fallback = storage.get(legacyGridGapKey(viewType, id), fallbackGridGap)
-      gridGap.value = storage.get(gridGapKey(viewType, id, coverShapeGroup.value), fallback)
-    }
+    coverSize.value = storage.get(coverSizeKey(viewType, id), portraitCoverSize.value)
+    gridGap.value = storage.get(gridGapKey(viewType, id), portraitGridGap.value)
   }
 
-  watch([viewId, coverShapeGroup, coverSizeScope, portraitCoverSize, squareCoverSize, portraitGridGap, squareGridGap], loadForView, {
-    immediate: true,
-  })
+  watch([viewId, coverSizeScope, portraitCoverSize, portraitGridGap], loadForView, { immediate: true })
 
   watch(coverSize, (v) => {
-    const id = viewId.value
     if (!Number.isFinite(v) || v <= 0) return
     if (coverSizeScope.value === 'synced') {
-      if (coverShapeGroup.value === 'square') squareCoverSize.value = v
-      else portraitCoverSize.value = v
+      portraitCoverSize.value = v
       return
     }
-    if (id !== null && Number.isFinite(id)) storage.set(coverSizeKey(viewType, id, coverShapeGroup.value), v)
+    const id = viewId.value
+    if (id !== null && Number.isFinite(id)) storage.set(coverSizeKey(viewType, id), v)
   })
 
   watch(gridGap, (v) => {
     if (!Number.isFinite(v) || v <= 0) return
     if (coverSizeScope.value === 'synced') {
-      if (coverShapeGroup.value === 'square') squareGridGap.value = v
-      else portraitGridGap.value = v
+      portraitGridGap.value = v
       return
     }
     const id = viewId.value
-    if (id !== null && Number.isFinite(id)) storage.set(gridGapKey(viewType, id, coverShapeGroup.value), v)
+    if (id !== null && Number.isFinite(id)) storage.set(gridGapKey(viewType, id), v)
   })
 
   return { coverSize, gridGap }

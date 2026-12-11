@@ -761,7 +761,7 @@ describe('BookCoverCard', () => {
       const wrapper = mountCard({ book, mediaKind: 'audiobook' })
 
       expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, 'audio')
-      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:1/1')
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
       expect(wrapper.getComponent({ name: 'BookFormatChip' }).props('formatKey')).toBe('m4b')
       expect(wrapper.getComponent({ name: 'BookCoverArtwork' }).props('isAudio')).toBe(true)
 
@@ -825,7 +825,7 @@ describe('BookCoverCard', () => {
       expect(mockRouterPush).not.toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ bookId: 77 }) }))
     })
 
-    it('keeps the square audiobook look for a work with no book edition', () => {
+    it('keeps its own audiobook cover, fitted in the book-shaped card, for a work with no book edition', () => {
       const book = makeBook({
         id: 42,
         coverAspectRatio: '1/1',
@@ -835,7 +835,7 @@ describe('BookCoverCard', () => {
       const wrapper = mountCard({ book })
 
       expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, undefined)
-      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:1/1')
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
       expect(wrapper.getComponent({ name: 'BookCoverArtwork' }).props('isAudio')).toBe(true)
     })
 

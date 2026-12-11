@@ -37,7 +37,6 @@ export type WorkBookFace = {
   /** The linked edition whose cover the card wears. */
   bookId: number
   kind: ConcreteBookMediaKind
-  coverAspectRatio: CoverAspectRatio
   coverMedium: CoverMedium
   coverVersion: string | null
   hasCover: boolean
@@ -47,8 +46,8 @@ const BOOK_FACE_ORDER: readonly ConcreteBookMediaKind[] = ['ebook', 'comic']
 
 /**
  * A work is a book: when a card's own edition is an audiobook but the work it is linked with also
- * has a book edition, the card wears that edition's portrait cover. The audiobook keeps its square
- * face only when the work has no book edition, or when the grid asked for the audiobook medium.
+ * has a book edition, the card wears that edition's cover. The audiobook's own cover shows only when
+ * the work has no book edition, or when the grid asked for the audiobook medium.
  */
 export function workBookFace(book: Pick<BookCard, 'files' | 'linked'>, kind: ConcreteBookMediaKind | null | undefined): WorkBookFace | null {
   if (kind) return null
@@ -60,7 +59,6 @@ export function workBookFace(book: Pick<BookCard, 'files' | 'linked'>, kind: Con
       return {
         bookId: member.bookId,
         kind: wanted,
-        coverAspectRatio: '2/3',
         coverMedium: 'ebook',
         coverVersion: member.coverVersion ?? null,
         hasCover: member.hasCover !== false,
@@ -70,7 +68,15 @@ export function workBookFace(book: Pick<BookCard, 'files' | 'linked'>, kind: Con
   return null
 }
 
-/** The frame a card takes in a grid or shelf: the work's book face first, then the grid's medium, then the book's own. */
-export function cardCoverAspectRatio(book: Pick<BookCard, 'files' | 'linked' | 'coverAspectRatio'>, kind: ConcreteBookMediaKind | null | undefined) {
-  return workBookFace(book, kind)?.coverAspectRatio ?? cardMediaView(book, kind)?.coverAspectRatio ?? book.coverAspectRatio
+/**
+ * The cover slot a list card asks for. A grid that shows one medium asks for it; otherwise a book
+ * whose primary file is its audiobook but which also holds an ebook shows its book cover.
+ */
+export function listCoverMedium(book: Pick<BookCard, 'files' | 'coverAspectRatio'>, kind: ConcreteBookMediaKind | null | undefined): CoverMedium | undefined {
+  if (kind) return cardMediaView(book, kind)?.coverMedium
+  const profile = getBookMediaProfile(book.files)
+  return profile.primaryMediaKind === 'audiobook' && profile.hasEbook ? cardMediaView(book, 'ebook')?.coverMedium : undefined
 }
+
+/** Every card in a list, shelf or search is this shape, whatever its format or library; square shows only in book details. */
+export const LIST_COVER_ASPECT_RATIO: CoverAspectRatio = '2/3'

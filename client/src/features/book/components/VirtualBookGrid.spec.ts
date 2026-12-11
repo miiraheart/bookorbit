@@ -219,7 +219,7 @@ describe('VirtualBookGrid', () => {
     expect(wrapper.get('[data-testid="collapsed-series-card"]').attributes('data-selection-mode')).toBe('true')
   })
 
-  it('scales square cover slots independently of media format in static mode', () => {
+  it('gives every card the same book shape and size, whatever its format, library or the grid medium', () => {
     const books = [
       makeBook(1, {
         coverAspectRatio: '2/3',
@@ -228,56 +228,16 @@ describe('VirtualBookGrid', () => {
           { id: 12, format: 'm4b', role: 'content', sizeBytes: null },
         ],
       }),
-      makeBook(2, { coverAspectRatio: '1/1', files: [{ id: 22, format: 'epub', role: 'primary', sizeBytes: null }] }),
+      makeBook(2, { coverAspectRatio: '1/1', files: [{ id: 22, format: 'm4b', role: 'primary', sizeBytes: null }] }),
     ]
 
-    const wrapper = mount(VirtualBookGrid, {
-      props: {
-        books,
-        coverSize: 120,
-        gridGap: 12,
-        virtualized: false,
-        squareCoverScale: 1.25,
-      },
-    })
+    for (const mediaKind of [null, 'audiobook'] as const) {
+      const wrapper = mount(VirtualBookGrid, { props: { books, coverSize: 120, gridGap: 12, virtualized: false, mediaKind } })
 
-    const itemWrappers = wrapper.findAll('.min-w-0.shrink-0')
-    expect(itemWrappers).toHaveLength(2)
-    expect(wrapper.get('[data-testid="book-grid-static"]').classes()).toContain('content-start')
-    expect(wrapper.get('[data-testid="book-grid-static"]').classes()).toContain('items-end')
-    const cards = wrapper.findAll('[data-testid="book-card"]')
-    expect(cards[0]!.attributes('data-cover-ratio')).toBe('2/3')
-    expect(cards[1]!.attributes('data-cover-ratio')).toBe('1/1')
-
-    const ebookWrapperStyle = itemWrappers[0]!.attributes('style')
-    const audioWrapperStyle = itemWrappers[1]!.attributes('style')
-
-    expect(ebookWrapperStyle).toContain('width: 120px;')
-    expect(audioWrapperStyle).toContain('width: 150px;')
-  })
-
-  it("frames and sizes each book as the grid's medium when it has that medium", () => {
-    const books = [
-      makeBook(1, {
-        coverAspectRatio: '2/3',
-        files: [
-          { id: 11, format: 'epub', role: 'primary', sizeBytes: null },
-          { id: 12, format: 'm4b', role: 'content', sizeBytes: null },
-        ],
-      }),
-      makeBook(2, { coverAspectRatio: '2/3', files: [{ id: 22, format: 'epub', role: 'primary', sizeBytes: null }] }),
-    ]
-
-    const wrapper = mount(VirtualBookGrid, {
-      props: { books, coverSize: 120, gridGap: 12, virtualized: false, squareCoverScale: 1.25, mediaKind: 'audiobook' },
-    })
-
-    const cards = wrapper.findAll('[data-testid="book-card"]')
-    expect(cards.map((card) => card.attributes('data-cover-ratio'))).toEqual(['1/1', '2/3'])
-    expect(cards.map((card) => card.attributes('data-media-kind'))).toEqual(['audiobook', 'audiobook'])
-    const itemWrappers = wrapper.findAll('.min-w-0.shrink-0')
-    expect(itemWrappers[0]!.attributes('style')).toContain('width: 150px;')
-    expect(itemWrappers[1]!.attributes('style')).toContain('width: 120px;')
+      const cards = wrapper.findAll('[data-testid="book-card"]')
+      expect(cards.map((card) => card.attributes('data-cover-ratio'))).toEqual(['2/3', '2/3'])
+      expect(wrapper.get('[data-testid="book-grid-static"]').attributes('style')).toContain('minmax(min(100%, 120px), 1fr)')
+    }
   })
 
   it.each([true, false])('forwards the media kind to every card when virtualized=%s', (virtualized) => {

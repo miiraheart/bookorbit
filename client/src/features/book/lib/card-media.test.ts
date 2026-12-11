@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getBookMediaKind, type BookCard } from '@bookorbit/types'
-import { cardCoverAspectRatio, cardMediaView, workBookFace } from './card-media'
+import { LIST_COVER_ASPECT_RATIO, cardMediaView, listCoverMedium, workBookFace } from './card-media'
 
 type CardBook = Pick<BookCard, 'files' | 'coverAspectRatio'>
 
@@ -73,18 +73,16 @@ function linkedWork(ownFormats: string[], members: Array<{ bookId: number; forma
 }
 
 describe('workBookFace', () => {
-  it('dresses a linked audiobook as its book edition: portrait frame and the ebook cover', () => {
+  it('dresses a linked audiobook as its book edition: the ebook cover', () => {
     const work = linkedWork(['m4b'], [{ bookId: 42, formats: ['epub'], hasCover: true, coverVersion: 'link:2026-12-01T00:00:00.000Z' }])
 
     expect(workBookFace(work, null)).toEqual({
       bookId: 42,
       kind: 'ebook',
-      coverAspectRatio: '2/3',
       coverMedium: 'ebook',
       coverVersion: 'link:2026-12-01T00:00:00.000Z',
       hasCover: true,
     })
-    expect(cardCoverAspectRatio(work, null)).toBe('2/3')
   })
 
   it('prefers an ebook edition over a comic, and reads an older server without cover fields as covered', () => {
@@ -96,11 +94,10 @@ describe('workBookFace', () => {
     expect(workBookFace(work, undefined)).toMatchObject({ bookId: 8, kind: 'ebook', coverVersion: null, hasCover: true })
   })
 
-  it('keeps the square audiobook look for an audiobook-only work', () => {
+  it('keeps its own audiobook cover for an audiobook-only work', () => {
     const work = linkedWork(['m4b'], [{ bookId: 5, formats: ['mp3'] }])
 
     expect(workBookFace(work, null)).toBeNull()
-    expect(cardCoverAspectRatio(work, null)).toBe('1/1')
     expect(workBookFace(makeBook(['m4b'], '1/1'), null)).toBeNull()
   })
 
@@ -108,13 +105,24 @@ describe('workBookFace', () => {
     const work = linkedWork(['epub'], [{ bookId: 5, formats: ['m4b'] }])
 
     expect(workBookFace(work, null)).toBeNull()
-    expect(cardCoverAspectRatio(work, null)).toBe('2/3')
   })
 
   it('keeps the audiobook face where the shelf asked for audiobooks, such as Continue listening', () => {
     const work = linkedWork(['m4b'], [{ bookId: 42, formats: ['epub'] }])
 
     expect(workBookFace(work, 'audiobook')).toBeNull()
-    expect(cardCoverAspectRatio(work, 'audiobook')).toBe('1/1')
+  })
+})
+
+describe('list cards', () => {
+  it('have one book shape, whatever the format or library', () => {
+    expect(LIST_COVER_ASPECT_RATIO).toBe('2/3')
+  })
+
+  it('show the book cover of a record whose primary file is its audiobook, unless the grid asked for audiobooks', () => {
+    expect(listCoverMedium(makeBook(['m4b', 'epub'], '1/1'), null)).toBe('ebook')
+    expect(listCoverMedium(makeBook(['m4b', 'epub'], '2/3'), null)).toBeUndefined()
+    expect(listCoverMedium(makeBook(['m4b'], '1/1'), null)).toBeUndefined()
+    expect(listCoverMedium(makeBook(['epub', 'm4b'], '2/3'), 'audiobook')).toBe('audio')
   })
 })

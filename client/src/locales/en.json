@@ -505,16 +505,16 @@
           "perView": "Per-view sizes"
         },
         "portraitCoverSize": {
-          "label": "Portrait cover size",
-          "hint": "Used for portrait libraries and views"
+          "label": "Cover size",
+          "hint": "The size of every book card, in libraries, shelves and search"
         },
         "squareCoverSize": {
           "label": "Square cover size",
           "hint": "Used for square libraries and views"
         },
         "portraitGridSpacing": {
-          "label": "Portrait grid spacing",
-          "hint": "Gap between portrait covers"
+          "label": "Grid spacing",
+          "hint": "Gap between book cards"
         },
         "squareGridSpacing": {
           "label": "Square grid spacing",
@@ -1438,10 +1438,10 @@
             "portrait": "2:3 portrait",
             "square": "1:1 square"
           },
-          "gridShape": "Grid shape",
+          "gridShape": "Books open as",
           "gridShapeValue": {
-            "tall": "Tall cells",
-            "square": "Square cells"
+            "tall": "Book",
+            "square": "Audiobook"
           },
           "none": "None",
           "allSupported": "All supported",
@@ -10607,10 +10607,10 @@
       }
     },
     "gridShape": {
-      "title": "Grid shape",
-      "tallTitle": "Tall cells",
-      "tallHint": "Each book shows the cover of its primary format",
-      "squareTitle": "Square cells",
+      "title": "Books open as",
+      "tallTitle": "Book",
+      "tallHint": "Each card shows the book cover and opens its primary format",
+      "squareTitle": "Audiobook",
       "squareHint": "Books with an audiobook show its cover and play it when opened"
     },
     "merge": {
@@ -14479,12 +14479,12 @@
           "slotsHint": "A book with both an ebook and an audiobook shows the cover that fits this shape."
         },
         "gridShape": {
-          "title": "Grid shape",
-          "tallTitle": "Tall cells",
+          "title": "Books open as",
+          "tallTitle": "Book",
           "tallHint": "Best for ebooks or mixed libraries",
-          "squareTitle": "Square cells",
+          "squareTitle": "Audiobook",
           "squareHint": "Best for audiobook libraries",
-          "hint": "Each book shows the cover of its primary format, square for an audiobook. A cover that doesn't match the tile follows your cover display setting."
+          "hint": "Every card has the same book shape and size. This only picks which cover a book with both formats shows, and whether opening it reads or plays. A square cover fits inside the card following your cover display setting."
         }
       },
       "folders": {

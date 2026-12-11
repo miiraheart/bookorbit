@@ -7,7 +7,7 @@ import BookCardLabel from './BookCardLabel.vue'
 import BookMediaMarks from './BookMediaMarks.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
-import { cardMediaView, workBookFace } from '../lib/card-media'
+import { cardMediaView, listCoverMedium, workBookFace } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
 import { readStatusLabel } from '../lib/read-status-label'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
@@ -136,7 +136,7 @@ const { coverUrl, bumpVersion } = useCoverVersions()
 const coverSrc = computed(() =>
   workFace.value
     ? coverUrl(workFace.value.bookId, 'thumbnail', workFace.value.coverVersion, workFace.value.coverMedium)
-    : coverUrl(props.book.id, 'thumbnail', props.book.coverVersion, mediaView.value?.coverMedium),
+    : coverUrl(props.book.id, 'thumbnail', props.book.coverVersion, listCoverMedium(props.book, props.mediaKind)),
 )
 
 const { refreshing, refreshWithFeedback } = useRefreshMetadata()
@@ -194,10 +194,7 @@ function openSendDialog() {
 
 const { cardOverlays, formatBadgeStyle, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
-const effectiveCoverAspectRatio = computed<CoverAspectRatio>(
-  () =>
-    props.coverAspectRatio ?? workFace.value?.coverAspectRatio ?? mediaView.value?.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value,
-)
+const effectiveCoverAspectRatio = computed<CoverAspectRatio>(() => props.coverAspectRatio ?? injectedCoverAspectRatio.value)
 const showSendDialog = ref(false)
 
 const hasProgress = computed(() => props.book.readingProgress != null && props.book.readingProgress > 0)

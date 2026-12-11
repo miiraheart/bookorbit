@@ -10,6 +10,7 @@ import { useViewDisplaySettings } from '@/composables/useViewDisplaySettings'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import type { CountableEntity } from '@/lib/entity-count'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
+import { LIST_COVER_ASPECT_RATIO } from '@/features/book/lib/card-media'
 import { DEFAULT_SORT } from '@/features/book/lib/sort-defaults'
 import { sortFieldLabel } from '@/features/book/lib/filter-labels'
 import { useBookLinkSync } from './useBookLinkSync'
@@ -108,8 +109,8 @@ export function useBookListPage(options: BookListPageOptions) {
   const coverAspectRatio = computed<CoverAspectRatio>(() => options.coverAspectRatio?.value ?? DEFAULT_COVER_ASPECT_RATIO)
   // A square shelf reads as an audiobook shelf, so a book that also has an ebook still shows its audiobook.
   const gridMediaKind = computed<ConcreteBookMediaKind | null>(() => (coverAspectRatio.value === '1/1' ? 'audiobook' : null))
-  provide(COVER_ASPECT_RATIO_KEY, coverAspectRatio)
-  const { coverSize, gridGap } = useViewDisplaySettings(options.viewType, scopeId, coverAspectRatio)
+  provide(COVER_ASPECT_RATIO_KEY, ref(LIST_COVER_ASPECT_RATIO))
+  const { coverSize, gridGap } = useViewDisplaySettings(options.viewType, scopeId)
 
   const { sortModel: tableSortModel, isDefaultSort, resetSort, loadSort } = useViewSort(tableSort, options.viewType, scopeId, defaultSort)
   const sortLabel = computed(() => (tableSort.value[0] ? sortFieldLabel(tableSort.value[0].field) : ''))

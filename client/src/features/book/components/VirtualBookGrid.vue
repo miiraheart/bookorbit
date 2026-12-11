@@ -2,11 +2,10 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useElementSize, useWindowSize, watchDebounced } from '@vueuse/core'
 import { RecycleScroller } from 'vue-virtual-scroller'
-import type { BookCard, ConcreteBookMediaKind, CoverAspectRatio, JumpBucketKind } from '@bookorbit/types'
+import type { BookCard, ConcreteBookMediaKind, JumpBucketKind } from '@bookorbit/types'
 import BookCoverCard from './BookCoverCard.vue'
 import BookCoverSkeleton from './BookCoverSkeleton.vue'
 import CollapsedSeriesCard from './CollapsedSeriesCard.vue'
-import { cardCoverAspectRatio } from '../lib/card-media'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '../lib/cover-aspect-ratio'
 import { isBookPlaceholder, type BookSlot } from '../composables/useBookWindow'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -22,7 +21,6 @@ const props = withDefaults(
     isSelected?: (bookId: number) => boolean
     newBookIds?: Set<number>
     virtualized?: boolean
-    squareCoverScale?: number
     railGutter?: boolean
     railGutterKind?: JumpBucketKind | null
     allowMoveToLibrary?: boolean
@@ -34,7 +32,6 @@ const props = withDefaults(
     isSelected: undefined,
     newBookIds: () => new Set<number>(),
     virtualized: true,
-    squareCoverScale: 1,
     railGutter: false,
     railGutterKind: null,
     mediaKind: null,
@@ -58,12 +55,6 @@ function asPositiveInt(value: unknown, fallback: number) {
   const n = Number(value)
   if (!Number.isFinite(n) || n <= 0) return fallback
   return Math.round(n)
-}
-
-function normalizeScale(value: unknown): number {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n <= 1) return 1
-  return n
 }
 
 // During a window drag the measured width changes every frame; relayout only
@@ -91,7 +82,6 @@ watchDebounced(
 
 const coverPx = computed(() => asPositiveInt(props.coverSize, 140))
 const gapPx = computed(() => asPositiveInt(props.gridGap, 20))
-const squareCoverScale = computed(() => normalizeScale(props.squareCoverScale))
 
 const availableWidth = computed(() => {
   if (settledWidth.value > 0) return settledWidth.value
@@ -144,26 +134,10 @@ const staticGridStyle = computed(() => ({
   gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${coverPx.value}px), 1fr))`,
 }))
 
-const staticVariableWrapStyle = computed(() => ({
-  gap: `${gapPx.value}px`,
-}))
-
-const useVariableStaticWidths = computed(() => !props.virtualized && squareCoverScale.value > 1)
-
 const staticBooks = computed(() => props.books.filter((slot): slot is BookCard => !isBookPlaceholder(slot)))
 
 function asBook(slot: BookSlot): BookCard {
   return slot as BookCard
-}
-
-function staticItemStyle(book: BookCard): { width: string; maxWidth: string } {
-  const scale = staticCoverAspectRatio(book) === '1/1' ? squareCoverScale.value : 1
-  const width = Math.max(1, Math.round(coverPx.value * scale))
-  return { width: `${width}px`, maxWidth: '100%' }
-}
-
-function staticCoverAspectRatio(book: BookCard): CoverAspectRatio {
-  return cardCoverAspectRatio(book, props.mediaKind) ?? coverAspectRatio.value
 }
 
 function handleScrollerUpdate(startIndex: number, endIndex: number) {
@@ -285,43 +259,14 @@ defineExpose({ scrollToIndex })
     class="w-full"
     :class="railGutter ? (railGutterKind === 'category' ? 'pr-22' : railGutterKind === 'temporal' ? 'pr-14' : 'pr-10') : ''"
   >
-    <div
-      v-if="!virtualized && useVariableStaticWidths"
-      class="flex w-full flex-wrap content-start items-end"
-      :style="staticVariableWrapStyle"
-      data-testid="book-grid-static"
-    >
-      <div
-        v-for="book in staticBooks"
-        :key="book.id"
-        class="min-w-0 shrink-0"
-        :class="{ 'book-grid-cell--new': props.newBookIds.has(book.id) }"
-        :style="staticItemStyle(book)"
-      >
-        <CollapsedSeriesCard v-if="book.collapsedSeries" :book="book" :show-label="showLabel" :selection-mode="selectionMode" />
-        <BookCoverCard
-          v-else
-          :book="book"
-          :show-label="showLabel"
-          :cover-aspect-ratio="staticCoverAspectRatio(book)"
-          :selection-mode="selectionMode"
-          :selected="isSelected?.(book.id) ?? false"
-          :allow-move-to-library="allowMoveToLibrary"
-          :media-kind="mediaKind"
-          @action="emit('action', book, $event)"
-          @select="emit('select', book.id, $event)"
-          @update:book="emit('update:book', $event)"
-        />
-      </div>
-    </div>
-
-    <div v-else-if="!virtualized" class="grid w-full max-w-full items-end" :style="staticGridStyle" data-testid="book-grid-static">
+    <div v-if="!virtualized" class="grid w-full max-w-full items-end" :style="staticGridStyle" data-testid="book-grid-static">
       <div v-for="book in staticBooks" :key="book.id" class="min-w-0" :class="{ 'book-grid-cell--new': props.newBookIds.has(book.id) }">
         <CollapsedSeriesCard v-if="book.collapsedSeries" :book="book" :show-label="showLabel" :selection-mode="selectionMode" />
         <BookCoverCard
           v-else
           :book="book"
           :show-label="showLabel"
+          :cover-aspect-ratio="coverAspectRatio"
           :selection-mode="selectionMode"
           :selected="isSelected?.(book.id) ?? false"
           :allow-move-to-library="allowMoveToLibrary"

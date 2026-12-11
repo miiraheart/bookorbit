@@ -179,8 +179,7 @@ function updateCoverAspectRatio(event: Event) {
               <span
                 v-for="tile in option.tiles"
                 :key="tile"
-                class="rounded-[3px] shadow-xs"
-                :class="option.value === '2/3' ? 'h-8 w-5' : 'size-7'"
+                class="h-8 w-5 rounded-[3px] shadow-xs"
                 :style="{ backgroundColor: tile }"
               />
             </span>

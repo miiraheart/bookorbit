@@ -190,11 +190,11 @@ describe('BookCoverCard — missing state', () => {
 })
 
 describe('BookCoverCard — cover aspect override', () => {
-  it('uses the book library ratio over an unrelated injected view ratio', () => {
+  it("takes the list's book shape, not a square library's", () => {
     const wrapper = mountCard({ ...presentBookWithCover, coverAspectRatio: '1/1' }, '2/3')
     const style = wrapper.find('[style*="aspect-ratio"]').attributes('style') ?? ''
 
-    expect(style.includes('aspect-ratio: 1 / 1') || style.includes('aspect-ratio: 1/1')).toBe(true)
+    expect(style.includes('aspect-ratio: 2 / 3') || style.includes('aspect-ratio: 2/3')).toBe(true)
   })
 
   it('uses explicit coverAspectRatio prop over injected ratio', () => {

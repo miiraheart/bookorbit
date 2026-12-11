@@ -505,16 +505,16 @@
           "perView": "Tailles par vue"
         },
         "portraitCoverSize": {
-          "label": "Taille de la couverture en mode portrait",
-          "hint": "Utilisé pour les bibliothèques de portraits et les vues"
+          "label": "Taille des couvertures",
+          "hint": "La taille de chaque carte de livre, dans les bibliothèques, les étagères et la recherche"
         },
         "squareCoverSize": {
           "label": "Taille du couvercle carré",
           "hint": "Utilisé pour les bibliothèques et les vues carrées"
         },
         "portraitGridSpacing": {
-          "label": "Espacement de la grille portrait",
-          "hint": "Écart entre les couvertures de portrait"
+          "label": "Espacement de la grille",
+          "hint": "Écart entre les cartes de livre"
         },
         "squareGridSpacing": {
           "label": "Espacement des grilles carrées",
@@ -1421,10 +1421,10 @@
             "portrait": "Portrait 2:3",
             "square": "Carré 1:1"
           },
-          "gridShape": "Forme de la grille",
+          "gridShape": "Les livres s'ouvrent en",
           "gridShapeValue": {
-            "tall": "Grandes cellules",
-            "square": "Cellules carrées"
+            "tall": "Livre",
+            "square": "Livre audio"
           },
           "none": "Aucun",
           "allSupported": "Tous pris en charge",
@@ -10158,10 +10158,10 @@
       }
     },
     "gridShape": {
-      "title": "Forme de la grille",
-      "tallTitle": "Cellules hautes",
-      "tallHint": "Chaque livre affiche la couverture de son format principal",
-      "squareTitle": "Cellules carrées",
+      "title": "Les livres s'ouvrent en",
+      "tallTitle": "Livre",
+      "tallHint": "Chaque carte montre la couverture du livre et ouvre son format principal",
+      "squareTitle": "Livre audio",
       "squareHint": "Les livres qui ont un livre audio affichent sa couverture et le lancent à l'ouverture"
     },
     "merge": {
@@ -13984,12 +13984,12 @@
           "slotsHint": "Un livre disposant à la fois d'un ebook et d'un livre audio affiche la couverture adaptée à ce format."
         },
         "gridShape": {
-          "title": "Forme de la grille",
-          "tallTitle": "Grandes cellules",
-          "tallHint": "Meilleur pour les livres électroniques ou les bibliothèques mixtes",
-          "squareTitle": "Cellules carrées",
-          "squareHint": "Meilleure pour les bibliothèques de livres sonores",
-          "hint": "Chaque livre montre la couverture de son format principal, carré pour un livre audio. Une couverture qui ne correspond pas à la tuile suit votre réglage d'affichage de couverture."
+          "title": "Les livres s'ouvrent en",
+          "tallTitle": "Livre",
+          "tallHint": "Idéal pour les livres numériques ou les bibliothèques mixtes",
+          "squareTitle": "Livre audio",
+          "squareHint": "Idéal pour les bibliothèques de livres audio",
+          "hint": "Toutes les cartes ont la même forme et la même taille de livre. Ce réglage choisit seulement la couverture d'un livre qui a les deux formats, et si l'ouvrir le lit ou le lance. Une couverture carrée tient dans la carte selon votre réglage d'affichage des couvertures."
         }
       },
       "folders": {
