@@ -16,6 +16,7 @@ import { periodicFeedKeys } from './discover-night-plan';
 import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import type { DiscoverFrenchRepository } from './discover-french.repository';
+import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
@@ -106,6 +107,7 @@ export function setup(
     feeds?: Partial<StoredDiscoverFeed>[];
     lists?: StoredDiscoverList[];
     pace?: DiscoverPace;
+    pairs?: OwnershipPair[];
     override?: (path: string, call: number) => { status: number; body: string; bytes?: Buffer } | Error | null;
   } = {},
 ) {
@@ -184,6 +186,7 @@ export function setup(
     pace,
     cache,
     french as unknown as DiscoverFrenchRepository,
+    { unsettledPairs: () => Promise.resolve(options.pairs ?? []) } as unknown as DiscoverHoldingsRepository,
   );
   service.fetchDeps = {
     now: () => clock,

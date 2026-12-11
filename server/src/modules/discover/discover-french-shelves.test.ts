@@ -161,7 +161,7 @@ describe('Discover items in French', () => {
     frIsbn13: '9782017224468',
     language: 'en',
   });
-  const owned = { bookIds: [], possiblyOwnedBookId: null, possiblyOwnedTitle: null, requests: {} };
+  const owned = { bookIds: [], holdings: null, requests: {} };
   const pick = { item: item.item, entry: item, rank: 1, movement: null };
 
   it('shows the French edition under Français, keeping the listed title, and requests it in French', () => {

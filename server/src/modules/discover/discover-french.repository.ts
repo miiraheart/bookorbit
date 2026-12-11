@@ -29,7 +29,7 @@ export class DiscoverFrenchRepository implements MatchStore, SourceCache {
       .select()
       .from(discoverTitleMatches)
       .where(inArray(discoverTitleMatches.key, [...new Set(keys)]));
-    return new Map(rows.map((row) => [row.key, { goodreadsId: row.goodreadsId, checkedAt: row.checkedAt }]));
+    return new Map(rows.map((row) => [row.key, { goodreadsId: row.goodreadsId, checkedAt: row.checkedAt, workId: row.workId }]));
   }
 
   async saveMatch(key: string, goodreadsId: string | null, now: Date, workId: string | null = null): Promise<void> {

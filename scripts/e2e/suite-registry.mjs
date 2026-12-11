@@ -2068,7 +2068,7 @@ export const E2E_SUITES = Object.freeze({
     timeout: 60,
     lane: "full",
     description:
-      "Discover v3 SQL on Postgres: prize winners matched by title kept and updated, winners known by title only stored under their own source, and French editions looked for, saved and dated",
+      "Discover v3 SQL on Postgres: prize winners matched by title kept and updated with their work, winners known by title only stored under their own source, French editions looked for, saved and dated, and source pages kept",
     vitestTarget: "test/discover-french-repository.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/discover-french-repository-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
@@ -2076,6 +2076,23 @@ export const E2E_SUITES = Object.freeze({
     changedPaths: [
       "server/src/modules/discover/**",
       "server/test/discover-french-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
+  "discover-holdings-repository": {
+    id: "discover-holdings-repository",
+    name: "Discover Holdings",
+    timeout: 90,
+    lane: "full",
+    description:
+      "Discover ownership SQL on Postgres: library copies titled like a Discover book paired for a work check, copies owned only when their Goodreads works agree (by edition id or ISBN), linked copies, and file formats",
+    vitestTarget: "test/discover-holdings-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-holdings-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/test/discover-holdings-repository.e2e-spec.ts",
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },

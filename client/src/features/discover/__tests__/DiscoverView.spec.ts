@@ -305,4 +305,22 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-original-title"]').text()).toBe('Listed as Fourth Wing')
     expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'fr')
   })
+
+  it('says what the library holds of each book, never a guess: formats, the one medium there, or not in library', async () => {
+    const items = [
+      discoverItem('1001', { bookIds: [7], holdings: { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false } }),
+      discoverItem('1002', { bookIds: [8], holdings: { formats: ['M4B'], ebook: false, audiobook: true } }),
+      discoverItem('1003', { bookIds: [9], holdings: { formats: ['EPUB', 'M4B'], ebook: true, audiobook: true } }),
+      discoverItem('1004'),
+    ]
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items }] }))
+    const { wrapper } = await render()
+    expect(wrapper.findAll('[data-testid="goodreads-remote-pill"]').map((pill) => pill.text())).toEqual([
+      'Ebook only: EPUB, PDF',
+      'Audiobook only: M4B',
+      'In library: EPUB, M4B',
+      'Not in library',
+    ])
+    expect(wrapper.text()).not.toMatch(/maybe|may already/i)
+  })
 })

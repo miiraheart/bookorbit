@@ -2,6 +2,7 @@ import {
   DISCOVER_ITEM_SOURCE,
   type DiscoverAppearance,
   type DiscoverChartCountry,
+  type DiscoverHoldings,
   type DiscoverItem,
   type DiscoverPeriod,
   type DiscoverTabKey,
@@ -65,8 +66,8 @@ export function otherAppearances(
 
 export interface ItemOwnership {
   bookIds: number[];
-  possiblyOwnedBookId: number | null;
-  possiblyOwnedTitle: string | null;
+  /** What the proven copies hold; null when the library has none. */
+  holdings: DiscoverHoldings | null;
   requests: GoodreadsRequests;
 }
 
@@ -79,7 +80,6 @@ export function toDiscoverItem(
   french = false,
 ): DiscoverItem {
   const { item, entry } = shown;
-  const certain = owned.bookIds.length > 0;
   const matched = item.source !== DISCOVER_SOURCE_TITLE;
   const frenchEdition = french && item.frTitle ? item : null;
   return {
@@ -111,8 +111,7 @@ export function toDiscoverItem(
     votes: entry?.votes ?? null,
     award: entry ? appearanceOf(entry, listTitles).award : null,
     appearances: others,
-    possiblyOwnedBookId: certain ? null : owned.possiblyOwnedBookId,
-    possiblyOwnedTitle: certain ? null : owned.possiblyOwnedTitle,
+    holdings: owned.bookIds.length > 0 ? owned.holdings : null,
     originalTitle: frenchEdition ? item.title : null,
     matched,
   };

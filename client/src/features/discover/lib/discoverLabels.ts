@@ -3,6 +3,7 @@ import type {
   DiscoverAward,
   DiscoverBasis,
   DiscoverHeroPick,
+  DiscoverHoldings,
   DiscoverItem,
   DiscoverShelfKey,
   DiscoverTabKey,
@@ -76,6 +77,14 @@ export function basisText(dt: Translate, basis: DiscoverBasis | null): string | 
     default:
       return dt(`basis.${basis.key}`)
   }
+}
+
+/** The card's library line for a copy on the shelf: its formats, saying when only the ebook or the audiobook is there. */
+export function holdingsLabel(dt: Translate, holdings: DiscoverHoldings | null): string | null {
+  if (!holdings) return null
+  const formats = holdings.formats.join(', ')
+  if (holdings.ebook && holdings.audiobook) return dt('holdings.both', { formats })
+  return dt(holdings.ebook ? 'holdings.ebook' : 'holdings.audiobook', { formats })
 }
 
 /** What a shelf lacks for this language and genre, in words; the small print under it says what is shown instead. */

@@ -125,6 +125,13 @@ export type DiscoverMovement = "up" | "down" | "same" | "new";
  * A Goodreads book from a Discover feed, shaped as a Goodreads shelf row so the Goodreads card, menu
  * and request helper take it as-is. `bookIds` holds copies known for certain to be this book.
  */
+/** The formats of a book's copies in the library (EPUB, PDF, M4B...), and which media they cover. */
+export interface DiscoverHoldings {
+  formats: string[];
+  ebook: boolean;
+  audiobook: boolean;
+}
+
 export interface DiscoverItem extends GoodreadsShelfRow {
   description: string | null;
   avgRating: number | null;
@@ -148,9 +155,8 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   award: DiscoverAward | null;
   /** Every other place this book shows up, awards first, so a card can say "also: Booker 2026 winner". */
   appearances: DiscoverAppearance[];
-  /** A copy that may be this book: a hint next to the request, never instead of it. */
-  possiblyOwnedBookId: number | null;
-  possiblyOwnedTitle: string | null;
+  /** What the library holds of this book, from copies proven to be it (same Goodreads edition, ISBN or work); null when none. */
+  holdings: DiscoverHoldings | null;
   /** Set when the title and cover shown are the French edition's: the title the feed listed. */
   originalTitle: string | null;
   /** False for a prize winner known by title and author only: no Goodreads book, so it opens a search instead. */

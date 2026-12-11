@@ -63,7 +63,7 @@ function setup(
       key: pick.item.goodreadsId,
       title: pick.item.title,
       bookIds: options.held?.[pick.item.goodreadsId] ?? [],
-      possiblyOwnedBookId: null,
+      holdings: null,
       avgRating: pick.item.avgRating,
       ratingsCount: pick.item.ratingsCount,
       publishedYear: pick.item.publishedYear,

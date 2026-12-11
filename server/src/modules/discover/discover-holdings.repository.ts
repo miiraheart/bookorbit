@@ -1,0 +1,119 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { sql, type SQL } from 'drizzle-orm';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
+import { DB } from '../../db';
+import * as schema from '../../db/schema';
+
+type Db = NodePgDatabase<typeof schema>;
+
+/** A Discover book and a library copy with the same title, and the keys that would prove they are one work. */
+export interface OwnershipPair {
+  itemKey: string;
+  libraryKey: string;
+}
+
+const list = (values: readonly (string | number)[]): SQL =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+
+async function rows<T>(db: Db, query: SQL): Promise<T[]> {
+  const result = await db.execute(query);
+  return (result as unknown as { rows: T[] }).rows;
+}
+
+/**
+ * Which library copies are a Discover book, proven by Goodreads: the copy's Goodreads edition (or its
+ * ISBN's) belongs to the same Goodreads work. A title alike proves nothing; it only picks the pairs worth
+ * checking.
+ */
+@Injectable()
+export class DiscoverHoldingsRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  /**
+   * Pairs of a shown Goodreads book and a present library copy of the same title (series in brackets left
+   * out) that a work check could settle: the copy has a Goodreads id or an ISBN, and a key of the pair is
+   * not known yet (a miss is asked again after a while).
+   */
+  async unsettledPairs(checkedSince: Date, limit: number): Promise<OwnershipPair[]> {
+    return rows<OwnershipPair>(
+      this.db,
+      sql`
+        with shown as (
+          select distinct i.source_id as gid, lower(regexp_replace(i.title, '\\s*\\([^()]*\\)\\s*$', '')) as t
+          from discover_items i join discover_entries e on e.item_id = i.id
+          where i.source = 'goodreads'
+        ),
+        copies as (
+          select distinct m.goodreads_id as gid, m.isbn13, lower(m.title) as t
+          from books b join book_metadata m on m.book_id = b.id
+          where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
+        ),
+        pairs as (
+          select 'gr:' || s.gid as item_key,
+            case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
+          from shown s join copies c on c.t = s.t
+          where c.gid is distinct from s.gid
+        ),
+        known as (
+          select key from discover_title_matches where work_id is not null or checked_at > ${checkedSince}
+        )
+        select distinct item_key as "itemKey", library_key as "libraryKey" from pairs
+        where item_key not in (select key from known) or library_key not in (select key from known)
+        order by 1, 2
+        limit ${limit}
+      `,
+    );
+  }
+
+  /** For each Discover book, the present library copies of its Goodreads work, by edition id or ISBN. */
+  async sameWork(goodreadsIds: readonly string[]): Promise<Map<string, number[]>> {
+    if (goodreadsIds.length === 0) return new Map();
+    const found = await rows<{ gid: string; bookId: number }>(
+      this.db,
+      sql`
+        select distinct item.goodreads_id as gid, b.id as "bookId"
+        from discover_title_matches item
+        join discover_title_matches copy on copy.work_id = item.work_id
+        join book_metadata m on copy.key = 'gr:' || m.goodreads_id or copy.key = 'isbn:' || m.isbn13
+        join books b on b.id = m.book_id and b.status = 'present'
+        where item.work_id is not null and item.key in (${list(goodreadsIds.map((id) => `gr:${id}`))})
+      `,
+    );
+    const owned = new Map<string, number[]>();
+    for (const { gid, bookId } of found) owned.set(gid, [...(owned.get(gid) ?? []), bookId]);
+    return owned;
+  }
+
+  /** The present copies linked to these books (ebook and audiobook of one work), the books themselves included. */
+  async withLinked(bookIds: readonly number[]): Promise<Map<number, number[]>> {
+    if (bookIds.length === 0) return new Map();
+    const found = await rows<{ bookId: number; other: number }>(
+      this.db,
+      sql`
+        select l.book_id as "bookId", o.book_id as other
+        from book_links l join book_links o on o.group_id = l.group_id
+        join books b on b.id = o.book_id and b.status = 'present'
+        where l.book_id in (${list(bookIds)})
+      `,
+    );
+    const linked = new Map<number, number[]>(bookIds.map((id) => [id, [id]]));
+    for (const { bookId, other } of found) if (!linked.get(bookId)!.includes(other)) linked.get(bookId)!.push(other);
+    return linked;
+  }
+
+  /** The file formats of each book, lower case. */
+  async formats(bookIds: readonly number[]): Promise<Map<number, string[]>> {
+    if (bookIds.length === 0) return new Map();
+    const found = await rows<{ bookId: number; format: string }>(
+      this.db,
+      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null`,
+    );
+    const formats = new Map<number, string[]>();
+    for (const { bookId, format } of found) formats.set(bookId, [...(formats.get(bookId) ?? []), format]);
+    return formats;
+  }
+}

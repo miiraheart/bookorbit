@@ -7,6 +7,7 @@ import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { DiscoverAdminController } from './discover-admin.controller';
 import { DiscoverBookService } from './discover-book.service';
 import { DiscoverFrenchRepository } from './discover-french.repository';
+import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverItemsService } from './discover-items.service';
 import { DiscoverListsRepository } from './discover-lists.repository';
@@ -29,6 +30,7 @@ import { DiscoverService } from './discover.service';
     DiscoverRepository,
     DiscoverHistoryRepository,
     DiscoverFrenchRepository,
+    DiscoverHoldingsRepository,
     DiscoverListsRepository,
     DiscoverUserRepository,
     DiscoverPace,

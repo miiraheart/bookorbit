@@ -74,6 +74,7 @@ export const isbnKey = (book: Pick<IsbnBook, 'isbn13'>) => `isbn:${book.isbn13}`
 export interface StoredMatch {
   goodreadsId: string | null;
   checkedAt: Date;
+  workId?: string | null;
 }
 
 export interface MatchStore {

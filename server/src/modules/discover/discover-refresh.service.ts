@@ -4,6 +4,8 @@ import type { DiscoverRefreshStatus } from '@bookorbit/types';
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
 import { ALL_PRIZES } from './discover-french.config';
 import { DiscoverFrenchPass } from './discover-french-pass';
+import { DiscoverHoldingsRepository } from './discover-holdings.repository';
+import { settleOwnership } from './discover-ownership-pass';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
 import {
@@ -87,6 +89,7 @@ export class DiscoverRefreshService {
     private readonly pace: DiscoverPace,
     private readonly cache: DiscoverPageCache,
     private readonly french: DiscoverFrenchRepository,
+    private readonly holdings: DiscoverHoldingsRepository,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -153,6 +156,8 @@ export class DiscoverRefreshService {
         if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
         for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+        if (!plan.periodic && plan.awards !== 'full' && plan.awards.length === 0)
+          await settleOwnership(fetcher, this.holdings, this.french, deps.now());
       } catch (err) {
         if (!isStop(err)) throw err;
         if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);

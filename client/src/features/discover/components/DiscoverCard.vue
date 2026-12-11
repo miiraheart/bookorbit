@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Award, Library, Search, Star, Trophy } from '@lucide/vue'
+import { Award, Search, Star, Trophy } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
@@ -10,11 +10,11 @@ import { formatNumber } from '@/i18n/formatters'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { searchFor } from '../composables/useDiscoverSheet'
 import { heldBookId } from '../lib/discoverItem'
-import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
+import { alsoNote, awardYearRole, holdingsLabel, itemBadge } from '../lib/discoverLabels'
 
 /**
  * One Discover book in a row: the Goodreads card with its requests in the kebab, what it is shown
- * for, and, on a copy that is or may be on the shelf, Next Up in the same kebab.
+ * for, what the library holds of it (formats, or which medium is missing), and Next Up for a copy on the shelf.
  */
 const props = defineProps<{ item: DiscoverItem; canRequest: boolean; busy: boolean; hideRank?: boolean }>()
 
@@ -27,15 +27,11 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 
 const owned = computed(() => props.item.bookIds.length > 0)
 const nextUpBookId = computed(() => heldBookId(props.item))
-const maybeOwned = computed(() => !owned.value && props.item.possiblyOwnedBookId !== null)
 const badge = computed(() => (props.hideRank && !props.item.award ? null : itemBadge(dt, props.item)))
 const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
 const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))
-const possiblyOwnedText = computed(() => {
-  const title = props.item.possiblyOwnedTitle?.trim()
-  return title ? t('bookRequests.search.possiblyOwned', { title }) : t('bookRequests.search.possiblyInLibrary')
-})
+const holdingsText = computed(() => holdingsLabel(dt, props.item.holdings))
 
 function handleOpen() {
   emit('open')
@@ -54,7 +50,7 @@ function handleRequest(kind: BookRequestMediaKind) {
       :row="item"
       :can-request="canRequest && !owned && item.matched"
       :busy="busy"
-      :pill-label="maybeOwned ? dt('maybeInLibrary') : undefined"
+      :owned-label="holdingsText ?? undefined"
       @open="handleOpen"
       @request="handleRequest"
     >
@@ -98,17 +94,6 @@ function handleRequest(kind: BookRequestMediaKind) {
     >
       <Search :size="12" class="shrink-0" aria-hidden="true" />
       <span>{{ dt('searchInApp') }}</span>
-    </RouterLink>
-    <RouterLink
-      v-if="maybeOwned"
-      :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"
-      class="inline-flex w-fit max-w-full items-start gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10px] leading-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      :title="possiblyOwnedText"
-      :aria-label="possiblyOwnedText"
-      data-testid="discover-possibly-owned"
-    >
-      <Library :size="12" class="shrink-0" aria-hidden="true" />
-      <span>{{ dt('checkYourCopy') }}</span>
     </RouterLink>
   </div>
 </template>

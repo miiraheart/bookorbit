@@ -82,13 +82,13 @@ describe('Discover v3 French storage (e2e)', { timeout: 60_000 }, () => {
     await french.saveMatch(miss, null, then);
     expect(await french.matches([hit, miss, `t:${run}none`])).toEqual(
       new Map([
-        [hit, { goodreadsId: '223329896', checkedAt: then }],
-        [miss, { goodreadsId: null, checkedAt: then }],
+        [hit, { goodreadsId: '223329896', checkedAt: then, workId: null }],
+        [miss, { goodreadsId: null, checkedAt: then, workId: null }],
       ]),
     );
     const later = new Date('2026-12-11T03:00:00Z');
-    await french.saveMatch(miss, '999', later);
-    expect((await french.matches([miss])).get(miss)).toEqual({ goodreadsId: '999', checkedAt: later });
+    await french.saveMatch(miss, '999', later, '4242');
+    expect((await french.matches([miss])).get(miss)).toEqual({ goodreadsId: '999', checkedAt: later, workId: '4242' });
     expect(await french.matches([])).toEqual(new Map());
   });
 
@@ -123,5 +123,15 @@ describe('Discover v3 French storage (e2e)', { timeout: 60_000 }, () => {
     expect(after).not.toContain(gid(3));
     expect(await french.needingFrench(new Date(now.getTime() + DAY), 10_000)).toEqual(expect.arrayContaining([gid(2), gid(3)]));
     await french.saveFrench([], [], now);
+  });
+
+  it('keeps what a source said about one of its books, and replaces it when read again', async () => {
+    const key = `noosfere:${run}`;
+    const now = new Date();
+    await french.saveSource(key, { isbn13: '9782382020708', reissue: false, tags: ['fantasy'] }, now);
+    expect(await french.sources([key, `noosfere:${run}x`])).toEqual(new Map([[key, { isbn13: '9782382020708', reissue: false, tags: ['fantasy'] }]]));
+    await french.saveSource(key, { isbn13: null, reissue: true, tags: [] }, now);
+    expect((await french.sources([key])).get(key)).toEqual({ isbn13: null, reissue: true, tags: [] });
+    await db.delete(schema.discoverSourceCache).where(like(schema.discoverSourceCache.key, `noosfere:${run}%`));
   });
 });
