@@ -1,0 +1,211 @@
+import { DISCOVER_GENRE_TABS, DISCOVER_SHELF_KEYS, type DiscoverGenreTab, type DiscoverListCard, type DiscoverShelfKey } from '@bookorbit/types';
+
+import { JURIED_PRIZES } from './discover.config';
+import { awardKeyOf, prizeFeedKey } from './discover-feeds';
+import { franceShelf, topShelf } from './discover-chart-shelves';
+import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
+import { draft, interleave, isGenreTab, pick, speaks, uniquePicks, type ShelfDraft, type ShelfInput, type ShelfPick } from './discover-shelf-input';
+import { DISCOVER_QUALITY, DISCOVER_SHELF_LIMITS } from './discover-sources.config';
+import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds';
+import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
+import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
+
+/** A "Because you read" row needs this many books really linked to the book; otherwise it is labelled by genre. */
+const MIN_LINKED = 4;
+
+const FRENCH_PRIZE_FEEDS = new Set(JURIED_PRIZES.filter((prize) => prize.language === 'fr').map(prizeFeedKey));
+
+/** The All tab mixes her three most read genres; with no reading yet, the first three. */
+function mixTabs(input: Pick<ShelfInput, 'topTabs'>): DiscoverGenreTab[] {
+  return (input.topTabs.length ? input.topTabs : [...DISCOVER_GENRE_TABS]).slice(0, 3);
+}
+
+function inTab(input: ShelfInput, entry: StoredDiscoverEntry): boolean {
+  return input.tab === 'all' || entry.tab === input.tab;
+}
+
+function newReleases(input: ShelfInput): ShelfDraft {
+  const of = (tab: string) =>
+    uniquePicks(
+      input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+      input.lang,
+    );
+  if (isGenreTab(input.tab)) return draft('new-releases', 'row', { key: 'newReleases', params: {} }, of(input.tab));
+  const tabs = mixTabs(input);
+  return draft('new-releases', 'row', { key: 'newReleasesMix', params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
+}
+
+function frenchPrizesShown(input: ShelfInput): boolean {
+  return input.lang !== 'en' && (input.tab === 'all' || input.lang === 'fr');
+}
+
+function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
+  const skipFrench = role === 'winner' && frenchPrizesShown(input);
+  const entries = input.entries
+    .filter(
+      (entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && FRENCH_PRIZE_FEEDS.has(entry.feedKey)),
+    )
+    .sort((a, b) => (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.rank - b.rank || a.feedKey.localeCompare(b.feedKey));
+  const picks = uniquePicks(entries, input.lang);
+  const prizes = [
+    ...new Map(picks.map((p) => [awardKeyOf(p.entry!.feedKey), { key: awardKeyOf(p.entry!.feedKey), name: p.entry!.awardName ?? '' }])).values(),
+  ];
+  return role === 'winner'
+    ? draft('award-winners', 'spotlight', { key: 'awards', params: {} }, picks, { prizes })
+    : draft('award-nominees', 'row', { key: 'nominees', params: {} }, picks, { prizes });
+}
+
+function frenchPrizes(input: ShelfInput): ShelfDraft | null {
+  if (!frenchPrizesShown(input)) return null;
+  const entries = input.entries
+    .filter((entry) => FRENCH_PRIZE_FEEDS.has(entry.feedKey) && entry.awardRole === 'winner' && inTab(input, entry))
+    .sort((a, b) => (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.feedKey.localeCompare(b.feedKey));
+  const picks = uniquePicks(entries, 'all');
+  const prizes = [
+    ...new Map(picks.map((p) => [awardKeyOf(p.entry!.feedKey), { key: awardKeyOf(p.entry!.feedKey), name: p.entry!.awardName ?? '' }])).values(),
+  ];
+  return draft('france-prizes', 'spotlight', { key: 'frenchPrizes', params: {} }, picks, { prizes });
+}
+
+/** Weekly and monthly chart books rated 4.2 or more by at least 10,000 readers. */
+function worthTheHype(input: ShelfInput): ShelfDraft {
+  const charts = new Set([chartFeedKey('all', 'week'), chartFeedKey('all', 'month')]);
+  if (input.lang === 'fr') [chartFeedKey('fr', 'week'), chartFeedKey('fr', 'month')].forEach((key) => charts.add(key));
+  const genre = isGenreTab(input.tab) ? input.tab : null;
+  const entries = input.entries
+    .filter(
+      (entry) =>
+        (entry.shelf === 'trending' && inTab(input, entry)) || (charts.has(entry.feedKey) && (!genre || entry.item.genreTabs.includes(genre))),
+    )
+    .filter(({ item }) => (item.avgRating ?? 0) >= DISCOVER_QUALITY.minRating && (item.ratingsCount ?? 0) >= DISCOVER_QUALITY.hypeMinRatings)
+    .sort((a, b) => a.rank - b.rank);
+  return draft(
+    'worth-the-hype',
+    'row',
+    { key: 'hype', params: { rating: DISCOVER_QUALITY.minRating, ratings: DISCOVER_QUALITY.hypeMinRatings } },
+    uniquePicks(entries, input.lang),
+  );
+}
+
+/** A genre's lists by catalogue place; on the All tab her three genres' lists, interleaved. */
+export function tabLists(input: Pick<ShelfInput, 'tab' | 'topTabs' | 'lists'>): StoredDiscoverList[] {
+  if (isGenreTab(input.tab)) return topListsOf(input.lists, input.tab, DISCOVER_SHELF_LIMITS.grid);
+  const per = mixTabs(input).map((tab) => topListsOf(input.lists, tab, DISCOVER_SHELF_LIMITS.grid));
+  const seen = new Set<string>();
+  const out: StoredDiscoverList[] = [];
+  for (let index = 0; per.some((lists) => index < lists.length); index += 1) {
+    for (const lists of per) {
+      const list = lists[index];
+      if (list && !seen.has(list.id)) {
+        seen.add(list.id);
+        out.push(list);
+      }
+    }
+  }
+  return out;
+}
+
+export function listCard(list: StoredDiscoverList): DiscoverListCard {
+  return {
+    id: list.id,
+    title: list.title,
+    bookCount: list.bookCount,
+    voters: list.voters,
+    covers: list.covers.slice(0, 4),
+    tabs: DISCOVER_GENRE_TABS.filter((tab) => typeof list.tagRanks[tab] === 'number'),
+  };
+}
+
+function publicLists(input: ShelfInput): ShelfDraft {
+  return draft('public-lists', 'lists', { key: 'lists', params: {} }, [], { lists: tabLists(input).map(listCard) });
+}
+
+/** Rated 4.2 or more by a middling crowd, from the genre's lists and popular shelf, and on no current chart. */
+function hiddenGems(input: ShelfInput): ShelfDraft {
+  const listFeeds = new Set(tabLists(input).map((list) => listFeedKey(list.id)));
+  const charted = new Set(input.entries.filter((entry) => entry.shelf === 'trending' || entry.shelf === 'chart').map((entry) => entry.item.id));
+  const { minRating, gemMinRatings, gemMaxRatings } = DISCOVER_QUALITY;
+  const entries = input.entries
+    .filter((entry) => listFeeds.has(entry.feedKey) || (entry.shelf === 'popular' && inTab(input, entry)))
+    .filter(({ item }) => !charted.has(item.id) && (item.avgRating ?? 0) >= minRating)
+    .filter(({ item }) => (item.ratingsCount ?? 0) >= gemMinRatings && (item.ratingsCount ?? 0) <= gemMaxRatings)
+    .sort((a, b) => (b.item.avgRating ?? 0) - (a.item.avgRating ?? 0) || (b.item.ratingsCount ?? 0) - (a.item.ratingsCount ?? 0));
+  return draft(
+    'hidden-gems',
+    'row',
+    { key: 'gems', params: { rating: minRating, min: gemMinRatings, max: gemMaxRatings } },
+    uniquePicks(entries, input.lang),
+  );
+}
+
+function popularAllTime(input: ShelfInput): ShelfDraft | null {
+  if (!isGenreTab(input.tab)) return null;
+  const entries = input.entries.filter((entry) => entry.shelf === 'popular' && entry.tab === input.tab);
+  return draft('popular-all-time', 'row', { key: 'popularShelf', params: {} }, uniquePicks(entries, input.lang, true));
+}
+
+function published(input: ShelfInput, period: 'month' | 'year'): ShelfDraft {
+  const genre = isGenreTab(input.tab) ? input.tab : null;
+  const entries = input.entries.filter((entry) => entry.feedKey === datedFeedKey(period) && (!genre || entry.item.genreTabs.includes(genre)));
+  return draft(
+    period === 'month' ? 'published-month' : 'published-year',
+    'row',
+    { key: 'dated', params: { period } },
+    uniquePicks(entries, input.lang, true),
+  );
+}
+
+function personal(input: ShelfInput, pool: StoredDiscoverItem[]): Map<DiscoverShelfKey, ShelfDraft[]> {
+  const toPicks = (items: StoredDiscoverItem[]) => items.filter((item) => speaks(item, input.lang)).map((item) => pick(item));
+  const charted = new Set(input.entries.filter((entry) => entry.shelf === 'trending' || entry.shelf === 'chart').map((entry) => entry.item.id));
+  const because: ShelfDraft[] = [];
+  const genresShown = new Set<string>();
+  for (const [index, anchor] of input.taste.anchors.slice(0, DISCOVER_SHELF_LIMITS.becauseRows).entries()) {
+    const title = anchor.title.replace(/\s*\([^()]*\)\s*$/, '');
+    const found = becauseYouRead(input.taste, anchor, pool, charted);
+    const linked = toPicks(found.linked);
+    if (linked.length >= MIN_LINKED) {
+      because.push({
+        ...draft('because-you-read', 'row', { key: 'because', params: {} }, linked),
+        id: `because-you-read:${anchor.goodreadsId ?? index}`,
+        titleParams: { title },
+      });
+    } else if (found.genre && !genresShown.has(found.genre)) {
+      genresShown.add(found.genre);
+      const basis = { key: 'becauseGenre', params: { title } };
+      because.push({
+        ...draft('because-you-read', 'row', basis, toPicks(found.sameGenre)),
+        id: `because-you-read:genre:${found.genre}`,
+        titleParams: { title, genreTab: found.genre },
+      });
+    }
+  }
+  return new Map<DiscoverShelfKey, ShelfDraft[]>([
+    ['for-you', [draft('for-you', 'row', { key: 'forYou', params: {} }, toPicks(forYou(input.taste, pool)))]],
+    ['because-you-read', because],
+    ['next-in-series', [draft('next-in-series', 'row', { key: 'series', params: {} }, toPicks(nextInSeries(input.taste, pool)))]],
+  ]);
+}
+
+/** Every shelf of a tab in the default order, full length; the page cuts them to size and drops short ones. */
+export function buildShelves(input: ShelfInput): ShelfDraft[] {
+  const built = new Map<DiscoverShelfKey, ShelfDraft[]>();
+  const put = (value: ShelfDraft | null) => value && built.set(value.key, [value]);
+  put(topShelf(input, 'week'));
+  put(topShelf(input, 'month'));
+  put(topShelf(input, 'year'));
+  put(newReleases(input));
+  put(awards(input, 'winner'));
+  put(awards(input, 'nominee'));
+  put(worthTheHype(input));
+  put(hiddenGems(input));
+  put(publicLists(input));
+  put(franceShelf(input));
+  put(frenchPrizes(input));
+  put(popularAllTime(input));
+  put(published(input, 'month'));
+  put(published(input, 'year'));
+  const pool = [...new Map([...built.values()].flat().flatMap((shelf) => shelf.picks.map((p: ShelfPick) => [p.item.id, p.item] as const))).values()];
+  for (const [key, shelves] of personal(input, pool)) built.set(key, shelves);
+  return DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []);
+}

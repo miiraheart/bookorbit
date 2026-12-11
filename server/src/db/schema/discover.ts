@@ -1,5 +1,5 @@
-import { index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { DiscoverAwardRole, DiscoverShelf } from '@bookorbit/types';
+import { boolean, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
 
 /** One outside book shown on the Discover page, shared by every feed that lists it. Ownership is never stored: it depends on the viewer. */
 export const discoverItems = pgTable(
@@ -16,6 +16,8 @@ export const discoverItems = pgTable(
     ratingsCount: integer('ratings_count'),
     publishedYear: integer('published_year'),
     language: varchar('language', { length: 10 }),
+    languages: jsonb('languages').$type<DiscoverLanguage[]>().notNull().default([]),
+    genreTabs: jsonb('genre_tabs').$type<DiscoverGenreTab[]>().notNull().default([]),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -37,6 +39,7 @@ export const discoverEntries = pgTable(
     awardName: varchar('award_name', { length: 120 }),
     awardYear: integer('award_year'),
     awardRole: varchar('award_role', { length: 10 }).$type<DiscoverAwardRole>(),
+    votes: integer('votes'),
   },
   (t) => [
     index('discover_entries_tab_shelf_rank_idx').on(t.tab, t.shelf, t.rank),
@@ -52,4 +55,45 @@ export const discoverFeeds = pgTable('discover_feeds', {
   lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
   lastError: text('last_error'),
   itemCount: integer('item_count').notNull().default(0),
+});
+
+/** Each night's ranking of a chart feed, kept a year, for the month and year standings and the movement arrows. One per feed, date and book. */
+export const discoverChartSnapshots = pgTable(
+  'discover_chart_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    feedKey: varchar('feed_key', { length: 80 }).notNull(),
+    chartDate: date('chart_date', { mode: 'string' }).notNull(),
+    itemId: integer('item_id')
+      .notNull()
+      .references(() => discoverItems.id, { onDelete: 'cascade' }),
+    rank: integer('rank').notNull(),
+  },
+  (t) => [
+    uniqueIndex('discover_chart_snapshots_feed_date_item_idx').on(t.feedKey, t.chartDate, t.itemId),
+    index('discover_chart_snapshots_item_id_idx').on(t.itemId),
+  ],
+);
+
+/** A public Goodreads list seen in a genre's list catalogue. Its books are the entries of feed `gr:list:<id>`. */
+export const discoverLists = pgTable('discover_lists', {
+  id: varchar('id', { length: 20 }).primaryKey(),
+  path: varchar('path', { length: 200 }).notNull(),
+  title: text('title').notNull(),
+  bookCount: integer('book_count'),
+  voters: integer('voters'),
+  covers: jsonb('covers').$type<string[]>().notNull().default([]),
+  /** The list's place in each genre catalogue it was last seen in. */
+  tagRanks: jsonb('tag_ranks').$type<Partial<Record<DiscoverGenreTab, number>>>().notNull().default({}),
+  catalogueSeenAt: timestamp('catalogue_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }),
+  pages: integer('pages').notNull().default(0),
+  hasMore: boolean('has_more').notNull().default(false),
+});
+
+/** Book details read through the metadata lookup for the in-app sheet, kept 30 days. Only successful reads are stored. */
+export const discoverBookDetails = pgTable('discover_book_details', {
+  sourceId: varchar('source_id', { length: 64 }).primaryKey(),
+  candidate: jsonb('candidate').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });

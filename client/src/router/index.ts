@@ -677,6 +677,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t(DISCOVER_TITLE_KEY) },
       },
       {
+        path: '/discover/lists/:id',
+        name: 'discover-list',
+        component: () => import('@/features/discover/views/DiscoverListView.vue'),
+        meta: { titleRow: true, title: () => t(DISCOVER_TITLE_KEY) },
+      },
+      {
+        path: '/discover/shelves/:id',
+        name: 'discover-shelf',
+        component: () => import('@/features/discover/views/DiscoverShelfView.vue'),
+        meta: { titleRow: true, title: () => t(DISCOVER_TITLE_KEY) },
+      },
+      {
         path: '/collections',
         name: 'collections',
         component: () => import('@/features/collection/views/CollectionsView.vue'),

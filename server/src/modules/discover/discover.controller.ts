@@ -1,14 +1,25 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { DiscoverTabQueryDto } from './dto/discover-tab-query.dto';
+import { DiscoverGridQueryDto, DiscoverPreferencesDto, DiscoverTabQueryDto } from './dto/discover-tab-query.dto';
+import { DiscoverBookService } from './discover-book.service';
+import { DiscoverListsService } from './discover-lists.service';
+import { DiscoverPageService } from './discover-page.service';
 import { DiscoverService } from './discover.service';
 
-/** Open to every signed-in user: it reads stored feeds and the caller's own library, and writes nothing. */
+/**
+ * Open to every signed-in user: it reads stored feeds and the caller's own library. Opening a list or a
+ * book may read one Goodreads page on demand, within the caller's allowance; preferences are the caller's own.
+ */
 @Controller('discover')
 export class DiscoverController {
-  constructor(private readonly discover: DiscoverService) {}
+  constructor(
+    private readonly discover: DiscoverService,
+    private readonly pages: DiscoverPageService,
+    private readonly lists: DiscoverListsService,
+    private readonly books: DiscoverBookService,
+  ) {}
 
   @Get()
   overview(@CurrentUser() user: RequestUser) {
@@ -17,6 +28,37 @@ export class DiscoverController {
 
   @Get('tabs/:tab')
   tab(@CurrentUser() user: RequestUser, @Param('tab') tab: string, @Query() query: DiscoverTabQueryDto) {
-    return this.discover.tab(user, tab, query.lang ?? 'all');
+    return this.pages.page(user, tab, query.lang ?? 'all');
+  }
+
+  @Get('shelves/:id')
+  shelf(@CurrentUser() user: RequestUser, @Param('id') id: string, @Query() query: DiscoverGridQueryDto) {
+    return this.pages.grid(user, id, query.tab ?? 'all', query.lang ?? 'all', query.sort ?? 'rank');
+  }
+
+  @Get('lists/:id')
+  list(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.lists.page(user, id);
+  }
+
+  @Post('lists/:id/more')
+  @HttpCode(200)
+  listMore(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.lists.more(user, id);
+  }
+
+  @Get('books/:goodreadsId')
+  book(@CurrentUser() user: RequestUser, @Param('goodreadsId') goodreadsId: string) {
+    return this.books.book(user, goodreadsId);
+  }
+
+  @Get('preferences')
+  preferences(@CurrentUser() user: RequestUser) {
+    return this.discover.preferences(user);
+  }
+
+  @Put('preferences')
+  savePreferences(@CurrentUser() user: RequestUser, @Body() body: DiscoverPreferencesDto) {
+    return this.discover.savePreferences(user, body);
   }
 }

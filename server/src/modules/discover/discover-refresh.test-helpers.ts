@@ -1,0 +1,178 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import type { DiscoverGenreTab } from '@bookorbit/types';
+
+import { JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import type { FeedResult } from './discover-feeds';
+import type { DiscoverHistoryRepository } from './discover-history.repository';
+import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
+import { periodicFeedKeys } from './discover-night-plan';
+import { DiscoverPace } from './discover-pace';
+import { DiscoverRefreshService } from './discover-refresh.service';
+import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
+import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
+import type { DiscoverRepository, ReplaceFeedOptions, StoredDiscoverFeed } from './discover.repository';
+
+export const fixture = (name: string) => readFileSync(join(__dirname, 'test-fixtures', name), 'utf8');
+export const NOW = Date.parse('2026-12-10T03:30:00Z');
+export const DAY = 24 * 60 * 60 * 1000;
+
+export const PAGES: Record<string, string> = {
+  '/choiceawards/best-books-2026': fixture('choice-index-2026.html'),
+  '/choiceawards/best-books-2025': fixture('choice-index-2025.html'),
+  '/award/show/13-booker-prize': fixture('award-booker.html'),
+  '/award/show/1162-prix-goncourt': fixture('award-goncourt.html'),
+  '/award/show/23-nebula-award': fixture('award-nebula.html'),
+  '/award/show/34922-international-booker-prize': fixture('award-international-booker.html'),
+  '/award/show/862-prix-femina': fixture('award-femina.html'),
+  '/award/show/2988-prix-renaudot': fixture('award-renaudot.html'),
+};
+
+/** Each genre's catalogue gets its own list ids, so no list is shared: the worst case for the request budget. */
+function catalogueFor(slug: string): string {
+  const prefix = GENRE_SOURCES.findIndex((source) => source.slug === slug) + 1;
+  return fixture('list-tag-fantasy.html').replace(/\/list\/show\/(\d+)/g, (_, id: string) => `/list/show/${prefix}0${id}`);
+}
+
+export function pageFor(path: string): { status: number; body: string } {
+  if (path.startsWith('/genres/most_read/')) return { status: 200, body: fixture('genre-most-read-fiction.html') };
+  if (path.startsWith('/genres/new_releases/')) return { status: 200, body: fixture('new-releases-fantasy.html') };
+  if (path.startsWith('/shelf/show/')) return { status: 200, body: fixture('popular-shelf-fantasy.html') };
+  if (path.startsWith('/list/tag/')) return { status: 200, body: catalogueFor(path.slice('/list/tag/'.length)) };
+  if (path.startsWith('/list/show/')) return { status: 200, body: fixture('list-show-best-books.html') };
+  if (path.startsWith('/book/most_read'))
+    return { status: 200, body: fixture(path.includes('country=FR') ? 'chart-most-read-fr-month.html' : 'chart-most-read-week.html') };
+  if (path.startsWith('/book/popular_by_date/'))
+    return { status: 200, body: fixture(/\/\d{4}\/\d+$/.test(path) ? 'popular-by-date-2026-12.html' : 'popular-by-date-2026.html') };
+  if (path.startsWith('/choiceawards/readers-favorite-')) return { status: 200, body: fixture('choice-fantasy-2026.html') };
+  const body = PAGES[path.split('?')[0]];
+  return body ? { status: 200, body } : { status: 404, body: '' };
+}
+
+/** A stored list placed in some genre catalogues. */
+export function storedList(id: string, tagRanks: Partial<Record<DiscoverGenreTab, number>>): StoredDiscoverList {
+  return {
+    id,
+    path: `/list/show/${id}.Some_List`,
+    title: `List ${id}`,
+    bookCount: 100,
+    voters: 10,
+    covers: [],
+    tagRanks,
+    catalogueSeenAt: new Date(NOW - DAY),
+    fetchedAt: null,
+    pages: 0,
+    hasMore: false,
+  };
+}
+
+export function setup(
+  options: {
+    feeds?: Partial<StoredDiscoverFeed>[];
+    lists?: StoredDiscoverList[];
+    override?: (path: string, call: number) => { status: number; body: string } | Error | null;
+  } = {},
+) {
+  let clock = NOW;
+  const paths: string[] = [];
+  const replaced: FeedResult[] = [];
+  const replaceOptions: [string, ReplaceFeedOptions | undefined][] = [];
+  const failed: [string, string][] = [];
+  const feeds = (options.feeds ?? []).map((feed) => ({ lastAttemptAt: null, lastSuccessAt: null, lastError: null, itemCount: 0, ...feed }));
+  const lists = new Map((options.lists ?? []).map((list) => [list.id, { ...list, tagRanks: { ...list.tagRanks } }]));
+  const calls = { replaceFeed: 0, deleteOrphanItems: 0, prune: 0, deleteFeeds: [] as string[][] };
+  const repo = {
+    replaceFeed: (feed: FeedResult, _now?: Date, opts?: ReplaceFeedOptions) => {
+      calls.replaceFeed += 1;
+      replaced.push(feed);
+      replaceOptions.push([feed.feedKey, opts]);
+      return Promise.resolve();
+    },
+    markFeedFailed: (key: string, error: string) => {
+      failed.push([key, error]);
+      return Promise.resolve();
+    },
+    markFeedOk: () => Promise.resolve(),
+    listFeeds: () => Promise.resolve(feeds),
+    deleteFeeds: (keys: string[]) => {
+      calls.deleteFeeds.push(keys);
+      return Promise.resolve();
+    },
+    deleteOrphanItems: (): Promise<number> => {
+      calls.deleteOrphanItems += 1;
+      return Promise.resolve(0);
+    },
+  };
+  const listsRepo = {
+    all: () => Promise.resolve([...lists.values()]),
+    replaceCatalogue: (tab: DiscoverGenreTab, cards: readonly ParsedListCard[]) => {
+      for (const list of lists.values()) delete list.tagRanks[tab];
+      cards.forEach((card, index) => {
+        const held = lists.get(card.id) ?? storedList(card.id, {});
+        held.path = card.path;
+        held.tagRanks[tab] = index + 1;
+        lists.set(card.id, held);
+      });
+      return Promise.resolve();
+    },
+    markFetched: () => Promise.resolve(),
+  };
+  const history = {
+    prune: () => {
+      calls.prune += 1;
+      return Promise.resolve(0);
+    },
+  };
+  const service = new DiscoverRefreshService(
+    repo as unknown as DiscoverRepository,
+    listsRepo as unknown as DiscoverListsRepository,
+    history as unknown as DiscoverHistoryRepository,
+    new DiscoverPace(),
+  );
+  service.fetchDeps = {
+    now: () => clock,
+    sleep: (ms) => {
+      clock += ms;
+      return Promise.resolve();
+    },
+    fetch: (url) => {
+      const path = url.replace('https://www.goodreads.com', '');
+      paths.push(path);
+      const answer = options.override?.(path, paths.length) ?? pageFor(path);
+      if (answer instanceof Error) return Promise.reject(answer);
+      const res = new Response(answer.body, { status: answer.status });
+      Object.defineProperty(res, 'url', { value: url });
+      return Promise.resolve(res);
+    },
+  };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed };
+}
+
+/** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */
+export function awardPass(passAt: number, failing: readonly string[] = []): Partial<StoredDiscoverFeed>[] {
+  const at = new Date(passAt + 60_000);
+  return [
+    { feedKey: 'gr:choice:2026', lastAttemptAt: new Date(passAt), lastSuccessAt: new Date(passAt) },
+    ...JURIED_PRIZES.map((prize) =>
+      failing.includes(prize.key)
+        ? { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: null, lastError: 'HTTP 410 on /award' }
+        : { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: at },
+    ),
+  ];
+}
+
+/** The twice-weekly pages as last read at `at`. */
+export function periodicPass(at: number): Partial<StoredDiscoverFeed>[] {
+  return periodicFeedKeys().map((feedKey) => ({ feedKey, lastAttemptAt: new Date(at), lastSuccessAt: new Date(at) }));
+}
+
+const DURATION = { week: 'w', month: 'm', year: 'y' } as const;
+export const chartPaths = CHART_FEEDS.map(
+  (chart) => `/book/most_read?category=all&country=${chart.country === 'fr' ? 'FR' : 'all'}&duration=${DURATION[chart.period]}`,
+);
+export const trendingPaths = TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`);
+export const datedPaths = ['/book/popular_by_date/2026/12', '/book/popular_by_date/2026'];
+/** The pages every night reads, before any list. */
+export const nightlyPaths = [...chartPaths, ...trendingPaths, ...datedPaths];
+export const quietNight = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)];

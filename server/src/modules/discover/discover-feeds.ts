@@ -1,4 +1,4 @@
-import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
+import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf, DiscoverTabKey } from '@bookorbit/types';
 
 import { CHOICE_CATEGORY_TABS, DISCOVER_POLITENESS, type JuriedPrize } from './discover.config';
 import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
@@ -15,19 +15,26 @@ export interface FeedAward {
 
 export interface FeedEntry {
   book: ParsedBook;
-  tab: DiscoverGenreTab;
+  /** A genre tab, or "all" for site-wide pages and lists. */
+  tab: DiscoverTabKey;
   rank: number;
   award: FeedAward | null;
+  votes?: number | null;
 }
 
 /** A parsed feed, ready to replace the stored one. */
 export interface FeedResult {
   feedKey: string;
   shelf: DiscoverShelf;
-  language: DiscoverLanguage;
+  /** The language a request for these books is filed in; null claims none (most read in France lists many English books). */
+  language: DiscoverLanguage | null;
+  /** The language filter these books join. Defaults to `language`. */
+  filterLanguage?: DiscoverLanguage;
   entries: FeedEntry[];
   /** Fewer distinct books than this means the page did not parse: the stored rows stay. Defaults to `minRowsPerFeed`. */
   minBooks?: number;
+  /** A chart whose nightly ranking is kept for the month and year standings and the movement arrows. */
+  snapshot?: boolean;
 }
 
 export const trendingFeedKey = (slug: string) => `gr:most_read:${slug}`;
@@ -47,7 +54,7 @@ function entriesFor(books: readonly ParsedBook[], tabs: readonly DiscoverGenreTa
 }
 
 /** A page that parsed to nothing but carries challenge markers was a challenge served as a success. */
-function stopIfChallenge<T>(path: string, html: string, rows: readonly T[]): readonly T[] {
+export function stopIfChallenge<T>(path: string, html: string, rows: readonly T[]): readonly T[] {
   if (rows.length === 0 && hasChallengeMarkers(html)) throw new DiscoverChallengeError(path);
   return rows;
 }
@@ -57,7 +64,7 @@ export async function fetchTrendingFeed(fetcher: DiscoverFetcher, slug: string, 
   const html = await fetcher.page(path);
   if (html === null) throw new Error(`no genre page for ${slug}`);
   const books = stopIfChallenge(path, html, parseGenreMostRead(html));
-  return { feedKey: trendingFeedKey(slug), shelf: 'trending', language: 'en', entries: entriesFor(books, [tab], () => null) };
+  return { feedKey: trendingFeedKey(slug), shelf: 'trending', language: 'en', entries: entriesFor(books, [tab], () => null), snapshot: true };
 }
 
 /** The year's categories that map to a tab; null when Goodreads has no index for that year yet. */

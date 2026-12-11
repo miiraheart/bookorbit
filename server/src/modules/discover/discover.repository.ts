@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, notExists, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { DiscoverAwardRole, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
+import { DISCOVER_GENRE_TABS, type DiscoverAwardRole, type DiscoverGenreTab, type DiscoverLanguage, type DiscoverShelf } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookGenres, discoverEntries, discoverFeeds, discoverItems, genres, userBookStatus } from '../../db/schema';
+import { discoverChartSnapshots, discoverEntries, discoverFeeds, discoverItems } from '../../db/schema';
 import type { FeedResult } from './discover-feeds';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -24,6 +24,8 @@ export interface StoredDiscoverItem {
   ratingsCount: number | null;
   publishedYear: number | null;
   language: DiscoverLanguage | null;
+  languages: DiscoverLanguage[];
+  genreTabs: DiscoverGenreTab[];
   firstSeenAt: Date;
 }
 
@@ -35,7 +37,28 @@ export interface StoredDiscoverEntry {
   awardName: string | null;
   awardYear: number | null;
   awardRole: DiscoverAwardRole | null;
+  votes: number | null;
   item: StoredDiscoverItem;
+}
+
+export interface ReplaceFeedOptions {
+  /** The local date of tonight's chart; set on a snapshot feed to keep its ranking. */
+  snapshotDate?: string;
+  /** Replace only the entries from this place on, as when a list's later page is added. */
+  fromRank?: number;
+}
+
+export interface EntryFilter {
+  tabs?: readonly string[];
+  feedKeys?: readonly string[];
+  shelves?: readonly DiscoverShelf[];
+}
+
+const GENRE_TAB_SET = new Set<string>(DISCOVER_GENRE_TABS);
+
+/** Union of two jsonb string arrays, sorted, each value once. */
+function jsonbUnion(stored: SQL, incoming: SQL): SQL {
+  return sql`(select coalesce(jsonb_agg(distinct t.v order by t.v), '[]'::jsonb) from jsonb_array_elements_text(${stored} || ${incoming}) as t(v))`;
 }
 
 export type StoredDiscoverFeed = typeof discoverFeeds.$inferSelect;
@@ -48,6 +71,7 @@ const entryColumns = {
   awardName: discoverEntries.awardName,
   awardYear: discoverEntries.awardYear,
   awardRole: discoverEntries.awardRole,
+  votes: discoverEntries.votes,
   item: {
     id: discoverItems.id,
     goodreadsId: discoverItems.sourceId,
@@ -59,6 +83,8 @@ const entryColumns = {
     ratingsCount: discoverItems.ratingsCount,
     publishedYear: discoverItems.publishedYear,
     language: sql<DiscoverLanguage | null>`${discoverItems.language}`,
+    languages: discoverItems.languages,
+    genreTabs: discoverItems.genreTabs,
     firstSeenAt: discoverItems.firstSeenAt,
   },
 };
@@ -69,10 +95,19 @@ export class DiscoverRepository {
 
   /**
    * Replaces one feed's entries and upserts its books in one transaction. A field this feed does not
-   * carry keeps what another feed stored, and a French prize's `fr` outlives the `en` other feeds assume.
+   * carry keeps what another feed stored; languages and genre tabs add up; a French prize's `fr` request
+   * language outlives the `en` other feeds assume. A snapshot feed also keeps tonight's ranking.
    */
-  async replaceFeed(feed: FeedResult, now = new Date()): Promise<void> {
+  async replaceFeed(feed: FeedResult, now = new Date(), options: ReplaceFeedOptions = {}): Promise<void> {
     const books = [...new Map(feed.entries.map((entry) => [entry.book.goodreadsId, entry.book])).values()];
+    const filterLanguage = feed.filterLanguage ?? feed.language;
+    const tabsOf = new Map<string, Set<DiscoverGenreTab>>();
+    for (const entry of feed.entries) {
+      if (!GENRE_TAB_SET.has(entry.tab)) continue;
+      const tabs = tabsOf.get(entry.book.goodreadsId) ?? new Set<DiscoverGenreTab>();
+      tabs.add(entry.tab as DiscoverGenreTab);
+      tabsOf.set(entry.book.goodreadsId, tabs);
+    }
     await this.db.transaction(async (tx) => {
       const ids = new Map<string, number>();
       if (books.length > 0) {
@@ -90,6 +125,8 @@ export class DiscoverRepository {
               ratingsCount: book.ratingsCount,
               publishedYear: book.publishedYear,
               language: feed.language,
+              languages: filterLanguage ? [filterLanguage] : [],
+              genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
               updatedAt: now,
             })),
           )
@@ -103,14 +140,17 @@ export class DiscoverRepository {
               avgRating: sql`coalesce(excluded.avg_rating, ${discoverItems.avgRating})`,
               ratingsCount: sql`coalesce(excluded.ratings_count, ${discoverItems.ratingsCount})`,
               publishedYear: sql`coalesce(excluded.published_year, ${discoverItems.publishedYear})`,
-              language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else excluded.language end`,
+              language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
+              languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
+              genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
               updatedAt: now,
             },
           })
           .returning({ id: discoverItems.id, sourceId: discoverItems.sourceId });
         for (const row of rows) ids.set(row.sourceId, row.id);
       }
-      await tx.delete(discoverEntries).where(eq(discoverEntries.feedKey, feed.feedKey));
+      const ownEntries = eq(discoverEntries.feedKey, feed.feedKey);
+      await tx.delete(discoverEntries).where(options.fromRank ? and(ownEntries, gte(discoverEntries.rank, options.fromRank)) : ownEntries);
       if (feed.entries.length > 0) {
         await tx.insert(discoverEntries).values(
           feed.entries.map((entry) => ({
@@ -122,11 +162,30 @@ export class DiscoverRepository {
             awardName: entry.award?.name ?? null,
             awardYear: entry.award?.year ?? null,
             awardRole: entry.award?.role ?? null,
+            votes: entry.votes ?? null,
           })),
         );
       }
-      await this.recordSuccess(tx, feed.feedKey, books.length, now);
+      if (feed.snapshot && options.snapshotDate) await this.writeSnapshot(tx, feed, ids, options.snapshotDate);
+      if (!options.fromRank) await this.recordSuccess(tx, feed.feedKey, books.length, now);
     });
+  }
+
+  /** Tonight's ranking of a chart, replacing any earlier one of the same night. */
+  private async writeSnapshot(tx: Pick<Db, 'insert' | 'delete'>, feed: FeedResult, ids: ReadonlyMap<string, number>, chartDate: string) {
+    await tx
+      .delete(discoverChartSnapshots)
+      .where(and(eq(discoverChartSnapshots.feedKey, feed.feedKey), eq(discoverChartSnapshots.chartDate, chartDate)));
+    const best = new Map<number, number>();
+    for (const entry of feed.entries) {
+      const itemId = ids.get(entry.book.goodreadsId);
+      if (itemId !== undefined && (best.get(itemId) ?? Infinity) > entry.rank) best.set(itemId, entry.rank);
+    }
+    if (best.size === 0) return;
+    await tx
+      .insert(discoverChartSnapshots)
+      .values([...best].map(([itemId, rank]) => ({ feedKey: feed.feedKey, chartDate, itemId, rank })))
+      .onConflictDoNothing();
   }
 
   /** A feed with no stored books of its own, such as a Choice year index. */
@@ -163,31 +222,63 @@ export class DiscoverRepository {
     });
   }
 
-  /** Books no feed lists any more. */
+  /** Books no feed lists any more and no kept chart night ranked: the month and year standings still need those. */
   async deleteOrphanItems(): Promise<number> {
     const rows = await this.db
       .delete(discoverItems)
       .where(
-        notExists(
-          this.db
-            .select({ one: sql`1` })
-            .from(discoverEntries)
-            .where(eq(discoverEntries.itemId, discoverItems.id)),
+        and(
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(discoverEntries)
+              .where(eq(discoverEntries.itemId, discoverItems.id)),
+          ),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(discoverChartSnapshots)
+              .where(eq(discoverChartSnapshots.itemId, discoverItems.id)),
+          ),
         ),
       )
       .returning({ id: discoverItems.id });
     return rows.length;
   }
 
-  /** The entries of one tab, or of every tab when `tab` is null, with their books. */
-  async entries(tab: string | null): Promise<StoredDiscoverEntry[]> {
+  /** Entries matching every given condition, with their books, best place first. */
+  async entries(filter: EntryFilter): Promise<StoredDiscoverEntry[]> {
+    const conditions: SQL[] = [];
+    if (filter.tabs) conditions.push(filter.tabs.length ? inArray(discoverEntries.tab, [...filter.tabs]) : sql`false`);
+    if (filter.feedKeys) conditions.push(filter.feedKeys.length ? inArray(discoverEntries.feedKey, [...filter.feedKeys]) : sql`false`);
+    if (filter.shelves) conditions.push(filter.shelves.length ? inArray(discoverEntries.shelf, [...filter.shelves]) : sql`false`);
     const rows = await this.db
       .select(entryColumns)
       .from(discoverEntries)
       .innerJoin(discoverItems, eq(discoverItems.id, discoverEntries.itemId))
-      .where(tab === null ? undefined : eq(discoverEntries.tab, tab))
+      .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(asc(discoverEntries.rank), asc(discoverEntries.feedKey), asc(discoverEntries.id));
     return rows as StoredDiscoverEntry[];
+  }
+
+  /** Stored books by id, for books only the chart history still ranks. */
+  async itemsByIds(ids: readonly number[]): Promise<StoredDiscoverItem[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select(entryColumns.item)
+      .from(discoverItems)
+      .where(inArray(discoverItems.id, [...ids]));
+    return rows as StoredDiscoverItem[];
+  }
+
+  /** Stored books by Goodreads id, whether or not a feed still lists them. */
+  async itemsByGoodreadsIds(goodreadsIds: readonly string[]): Promise<StoredDiscoverItem[]> {
+    if (goodreadsIds.length === 0) return [];
+    const rows = await this.db
+      .select(entryColumns.item)
+      .from(discoverItems)
+      .where(and(eq(discoverItems.source, DISCOVER_SOURCE_GOODREADS), inArray(discoverItems.sourceId, [...goodreadsIds])));
+    return rows as StoredDiscoverItem[];
   }
 
   /** Every entry of these books, in any tab, for the "also" line on a card. */
@@ -200,22 +291,5 @@ export class DiscoverRepository {
       .where(inArray(discoverEntries.itemId, [...itemIds]))
       .orderBy(asc(discoverEntries.rank), asc(discoverEntries.id));
     return rows as StoredDiscoverEntry[];
-  }
-
-  /** Genre names of the books this user read or is reading, plus `extraBookIds`, one row per book and genre. */
-  async readGenres(userId: number, extraBookIds: readonly number[]): Promise<{ bookId: number; genre: string }[]> {
-    const read = this.db
-      .select({ bookId: userBookStatus.bookId })
-      .from(userBookStatus)
-      .where(and(eq(userBookStatus.userId, userId), inArray(userBookStatus.status, ['read', 'reading'])));
-    return this.db
-      .select({ bookId: bookGenres.bookId, genre: genres.name })
-      .from(bookGenres)
-      .innerJoin(genres, eq(genres.id, bookGenres.genreId))
-      .where(
-        extraBookIds.length > 0
-          ? or(inArray(bookGenres.bookId, read), inArray(bookGenres.bookId, [...extraBookIds]))
-          : inArray(bookGenres.bookId, read),
-      );
   }
 }

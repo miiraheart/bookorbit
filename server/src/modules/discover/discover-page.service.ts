@@ -1,0 +1,202 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  DISCOVER_GENRE_TABS,
+  type DiscoverGenreTab,
+  type DiscoverGridSort,
+  type DiscoverItem,
+  type DiscoverLanguageFilter,
+  type DiscoverShelfData,
+  type DiscoverShelfGrid,
+  type DiscoverShelfShape,
+  type DiscoverTabKey,
+  type DiscoverTabPage,
+} from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import { TRENDING_GENRES } from './discover.config';
+import { trendingFeedKey } from './discover-feeds';
+import { scoreTabs } from './discover-genres';
+import { pickHero } from './discover-hero';
+import { DiscoverHistoryRepository } from './discover-history.repository';
+import { DiscoverItemsService } from './discover-items.service';
+import { normalizePreferences } from './discover-limits';
+import { DiscoverListsRepository } from './discover-lists.repository';
+import { localDate } from './discover-night-plan';
+import { readSnapshot } from './discover-ownership';
+import { shiftDate } from './discover-rankings';
+import type { ShelfDraft, ShelfInput, ShelfPick } from './discover-shelf-input';
+import { buildShelves, tabLists } from './discover-shelves';
+import { chartFeedKey, listFeedKey } from './discover-source-feeds';
+import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_SHELF_LIMITS } from './discover-sources.config';
+import { buildTaste, isRead } from './discover-taste';
+import { DiscoverUserRepository } from './discover-user.repository';
+import { DiscoverRepository } from './discover.repository';
+
+const PAGE_LIMIT: Record<DiscoverShelfShape, number> = {
+  ranking: DISCOVER_SHELF_LIMITS.ranking,
+  row: DISCOVER_SHELF_LIMITS.row,
+  spotlight: DISCOVER_SHELF_LIMITS.row,
+  lists: DISCOVER_SHELF_LIMITS.lists,
+  compact: DISCOVER_SHELF_LIMITS.ranking,
+};
+const MIN_BOOKS = 4;
+const PERSONAL = new Set(['for-you', 'because-you-read', 'next-in-series']);
+const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'popular', 'dated'] as const;
+
+/** Places a card notes under itself; the sheet reads them all. */
+const CARD_APPEARANCES = 4;
+
+/** What a shelf's widget does not draw stays off the page: blurbs only on spotlight cards (the hero keeps its own), a few appearances per card. */
+function slim(shelf: DiscoverShelfData): DiscoverShelfData {
+  const keep = (item: DiscoverItem): DiscoverItem => ({
+    ...item,
+    description: shelf.shape === 'spotlight' ? item.description : null,
+    appearances: item.appearances.slice(0, CARD_APPEARANCES),
+  });
+  return { ...shelf, items: shelf.items.map(keep), columns: shelf.columns.map((column) => ({ ...column, items: column.items.map(keep) })) };
+}
+
+export function isDiscoverTab(tab: string): tab is DiscoverTabKey {
+  return tab === 'all' || (DISCOVER_GENRE_TABS as readonly string[]).includes(tab);
+}
+
+const GRID_ORDER: Record<DiscoverGridSort, (a: DiscoverItem, b: DiscoverItem) => number> = {
+  rank: () => 0,
+  rating: (a, b) => (b.avgRating ?? 0) - (a.avgRating ?? 0),
+  ratings: (a, b) => (b.ratingsCount ?? 0) - (a.ratingsCount ?? 0),
+  newest: (a, b) => (b.publishedYear ?? 0) - (a.publishedYear ?? 0) || b.firstSeenAt.localeCompare(a.firstSeenAt),
+};
+
+/** A tab's shelves and its "See all" grids. Reads only what the nightly refresh stored. */
+@Injectable()
+export class DiscoverPageService {
+  /** Swapped in tests to pin the day. */
+  now: () => number = () => Date.now();
+
+  constructor(
+    private readonly repo: DiscoverRepository,
+    private readonly history: DiscoverHistoryRepository,
+    private readonly lists: DiscoverListsRepository,
+    private readonly users: DiscoverUserRepository,
+    private readonly goodreads: GoodreadsRepository,
+    private readonly items: DiscoverItemsService,
+  ) {}
+
+  /** Her genre tabs by books read, most first, and their scores. */
+  async tabScores(userId: number): Promise<Map<DiscoverGenreTab, number>> {
+    const { readBookIds } = readSnapshot(await this.goodreads.findSnapshot(userId));
+    return scoreTabs(await this.users.readGenres(userId, readBookIds));
+  }
+
+  private async input(user: RequestUser, tab: DiscoverTabKey, lang: DiscoverLanguageFilter): Promise<ShelfInput> {
+    const today = localDate(this.now());
+    const [scores, snapshot, library, lists] = await Promise.all([
+      this.tabScores(user.id),
+      this.goodreads.findSnapshot(user.id),
+      this.users.readBooks(user.id),
+      this.lists.all(),
+    ]);
+    const topTabs = [...scores]
+      .filter(([, score]) => score > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key]) => key);
+    const listKeys = tabLists({ tab, topTabs, lists })
+      .filter((list) => list.pages > 0)
+      .slice(0, DISCOVER_SHELF_LIMITS.lists)
+      .map((list) => listFeedKey(list.id));
+    const chartKeys = [
+      ...CHART_FEEDS.map((chart) => chartFeedKey(chart.country, chart.period)),
+      ...TRENDING_GENRES.filter((genre) => tab === 'all' || genre.tab === tab).map((genre) => trendingFeedKey(genre.slug)),
+    ];
+    const [base, listed, history] = await Promise.all([
+      this.repo.entries({ shelves: NON_LIST_SHELVES, ...(tab === 'all' ? {} : { tabs: [tab, 'all'] }) }),
+      this.repo.entries({ feedKeys: listKeys }),
+      this.history.snapshots(chartKeys, shiftDate(today, -(DISCOVER_HISTORY.yearDays + DISCOVER_HISTORY.monthDays))),
+    ]);
+    const entries = [...base, ...listed];
+    const items = new Map(entries.map((entry) => [entry.item.id, entry.item]));
+    const missing = [...new Set(history.map((row) => row.itemId))].filter((id) => !items.has(id));
+    for (const item of await this.repo.itemsByIds(missing)) items.set(item.id, item);
+    return { tab, lang, today, topTabs, entries, items, history, lists, taste: buildTaste(snapshot, library, scores) };
+  }
+
+  async page(user: RequestUser, tab: string, lang: DiscoverLanguageFilter): Promise<DiscoverTabPage> {
+    if (!isDiscoverTab(tab)) throw new NotFoundException(`Unknown Discover tab ${tab}`);
+    const [input, stored] = await Promise.all([this.input(user, tab, lang), this.users.preferences(user.id)]);
+    const preferences = normalizePreferences(stored);
+    const drafts = buildShelves(input);
+    const shown = preferences.order
+      .filter((key) => !preferences.hidden.includes(key))
+      .flatMap((key) => drafts.filter((shelf) => shelf.key === key))
+      .map((shelf) => ({
+        ...shelf,
+        total: shelf.shape === 'lists' ? shelf.lists.length : shelf.picks.length,
+        picks: shelf.picks.slice(0, PAGE_LIMIT[shelf.shape]),
+      }));
+    const decorated = await this.items.prepare(
+      user,
+      shown.flatMap((shelf) => [...shelf.picks, ...shelf.columns.flatMap((column) => column.picks)].map((p) => p.item)),
+      tab,
+    );
+    const shelves = shown
+      .map((shelf) => this.toShelf(shelf, decorated.toItem, input))
+      .filter(
+        (shelf) =>
+          (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
+      );
+    const hero = pickHero(shelves, input.today);
+    return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards };
+  }
+
+  /** Personal shelves leave out books she already holds and has read: the library knows those, the feeds do not. */
+  private toShelf(shelf: ShelfDraft & { total: number }, toItem: (p: ShelfPick) => DiscoverItem, input: ShelfInput): DiscoverShelfData {
+    const readHeld = (item: DiscoverItem) => item.bookIds.some((id) => input.taste.readBookIds.has(id));
+    const items = shelf.picks.map(toItem).filter((item) => !PERSONAL.has(shelf.key) || !readHeld(item));
+    return {
+      id: shelf.id,
+      key: shelf.key,
+      shape: shelf.shape,
+      titleParams: shelf.titleParams,
+      basis: shelf.basis,
+      items,
+      lists: shelf.lists.slice(0, PAGE_LIMIT.lists),
+      columns: shelf.columns.map((column) => ({
+        period: column.period,
+        basis: column.basis,
+        comparedWith: column.comparedWith,
+        items: column.picks.map(toItem),
+      })),
+      prizes: shelf.prizes,
+      total: shelf.total,
+      comparedWith: shelf.comparedWith,
+    };
+  }
+
+  /** "See all": one shelf in full, up to 100 books, in the order asked for. */
+  async grid(user: RequestUser, id: string, tab: string, lang: DiscoverLanguageFilter, sort: DiscoverGridSort): Promise<DiscoverShelfGrid> {
+    if (!isDiscoverTab(tab)) throw new NotFoundException(`Unknown Discover tab ${tab}`);
+    const input = await this.input(user, tab, lang);
+    const shelf = buildShelves(input).find((candidate) => candidate.id === id);
+    if (!shelf) throw new NotFoundException(`No Discover shelf ${id} on ${tab}`);
+    const picks = shelf.picks.slice(0, DISCOVER_SHELF_LIMITS.grid).filter((p) => !PERSONAL.has(shelf.key) || !isRead(input.taste, p.item));
+    const decorated = await this.items.prepare(
+      user,
+      picks.map((p) => p.item),
+      tab,
+    );
+    const items = picks.map(decorated.toItem).sort(GRID_ORDER[sort]);
+    return {
+      id: shelf.id,
+      key: shelf.key,
+      tab,
+      lang,
+      sort,
+      titleParams: shelf.titleParams,
+      basis: shelf.basis,
+      items,
+      lists: shelf.lists.slice(0, DISCOVER_SHELF_LIMITS.grid),
+      cards: decorated.cards,
+    };
+  }
+}

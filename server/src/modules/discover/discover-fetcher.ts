@@ -3,6 +3,7 @@ import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { readBoundedText } from '../../common/utils/bounded-response';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_BASE_URL, GOODREADS_HOSTS } from './discover.config';
+import { DiscoverPace } from './discover-pace';
 
 /** Goodreads asked for proof of a browser: the whole pass stops instead of pressing on. */
 export class DiscoverChallengeError extends Error {
@@ -74,14 +75,17 @@ function isRetryable(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
-/** One polite Goodreads session per refresh run: one request at a time, spaced, capped, every retry counted. */
+/**
+ * One polite Goodreads session: one request at a time, spaced, capped, every retry counted. Sessions
+ * sharing a pace (the nightly pass and pages opened on demand) never overlap and keep the spacing between them.
+ */
 export class DiscoverFetcher {
   private sent = 0;
-  private lastSentAt: number | null = null;
 
   constructor(
     private readonly deps: DiscoverFetchDeps = defaultFetchDeps,
     private readonly limits: DiscoverPoliteness = DISCOVER_POLITENESS,
+    private readonly pace: DiscoverPace = new DiscoverPace(),
   ) {}
 
   get requests(): number {
@@ -105,14 +109,18 @@ export class DiscoverFetcher {
     }
   }
 
-  private async send(path: string): Promise<Answer> {
+  private send(path: string): Promise<Answer> {
+    return this.pace.exclusive(() => this.sendNow(path));
+  }
+
+  private async sendNow(path: string): Promise<Answer> {
     if (this.sent >= this.limits.maxRequestsPerRun) throw new DiscoverRequestCapError(this.limits.maxRequestsPerRun);
-    if (this.lastSentAt !== null) {
-      const wait = this.lastSentAt + this.limits.spacingMs - this.deps.now();
+    if (this.pace.lastSentAt !== null) {
+      const wait = this.pace.lastSentAt + this.limits.spacingMs - this.deps.now();
       if (wait > 0) await this.deps.sleep(wait);
     }
     this.sent += 1;
-    this.lastSentAt = this.deps.now();
+    this.pace.lastSentAt = this.deps.now();
     try {
       const res = await this.deps.fetch(`${GOODREADS_BASE_URL}${path}`, {
         headers: DISCOVER_HEADERS,
@@ -133,7 +141,7 @@ export class DiscoverFetcher {
       if (err instanceof ProviderThrottleError) return { status: 429, body: '', retryAfterSeconds: err.retryAfterSeconds };
       throw err;
     } finally {
-      this.lastSentAt = this.deps.now();
+      this.pace.lastSentAt = this.deps.now();
     }
   }
 }

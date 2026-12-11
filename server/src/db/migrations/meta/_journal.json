@@ -1296,6 +1296,13 @@
       "when": 1796938336601,
       "tag": "0185_fork_add_release_wish_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1796937670062,
+      "tag": "0186_fork_extend_discover",
+      "breakpoints": true
     }
   ]
 }
