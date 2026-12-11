@@ -1,10 +1,10 @@
 import 'reflect-metadata';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { UserWallpaperController } from './user-wallpaper.controller';
+import { UserWallpaperController, WALLPAPER_UPLOAD_THROTTLE } from './user-wallpaper.controller';
 
 const opened: Array<{ destroy(): void }> = [];
 
@@ -57,15 +57,15 @@ describe('UserWallpaperController', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it('reads only the signed-in user wallpaper', async () => {
-    await controller.getMyWallpaper(user, fakeReply() as never);
+  it('reads the signed-in user wallpaper when the id is their own', async () => {
+    await controller.getWallpaper(user, 9, fakeReply() as never);
     expect(wallpapers.find).toHaveBeenCalledWith(9);
   });
 
   it('serves a versioned request with a year of private cache', async () => {
     const reply = fakeReply();
 
-    await controller.getMyWallpaper(user, reply as never, String(version));
+    await controller.getWallpaper(user, 9, reply as never, String(version));
 
     expect(reply.statusCode).toBe(200);
     expect(reply.contentType).toBe('image/webp');
@@ -79,29 +79,43 @@ describe('UserWallpaperController', () => {
 
   it('asks the browser to revalidate an unversioned or stale request', async () => {
     const reply = fakeReply();
-    await controller.getMyWallpaper(user, reply as never, '1');
+    await controller.getWallpaper(user, 9, reply as never, '1');
     expect(reply.headers['Cache-Control']).toBe('private, no-cache');
   });
 
   it('answers 304 to a matching ETag or a fresh If-Modified-Since', async () => {
     const byTag = fakeReply();
-    await controller.getMyWallpaper(user, byTag as never, undefined, `"${version}"`);
+    await controller.getWallpaper(user, 9, byTag as never, undefined, `"${version}"`);
     expect(byTag.statusCode).toBe(304);
 
     const byDate = fakeReply();
-    await controller.getMyWallpaper(user, byDate as never, undefined, undefined, modifiedAt.toUTCString());
+    await controller.getWallpaper(user, 9, byDate as never, undefined, undefined, modifiedAt.toUTCString());
     expect(byDate.statusCode).toBe(304);
 
     const stale = fakeReply();
-    await controller.getMyWallpaper(user, stale as never, undefined, '"1"');
+    await controller.getWallpaper(user, 9, stale as never, undefined, '"1"');
     expect(stale.statusCode).toBe(200);
+  });
+
+  it('refuses another user id, even an admin asking, without touching the disk', async () => {
+    const admin = { id: 1, isSuperuser: true, permissions: [] } as never;
+
+    await expect(controller.getWallpaper(admin, 9, fakeReply() as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(wallpapers.find).not.toHaveBeenCalled();
+  });
+
+  it('throttles uploads to six a minute', () => {
+    expect(WALLPAPER_UPLOAD_THROTTLE).toEqual({ default: { limit: 6, ttl: 60_000 } });
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', UserWallpaperController.prototype.uploadMyWallpaper)).toBe(6);
+    expect(Reflect.getMetadata('THROTTLER:TTLdefault', UserWallpaperController.prototype.uploadMyWallpaper)).toBe(60_000);
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', UserWallpaperController.prototype.getWallpaper)).toBeUndefined();
   });
 
   it('answers 404 when the user has none', async () => {
     wallpapers.find.mockResolvedValue(null);
     const reply = fakeReply();
 
-    await controller.getMyWallpaper(user, reply as never);
+    await controller.getWallpaper(user, 9, reply as never);
 
     expect(reply.statusCode).toBe(404);
   });

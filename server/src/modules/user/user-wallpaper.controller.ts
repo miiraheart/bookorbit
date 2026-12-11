@@ -1,5 +1,21 @@
 import { AuditAction, AuditResource, Permission } from '@bookorbit/types';
-import { BadRequestException, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
 import { createReadStream } from 'fs';
 
@@ -12,12 +28,14 @@ import { isMultipartFileTooLargeError } from './user.controller';
 import { MAX_USER_WALLPAPER_BYTES, UserWallpaperService } from './user-wallpaper.service';
 
 const TOO_LARGE = 'Image exceeds 10 MB limit';
+export const WALLPAPER_UPLOAD_THROTTLE = { default: { limit: 6, ttl: 60_000 } };
 
 @Controller('users')
 export class UserWallpaperController {
   constructor(private readonly wallpapers: UserWallpaperService) {}
 
   @Post('me/wallpaper')
+  @Throttle(WALLPAPER_UPLOAD_THROTTLE)
   @ForbidPermission(Permission.DemoRestricted, 'Demo-restricted account cannot edit account settings')
   @Auditable({
     action: AuditAction.UserSelfUpdate,
@@ -51,14 +69,16 @@ export class UserWallpaperController {
     await this.wallpapers.remove(user.id);
   }
 
-  @Get('me/wallpaper')
-  async getMyWallpaper(
+  @Get(':id/wallpaper')
+  async getWallpaper(
     @CurrentUser() user: RequestUser,
+    @Param('id', ParseIntPipe) id: number,
     @Res() reply: FastifyReply,
     @Query('v') version?: string,
     @Headers('if-none-match') ifNoneMatch?: string,
     @Headers('if-modified-since') ifModifiedSince?: string,
   ) {
+    if (id !== user.id) throw new ForbiddenException('A wallpaper is only readable by its owner');
     const stored = await this.wallpapers.find(user.id);
     if (!stored) {
       reply.status(404).send({ message: 'No wallpaper' });

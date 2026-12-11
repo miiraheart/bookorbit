@@ -887,12 +887,13 @@ describe('Users admin lifecycle (e2e)', { timeout: 180_000 }, () => {
 
     it('keeps an uploaded wallpaper readable by its owner only', async () => {
       const url = '/api/v1/users/me/wallpaper';
+      const ownUrl = `/api/v1/users/${regularA.userId}/wallpaper`;
       const upload = (content: Buffer, fileName: string, type: string) => uploadAvatar(regularA.accessToken, fileName, content, type, url);
-      const read = (token: string, extra: Record<string, string> = {}, query = '') =>
-        ctx.app.inject({ method: 'GET', url: `${url}${query}`, headers: { ...authHeader(token), ...extra } });
+      const read = (token: string, extra: Record<string, string> = {}, query = '', target = ownUrl) =>
+        ctx.app.inject({ method: 'GET', url: `${target}${query}`, headers: { ...authHeader(token), ...extra } });
 
       expect((await read(regularA.accessToken)).statusCode).toBe(404);
-      expect((await ctx.app.inject({ method: 'GET', url })).statusCode).toBe(401);
+      expect((await ctx.app.inject({ method: 'GET', url: ownUrl })).statusCode).toBe(401);
 
       const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>');
       expectError(await upload(svg, 'wall.svg', 'image/svg+xml'), 400, 'Unsupported image format');
@@ -910,7 +911,9 @@ describe('Users admin lifecycle (e2e)', { timeout: 180_000 }, () => {
       expect(own.headers['cache-control']).toBe('private, max-age=31536000, immutable');
       expect((await read(regularA.accessToken, { 'if-none-match': `"${version}"` })).statusCode).toBe(304);
 
-      expect((await read(regularB.accessToken)).statusCode).toBe(404);
+      expectError(await read(regularB.accessToken), 403, 'only readable by its owner');
+      expectError(await read(manageUsersAdmin.accessToken), 403, 'only readable by its owner');
+      expect((await read(regularB.accessToken, {}, '', `/api/v1/users/${regularB.userId}/wallpaper`)).statusCode).toBe(404);
 
       const removed = await ctx.app.inject({ method: 'DELETE', url, headers: authHeader(regularA.accessToken) });
       expect(removed.statusCode).toBe(204);
