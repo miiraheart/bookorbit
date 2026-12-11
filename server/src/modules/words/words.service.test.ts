@@ -1,0 +1,128 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { RequestUser } from '../../common/types/request-user';
+import type { WordRow } from '../../db/schema';
+import type { AnnotationService } from '../annotation/annotation.service';
+import type { BookService } from '../book/book.service';
+import { Lemmatizer } from './lexique/lemmatizer';
+import type { WordsLookupService } from './words-lookup.service';
+import type { WordsRepository } from './words.repository';
+import { cleanTranslations, WordsService } from './words.service';
+
+const reader = { id: 3 } as RequestUser;
+const now = new Date('2026-12-11T10:00:00Z');
+const row = (patch: Partial<WordRow> = {}): WordRow => ({
+  id: 5,
+  userId: 3,
+  language: 'fr',
+  lemma: 'chuchoter',
+  pos: 'VER',
+  status: 'new',
+  translations: ['whispered'],
+  notes: null,
+  definition: null,
+  createdAt: now,
+  updatedAt: now,
+  ...patch,
+});
+
+function setup() {
+  const repo = {
+    findByLemma: vi.fn(() => Promise.resolve(null as WordRow | null)),
+    findById: vi.fn(() => Promise.resolve(row() as WordRow | null)),
+    insertWord: vi.fn((values: Partial<WordRow>) => Promise.resolve(row(values))),
+    updateWord: vi.fn((_user: number, _id: number, patch: Partial<WordRow>) => Promise.resolve(row(patch) as WordRow | null)),
+    deleteWord: vi.fn(() => Promise.resolve([{ bookId: 9, annotationId: 77 }] as { bookId: number; annotationId: number }[] | null)),
+    deleteOccurrence: vi.fn(),
+    insertOccurrence: vi.fn(() => Promise.resolve({})),
+    ownsAnnotation: vi.fn(() => Promise.resolve(true)),
+    activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
+    occurrencesOf: vi.fn(() => Promise.resolve([])),
+    list: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
+    savedLemmas: vi.fn(() => Promise.resolve([{ lemma: 'chuchoter', status: 'learning', surfaces: ['Chuchotait'] }])),
+  };
+  const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)), verifyFileAccess: vi.fn(() => Promise.resolve({ bookId: 9 })) };
+  const annotations = { deleteAnnotation: vi.fn(() => Promise.resolve(undefined)) };
+  const lookup = { keepLookup: vi.fn(() => Promise.resolve(undefined)) };
+  const lemmatizer = new Lemmatizer(() => 'chuchotait\tchuchoter\tVER\tind:imp:3s;\t4\nchuchoter\tchuchoter\tVER\tinf;\t3');
+  const service = new WordsService(
+    repo as unknown as WordsRepository,
+    books as unknown as BookService,
+    annotations as unknown as AnnotationService,
+    lookup as unknown as WordsLookupService,
+    lemmatizer,
+  );
+  return { repo, books, annotations, lookup, service };
+}
+
+const request = {
+  lemma: 'Chuchoter',
+  translations: ['whispered', ' Whispered ', 'murmured'],
+  surface: 'chuchotait',
+  sentence: 'Elle  chuchotait.',
+  bookId: 9,
+  bookFileId: 24,
+  annotationId: 77,
+  fragment: 'ch.xhtml#s1',
+};
+
+describe('WordsService', () => {
+  let ctx: ReturnType<typeof setup>;
+  beforeEach(() => (ctx = setup()));
+
+  it('saves a new word for the signed-in reader, in the open lesson, after checking the book and file', async () => {
+    await ctx.service.save(reader, request);
+    expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(9, reader);
+    expect(ctx.books.verifyFileAccess).toHaveBeenCalledWith(24, reader);
+    expect(ctx.repo.ownsAnnotation).toHaveBeenCalledWith(3, 9, 77);
+    expect(ctx.repo.insertWord).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 3, lemma: 'chuchoter', translations: ['whispered', 'murmured'] }),
+    );
+    expect(ctx.repo.insertOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 3, sessionId: 12, sentence: 'Elle chuchotait.', annotationId: 77 }),
+    );
+    expect(ctx.lookup.keepLookup).toHaveBeenCalledWith('chuchotait', 'Elle chuchotait.');
+  });
+
+  it('adds a new occurrence to a lemma already saved, keeping her edited translations first', async () => {
+    ctx.repo.findByLemma.mockResolvedValueOnce(row({ translations: ['to whisper'] }));
+    await ctx.service.save(reader, request);
+    expect(ctx.repo.insertWord).not.toHaveBeenCalled();
+    expect(ctx.repo.updateWord).toHaveBeenCalledWith(3, 5, expect.objectContaining({ translations: ['to whisper', 'whispered', 'murmured'] }));
+  });
+
+  it("refuses a highlight that is not the reader's, and a file from another book", async () => {
+    ctx.repo.ownsAnnotation.mockResolvedValueOnce(false);
+    await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(BadRequestException);
+    ctx.books.verifyFileAccess.mockResolvedValueOnce({ bookId: 10 });
+    await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(BadRequestException);
+    expect(ctx.repo.insertOccurrence).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for another reader's word, since every query is scoped to the reader", async () => {
+    ctx.repo.findById.mockResolvedValueOnce(null);
+    await expect(ctx.service.get(reader, 5)).rejects.toBeInstanceOf(NotFoundException);
+    expect(ctx.repo.findById).toHaveBeenCalledWith(3, 5);
+    ctx.repo.updateWord.mockResolvedValueOnce(null);
+    await expect(ctx.service.update(reader, 5, { status: 'known' })).rejects.toBeInstanceOf(NotFoundException);
+    ctx.repo.deleteWord.mockResolvedValueOnce(null);
+    await expect(ctx.service.remove(reader, 5)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('removes the highlights a deleted word drew', async () => {
+    await ctx.service.remove(reader, 5);
+    expect(ctx.repo.deleteWord).toHaveBeenCalledWith(3, 5);
+    expect(ctx.annotations.deleteAnnotation).toHaveBeenCalledWith(9, 77, reader);
+  });
+
+  it('lists the written forms of saved lemmas for underlining', async () => {
+    const lemmas = await ctx.service.savedLemmas(reader, 9);
+    expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(9, reader);
+    expect(lemmas).toEqual([{ lemma: 'chuchoter', status: 'learning', forms: expect.arrayContaining(['chuchotait', 'chuchoter']) }]);
+  });
+
+  it('cleans translations: trimmed, no duplicates, at most eight', () => {
+    expect(cleanTranslations(['a', ' A ', '', 3, ...'bcdefghij'.split('')])).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+  });
+});

@@ -212,6 +212,8 @@ export const ANKI_NOTE_FIELDS = [
 export type AnkiNoteField = (typeof ANKI_NOTE_FIELDS)[number];
 export const ANKI_NOTE_TYPE_NAME = "BookOrbit Word";
 export const ANKI_NOTE_TYPE_ID = 1797011000001;
+/** Fixed so note GUIDs stay the same whatever the deck is called. */
+export const ANKI_DECK_ID = 1797011000002;
 
 export interface AnkiNotePayload {
   wordId: number;

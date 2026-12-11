@@ -1,0 +1,121 @@
+/*
+ * Reverso response parsing.
+ *
+ * The TranslateWord and TranslateSegment shapes follow Overmiind/ReversoAPI
+ * (https://github.com/Overmiind/ReversoAPI), and the conjugation table reading follows the idea of
+ * s0ftik3/reverso-api (https://github.com/s0ftik3/reverso-api). Both are under the MIT License:
+ *
+ *   Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+ *   and associated documentation files (the "Software"), to deal in the Software without
+ *   restriction, including without limitation the rights to use, copy, modify, merge, publish,
+ *   distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+ *   Software is furnished to do so, subject to the following conditions: The above copyright
+ *   notice and this permission notice shall be included in all copies or substantial portions of
+ *   the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+ *
+ * This is a port of the logic, not a copy of either code base.
+ */
+import { load } from 'cheerio';
+import type { WordConjugation, WordConjugationTense, WordExample, WordTranslation } from '@bookorbit/types';
+
+export const MAX_TRANSLATIONS = 6;
+export const MAX_EXAMPLES = 4;
+
+export class ReversoReplyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReversoReplyError';
+  }
+}
+
+interface RawContext {
+  source?: unknown;
+  target?: unknown;
+}
+
+interface RawTranslation {
+  translation?: unknown;
+  count?: unknown;
+  pos?: unknown;
+  isGrayed?: unknown;
+  contexts?: unknown;
+}
+
+export interface ParsedTranslation {
+  translations: WordTranslation[];
+  examples: WordExample[];
+}
+
+/** Keeps only Reverso's own `<em>` marks; every other tag in an example is dropped as text. */
+export function cleanExample(html: string): string {
+  return html
+    .replace(/<(?!\/?em>)[^>]*>/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isUsableTranslation(raw: RawTranslation): boolean {
+  const text = typeof raw.translation === 'string' ? raw.translation.trim() : '';
+  return text.length > 0 && text !== '...' && raw.isGrayed !== true;
+}
+
+/**
+ * Reads a TranslateWord or TranslateSegment reply. A reply that says it failed, or that has no
+ * source block, is an error: the caller treats it as Reverso being unavailable.
+ */
+export function parseTranslation(json: unknown): ParsedTranslation {
+  if (!json || typeof json !== 'object') throw new ReversoReplyError('Reverso sent no JSON object');
+  const reply = json as { success?: unknown; error?: unknown; sources?: unknown };
+  if (reply.success === false || reply.error === true) throw new ReversoReplyError('Reverso reported a failure');
+  if (!Array.isArray(reply.sources)) throw new ReversoReplyError('Reverso sent no sources');
+
+  const translations: WordTranslation[] = [];
+  const examples: WordExample[] = [];
+  const seen = new Set<string>();
+  for (const source of reply.sources as { translations?: unknown }[]) {
+    if (!Array.isArray(source?.translations)) continue;
+    const fromSource: WordTranslation[] = [];
+    for (const raw of source.translations as RawTranslation[]) {
+      const contexts = Array.isArray(raw.contexts) ? (raw.contexts as RawContext[]) : [];
+      for (const context of contexts) {
+        if (examples.length >= MAX_EXAMPLES) break;
+        if (typeof context.source !== 'string' || typeof context.target !== 'string') continue;
+        const example = { source: cleanExample(context.source), target: cleanExample(context.target) };
+        if (example.source && example.target && !examples.some((e) => e.source === example.source)) examples.push(example);
+      }
+      if (!isUsableTranslation(raw)) continue;
+      const text = (raw.translation as string).trim();
+      const key = text.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      fromSource.push({
+        text,
+        count: typeof raw.count === 'number' && Number.isFinite(raw.count) ? raw.count : 0,
+        pos: typeof raw.pos === 'string' && raw.pos.trim() ? raw.pos.trim() : null,
+      });
+    }
+    // The first source is the form as written; later ones (its base form) come after it.
+    translations.push(...fromSource.sort((a, b) => b.count - a.count));
+  }
+  return { translations: translations.slice(0, MAX_TRANSLATIONS), examples };
+}
+
+/** Reads the conjugator page: one entry per mood and tense, with the person and form joined. */
+export function parseConjugation(html: string, infinitive: string): WordConjugation {
+  const $ = load(html);
+  const tenses: WordConjugationTense[] = [];
+  $('.blue-box-wrap').each((_, box) => {
+    const title = ($(box).attr('mobile-title') ?? '').trim();
+    const tense = $(box).children('p').first().text().trim();
+    const forms = $(box)
+      .find('ul.wrap-verbs-listing > li')
+      .map((__, li) => $(li).text().replace(/\s+/g, ' ').trim())
+      .get()
+      .filter(Boolean);
+    if (!tense || forms.length === 0) return;
+    const mood = title && title.endsWith(tense) ? title.slice(0, title.length - tense.length).trim() : title;
+    tenses.push({ mood: mood || tense, tense, forms });
+  });
+  if (tenses.length === 0) throw new ReversoReplyError('The conjugator page has no table');
+  return { infinitive, tenses };
+}
