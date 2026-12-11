@@ -57,6 +57,12 @@ export const NotificationType = {
   WatchAvailable: "watch_available",
   /** Only a release below the wish was found, and the follow asked to hear about it. */
   WatchBelowWish: "watch_below_wish",
+  /** A release better than the copy on the shelf was found. */
+  WatchUpgradeAvailable: "watch_upgrade_available",
+  /** A better edition landed beside the old copy, which waits for her answer. */
+  WatchUpgradeLanded: "watch_upgrade_landed",
+  /** Patience moved a follow's "satisfied at" down a tier. */
+  WatchPatience: "watch_patience",
   /** The next book of a followed series is now in the library. */
   WatchLanded: "watch_landed",
   /** "Follow this series?", asked when a book of a series that is not followed was finished. */
@@ -160,6 +166,9 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationTypeMe
   [NotificationType.WatchAvailable]: { category: "watches", severity: "success" },
   [NotificationType.WatchBelowWish]: { category: "watches", severity: "warning" },
   [NotificationType.WatchLanded]: { category: "watches", severity: "success" },
+  [NotificationType.WatchUpgradeAvailable]: { category: "watches", severity: "success" },
+  [NotificationType.WatchUpgradeLanded]: { category: "watches", severity: "warning" },
+  [NotificationType.WatchPatience]: { category: "watches", severity: "success" },
   [NotificationType.SeriesFollowPrompt]: { category: "watches", severity: "success" },
   [NotificationType.SeriesDigest]: { category: "watches", severity: "success" },
 };

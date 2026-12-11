@@ -63,6 +63,9 @@ export const NOTIFICATION_PUSH_DEFAULTS: Record<NotificationType, boolean> = {
   [NotificationType.WatchAvailable]: true,
   [NotificationType.WatchBelowWish]: true,
   [NotificationType.WatchLanded]: true,
+  [NotificationType.WatchUpgradeAvailable]: true,
+  [NotificationType.WatchUpgradeLanded]: true,
+  [NotificationType.WatchPatience]: true,
   [NotificationType.SeriesFollowPrompt]: true,
   [NotificationType.SeriesDigest]: true,
 };

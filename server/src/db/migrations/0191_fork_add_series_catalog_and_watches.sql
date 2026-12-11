@@ -101,9 +101,23 @@ CREATE TABLE IF NOT EXISTS "watch_tracks" (
 	"next_search_at" timestamp with time zone,
 	"request_id" integer,
 	"satisfied_book_id" integer,
+	"upgrade_from_book_id" integer,
+	"patience_steps" integer DEFAULT 0 NOT NULL,
 	"paused_until" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "watch_upgrades" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"track_id" integer,
+	"old_book_id" integer NOT NULL,
+	"new_book_id" integer NOT NULL,
+	"status" varchar(10) DEFAULT 'pending' NOT NULL,
+	"moved" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"answered_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "watches" (
@@ -122,6 +136,7 @@ CREATE TABLE IF NOT EXISTS "watches" (
 	"alert_below_wish" boolean DEFAULT false NOT NULL,
 	"cutoff_tiers" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"language" varchar(10),
+	"patience_days" integer,
 	"stopped_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -133,6 +148,9 @@ ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "is_completed" boolean;--> st
 ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "completed_pinned" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "total_override" integer;--> statement-breakpoint
 ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "catalog_checked_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "patience_days" integer;--> statement-breakpoint
+ALTER TABLE "watch_tracks" ADD COLUMN IF NOT EXISTS "upgrade_from_book_id" integer;--> statement-breakpoint
+ALTER TABLE "watch_tracks" ADD COLUMN IF NOT EXISTS "patience_steps" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 DO $$ BEGIN
 	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'series_follow_prompts_user_id_users_id_fk' AND conrelid = 'public.series_follow_prompts'::regclass) THEN
 		ALTER TABLE "series_follow_prompts" ADD CONSTRAINT "series_follow_prompts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
@@ -229,6 +247,31 @@ DO $$ BEGIN
 	END IF;
 END $$;--> statement-breakpoint
 DO $$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'watch_tracks_upgrade_from_book_id_books_id_fk' AND conrelid = 'public.watch_tracks'::regclass) THEN
+		ALTER TABLE "watch_tracks" ADD CONSTRAINT "watch_tracks_upgrade_from_book_id_books_id_fk" FOREIGN KEY ("upgrade_from_book_id") REFERENCES "public"."books"("id") ON DELETE set null ON UPDATE no action;
+	END IF;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'watch_upgrades_user_id_users_id_fk' AND conrelid = 'public.watch_upgrades'::regclass) THEN
+		ALTER TABLE "watch_upgrades" ADD CONSTRAINT "watch_upgrades_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+	END IF;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'watch_upgrades_track_id_watch_tracks_id_fk' AND conrelid = 'public.watch_upgrades'::regclass) THEN
+		ALTER TABLE "watch_upgrades" ADD CONSTRAINT "watch_upgrades_track_id_watch_tracks_id_fk" FOREIGN KEY ("track_id") REFERENCES "public"."watch_tracks"("id") ON DELETE set null ON UPDATE no action;
+	END IF;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'watch_upgrades_old_book_id_books_id_fk' AND conrelid = 'public.watch_upgrades'::regclass) THEN
+		ALTER TABLE "watch_upgrades" ADD CONSTRAINT "watch_upgrades_old_book_id_books_id_fk" FOREIGN KEY ("old_book_id") REFERENCES "public"."books"("id") ON DELETE cascade ON UPDATE no action;
+	END IF;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'watch_upgrades_new_book_id_books_id_fk' AND conrelid = 'public.watch_upgrades'::regclass) THEN
+		ALTER TABLE "watch_upgrades" ADD CONSTRAINT "watch_upgrades_new_book_id_books_id_fk" FOREIGN KEY ("new_book_id") REFERENCES "public"."books"("id") ON DELETE cascade ON UPDATE no action;
+	END IF;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
 	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'watches_user_id_users_id_fk' AND conrelid = 'public.watches'::regclass) THEN
 		ALTER TABLE "watches" ADD CONSTRAINT "watches_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 	END IF;
@@ -256,6 +299,8 @@ CREATE INDEX IF NOT EXISTS "watch_events_watch_idx" ON "watch_events" USING btre
 CREATE UNIQUE INDEX IF NOT EXISTS "watch_seen_releases_track_key_uidx" ON "watch_seen_releases" USING btree ("track_id","release_key");--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "watch_tracks_watch_kind_uidx" ON "watch_tracks" USING btree ("watch_id","media_kind");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "watch_tracks_next_search_idx" ON "watch_tracks" USING btree ("state","next_search_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "watch_upgrades_user_status_idx" ON "watch_upgrades" USING btree ("user_id","status");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "watch_upgrades_old_new_uidx" ON "watch_upgrades" USING btree ("old_book_id","new_book_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "watches_user_idx" ON "watches" USING btree ("user_id","kind");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "watches_parent_idx" ON "watches" USING btree ("parent_id");--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "watches_user_series_uidx" ON "watches" USING btree ("user_id","series_id") WHERE "watches"."kind" = 'series' and "watches"."stopped_at" is null;--> statement-breakpoint

@@ -5,10 +5,12 @@ import { NotificationType, type SeriesFollowPromptItem } from '@bookorbit/types'
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { SYSTEM_TIME_ZONE } from '../../common/utils/timezone.utils';
 import { AuthService } from '../auth/auth.service';
 import { NotificationService } from '../notification/notification.service';
 import { SeriesFactsRepository } from '../series-catalog/series-facts.repository';
 import { countsTowardComplete } from '../series-catalog/series-state';
+import { SeriesSettingsRepository } from '../series-catalog/series-settings.repository';
 import { SeriesViewService } from '../series-catalog/series-view.service';
 import { SeriesNudgesRepository } from './series-nudges.repository';
 import { WatchesRepository } from './watches.repository';
@@ -34,6 +36,15 @@ export function finishedOnePerSeries<T extends { userId: number; seriesId: numbe
   const groups = new Map<string, T[]>();
   for (const row of rows) groups.set(`${row.userId}:${row.seriesId}`, [...(groups.get(`${row.userId}:${row.seriesId}`) ?? []), row]);
   return [...groups.values()].filter((group) => group.length <= 2).map((group) => group[group.length - 1]!);
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The weekday (0 is Sunday) and hour of a moment in a time zone. */
+export function localDayAndHour(date: Date, timeZone: string): { day: number; hour: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const weekday = parts.find((part) => part.type === 'weekday')?.value ?? 'Sun';
+  return { day: WEEKDAYS.indexOf(weekday), hour: Number(parts.find((part) => part.type === 'hour')?.value ?? 0) };
 }
 
 export interface DigestContent {
@@ -68,6 +79,7 @@ export class SeriesNudgesService {
     private readonly facts: SeriesFactsRepository,
     private readonly auth: AuthService,
     private readonly notifications: NotificationService,
+    private readonly settings: SeriesSettingsRepository,
   ) {}
 
   @SystemCron(CronExpression.EVERY_HOUR)
@@ -81,9 +93,16 @@ export class SeriesNudgesService {
     }
   }
 
-  @SystemCron('0 9 * * 0')
-  async weeklyDigest(): Promise<void> {
-    for (const userId of await this.repository.activeUserIds()) {
+  /** Each hour: the readers whose digest day and hour (server time) it is now get their weekly digest. */
+  @SystemCron(CronExpression.EVERY_HOUR)
+  async digestPass(): Promise<void> {
+    const now = this.now();
+    const local = localDayAndHour(now, SYSTEM_TIME_ZONE);
+    const userIds = await this.repository.activeUserIds();
+    const settings = await this.settings.getMany(userIds);
+    for (const userId of userIds) {
+      const mine = settings.get(userId)!;
+      if (!mine.digestEnabled || mine.digestDay !== local.day || mine.digestHour !== local.hour) continue;
       try {
         await this.digestFor(userId);
       } catch (error) {

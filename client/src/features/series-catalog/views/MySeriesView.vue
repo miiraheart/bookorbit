@@ -15,6 +15,8 @@ import { fetchMySeries } from '../api/seriesCatalog.api'
 import { asDay, nextPayload } from '../lib/timeline'
 import ReadBackfillPanel from '../components/ReadBackfillPanel.vue'
 import SeriesFollowPrompts from '../components/SeriesFollowPrompts.vue'
+import SeriesUpgrades from '../components/SeriesUpgrades.vue'
+import SeriesSettingsPanel from '../components/SeriesSettingsPanel.vue'
 import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '../i18n'
 
 installSeriesCatalogMessages()
@@ -92,6 +94,7 @@ onMounted(() => {
       <p class="text-sm text-muted-foreground">{{ st('mySeries.subtitle') }}</p>
     </header>
 
+    <SeriesUpgrades @changed="load" />
     <SeriesFollowPrompts @changed="load" />
 
     <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -106,6 +109,7 @@ onMounted(() => {
         <option v-for="name in authors" :key="name" :value="name">{{ name }}</option>
       </select>
       <span class="flex-1" />
+      <SeriesSettingsPanel @saved="load" />
       <ReadBackfillPanel @applied="load" />
     </div>
 

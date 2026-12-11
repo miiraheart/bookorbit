@@ -155,6 +155,7 @@ export class BookConsolidationService {
 
     // System rows, links, unkeyed references, alias.
     await this.repository.moveSystemRows(tx, k, s, input.hiddenRequestIds ?? []);
+    await this.repository.moveSeriesRows(tx, k, s);
     await this.repository.reconcileLinks(tx, k, s);
     await this.repository.rewriteUnkeyedReferences(tx, k, s);
     if (input.recordAlias !== false) {

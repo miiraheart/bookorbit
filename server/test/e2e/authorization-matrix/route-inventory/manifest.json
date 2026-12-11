@@ -1,7 +1,7 @@
 {
-  "totalRoutes": 854,
+  "totalRoutes": 859,
   "byPermission": {
-    "(none)": 326,
+    "(none)": 330,
     "Permission.ManageMetadataConfig": 63,
     "Permission.EmailSend": 34,
     "Permission.LibraryEditMetadata": 69,
@@ -17,7 +17,7 @@
     "Permission.OpdsAccess": 4,
     "Permission.ViewAuditLog": 4,
     "Permission.ViewUserActivity": 6,
-    "Permission.LibraryDeleteBooks": 23,
+    "Permission.LibraryDeleteBooks": 24,
     "Permission.LibraryDownload": 4,
     "Permission.LibraryUpload": 2,
     "Permission.ManageBookDock": 10,

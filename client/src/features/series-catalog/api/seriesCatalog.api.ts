@@ -5,6 +5,7 @@ import type {
   ReadBackfillReport,
   SeriesMatchCandidate,
   SeriesRefreshResult,
+  SeriesSettings,
   SeriesTimeline,
   UpdateSeriesCatalogPayload,
   UpdateSeriesVolumePayload,
@@ -75,4 +76,12 @@ export function deleteReadingOrder(seriesId: number, orderId: number): Promise<v
 
 export function runReadBackfill(dryRun: boolean): Promise<ReadBackfillReport> {
   return apiJson<ReadBackfillReport>(`${BASE}/read-backfill`, jsonBody('POST', { dryRun }), 'seriesCatalog.backfillFailed')
+}
+
+export function fetchSeriesSettings(): Promise<SeriesSettings> {
+  return apiJson<SeriesSettings>(`${BASE}/settings`, undefined, 'seriesCatalog.loadFailed')
+}
+
+export function saveSeriesSettings(settings: SeriesSettings): Promise<SeriesSettings> {
+  return apiJson<SeriesSettings>(`${BASE}/settings`, jsonBody('PUT', settings), 'seriesCatalog.saveFailed')
 }

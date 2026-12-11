@@ -44,7 +44,7 @@ async function handleAdd() {
     toast.success(st('timeline.bulk.addedToPlaylist', { count: props.bookIds.length + props.wanted.length, name: playlist.name }))
     emit('close')
   } catch (reason) {
-    toast.error(errorMessage(reason, `${SERIES_CATALOG_MESSAGE_ROOT}.saveFailed`))
+    toast.error(errorMessage(reason, `${SERIES_CATALOG_MESSAGE_ROOT}.playlistFailed`))
   } finally {
     busy.value = false
   }

@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   MY_SERIES_BUCKETS,
-  SERIES_STALLED_DAYS_DEFAULT,
   type BookRequestMediaKind,
   type BookSeriesStrip,
   type MySeriesNext,
@@ -19,6 +18,7 @@ import { bucketOf } from './series-buckets';
 import { SeriesCatalogRepository, type SeriesRow, type VolumeRow } from './series-catalog.repository';
 import { SeriesFactsRepository, type MembershipFact } from './series-facts.repository';
 import { SeriesOrdersRepository } from './series-orders.repository';
+import { SeriesSettingsRepository } from './series-settings.repository';
 import { buildVolumeRows, nextToRead, orderRows, progressOf, type BookFacts, type ShelfFacts } from './series-state';
 
 interface SeriesComputed {
@@ -79,7 +79,6 @@ export function syntheticVolumes(seriesId: number, members: MembershipFact[]): {
  */
 @Injectable()
 export class SeriesViewService {
-  stalledDays = SERIES_STALLED_DAYS_DEFAULT;
   now = () => new Date();
 
   constructor(
@@ -89,6 +88,7 @@ export class SeriesViewService {
     private readonly libraries: LibraryService,
     private readonly pairs: ReadAloudPairsRepository,
     private readonly shelf: ReadBackfillService,
+    private readonly settings: SeriesSettingsRepository,
   ) {}
 
   async timeline(seriesId: number, user: RequestUser, orderKey = 'series'): Promise<SeriesTimeline> {
@@ -130,6 +130,7 @@ export class SeriesViewService {
     const computed = await this.compute(user);
     const follows = await this.facts.follows(user.id);
     const names = await this.facts.seriesNames(computed.map((entry) => entry.series.id));
+    const { stalledDays } = await this.settings.get(user.id);
     const rows: MySeriesRow[] = computed.map((entry) => {
       const progress = progressOf(entry.rows, entry.series.totalOverride);
       const next = nextToRead(entry.rows);
@@ -144,7 +145,7 @@ export class SeriesViewService {
           isCompleted: entry.series.isCompleted,
           lastActivityAt: entry.lastActivityAt,
           now: this.now(),
-          stalledDays: this.stalledDays,
+          stalledDays,
         }),
         progress,
         next: next ? this.nextOf(next) : null,

@@ -60,3 +60,40 @@ export function judgeReleases(
   const ranked = [...matching].sort((a, b) => (a.tier ?? 1e9) - (b.tier ?? 1e9) || b.score - a.score);
   return { matching, wish: ranked.find(meets) ?? null, below: ranked.find((release) => !meets(release)) ?? null };
 }
+
+/** A copy on the shelf is below the wish when a profile and a cutoff are set and it ranks worse, or fits no tier. */
+export function ownedBelowWish(rank: number | null, cutoffTier: number | null, profileTiers: number): boolean {
+  if (profileTiers === 0 || cutoffTier === null) return false;
+  return rank === null || rank > cutoffTier;
+}
+
+/** Tiers compared (0 is the best), no tier being the worst. */
+export function betterRank(candidate: number | null, current: number | null): boolean {
+  if (candidate === null) return false;
+  return current === null || candidate < current;
+}
+
+/** The best release at a tier better than the copy on the shelf, or null. */
+export function upgradeFor(releases: FoundRelease[], ownedRank: number | null, minScore: number): FoundRelease | null {
+  const better = releases.filter((release) => release.score >= minScore && betterRank(release.tier, ownedRank));
+  return better.sort((a, b) => a.tier! - b.tier! || b.score - a.score)[0] ?? null;
+}
+
+/**
+ * Patience: once a book has been out the set number of days without the wish, the next tier down
+ * is accepted too, and again after each further stretch of the same length. Returns the new
+ * cutoff, or null when nothing moves.
+ */
+export function patienceCutoff(input: {
+  patienceDays: number | null;
+  releaseDate: string | null;
+  today: string;
+  cutoffTier: number | null;
+  steps: number;
+  profileTiers: number;
+}): number | null {
+  const { patienceDays, releaseDate, today, cutoffTier, steps, profileTiers } = input;
+  if (!patienceDays || !releaseDate || cutoffTier === null || cutoffTier >= profileTiers - 1) return null;
+  const due = Date.parse(`${releaseDate}T00:00:00Z`) + patienceDays * (steps + 1) * DAY;
+  return Date.parse(`${today}T00:00:00Z`) >= due ? cutoffTier + 1 : null;
+}

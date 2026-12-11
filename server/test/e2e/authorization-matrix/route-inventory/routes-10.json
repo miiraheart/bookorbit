@@ -2714,5 +2714,72 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "public"
+  },
+  {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
+    "methodName": "settings",
+    "httpMethod": "GET",
+    "path": "/series-catalog/settings",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
+    "methodName": "saveSettings",
+    "httpMethod": "PUT",
+    "path": "/series-catalog/settings",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "pendingUpgrades",
+    "httpMethod": "GET",
+    "path": "/watches/upgrades",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "keepBoth",
+    "httpMethod": "POST",
+    "path": "/watches/upgrades/:upgradeId/keep",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "removeOld",
+    "httpMethod": "POST",
+    "path": "/watches/upgrades/:upgradeId/remove-old",
+    "permissions": [
+      "Permission.LibraryDeleteBooks"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

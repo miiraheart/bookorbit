@@ -16,6 +16,7 @@ import { SeriesCatalogRepository } from './series-catalog.repository';
 import { SeriesCatalogService } from './series-catalog.service';
 import { SeriesFactsRepository } from './series-facts.repository';
 import { SeriesOrdersRepository } from './series-orders.repository';
+import { SeriesSettingsRepository } from './series-settings.repository';
 import { SeriesViewService } from './series-view.service';
 
 /** Series as catalogues: volumes from Hardcover, matching, read state, the series screens' data. */
@@ -39,8 +40,16 @@ import { SeriesViewService } from './series-view.service';
     SeriesCatalogService,
     SeriesFactsRepository,
     SeriesOrdersRepository,
+    SeriesSettingsRepository,
     SeriesViewService,
   ],
-  exports: [SeriesCatalogRepository, SeriesCatalogService, SeriesFactsRepository, SeriesViewService, ReadBackfillRepository],
+  exports: [
+    SeriesSettingsRepository,
+    SeriesCatalogRepository,
+    SeriesCatalogService,
+    SeriesFactsRepository,
+    SeriesViewService,
+    ReadBackfillRepository,
+  ],
 })
 export class SeriesCatalogModule {}

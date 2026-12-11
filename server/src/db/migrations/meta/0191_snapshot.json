@@ -1,5 +1,5 @@
 {
-  "id": "73154e44-108b-46db-8e81-c9da8dd62e94",
+  "id": "6e3f65ff-6f92-4a38-a109-ca33bd2552a3",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -33306,6 +33306,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "upgrade_from_book_id": {
+          "name": "upgrade_from_book_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "patience_steps": {
+          "name": "patience_steps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "paused_until": {
           "name": "paused_until",
           "type": "timestamp with time zone",
@@ -33409,6 +33422,185 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "watch_tracks_upgrade_from_book_id_books_id_fk": {
+          "name": "watch_tracks_upgrade_from_book_id_books_id_fk",
+          "tableFrom": "watch_tracks",
+          "tableTo": "books",
+          "columnsFrom": [
+            "upgrade_from_book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.watch_upgrades": {
+      "name": "watch_upgrades",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "track_id": {
+          "name": "track_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "old_book_id": {
+          "name": "old_book_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "new_book_id": {
+          "name": "new_book_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "moved": {
+          "name": "moved",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "watch_upgrades_user_status_idx": {
+          "name": "watch_upgrades_user_status_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "watch_upgrades_old_new_uidx": {
+          "name": "watch_upgrades_old_new_uidx",
+          "columns": [
+            {
+              "expression": "old_book_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "new_book_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "watch_upgrades_user_id_users_id_fk": {
+          "name": "watch_upgrades_user_id_users_id_fk",
+          "tableFrom": "watch_upgrades",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "watch_upgrades_track_id_watch_tracks_id_fk": {
+          "name": "watch_upgrades_track_id_watch_tracks_id_fk",
+          "tableFrom": "watch_upgrades",
+          "tableTo": "watch_tracks",
+          "columnsFrom": [
+            "track_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "watch_upgrades_old_book_id_books_id_fk": {
+          "name": "watch_upgrades_old_book_id_books_id_fk",
+          "tableFrom": "watch_upgrades",
+          "tableTo": "books",
+          "columnsFrom": [
+            "old_book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "watch_upgrades_new_book_id_books_id_fk": {
+          "name": "watch_upgrades_new_book_id_books_id_fk",
+          "tableFrom": "watch_upgrades",
+          "tableTo": "books",
+          "columnsFrom": [
+            "new_book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -33514,6 +33706,12 @@
         "language": {
           "name": "language",
           "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "patience_days": {
+          "name": "patience_days",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

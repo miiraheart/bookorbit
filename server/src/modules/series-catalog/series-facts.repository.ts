@@ -114,6 +114,7 @@ export class SeriesFactsRepository {
         scope: schema.watches.scope,
         includeMissing: schema.watches.includeMissing,
         alertBelowWish: schema.watches.alertBelowWish,
+        patienceDays: schema.watches.patienceDays,
         cutoffTiers: schema.watches.cutoffTiers,
       })
       .from(schema.watches)
@@ -129,6 +130,7 @@ export class SeriesFactsRepository {
           scope: row.scope,
           includeMissing: row.includeMissing,
           alertBelowWish: row.alertBelowWish,
+          patienceDays: row.patienceDays,
           cutoffTiers: row.cutoffTiers,
         });
       }

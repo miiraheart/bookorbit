@@ -118,7 +118,7 @@ export class WatchesRepository {
         and(
           eq(watches.kind, 'book'),
           isNull(watches.stoppedAt),
-          inArray(watchTracks.state, ['dated', 'released', 'found_below_wish']),
+          inArray(watchTracks.state, ['dated', 'released', 'found_below_wish', 'owned_below']),
           isNotNull(watchTracks.nextSearchAt),
           lte(watchTracks.nextSearchAt, now),
           or(isNull(watchTracks.pausedUntil), lte(watchTracks.pausedUntil, now)),

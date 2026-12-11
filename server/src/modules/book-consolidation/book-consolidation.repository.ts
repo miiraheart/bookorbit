@@ -720,6 +720,48 @@ export class BookConsolidationRepository {
   }
 
   /**
+   * Series catalogue and follow rows: volume links, the confirm queue and follow prompts move to the
+   * kept book, a pair the kept book already has keeps that one; a followed format satisfied by the
+   * source is satisfied by the kept book.
+   */
+  async moveSeriesRows(tx: ConsolidationTx, targetBookId: number, sourceBookId: number): Promise<void> {
+    const k = targetBookId;
+    const s = sourceBookId;
+    await tx.execute(sql`
+      insert into series_volume_books (volume_id, book_id, origin, matched_by, created_at)
+      select volume_id, ${k}, origin, matched_by, created_at from series_volume_books where book_id = ${s}
+      on conflict do nothing
+    `);
+    await tx.execute(sql`delete from series_volume_books where book_id = ${s}`);
+    await tx.execute(sql`
+      update series_match_queue q set book_id = ${k}
+      where q.book_id = ${s} and not exists (select 1 from series_match_queue t where t.volume_id = q.volume_id and t.book_id = ${k})
+    `);
+    await tx.execute(sql`delete from series_match_queue where book_id = ${s}`);
+    await tx.execute(sql`
+      update series_follow_prompts p set book_id = ${k}
+      where p.book_id = ${s}
+        and not exists (select 1 from series_follow_prompts t where t.user_id = p.user_id and t.series_id = p.series_id and t.book_id = ${k})
+    `);
+    await tx.execute(sql`delete from series_follow_prompts where book_id = ${s}`);
+    await tx.execute(sql`update watch_tracks set satisfied_book_id = ${k}, updated_at = now() where satisfied_book_id = ${s}`);
+    await tx.execute(sql`update watch_tracks set upgrade_from_book_id = ${k}, updated_at = now() where upgrade_from_book_id = ${s}`);
+    // An upgrade whose two copies are now one book has nothing left to ask.
+    await tx.execute(
+      sql`delete from watch_upgrades where (old_book_id = ${s} and new_book_id = ${k}) or (old_book_id = ${k} and new_book_id = ${s})`,
+    );
+    await tx.execute(sql`
+      update watch_upgrades u set old_book_id = ${k}
+      where u.old_book_id = ${s} and not exists (select 1 from watch_upgrades t where t.old_book_id = ${k} and t.new_book_id = u.new_book_id)
+    `);
+    await tx.execute(sql`
+      update watch_upgrades u set new_book_id = ${k}
+      where u.new_book_id = ${s} and not exists (select 1 from watch_upgrades t where t.new_book_id = ${k} and t.old_book_id = u.old_book_id)
+    `);
+    await tx.execute(sql`delete from watch_upgrades where old_book_id = ${s} or new_book_id = ${s}`);
+  }
+
+  /**
    * Link groups: the kept book takes the source's place, groups merge (the kept book's lead wins), and
    * groups below two members dissolve. Two groups are never folded past BOOK_LINK_MAX_MEMBERS: then the
    * kept book keeps its group and the source's other members keep theirs.

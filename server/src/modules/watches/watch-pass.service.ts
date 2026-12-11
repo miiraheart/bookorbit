@@ -1,12 +1,10 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
-import { NotificationType, type BookRequestMediaKind, type SeriesVolumeRow } from '@bookorbit/types';
+import { NotificationType, type SeriesVolumeRow } from '@bookorbit/types';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
-import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
-import { BookRequestService } from '../book-request/book-request.service';
 import { RequestAutomationSettingsService } from '../book-request/fulfillment/request-automation-settings.service';
 import { IndexerSearchService } from '../book-request/indexers/indexer-search.service';
 import { SeriesCatalogRepository } from '../series-catalog/series-catalog.repository';
@@ -15,7 +13,9 @@ import { SeriesViewService } from '../series-catalog/series-view.service';
 import { AudnexusDatesClient } from './audnexus-dates.client';
 import { AlertBatch, WatchAlertsService } from './watch-alerts';
 import { WatchFollowService } from './watch-follow.service';
-import { dateChanged, judgeReleases, nextSearchAt, stateFromDate } from './watch-steps';
+import { WatchDownloadService } from './watch-download.service';
+import { WatchUpgradeService } from './watch-upgrade.service';
+import { dateChanged, judgeReleases, nextSearchAt, patienceCutoff, stateFromDate } from './watch-steps';
 import { WatchesRepository, type TrackRow, type WatchRow } from './watches.repository';
 
 const DAY = 24 * 60 * 60_000;
@@ -24,8 +24,6 @@ const SERIES_PER_PASS = 200;
 /** Source searches in one hourly tick, and in a day: every search hits every source. */
 const SEARCHES_PER_TICK = 8;
 const SEARCHES_PER_DAY = 120;
-/** Downloads a follow may start on its own in a day, per reader. */
-const AUTO_DOWNLOADS_PER_DAY = 5;
 
 function label(row: SeriesVolumeRow): string {
   return row.label ? `#${row.label} ${row.title}` : row.title;
@@ -53,9 +51,10 @@ export class WatchPassService {
     private readonly audnexus: AudnexusDatesClient,
     private readonly alerts: WatchAlertsService,
     private readonly auth: AuthService,
-    private readonly requests: BookRequestService,
+    private readonly downloads: WatchDownloadService,
     private readonly search: IndexerSearchService,
     private readonly automation: RequestAutomationSettingsService,
+    private readonly upgrades: WatchUpgradeService,
   ) {}
 
   @SystemCron('0 4 * * *')
@@ -105,7 +104,7 @@ export class WatchPassService {
 
     const batch = new AlertBatch();
     for (const follow of follows) await this.syncFollow(follow, batch);
-    await this.datesAndReleases(batch, now);
+    await this.datesAndReleases(batch, now, await this.automation.get());
     const sent = await this.alerts.flush(batch);
     this.logger.log(`[watches.daily] [end] refreshed=${toRefresh.length} follows=${follows.length} alerts=${sent} - daily follow pass done`);
   }
@@ -114,7 +113,7 @@ export class WatchPassService {
   async sourcePass(): Promise<void> {
     const now = this.now();
     const batch = new AlertBatch();
-    await this.followRequests(batch);
+    await this.downloads.followRequests(batch);
     const budget = Math.min(
       SEARCHES_PER_TICK,
       SEARCHES_PER_DAY - (await this.repository.countAllEvents('source_search', new Date(now.getTime() - DAY))),
@@ -159,7 +158,11 @@ export class WatchPassService {
   }
 
   /** Dates from the catalogue onto each track: date set or moved, out today, and owned books. */
-  private async datesAndReleases(batch: AlertBatch, now: Date): Promise<void> {
+  private async datesAndReleases(
+    batch: AlertBatch,
+    now: Date,
+    settings: Awaited<ReturnType<RequestAutomationSettingsService['get']>>,
+  ): Promise<void> {
     const today = now.toISOString().slice(0, 10);
     const rows = await this.repository.liveBookWatches();
     const owned = await this.ownedFormats(rows.map(({ watch }) => watch));
@@ -171,7 +174,10 @@ export class WatchPassService {
       if (!volume) continue;
       const ownedBy = owned.get(`${watch.userId}:${watch.volumeId}:${track.mediaKind}`);
       if (ownedBy !== undefined) {
-        await this.repository.updateTrack(track.id, { state: 'owned', satisfiedBookId: ownedBy });
+        const tiers = settings.profiles[track.mediaKind] ?? [];
+        const shelf = [...(await this.catalogRepository.findVolumeBookIds(watch.volumeId)), ...(ownedBy !== null ? [ownedBy] : [])];
+        if (!(await this.upgrades.settleShelf(watch, track, shelf, tiers, batch, now)))
+          await this.repository.updateTrack(track.id, { state: 'owned', satisfiedBookId: ownedBy });
         continue;
       }
       const date = track.mediaKind === 'audiobook' ? (volume.audioReleaseDate ?? volume.releaseDate) : volume.releaseDate;
@@ -214,7 +220,43 @@ export class WatchPassService {
         releaseDate: date,
         ...(searchable ? { state: fromDate, nextSearchAt: nextSearchAt(date, now) } : {}),
       });
+      if (['released', 'found_below_wish'].includes(track.state))
+        await this.patience(watch, track, date, today, settings, batch, { group, actionUrl, line });
     }
+  }
+
+  /** Out long enough without the wish: the next tier down is accepted, and the sources are looked at again now. */
+  private async patience(
+    watch: WatchRow,
+    track: TrackRow,
+    date: string | null,
+    today: string,
+    settings: Awaited<ReturnType<RequestAutomationSettingsService['get']>>,
+    batch: AlertBatch,
+    where: { group: string; actionUrl: string; line: string },
+  ): Promise<void> {
+    const cutoff = patienceCutoff({
+      patienceDays: watch.patienceDays,
+      releaseDate: date,
+      today,
+      cutoffTier: track.cutoffTier,
+      steps: track.patienceSteps,
+      profileTiers: settings.profiles[track.mediaKind]?.length ?? 0,
+    });
+    if (cutoff === null) return;
+    await this.repository.updateTrack(track.id, { cutoffTier: cutoff, patienceSteps: track.patienceSteps + 1, nextSearchAt: this.now() });
+    batch.add({
+      userId: watch.userId,
+      group: where.group,
+      type: NotificationType.WatchPatience,
+      line: `${where.line}: tier ${cutoff}`,
+      dedupeKey: `patience:${track.id}:${cutoff}`,
+      watchId: watch.id,
+      trackId: track.id,
+      actionUrl: where.actionUrl,
+      title: (count) => (count === 1 ? 'Waited long enough: a lower tier is accepted now' : `${count} books now accept a lower tier`),
+      meta: { watchId: watch.id, mediaKind: track.mediaKind, cutoffTier: cutoff },
+    });
   }
 
   /** Which watched volumes are already on the shelf in a format, by reader, volume and format, read from each series once. */
@@ -309,12 +351,16 @@ export class WatchPassService {
       tier: release.tier,
       score: release.score,
     }));
-    const judged = judgeReleases(found, track.cutoffTier, settings.autoGrabMinScore, tiers);
-    for (const release of judged.matching) await this.repository.seeRelease(track.id, release.key, release.title, release.tier);
     const group = watch.seriesId !== null ? `series:${watch.seriesId}` : `watch:${watch.id}`;
     const actionUrl = watch.seriesId !== null ? `/series/${watch.seriesId}` : '/watching';
+    if (track.state === 'owned_below') {
+      await this.upgrades.offerUpgrade(watch, track, found, settings.profiles[track.mediaKind] ?? [], settings.autoGrabMinScore, batch, actionUrl);
+      return;
+    }
+    const judged = judgeReleases(found, track.cutoffTier, settings.autoGrabMinScore, tiers);
+    for (const release of judged.matching) await this.repository.seeRelease(track.id, release.key, release.title, release.tier);
     if (judged.wish && watch.scope === 'download') {
-      await this.startDownload(watch, track, user, work, volume.id);
+      await this.downloads.start(watch, track, user, work, volume.id);
     } else if (judged.wish) {
       await this.repository.updateTrack(track.id, { state: 'found_wish' });
       batch.add({
@@ -344,91 +390,6 @@ export class WatchPassService {
           title: (count) => (count === 1 ? 'Found, below your wish' : `${count} books found below your wish`),
           meta: { watchId: watch.id, mediaKind: track.mediaKind },
         });
-      }
-    }
-  }
-
-  /**
-   * The follow asked for the book itself, and a release that meets the wish is at a source: a normal
-   * request, which the request automation grabs by the release profile, beside the other format
-   * when that one is on the shelf. Never past the "already in your library" check, and no more than
-   * a few a day per reader. A refusal leaves the track to be looked at again.
-   */
-  private async startDownload(
-    watch: WatchRow,
-    track: TrackRow,
-    user: RequestUser,
-    work: { title: string; authors: string[]; seriesName: string | null; seriesIndex: number | null; isbn13: string | null; language: string | null },
-    volumeId: number,
-  ): Promise<void> {
-    if (track.requestId !== null) return;
-    const started = await this.repository.recordEvent({
-      userId: watch.userId,
-      watchId: watch.id,
-      trackId: track.id,
-      kind: 'download_started',
-      dedupeKey: `download:${track.id}`,
-      payload: {},
-    });
-    if (!started) return;
-    if ((await this.downloadsToday(watch.userId)) > AUTO_DOWNLOADS_PER_DAY) {
-      await this.repository.updateTrack(track.id, { nextSearchAt: new Date(this.now().getTime() + DAY) });
-      await this.repository.forgetEvent(`download:${track.id}`);
-      return;
-    }
-    const shelf = (await this.catalogRepository.findVolumeBookIds(volumeId))[0] ?? null;
-    try {
-      const result = await this.requests.submit(
-        {
-          ...(shelf !== null ? { targetBookId: shelf, fromBookPage: true } : {}),
-          mediaKind: track.mediaKind,
-          title: work.title,
-          ...(work.authors.length ? { authors: work.authors } : {}),
-          ...(work.seriesName ? { seriesName: work.seriesName } : {}),
-          ...(work.seriesIndex !== null ? { seriesIndex: work.seriesIndex } : {}),
-          ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
-          ...(work.language ? { language: work.language } : {}),
-        },
-        user,
-      );
-      await this.repository.updateTrack(track.id, { state: 'requested', requestId: result.request.id });
-    } catch (error) {
-      const code = error instanceof HttpException ? ((error.getResponse() as { errorCode?: string }).errorCode ?? null) : null;
-      await this.repository.forgetEvent(`download:${track.id}`);
-      if (code === 'SUBMIT_POSSIBLY_OWNED' || code === 'SUBMIT_TARGET_BOOK_HAS_MEDIUM')
-        await this.repository.updateTrack(track.id, { state: 'found_below_wish' });
-      this.logger.log(`[watches.download] [end] trackId=${track.id} code=${code ?? 'error'} - follow download not started`);
-    }
-  }
-
-  private async downloadsToday(userId: number): Promise<number> {
-    return this.repository.countEvents(userId, 'download_started', new Date(this.now().getTime() - DAY));
-  }
-
-  /** Requests a follow started: landed in the library, or failed and back to waiting. */
-  private async followRequests(batch: AlertBatch): Promise<void> {
-    const rows = (await this.repository.liveBookWatches()).filter(({ track }) => track.requestId !== null);
-    const statuses = await this.repository.requestStatuses(rows.map(({ track }) => track.requestId!));
-    for (const { watch, track } of rows) {
-      const request = statuses.get(track.requestId!);
-      if (!request) continue;
-      if (request.status === 'available') {
-        await this.repository.updateTrack(track.id, { state: 'owned', satisfiedBookId: request.matchedBookId });
-        batch.add({
-          userId: watch.userId,
-          group: watch.seriesId !== null ? `series:${watch.seriesId}` : `watch:${watch.id}`,
-          type: NotificationType.WatchLanded,
-          line: `${watch.title} (${track.mediaKind})`,
-          dedupeKey: `landed:${track.id}`,
-          watchId: watch.id,
-          trackId: track.id,
-          actionUrl: request.matchedBookId ? `/books/${request.matchedBookId}` : '/watching',
-          title: (count) => (count === 1 ? 'Now in your library' : `${count} books now in your library`),
-          meta: { watchId: watch.id, mediaKind: track.mediaKind as BookRequestMediaKind },
-        });
-      } else if (['failed', 'cancelled', 'rejected'].includes(request.status)) {
-        await this.repository.updateTrack(track.id, { state: 'released', requestId: null });
-        await this.repository.forgetEvent(`download:${track.id}`);
       }
     }
   }

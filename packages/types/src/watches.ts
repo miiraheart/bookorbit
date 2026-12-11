@@ -12,7 +12,7 @@ export type WatchKind = (typeof WATCH_KINDS)[number];
  * Where one format of a watched book stands. `found_below_wish` and `found_wish` come from a search
  * of the sources; `requested` once a download was asked for; `owned` once it is in the library.
  */
-export const WATCH_TRACK_STATES = ["announced", "dated", "released", "found_below_wish", "found_wish", "requested", "owned", "stopped"] as const;
+export const WATCH_TRACK_STATES = ["announced", "dated", "released", "found_below_wish", "found_wish", "requested", "owned_below", "owned", "stopped"] as const;
 export type WatchTrackState = (typeof WATCH_TRACK_STATES)[number];
 
 export interface WatchTrack {
@@ -26,6 +26,8 @@ export interface WatchTrack {
   requestId: number | null;
   requestStatus: BookRequestStatus | null;
   satisfiedBookId: number | null;
+  /** The copy on the shelf a better edition is looked for, while `owned_below`. */
+  upgradeFromBookId: number | null;
   pausedUntil: string | null;
 }
 
@@ -42,6 +44,7 @@ export interface Watch {
   includeMissing: boolean;
   alertBelowWish: boolean;
   language: string | null;
+  patienceDays: number | null;
   createdAt: string;
   tracks: WatchTrack[];
   /** For a follow: how many book watches it made. */
@@ -57,6 +60,8 @@ export interface WatchEvent {
 
 export interface FollowSeriesPayload {
   formats: BookRequestMediaKind[];
+  /** Days from release after which the next tier down is accepted too; null or absent: never. */
+  patienceDays?: number | null;
   scope: WatchScope;
   /** Also every volume she is missing, not only the ones still to come. */
   includeMissing: boolean;
@@ -72,6 +77,7 @@ export interface FollowAuthorPayload extends FollowSeriesPayload {
 
 export interface MonitorVolumePayload {
   formats: BookRequestMediaKind[];
+  patienceDays?: number | null;
   scope: WatchScope;
   cutoffTiers?: Partial<Record<BookRequestMediaKind, number | null>>;
   alertBelowWish?: boolean;
@@ -79,6 +85,7 @@ export interface MonitorVolumePayload {
 
 export interface UpdateWatchPayload {
   formats?: BookRequestMediaKind[];
+  patienceDays?: number | null;
   scope?: WatchScope;
   includeMissing?: boolean;
   alertBelowWish?: boolean;
@@ -118,5 +125,18 @@ export interface SeriesFollowPromptItem {
   bookId: number | null;
   bookTitle: string | null;
   remaining: number;
+  createdAt: string;
+}
+
+/** A better edition that landed: what was moved to it, and the old copy waiting for her answer. */
+export interface WatchUpgrade {
+  id: number;
+  status: "pending" | "removed" | "kept";
+  oldBookId: number;
+  oldTitle: string | null;
+  newBookId: number;
+  newTitle: string | null;
+  /** What was carried over: "status", "nextUp", "readAlong", "link". */
+  moved: string[];
   createdAt: string;
 }

@@ -134,6 +134,9 @@ const chips = computed(() =>
           <DropdownMenuItem v-if="needs.ebook || needs.audiobook" @select="emit('monitor')">
             {{ row.watchId ? st('timeline.row.monitoring') : st('timeline.row.monitor') }}
           </DropdownMenuItem>
+          <DropdownMenuItem v-else-if="openBookId" data-testid="volume-watch-upgrade" @select="emit('monitor')">
+            {{ row.watchId ? st('timeline.row.monitoring') : st('timeline.row.watchUpgrade') }}
+          </DropdownMenuItem>
         </template>
         <DropdownMenuItem v-if="canPlaylist && openBookId" @select="emit('playlist')">{{ st('timeline.bulk.addToPlaylist') }}</DropdownMenuItem>
         <DropdownMenuSeparator />

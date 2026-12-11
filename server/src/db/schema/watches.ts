@@ -36,6 +36,8 @@ export const watches = pgTable(
     /** A follow's satisfied-at tier per format, given to every book watch it makes. */
     cutoffTiers: jsonb('cutoff_tiers').$type<Partial<Record<BookRequestMediaKind, number | null>>>().notNull().default({}),
     language: varchar('language', { length: 10 }),
+    /** After this many days from release without the wish, the next tier down is accepted too. Null: never. */
+    patienceDays: integer('patience_days'),
     stoppedAt: timestamp('stopped_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -69,6 +71,10 @@ export const watchTracks = pgTable(
     nextSearchAt: timestamp('next_search_at', { withTimezone: true }),
     requestId: integer('request_id').references(() => bookRequests.id, { onDelete: 'set null' }),
     satisfiedBookId: integer('satisfied_book_id').references(() => books.id, { onDelete: 'set null' }),
+    /** The copy on the shelf a better edition is looked for, while the track is `owned_below`. */
+    upgradeFromBookId: integer('upgrade_from_book_id').references(() => books.id, { onDelete: 'set null' }),
+    /** How many times patience has moved the cutoff down a tier. */
+    patienceSteps: integer('patience_steps').notNull().default(0),
     pausedUntil: timestamp('paused_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -111,4 +117,30 @@ export const watchEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('watch_events_dedupe_uidx').on(t.dedupeKey), index('watch_events_watch_idx').on(t.watchId, t.createdAt)],
+);
+
+/**
+ * A better edition that landed beside the copy it replaces. The old copy stays until the reader
+ * says to remove it or to keep both.
+ */
+export const watchUpgrades = pgTable(
+  'watch_upgrades',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trackId: integer('track_id').references(() => watchTracks.id, { onDelete: 'set null' }),
+    oldBookId: integer('old_book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    newBookId: integer('new_book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 10 }).$type<'pending' | 'removed' | 'kept'>().notNull().default('pending'),
+    moved: jsonb('moved').$type<string[]>().notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+  },
+  (t) => [index('watch_upgrades_user_status_idx').on(t.userId, t.status), uniqueIndex('watch_upgrades_old_new_uidx').on(t.oldBookId, t.newBookId)],
 );

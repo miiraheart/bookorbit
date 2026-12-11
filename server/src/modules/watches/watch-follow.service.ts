@@ -66,6 +66,7 @@ export class WatchFollowService {
         alertBelowWish: dto.alertBelowWish ?? false,
         language: dto.language ?? null,
         cutoffTiers: dto.cutoffTiers ?? {},
+        patienceDays: dto.patienceDays ?? null,
       },
       [],
     );
@@ -85,6 +86,7 @@ export class WatchFollowService {
         alertBelowWish: follow.alertBelowWish,
         language: follow.language,
         cutoffTiers: follow.cutoffTiers,
+        patienceDays: follow.patienceDays,
         seriesId: follow.seriesId,
         authorName: follow.authorName,
       });
@@ -100,14 +102,15 @@ export class WatchFollowService {
     if (!row || row.id <= 0) throw new NotFoundException('Volume not found');
     const existing = await this.repository.activeVolumeWatch(user.id, volumeId);
     if (existing) return this.present(existing);
-    const formats = missingFormats(row, dto.formats);
-    if (formats.length === 0) throw new BadRequestException('Every format asked for is already in the library');
-    const id = await this.createVolumeWatch(user.id, row, formats, {
+    // A format already on the shelf is watched for a better edition: its track starts at
+    // `owned_below` and the daily pass settles it against the wish.
+    const id = await this.createVolumeWatch(user.id, row, dto.formats, {
       parentId: null,
       scope: dto.scope,
       alertBelowWish: dto.alertBelowWish ?? false,
       language: null,
       cutoffTiers: dto.cutoffTiers ?? {},
+      patienceDays: dto.patienceDays ?? null,
       seriesId,
       authorName: timeline.authors[0] ?? null,
     });
@@ -137,6 +140,7 @@ export class WatchFollowService {
       ...(dto.scope ? { scope: dto.scope } : {}),
       ...(dto.includeMissing !== undefined ? { includeMissing: dto.includeMissing } : {}),
       ...(dto.alertBelowWish !== undefined ? { alertBelowWish: dto.alertBelowWish } : {}),
+      ...(dto.patienceDays !== undefined ? { patienceDays: dto.patienceDays } : {}),
       cutoffTiers,
     });
     const updated = (await this.repository.find(watchId))!;
@@ -147,6 +151,7 @@ export class WatchFollowService {
         await this.repository.update(book.id, {
           scope: updated.scope,
           alertBelowWish: updated.alertBelowWish,
+          patienceDays: updated.patienceDays,
           cutoffTiers,
           ...(dto.formats ? { formats: dto.formats } : {}),
         });
@@ -171,6 +176,7 @@ export class WatchFollowService {
       const dropped = formats !== null && !formats.includes(track.mediaKind) && track.state !== 'owned';
       await this.repository.updateTrack(track.id, {
         cutoffTier: cutoffTiers[track.mediaKind] ?? null,
+        patienceSteps: 0,
         ...(dto.pausedUntil !== undefined ? { pausedUntil: dto.pausedUntil ? new Date(dto.pausedUntil) : null } : {}),
         ...(dropped ? { state: 'stopped' as const } : {}),
         ...(formats?.includes(track.mediaKind) && track.state === 'stopped' ? { state: 'announced' as const, nextSearchAt: this.now() } : {}),
@@ -208,6 +214,7 @@ export class WatchFollowService {
       alertBelowWish: boolean;
       language: string | null;
       cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>> | undefined;
+      patienceDays: number | null;
       seriesId: number | null;
       authorName: string | null;
     },
@@ -227,6 +234,7 @@ export class WatchFollowService {
         alertBelowWish: options.alertBelowWish,
         language: options.language,
         cutoffTiers,
+        patienceDays: options.patienceDays,
       },
       formats.map((mediaKind) => this.newTrack(row, mediaKind, cutoffTiers)),
     );
@@ -238,6 +246,16 @@ export class WatchFollowService {
     const today = now.toISOString().slice(0, 10);
     const releaseDate = mediaKind === 'audiobook' ? (row.audioReleaseDate ?? row.releaseDate) : row.releaseDate;
     const chip = mediaKind === 'ebook' ? row.ebook : row.audiobook;
+    if (HAVE.has(chip.state) && chip.bookId !== null) {
+      return {
+        mediaKind,
+        state: 'owned_below' as const,
+        releaseDate,
+        cutoffTier: cutoffTiers[mediaKind] ?? null,
+        upgradeFromBookId: chip.bookId,
+        nextSearchAt: now,
+      };
+    }
     const state = chip.state === 'out' ? ('released' as const) : stateFromDate(releaseDate, today);
     return {
       mediaKind,
@@ -280,6 +298,7 @@ export class WatchFollowService {
       includeMissing: row.includeMissing,
       alertBelowWish: row.alertBelowWish,
       language: row.language,
+      patienceDays: row.patienceDays,
       createdAt: row.createdAt.toISOString(),
       tracks: tracks.filter((track) => track.watchId === row.id).map((track) => this.presentTrack(track, statuses)),
       children: children.get(row.id) ?? 0,
@@ -298,6 +317,7 @@ export class WatchFollowService {
       requestId: track.requestId,
       requestStatus: track.requestId !== null ? ((statuses.get(track.requestId)?.status ?? null) as WatchTrack['requestStatus']) : null,
       satisfiedBookId: track.satisfiedBookId,
+      upgradeFromBookId: track.upgradeFromBookId,
       pausedUntil: track.pausedUntil?.toISOString() ?? null,
     };
   }

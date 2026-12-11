@@ -60,6 +60,12 @@ export class FollowSeriesDto implements FollowSeriesPayload {
   @IsString()
   @MaxLength(10)
   language?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(730)
+  patienceDays?: number | null;
 }
 
 export class MonitorVolumeDto implements MonitorVolumePayload {
@@ -80,6 +86,12 @@ export class MonitorVolumeDto implements MonitorVolumePayload {
   @IsOptional()
   @IsBoolean()
   alertBelowWish?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(730)
+  patienceDays?: number | null;
 }
 
 export class UpdateWatchDto implements UpdateWatchPayload {
@@ -110,6 +122,12 @@ export class UpdateWatchDto implements UpdateWatchPayload {
   @ValidateNested()
   @Type(() => CutoffTiersDto)
   cutoffTiers?: CutoffTiersDto;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(730)
+  patienceDays?: number | null;
 }
 
 export class CalendarQueryDto {

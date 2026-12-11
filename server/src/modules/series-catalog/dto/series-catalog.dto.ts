@@ -166,3 +166,23 @@ export class MatchQueueQueryDto {
   @Min(1)
   seriesId?: number;
 }
+
+export class SeriesSettingsDto {
+  @IsInt()
+  @Min(7)
+  @Max(3650)
+  stalledDays!: number;
+
+  @IsBoolean()
+  digestEnabled!: boolean;
+
+  @IsInt()
+  @Min(0)
+  @Max(6)
+  digestDay!: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  digestHour!: number;
+}

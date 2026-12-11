@@ -15,10 +15,14 @@ import { SeriesCatalogRepository } from '../src/modules/series-catalog/series-ca
 import { SeriesFactsRepository } from '../src/modules/series-catalog/series-facts.repository';
 import { SeriesOrdersRepository } from '../src/modules/series-catalog/series-orders.repository';
 import { SeriesViewService } from '../src/modules/series-catalog/series-view.service';
+import { BookConsolidationRepository } from '../src/modules/book-consolidation/book-consolidation.repository';
 import { CalendarFeedRepository } from '../src/modules/watches/calendar-feed.repository';
 import { SeriesNudgesRepository } from '../src/modules/watches/series-nudges.repository';
 import { WatchFollowService } from '../src/modules/watches/watch-follow.service';
 import { WatchesRepository } from '../src/modules/watches/watches.repository';
+import { WatchUpgradesRepository } from '../src/modules/watches/watch-upgrades.repository';
+import { SeriesSettingsRepository } from '../src/modules/series-catalog/series-settings.repository';
+import { DEFAULT_SERIES_SETTINGS } from '@bookorbit/types';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -187,7 +191,8 @@ describe('Series catalogue and follows (e2e)', { timeout: 60_000 }, () => {
     const libraries = { findAccessibleLibraryIds: () => Promise.resolve([where.libraryId]) };
     const pairs = { read: () => Promise.resolve({ pairs: {} }) };
     const shelf = { shelfItems: () => Promise.resolve([]) };
-    const view = new SeriesViewService(catalog, facts, orders, libraries as never, pairs as never, shelf as never);
+    const settings = { get: () => Promise.resolve({ stalledDays: 183, digestEnabled: true, digestDay: 0, digestHour: 9 }) };
+    const view = new SeriesViewService(catalog, facts, orders, libraries as never, pairs as never, shelf as never, settings as never);
     const actor = { id: owner } as never;
     const timeline = await view.timeline(seriesId, actor);
     expect(timeline.volumes.map((row) => [row.title, row.read, row.ebook.state, row.audiobook.state])).toEqual([
@@ -278,5 +283,82 @@ describe('Series catalogue and follows (e2e)', { timeout: 60_000 }, () => {
       .set({ createdAt: new Date(Date.now() + 2 * 3600_000) })
       .where(eq(schema.seriesVolumes.id, later));
     expect((await nudges.newVolumes(since)).get(seriesId)).toEqual([{ title: 'Nudge Three', label: null }]);
+  });
+
+  it('moves volume links, matches, prompts and satisfied tracks to the kept book of a merge', async () => {
+    const owner = await user('merge');
+    const where = await library();
+    const seriesId = await series('Merge');
+    await catalog.applyDrafts(seriesId, [draft(41, 1, 'Merge One'), draft(42, 2, 'Merge Two')]);
+    const [one, two] = await catalog.findVolumes(seriesId);
+    const kept = await book(where, 'Merge One', 'epub', { seriesId, index: '1' });
+    const source = await book(where, 'Merge One copy', 'm4b', { seriesId, index: '1' });
+    await catalog.link(one!.id, kept, 'auto', 'title');
+    await catalog.link(one!.id, source, 'auto', 'title');
+    await catalog.link(two!.id, source, 'manual', 'manual');
+    await catalog.queue(two!.id, source, 0.6, 'title');
+    const nudges = new SeriesNudgesRepository(db as never);
+    await nudges.ask(owner, seriesId, source);
+    const watchId = await watches.create({ userId: owner, kind: 'book', title: 'Merge One' }, [
+      { mediaKind: 'audiobook', state: 'owned', satisfiedBookId: source },
+    ]);
+
+    await db.transaction((tx) => new BookConsolidationRepository().moveSeriesRows(tx, kept, source));
+
+    expect((await catalog.findLinks(seriesId)).map((link) => [link.volumeId, link.bookId, link.origin]).sort()).toEqual(
+      [
+        [one!.id, kept, 'auto'],
+        [two!.id, kept, 'manual'],
+      ].sort(),
+    );
+    expect((await catalog.pendingMatches(seriesId)).map((match) => match.bookId)).toEqual([kept]);
+    expect((await nudges.open(owner)).map((prompt) => prompt.bookId)).toEqual([kept]);
+    expect((await watches.tracksOf([watchId]))[0]!.satisfiedBookId).toBe(kept);
+  });
+
+  it('keeps series settings per reader, saved over the last ones', async () => {
+    const owner = await user('settings');
+    const settings = new SeriesSettingsRepository(db as never);
+    expect(await settings.get(owner)).toEqual(DEFAULT_SERIES_SETTINGS);
+    await settings.save(owner, { stalledDays: 92, digestEnabled: false, digestDay: 3, digestHour: 20 });
+    await settings.save(owner, { stalledDays: 61, digestEnabled: true, digestDay: 3, digestHour: 20 });
+    expect(await settings.get(owner)).toEqual({ stalledDays: 61, digestEnabled: true, digestDay: 3, digestHour: 20 });
+    expect((await settings.getMany([owner])).get(owner)?.stalledDays).toBe(61);
+  });
+
+  it('reads shelf copies, records an upgrade once, moves collections, and follows merges', async () => {
+    const owner = await user('upgrade');
+    const where = await library();
+    const old = await book(where, 'Upgrade Old', 'mp3');
+    const better = await book(where, 'Upgrade New', 'm4b');
+    const ebook = await book(where, 'Upgrade Ebook', 'epub');
+    const upgrades = new WatchUpgradesRepository(db as never);
+    const copies = await upgrades.shelfCopies([old, better, ebook]);
+    expect(copies.map((copy) => [copy.bookId, copy.mediaKind, copy.formats, copy.title])).toEqual([
+      [old, 'audiobook', ['mp3'], 'Upgrade Old'],
+      [better, 'audiobook', ['m4b'], 'Upgrade New'],
+      [ebook, 'ebook', ['epub'], 'Upgrade Ebook'],
+    ]);
+    expect(await upgrades.epubFileId(ebook)).toEqual(expect.any(Number));
+    expect(await upgrades.epubFileId(old)).toBeNull();
+
+    expect(await upgrades.record(owner, null, old, better)).toEqual(expect.any(Number));
+    expect(await upgrades.record(owner, null, old, better)).toBeNull();
+
+    const [shelf] = await db
+      .insert(schema.collections)
+      .values({ userId: owner, name: `up-${run}` })
+      .returning({ id: schema.collections.id });
+    await db.insert(schema.collectionBooks).values({ collectionId: shelf!.id, bookId: old });
+    expect(await upgrades.moveCollections(owner, old, better)).toBe(1);
+    expect(
+      (await db.select().from(schema.collectionBooks).where(eq(schema.collectionBooks.collectionId, shelf!.id))).map((row) => row.bookId),
+    ).toEqual([better]);
+
+    const other = await book(where, 'Upgrade Other', 'mp3');
+    await db.transaction((tx) => new BookConsolidationRepository().moveSeriesRows(tx, other, old));
+    expect((await upgrades.pending(owner)).map((row) => [row.oldBookId, row.newBookId])).toEqual([[other, better]]);
+    await db.transaction((tx) => new BookConsolidationRepository().moveSeriesRows(tx, better, other));
+    expect(await upgrades.pending(owner)).toEqual([]);
   });
 });

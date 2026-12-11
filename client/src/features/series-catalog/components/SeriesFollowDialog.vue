@@ -36,6 +36,8 @@ const formats = ref<BookRequestMediaKind[]>(['ebook', 'audiobook'])
 const scope = ref<WatchScope>('alerts')
 const includeMissing = ref(false)
 const alertBelowWish = ref(false)
+const PATIENCE = [7, 14, 30, 60, 90, 180]
+const patienceDays = ref<number | null>(null)
 const cutoff = ref<Record<BookRequestMediaKind, string>>({ ebook: '', audiobook: '' })
 const profiles = ref<ReleaseProfiles | null>(null)
 const busy = ref(false)
@@ -51,6 +53,7 @@ watch(
     scope.value = props.current?.scope ?? 'alerts'
     includeMissing.value = props.current?.includeMissing ?? false
     alertBelowWish.value = props.current?.alertBelowWish ?? false
+    patienceDays.value = props.current?.patienceDays ?? null
     const tiers = props.current?.cutoffTiers ?? {}
     cutoff.value = {
       ebook: tiers.ebook === null || tiers.ebook === undefined ? '' : String(tiers.ebook),
@@ -82,9 +85,9 @@ async function handleSave() {
   try {
     let result: Watch
     if (props.volume) {
-      result = await monitorVolume(props.seriesId, props.volume.id, { formats: formats.value, scope: scope.value, cutoffTiers: cutoffTiers(), alertBelowWish: alertBelowWish.value })
+      result = await monitorVolume(props.seriesId, props.volume.id, { formats: formats.value, scope: scope.value, cutoffTiers: cutoffTiers(), alertBelowWish: alertBelowWish.value, patienceDays: patienceDays.value })
     } else if (props.current) {
-      result = await updateWatch(props.current.watchId, { formats: formats.value, scope: scope.value, includeMissing: includeMissing.value, alertBelowWish: alertBelowWish.value, cutoffTiers: cutoffTiers() })
+      result = await updateWatch(props.current.watchId, { formats: formats.value, scope: scope.value, includeMissing: includeMissing.value, alertBelowWish: alertBelowWish.value, cutoffTiers: cutoffTiers(), patienceDays: patienceDays.value })
     } else {
       result = await followSeries(props.seriesId, {
         formats: formats.value,
@@ -92,6 +95,7 @@ async function handleSave() {
         includeMissing: includeMissing.value,
         alertBelowWish: alertBelowWish.value,
         cutoffTiers: cutoffTiers(),
+        patienceDays: patienceDays.value,
       })
       toast.success(st('follow.followed', { series: props.seriesName }))
     }
@@ -157,6 +161,14 @@ function handleOpenChange(open: boolean) {
             </select>
           </label>
         </div>
+        <label v-if="profiles" class="flex flex-col gap-1">
+          <span class="font-medium">{{ st('follow.patience') }}</span>
+          <select v-model="patienceDays" class="h-8 rounded-md border border-input bg-background px-2" data-testid="follow-patience">
+            <option :value="null">{{ st('follow.patienceNever') }}</option>
+            <option v-for="days in PATIENCE" :key="days" :value="days">{{ st('follow.patienceDays', { count: days }) }}</option>
+          </select>
+          <span class="text-xs text-muted-foreground">{{ st('follow.patienceHint') }}</span>
+        </label>
         <label class="flex items-start gap-2">
           <input v-model="alertBelowWish" type="checkbox" class="mt-0.5 size-4 accent-primary" />
           {{ st('follow.alertBelowWish') }}

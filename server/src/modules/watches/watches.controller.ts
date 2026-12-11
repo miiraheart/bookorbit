@@ -1,12 +1,17 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
 
+import { AuditAction, AuditResource, Permission } from '@bookorbit/types';
+
+import { Auditable } from '../../common/decorators/auditable.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { CalendarQueryDto, FollowSeriesDto, MonitorVolumeDto, UpdateWatchDto } from './dto/watches.dto';
 import { SeriesNudgesService } from './series-nudges.service';
 import { WatchCalendarService } from './watch-calendar.service';
 import { WatchFollowService } from './watch-follow.service';
+import { WatchUpgradeService } from './watch-upgrade.service';
 
 /** Follow and Monitor: series follows, volume watches, the upcoming calendar and follow prompts. */
 @Controller('watches')
@@ -15,6 +20,7 @@ export class WatchesController {
     private readonly follow: WatchFollowService,
     private readonly calendar: WatchCalendarService,
     private readonly nudges: SeriesNudgesService,
+    private readonly upgrades: WatchUpgradeService,
   ) {}
 
   @Get()
@@ -35,6 +41,29 @@ export class WatchesController {
   @Post('calendar/feed/rotate')
   rotate(@Req() req: { headers: Record<string, string | undefined>; protocol?: string }, @CurrentUser() user: RequestUser) {
     return this.calendar.feed(user, true, origin(req));
+  }
+
+  @Get('upgrades')
+  pendingUpgrades(@CurrentUser() user: RequestUser) {
+    return this.upgrades.pending(user);
+  }
+
+  @Post('upgrades/:upgradeId/keep')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  keepBoth(@Param('upgradeId', ParseIntPipe) upgradeId: number, @CurrentUser() user: RequestUser) {
+    return this.upgrades.keep(upgradeId, user);
+  }
+
+  @Post('upgrades/:upgradeId/remove-old')
+  @RequirePermission(Permission.LibraryDeleteBooks)
+  @Auditable({
+    action: AuditAction.BookBulkDelete,
+    resource: AuditResource.Book,
+    getMeta: (_req, responseBody) => responseBody as Record<string, unknown>,
+    description: () => 'Removed the older copy after an upgrade',
+  })
+  removeOld(@Param('upgradeId', ParseIntPipe) upgradeId: number, @CurrentUser() user: RequestUser) {
+    return this.upgrades.remove(upgradeId, user);
   }
 
   @Get('prompts')

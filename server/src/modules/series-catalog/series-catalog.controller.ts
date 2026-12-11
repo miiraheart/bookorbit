@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Permission } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,6 +11,7 @@ import {
   MatchQueueQueryDto,
   ReadBackfillDto,
   ReadingOrderDto,
+  SeriesSettingsDto,
   TimelineQueryDto,
   UpdateReadingOrderDto,
   UpdateSeriesCatalogDto,
@@ -19,6 +20,7 @@ import {
 import { ReadBackfillService } from './read-backfill.service';
 import { SeriesActionsService } from './series-actions.service';
 import { SeriesCatalogService } from './series-catalog.service';
+import { SeriesSettingsRepository } from './series-settings.repository';
 import { SeriesViewService } from './series-view.service';
 
 /** A series as a catalogue: its timeline, the reader's marks and orders, and the fixes to it. */
@@ -29,11 +31,28 @@ export class SeriesCatalogController {
     private readonly actions: SeriesActionsService,
     private readonly catalog: SeriesCatalogService,
     private readonly backfill: ReadBackfillService,
+    private readonly settingsRepository: SeriesSettingsRepository,
   ) {}
 
   @Get('mine')
   mySeries(@CurrentUser() user: RequestUser) {
     return this.view.mySeries(user);
+  }
+
+  @Get('settings')
+  settings(@CurrentUser() user: RequestUser) {
+    return this.settingsRepository.get(user.id);
+  }
+
+  @Put('settings')
+  async saveSettings(@Body() dto: SeriesSettingsDto, @CurrentUser() user: RequestUser) {
+    await this.settingsRepository.save(user.id, {
+      stalledDays: dto.stalledDays,
+      digestEnabled: dto.digestEnabled,
+      digestDay: dto.digestDay,
+      digestHour: dto.digestHour,
+    });
+    return this.settingsRepository.get(user.id);
   }
 
   @Get('books/:bookId/strip')

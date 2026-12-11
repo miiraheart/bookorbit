@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ListOrdered } from '@lucide/vue'
+import { Check, ListOrdered, ListPlus } from '@lucide/vue'
 import type { MySeriesRow } from '@bookorbit/types'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
+import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { fetchMySeries } from '../api/seriesCatalog.api'
 import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '../i18n'
 
@@ -19,6 +20,7 @@ function st(key: string, params: Record<string, unknown> = {}): string {
   return t(`${SERIES_CATALOG_MESSAGE_ROOT}.${key}`, params)
 }
 const { coverUrl } = useCoverVersions()
+const nextUp = useNextUp()
 const rows = shallowRef<MySeriesRow[]>([])
 
 const shown = computed(() =>
@@ -29,7 +31,12 @@ function cover(row: MySeriesRow): string | null {
   return row.next?.coverBookId ? coverUrl(row.next.coverBookId) : (row.next?.coverUrl ?? null)
 }
 
+function handleUpNext(bookId: number) {
+  if (!nextUp.isQueued(bookId)) void nextUp.add({ bookIds: [bookId] }, 'end')
+}
+
 onMounted(async () => {
+  void nextUp.ensureLoaded()
   try {
     rows.value = (await fetchMySeries()).rows
   } catch {
@@ -57,6 +64,17 @@ onMounted(async () => {
         <p class="truncate text-xs font-medium" :title="row.next?.title">{{ row.next?.label ? `#${row.next.label} ` : '' }}{{ row.next?.title }}</p>
         <RouterLink :to="{ name: 'series-detail', params: { seriesId: row.seriesId } }" class="block truncate text-[11px] text-muted-foreground hover:underline">{{ row.name }}</RouterLink>
         <p v-if="row.bucket === 'upNextMissing'" class="text-[10px] text-warning">{{ st('continueShelf.notOwned') }}</p>
+        <button
+          v-else-if="row.next?.bookId"
+          type="button"
+          class="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-70"
+          :disabled="nextUp.isQueued(row.next.bookId)"
+          data-testid="continue-series-up-next"
+          @click="handleUpNext(row.next.bookId)"
+        >
+          <component :is="nextUp.isQueued(row.next.bookId) ? Check : ListPlus" class="size-3.5" aria-hidden="true" />
+          {{ nextUp.isQueued(row.next.bookId) ? st('continueShelf.inUpNext') : st('continueShelf.addToUpNext') }}
+        </button>
       </li>
     </ul>
   </section>

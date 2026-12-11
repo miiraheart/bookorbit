@@ -108,6 +108,7 @@ export interface SeriesFollowSummary {
   includeMissing: boolean;
   alertBelowWish: boolean;
   cutoffTiers: Partial<Record<BookRequestMediaKind, number | null>>;
+  patienceDays: number | null;
 }
 
 export type WatchScope = "alerts" | "download";
@@ -230,3 +231,16 @@ export interface BookSeriesStrip {
 }
 
 export const SERIES_STALLED_DAYS_DEFAULT = 183;
+
+/** A reader's series settings: when a series counts as stalled, and when the weekly digest comes. */
+export interface SeriesSettings {
+  /** Days without reading in a series, with unread books on the shelf, before it counts as stalled. */
+  stalledDays: number;
+  digestEnabled: boolean;
+  /** 0 is Sunday, as in JavaScript dates. */
+  digestDay: number;
+  /** Hour of the day, server time. */
+  digestHour: number;
+}
+
+export const DEFAULT_SERIES_SETTINGS: SeriesSettings = { stalledDays: SERIES_STALLED_DAYS_DEFAULT, digestEnabled: true, digestDay: 0, digestHour: 9 };

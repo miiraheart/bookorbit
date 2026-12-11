@@ -1,9 +1,9 @@
 import type { SeriesVolumeRow } from '@bookorbit/types';
 
-import { digestMessage, isoWeek } from './series-nudges.service';
+import { digestMessage, isoWeek, localDayAndHour } from './series-nudges.service';
 import { toIcs } from './watch-calendar.service';
 import { missingFormats, volumesToWatch } from './watch-follow.service';
-import { dateChanged, judgeReleases, nextSearchAt, stateFromDate } from './watch-steps';
+import { betterRank, dateChanged, judgeReleases, nextSearchAt, ownedBelowWish, patienceCutoff, stateFromDate, upgradeFor } from './watch-steps';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
 
@@ -99,10 +99,48 @@ describe('calendar and digest', () => {
     expect(isoWeek(new Date('2027-01-03T09:00:00Z'))).toBe('2026-W53');
   });
 
+  it('reads the weekday and hour in the server time zone', () => {
+    expect(localDayAndHour(new Date('2026-12-13T09:30:00Z'), 'UTC')).toEqual({ day: 0, hour: 9 });
+    expect(localDayAndHour(new Date('2026-12-13T09:30:00Z'), 'Europe/Paris')).toEqual({ day: 0, hour: 10 });
+    expect(localDayAndHour(new Date('2026-12-12T23:30:00Z'), 'Europe/Paris')).toEqual({ day: 0, hour: 0 });
+  });
+
   it('sends a digest only when something is in it', () => {
     expect(digestMessage({ stalled: [], upNextMissing: [], newInUnfollowed: [] })).toBeNull();
     expect(digestMessage({ stalled: ['Saga'], upNextMissing: ['Dune #3'], newInUnfollowed: [] })).toBe(
       'Waiting on your shelf: Saga\nNext book not owned: Dune #3',
     );
+  });
+
+  it('says a copy on the shelf is below the wish only with a profile and a cutoff', () => {
+    expect(ownedBelowWish(3, 1, 4)).toBe(true);
+    expect(ownedBelowWish(null, 1, 4)).toBe(true);
+    expect(ownedBelowWish(1, 1, 4)).toBe(false);
+    expect(ownedBelowWish(3, null, 4)).toBe(false);
+    expect(ownedBelowWish(null, 1, 0)).toBe(false);
+  });
+
+  it('picks the best release that beats the copy on the shelf', () => {
+    const releases = [
+      { key: 'a', title: 'A', tier: 3, score: 90 },
+      { key: 'b', title: 'B', tier: 1, score: 40 },
+      { key: 'c', title: 'C', tier: 2, score: 80 },
+      { key: 'd', title: 'D', tier: null, score: 99 },
+    ];
+    expect(upgradeFor(releases, 3, 50)?.key).toBe('c');
+    expect(upgradeFor(releases, 2, 50)).toBeNull();
+    expect(upgradeFor(releases, null, 30)?.key).toBe('b');
+    expect(betterRank(null, 2)).toBe(false);
+    expect(betterRank(2, null)).toBe(true);
+  });
+
+  it('moves the cutoff down one tier for each stretch of patience', () => {
+    const base = { patienceDays: 30, releaseDate: '2026-01-01', cutoffTier: 1, steps: 0, profileTiers: 4 };
+    expect(patienceCutoff({ ...base, today: '2026-01-30' })).toBeNull();
+    expect(patienceCutoff({ ...base, today: '2026-01-31' })).toBe(2);
+    expect(patienceCutoff({ ...base, cutoffTier: 2, steps: 1, today: '2026-02-20' })).toBeNull();
+    expect(patienceCutoff({ ...base, cutoffTier: 2, steps: 1, today: '2026-03-02' })).toBe(3);
+    expect(patienceCutoff({ ...base, cutoffTier: 3, steps: 2, today: '2027-01-01' })).toBeNull();
+    expect(patienceCutoff({ ...base, patienceDays: null, today: '2027-01-01' })).toBeNull();
   });
 });

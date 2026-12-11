@@ -15,6 +15,9 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (permission: string) => permission === 'book_request_access' }),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), api: vi.fn<() => Promise<Response>>(() => Promise.resolve(new Response('', { status: 404 }))) }))
+vi.mock('@/features/settings/composables/useAppInfo', () => ({
+  useAppInfo: () => ({ ensureAppInfo: () => Promise.resolve(), features: { value: [] } }),
+}))
 
 import { fetchSeriesTimeline } from '../api/seriesCatalog.api'
 

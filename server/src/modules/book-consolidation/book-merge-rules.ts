@@ -89,6 +89,14 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_links.book_id': 'repoint',
   'book_link_groups.lead_book_id': 'repoint',
   'book_merges.target_book_id': 'flatten',
+
+  'series_volume_books.book_id': 'repoint',
+  'series_match_queue.book_id': 'repoint',
+  'series_follow_prompts.book_id': 'repoint',
+  'watch_tracks.satisfied_book_id': 'repoint',
+  'watch_tracks.upgrade_from_book_id': 'repoint',
+  'watch_upgrades.old_book_id': 'repoint',
+  'watch_upgrades.new_book_id': 'repoint',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */
@@ -105,4 +113,7 @@ export const BOOK_MERGE_SET_NULL_COLUMNS = [
   'book_link_groups.lead_book_id',
   'book_completions.ebook_book_id',
   'book_completions.audiobook_book_id',
+  'series_follow_prompts.book_id',
+  'watch_tracks.satisfied_book_id',
+  'watch_tracks.upgrade_from_book_id',
 ] as const;
