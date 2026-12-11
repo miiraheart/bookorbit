@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
 import { computed, defineAsyncComponent, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -816,6 +817,8 @@ defineOptions({ name: 'HomeView' })
 
 const nextUp = useNextUp()
 
+const playlistPicker = useAddToPlaylist()
+
 function handleAddToNextUp() {
   void nextUp.add(getSelectionPayload())
 }
@@ -1165,6 +1168,8 @@ function handleAddToNextUp() {
       @export-metadata="openMetadataExport(querySelection ? 'all-matching' : 'selected')"
       @export-story-guides="openStoryGuideExport"
       offer-next-up
+      :offer-playlist="!querySelection"
+      @add-to-playlist="playlistPicker.openPicker([...selectedIds], exitSelectionMode)"
       @add-to-collection="addToCollectionOpen = true"
       @add-to-next-up="handleAddToNextUp"
       :merge="mergeSelection"

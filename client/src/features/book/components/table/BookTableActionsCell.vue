@@ -23,6 +23,7 @@ import { detectChangedColumns, mergeBookCardWithDetail } from '@/features/book/l
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import BookCreateMenuItems from '../BookCreateMenuItems.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import PlaylistMenuItem from '@/features/playlists/components/PlaylistMenuItem.vue'
 import { useBookCreateActions } from '../../composables/useBookCreateActions'
 import type { BookCard } from '@bookorbit/types'
 
@@ -119,6 +120,7 @@ async function handleRefresh() {
           {{ t('book.table.actions.addToCollection') }}
         </DropdownMenuItem>
         <NextUpMenuItems :book-id="book.id" />
+        <PlaylistMenuItem :book-id="book.id" />
         <DropdownMenuSub v-if="canEditMetadata">
           <DropdownMenuSubTrigger data-testid="book-menu-metadata">
             <Pencil :size="13" class="mr-2" />

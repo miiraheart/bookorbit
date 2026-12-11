@@ -6,6 +6,8 @@ import CardBadgeTip from './CardBadgeTip.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import { usePlaylists } from '@/features/playlists/composables/usePlaylists'
+import PlaylistMenuItem from '@/features/playlists/components/PlaylistMenuItem.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView, listCoverMedium, workBookFace } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
@@ -267,6 +269,10 @@ function handleArtworkError() {
   coverFailed.value = true
   coverImageRatio.value = null
 }
+
+const { ensureIndex: ensurePlaylistIndex, playlistNamesFor } = usePlaylists()
+void ensurePlaylistIndex()
+const playlistNames = computed(() => playlistNamesFor(props.book.id))
 
 const detailsLocation = computed<RouteLocationRaw>(() => ({ name: 'book-detail', params: { bookId: props.book.id } }))
 const seriesLocation = computed<RouteLocationRaw | null>(() =>
@@ -735,7 +741,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute inset-0 z-10 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
-            <BookCardFormatsRow :own-keys="ownFormatKeys" :linked="book.linked" :read-along-ready="readAlongReady" />
+            <BookCardFormatsRow :own-keys="ownFormatKeys" :linked="book.linked" :read-along-ready="readAlongReady" :playlists="playlistNames" />
           </div>
 
           <!-- Reading progress bar - bottom edge -->
@@ -907,6 +913,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                     {{ t('book.actions.addToCollection') }}
                   </DropdownMenuItem>
                   <NextUpMenuItems :book-id="book.id" />
+                  <PlaylistMenuItem :book-id="book.id" />
                   <DropdownMenuSub v-if="canEditMetadata">
                     <DropdownMenuSubTrigger data-testid="book-menu-metadata">
                       <Pencil class="size-4 mr-2" />
@@ -1065,6 +1072,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               {{ t('book.actions.addToCollection') }}
             </DropdownMenuItem>
             <NextUpMenuItems :book-id="book.id" />
+            <PlaylistMenuItem :book-id="book.id" />
             <DropdownMenuSub v-if="canEditMetadata">
               <DropdownMenuSubTrigger data-testid="book-menu-metadata">
                 <Pencil class="size-4 mr-2" />

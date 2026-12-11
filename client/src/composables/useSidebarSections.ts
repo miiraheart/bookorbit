@@ -12,8 +12,11 @@ import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import { useCollections } from '@/features/collection/composables/useCollections'
 import { canMutateCollection } from '@/features/collection/lib/collection-access'
+import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
+import { usePlaylists } from '@/features/playlists/composables/usePlaylists'
+import { PLAYLISTS_MESSAGE_ROOT } from '@/features/playlists/i18n'
 
-export type SidebarListKind = 'library' | 'smartScope' | 'collection'
+export type SidebarListKind = 'library' | 'smartScope' | 'collection' | 'playlist'
 
 interface SidebarSectionDefinition {
   id: SidebarCappedSectionId
@@ -82,6 +85,21 @@ export const SIDEBAR_SECTIONS: readonly SidebarSectionDefinition[] = [
       add: 'components.sidebar.newCollection',
     },
   },
+  {
+    id: 'playlists',
+    kind: 'playlist',
+    icon: PlaylistIcon,
+    routeName: 'playlist',
+    indexRouteName: 'playlists',
+    copy: {
+      label: `${PLAYLISTS_MESSAGE_ROOT}.title`,
+      empty: `${PLAYLISTS_MESSAGE_ROOT}.sidebar.empty`,
+      filter: `${PLAYLISTS_MESSAGE_ROOT}.sidebar.filter`,
+      filterPlaceholder: `${PLAYLISTS_MESSAGE_ROOT}.sidebar.filterPlaceholder`,
+      seeAll: `${PLAYLISTS_MESSAGE_ROOT}.sidebar.seeAll`,
+      add: `${PLAYLISTS_MESSAGE_ROOT}.new`,
+    },
+  },
 ]
 
 /** What a section passes to SidebarEntitySection in both the expanded list and the rail popover. */
@@ -121,6 +139,8 @@ export function useSidebarSections() {
   const { libraries, reorderLibraries } = useLibraries()
   const { smartScopes, reorderSmartScopes } = useSmartScopes()
   const { collections, reorderCollections } = useCollections()
+  const { sidebarEntities, ensureLoaded: ensurePlaylists } = usePlaylists()
+  void ensurePlaylists()
   const { activityFor } = useSidebarLibraryActivity()
 
   const canManageLibraries = computed(() => hasPermission('manage_libraries'))
@@ -129,6 +149,7 @@ export function useSidebarSections() {
     library: () => libraries.value,
     smartScope: () => smartScopes.value,
     collection: () => collections.value,
+    playlist: () => sidebarEntities.value,
   }
 
   // Shared scopes and collections belong to their owner, so their display order is not this user's to persist.
@@ -136,6 +157,7 @@ export function useSidebarSections() {
     library: orderPersister(() => libraries.value, reorderLibraries),
     smartScope: orderPersister(() => smartScopes.value.filter((scope) => scope.isOwner), reorderSmartScopes),
     collection: orderPersister(() => collections.value.filter(canMutateCollection), reorderCollections),
+    playlist: async () => undefined,
   }
 
   function activeIdFor(routeName: string): number | null {
@@ -167,7 +189,7 @@ export function useSidebarSections() {
         importLabel: definition.kind === 'smartScope' ? t('smartScope.transfer.importTitle') : undefined,
       },
       tourId: definition.tourId,
-      canReorder: isLibrary ? canManageLibraries.value : true,
+      canReorder: isLibrary ? canManageLibraries.value : definition.kind !== 'playlist',
       persistOrder: persistOrder[definition.kind],
       activity: isLibrary ? activityFor : undefined,
     }

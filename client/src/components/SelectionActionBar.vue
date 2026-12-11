@@ -31,6 +31,7 @@ import {
   Unlock,
   X,
 } from '@lucide/vue'
+import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import IgnoreCacheCheckbox from '@/features/metadata-cache/components/IgnoreCacheCheckbox.vue'
 import type { IgnoreCacheOptions } from '@/features/metadata-cache/lib/metadata-cache'
@@ -62,6 +63,7 @@ import { formatNumber } from '@/i18n/formatters'
 import type { MergeSelectionState } from '@/features/book/lib/book-merge'
 import type { LinkSelectionState } from '@/features/book/lib/book-link'
 import { BOOK_LINK_MAX_MEMBERS, BOOK_MERGE_MAX_BOOKS, Permission, type BookGenerationKind } from '@bookorbit/types'
+import { usePlaylistText } from '@/features/playlists/i18n'
 
 export type ExportScope = 'primary' | 'all' | 'audio'
 
@@ -87,6 +89,8 @@ const props = withDefaults(
     inCollection?: boolean
     /** Offers "Add to Next Up" for the selected books. */
     offerNextUp?: boolean
+    /** Offers "Add to playlist" for the selected books; needs ids, so never for a query-wide selection. */
+    offerPlaylist?: boolean
     allowGeneration?: boolean
     inFlight?: BulkRunInFlight | null
     // Selection is query-scoped (all matching across pages), so individual ids aren't enumerable.
@@ -108,6 +112,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'add-to-collection': []
+  'add-to-playlist': []
   'add-to-next-up': []
   'remove-from-collection': []
   edit: []
@@ -136,6 +141,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const pt = usePlaylistText()
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const { storyGuides, readAloud, supportsFeature } = useAppInfo()
 const { search: searchPublisher } = usePublisherSearch()
@@ -583,6 +589,21 @@ watch(
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top">{{ t('components.selectionActionBar.addToCollection') }}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip v-if="offerPlaylist">
+              <TooltipTrigger as-child>
+                <button
+                  data-testid="action-add-to-playlist"
+                  :disabled="count === 0"
+                  :class="[BTN_ICON, count > 0 ? BTN_PRIMARY : BTN_DISABLED]"
+                  :aria-label="pt('addTo')"
+                  @click="emit('add-to-playlist')"
+                >
+                  <PlaylistIcon :size="ICON_SIZE" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{{ pt('addTo') }}</TooltipContent>
             </Tooltip>
 
             <Tooltip v-if="offerNextUp">

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
+import PlaylistSessionHint from '@/features/playlists/components/PlaylistSessionHint.vue'
+import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -24,8 +27,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ReaderSettingsSheet from '@/features/reader/shared/components/ReaderSettingsSheet.vue'
 import { useFullscreen } from '../../shared/composables/useFullscreen'
+import { usePlaylistText } from '@/features/playlists/i18n'
 
+const { openPicker: openPlaylistPicker } = useAddToPlaylist()
 const { t } = useI18n()
+const pt = usePlaylistText()
 
 const props = defineProps<{
   chapterTitle: string
@@ -38,6 +44,8 @@ const props = defineProps<{
   isMediaOverlay?: boolean
   isPinned?: boolean
   showTapZones?: boolean
+  /** Offers "Add to playlist" for this book when set. */
+  bookId?: number
 }>()
 
 const emit = defineEmits<{
@@ -136,7 +144,10 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
       </Tooltip>
     </div>
 
-    <p class="hidden min-w-0 flex-1 truncate text-center font-serif text-sm font-medium text-muted-foreground sm:block">{{ chapterTitle }}</p>
+    <div class="hidden min-w-0 flex-1 text-center sm:block">
+      <p class="truncate font-serif text-sm font-medium text-muted-foreground">{{ chapterTitle }}</p>
+      <PlaylistSessionHint v-if="props.bookId !== undefined && !props.peekMode" :book-id="props.bookId" class="text-muted-foreground" />
+    </div>
 
     <!-- Right button group -->
     <div class="ms-auto flex shrink-0 items-center gap-1">
@@ -162,6 +173,15 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
           </button>
         </TooltipTrigger>
         <TooltipContent>{{ ttsTooltip }}</TooltipContent>
+      </Tooltip>
+
+      <Tooltip v-if="props.bookId !== undefined && !props.peekMode">
+        <TooltipTrigger as-child>
+          <button class="viewer-btn" :aria-label="pt('addTo')" data-testid="reader-add-to-playlist" @click="openPlaylistPicker([props.bookId])">
+            <PlaylistIcon :size="18" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ pt('addTo') }}</TooltipContent>
       </Tooltip>
 
       <Tooltip>

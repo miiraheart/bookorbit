@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
 import { defineAsyncComponent } from 'vue'
 import SelectionActionBar from '@/components/SelectionActionBar.vue'
 import BookQuickView from '@/features/book/components/BookQuickView.vue'
@@ -22,6 +23,7 @@ const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/compon
 const props = defineProps<{ library: GoodreadsLibrary }>()
 
 const nextUp = useNextUp()
+const playlistPicker = useAddToPlaylist()
 
 function handleAddToNextUp() {
   void nextUp.add({ bookIds: [...props.library.selectedIds] })
@@ -59,6 +61,8 @@ function handleAddToNextUp() {
     @download="library.handleDownloadFiles"
     @export-metadata="library.openMetadataExport"
     offer-next-up
+    offer-playlist
+    @add-to-playlist="playlistPicker.openPicker([...library.selectedIds], library.exitSelectionMode)"
     @add-to-collection="library.openAddToCollection"
     @add-to-next-up="handleAddToNextUp"
     @edit="library.handleEditSelected"

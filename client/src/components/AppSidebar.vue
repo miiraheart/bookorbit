@@ -28,6 +28,7 @@ import { useSidebarLibraryActivity } from '@/composables/useSidebarLibraryActivi
 import { useLibraryCreationRedirect } from '@/features/library/composables/useLibraryCreationRedirect'
 import CreateSmartScopeDialog from '@/features/smart-scope/components/CreateSmartScopeDialog.vue'
 import CreateCollectionDialog from '@/features/collection/components/CreateCollectionDialog.vue'
+import PlaylistEditSheet from '@/features/playlists/components/PlaylistEditSheet.vue'
 import SettingsSidebar from '@/features/settings/components/SettingsSidebar.vue'
 
 // Only opened to create a library, so it stays out of every page's first load.
@@ -180,6 +181,12 @@ async function onLibrarySaved(library: Library) {
     @imported="openImportedSmartScope"
   />
   <CreateCollectionDialog :open="openCreateDialog === 'collection'" @close="closeCreateDialog" />
+  <PlaylistEditSheet
+    :open="openCreateDialog === 'playlist'"
+    :playlist="null"
+    @update:open="(open) => !open && closeCreateDialog()"
+    @saved="(playlist) => router.push({ name: 'playlist', params: { id: playlist.id } })"
+  />
   <LibraryCreatorModal v-if="openCreateDialog === 'library'" @close="closeCreateDialog" @saved="onLibrarySaved" />
 
   <Sidebar variant="floating" collapsible="icon">

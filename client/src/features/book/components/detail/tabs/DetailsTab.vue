@@ -86,6 +86,8 @@ import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import PairedAudiobookMenu from '@/features/read-along-pairs/components/PairedAudiobookMenu.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import NextUpPopoverItems from '@/features/next-up/components/NextUpPopoverItems.vue'
+import PlaylistMenuItem from '@/features/playlists/components/PlaylistMenuItem.vue'
+import PlaylistChips from '@/features/playlists/components/PlaylistChips.vue'
 import MetadataScoreBadge from '@/features/metadata-score/components/MetadataScoreBadge.vue'
 import MetadataScoreBreakdown from '@/features/metadata-score/components/MetadataScoreBreakdown.vue'
 import { useMetadataScoreWeights } from '@/features/metadata-score/composables/useMetadataScoreWeights'
@@ -1752,6 +1754,7 @@ watch(
               </PopoverTrigger>
               <PopoverContent class="w-max min-w-44 max-w-[min(18rem,calc(100vw-2rem))] p-1" align="end">
                 <NextUpPopoverItems :book-id="book.id" @done="handleNextUpDone" />
+                <PlaylistMenuItem popover :book-id="book.id" @done="handleNextUpDone" />
                 <button
                   v-if="canManageReadingState"
                   class="flex w-full items-center gap-2 px-2 py-1.5 text-start rounded-xs text-sm text-foreground hover:bg-muted transition-colors"
@@ -1822,6 +1825,7 @@ watch(
               </PopoverContent>
             </Popover>
           </div>
+          <PlaylistChips :book-id="book.id" />
           <BookReadAlongAction :book="book" :invite="readAloudInvite" @create="handleCreateReadAloud" />
         </div>
 
