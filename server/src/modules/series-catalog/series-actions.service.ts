@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { SeriesMatchCandidate } from '@bookorbit/types';
+import type { SeriesMatchCandidate, SeriesSettings } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
@@ -14,6 +14,7 @@ import type {
 import { SeriesCatalogRepository } from './series-catalog.repository';
 import { SeriesCatalogService } from './series-catalog.service';
 import { SeriesOrdersRepository } from './series-orders.repository';
+import { SeriesSettingsRepository } from './series-settings.repository';
 import { SeriesViewService } from './series-view.service';
 
 /**
@@ -29,7 +30,17 @@ export class SeriesActionsService {
     private readonly view: SeriesViewService,
     private readonly statuses: UserBookStatusService,
     private readonly books: BookService,
+    private readonly settingsRepository: SeriesSettingsRepository,
   ) {}
+
+  settings(userId: number): Promise<SeriesSettings> {
+    return this.settingsRepository.get(userId);
+  }
+
+  async saveSettings(userId: number, settings: SeriesSettings): Promise<SeriesSettings> {
+    await this.settingsRepository.save(userId, settings);
+    return this.settingsRepository.get(userId);
+  }
 
   async updateCatalog(seriesId: number, dto: UpdateSeriesCatalogDto): Promise<void> {
     if (!(await this.repository.findSeries(seriesId))) throw new NotFoundException('Series not found');

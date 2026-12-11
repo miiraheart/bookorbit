@@ -20,7 +20,6 @@ import {
 import { ReadBackfillService } from './read-backfill.service';
 import { SeriesActionsService } from './series-actions.service';
 import { SeriesCatalogService } from './series-catalog.service';
-import { SeriesSettingsRepository } from './series-settings.repository';
 import { SeriesViewService } from './series-view.service';
 
 /** A series as a catalogue: its timeline, the reader's marks and orders, and the fixes to it. */
@@ -31,7 +30,6 @@ export class SeriesCatalogController {
     private readonly actions: SeriesActionsService,
     private readonly catalog: SeriesCatalogService,
     private readonly backfill: ReadBackfillService,
-    private readonly settingsRepository: SeriesSettingsRepository,
   ) {}
 
   @Get('mine')
@@ -41,18 +39,17 @@ export class SeriesCatalogController {
 
   @Get('settings')
   settings(@CurrentUser() user: RequestUser) {
-    return this.settingsRepository.get(user.id);
+    return this.actions.settings(user.id);
   }
 
   @Put('settings')
-  async saveSettings(@Body() dto: SeriesSettingsDto, @CurrentUser() user: RequestUser) {
-    await this.settingsRepository.save(user.id, {
+  saveSettings(@Body() dto: SeriesSettingsDto, @CurrentUser() user: RequestUser) {
+    return this.actions.saveSettings(user.id, {
       stalledDays: dto.stalledDays,
       digestEnabled: dto.digestEnabled,
       digestDay: dto.digestDay,
       digestHour: dto.digestHour,
     });
-    return this.settingsRepository.get(user.id);
   }
 
   @Get('books/:bookId/strip')
