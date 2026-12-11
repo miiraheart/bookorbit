@@ -3,6 +3,7 @@ import type {
   DiscoverAward,
   DiscoverBasis,
   DiscoverHeroPick,
+  DiscoverHoldings,
   DiscoverItem,
   DiscoverShelfKey,
   DiscoverTabKey,
@@ -58,7 +59,11 @@ export function basisText(dt: Translate, basis: DiscoverBasis | null): string | 
     case 'globalFiltered':
     case 'globalFilteredShelf':
     case 'dated':
+    case 'appleChart':
+    case 'appleSoFar':
       return dt(`basis.${basis.key}.${period}`)
+    case 'appleNightly':
+      return dt(`basis.appleNightly.${period}`, { nights: basis.params.nights, since: shortDate(String(basis.params.since)) })
     case 'becauseGenre':
       return dt('basis.becauseGenre', { title: String(basis.params.title) })
     case 'hype':
@@ -72,6 +77,22 @@ export function basisText(dt: Translate, basis: DiscoverBasis | null): string | 
     default:
       return dt(`basis.${basis.key}`)
   }
+}
+
+/** The card's library line for a copy on the shelf: its formats, saying when only the ebook or the audiobook is there. */
+export function holdingsLabel(dt: Translate, holdings: DiscoverHoldings | null): string | null {
+  if (!holdings) return null
+  const formats = holdings.formats.join(', ')
+  if (holdings.ebook && holdings.audiobook) return dt('holdings.both', { formats })
+  return dt(holdings.ebook ? 'holdings.ebook' : 'holdings.audiobook', { formats })
+}
+
+/** What a shelf lacks for this language and genre, in words; the small print under it says what is shown instead. */
+export function noticeText(dt: Translate, notice: DiscoverBasis | null): string | null {
+  if (!notice) return null
+  const genre = notice.params.genre && notice.params.genre !== 'all' ? dt(`tabs.${notice.params.genre}`).toLowerCase() : ''
+  if (notice.key === 'noGenreChart' || notice.key === 'noChart') return dt(`notice.${notice.key}.${notice.params.lang === 'fr' ? 'fr' : 'any'}`, { genre })
+  return dt(`notice.${notice.key}.${genre ? 'genre' : 'all'}`, { genre })
 }
 
 /** Why a hero pick is featured: its place this week, its prize, or the shelf it came from. */

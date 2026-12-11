@@ -39,7 +39,10 @@ export function availabilityQueries(items: readonly StoredDiscoverItem[]): { ind
   return { index, queries };
 }
 
-/** What the request module answered, plus the copies the Goodreads sync already matched, plus her own requests. */
+/**
+ * The copies the request module is certain of (same edition id or ISBN; a title alike is never ownership),
+ * plus the copies the Goodreads sync already matched, plus her own requests.
+ */
 export function foldOwnership(
   index: readonly AvailabilityIndex[],
   answers: readonly BookRequestAvailability[],
@@ -50,7 +53,7 @@ export function foldOwnership(
   const entryOf = (goodreadsId: string) => {
     let entry = folded.get(goodreadsId);
     if (!entry) {
-      entry = { bookIds: [...(shelfBookIds.get(goodreadsId) ?? [])], possiblyOwnedBookId: null, possiblyOwnedTitle: null, requests: {}, active: {} };
+      entry = { bookIds: [...(shelfBookIds.get(goodreadsId) ?? [])], holdings: null, checking: false, requests: {}, active: {} };
       folded.set(goodreadsId, entry);
     }
     return entry;
@@ -60,10 +63,6 @@ export function foldOwnership(
     const entry = entryOf(query.goodreadsId);
     if (!answer) return;
     if (answer.ownedBookId !== null && !entry.bookIds.includes(answer.ownedBookId)) entry.bookIds.push(answer.ownedBookId);
-    if (entry.possiblyOwnedBookId === null && answer.possiblyOwnedBookId) {
-      entry.possiblyOwnedBookId = answer.possiblyOwnedBookId;
-      entry.possiblyOwnedTitle = answer.possiblyOwnedTitle ?? null;
-    }
     if (answer.existingRequestId !== null && answer.existingRequestStatus !== null) {
       entry.active[query.mediaKind] ??= { id: answer.existingRequestId, status: answer.existingRequestStatus };
     }

@@ -13,6 +13,8 @@ import { fetchDiscoverList, loadMoreDiscoverList } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCard from '../components/DiscoverCard.vue'
 import { provideDiscoverBulk, uniquePayloads } from '../composables/useDiscoverBulk'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
+import { queryLang } from '../composables/useDiscover'
 import { useDiscoverRequest } from '../composables/useDiscoverRequest'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
@@ -50,7 +52,7 @@ function explain(reason: unknown): string {
 async function load(quiet = false): Promise<void> {
   if (!quiet) loading.value = true
   try {
-    page.value = await fetchDiscoverList(id.value)
+    page.value = await fetchDiscoverList(id.value, queryLang(route.query.lang))
     error.value = null
   } catch (reason) {
     if (!quiet) error.value = explain(reason)
@@ -63,7 +65,7 @@ async function handleMore() {
   loadingMore.value = true
   moreError.value = null
   try {
-    page.value = await loadMoreDiscoverList(id.value)
+    page.value = await loadMoreDiscoverList(id.value, queryLang(route.query.lang))
   } catch (reason) {
     moreError.value = explain(reason)
   } finally {
@@ -89,6 +91,7 @@ function handleCloseSheet() {
 
 const goodreadsUrl = computed(() => `https://www.goodreads.com/list/show/${encodeURIComponent(id.value)}`)
 watch(id, () => void load(), { immediate: true })
+watch(useDiscoverHidden().version, () => void load(true))
 </script>
 
 <template>

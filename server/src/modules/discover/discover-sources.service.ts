@@ -1,0 +1,62 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { DISCOVER_SOURCE_KEYS, type DiscoverSourceKey, type DiscoverSourceSettings, type DiscoverSourceStatus } from '@bookorbit/types';
+
+import { DiscoverPageCache } from './discover-page-cache';
+import { AVAILABLE_SOURCES, SOURCE_REQUESTS, sourceOf } from './discover-sources';
+import { DiscoverSourcesRepository } from './discover-sources.repository';
+import { DiscoverRepository } from './discover.repository';
+
+const KNOWN = new Set<string>(DISCOVER_SOURCE_KEYS);
+
+/** The admin's view of Discover's sources: on or off, their order, and how each fared lately. */
+@Injectable()
+export class DiscoverSourcesService {
+  constructor(
+    private readonly sources: DiscoverSourcesRepository,
+    private readonly repo: DiscoverRepository,
+    private readonly cache: DiscoverPageCache,
+  ) {}
+
+  async status(): Promise<DiscoverSourceStatus[]> {
+    const [settings, feeds] = await Promise.all([this.sources.settings(), this.repo.listFeeds()]);
+    return settings.order.map((key, index) => {
+      const own = feeds.filter((feed) => sourceOf(feed.feedKey) === key);
+      const last = own.reduce<Date | null>(
+        (best, feed) => (feed.lastSuccessAt && (!best || feed.lastSuccessAt > best) ? feed.lastSuccessAt : best),
+        null,
+      );
+      const failing = own.filter((feed) => feed.lastError).sort((a, b) => (b.lastAttemptAt?.getTime() ?? 0) - (a.lastAttemptAt?.getTime() ?? 0))[0];
+      return {
+        key,
+        enabled: !settings.disabled.includes(key),
+        priority: index + 1,
+        lastSuccessAt: last?.toISOString() ?? null,
+        lastError: failing?.lastError ?? null,
+        items: own.reduce((sum, feed) => sum + (feed.itemCount ?? 0), 0),
+        feeds: own.length,
+        requestsPerNight: SOURCE_REQUESTS[key],
+        available: AVAILABLE_SOURCES.has(key),
+      };
+    });
+  }
+
+  /** Every source once in `order`, and `disabled` naming known sources; anything else is refused. */
+  async save(body: { order?: unknown; disabled?: unknown }): Promise<DiscoverSourceStatus[]> {
+    const keys = (value: unknown, field: string, whole: boolean): DiscoverSourceKey[] => {
+      const ok =
+        Array.isArray(value) &&
+        value.every((key) => typeof key === 'string' && KNOWN.has(key)) &&
+        new Set(value).size === value.length &&
+        (!whole || value.length === DISCOVER_SOURCE_KEYS.length);
+      if (!ok)
+        throw new BadRequestException(
+          whole ? `${field} must list every Discover source once` : `${field} must list known Discover sources, each once`,
+        );
+      return value as DiscoverSourceKey[];
+    };
+    const settings: DiscoverSourceSettings = { order: keys(body.order, 'order', true), disabled: keys(body.disabled, 'disabled', false) };
+    await this.sources.save(settings);
+    this.cache.clear();
+    return this.status();
+  }
+}

@@ -312,6 +312,13 @@ describe('RequestSearchPanel provider sources', () => {
     ]
   })
 
+  it('searches at once for a book another page hands over by title and author', async () => {
+    state.routeQuery = { tab: 'search', findTitle: 'Un printemps de sang', findAuthor: 'Fabien Cerutti' }
+    const wrapper = await render()
+    expect((wrapper.find('#request-author').element as HTMLInputElement).value).toBe('Fabien Cerutti')
+    expect(state.search).toHaveBeenLastCalledWith({ title: 'Un printemps de sang', author: 'Fabien Cerutti', mediaKind: 'ebook', resultsPerProvider: 20 })
+  })
+
   it('asks every provider for a browsing page of results', async () => {
     const wrapper = await render()
     await wrapper.find('#request-author').setValue('Terry Pratchett')

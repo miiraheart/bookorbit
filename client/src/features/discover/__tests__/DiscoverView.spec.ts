@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   fetchTab: vi.fn<(tab: string, lang: string) => Promise<unknown>>(),
   fetchBook: vi.fn<(id: string) => Promise<unknown>>(),
   savePreferences: vi.fn<(preferences: unknown) => Promise<unknown>>(),
+  fetchPreferences: vi.fn<() => Promise<unknown>>(),
+  saveHidden: vi.fn<(part: Record<string, { key: string }[]>) => Promise<unknown>>(),
   request: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>(), warning: vi.fn<(...args: unknown[]) => void>() },
 }))
@@ -18,6 +20,8 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverTab: mocks.fetchTab,
   fetchDiscoverBook: mocks.fetchBook,
   saveDiscoverPreferences: mocks.savePreferences,
+  fetchDiscoverPreferences: mocks.fetchPreferences,
+  saveDiscoverHidden: mocks.saveHidden,
   startDiscoverRefresh: vi.fn<() => Promise<unknown>>(),
   fetchDiscoverRefreshStatus: vi.fn<() => Promise<unknown>>(),
 }))
@@ -93,6 +97,14 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-see-all"]').attributes('href')).toBe('/discover/shelves/top-week?tab=fantasy&lang=fr')
   })
 
+  it('asks for French books at once when the address says Français, and shows Français chosen', async () => {
+    const { wrapper } = await render('/discover?lang=fr')
+    expect(mocks.fetchTab).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchTab).toHaveBeenCalledWith('all', 'fr')
+    expect(wrapper.find('[data-testid="discover-lang-fr"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-testid="discover-lang-all"]').attributes('aria-pressed')).toBe('false')
+  })
+
   it('opens a book on the shelf in the library and any other in the in-app sheet, never on Goodreads', async () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     const { wrapper, router } = await render()
@@ -105,7 +117,7 @@ describe('DiscoverView', () => {
     await wrapper.find('[data-testid="discover-shelf-new-releases"]').findAll('[data-testid="goodreads-open"]')[0].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.book).toBe('1001')
-    expect(mocks.fetchBook).toHaveBeenCalledWith('1001')
+    expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'all')
     expect(wrapper.find('[data-testid="discover-book-sheet"]').text()).toContain('Iron Flame')
     await wrapper.find('[data-testid="discover-hero-open"]').trigger('click')
     await flushPromises()
@@ -183,7 +195,7 @@ describe('DiscoverView', () => {
 
   it('opens the sheet straight from a shared link, with why the book is on Discover and its author in the library', async () => {
     const { wrapper } = await render('/discover?book=1001')
-    expect(mocks.fetchBook).toHaveBeenCalledWith('1001')
+    expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'all')
     const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
     expect(sheet.find('[data-testid="goodreads-detail-title"]').text()).toBe('Iron Flame')
     expect(sheet.find('[data-testid="discover-sheet-why"]').text()).toContain('#3 most read this week')
@@ -256,5 +268,99 @@ describe('DiscoverView', () => {
     mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'rate-limited', item: discoverItem('1009') }))
     const { wrapper } = await render('/discover?book=1009')
     expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('too many books opened')
+  })
+
+  it('says what a shelf lacks in French and what it shows instead, and keeps the language in list links', async () => {
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        tab: 'horror',
+        lang: 'fr',
+        shelves: [
+          { ...tabPage().shelves[0], notice: { key: 'noGenreChart', params: { lang: 'fr', genre: 'horror', period: 'week' } }, basis: { key: 'goodreadsChart', params: { period: 'week', country: 'fr' } } },
+          { ...tabPage().shelves[2] },
+        ],
+      }),
+    )
+    const { wrapper } = await render('/discover?tab=horror&lang=fr')
+    const top = wrapper.find('[data-testid="discover-shelf-top-week"]')
+    expect(top.find('[data-testid="discover-shelf-notice"]').text()).toBe('No French horror chart yet: here is what France reads in every genre.')
+    expect(top.find('[data-testid="discover-shelf-basis"]').text()).toBe('Most read in France this week')
+    expect(wrapper.find('[data-testid="discover-list-card"] a').attributes('href')).toBe('/discover/lists/1?lang=fr')
+  })
+
+  it('shows a prize winner known by title only with a search in BookOrbit, never a book page or Goodreads', async () => {
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const winner = discoverItem('t:abc', { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'] })
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [winner, discoverItem('1001'), discoverItem('1003'), discoverItem('1004')] }] }))
+    const { wrapper, router } = await render()
+    const card = wrapper.findAll('[data-testid="discover-card"]')[0]
+    expect(card.find('[data-testid="discover-search-in-app"]').attributes('href')).toBe('/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti')
+    await card.find('[data-testid="goodreads-open"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toMatchObject({ tab: 'search', findTitle: 'Un printemps de sang', findAuthor: 'Fabien Cerutti' })
+    expect(mocks.fetchBook).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+    expect(card.text()).not.toContain('Request ebook')
+  })
+
+  it('shows the French edition with the title Goodreads lists under it, and asks the sheet in the page language', async () => {
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [discoverItem('1001', { title: 'Quatrième aile', originalTitle: 'Fourth Wing' }), discoverItem('1002'), discoverItem('1003'), discoverItem('1004')] }] }))
+    const { wrapper } = await render('/discover?lang=fr&book=1001')
+    expect(wrapper.find('[data-testid="discover-original-title"]').text()).toBe('Listed as Fourth Wing')
+    expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'fr')
+  })
+
+  it('says what the library holds of each book, never a guess: formats, the one medium there, or not in library', async () => {
+    const items = [
+      discoverItem('1001', { bookIds: [7], holdings: { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false } }),
+      discoverItem('1002', { bookIds: [8], holdings: { formats: ['M4B'], ebook: false, audiobook: true } }),
+      discoverItem('1003', { bookIds: [9], holdings: { formats: ['EPUB', 'M4B'], ebook: true, audiobook: true } }),
+      discoverItem('1004'),
+      discoverItem('1005', { checking: true }),
+    ]
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items }] }))
+    const { wrapper } = await render()
+    expect(wrapper.findAll('[data-testid="goodreads-remote-pill"]').map((pill) => pill.text())).toEqual([
+      'Ebook only: EPUB, PDF',
+      'Audiobook only: M4B',
+      'In library: EPUB, M4B',
+      'Not in library',
+      'Checking...',
+    ])
+    expect(wrapper.findAll('[data-testid="discover-card"]')[4].attributes('title')).toBe('Matching your editions')
+    expect(wrapper.findAll('[data-testid="discover-card"]')[3].attributes('title')).toBeUndefined()
+    expect(wrapper.text()).not.toMatch(/maybe|may already/i)
+  })
+
+  it('hides a book or its author from the card menu, reloads the page, and undoes it from the toast', async () => {
+    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [] }
+    mocks.fetchPreferences.mockResolvedValue(stored)
+    mocks.saveHidden.mockImplementation((part) => Promise.resolve({ ...stored, ...part }))
+    const { wrapper } = await render()
+    const loads = mocks.fetchTab.mock.calls.length
+    const card = wrapper.findAll('[data-testid="discover-card"]')[0]
+    await card.find('[data-testid="discover-hide-book"]').trigger('click')
+    await flushPromises()
+    const saved = mocks.saveHidden.mock.calls[0][0].hiddenBooks
+    expect(saved).toEqual([expect.objectContaining({ key: 'r1', label: 'Book r1' })])
+    expect(mocks.fetchTab.mock.calls.length).toBeGreaterThan(loads)
+    const [message, options] = mocks.toast.success.mock.calls.at(-1) as [string, { action: { label: string; onClick: () => void } }]
+    expect(message).toBe('Hidden from Discover: Book r1')
+    expect(options.action.label).toBe('Undo')
+    mocks.fetchPreferences.mockResolvedValue({ ...stored, hiddenBooks: saved })
+    options.action.onClick()
+    await flushPromises()
+    expect(mocks.saveHidden.mock.calls[1][0]).toEqual({ hiddenBooks: [] })
+    await card.find('[data-testid="discover-hide-author"]').trigger('click')
+    await flushPromises()
+    expect(mocks.saveHidden.mock.calls[2][0].hiddenAuthors).toEqual([expect.objectContaining({ key: 'An Author', label: 'An Author' })])
+  })
+
+  it('says which sources an admin turned off, with a link to the settings', async () => {
+    mocks.fetchTab.mockResolvedValue(tabPage({ disabledSources: ['apple-fr', 'paris'] }))
+    const { wrapper } = await render()
+    const line = wrapper.find('[data-testid="discover-sources-off"]')
+    expect(line.text()).toBe('Turned off in Settings, Discover: Apple Books France best sellers, Paris libraries')
+    expect(line.attributes('href')).toBe('/settings/account/discover')
   })
 })

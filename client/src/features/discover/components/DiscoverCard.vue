@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Award, Library, Star, Trophy } from '@lucide/vue'
+import { Award, Search, Star, Trophy } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
@@ -10,12 +10,14 @@ import { formatNumber } from '@/i18n/formatters'
 import BulkSelectable from '@/features/bulk-request/components/BulkSelectable.vue'
 import { useDiscoverBulk } from '../composables/useDiscoverBulk'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
+import { searchFor } from '../composables/useDiscoverSheet'
 import { heldBookId } from '../lib/discoverItem'
-import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
+import { alsoNote, awardYearRole, holdingsLabel, itemBadge } from '../lib/discoverLabels'
 
 /**
  * One Discover book in a row: the Goodreads card with its requests in the kebab, what it is shown
- * for, and, on a copy that is or may be on the shelf, Next Up in the same kebab.
+ * for, what the library holds of it (formats, or which medium is missing), and Next Up for a copy on the shelf.
  */
 const props = defineProps<{ item: DiscoverItem; canRequest: boolean; busy: boolean; hideRank?: boolean }>()
 
@@ -31,15 +33,12 @@ const selecting = computed(() => bulk?.selection.selecting.value ?? false)
 const selected = computed(() => bulk?.selection.isSelected(props.item.key) ?? false)
 const owned = computed(() => props.item.bookIds.length > 0)
 const nextUpBookId = computed(() => heldBookId(props.item))
-const maybeOwned = computed(() => !owned.value && props.item.possiblyOwnedBookId !== null)
 const badge = computed(() => (props.hideRank && !props.item.award ? null : itemBadge(dt, props.item)))
 const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
 const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))
-const possiblyOwnedText = computed(() => {
-  const title = props.item.possiblyOwnedTitle?.trim()
-  return title ? t('bookRequests.search.possiblyOwned', { title }) : t('bookRequests.search.possiblyInLibrary')
-})
+const holdingsText = computed(() => holdingsLabel(dt, props.item.holdings))
+const checkingHint = computed(() => (props.item.checking && !owned.value ? dt('holdings.checkingHint') : undefined))
 
 function handleOpen() {
   emit('open')
@@ -56,20 +55,24 @@ function handleToggle() {
 
 <template>
   <BulkSelectable :selecting="selecting" :selected="selected" :title="item.title" @toggle="handleToggle">
-    <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
+    <div class="flex min-w-0 flex-col gap-1" :title="checkingHint" data-testid="discover-card">
       <GoodreadsRemoteCard
         plain
         show-label
         :row="item"
-        :can-request="canRequest && !owned"
+        :can-request="canRequest && !owned && item.matched"
         :busy="busy"
-        :pill-label="maybeOwned ? dt('maybeInLibrary') : undefined"
+        :owned-label="holdingsText ?? undefined"
+        :pill-label="item.checking ? dt('holdings.checking') : undefined"
         @open="handleOpen"
         @request="handleRequest"
       >
-        <template v-if="nextUpBookId !== null" #menu>
-          <DropdownMenuSeparator />
-          <NextUpMenuItems :book-id="nextUpBookId" />
+        <template #menu>
+          <template v-if="nextUpBookId !== null">
+            <DropdownMenuSeparator />
+            <NextUpMenuItems :book-id="nextUpBookId" />
+          </template>
+          <DiscoverHideMenuItems :item="item" />
         </template>
       </GoodreadsRemoteCard>
       <span
@@ -95,17 +98,18 @@ function handleToggle() {
           <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
         </template>
       </p>
+      <p v-if="item.originalTitle" class="truncate text-[10px] leading-4 text-muted-foreground" :title="item.originalTitle" data-testid="discover-original-title">
+        {{ dt('originalTitle', { title: item.originalTitle }) }}
+      </p>
       <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
       <RouterLink
-        v-if="maybeOwned"
-        :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"
+        v-if="!item.matched"
+        :to="searchFor(item)"
         class="inline-flex w-fit max-w-full items-start gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10px] leading-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        :title="possiblyOwnedText"
-        :aria-label="possiblyOwnedText"
-        data-testid="discover-possibly-owned"
+        data-testid="discover-search-in-app"
       >
-        <Library :size="12" class="shrink-0" aria-hidden="true" />
-        <span>{{ dt('checkYourCopy') }}</span>
+        <Search :size="12" class="shrink-0" aria-hidden="true" />
+        <span>{{ dt('searchInApp') }}</span>
       </RouterLink>
     </div>
   </BulkSelectable>

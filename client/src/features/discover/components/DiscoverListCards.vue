@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { ListOrdered } from '@lucide/vue'
-import type { DiscoverListCard } from '@bookorbit/types'
+import type { DiscoverLanguageFilter, DiscoverListCard } from '@bookorbit/types'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverScroller from './DiscoverScroller.vue'
 
 /** Public lists as cards: a four-cover collage, the list's name, its size and its voters. Each opens inside the app. */
-defineProps<{ lists: DiscoverListCard[]; grid?: boolean }>()
+defineProps<{ lists: DiscoverListCard[]; grid?: boolean; lang?: DiscoverLanguageFilter }>()
 
 const { t } = useI18n()
 function dt(key: string, params: Record<string, unknown> = {}): string {
@@ -18,7 +18,7 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
   <component :is="grid ? 'ul' : DiscoverScroller" :class="grid ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' : undefined">
     <li v-for="list in lists" :key="list.id" :class="grid ? '' : 'w-44 shrink-0 snap-start sm:w-52'" data-testid="discover-list-card">
       <RouterLink
-        :to="{ name: 'discover-list', params: { id: list.id } }"
+        :to="{ name: 'discover-list', params: { id: list.id }, query: lang && lang !== 'all' ? { lang } : {} }"
         class="group flex flex-col gap-2 rounded-xl border border-border bg-card p-2 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <div class="grid aspect-square grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-muted">

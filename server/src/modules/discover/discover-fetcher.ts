@@ -1,14 +1,17 @@
 import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
-import { readBoundedText } from '../../common/utils/bounded-response';
-import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_BASE_URL, GOODREADS_HOSTS } from './discover.config';
+import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-response';
+import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace } from './discover-pace';
 
-/** Goodreads asked for proof of a browser: the whole pass stops instead of pressing on. */
+/** A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on; another site stops only its own source. */
 export class DiscoverChallengeError extends Error {
-  constructor(readonly path: string) {
-    super(`bot challenge on ${path}`);
+  constructor(
+    readonly path: string,
+    readonly host = GOODREADS_HOST,
+  ) {
+    super(host === GOODREADS_HOST ? `bot challenge on ${path}` : `bot challenge on ${host}${path}`);
     this.name = 'DiscoverChallengeError';
   }
 }
@@ -18,8 +21,9 @@ export class DiscoverThrottledError extends Error {
   constructor(
     readonly path: string,
     readonly status: number,
+    readonly host = GOODREADS_HOST,
   ) {
-    super(`throttled on ${path} (HTTP ${status})`);
+    super(host === GOODREADS_HOST ? `throttled on ${path} (HTTP ${status})` : `throttled on ${host}${path} (HTTP ${status})`);
     this.name = 'DiscoverThrottledError';
   }
 }
@@ -66,6 +70,17 @@ export function hasChallengeMarkers(body: string): boolean {
   return isWafChallenge(200, body) || /captcha/i.test(body);
 }
 
+const GOODREADS_HOST = new URL(GOODREADS_ORIGIN.base).hostname;
+
+function hostOf(origin: DiscoverOrigin): string {
+  return new URL(origin.base).hostname;
+}
+
+/** A challenge or throttle from a site other than Goodreads: only that source stops. */
+export function isOtherSiteStop(err: unknown): err is DiscoverChallengeError | DiscoverThrottledError {
+  return (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && err.host !== GOODREADS_HOST;
+}
+
 function isChallenge(status: number, body: string): boolean {
   if (status === 403 || status === 202) return true;
   return (status < 200 || status >= 300) && hasChallengeMarkers(body);
@@ -96,40 +111,43 @@ export class DiscoverFetcher {
    * The page body, or null for a page that does not exist (404). Throws on a challenge, the cap, a
    * throttle that outlasts the retries, or any other failure. A retry waits at least what Retry-After asks.
    */
-  async page(path: string): Promise<string | null> {
+  async page(path: string, origin: DiscoverOrigin = GOODREADS_ORIGIN): Promise<string | null> {
     for (let attempt = 0; ; attempt += 1) {
-      const { status, body, retryAfterSeconds } = await this.send(path);
+      const { status, body, retryAfterSeconds } = await this.send(path, origin);
       if (status === 404) return null;
-      if (isChallenge(status, body)) throw new DiscoverChallengeError(path);
+      if (isChallenge(status, body)) throw new DiscoverChallengeError(path, hostOf(origin));
       if (status >= 200 && status < 300) return body;
       if (!isRetryable(status)) throw new Error(`HTTP ${status} on ${path}`);
       const wait = Math.max(this.limits.retryWaitsMs[attempt] ?? 0, (retryAfterSeconds ?? 0) * 1000);
-      if (attempt >= this.limits.retryWaitsMs.length || wait > this.limits.maxRetryAfterMs) throw new DiscoverThrottledError(path, status);
+      if (attempt >= this.limits.retryWaitsMs.length || wait > this.limits.maxRetryAfterMs)
+        throw new DiscoverThrottledError(path, status, hostOf(origin));
       await this.deps.sleep(wait);
     }
   }
 
-  private send(path: string): Promise<Answer> {
+  private send(path: string, origin: DiscoverOrigin): Promise<Answer> {
     if (this.sent >= this.limits.maxRequestsPerRun) return Promise.reject(new DiscoverRequestCapError(this.limits.maxRequestsPerRun));
-    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path));
+    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path, origin));
   }
 
-  private async sendNow(path: string): Promise<Answer> {
+  private async sendNow(path: string, origin: DiscoverOrigin): Promise<Answer> {
     this.sent += 1;
     try {
-      const res = await this.deps.fetch(`${GOODREADS_BASE_URL}${path}`, {
+      const res = await this.deps.fetch(`${origin.base}${path}`, {
         headers: DISCOVER_HEADERS,
         redirect: 'follow',
         signal: AbortSignal.timeout(this.limits.timeoutMs),
       });
       const host = new URL(res.url).hostname;
-      if (!GOODREADS_HOSTS.includes(host)) {
+      if (!origin.hosts.includes(host)) {
         void res.body?.cancel().catch(() => undefined);
         throw new Error(`redirected off Goodreads to ${host}`);
       }
       return {
         status: res.status,
-        body: await readBoundedText(res, this.limits.maxPageBytes),
+        body: origin.encoding
+          ? new TextDecoder(origin.encoding).decode(await readBoundedBytes(res, this.limits.maxPageBytes))
+          : await readBoundedText(res, this.limits.maxPageBytes),
         retryAfterSeconds: parseRetryAfterSeconds(res.headers.get('retry-after')),
       };
     } catch (err) {

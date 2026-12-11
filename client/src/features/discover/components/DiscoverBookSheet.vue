@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ListPlus, Loader2, Star } from '@lucide/vue'
+import { useRoute } from 'vue-router'
+import { EyeOff, ListPlus, Loader2, Star } from '@lucide/vue'
 import type { BookRequestMediaKind } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -13,7 +14,10 @@ import GetCompleteButton from '@/features/bulk-request/components/GetCompleteBut
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { formatNumber } from '@/i18n/formatters'
+import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
+import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heldBookId } from '../lib/discoverItem'
 import { appearanceLine } from '../lib/discoverLabels'
@@ -31,12 +35,17 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
 
-const book = useDiscoverBook(() => props.goodreadsId)
+const route = useRoute()
+const book = useDiscoverBook(
+  () => props.goodreadsId,
+  () => queryLang(route.query.lang),
+)
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
 const { hasPermission } = usePermissions()
 const { payloadFor } = useGoodreadsBulkPayloads()
 const completePayload = computed(() => (item.value && hasPermission('book_request_access') ? payloadFor(item.value) : null))
+const { version: hiddenVersion } = useDiscoverHidden()
 const why = computed(() => {
   const current = item.value
   if (!current) return []
@@ -48,6 +57,10 @@ const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
   return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' ? dt('sheet.unavailable') : null
+})
+
+watch(hiddenVersion, () => {
+  if (open.value) emit('close')
 })
 
 function handleOpenChange(next: boolean) {
@@ -107,6 +120,16 @@ function handleReload() {
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <button type="button" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted" data-testid="discover-sheet-hide">
+                    <EyeOff class="size-4" aria-hidden="true" />{{ dt('hidden.menu') }}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" :collision-padding="8">
+                  <DiscoverHideMenuItems :item="item" />
+                </DropdownMenuContent>
+              </DropdownMenu>
             </section>
             <div v-if="completePayload" class="flex">
               <GetCompleteButton :payload="completePayload" />

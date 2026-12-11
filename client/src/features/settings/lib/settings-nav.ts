@@ -6,6 +6,7 @@ import {
   BookMarked,
   BookOpen,
   BrainCircuit,
+  Compass,
   Database,
   Waypoints,
   DownloadCloud,
@@ -48,6 +49,7 @@ import {
   Zap,
 } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
+import { DISCOVER_SETTINGS_DESCRIPTION_KEY, DISCOVER_SETTINGS_TITLE_KEY } from '@/features/discover/i18n'
 
 export interface SettingsNavContext {
   isSuperuser: boolean
@@ -257,6 +259,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         descriptionKey: 'settings.nav.descriptions.restrictions',
         icon: Shield,
         keywords: 'restrict age rating mature hide content filter',
+      },
+      {
+        id: 'discover',
+        routeName: 'settings-account-discover',
+        labelKey: DISCOVER_SETTINGS_TITLE_KEY,
+        descriptionKey: DISCOVER_SETTINGS_DESCRIPTION_KEY,
+        icon: Compass,
+        keywords: 'discover sources hide author not interested apple goodreads noosfere livraddict paris',
       },
       {
         id: 'api-keys',

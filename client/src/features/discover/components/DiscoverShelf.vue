@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight } from '@lucide/vue'
+import { ChevronRight, Info } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem, DiscoverLanguageFilter, DiscoverShelfData, DiscoverTabKey } from '@bookorbit/types'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-import { basisText, shelfTitle } from '../lib/discoverLabels'
+import { basisText, noticeText, shelfTitle } from '../lib/discoverLabels'
 import DiscoverCompactChart from './DiscoverCompactChart.vue'
 import DiscoverListCards from './DiscoverListCards.vue'
 import DiscoverRankingRow from './DiscoverRankingRow.vue'
@@ -29,6 +29,7 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 
 const title = computed(() => shelfTitle(dt, props.shelf.key, props.shelf.titleParams, props.tab))
 const note = computed(() => (props.shelf.shape === 'compact' ? null : basisText(dt, props.shelf.basis)))
+const notice = computed(() => noticeText(dt, props.shelf.notice))
 const seeAll = computed(() => ({
   name: 'discover-shelf',
   params: { id: props.shelf.id },
@@ -49,6 +50,9 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
     <header class="flex items-end justify-between gap-3">
       <div class="min-w-0">
         <h2 class="text-lg leading-tight font-bold tracking-tight text-foreground sm:text-xl">{{ title }}</h2>
+        <p v-if="notice" class="mt-1 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400" data-testid="discover-shelf-notice">
+          <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{ notice }}
+        </p>
         <p v-if="note" class="mt-0.5 text-xs text-muted-foreground" data-testid="discover-shelf-basis">{{ note }}</p>
       </div>
       <RouterLink
@@ -70,7 +74,7 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
       @request="handleRequest"
     />
     <DiscoverSpotlightRow v-else-if="shelf.shape === 'spotlight'" :shelf="shelf" @open="handleOpen" />
-    <DiscoverListCards v-else-if="shelf.shape === 'lists'" :lists="shelf.lists" />
+    <DiscoverListCards v-else-if="shelf.shape === 'lists'" :lists="shelf.lists" :lang="lang" />
     <DiscoverCompactChart v-else-if="shelf.shape === 'compact'" :shelf="shelf" @open="handleOpen" />
     <DiscoverShelfRow v-else :items="shelf.items" :can-request="canRequest" :requesting-key="requestingKey" @open="handleOpen" @request="handleRequest" />
   </section>

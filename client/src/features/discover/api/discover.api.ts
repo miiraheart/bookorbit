@@ -9,6 +9,8 @@ import type {
   DiscoverShelfPreferences,
   DiscoverTabKey,
   DiscoverTabPage,
+  DiscoverSourceSettings,
+  DiscoverSourceStatus,
 } from '@bookorbit/types'
 import { apiJson, jsonBody } from '@/lib/api-json'
 
@@ -30,24 +32,45 @@ export function fetchDiscoverShelf(id: string, tab: DiscoverTabKey, lang: Discov
   return apiJson<DiscoverShelfGrid>(`${BASE}/shelves/${encodeURIComponent(id)}?${query}`, undefined, 'discover.grid.failed')
 }
 
-export function fetchDiscoverList(id: string): Promise<DiscoverListPage> {
-  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}`, undefined, 'discover.list.failed')
+export function fetchDiscoverList(id: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverListPage> {
+  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}?${new URLSearchParams({ lang })}`, undefined, 'discover.list.failed')
 }
 
 /** The list's next 100 books, read from Goodreads on demand within the user's allowance. */
-export function loadMoreDiscoverList(id: string): Promise<DiscoverListPage> {
-  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}/more`, { method: 'POST' }, 'discover.list.failed')
+export function loadMoreDiscoverList(id: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverListPage> {
+  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}/more?${new URLSearchParams({ lang })}`, { method: 'POST' }, 'discover.list.failed')
 }
 
-export function fetchDiscoverBook(goodreadsId: string): Promise<DiscoverBookDetail> {
-  return apiJson<DiscoverBookDetail>(`${BASE}/books/${encodeURIComponent(goodreadsId)}`, undefined, 'discover.sheet.failed')
+/** `lang` 'fr' shows the book's French edition (title, cover, ISBN) when one is known. */
+export function fetchDiscoverBook(goodreadsId: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverBookDetail> {
+  return apiJson<DiscoverBookDetail>(`${BASE}/books/${encodeURIComponent(goodreadsId)}?${new URLSearchParams({ lang })}`, undefined, 'discover.sheet.failed')
 }
 
-export function saveDiscoverPreferences(preferences: DiscoverShelfPreferences): Promise<DiscoverShelfPreferences> {
+export function fetchDiscoverPreferences(): Promise<DiscoverShelfPreferences> {
+  return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, undefined, 'discover.hidden.failed')
+}
+
+/** Saves only her hidden books or authors; the shelf choices stay as stored. */
+export function saveDiscoverHidden(part: Pick<DiscoverShelfPreferences, 'hiddenBooks'> | Pick<DiscoverShelfPreferences, 'hiddenAuthors'>): Promise<DiscoverShelfPreferences> {
+  return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', part), 'discover.hidden.failed')
+}
+
+/** Saves her shelf choices; her hidden books and authors stay as stored. */
+export function saveDiscoverPreferences(preferences: Pick<DiscoverShelfPreferences, 'order' | 'hidden'>): Promise<DiscoverShelfPreferences> {
   return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', preferences), 'discover.customize.failed')
 }
 
 /** Starts a full pass in the background (admins only); the answer is the run's status at once. */
+const ADMIN_SOURCES = '/api/v1/admin/discover/sources'
+
+export function fetchDiscoverSources(): Promise<DiscoverSourceStatus[]> {
+  return apiJson<DiscoverSourceStatus[]>(ADMIN_SOURCES, undefined, 'discover.sources.failed')
+}
+
+export function saveDiscoverSources(settings: DiscoverSourceSettings): Promise<DiscoverSourceStatus[]> {
+  return apiJson<DiscoverSourceStatus[]>(ADMIN_SOURCES, jsonBody('PUT', settings), 'discover.sources.failed')
+}
+
 export function startDiscoverRefresh(): Promise<DiscoverRefreshStatus> {
   return apiJson<DiscoverRefreshStatus>(ADMIN_REFRESH, { method: 'POST' }, 'discover.refreshFailed')
 }

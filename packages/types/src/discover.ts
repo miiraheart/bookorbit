@@ -58,6 +58,7 @@ export const DISCOVER_SHELF_KEYS = [
   "next-in-series",
   "france",
   "france-prizes",
+  "paris-reads",
   "popular-all-time",
   "published-month",
   "published-year",
@@ -124,6 +125,13 @@ export type DiscoverMovement = "up" | "down" | "same" | "new";
  * A Goodreads book from a Discover feed, shaped as a Goodreads shelf row so the Goodreads card, menu
  * and request helper take it as-is. `bookIds` holds copies known for certain to be this book.
  */
+/** The formats of a book's copies in the library (EPUB, PDF, M4B...), and which media they cover. */
+export interface DiscoverHoldings {
+  formats: string[];
+  ebook: boolean;
+  audiobook: boolean;
+}
+
 export interface DiscoverItem extends GoodreadsShelfRow {
   description: string | null;
   avgRating: number | null;
@@ -147,9 +155,14 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   award: DiscoverAward | null;
   /** Every other place this book shows up, awards first, so a card can say "also: Booker 2026 winner". */
   appearances: DiscoverAppearance[];
-  /** A copy that may be this book: a hint next to the request, never instead of it. */
-  possiblyOwnedBookId: number | null;
-  possiblyOwnedTitle: string | null;
+  /** What the library holds of this book, from copies proven to be it (same Goodreads edition, ISBN or work); null when none. */
+  holdings: DiscoverHoldings | null;
+  /** Not in the library as far as proven yet: a copy of the same title is still being matched to this book's editions. */
+  checking: boolean;
+  /** Set when the title and cover shown are the French edition's: the title the feed listed. */
+  originalTitle: string | null;
+  /** False for a prize winner known by title and author only: no Goodreads book, so it opens a search instead. */
+  matched: boolean;
 }
 
 /** How a shelf was computed, for the small print under its title. The client owns the wording. */
@@ -201,6 +214,11 @@ export interface DiscoverShelfData {
   total: number;
   /** The date the movement arrows compare with. */
   comparedWith: string | null;
+  /**
+   * Set when the shelf has nothing of its own for this language and genre: what is missing. The items
+   * then come from the next best source, which `basis` describes, or the shelf is empty.
+   */
+  notice: DiscoverBasis | null;
 }
 
 export type DiscoverHeroReason = "top-week" | "award" | "new-release" | "for-you" | "hidden-gem";
@@ -212,10 +230,23 @@ export interface DiscoverHeroPick {
   item: DiscoverItem;
 }
 
+/** A book or an author the user does not want to see in Discover, with when it was hidden. */
+export interface DiscoverHiddenEntry {
+  /** A book's Goodreads id (or its title-only key); an author's name, folded (no case, accents or punctuation). */
+  key: string;
+  /** What the settings list shows: the title, or the author's name. */
+  label: string;
+  hiddenAt: string;
+}
+
 export interface DiscoverShelfPreferences {
   /** Every shelf key once, in the order the user wants them. */
   order: DiscoverShelfKey[];
   hidden: DiscoverShelfKey[];
+  /** "Not interested in this book": never shown anywhere in Discover. */
+  hiddenBooks: DiscoverHiddenEntry[];
+  /** "Hide author": none of their books shown anywhere in Discover. */
+  hiddenAuthors: DiscoverHiddenEntry[];
 }
 
 export interface DiscoverTabPage {
@@ -226,8 +257,10 @@ export interface DiscoverTabPage {
   /** Shelves with at least four books, in the user's order, hidden ones left out. */
   shelves: DiscoverShelfData[];
   preferences: DiscoverShelfPreferences;
-  /** Library cards for the owned and possibly owned copies on the page, each book once. */
+  /** Library cards for the owned copies on the page, each book once. */
   cards: BookCard[];
+  /** Sources an admin turned off: nothing of theirs is fetched or shown, and the page says so. */
+  disabledSources: DiscoverSourceKey[];
 }
 
 export const DISCOVER_GRID_SORTS = ["rank", "rating", "ratings", "newest"] as const;
@@ -281,3 +314,42 @@ export interface DiscoverRefreshStatus {
   feedsFailed: number;
   stopReason: string | null;
 }
+
+/** Where Discover's books come from; an admin turns each on or off and orders them. */
+export const DISCOVER_SOURCE_KEYS = [
+  "goodreads-charts",
+  "goodreads-genres",
+  "goodreads-lists",
+  "goodreads-prizes",
+  "wikipedia-prizes",
+  "apple-fr",
+  "noosfere",
+  "livraddict",
+  "paris",
+  "hardcover",
+] as const;
+
+export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
+
+/** The admin's choice: every source once, highest priority first, and the ones turned off. */
+export interface DiscoverSourceSettings {
+  order: DiscoverSourceKey[];
+  disabled: DiscoverSourceKey[];
+}
+
+/** A source as the settings page shows it. */
+export interface DiscoverSourceStatus {
+  key: DiscoverSourceKey;
+  enabled: boolean;
+  /** 1 is read first and wins ties. */
+  priority: number;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  items: number;
+  feeds: number;
+  /** Requests a night at most, from the source's limits. */
+  requestsPerNight: number;
+  /** A source not wired in this version (Hardcover needs its probe first). */
+  available: boolean;
+}
+

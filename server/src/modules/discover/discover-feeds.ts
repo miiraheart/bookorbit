@@ -46,7 +46,7 @@ export const prizeFeedKey = (prize: Pick<JuriedPrize, 'key'>) => `gr:award:${pri
 export function awardKeyOf(feedKey: string): string {
   const choice = /^gr:choice:\d{4}:(.+)$/.exec(feedKey);
   if (choice) return `choice:${choice[1]}`;
-  return feedKey.replace(/^gr:award:/, '');
+  return feedKey.replace(/^(gr|wp):award:/, '');
 }
 
 function entriesFor(books: readonly ParsedBook[], tabs: readonly DiscoverGenreTab[], award: (index: number) => FeedAward | null): FeedEntry[] {
@@ -91,34 +91,51 @@ export async function fetchChoiceFeed(fetcher: DiscoverFetcher, year: number, li
   };
 }
 
-/** The main prize's lines from `fromYear` on. `done` once the page reaches older years, which are listed newest first. */
+/** Which kept section an award line belongs to: the main line, or one of the prize's extra sections. */
+export function prizeSection(
+  prize: Pick<JuriedPrize, 'category' | 'sections' | 'tabs'>,
+  category: string,
+): { tabs: readonly DiscoverGenreTab[]; label: string | null } | null {
+  const section = prize.sections?.find((entry) => entry.category.test(category));
+  if (section) return { tabs: section.tabs, label: section.label };
+  return prize.category.test(category) ? { tabs: prize.tabs, label: null } : null;
+}
+
+/** The kept lines from `fromYear` on. `done` once the page reaches older years, which are listed newest first. */
 export function selectPrizeRows(
   rows: readonly AwardRow[],
-  prize: Pick<JuriedPrize, 'category'>,
+  prize: Pick<JuriedPrize, 'category' | 'sections' | 'tabs'>,
   fromYear: number,
 ): { kept: AwardRow[]; done: boolean } {
-  const main = rows.filter((row) => prize.category.test(row.category));
+  const main = rows.filter((row) => prizeSection(prize, row.category));
   return { kept: main.filter((row) => row.year >= fromYear), done: main.some((row) => row.year < fromYear) };
 }
 
-/** Winners of a juried prize over the kept years, newest first, paging as far as needed and no further. */
+/** Winners of a juried prize over the kept years (or its newest ones), newest first, paging as far as needed and no further. */
 export async function fetchPrizeFeed(fetcher: DiscoverFetcher, prize: JuriedPrize, fromYear: number): Promise<FeedResult> {
+  const since = prize.keepNewest ? 0 : fromYear;
   const kept: AwardRow[] = [];
   let path: string | null = prize.path;
   for (let page = 0; path && page < DISCOVER_POLITENESS.maxAwardPages; page += 1) {
     const html = await fetcher.page(path);
     if (html === null) throw new Error(`no award page ${path}`);
     const parsed = parseAwardPage(html);
-    const selected = selectPrizeRows(stopIfChallenge(path, html, parsed.rows), prize, fromYear);
-    for (const row of selected.kept) if (!kept.some((seen) => seen.goodreadsId === row.goodreadsId)) kept.push(row);
-    if (selected.done || selected.kept.length === 0) break;
+    const selected = selectPrizeRows(stopIfChallenge(path, html, parsed.rows), prize, since);
+    for (const row of selected.kept) if (!kept.some((seen) => seen.goodreadsId === row.goodreadsId && seen.category === row.category)) kept.push(row);
+    if (selected.done || selected.kept.length === 0 || (prize.keepNewest && kept.length >= prize.keepNewest)) break;
     path = parsed.nextPath;
   }
   kept.sort((a, b) => b.year - a.year);
-  return {
-    feedKey: prizeFeedKey(prize),
-    shelf: 'award',
-    language: prize.language,
-    entries: entriesFor(kept, prize.tabs, (index) => ({ name: prize.name, year: kept[index].year, role: 'winner' })),
-  };
+  const shown = prize.keepNewest ? kept.slice(0, prize.keepNewest) : kept;
+  const entries = shown.flatMap((row, index) => {
+    const section = prizeSection(prize, row.category)!;
+    const name = section.label ? `${prize.name} (${section.label})` : prize.name;
+    return section.tabs.map((tab) => ({
+      book: row,
+      tab,
+      rank: index + 1,
+      award: { name: name.slice(0, 120), year: row.year, role: 'winner' as const },
+    }));
+  });
+  return { feedKey: prizeFeedKey(prize), shelf: 'award', language: prize.language, entries, minBooks: prize.keepNewest ? 1 : undefined };
 }

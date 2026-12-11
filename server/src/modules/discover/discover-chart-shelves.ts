@@ -13,28 +13,29 @@ import {
   type Ranking,
 } from './discover-rankings';
 import { draft, isGenreTab, pick, speaks, type ShelfColumnDraft, type ShelfDraft, type ShelfInput, type ShelfPick } from './discover-shelf-input';
+import { appleHistoryNeeds, appleRanking } from './discover-apple-shelves';
 import { chartFeedKey, popularFeedKey } from './discover-source-feeds';
 import { DISCOVER_SHELF_LIMITS, GENRE_SOURCES } from './discover-sources.config';
 
-const OFFSET_DAYS: Record<DiscoverPeriod, number> = { week: 7, month: 30, year: 30 };
+export const OFFSET_DAYS: Record<DiscoverPeriod, number> = { week: 7, month: 30, year: 30 };
 const SHELF_KEY = { week: 'top-week', month: 'top-month', year: 'top-year' } as const;
 
 function genreWeekFeeds(tab: DiscoverGenreTab): string[] {
   return TRENDING_GENRES.filter((genre) => genre.tab === tab).map((genre) => trendingFeedKey(genre.slug));
 }
 
-function feedRows(input: ShelfInput, feedKeys: readonly string[]) {
+export function feedRows(input: ShelfInput, feedKeys: readonly string[]) {
   const keys = new Set(feedKeys);
   return input.entries
     .filter((entry) => keys.has(entry.feedKey))
     .map((entry) => ({ itemId: entry.item.id, rank: entry.rank, feedKey: entry.feedKey }));
 }
 
-function previousNeed(feedKeys: readonly string[], today: string, offsetDays: number): HistoryNeed {
+export function previousNeed(feedKeys: readonly string[], today: string, offsetDays: number): HistoryNeed {
   return { kind: 'previous', feedKeys, onOrBefore: shiftDate(today, -offsetDays) };
 }
 
-function standingNeeds(feedKeys: readonly string[], today: string, period: 'month' | 'year'): [HistoryNeed, HistoryNeed] {
+export function standingNeeds(feedKeys: readonly string[], today: string, period: 'month' | 'year'): [HistoryNeed, HistoryNeed] {
   const windows = standingWindows(today, period);
   return [
     { kind: 'standing', feedKeys, ...windows.now },
@@ -50,6 +51,7 @@ export function historyNeeds(tab: DiscoverTabKey, today: string): HistoryNeed[] 
   for (const country of ['all', 'fr'] as const) {
     for (const period of ['week', 'month', 'year'] as const) needs.push(previousNeed(siteFeeds(country, period), today, OFFSET_DAYS[period]));
   }
+  needs.push(...appleHistoryNeeds(tab, today));
   if (tab !== 'all') {
     const feeds = genreWeekFeeds(tab);
     needs.push(previousNeed(feeds, today, OFFSET_DAYS.week), ...standingNeeds(feeds, today, 'month'), ...standingNeeds(feeds, today, 'year'));
@@ -57,13 +59,13 @@ export function historyNeeds(tab: DiscoverTabKey, today: string): HistoryNeed[] 
   return needs;
 }
 
-/** Ranked ids to picks: books in the language, with their place and arrow, as many as the grid shows. */
-function toPicks(input: ShelfInput, ranking: Ranking, genre: DiscoverGenreTab | null = null): ShelfPick[] {
+/** Ranked ids to picks: books in the language (hidden ones are already gone), numbered again in order, with their arrow. */
+export function toPicks(input: ShelfInput, ranking: Ranking, genre: DiscoverGenreTab | null = null): ShelfPick[] {
   const picks: ShelfPick[] = [];
   for (const ranked of ranking.ids) {
     const item = input.items.get(ranked.itemId);
     if (!item || !speaks(item, input.lang) || (genre && !item.genreTabs.includes(genre))) continue;
-    picks.push({ ...pick(item, null, ranked.rank), movement: ranked.movement });
+    picks.push({ ...pick(item, null, picks.length + 1), movement: ranked.movement });
   }
   return picks;
 }
@@ -104,10 +106,32 @@ function genreRanking(input: ShelfInput, tab: DiscoverGenreTab, period: Discover
   return historyStanding(now, earlier, input.today, period, DISCOVER_SHELF_LIMITS.grid) ?? seededStanding(input, tab, period);
 }
 
-/** Top 10 this week, month or year. The All tab reads Goodreads' charts (France's in French); a genre tab its own. */
+/**
+ * Top 10 this week, month or year. In French, Apple Books France's chart for the tab and its kept nights.
+ * Otherwise the All tab reads Goodreads' charts, and a genre tab its own weekly chart and history.
+ */
 export function topShelf(input: ShelfInput, period: DiscoverPeriod): ShelfDraft {
-  const ranking = isGenreTab(input.tab) ? genreRanking(input, input.tab, period) : siteChart(input, input.lang === 'fr' ? 'fr' : 'all', period);
+  if (input.lang === 'fr') {
+    const ranking = appleRanking(input, period);
+    return draft(SHELF_KEY[period], 'ranking', ranking.basis, toPicks(input, ranking), { comparedWith: ranking.comparedWith });
+  }
+  const ranking = isGenreTab(input.tab) ? genreRanking(input, input.tab, period) : siteChart(input, 'all', period);
   return draft(SHELF_KEY[period], 'ranking', ranking.basis, toPicks(input, ranking), { comparedWith: ranking.comparedWith });
+}
+
+/**
+ * The next best chart when a tab has none of its own. In French: Apple Books France's whole-store chart
+ * for a genre tab, and Goodreads' France chart (French editions only) for the All tab. Otherwise the
+ * site-wide chart.
+ */
+export function siteChartPicks(input: ShelfInput, period: DiscoverPeriod): { basis: DiscoverBasis; picks: ShelfPick[] } {
+  const ranking =
+    input.lang !== 'fr'
+      ? siteChart(input, 'all', period)
+      : isGenreTab(input.tab)
+        ? appleRanking({ ...input, tab: 'all' }, period)
+        : siteChart(input, 'fr', period);
+  return { basis: ranking.basis, picks: toPicks(input, ranking) };
 }
 
 /**
@@ -119,7 +143,7 @@ export function franceShelf(input: ShelfInput): ShelfDraft | null {
   const genre = isGenreTab(input.tab) ? input.tab : null;
   const full = (['week', 'month', 'year'] as const).map((period) => {
     const ranking = siteChart(input, 'fr', period);
-    return { period, basis: ranking.basis, picks: toPicks({ ...input, lang: 'all' }, ranking, genre), comparedWith: ranking.comparedWith };
+    return { period, basis: ranking.basis, picks: toPicks(input, ranking, genre), comparedWith: ranking.comparedWith };
   });
   const columns: ShelfColumnDraft[] = full.map(({ period, basis, picks, comparedWith }) => ({
     period,

@@ -2,6 +2,7 @@ import {
   DISCOVER_ITEM_SOURCE,
   type DiscoverAppearance,
   type DiscoverChartCountry,
+  type DiscoverHoldings,
   type DiscoverItem,
   type DiscoverPeriod,
   type DiscoverTabKey,
@@ -11,7 +12,7 @@ import {
 import { newestRequest } from '../goodreads/goodreads-requests';
 import { awardKeyOf } from './discover-feeds';
 import type { ShelfPick } from './discover-shelf-input';
-import type { StoredDiscoverEntry } from './discover.repository';
+import { DISCOVER_SOURCE_TITLE, type StoredDiscoverEntry } from './discover.repository';
 
 /** "Sunrise on the Reaping (The Hunger Games, #0)": Goodreads appends the series, which no library title carries. */
 const SERIES_SUFFIX_RE = /\s*\([^()]*\)\s*$/;
@@ -65,8 +66,10 @@ export function otherAppearances(
 
 export interface ItemOwnership {
   bookIds: number[];
-  possiblyOwnedBookId: number | null;
-  possiblyOwnedTitle: string | null;
+  /** What the proven copies hold; null when the library has none. */
+  holdings: DiscoverHoldings | null;
+  /** A library copy of the same title is still being matched to this book. */
+  checking: boolean;
   requests: GoodreadsRequests;
 }
 
@@ -76,17 +79,19 @@ export function toDiscoverItem(
   owned: ItemOwnership,
   trendingRank: number | null,
   listTitles: ReadonlyMap<string, string>,
+  french = false,
 ): DiscoverItem {
   const { item, entry } = shown;
-  const certain = owned.bookIds.length > 0;
+  const matched = item.source !== DISCOVER_SOURCE_TITLE;
+  const frenchEdition = french && item.frTitle ? item : null;
   return {
     key: item.goodreadsId,
-    goodreadsId: item.goodreadsId,
-    title: item.title,
+    goodreadsId: matched ? item.goodreadsId : null,
+    title: frenchEdition?.frTitle ?? item.title,
     authors: item.authors,
     rating: null,
-    isbn13: null,
-    coverUrl: item.coverUrl,
+    isbn13: frenchEdition?.frIsbn13 ?? null,
+    coverUrl: frenchEdition?.frCoverUrl ?? item.coverUrl,
     readAt: null,
     shelves: [],
     bookIds: owned.bookIds,
@@ -99,7 +104,7 @@ export function toDiscoverItem(
     avgRating: item.avgRating,
     ratingsCount: item.ratingsCount,
     publishedYear: item.publishedYear,
-    language: item.language,
+    language: frenchEdition ? 'fr' : item.language,
     languages: item.languages,
     genreTabs: item.genreTabs,
     trendingRank,
@@ -108,7 +113,9 @@ export function toDiscoverItem(
     votes: entry?.votes ?? null,
     award: entry ? appearanceOf(entry, listTitles).award : null,
     appearances: others,
-    possiblyOwnedBookId: certain ? null : owned.possiblyOwnedBookId,
-    possiblyOwnedTitle: certain ? null : owned.possiblyOwnedTitle,
+    holdings: owned.bookIds.length > 0 ? owned.holdings : null,
+    checking: owned.bookIds.length === 0 && owned.checking,
+    originalTitle: frenchEdition ? item.title : null,
+    matched,
   };
 }

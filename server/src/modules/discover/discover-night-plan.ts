@@ -1,4 +1,5 @@
-import { DISCOVER_AWARD_REFRESH_MS, DISCOVER_AWARD_RETRY_NIGHTS, JURIED_PRIZES, type JuriedPrize } from './discover.config';
+import { DISCOVER_AWARD_REFRESH_MS, DISCOVER_AWARD_RETRY_NIGHTS, type JuriedPrize } from './discover.config';
+import { ALL_PRIZES } from './discover-french.config';
 import { prizeFeedKey } from './discover-feeds';
 import { listCatalogueKey, newFeedKey, popularFeedKey } from './discover-source-feeds';
 import { DISCOVER_PERIODIC_NIGHTS, GENRE_SOURCES } from './discover-sources.config';
@@ -44,7 +45,7 @@ export function awardPlan(feeds: readonly PlannedFeed[], now: number): 'full' | 
   const nights = nightsBetween(passAt, now);
   if (nights < 1 || nights > DISCOVER_AWARD_RETRY_NIGHTS) return [];
   const byKey = new Map(feeds.map((feed) => [feed.feedKey, feed]));
-  return JURIED_PRIZES.filter((prize) => {
+  return ALL_PRIZES.filter((prize) => {
     const feed = byKey.get(prizeFeedKey(prize));
     return !feed?.lastAttemptAt || feed.lastError !== null || feed.lastAttemptAt.getTime() < passAt;
   });

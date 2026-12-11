@@ -7,6 +7,8 @@ import { FR } from './fr'
 
 export const DISCOVER_MESSAGE_ROOT = 'discover'
 export const DISCOVER_TITLE_KEY = `${DISCOVER_MESSAGE_ROOT}.title`
+export const DISCOVER_SETTINGS_TITLE_KEY = `${DISCOVER_MESSAGE_ROOT}.settings.title`
+export const DISCOVER_SETTINGS_DESCRIPTION_KEY = `${DISCOVER_MESSAGE_ROOT}.settings.description`
 
 function catalogFor(locale: string) {
   return { [DISCOVER_MESSAGE_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }

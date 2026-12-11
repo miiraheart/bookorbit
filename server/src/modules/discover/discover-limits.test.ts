@@ -43,7 +43,7 @@ describe('DiscoverPace', () => {
 
 describe('Discover shelf preferences', () => {
   it('fills in every shelf in the default order when nothing is stored', () => {
-    expect(normalizePreferences(null)).toEqual({ order: [...DISCOVER_SHELF_KEYS], hidden: [] });
+    expect(normalizePreferences(null)).toEqual({ order: [...DISCOVER_SHELF_KEYS], hidden: [], hiddenBooks: [], hiddenAuthors: [] });
   });
 
   it('keeps her order, drops unknown keys, and puts shelves added later at the end', () => {
@@ -55,9 +55,10 @@ describe('Discover shelf preferences', () => {
   });
 
   it('refuses a save that names an unknown shelf or one twice', () => {
-    expect(() => validatePreferences({ order: ['top-week', 'bogus'], hidden: [] })).toThrow(BadRequestException);
-    expect(() => validatePreferences({ order: ['top-week', 'top-week'], hidden: [] })).toThrow(BadRequestException);
-    expect(() => validatePreferences({ order: 'top-week', hidden: [] })).toThrow(BadRequestException);
-    expect(validatePreferences({ order: ['for-you'], hidden: ['top-year'] })).toMatchObject({ hidden: ['top-year'] });
+    const none = normalizePreferences(null);
+    expect(() => validatePreferences({ order: ['top-week', 'bogus'], hidden: [] }, none)).toThrow(BadRequestException);
+    expect(() => validatePreferences({ order: ['top-week', 'top-week'], hidden: [] }, none)).toThrow(BadRequestException);
+    expect(() => validatePreferences({ order: 'top-week', hidden: [] }, none)).toThrow(BadRequestException);
+    expect(validatePreferences({ order: ['for-you'], hidden: ['top-year'] }, none)).toMatchObject({ hidden: ['top-year'] });
   });
 });

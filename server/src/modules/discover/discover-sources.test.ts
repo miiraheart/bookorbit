@@ -1,0 +1,128 @@
+import { BadRequestException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { DISCOVER_SHELF_KEYS, DISCOVER_SOURCE_KEYS } from '@bookorbit/types';
+
+import { discoverEntry } from './discover.fixtures';
+import { DiscoverPageCache } from './discover-page-cache';
+import { setup } from './discover-refresh.test-helpers';
+import { EMPTY_HISTORY } from './discover-rankings';
+import type { ShelfInput } from './discover-shelf-input';
+import { buildShelves } from './discover-shelves';
+import { defaultShelfOrder, normalizeSources, sourceOf, sourceRules } from './discover-sources';
+import type { DiscoverSourcesRepository } from './discover-sources.repository';
+import { DiscoverSourcesService } from './discover-sources.service';
+import { buildTaste } from './discover-taste';
+import type { DiscoverRepository } from './discover.repository';
+
+describe('Discover sources', () => {
+  it('knows the source of every feed', () => {
+    expect(
+      [
+        'gr:chart:fr:week',
+        'gr:new:fantasy',
+        'gr:list:12',
+        'gr:choice:2026:fantasy',
+        'wp:award:utopiales',
+        'ap:chart:fr:all',
+        'ns:new:fr',
+        'la:top:all',
+        'pa:reserved',
+      ].map(sourceOf),
+    ).toEqual([
+      'goodreads-charts',
+      'goodreads-genres',
+      'goodreads-lists',
+      'goodreads-prizes',
+      'wikipedia-prizes',
+      'apple-fr',
+      'noosfere',
+      'livraddict',
+      'paris',
+    ]);
+  });
+
+  it('makes stored settings whole, and orders the shelves by their first source for a user who never reordered them', () => {
+    expect(normalizeSources({ order: ['paris', 'nope', 'paris'], disabled: ['apple-fr', 'x'] })).toEqual({
+      order: ['paris', ...DISCOVER_SOURCE_KEYS.filter((key) => key !== 'paris')],
+      disabled: ['apple-fr'],
+    });
+    const order = defaultShelfOrder(normalizeSources({ order: ['paris', 'goodreads-prizes'] }));
+    expect(order.slice(0, 3)).toEqual(['paris-reads', 'award-winners', 'award-nominees']);
+    expect(order.indexOf('for-you')).toBe(DISCOVER_SHELF_KEYS.indexOf('for-you'));
+    expect(new Set(order).size).toBe(DISCOVER_SHELF_KEYS.length);
+  });
+
+  it('does not read a source an admin turned off', async () => {
+    const { service, paths } = setup({ sources: { disabled: ['apple-fr'] } });
+    await service.run(false);
+    expect(paths.some((path) => path.includes('itunes.apple.com'))).toBe(false);
+    expect(paths.some((path) => path.startsWith('/book/most_read'))).toBe(true);
+  });
+
+  it('lists a higher-priority source first inside a shelf that merges sources', () => {
+    const won = { awardYear: 2025, awardRole: 'winner' as const };
+    const entries = [
+      discoverEntry({ id: 1 }, { feedKey: 'gr:award:hugo', shelf: 'award', tab: 'science-fiction', rank: 1, awardName: 'Hugo', ...won }),
+      discoverEntry({ id: 2 }, { feedKey: 'wp:award:utopiales', shelf: 'award', tab: 'science-fiction', rank: 1, awardName: 'Utopiales', ...won }),
+    ];
+    const input: ShelfInput = {
+      tab: 'science-fiction',
+      lang: 'all',
+      today: '2026-12-11',
+      topTabs: [],
+      entries,
+      items: new Map(entries.map((entry) => [entry.item.id, entry.item])),
+      history: EMPTY_HISTORY,
+      lists: [],
+      taste: buildTaste(null, [], new Map()),
+    };
+    const winners = (rank?: ShelfInput['sourceRank']) =>
+      buildShelves({ ...input, sourceRank: rank })
+        .find((shelf) => shelf.key === 'award-winners')!
+        .picks.map((p) => p.item.id);
+    expect(winners(sourceRules(normalizeSources(null)).rank)).toEqual([1, 2]);
+    expect(winners(sourceRules(normalizeSources({ order: ['wikipedia-prizes'] })).rank)).toEqual([2, 1]);
+  });
+
+  it('saves a whole order and known sources only, and tells how each fared', async () => {
+    const save = vi.fn(() => Promise.resolve());
+    const sources = { settings: () => Promise.resolve(normalizeSources({ disabled: ['paris'] })), save } as unknown as DiscoverSourcesRepository;
+    const repo = {
+      listFeeds: () =>
+        Promise.resolve([
+          {
+            feedKey: 'ap:chart:fr:all',
+            lastSuccessAt: new Date('2026-12-11T03:31:00Z'),
+            lastAttemptAt: new Date('2026-12-11T03:31:00Z'),
+            lastError: null,
+            itemCount: 15,
+          },
+          {
+            feedKey: 'ap:chart:fr:horror',
+            lastSuccessAt: null,
+            lastAttemptAt: new Date('2026-12-11T03:32:00Z'),
+            lastError: 'HTTP 503',
+            itemCount: 0,
+          },
+        ]),
+    } as unknown as DiscoverRepository;
+    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache());
+    const status = await service.status();
+    expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({
+      enabled: true,
+      priority: 6,
+      items: 15,
+      feeds: 2,
+      lastError: 'HTTP 503',
+      lastSuccessAt: '2026-12-11T03:31:00.000Z',
+      requestsPerNight: 10,
+      available: true,
+    });
+    expect(status.find((source) => source.key === 'paris')).toMatchObject({ enabled: false });
+    expect(status.find((source) => source.key === 'hardcover')).toMatchObject({ available: false });
+    await expect(service.save({ order: ['paris'], disabled: [] })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.save({ order: [...DISCOVER_SOURCE_KEYS], disabled: ['bogus'] })).rejects.toBeInstanceOf(BadRequestException);
+    await service.save({ order: [...DISCOVER_SOURCE_KEYS].reverse(), disabled: ['noosfere'] });
+    expect(save).toHaveBeenCalledWith({ order: [...DISCOVER_SOURCE_KEYS].reverse(), disabled: ['noosfere'] });
+  });
+});

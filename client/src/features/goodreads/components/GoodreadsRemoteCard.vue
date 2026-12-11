@@ -26,6 +26,8 @@ const props = defineProps<{
   plain?: boolean
   /** Said instead of "Not in library" when the page knows a copy may be this book. */
   pillLabel?: string
+  /** Replaces "In library" on a copy the library holds, e.g. with its formats. */
+  ownedLabel?: string
 }>()
 
 const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind]; readAlong: []; toggle: [] }>()
@@ -39,7 +41,7 @@ const authorLine = computed(() => props.row.authors.join(', '))
 const overlayBackground = computed(() => (props.showLabel ? 'bg-black/20' : 'bg-black/70'))
 const pillText = computed(() => {
   if (props.unavailable) return gt('unavailableCopy')
-  if (props.row.bookIds.length > 0) return gt('inLibrary')
+  if (props.row.bookIds.length > 0) return props.ownedLabel ?? gt('inLibrary')
   if (props.row.request) return t(`bookRequests.status.${props.row.request.status}`)
   return props.pillLabel ?? gt('notInLibrary')
 })

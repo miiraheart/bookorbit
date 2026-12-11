@@ -19,12 +19,34 @@ export class DiscoverGridQueryDto extends DiscoverTabQueryDto {
   sort?: DiscoverGridSort;
 }
 
+/** Any part may be left out to keep what is stored; hidden entries are checked by the service. */
 export class DiscoverPreferencesDto {
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  order?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  hidden?: string[];
+
+  @IsOptional()
+  @IsArray()
+  hiddenBooks?: unknown[];
+
+  @IsOptional()
+  @IsArray()
+  hiddenAuthors?: unknown[];
+}
+
+/** Every source in order and the ones turned off; the service checks the keys. */
+export class DiscoverSourcesDto {
   @IsArray()
   @IsString({ each: true })
   order!: string[];
 
   @IsArray()
   @IsString({ each: true })
-  hidden!: string[];
+  disabled!: string[];
 }

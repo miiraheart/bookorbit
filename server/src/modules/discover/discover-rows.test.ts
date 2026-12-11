@@ -49,9 +49,10 @@ describe('Discover rows', () => {
     ]);
   });
 
-  it('shapes a book as a Goodreads shelf row with its place, arrow and languages, and hides a possible copy once one is certain', () => {
+  it('shapes a book as a Goodreads shelf row with its place, arrow and languages, and what the library holds of it', () => {
     const entry = discoverEntry({ id: 3, languages: ['en', 'fr'], genreTabs: ['fantasy'], language: 'fr' }, { votes: 120 });
-    const owned = { bookIds: [7], possiblyOwnedBookId: 9, possiblyOwnedTitle: 'Maybe', requests: {} };
+    const holdings = { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false };
+    const owned = { bookIds: [7], holdings, checking: true, requests: {} };
     const item = toDiscoverItem({ item: entry.item, entry, rank: 2, movement: 'up' }, [], owned, 4, lists);
     expect(item).toMatchObject({
       key: '1003',
@@ -65,10 +66,10 @@ describe('Discover rows', () => {
       rank: 2,
       movement: 'up',
       votes: 120,
-      possiblyOwnedBookId: null,
-      possiblyOwnedTitle: null,
+      holdings,
     });
-    const maybe = toDiscoverItem({ item: entry.item, entry: null, rank: null, movement: null }, [], { ...owned, bookIds: [] }, null, lists);
-    expect(maybe).toMatchObject({ possiblyOwnedBookId: 9, votes: null, award: null });
+    const none = toDiscoverItem({ item: entry.item, entry: null, rank: null, movement: null }, [], { ...owned, bookIds: [] }, null, lists);
+    expect(none).toMatchObject({ bookIds: [], holdings: null, checking: true, votes: null, award: null });
+    expect(item.checking).toBe(false);
   });
 });

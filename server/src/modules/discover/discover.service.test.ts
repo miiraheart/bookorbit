@@ -7,6 +7,8 @@ import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverItemsService } from './discover-items.service';
+import { normalizeSources } from './discover-sources';
+import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import type { DiscoverListsRepository } from './discover-lists.repository';
 import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
@@ -28,7 +30,13 @@ function feed(feedKey: string, shelf: StoredDiscoverEntry['shelf'], tab: string,
 }
 
 function setup(
-  options: { entries?: StoredDiscoverEntry[]; preferences?: Record<string, unknown> | null; held?: Record<string, number[]>; read?: number[] } = {},
+  options: {
+    entries?: StoredDiscoverEntry[];
+    preferences?: Record<string, unknown> | null;
+    held?: Record<string, number[]>;
+    read?: number[];
+    sources?: Record<string, unknown>;
+  } = {},
 ) {
   const entries = options.entries ?? [];
   const repo = {
@@ -63,7 +71,7 @@ function setup(
       key: pick.item.goodreadsId,
       title: pick.item.title,
       bookIds: options.held?.[pick.item.goodreadsId] ?? [],
-      possiblyOwnedBookId: null,
+      holdings: null,
       avgRating: pick.item.avgRating,
       ratingsCount: pick.item.ratingsCount,
       publishedYear: pick.item.publishedYear,
@@ -84,6 +92,7 @@ function setup(
     { findSnapshot: () => Promise.resolve(null) } as unknown as GoodreadsRepository,
     items as unknown as DiscoverItemsService,
     cache,
+    { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
   );
   pages.now = () => new Date(2026, 11, 10, 12).getTime();
   const discover = new DiscoverService(repo as unknown as DiscoverRepository, users as unknown as DiscoverUserRepository, pages, {
@@ -102,7 +111,9 @@ describe('DiscoverPageService', () => {
   it('shows shelves of four books or more in her order, leaves hidden ones out, and asks about ownership once', async () => {
     const { pages, items } = setup({ entries, preferences: { order: ['new-releases', 'top-week'], hidden: ['for-you'] } });
     const page = await pages.page(user, 'fantasy', 'all');
-    expect(page.shelves.map((shelf) => shelf.id)).toEqual(['new-releases', 'top-week']);
+    expect(page.shelves.map((shelf) => shelf.id).slice(0, 2)).toEqual(['new-releases', 'top-week']);
+    expect(page.shelves.map((shelf) => shelf.id)).not.toContain('for-you');
+    expect(page.shelves.slice(2).every((shelf) => shelf.notice !== null)).toBe(true);
     expect(page.shelves[1]).toMatchObject({ shape: 'ranking', total: 5, basis: { key: 'goodreadsGenreWeek' } });
     expect(page.preferences.hidden).toEqual(['for-you']);
     expect(items.prepare).toHaveBeenCalledTimes(1);
@@ -142,7 +153,7 @@ describe('DiscoverPageService', () => {
     await pages.grid(user, 'top-week', 'fantasy', 'all', 'rank');
     expect(repo.entries).toHaveBeenCalledTimes(2);
     expect(history.load).toHaveBeenCalledTimes(1);
-    expect(history.load.mock.calls[0][0]).toHaveLength(11);
+    expect(history.load.mock.calls[0][0]).toHaveLength(16);
     expect(users.readBooks).toHaveBeenCalledTimes(3);
     await pages.page(user, 'all', 'all');
     expect(history.load).toHaveBeenCalledTimes(2);
@@ -174,7 +185,16 @@ describe('DiscoverService', () => {
     const { discover, users } = setup();
     const saved = await discover.savePreferences(user, { order: ['hidden-gems'], hidden: ['top-year'] });
     expect(saved.order[0]).toBe('hidden-gems');
-    expect(users.savePreferences).toHaveBeenCalledWith(1, { order: saved.order, hidden: ['top-year'] });
+    expect(users.savePreferences).toHaveBeenCalledWith(1, { order: saved.order, hidden: ['top-year'], hiddenBooks: [], hiddenAuthors: [] });
     await expect(discover.savePreferences(user, { order: ['x'], hidden: [] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('leaves out what a turned-off source brought, and says which sources are off', async () => {
+    const entries = [...feed('gr:chart:all:week', 'chart', 'all', [1, 2, 3, 4]), ...feed('pa:reserved', 'list', 'all', [5, 6, 7, 8])];
+    const { pages, items } = setup({ entries, sources: { disabled: ['goodreads-charts'] } });
+    const page = await pages.page(user, 'all', 'all');
+    expect(page.disabledSources).toEqual(['goodreads-charts']);
+    const prepared = (items.prepare.mock.calls[0] as unknown as [unknown, { id: number }[]])[1].map((item) => item.id);
+    expect(prepared).not.toContain(1);
   });
 });

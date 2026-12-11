@@ -39,6 +39,10 @@ const pageItems = computed(() =>
     payloadFor,
   ),
 )
+const sourcesOff = computed(() => {
+  const off = discover.page?.disabledSources ?? []
+  return off.length ? t(`${DISCOVER_MESSAGE_ROOT}.sources.off`, { names: off.map((key) => t(`${DISCOVER_MESSAGE_ROOT}.sources.names.${key}`)).join(', ') }) : null
+})
 
 function handleTab(key: DiscoverTabKey) {
   discover.selectTab(key)
@@ -76,6 +80,14 @@ function handleBulkSent() {
       <p class="text-sm text-muted-foreground">{{ dt('subtitle') }}</p>
       <DiscoverRefreshBar :refreshed-at="discover.overview?.refreshedAt ?? null" :refresh="refresh" />
     </header>
+
+    <RouterLink
+      v-if="sourcesOff"
+      :to="{ name: 'settings-account-discover' }"
+      class="text-xs text-muted-foreground hover:text-foreground hover:underline"
+      data-testid="discover-sources-off"
+      >{{ sourcesOff }}</RouterLink
+    >
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
       <div class="min-w-0 flex-1">

@@ -1,8 +1,8 @@
 import type { DiscoverAward, DiscoverItem } from '@bookorbit/types'
 
-/** The library copy an item points at: a certain one first, else the one that may be this book. */
+/** The library copy an item points at, when the library has one. */
 export function heldBookId(item: DiscoverItem): number | null {
-  return item.bookIds[0] ?? item.possiblyOwnedBookId ?? null
+  return item.bookIds[0] ?? null
 }
 
 export function goodreadsBookUrl(item: DiscoverItem): string {

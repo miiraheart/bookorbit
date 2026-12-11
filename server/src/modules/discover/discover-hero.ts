@@ -11,7 +11,7 @@ function dayHash(text: string): number {
 }
 
 function unheld(item: DiscoverItem): boolean {
-  return item.bookIds.length === 0 && item.possiblyOwnedBookId === null;
+  return item.bookIds.length === 0;
 }
 
 interface HeroSource {

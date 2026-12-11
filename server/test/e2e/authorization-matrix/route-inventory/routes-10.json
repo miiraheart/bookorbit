@@ -2196,6 +2196,32 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/discover/discover-admin.controller.ts",
+    "className": "DiscoverSourcesController",
+    "methodName": "status",
+    "httpMethod": "GET",
+    "path": "/admin/discover/sources",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/discover/discover-admin.controller.ts",
+    "className": "DiscoverSourcesController",
+    "methodName": "save",
+    "httpMethod": "PUT",
+    "path": "/admin/discover/sources",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/push/push.controller.ts",
     "className": "PushController",
     "methodName": "getVapidPublicKey",

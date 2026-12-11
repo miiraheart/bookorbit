@@ -31,6 +31,14 @@ export interface ShelfInput {
   history: ChartHistory;
   lists: StoredDiscoverList[];
   taste: Taste;
+  /** A feed's source priority (0 first), for shelves that merge sources; every source equal when absent. */
+  sourceRank?: (feedKey: string) => number;
+}
+
+/** Entries of a merged shelf with the higher-priority source first, each source's own order kept. */
+export function bySource(input: ShelfInput, entries: readonly StoredDiscoverEntry[]): StoredDiscoverEntry[] {
+  const rank = input.sourceRank;
+  return rank ? [...entries].sort((a, b) => rank(a.feedKey) - rank(b.feedKey)) : [...entries];
 }
 
 export interface ShelfPick {
@@ -59,6 +67,8 @@ export interface ShelfDraft {
   columns: ShelfColumnDraft[];
   prizes: DiscoverPrizeChip[];
   comparedWith: string | null;
+  /** What this language and genre lack, when the picks come from the next best source (or there are none). */
+  notice: DiscoverBasis | null;
 }
 
 export function draft(
@@ -68,26 +78,38 @@ export function draft(
   picks: ShelfPick[],
   extra: Partial<ShelfDraft> = {},
 ): ShelfDraft {
-  return { id: key, key, shape, titleParams: {}, basis, picks, lists: [], columns: [], prizes: [], comparedWith: null, ...extra };
+  return { id: key, key, shape, titleParams: {}, basis, picks, lists: [], columns: [], prizes: [], comparedWith: null, notice: null, ...extra };
 }
 
-/** Books in the chosen language; a book can be in both. */
+/**
+ * Books in the chosen language. French means a book written or published in French, or one whose French
+ * edition is known; being read in France (the France chart) is not enough. A book can be in both.
+ */
 export function speaks(item: StoredDiscoverItem, lang: DiscoverLanguageFilter): boolean {
+  if (lang === 'fr') return isFrench(item);
   return lang === 'all' || item.languages.includes(lang);
 }
+
+/** A French prize can list a translation's edition (English, say): that book counts as French only through a known French edition. */
+export function isFrench(item: Pick<StoredDiscoverItem, 'language' | 'frTitle' | 'editionLanguage'>): boolean {
+  if (item.frTitle !== null) return true;
+  return item.language === 'fr' && (!item.editionLanguage || FRENCH_NAMES.has(item.editionLanguage));
+}
+
+const FRENCH_NAMES = new Set(['french', 'français', 'francais']);
 
 export function pick(item: StoredDiscoverItem, entry: StoredDiscoverEntry | null = null, rank: number | null = null): ShelfPick {
   return { item, entry, rank, movement: null };
 }
 
-/** Entries in their stored order, each book once, in the chosen language. */
+/** Entries in their stored order, each book once, in the chosen language; a ranked shelf numbers what is left. */
 export function uniquePicks(entries: readonly StoredDiscoverEntry[], lang: DiscoverLanguageFilter, ranked = false): ShelfPick[] {
   const seen = new Set<number>();
   const picks: ShelfPick[] = [];
   for (const entry of entries) {
     if (seen.has(entry.item.id) || !speaks(entry.item, lang)) continue;
     seen.add(entry.item.id);
-    picks.push(pick(entry.item, entry, ranked ? entry.rank : null));
+    picks.push(pick(entry.item, entry, ranked ? picks.length + 1 : null));
   }
   return picks;
 }

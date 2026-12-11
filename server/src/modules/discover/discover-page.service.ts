@@ -10,11 +10,15 @@ import {
   type DiscoverShelfShape,
   type DiscoverTabKey,
   type DiscoverTabPage,
+  type DiscoverShelfPreferences,
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { scoreTabs } from './discover-genres';
+import { hiddenBy, withoutHidden } from './discover-hidden';
+import { defaultShelfOrder, sourceRules, type SourceRules } from './discover-sources';
+import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { pickHero } from './discover-hero';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverItemsService } from './discover-items.service';
@@ -81,7 +85,18 @@ export class DiscoverPageService {
     private readonly goodreads: GoodreadsRepository,
     private readonly items: DiscoverItemsService,
     private readonly cache: DiscoverPageCache,
+    private readonly sources: DiscoverSourcesRepository,
   ) {}
+
+  /**
+   * Her shelf choices, and the admin's source rules. A user who never reordered the shelves sees them in
+   * the order of their sources.
+   */
+  private async choices(userId: number): Promise<{ preferences: DiscoverShelfPreferences; rules: SourceRules }> {
+    const [stored, settings] = await Promise.all([this.users.preferences(userId), this.sources.settings()]);
+    const preferences = normalizePreferences(Array.isArray(stored?.order) ? stored : { ...stored, order: defaultShelfOrder(settings) });
+    return { preferences, rules: sourceRules(settings) };
+  }
 
   /** Her genre tabs by books read, most first, and their scores. */
   async tabScores(userId: number): Promise<Map<DiscoverGenreTab, number>> {
@@ -111,7 +126,13 @@ export class DiscoverPageService {
     });
   }
 
-  private async input(user: RequestUser, tab: DiscoverTabKey, lang: DiscoverLanguageFilter): Promise<ShelfInput> {
+  /** The tab's shared books as this user sees them: her hidden books and authors left out before any shelf is built. */
+  private async input(
+    user: RequestUser,
+    tab: DiscoverTabKey,
+    lang: DiscoverLanguageFilter,
+    { preferences, rules }: { preferences: DiscoverShelfPreferences; rules: SourceRules },
+  ): Promise<ShelfInput> {
     const today = localDate(this.now());
     const [scores, snapshot, library] = await Promise.all([
       this.tabScores(user.id),
@@ -123,13 +144,15 @@ export class DiscoverPageService {
       .sort((a, b) => b[1] - a[1])
       .map(([key]) => key);
     const shared = await this.shared(tab, today, topTabs);
-    return { tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores) };
+    const input = withoutHidden({ tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores) }, hiddenBy(preferences));
+    return { ...input, entries: input.entries.filter((entry) => rules.enabled(entry.feedKey)), sourceRank: rules.rank };
   }
 
   async page(user: RequestUser, tab: string, lang: DiscoverLanguageFilter): Promise<DiscoverTabPage> {
     if (!isDiscoverTab(tab)) throw new NotFoundException(`Unknown Discover tab ${tab}`);
-    const [input, stored] = await Promise.all([this.input(user, tab, lang), this.users.preferences(user.id)]);
-    const preferences = normalizePreferences(stored);
+    const choices = await this.choices(user.id);
+    const { preferences } = choices;
+    const input = await this.input(user, tab, lang, choices);
     const drafts = buildShelves(input);
     const shown = preferences.order
       .filter((key) => !preferences.hidden.includes(key))
@@ -143,15 +166,17 @@ export class DiscoverPageService {
       user,
       shown.flatMap((shelf) => [...shelf.picks, ...shelf.columns.flatMap((column) => column.picks)].map((p) => p.item)),
       tab,
+      lang === 'fr',
     );
     const shelves = shown
       .map((shelf) => this.toShelf(shelf, decorated.toItem, input))
       .filter(
         (shelf) =>
+          shelf.notice !== null ||
           (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
       );
     const hero = pickHero(shelves, input.today);
-    return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards };
+    return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards, disabledSources: choices.rules.disabled };
   }
 
   /** Personal shelves leave out books she already holds and has read: the library knows those, the feeds do not. */
@@ -175,13 +200,14 @@ export class DiscoverPageService {
       prizes: shelf.prizes,
       total: shelf.total,
       comparedWith: shelf.comparedWith,
+      notice: shelf.notice,
     };
   }
 
   /** "See all": one shelf in full, up to 100 books, in the order asked for. */
   async grid(user: RequestUser, id: string, tab: string, lang: DiscoverLanguageFilter, sort: DiscoverGridSort): Promise<DiscoverShelfGrid> {
     if (!isDiscoverTab(tab)) throw new NotFoundException(`Unknown Discover tab ${tab}`);
-    const input = await this.input(user, tab, lang);
+    const input = await this.input(user, tab, lang, await this.choices(user.id));
     const shelf = buildShelves(input).find((candidate) => candidate.id === id);
     if (!shelf) throw new NotFoundException(`No Discover shelf ${id} on ${tab}`);
     const picks = shelf.picks.slice(0, DISCOVER_SHELF_LIMITS.grid).filter((p) => !PERSONAL.has(shelf.key) || !isRead(input.taste, p.item));
@@ -189,6 +215,7 @@ export class DiscoverPageService {
       user,
       picks.map((p) => p.item),
       tab,
+      lang === 'fr',
     );
     const items = picks.map(decorated.toItem).sort(GRID_ORDER[sort]);
     return {

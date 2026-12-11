@@ -11,11 +11,11 @@ export const DISCOVER_OPTIONS = {
 
 /**
  * One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass.
- * The cap sits above the largest planned pass (a full admin pass, about 135 requests) and stops a runaway one.
+ * The cap sits above the largest planned pass (a full admin pass with the French sources, about 210 requests while their books are new) and stops a runaway one.
  */
 export const DISCOVER_POLITENESS = {
   spacingMs: 6_000,
-  maxRequestsPerRun: 160,
+  maxRequestsPerRun: 220,
   retryWaitsMs: [30_000, 60_000] as readonly number[],
   maxRetryAfterMs: 120_000,
   maxPageBytes: 5 * 1024 * 1024,
@@ -34,6 +34,26 @@ export const GOODREADS_BASE_URL = 'https://www.goodreads.com';
 
 /** Hosts a page may end on after redirects; anything else is not read. */
 export const GOODREADS_HOSTS: readonly string[] = ['www.goodreads.com', 'goodreads.com'];
+
+/** A site Discover reads pages from, and the hosts a page may end on after redirects. */
+export interface DiscoverOrigin {
+  base: string;
+  hosts: readonly string[];
+  /** For a site whose pages are Windows-1252 whatever its header says. UTF-8 otherwise. */
+  encoding?: 'windows-1252';
+}
+
+export const GOODREADS_ORIGIN: DiscoverOrigin = { base: GOODREADS_BASE_URL, hosts: GOODREADS_HOSTS };
+/** French Wikipedia, for prize winners Goodreads does not list; only `/wiki/` pages, which its robots allow. */
+export const WIKIPEDIA_FR_ORIGIN: DiscoverOrigin = { base: 'https://fr.wikipedia.org', hosts: ['fr.wikipedia.org'] };
+/** Apple's documented top-chart feeds for the French Books store. */
+export const APPLE_ORIGIN: DiscoverOrigin = { base: 'https://itunes.apple.com', hosts: ['itunes.apple.com'] };
+/** nooSFere, the French SF, fantasy and horror bibliography; its robots allow everything. */
+export const NOOSFERE_ORIGIN: DiscoverOrigin = { base: 'https://www.noosfere.org', hosts: ['www.noosfere.org'], encoding: 'windows-1252' };
+/** Livraddict, a French readers' site whose genre tops are public pages. */
+export const LIVRADDICT_ORIGIN: DiscoverOrigin = { base: 'https://www.livraddict.com', hosts: ['www.livraddict.com'] };
+/** Paris open data (Opendatasoft API, ODbL licence). */
+export const PARIS_ORIGIN: DiscoverOrigin = { base: 'https://opendata.paris.fr', hosts: ['opendata.paris.fr'] };
 
 export const DISCOVER_HEADERS: HeadersInit = {
   'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -81,6 +101,10 @@ export interface JuriedPrize {
   tabs: readonly DiscoverGenreTab[];
   /** The award line of the main prize; pages also list other categories, essays and longlists. */
   category: RegExp;
+  /** Kept categories that go to other tabs than `tabs`, each with a short label shown after the prize name. */
+  sections?: readonly { category: RegExp; tabs: readonly DiscoverGenreTab[]; label: string }[];
+  /** A prize Goodreads stopped listing: its newest winners whatever their year, shown with that year. */
+  keepNewest?: number;
 }
 
 const LITERARY: readonly DiscoverGenreTab[] = ['literary-fiction'];

@@ -1,15 +1,24 @@
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-import type { DiscoverGenreTab } from '@bookorbit/types';
+import type { DiscoverGenreTab, DiscoverSourceSettings } from '@bookorbit/types';
 
-import { JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import { TRENDING_GENRES } from './discover.config';
+import { APPLE_ORIGIN, LIVRADDICT_ORIGIN, NOOSFERE_ORIGIN, PARIS_ORIGIN } from './discover.config';
+import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
+import { APPLE_CHARTS, appleChartPath } from './discover-apple.config';
+import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
+import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
 import { periodicFeedKeys } from './discover-night-plan';
 import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
+import type { DiscoverFrenchRepository } from './discover-french.repository';
+import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
+import { normalizeSources } from './discover-sources';
+import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
@@ -28,6 +37,16 @@ export const PAGES: Record<string, string> = {
   '/award/show/34922-international-booker-prize': fixture('award-international-booker.html'),
   '/award/show/862-prix-femina': fixture('award-femina.html'),
   '/award/show/2988-prix-renaudot': fixture('award-renaudot.html'),
+  '/award/show/3349-grand-prix-de-l-imaginaire': fixture('award-grand-prix-imaginaire.html'),
+  '/award/show/10218-prix-masterton': fixture('award-masterton.html'),
+  '/award/show/25151-prix-elbakin-net': fixture('award-elbakin.html'),
+};
+
+const WIKI_PAGES: Record<string, string> = {
+  '/wiki/Prix_Utopiales': 'wiki-utopiales.html',
+  '/wiki/Prix_Imaginales': 'wiki-imaginales.html',
+  '/wiki/Quais_du_polar': 'wiki-quais-du-polar.html',
+  '/wiki/Prix_des_Incorruptibles': 'wiki-incorruptibles.html',
 };
 
 /** Each genre's catalogue gets its own list ids, so no list is shared: the worst case for the request budget. */
@@ -36,7 +55,24 @@ function catalogueFor(slug: string): string {
   return fixture('list-tag-fantasy.html').replace(/\/list\/show\/(\d+)/g, (_, id: string) => `/list/show/${prefix}0${id}`);
 }
 
-export function pageFor(path: string): { status: number; body: string } {
+export function pageFor(path: string): { status: number; body: string; bytes?: Buffer } {
+  if (path.startsWith(NOOSFERE_ORIGIN.base)) {
+    const book = /numlivre=(\d+)$/.exec(path)?.[1];
+    const name = book ? `noosfere-book-${book}.html` : /mois=12&annee=2026$/.test(path) ? 'noosfere-month.html' : null;
+    if (!name || !existsSync(join(__dirname, 'test-fixtures', name))) return { status: 404, body: '' };
+    const bytes = readFileSync(join(__dirname, 'test-fixtures', name));
+    return { status: 200, body: bytes.toString('latin1'), bytes };
+  }
+  if (path.startsWith('https://fr.wikipedia.org/')) {
+    const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
+    return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
+  }
+  if (path.startsWith(LIVRADDICT_ORIGIN.base)) return { status: 200, body: fixture('livraddict-fantasy.html') };
+  if (path.startsWith(PARIS_ORIGIN.base)) return { status: 200, body: fixture('paris-reserved.json') };
+  if (path.startsWith('https://itunes.apple.com/'))
+    return { status: 200, body: fixture(path.includes('genre=10048') ? 'apple-fr-horror.json' : 'apple-fr-fantasy.json') };
+  if (/^\/book\/auto_complete\?format=json&q=97[89]\d{10}$/.test(path)) return { status: 200, body: '[]' };
+  if (path.startsWith('/book/auto_complete')) return { status: 200, body: fixture('autocomplete-festin.json') };
   if (path.startsWith('/genres/most_read/')) return { status: 200, body: fixture('genre-most-read-fiction.html') };
   if (path.startsWith('/genres/new_releases/')) return { status: 200, body: fixture('new-releases-fantasy.html') };
   if (path.startsWith('/shelf/show/')) return { status: 200, body: fixture('popular-shelf-fantasy.html') };
@@ -73,7 +109,9 @@ export function setup(
     feeds?: Partial<StoredDiscoverFeed>[];
     lists?: StoredDiscoverList[];
     pace?: DiscoverPace;
-    override?: (path: string, call: number) => { status: number; body: string } | Error | null;
+    pairs?: OwnershipPair[];
+    sources?: Partial<DiscoverSourceSettings>;
+    override?: (path: string, call: number) => { status: number; body: string; bytes?: Buffer } | Error | null;
   } = {},
 ) {
   let clock = NOW;
@@ -120,6 +158,22 @@ export function setup(
     },
     markFetched: () => Promise.resolve(),
   };
+  const matches = new Map<string, { goodreadsId: string | null; checkedAt: Date }>();
+  const sources = new Map<string, unknown>();
+  const french = {
+    matches: (keys: readonly string[]) =>
+      Promise.resolve(new Map(keys.flatMap((key) => (matches.has(key) ? [[key, matches.get(key)!] as const] : [])))),
+    saveMatch: (key: string, goodreadsId: string | null, now: Date) => {
+      matches.set(key, { goodreadsId, checkedAt: now });
+      return Promise.resolve();
+    },
+    sources: (keys: readonly string[]) =>
+      Promise.resolve(new Map(keys.flatMap((key) => (sources.has(key) ? [[key, sources.get(key)] as const] : [])))),
+    saveSource: (key: string, data: unknown) => {
+      sources.set(key, data);
+      return Promise.resolve();
+    },
+  };
   const history = {
     prune: () => {
       calls.prune += 1;
@@ -134,6 +188,13 @@ export function setup(
     history as unknown as DiscoverHistoryRepository,
     pace,
     cache,
+    french as unknown as DiscoverFrenchRepository,
+    {
+      unsettledPairs: (_since: Date, limit: number) => Promise.resolve((options.pairs ?? []).slice(0, limit)),
+      uncheckedPrizeEditions: () => Promise.resolve([]),
+      saveEditionLanguage: () => Promise.resolve(),
+    } as unknown as DiscoverHoldingsRepository,
+    { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
   );
   service.fetchDeps = {
     now: () => clock,
@@ -146,12 +207,12 @@ export function setup(
       paths.push(path);
       const answer = options.override?.(path, paths.length) ?? pageFor(path);
       if (answer instanceof Error) return Promise.reject(answer);
-      const res = new Response(answer.body, { status: answer.status });
+      const res = new Response(answer.bytes ? new Uint8Array(answer.bytes) : answer.body, { status: answer.status });
       Object.defineProperty(res, 'url', { value: url });
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, clock: () => clock };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, clock: () => clock };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */
@@ -159,7 +220,7 @@ export function awardPass(passAt: number, failing: readonly string[] = []): Part
   const at = new Date(passAt + 60_000);
   return [
     { feedKey: 'gr:choice:2026', lastAttemptAt: new Date(passAt), lastSuccessAt: new Date(passAt) },
-    ...JURIED_PRIZES.map((prize) =>
+    ...ALL_PRIZES.map((prize) =>
       failing.includes(prize.key)
         ? { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: null, lastError: 'HTTP 410 on /award' }
         : { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: at },
@@ -178,6 +239,36 @@ export const chartPaths = CHART_FEEDS.map(
 );
 export const trendingPaths = TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`);
 export const datedPaths = ['/book/popular_by_date/2026/12', '/book/popular_by_date/2026'];
+/** Apple's French charts in order, each followed by the ISBN lookups of its French books not asked yet, within the run's budget. */
+function appleNight(): { paths: string[]; lookups: number } {
+  const asked = new Set<string>();
+  const paths: string[] = [];
+  for (const chart of APPLE_CHARTS) {
+    const path = `${APPLE_ORIGIN.base}${appleChartPath(chart.genreId)}`;
+    paths.push(path);
+    for (const book of parseAppleChart(pageFor(path).body)) {
+      if (!isFrenchIsbn(book.isbn13) || asked.has(book.isbn13!) || asked.size >= DISCOVER_MATCHING.lookupsPerRun) continue;
+      asked.add(book.isbn13!);
+      paths.push(`/book/auto_complete?format=json&q=${book.isbn13}`);
+    }
+  }
+  return { paths, lookups: asked.size };
+}
+
+const apple = appleNight();
+/** Lookups each night spends on Apple's French books (the budget left goes to the Wikipedia winners). */
+export const appleLookups = apple.lookups;
 /** The pages every night reads, before any list. */
-export const nightlyPaths = [...chartPaths, ...trendingPaths, ...datedPaths];
-export const quietNight = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)];
+export const nightlyPaths = [...chartPaths, ...apple.paths, ...trendingPaths, ...datedPaths];
+/** The feeds every night stores (the lookups are not feeds). */
+export const nightlyFeeds = nightlyPaths.length - appleLookups;
+/** The French reader lists as last read at `at`. */
+export function readerPass(at: number): Partial<StoredDiscoverFeed>[] {
+  return [...LIVRADDICT_TOPS.map((top) => livraddictFeedKey(top.tab)), PARIS_FEED_KEY].map((feedKey) => ({
+    feedKey,
+    lastAttemptAt: new Date(at),
+    lastSuccessAt: new Date(at),
+  }));
+}
+
+export const quietNight = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY), ...readerPass(NOW - DAY)];

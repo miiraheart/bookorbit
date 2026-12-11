@@ -4,6 +4,7 @@ import { DISCOVER_GENRE_TABS, type DiscoverLanguageFilter, type DiscoverOverview
 import { fetchDiscoverOverview, fetchDiscoverTab } from '../api/discover.api'
 import { installDiscoverMessages } from '../i18n'
 import { useDiscoverRequest } from './useDiscoverRequest'
+import { useDiscoverHidden } from './useDiscoverHidden'
 
 installDiscoverMessages()
 
@@ -79,6 +80,10 @@ export function useDiscover() {
 
   const requests = useDiscoverRequest(() => loadTab(true))
 
+  const { version: hiddenVersion } = useDiscoverHidden()
+  watch(hiddenVersion, () => {
+    if (overview.value) void loadTab(true)
+  })
   watch([tab, lang], () => {
     if (overview.value) void loadTab()
   })

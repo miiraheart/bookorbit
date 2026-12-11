@@ -4,8 +4,12 @@ import { BookModule } from '../book/book.module';
 import { BookRequestModule } from '../book-request/book-request.module';
 import { GoodreadsModule } from '../goodreads/goodreads.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
-import { DiscoverAdminController } from './discover-admin.controller';
+import { DiscoverAdminController, DiscoverSourcesController } from './discover-admin.controller';
+import { DiscoverSourcesRepository } from './discover-sources.repository';
+import { DiscoverSourcesService } from './discover-sources.service';
 import { DiscoverBookService } from './discover-book.service';
+import { DiscoverFrenchRepository } from './discover-french.repository';
+import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverItemsService } from './discover-items.service';
 import { DiscoverListsRepository } from './discover-lists.repository';
@@ -23,10 +27,14 @@ import { DiscoverService } from './discover.service';
 
 @Module({
   imports: [BookModule, BookRequestModule, GoodreadsModule, MetadataFetchModule],
-  controllers: [DiscoverController, DiscoverAdminController],
+  controllers: [DiscoverController, DiscoverAdminController, DiscoverSourcesController],
   providers: [
     DiscoverRepository,
     DiscoverHistoryRepository,
+    DiscoverFrenchRepository,
+    DiscoverHoldingsRepository,
+    DiscoverSourcesRepository,
+    DiscoverSourcesService,
     DiscoverListsRepository,
     DiscoverUserRepository,
     DiscoverPace,

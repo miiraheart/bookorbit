@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { BOOK_REQUEST_MEDIA_KINDS, type BookCard, type BookRequestMediaKind, type DiscoverBookDetail, type MetadataCandidate } from '@bookorbit/types'
+import { BOOK_REQUEST_MEDIA_KINDS, type BookCard, type BookRequestMediaKind, type DiscoverBookDetail, type DiscoverLanguageFilter, type MetadataCandidate } from '@bookorbit/types'
 import { isLiveRequest } from '@/features/goodreads/lib/bulk'
 import { ownedFormats } from '@/features/goodreads/lib/copies'
 import { titleSeries } from '@/features/goodreads/lib/related'
@@ -10,7 +10,7 @@ import { useDiscoverRequest } from './useDiscoverRequest'
  * One book for the in-app sheet, by Goodreads id. The stored book always shows; the lookup adds the
  * blurb, pages and genres when it has them. A newer id wins over a slower answer.
  */
-export function useDiscoverBook(goodreadsId: () => string | null) {
+export function useDiscoverBook(goodreadsId: () => string | null, lang: () => DiscoverLanguageFilter = () => 'all') {
   const detail = shallowRef<DiscoverBookDetail | null>(null)
   const loading = ref(false)
   const failed = ref(false)
@@ -48,7 +48,7 @@ export function useDiscoverBook(goodreadsId: () => string | null) {
     }
     loading.value = true
     try {
-      const next = await fetchDiscoverBook(id)
+      const next = await fetchDiscoverBook(id, lang())
       if (mine !== generation) return
       detail.value = next
       failed.value = false

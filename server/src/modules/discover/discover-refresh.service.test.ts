@@ -2,7 +2,21 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
-import { awardPass, chartPaths, DAY, nightlyPaths, NOW, PAGES, periodicPass, quietNight, setup, storedList } from './discover-refresh.test-helpers';
+import { APPLE_CHARTS, appleFeedKey } from './discover-apple.config';
+import {
+  awardPass,
+  chartPaths,
+  DAY,
+  nightlyFeeds,
+  nightlyPaths,
+  NOW,
+  PAGES,
+  periodicPass,
+  quietNight,
+  readerPass,
+  setup,
+  storedList,
+} from './discover-refresh.test-helpers';
 
 const HOUR = 60 * 60 * 1000;
 const firstChart = 'gr:chart:all:week';
@@ -19,18 +33,19 @@ describe('DiscoverRefreshService', () => {
       'gr:chart:fr:week',
       'gr:chart:fr:month',
       'gr:chart:fr:year',
+      ...APPLE_CHARTS.map((chart) => appleFeedKey(chart.tab)),
       ...TRENDING_GENRES.map((genre) => `gr:most_read:${genre.slug}`),
       'gr:dated:month',
       'gr:dated:year',
     ]);
-    expect(status).toMatchObject({ running: false, requests: nightlyPaths.length, feedsOk: nightlyPaths.length, stopReason: null });
+    expect(status).toMatchObject({ running: false, requests: nightlyPaths.length, feedsOk: nightlyFeeds, stopReason: null });
   });
 
   it("keeps tonight's ranking of the charts and weekly genre pages, under tonight's date", async () => {
     const { service, replaceOptions } = setup({ feeds: quietNight });
     await service.run(false);
     const dated = replaceOptions.filter(([, options]) => options?.snapshotDate === '2026-12-10').map(([key]) => key);
-    expect(dated).toEqual([...replaceOptions.slice(0, 16).map(([key]) => key)]);
+    expect(dated).toEqual([...replaceOptions.slice(0, 16 + APPLE_CHARTS.length).map(([key]) => key)]);
     expect(dated).not.toContain('gr:dated:month');
   });
 
@@ -107,7 +122,9 @@ describe('DiscoverRefreshService', () => {
     ['16:00 manual', 3, -11.5 * HOUR, false],
     ['01:30 manual', 0, -2 * HOUR, false],
   ])('after a %s pass and %i more days, retries only the prize that keeps failing, three nights at most', async (_, days, offset, retried) => {
-    const { service, paths } = setup({ feeds: [...awardPass(NOW - days * DAY + offset, ['pulitzer']), ...periodicPass(NOW - DAY)] });
+    const { service, paths } = setup({
+      feeds: [...awardPass(NOW - days * DAY + offset, ['pulitzer']), ...periodicPass(NOW - DAY), ...readerPass(NOW - DAY)],
+    });
     await service.run(false);
     expect(paths).toEqual([...nightlyPaths, ...(retried ? ['/award/show/16-pulitzer-prize'] : [])]);
   });
@@ -135,7 +152,7 @@ describe('DiscoverRefreshService', () => {
     await service.run(false);
     expect(failed).toEqual([['gr:most_read:fantasy', 'HTTP 410 on /genres/most_read/fantasy']]);
     expect(replaced.map((feed) => feed.feedKey)).not.toContain('gr:most_read:fantasy');
-    expect(replaced).toHaveLength(nightlyPaths.length - 1);
+    expect(replaced).toHaveLength(nightlyFeeds - 1);
   });
 
   it('keeps the stored rows when a page parses into too few books', async () => {
@@ -248,4 +265,18 @@ describe('DiscoverRefreshService', () => {
     await vi.waitFor(() => expect(service.status().running).toBe(false));
     expect(paths).toHaveLength(nightlyPaths.length);
   });
+
+  it('reads French reader lists only when old: three Livraddict tops a night and the Paris list weekly, all of them on a full pass', async () => {
+    const stale = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY), ...readerPass(NOW - 30 * DAY)];
+    const night = setup({ feeds: stale });
+    await night.service.run(false);
+    expect(night.paths.filter((path) => path.includes('livraddict.com'))).toHaveLength(3);
+    expect(night.paths.filter((path) => path.includes('opendata.paris.fr'))).toHaveLength(1);
+    const fresh = setup({ feeds: quietNight });
+    await fresh.service.run(false);
+    expect(fresh.paths.some((path) => path.includes('livraddict.com') || path.includes('opendata.paris.fr'))).toBe(false);
+    const full = setup({ feeds: quietNight });
+    await full.service.run(true);
+    expect(full.paths.filter((path) => path.includes('livraddict.com'))).toHaveLength(10);
+  }, 60_000);
 });

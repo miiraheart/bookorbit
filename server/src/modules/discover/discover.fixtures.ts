@@ -15,6 +15,11 @@ export function discoverItem(overrides: Partial<StoredDiscoverItem> = {}): Store
     language: 'en',
     languages: ['en'],
     genreTabs: [],
+    source: 'goodreads',
+    frTitle: null,
+    frCoverUrl: null,
+    frIsbn13: null,
+    editionLanguage: null,
     firstSeenAt: new Date('2026-12-01T00:00:00Z'),
     ...overrides,
   };

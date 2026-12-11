@@ -249,6 +249,13 @@ onMounted(async () => {
   // One library is only worth preselecting for the requester who is also the approver.
   targetLibraryId.value = resolveDestination(libraries.value, undefined, settlesOnCreate.value).libraryId
   audioTargetLibraryId.value = resolveDestination(libraries.value, undefined, settlesOnCreate.value).libraryId
+  // Another page can hand over a book to look for, such as a prize winner Discover knows by title only.
+  const findTitle = typeof route.query.findTitle === 'string' ? route.query.findTitle.trim() : ''
+  if (findTitle) {
+    title.value = findTitle
+    author.value = typeof route.query.findAuthor === 'string' ? route.query.findAuthor.trim() : ''
+    void runSearch()
+  }
 })
 
 // A folder only means anything inside its own library, so it never outlives the library choice.

@@ -37,8 +37,10 @@ export function discoverItem(key: string, overrides: Partial<DiscoverItem> = {})
     votes: null,
     award: null,
     appearances: [],
-    possiblyOwnedBookId: null,
-    possiblyOwnedTitle: null,
+    holdings: null,
+    checking: false,
+    originalTitle: null,
+    matched: true,
     ...overrides,
   }
 }
@@ -70,6 +72,7 @@ export function shelf(key: DiscoverShelfData['key'], overrides: Partial<Discover
     prizes: [],
     total: 0,
     comparedWith: null,
+    notice: null,
     ...overrides,
   }
 }
@@ -125,8 +128,9 @@ export function tabPage(overrides: Partial<DiscoverTabPage> = {}): DiscoverTabPa
         total: 30,
       }),
     ],
-    preferences: { order: [...DISCOVER_SHELF_KEYS], hidden: [] },
+    preferences: { order: [...DISCOVER_SHELF_KEYS], hidden: [], hiddenBooks: [], hiddenAuthors: [] },
     cards: [],
+    disabledSources: [],
     ...overrides,
   }
 }

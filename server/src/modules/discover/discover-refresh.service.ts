@@ -1,7 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
-import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
+import { ALL_PRIZES } from './discover-french.config';
+import { DiscoverFrenchPass } from './discover-french-pass';
+import { DiscoverHoldingsRepository } from './discover-holdings.repository';
+import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-sources';
+import { DiscoverSourcesRepository } from './discover-sources.repository';
+import { DISCOVER_OWNERSHIP } from './discover-holdings';
+import { settleOwnership } from './discover-ownership-pass';
+import { DiscoverFrenchRepository } from './discover-french.repository';
+import { TitleMatcher } from './discover-title-matcher';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
@@ -75,6 +84,8 @@ export class DiscoverRefreshService {
   /** Swapped in tests so nothing really waits or leaves the box. */
   fetchDeps: DiscoverFetchDeps = defaultFetchDeps;
   politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
+  /** The admin's source settings for the run going on: a source turned off is not read. */
+  private rules: SourceRules = ALL_SOURCES_ON;
 
   constructor(
     private readonly repo: DiscoverRepository,
@@ -82,6 +93,9 @@ export class DiscoverRefreshService {
     private readonly history: DiscoverHistoryRepository,
     private readonly pace: DiscoverPace,
     private readonly cache: DiscoverPageCache,
+    private readonly french: DiscoverFrenchRepository,
+    private readonly holdings: DiscoverHoldingsRepository,
+    private readonly sources: DiscoverSourcesRepository,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -115,11 +129,17 @@ export class DiscoverRefreshService {
       stopReason: null,
     };
     const startedAt = deps.now();
+    let checks = 0;
     const snapshotDate = localDate(startedAt);
     try {
       try {
         if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
-        const plan = planNight(await this.repo.listFeeds(), startedAt, full);
+        this.rules = sourceRules(await this.sources.settings());
+        const feeds = await this.repo.listFeeds();
+        const plan = planNight(feeds, startedAt, full);
+        const french = new DiscoverFrenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => deps.now()), this.french, (key, load, date) =>
+          this.feed(fetcher, key, load, date),
+        );
         for (const chart of CHART_FEEDS) {
           await this.feed(
             fetcher,
@@ -128,15 +148,21 @@ export class DiscoverRefreshService {
             snapshotDate,
           );
         }
+        await french.apple(snapshotDate);
         for (const genre of TRENDING_GENRES)
           await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
         for (const period of ['month', 'year'] as const)
           await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
-        if (plan.periodic) await this.periodic(fetcher);
-        await this.topLists(fetcher);
-        if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
         const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-        for (const prize of plan.awards === 'full' ? JURIED_PRIZES : plan.awards)
+        if (plan.periodic) {
+          await this.periodic(fetcher);
+          await french.wikiPrizes(fromYear);
+          await french.noosfere(new Date(deps.now()));
+        }
+        await french.readerLists(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+        await this.topLists(fetcher);
+        if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0))) await this.choice(fetcher, new Date(deps.now()).getFullYear());
+        for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
         if (!isStop(err)) throw err;
@@ -144,13 +170,14 @@ export class DiscoverRefreshService {
         this.state.stopReason = err.message;
         this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
+      if (!this.state.stopReason) checks = await this.checkBooks();
       await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
-        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
+        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
       );
     } finally {
-      this.state.requests = fetcher.requests;
+      this.state.requests = fetcher.requests + checks;
       this.state.finishedAt = new Date(deps.now()).toISOString();
       this.state.running = false;
       this.cache.clear();
@@ -158,10 +185,26 @@ export class DiscoverRefreshService {
     return this.status();
   }
 
+  /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
+  private async checkBooks(): Promise<number> {
+    const budget = DISCOVER_OWNERSHIP.checksPerNight;
+    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, maxRequestsPerRun: budget }, this.pace);
+    try {
+      await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);
+    } catch (err) {
+      if (!isStop(err)) throw err;
+      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
+      this.state.stopReason = err.message;
+      this.logger.warn(`[discover.refresh] [stop] checks=${fetcher.requests} - ${err.message}`);
+    }
+    return fetcher.requests;
+  }
+
   /** Each genre's list catalogue first, so tonight's top lists come from it, then its new releases and popular shelf. */
   private async periodic(fetcher: DiscoverFetcher): Promise<void> {
     for (const source of GENRE_SOURCES) {
       const key = listCatalogueKey(source.tab);
+      if (!this.rules.enabled(key)) continue;
       try {
         const lists = await fetchListCatalogue(fetcher, source.slug);
         if (lists.length < DISCOVER_POLITENESS.minRowsPerFeed) throw new Error(`only ${lists.length} lists parsed`);
@@ -235,6 +278,7 @@ export class DiscoverRefreshService {
 
   /** One feed: stored when it parsed enough rows, otherwise yesterday's rows stay and the error is noted. */
   private async feed(fetcher: DiscoverFetcher, feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string): Promise<boolean> {
+    if (!this.rules.enabled(feedKey)) return false;
     try {
       const result = await load();
       const books = new Set(result.entries.map((entry) => entry.book.goodreadsId)).size;

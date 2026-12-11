@@ -1,19 +1,35 @@
 import { DISCOVER_GENRE_TABS, DISCOVER_SHELF_KEYS, type DiscoverGenreTab, type DiscoverListCard, type DiscoverShelfKey } from '@bookorbit/types';
 
-import { JURIED_PRIZES } from './discover.config';
-import { awardKeyOf, prizeFeedKey } from './discover-feeds';
+import { FRENCH_PRIZE_FEED_KEYS } from './discover-french.config';
+import { awardKeyOf } from './discover-feeds';
 import { franceShelf, topShelf } from './discover-chart-shelves';
+import { CORE_SHELVES, withFallback } from './discover-fallbacks';
 import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
-import { draft, interleave, isGenreTab, pick, speaks, uniquePicks, type ShelfDraft, type ShelfInput, type ShelfPick } from './discover-shelf-input';
+import {
+  bySource,
+  draft,
+  interleave,
+  isFrench,
+  isGenreTab,
+  pick,
+  speaks,
+  uniquePicks,
+  type ShelfDraft,
+  type ShelfInput,
+  type ShelfPick,
+} from './discover-shelf-input';
 import { DISCOVER_QUALITY, DISCOVER_SHELF_LIMITS } from './discover-sources.config';
 import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds';
 import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
 import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
+import { livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
+
+const READER_ROW_MIN = 4;
 
 /** A "Because you read" row needs this many books really linked to the book; otherwise it is labelled by genre. */
 const MIN_LINKED = 4;
 
-const FRENCH_PRIZE_FEEDS = new Set(JURIED_PRIZES.filter((prize) => prize.language === 'fr').map(prizeFeedKey));
+const FRENCH_PRIZE_FEEDS = FRENCH_PRIZE_FEED_KEYS;
 
 /** The All tab mixes her three most read genres; with no reading yet, the first three. */
 function mixTabs(input: Pick<ShelfInput, 'topTabs'>): DiscoverGenreTab[] {
@@ -27,7 +43,10 @@ function inTab(input: ShelfInput, entry: StoredDiscoverEntry): boolean {
 function newReleases(input: ShelfInput): ShelfDraft {
   const of = (tab: string) =>
     uniquePicks(
-      input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+      bySource(
+        input,
+        input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+      ),
       input.lang,
     );
   if (isGenreTab(input.tab)) return draft('new-releases', 'row', { key: 'newReleases', params: {} }, of(input.tab));
@@ -35,8 +54,9 @@ function newReleases(input: ShelfInput): ShelfDraft {
   return draft('new-releases', 'row', { key: 'newReleasesMix', params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
 }
 
+/** French prize winners get their own shelf on the All tab in every language; in French, and on a genre tab, they are the award winners. */
 function frenchPrizesShown(input: ShelfInput): boolean {
-  return input.lang !== 'en' && (input.tab === 'all' || input.lang === 'fr');
+  return input.lang === 'all' && input.tab === 'all';
 }
 
 function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
@@ -45,7 +65,13 @@ function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
     .filter(
       (entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && FRENCH_PRIZE_FEEDS.has(entry.feedKey)),
     )
-    .sort((a, b) => (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.rank - b.rank || a.feedKey.localeCompare(b.feedKey));
+    .sort(
+      (a, b) =>
+        (b.awardYear ?? 0) - (a.awardYear ?? 0) ||
+        (input.sourceRank?.(a.feedKey) ?? 0) - (input.sourceRank?.(b.feedKey) ?? 0) ||
+        a.rank - b.rank ||
+        a.feedKey.localeCompare(b.feedKey),
+    );
   const picks = uniquePicks(entries, input.lang);
   const prizes = [
     ...new Map(picks.map((p) => [awardKeyOf(p.entry!.feedKey), { key: awardKeyOf(p.entry!.feedKey), name: p.entry!.awardName ?? '' }])).values(),
@@ -116,8 +142,38 @@ export function listCard(list: StoredDiscoverList): DiscoverListCard {
   };
 }
 
+const FRENCH_WORDS_RE = /\b(le|la|les|des|du|de|et|livres?|romans?|meilleurs?|lire|à|pour|sur)\b/gi;
+
+/** A list counts as French when its name is (accents or French words), or when most of its stored books are in French. */
+export function isFrenchList(list: StoredDiscoverList, entries: readonly StoredDiscoverEntry[]): boolean {
+  if (/[àâçéèêëîïôûùüÿœ]/i.test(list.title) || (list.title.match(FRENCH_WORDS_RE)?.length ?? 0) >= 2) return true;
+  const books = entries.filter((entry) => entry.feedKey === listFeedKey(list.id)).map((entry) => entry.item);
+  return books.length >= 10 && books.filter(isFrench).length * 2 >= books.length;
+}
+
+/** Public Goodreads lists of the tab. In French, its French lists; with too few, Livraddict readers' best rated for the tab. */
 function publicLists(input: ShelfInput): ShelfDraft {
-  return draft('public-lists', 'lists', { key: 'lists', params: {} }, [], { lists: tabLists(input).map(listCard) });
+  const lists = tabLists(input).filter((list) => input.lang !== 'fr' || isFrenchList(list, input.entries));
+  if (input.lang === 'fr' && lists.length < READER_ROW_MIN) {
+    const readers = uniquePicks(
+      input.entries.filter((entry) => entry.feedKey === livraddictFeedKey(input.tab)),
+      'fr',
+      true,
+    );
+    if (readers.length >= READER_ROW_MIN) return draft('public-lists', 'row', { key: 'livraddict', params: {} }, readers);
+  }
+  return draft('public-lists', 'lists', { key: 'lists', params: {} }, [], { lists: lists.map(listCard) });
+}
+
+/** What Paris library members reserve most now, on the All tab outside the English filter. */
+function parisReads(input: ShelfInput): ShelfDraft | null {
+  if (input.tab !== 'all' || input.lang === 'en') return null;
+  const picks = uniquePicks(
+    input.entries.filter((entry) => entry.feedKey === PARIS_FEED_KEY),
+    input.lang,
+    true,
+  );
+  return draft('paris-reads', 'row', { key: 'parisReserved', params: {} }, picks);
 }
 
 /** Rated 4.2 or more by a middling crowd, from the genre's lists and popular shelf, and on no current chart. */
@@ -202,10 +258,15 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
   put(publicLists(input));
   put(franceShelf(input));
   put(frenchPrizes(input));
+  put(parisReads(input));
   put(popularAllTime(input));
   put(published(input, 'month'));
   put(published(input, 'year'));
   const pool = [...new Map([...built.values()].flat().flatMap((shelf) => shelf.picks.map((p: ShelfPick) => [p.item.id, p.item] as const))).values()];
   for (const [key, shelves] of personal(input, pool)) built.set(key, shelves);
+  for (const key of CORE_SHELVES) {
+    const shelf = built.get(key)?.[0];
+    if (shelf) built.set(key, [withFallback(input, shelf)]);
+  }
   return DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []);
 }
