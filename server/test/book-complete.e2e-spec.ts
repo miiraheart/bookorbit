@@ -174,6 +174,27 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     ]);
     expect(await completions.areLinked(ebook.bookId, audio.bookId)).toBe(true);
     expect(await completions.areLinked(other.bookId, audio.bookId)).toBe(false);
+
+    const owner = await user('jobs');
+    const [old] = await db
+      .insert(schema.readAloudJobs)
+      .values({
+        bookId: audio.bookId,
+        requestedByUserId: owner,
+        status: 'failed',
+        input: {
+          epubFileId: ebook.fileIds[3]!,
+          audioFileIds: [audio.fileIds[0]!],
+          language: 'en',
+          granularity: 'sentence',
+          sourceBytes: 1,
+          replaceFileId: null,
+          sourceHashes: {},
+        },
+      })
+      .returning({ id: schema.readAloudJobs.id, createdAt: schema.readAloudJobs.createdAt });
+    expect(await completions.findLatestJob(audio.bookId, old!.createdAt)).toEqual({ id: old!.id, status: 'failed' });
+    expect(await completions.findLatestJob(audio.bookId, new Date(old!.createdAt.getTime() + 1000))).toBeNull();
   });
 
   it('carries a complete book from its requests to a ready read-along, across a restart', async () => {
@@ -228,7 +249,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
               .returning({ id: schema.readAloudJobs.id });
             return { id: job!.id };
           },
+          hasReadAlongFrom: () => Promise.resolve(false),
         } as never,
+        { linkSameWork: () => Promise.resolve('linked') } as never,
       );
       made.now = () => clock;
       return made;

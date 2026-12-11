@@ -11,6 +11,13 @@ export type BulkRequestAction = (typeof BULK_REQUEST_ACTIONS)[number];
 /** How many books one bulk submission may hold. A page of a list, not the whole list. */
 export const MAX_BULK_REQUEST_ITEMS = 100;
 
+/** Where one format lands and what it prefers, as picked on the form the books were chosen from. */
+export interface BulkRequestDestination {
+  targetLibraryId?: number;
+  targetFolderId?: number;
+  preferredFormats?: string[];
+}
+
 /** One book of a bulk submission, described the way its own Request button would describe it. */
 export interface BulkRequestItemPayload {
   /** The caller's own key for the card, echoed back so the sheet can find it. */
@@ -29,6 +36,8 @@ export interface BulkRequestItemPayload {
   providerId?: string;
   /** A book already on the shelf the request is made from, as its page's button does. */
   targetBookId?: number;
+  /** Per format; a format left out lands where the instance default puts it. */
+  destinations?: Partial<Record<BookRequestMediaKind, BulkRequestDestination>>;
 }
 
 export interface CreateBulkRequestPayload {

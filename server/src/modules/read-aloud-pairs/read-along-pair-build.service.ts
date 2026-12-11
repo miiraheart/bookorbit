@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ReadAloudService } from '../read-aloud/read-aloud.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
+import { ReadAloudMatchIndexRepository } from './read-aloud-match-index.repository';
 
 export interface PairBuildSource {
   audiobookBookId: number;
@@ -24,7 +25,14 @@ export class ReadAlongPairBuildService {
   constructor(
     private readonly readAloud: ReadAloudService,
     private readonly preferences: UserPreferencesService,
+    private readonly files: ReadAloudMatchIndexRepository,
   ) {}
+
+  /** Whether the audiobook already has a read-along made from this EPUB. */
+  async hasReadAlongFrom(audiobookBookId: number, ebookFileId: number): Promise<boolean> {
+    const outputs = await this.files.findReadAlongOutputs([audiobookBookId]);
+    return outputs.some((output) => output.epubFileId === ebookFileId);
+  }
 
   async build(source: PairBuildSource, user: RequestUser): Promise<ReadAloudJob> {
     const { defaultGranularity } = await this.preferences.getReadAloudPreferences(user.id);

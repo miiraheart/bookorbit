@@ -52,10 +52,11 @@ function setup(
   const auth = { findActingUser: vi.fn(() => USER) };
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
-  const builds = { build: vi.fn(() => ({ id: 'job-1' })) };
-  const service = new BookCompletionService(repository as never, auth as never, pairs as never, pairStore as never, builds as never);
+  const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
+  const links = { linkSameWork: vi.fn(() => 'linked') };
+  const service = new BookCompletionService(repository as never, auth as never, pairs as never, pairStore as never, builds as never, links as never);
   service.now = () => NOW;
-  return { service, repository, pairs, builds, rows };
+  return { service, repository, pairs, builds, links, rows };
 }
 
 const available = {
@@ -165,5 +166,47 @@ describe('BookCompletionService', () => {
     const { service, rows } = setup();
     rows.set(1, row({ userId: 8 }));
     await expect(service.get(1, USER)).rejects.toThrow('Not found');
+  });
+
+  it('links two editions that were both already on the shelf, then pairs them', async () => {
+    const { service, links, pairs, rows } = setup({ linked: false });
+    rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
+    await service.advance(rows.get(1)!);
+    expect(links.linkSameWork).toHaveBeenCalledWith(10, 20, 7);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(rows.get(1)!.state).toBe('linking');
+  });
+
+  it('asks a person when the editions cannot be linked because the group is full', async () => {
+    const { service, links, rows } = setup();
+    links.linkSameWork.mockReturnValueOnce('group_full');
+    rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NOT_LINKED_GROUP_FULL' });
+  });
+
+  it('builds the read-along of a book the missing format joined, without pairing it with itself', async () => {
+    const { service, pairs, builds, rows } = setup({ requests: { 12: { status: 'available', matchedBookId: 10, failureCode: null } } });
+    rows.set(1, row({ ebookRequestId: null, ebookBookId: 10 }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(builds.build).toHaveBeenCalledWith({ audiobookBookId: 10, ebookBookId: 10, ebookFileId: 9001 }, USER);
+    expect(rows.get(1)!.state).toBe('building');
+  });
+
+  it('counts a read-along already made from the EPUB as ready', async () => {
+    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    builds.hasReadAlongFrom.mockReturnValue(true);
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)!.state).toBe('ready');
+  });
+
+  it('carries on at once when a person links editions import pairing refused', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalled();
   });
 });

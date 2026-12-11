@@ -1,7 +1,40 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { BULK_REQUEST_ACTIONS, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
-import type { BulkRequestAction, BulkRequestItemPayload, CreateBulkRequestPayload } from '@bookorbit/types';
+import type { BulkRequestAction, BulkRequestDestination, BulkRequestItemPayload, CreateBulkRequestPayload } from '@bookorbit/types';
+
+export class BulkRequestDestinationDto implements BulkRequestDestination {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  targetLibraryId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  targetFolderId?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(20, { each: true })
+  preferredFormats?: string[];
+}
+
+export class BulkRequestDestinationsDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BulkRequestDestinationDto)
+  ebook?: BulkRequestDestinationDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BulkRequestDestinationDto)
+  audiobook?: BulkRequestDestinationDto;
+}
 
 /** One book, with the same limits a single request has. Never `requestAnyway`: the library check always runs. */
 export class BulkRequestItemDto implements BulkRequestItemPayload {
@@ -79,6 +112,11 @@ export class BulkRequestItemDto implements BulkRequestItemPayload {
   @IsInt()
   @Min(1)
   targetBookId?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BulkRequestDestinationsDto)
+  destinations?: BulkRequestDestinationsDto;
 }
 
 export class CreateBulkRequestDto implements CreateBulkRequestPayload {

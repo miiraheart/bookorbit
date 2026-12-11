@@ -261,4 +261,18 @@ describe('BookRequestBulkService', () => {
     const batch = await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
     await expect(service.getBatch(batch.id, { id: 8 } as never)).rejects.toThrow('not found');
   });
+
+  it('files each format where the form that picked the books said', async () => {
+    const { service, requests } = setup();
+    const destinations = { ebook: { targetLibraryId: 3, targetFolderId: 30, preferredFormats: ['epub'] }, audiobook: { targetLibraryId: 4 } };
+    await service.submitItem('both', book('A', { destinations }), USER);
+    expect(requests.submitPair).toHaveBeenCalledWith(
+      expect.objectContaining({ ebook: { targetLibraryId: 3, targetFolderId: 30, preferredFormats: ['epub'] }, audiobook: { targetLibraryId: 4 } }),
+      USER,
+    );
+
+    await service.submitItem('audiobook', book('B', { destinations }), USER);
+    expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'audiobook', targetLibraryId: 4 }), USER);
+    expect(requests.submit.mock.calls[0]![0]).not.toHaveProperty('targetFolderId');
+  });
 });

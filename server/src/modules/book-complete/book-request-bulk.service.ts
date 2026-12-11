@@ -158,7 +158,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
 
     if (wanted.length === 2 && sourceBookId === null) {
       try {
-        const pair = await this.requests.submitPair(this.work(payload), user);
+        const pair = await this.requests.submitPair(
+          { ...this.work(payload), ebook: this.destination(payload, 'ebook'), audiobook: this.destination(payload, 'audiobook') },
+          user,
+        );
         halves.set('ebook', halfFromSubmit('ebook', pair.ebook, user.id));
         halves.set('audiobook', halfFromSubmit('audiobook', pair.audiobook, user.id));
       } catch {
@@ -169,7 +172,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       if (halves.has(kind) || stop) continue;
       try {
         const result = await this.requests.submit(
-          { ...this.work(payload), mediaKind: kind, ...(sourceBookId !== null ? { targetBookId: sourceBookId, fromBookPage: true } : {}) },
+          {
+            ...this.work(payload),
+            ...this.destination(payload, kind),
+            mediaKind: kind,
+            ...(sourceBookId !== null ? { targetBookId: sourceBookId, fromBookPage: true } : {}),
+          },
           user,
         );
         halves.set(kind, halfFromSubmit(kind, result, user.id));
@@ -207,6 +215,16 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     if (payload.language?.trim()) return payload;
     const { defaultLanguage } = await this.preferences.getBookRequestPreferences(user.id);
     return defaultLanguage ? { ...payload, language: defaultLanguage } : payload;
+  }
+
+  /** Only what was picked, so a format with no pick keeps the instance default. */
+  private destination(payload: BulkRequestItemPayload, kind: BookRequestMediaKind) {
+    const picked = payload.destinations?.[kind];
+    return {
+      ...(picked?.targetLibraryId ? { targetLibraryId: picked.targetLibraryId } : {}),
+      ...(picked?.targetFolderId ? { targetFolderId: picked.targetFolderId } : {}),
+      ...(picked?.preferredFormats?.length ? { preferredFormats: picked.preferredFormats } : {}),
+    };
   }
 
   private work(payload: BulkRequestItemPayload) {

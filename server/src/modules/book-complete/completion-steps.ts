@@ -16,8 +16,10 @@ export interface CompletionSnapshot {
   linked: boolean;
   /** The ebook the audiobook is paired with for read-along, if any. */
   pairedEbookBookId: number | null;
-  /** The newest read-along job for the audiobook, if any. */
+  /** The newest read-along job for the audiobook started since this "complete" was asked for, if any. */
   job: { id: string; status: string } | null;
+  /** A read-along the audiobook already has, made from the ebook's EPUB. */
+  readAlongMade: boolean;
   /** When both books were first seen on the shelf. */
   bothLandedAt: Date | null;
   now: Date;
@@ -25,6 +27,7 @@ export interface CompletionSnapshot {
 
 export type CompletionStep =
   | { kind: 'wait'; state: BookCompletionState; ebookBookId: number | null; audiobookBookId: number | null }
+  | { kind: 'link'; ebookBookId: number; audiobookBookId: number }
   | { kind: 'pair'; ebookBookId: number; audiobookBookId: number }
   | { kind: 'build'; ebookBookId: number; audiobookBookId: number }
   | { kind: 'settle'; state: BookCompletionState; reason: string | null; jobId: string | null };
@@ -55,7 +58,12 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   const audiobookBookId = landed(snapshot.audiobookBookId, snapshot.audiobookRequest);
   if (ebookBookId === null || audiobookBookId === null) return { kind: 'wait', state: 'waiting', ebookBookId, audiobookBookId };
 
+  // The missing format landed beside the other one in the same book: nothing to link or pair.
+  if (ebookBookId === audiobookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId);
+
   if (!snapshot.linked) {
+    // Both were on the shelf before anything was asked, so no import will link them: this does.
+    if (!snapshot.ebookRequest && !snapshot.audiobookRequest) return { kind: 'link', ebookBookId, audiobookBookId };
     const refusal = [snapshot.ebookRequest?.failureCode, snapshot.audiobookRequest?.failureCode].find((code) => code?.startsWith('NOT_LINKED'));
     if (refusal) return { kind: 'settle', state: 'attention', reason: refusal, jobId: null };
     const since = snapshot.bothLandedAt ?? snapshot.now;
@@ -64,9 +72,16 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   }
 
   if (snapshot.pairedEbookBookId !== ebookBookId) return { kind: 'pair', ebookBookId, audiobookBookId };
+  return followBuild(snapshot, ebookBookId, audiobookBookId);
+}
 
+/** Queue the read-along unless one is under way or already made, then follow its job. */
+function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audiobookBookId: number): CompletionStep {
   const job = snapshot.job;
-  if (!job) return { kind: 'build', ebookBookId, audiobookBookId };
+  if (!job) {
+    if (snapshot.readAlongMade) return { kind: 'settle', state: 'ready', reason: null, jobId: null };
+    return { kind: 'build', ebookBookId, audiobookBookId };
+  }
   switch (job.status) {
     case 'completed':
     case 'completed_with_warnings':

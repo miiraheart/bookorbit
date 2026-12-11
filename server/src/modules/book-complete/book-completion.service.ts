@@ -14,6 +14,7 @@ import type { BookCompletion, BookRequestStatus } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
+import { BookLinkService } from '../book-link/book-link.service';
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
@@ -50,6 +51,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     private readonly pairs: ReadAloudPairService,
     private readonly pairStore: ReadAloudPairsRepository,
     private readonly builds: ReadAlongPairBuildService,
+    private readonly links: BookLinkService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -133,14 +135,20 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       return;
     }
 
-    if (row.state === 'attention' && snapshot.now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS) return;
+    if (this.refusedRecently(row, snapshot.now)) return;
     const user = await this.auth.findActingUser(row.userId);
     if (!user) {
       await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' }, true);
       return;
     }
     const ids = { ebookBookId: step.ebookBookId, audiobookBookId: step.audiobookBookId };
-    const epubFileId = await this.repository.findPlainEpubFileId(step.ebookBookId);
+    if (step.kind === 'link') {
+      const kind = await this.links.linkSameWork(step.ebookBookId, step.audiobookBookId, row.userId);
+      if (kind === 'group_full') await this.save(row, { ...ids, state: 'attention', reason: 'NOT_LINKED_GROUP_FULL' }, true);
+      else await this.save(row, { ...ids, state: 'linking', reason: null });
+      return;
+    }
+    const epubFileId = snapshot.epubFileId;
     if (epubFileId === null) {
       await this.save(row, { ...ids, state: 'attention', reason: 'NO_PLAIN_EPUB' }, true);
       return;
@@ -175,7 +183,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
   }
 
-  private async snapshot(row: CompletionRow): Promise<CompletionSnapshot> {
+  private async snapshot(row: CompletionRow): Promise<CompletionSnapshot & { epubFileId: number | null }> {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
     const ebookRequest = row.ebookRequestId !== null ? (requests.get(row.ebookRequestId) ?? null) : null;
@@ -183,11 +191,13 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const ebookBookId = row.ebookBookId ?? (ebookRequest?.status === 'available' ? ebookRequest.matchedBookId : null);
     const audiobookBookId = row.audiobookBookId ?? (audiobookRequest?.status === 'available' ? audiobookRequest.matchedBookId : null);
     const both = ebookBookId !== null && audiobookBookId !== null;
-    const [linked, store, job] = await Promise.all([
+    const [linked, store, job, epubFileId] = await Promise.all([
       both ? this.repository.areLinked(ebookBookId, audiobookBookId) : Promise.resolve(false),
       audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
-      audiobookBookId !== null ? this.repository.findLatestJob(audiobookBookId) : Promise.resolve(null),
+      audiobookBookId !== null ? this.repository.findLatestJob(audiobookBookId, row.createdAt) : Promise.resolve(null),
+      ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
+    const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
     return {
       ebookBookId: row.ebookBookId,
       audiobookBookId: row.audiobookBookId,
@@ -196,9 +206,21 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       linked,
       pairedEbookBookId: audiobookBookId !== null ? (store?.pairs[String(audiobookBookId)]?.ebookBookId ?? null) : null,
       job,
+      readAlongMade,
+      epubFileId,
       bothLandedAt: row.bothLandedAt,
       now: this.now(),
     };
+  }
+
+  /**
+   * A pair, link or read-along this service was refused waits a few hours before it is tried again.
+   * Editions import pairing would not link are looked at every pass, so linking them by hand carries on at once.
+   */
+  private refusedRecently(row: CompletionRow, now: Date): boolean {
+    if (row.state !== 'attention') return false;
+    const fromImport = row.reason?.startsWith('NOT_LINKED') && row.reason !== 'NOT_LINKED_GROUP_FULL';
+    return !fromImport && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
   }
 
   /** Writes what changed. `touch` writes anyway, so a refusal's retry clock starts again. */
@@ -255,7 +277,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         state: row.state,
         ebook,
         audiobook,
-        paired: pairedEbook !== null && pairedEbook === ebook.bookId,
+        paired: ebook.bookId !== null && (ebook.bookId === audiobook.bookId || pairedEbook === ebook.bookId),
         readAlong: readAlongProgress(row.state, jobStatus),
         readAlongJobId: row.readAlongJobId,
         reason: row.reason,

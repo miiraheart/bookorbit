@@ -8,7 +8,8 @@ const SOURCE = { audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9001 };
 function setup(preferences: { autoBuildPairs?: boolean; defaultGranularity?: 'word' | 'sentence' }) {
   const readAloud = { create: vi.fn(() => ({ id: 'job-1' })) };
   const prefs = { getReadAloudPreferences: vi.fn(() => ({ defaultLanguage: null, ...preferences })) };
-  return { service: new ReadAlongPairBuildService(readAloud as never, prefs as never), readAloud };
+  const files = { findReadAlongOutputs: vi.fn(() => Promise.resolve([{ epubFileId: 9001 }])) };
+  return { service: new ReadAlongPairBuildService(readAloud as never, prefs as never, files as never), readAloud };
 }
 
 describe('ReadAlongPairBuildService', () => {
@@ -30,5 +31,11 @@ describe('ReadAlongPairBuildService', () => {
     await expect(service.buildIfAutomatic(SOURCE, USER)).resolves.toBeUndefined();
     readAloud.create.mockRejectedValueOnce(new Error('boom'));
     await expect(service.buildIfAutomatic(SOURCE, USER)).resolves.toBeUndefined();
+  });
+
+  it('knows a read-along already made from the paired EPUB, and only from that one', async () => {
+    const { service } = setup({});
+    await expect(service.hasReadAlongFrom(20, 9001)).resolves.toBe(true);
+    await expect(service.hasReadAlongFrom(20, 9002)).resolves.toBe(false);
   });
 });

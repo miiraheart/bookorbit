@@ -15,6 +15,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     linked: false,
     pairedEbookBookId: null,
     job: null,
+    readAlongMade: false,
     bothLandedAt: null,
     now: NOW,
     ...overrides,
@@ -94,6 +95,32 @@ describe('nextCompletionStep', () => {
       kind: 'pair',
       ebookBookId: 10,
       audiobookBookId: 20,
+    });
+  });
+
+  it('builds straight away when the missing format landed in the same book', () => {
+    const sameBook = { ebookRequest: null, ebookBookId: 10, audiobookRequest: request('available', 10) };
+    expect(nextCompletionStep(snapshot(sameBook))).toEqual({ kind: 'build', ebookBookId: 10, audiobookBookId: 10 });
+    expect(nextCompletionStep(snapshot({ ...sameBook, job: { id: 'j', status: 'processing' } }))).toMatchObject({
+      kind: 'settle',
+      state: 'building',
+    });
+  });
+
+  it('links two editions that were both on the shelf, since no import will', () => {
+    expect(nextCompletionStep(snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20 }))).toEqual({
+      kind: 'link',
+      ebookBookId: 10,
+      audiobookBookId: 20,
+    });
+  });
+
+  it('is ready without a new job when the read-along was already made from this EPUB', () => {
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, readAlongMade: true }))).toEqual({
+      kind: 'settle',
+      state: 'ready',
+      reason: null,
+      jobId: null,
     });
   });
 

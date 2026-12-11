@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BOOK_COMPLETION_TERMINAL_STATES } from '@bookorbit/types';
 
@@ -119,11 +119,12 @@ export class BookCompletionRepository {
     return row?.id ?? null;
   }
 
-  async findLatestJob(audiobookBookId: number): Promise<{ id: string; status: string } | null> {
+  /** The newest read-along job for the audiobook started since `since`: an older one is another story. */
+  async findLatestJob(audiobookBookId: number, since: Date): Promise<{ id: string; status: string } | null> {
     const [row] = await this.db
       .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
       .from(schema.readAloudJobs)
-      .where(eq(schema.readAloudJobs.bookId, audiobookBookId))
+      .where(and(eq(schema.readAloudJobs.bookId, audiobookBookId), gte(schema.readAloudJobs.createdAt, since)))
       .orderBy(desc(schema.readAloudJobs.createdAt))
       .limit(1);
     return row ?? null;
