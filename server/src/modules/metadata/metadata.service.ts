@@ -44,6 +44,7 @@ import {
   MIN_COVER_SHORT_SIDE_PX,
 } from '@bookorbit/types';
 import { chaptersReachLastFile, mergeAudioChapters, type AudioChapterSource } from './extractors/audio-chapter-merge';
+import { writeFileBitrate } from './file-bitrate';
 import { probeAudioChapters, probeAudioFile, type AudioChapterProbe, type AudioFileProbe } from './extractors/audio.extractor';
 import type { FormatExtractOptions, ParsedBookData } from './extractors/format-extractor.interface';
 import { METADATA_AUDIO_FORMATS, MetadataExtractionService } from './metadata-extraction.service';
@@ -748,18 +749,11 @@ export class MetadataService {
     return probe;
   }
 
-  /**
-   * Stores one file's bitrate and nothing else, keeping its `updated_at`: a file whose bytes did not
-   * change must not read as changed to anything that syncs on that timestamp. Null when no reader
-   * reported a bitrate.
-   */
+  /** Stores one file's bitrate (see `writeFileBitrate`). Null when no reader reported a bitrate. */
   async measureAudioBitrate(fileId: number, absolutePath: string): Promise<number | null> {
     const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
     if (probe?.bitrateKbps == null) return null;
-    await this.db
-      .update(schema.bookFiles)
-      .set({ bitrateKbps: probe.bitrateKbps, updatedAt: sql`${schema.bookFiles.updatedAt}` })
-      .where(eq(schema.bookFiles.id, fileId));
+    await writeFileBitrate(this.db, fileId, probe.bitrateKbps);
     return probe.bitrateKbps;
   }
 
