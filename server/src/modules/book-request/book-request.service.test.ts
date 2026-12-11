@@ -3911,3 +3911,85 @@ describe('a book whose ISBN the shelf also files under another title in the same
     expect(right.repo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'available', matchedBookId: 2498 }), expect.any(Array));
   });
 });
+
+/**
+ * Live, 2026-12-10 20:05 to 20:06 UTC: user 1 asked for the audiobook of The Eleventh Metal from its
+ * book page (request 151), then two more presses answered 409 within 20 seconds, between opening
+ * the page of Mistborn: The Final Empire (book 4881) and the next one. An m4b of that book is on the
+ * shelf in another library (book 2164). This replays both halves: the same person asking again for
+ * a request they own is answered with that request, never a refusal, and the 409 is the
+ * possibly-owned refusal on the other book, naming the copy.
+ */
+describe('BookRequestService.submit, a book page pressed again (request 151)', () => {
+  const ebookPage = (bookId: number) => ({
+    bookId,
+    libraryId: 18,
+    folderId: 4,
+    status: 'present',
+    organizationMode: 'book_per_folder',
+    allowedFormats: [],
+  });
+  const eleventhMetal = {
+    title: 'The Eleventh Metal',
+    mediaKind: 'audiobook' as const,
+    authors: ['Brandon Sanderson'],
+    targetBookId: 4889,
+    fromBookPage: true,
+    language: 'en',
+  };
+  const owner = user({ id: 1, isSuperuser: true });
+
+  it('answers the owner asking again for their approved request with that request, not a 409', async () => {
+    const own = row({
+      id: 151,
+      userId: 1,
+      mediaKind: 'audiobook',
+      status: 'approved',
+      title: 'The Eleventh Metal',
+      authors: ['Brandon Sanderson'],
+      sourceBookId: 4889,
+    });
+    const findActiveRequestFor = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValue(own);
+    const { service, repo } = makeService({
+      repo: {
+        findBookPlacement: vi.fn().mockResolvedValue(ebookPage(4889)),
+        findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])),
+        create: vi.fn().mockResolvedValue(own),
+        findById: vi.fn().mockResolvedValue(joined({ id: 151, userId: 1, mediaKind: 'audiobook', status: 'approved', title: 'The Eleventh Metal' })),
+      },
+      dedupe: { findActiveRequestFor },
+    });
+
+    await service.submit(eleventhMetal, owner);
+    expect(repo.create).toHaveBeenCalledTimes(1);
+
+    for (const press of [2, 3]) {
+      const again = await service.submit(eleventhMetal, owner);
+      expect(again, `press ${press}`).toMatchObject({ subscribed: true, request: { id: 151, status: 'approved' } });
+    }
+    expect(repo.create).toHaveBeenCalledTimes(1);
+    expect(repo.addSubscriber).not.toHaveBeenCalled();
+  });
+
+  it('refuses the audiobook of Mistborn: The Final Empire with 409 SUBMIT_POSSIBLY_OWNED naming the m4b on the shelf, and no request id', async () => {
+    const { service, repo } = makeService({
+      repo: { findBookPlacement: vi.fn().mockResolvedValue(ebookPage(4881)), findBookMediaKinds: vi.fn().mockResolvedValue(new Set(['ebook'])) },
+      dedupe: {
+        findOwnedBookFor: vi
+          .fn()
+          .mockResolvedValue({ bookId: 2164, libraryId: 14, confidence: 'probable', matchedOn: 'title', viaBookId: null, media: ['audiobook'] }),
+        ownedHint: vi.fn().mockResolvedValue({ bookId: 2164, title: 'Mistborn: The Final Empire' }),
+      },
+    });
+
+    const finalEmpire = { ...eleventhMetal, title: 'Mistborn: The Final Empire', targetBookId: 4881 };
+    await expect(service.submit(finalEmpire, owner)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        statusCode: 409,
+        errorCode: 'SUBMIT_POSSIBLY_OWNED',
+        errorMeta: { mediaKind: 'audiobook', bookId: 2164, title: 'Mistborn: The Final Empire' },
+      }),
+    });
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+});
