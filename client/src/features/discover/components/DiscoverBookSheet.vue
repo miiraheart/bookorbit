@@ -79,7 +79,21 @@ function handleReload() {
         <Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('sheet.loading') }}
       </p>
       <p v-else-if="failed && !item" class="p-6 text-sm text-destructive" data-testid="discover-sheet-failed">{{ dt('sheet.failed') }}</p>
-      <div v-else-if="item" class="@container/book-detail p-4 pt-10 sm:p-6 sm:pt-10">
+      <div v-else-if="item" class="@container/book-detail relative p-4 pt-12 sm:p-6 sm:pt-12">
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <button
+              type="button"
+              class="absolute top-3 left-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm hover:bg-muted sm:left-6"
+              data-testid="discover-sheet-hide"
+            >
+              <EyeOff class="size-4" aria-hidden="true" />{{ dt('hidden.menu') }}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" :collision-padding="8">
+            <DiscoverHideMenuItems :item="item" />
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div
           class="flex flex-col gap-5 @min-[46rem]/book-detail:grid @min-[46rem]/book-detail:grid-cols-[clamp(10rem,22cqi,14rem)_minmax(16rem,1fr)_clamp(13rem,26cqi,16rem)] @min-[46rem]/book-detail:gap-x-6"
         >
@@ -114,16 +128,6 @@ function handleReload() {
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
-              <DropdownMenu>
-                <DropdownMenuTrigger as-child>
-                  <button type="button" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted" data-testid="discover-sheet-hide">
-                    <EyeOff class="size-4" aria-hidden="true" />{{ dt('hidden.menu') }}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" :collision-padding="8">
-                  <DiscoverHideMenuItems :item="item" />
-                </DropdownMenuContent>
-              </DropdownMenu>
             </section>
             <section v-if="cards.length" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-library">
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>

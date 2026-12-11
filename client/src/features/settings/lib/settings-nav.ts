@@ -266,7 +266,7 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         labelKey: DISCOVER_SETTINGS_TITLE_KEY,
         descriptionKey: DISCOVER_SETTINGS_DESCRIPTION_KEY,
         icon: Compass,
-        keywords: 'discover sources hide author not interested apple goodreads noosfere livraddict paris',
+        keywords: 'discover découvrir sources hidden hide authors books lists not interested apple goodreads noosfere livraddict paris',
       },
       {
         id: 'api-keys',

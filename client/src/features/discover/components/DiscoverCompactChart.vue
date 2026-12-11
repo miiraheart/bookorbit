@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { DiscoverItem, DiscoverPeriod, DiscoverShelfData } from '@bookorbit/types'
+import type { BookRequestMediaKind, DiscoverItem, DiscoverPeriod, DiscoverShelfData } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { basisText } from '../lib/discoverLabels'
+import GoodreadsRemoteMenu from '@/features/goodreads/components/GoodreadsRemoteMenu.vue'
+import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import DiscoverMovement from './DiscoverMovement.vue'
 
-/** A chart as a compact numbered list, two columns on a wide screen, with a switch between its week, month and year. */
-const props = defineProps<{ shelf: DiscoverShelfData }>()
-const emit = defineEmits<{ open: [item: DiscoverItem] }>()
+/**
+ * A chart as a compact numbered list, two columns on a wide screen, with a switch between its week, month and
+ * year. Each row opens the book sheet and has the same menu as a card: requests, hide, the book on Goodreads.
+ */
+const props = defineProps<{ shelf: DiscoverShelfData; canRequest: boolean; requestingKey: string | null }>()
+const emit = defineEmits<{ open: [item: DiscoverItem]; request: [item: DiscoverItem, kind: BookRequestMediaKind] }>()
 
 const { t } = useI18n()
 function dt(key: string, params: Record<string, unknown> = {}): string {
@@ -50,10 +55,10 @@ function handleOpen(item: DiscoverItem) {
       <p v-if="note" class="text-[11px] text-muted-foreground">{{ note }}</p>
     </div>
     <ol v-if="column" class="grid gap-x-6 gap-y-1 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-5">
-      <li v-for="item in column.items" :key="item.key">
+      <li v-for="item in column.items" :key="item.key" class="flex items-center gap-1">
         <button
           type="button"
-          class="flex w-full items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           data-testid="discover-compact-item"
           @click="handleOpen(item)"
         >
@@ -67,6 +72,17 @@ function handleOpen(item: DiscoverItem) {
           </span>
           <DiscoverMovement :movement="item.movement" :compared-with="column.comparedWith" />
         </button>
+        <GoodreadsRemoteMenu
+          variant="row"
+          plain
+          :row="item"
+          :can-request="canRequest && item.bookIds.length === 0 && item.matched"
+          :busy="requestingKey !== null"
+          @request="emit('request', item, $event)"
+          @info="handleOpen(item)"
+        >
+          <DiscoverHideMenuItems :item="item" />
+        </GoodreadsRemoteMenu>
       </li>
     </ol>
   </div>

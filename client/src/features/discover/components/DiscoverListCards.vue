@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ListOrdered } from '@lucide/vue'
+import { ExternalLink, EyeOff, ListOrdered, MoreVertical } from '@lucide/vue'
 import type { DiscoverLanguageFilter, DiscoverListCard } from '@bookorbit/types'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverScroller from './DiscoverScroller.vue'
 
-/** Public lists as cards: a four-cover collage, the list's name, its size and its voters. Each opens inside the app. */
-defineProps<{ lists: DiscoverListCard[]; grid?: boolean; lang?: DiscoverLanguageFilter }>()
+/**
+ * Public lists as cards: a four-cover collage, the list's name, its size and its voters. Each opens inside the
+ * app; its menu opens it, hides it from Discover, or opens it on Goodreads.
+ */
+const props = defineProps<{ lists: DiscoverListCard[]; grid?: boolean; lang?: DiscoverLanguageFilter }>()
+
+const hidden = useDiscoverHidden()
+const listTo = (list: DiscoverListCard) => ({ name: 'discover-list', params: { id: list.id }, query: props.lang && props.lang !== 'all' ? { lang: props.lang } : {} })
 
 const { t } = useI18n()
 function dt(key: string, params: Record<string, unknown> = {}): string {
@@ -16,9 +24,34 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 
 <template>
   <component :is="grid ? 'ul' : DiscoverScroller" :class="grid ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' : undefined">
-    <li v-for="list in lists" :key="list.id" :class="grid ? '' : 'w-44 shrink-0 snap-start sm:w-52'" data-testid="discover-list-card">
+    <li v-for="list in lists" :key="list.id" class="relative" :class="grid ? '' : 'w-44 shrink-0 snap-start sm:w-52'" data-testid="discover-list-card">
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <button
+            type="button"
+            class="absolute top-3 right-3 z-10 rounded-md bg-black/50 p-1 text-white transition-colors hover:bg-black/30"
+            :aria-label="dt('list.menu', { title: list.title })"
+            data-testid="discover-list-kebab"
+          >
+            <MoreVertical class="size-4" aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" :collision-padding="8">
+          <DropdownMenuItem as-child>
+            <RouterLink :to="listTo(list)" data-testid="discover-list-open"><ListOrdered class="mr-2 size-4" aria-hidden="true" />{{ dt('list.open') }}</RouterLink>
+          </DropdownMenuItem>
+          <DropdownMenuItem data-testid="discover-list-hide" @click="hidden.hideList(list.id, list.title)">
+            <EyeOff class="mr-2 size-4" aria-hidden="true" />{{ dt('list.hide') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem as-child>
+            <a :href="`https://www.goodreads.com/list/show/${list.id}`" target="_blank" rel="noopener noreferrer" data-testid="discover-list-goodreads">
+              <ExternalLink class="mr-2 size-4" aria-hidden="true" />{{ dt('list.openGoodreads') }}
+            </a>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <RouterLink
-        :to="{ name: 'discover-list', params: { id: list.id }, query: lang && lang !== 'all' ? { lang } : {} }"
+        :to="listTo(list)"
         class="group flex flex-col gap-2 rounded-xl border border-border bg-card p-2 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <div class="grid aspect-square grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-muted">

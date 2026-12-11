@@ -27,6 +27,7 @@ const hidden = useDiscoverHidden()
 const sources = ref<DiscoverSourceStatus[]>([])
 const hiddenBooks = ref<DiscoverHiddenEntry[]>([])
 const hiddenAuthors = ref<DiscoverHiddenEntry[]>([])
+const hiddenLists = ref<DiscoverHiddenEntry[]>([])
 const loading = ref(true)
 const saving = ref(false)
 
@@ -34,6 +35,7 @@ async function loadHidden(): Promise<void> {
   const preferences = await fetchDiscoverPreferences()
   hiddenBooks.value = [...preferences.hiddenBooks].reverse()
   hiddenAuthors.value = [...preferences.hiddenAuthors].reverse()
+  hiddenLists.value = [...preferences.hiddenLists].reverse()
 }
 
 onMounted(async () => {
@@ -75,6 +77,10 @@ function stats(source: DiscoverSourceStatus): string {
   return [read, dt('sources.items', { items: formatNumber(source.items), feeds: source.feeds }), dt('sources.requests', { count: source.requestsPerNight })].join(' · ')
 }
 
+function entriesOf(kind: HiddenKind): DiscoverHiddenEntry[] {
+  return { authors: hiddenAuthors, books: hiddenBooks, lists: hiddenLists }[kind].value
+}
+
 function unhide(kind: HiddenKind, key: string): void {
   void hidden.unhide(kind, key).catch((reason: unknown) => toast.error(errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.hidden.failed`)))
 }
@@ -111,14 +117,14 @@ function unhide(kind: HiddenKind, key: string): void {
       <p v-if="saving" class="flex items-center gap-1.5 px-4 pb-3 text-xs text-muted-foreground md:px-5"><Loader2 class="size-3 animate-spin" aria-hidden="true" />{{ dt('sources.saving') }}</p>
     </section>
 
-    <section v-for="kind in (['authors', 'books'] as const)" :key="kind" class="settings-card" :data-testid="`discover-hidden-${kind}`">
+    <section v-for="kind in (['authors', 'books', 'lists'] as const)" :key="kind" class="settings-card" :data-testid="`discover-hidden-${kind}`">
       <div class="px-4 py-3.5 md:px-5 md:py-4">
         <p class="settings-label">{{ dt(`hidden.${kind}Title`) }}</p>
         <p class="settings-hint">{{ dt(`hidden.${kind}Hint`) }}</p>
       </div>
-      <p v-if="(kind === 'authors' ? hiddenAuthors : hiddenBooks).length === 0" class="px-4 pb-4 text-sm text-muted-foreground md:px-5">{{ dt('hidden.none') }}</p>
+      <p v-if="entriesOf(kind).length === 0" class="px-4 pb-4 text-sm text-muted-foreground md:px-5">{{ dt('hidden.none') }}</p>
       <ul v-else class="divide-y divide-border">
-        <li v-for="entry in kind === 'authors' ? hiddenAuthors : hiddenBooks" :key="entry.key" class="flex items-center gap-3 px-4 py-2.5 md:px-5" data-testid="discover-hidden-entry">
+        <li v-for="entry in entriesOf(kind)" :key="entry.key" class="flex items-center gap-3 px-4 py-2.5 md:px-5" data-testid="discover-hidden-entry">
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm">{{ entry.label }}</p>
             <p class="text-xs text-muted-foreground">{{ dt('hidden.since', { date: formatDate(new Date(entry.hiddenAt)) }) }}</p>

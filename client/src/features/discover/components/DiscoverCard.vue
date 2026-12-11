@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Award, Search, Star, Trophy } from '@lucide/vue'
+import { Award, EyeOff, Search, Star, Trophy } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
@@ -11,7 +11,9 @@ import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { searchFor } from '../composables/useDiscoverSheet'
 import { heldBookId } from '../lib/discoverItem'
-import { alsoNote, awardYearRole, holdingsLabel, itemBadge } from '../lib/discoverLabels'
+import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
+import DiscoverOwnershipBadge from './DiscoverOwnershipBadge.vue'
 
 /**
  * One Discover book in a row: the Goodreads card with its requests in the kebab, what it is shown
@@ -32,8 +34,7 @@ const badge = computed(() => (props.hideRank && !props.item.award ? null : itemB
 const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
 const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))
-const holdingsText = computed(() => holdingsLabel(dt, props.item.holdings))
-const checkingHint = computed(() => (props.item.checking && !owned.value ? dt('holdings.checkingHint') : undefined))
+const hidden = useDiscoverHidden()
 
 function handleOpen() {
   emit('open')
@@ -45,18 +46,31 @@ function handleRequest(kind: BookRequestMediaKind) {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-1" :title="checkingHint" data-testid="discover-card">
+  <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
     <GoodreadsRemoteCard
       plain
       show-label
       :row="item"
       :can-request="canRequest && !owned && item.matched"
       :busy="busy"
-      :owned-label="holdingsText ?? undefined"
-      :pill-label="item.checking ? dt('holdings.checking') : undefined"
       @open="handleOpen"
       @request="handleRequest"
     >
+      <template #badges>
+        <DiscoverOwnershipBadge :item="item" />
+      </template>
+      <template #actions>
+        <button
+          type="button"
+          class="rounded-[2.5cqi] bg-black/50 p-[3cqi] text-white transition-colors hover:bg-black/30"
+          :aria-label="dt('hidden.notInterested')"
+          :title="dt('hidden.notInterested')"
+          data-testid="discover-quick-hide"
+          @click.stop="hidden.hideBook(item)"
+        >
+          <EyeOff class="size-[12cqi]" aria-hidden="true" />
+        </button>
+      </template>
       <template #menu>
         <template v-if="nextUpBookId !== null">
           <DropdownMenuSeparator />

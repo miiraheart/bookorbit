@@ -8,6 +8,8 @@ import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '@/features/goodrea
 import { isLiveRequest } from '@/features/goodreads/lib/bulk'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heroReason } from '../lib/discoverLabels'
+import GoodreadsRemoteMenu from '@/features/goodreads/components/GoodreadsRemoteMenu.vue'
+import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 
 /** One featured pick: its cover over a blurred copy of it, why it is featured, its blurb, and its requests. */
 const props = defineProps<{ pick: DiscoverHeroPick; canRequest: boolean; busy: boolean }>()
@@ -75,6 +77,11 @@ function handleRequest(kind: BookRequestMediaKind) {
           <component :is="kind === 'ebook' ? BookPlus : Headphones" class="size-4" aria-hidden="true" />
           {{ t(`${GOODREADS_MESSAGE_ROOT}.${goodreadsRequestKeys(kind).request}`) }}
         </button>
+        <span class="inline-flex h-9 items-center rounded-md border border-input bg-background/80 px-1.5" data-testid="discover-hero-menu">
+          <GoodreadsRemoteMenu variant="row" plain :row="item" :can-request="requestKinds.length > 0 && item.matched" :busy="busy" @request="handleRequest" @info="handleOpen">
+            <DiscoverHideMenuItems :item="item" />
+          </GoodreadsRemoteMenu>
+        </span>
       </div>
     </div>
   </div>
