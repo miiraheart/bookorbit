@@ -41,31 +41,27 @@ function setup() {
 }
 
 describe('nooSFere new releases', () => {
-  it("reads this month's page and at most ten new book pages, keeping each, and leaves reissues and untagged books out", async () => {
+  it("reads this month's page and at most two new book pages, keeping each, and leaves reissues and untagged books out", async () => {
     const { fetcher, cache, sources, paths, matcher } = setup();
     const feed = await fetchNoosfereFeed(fetcher, cache, matcher, NOW);
-    expect(paths[0]).toBe('/livres/parutions.asp?interv=mois&mois=12&annee=2026');
-    expect(paths.filter((path) => path.includes('niourf.asp'))).toHaveLength(10);
-    expect(sources.size).toBe(10);
+    expect(paths[0]).toBe('/livres/parutions.asp?interv=mois');
+    expect(paths.filter((path) => path.includes('niourf.asp'))).toHaveLength(2);
+    expect(sources.size).toBe(2);
     expect(feed).toMatchObject({ feedKey: 'ns:new:fr', shelf: 'new', language: 'fr', minBooks: 1 });
-    expect(feed.entries.map((entry) => [entry.book.title, entry.tab])).toEqual([
-      ['La Bataille de Cerimis', 'fantasy'],
-      ['Le Dieu des flammes', 'fantasy'],
-    ]);
-    expect(paths.filter((path) => path.startsWith('/book/auto_complete'))).toEqual([
-      '/book/auto_complete?format=json&q=9782382020708',
-      '/book/auto_complete?format=json&q=9782387420060',
-    ]);
+    expect(feed.entries.map((entry) => [entry.book.title, entry.tab])).toEqual([['La Bataille de Cerimis', 'fantasy']]);
+    expect(paths.filter((path) => path.startsWith('/book/auto_complete'))).toEqual(['/book/auto_complete?format=json&q=9782382020708']);
   });
 
-  it('reads a kept book page never again, and the next ten the pass after', async () => {
+  it('reads a kept book page never again, and the next two the slot after', async () => {
     const { fetcher, cache, paths, matcher } = setup();
     await fetchNoosfereFeed(fetcher, cache, matcher, NOW);
     const first = paths.filter((path) => path.includes('niourf.asp'));
     paths.length = 0;
     await fetchNoosfereFeed(fetcher, cache, matcher, NOW);
     const second = paths.filter((path) => path.includes('niourf.asp'));
-    expect(second).toHaveLength(5);
+    expect(second).toEqual(['/livres/niourf.asp?numlivre=2146646443', '/livres/niourf.asp?numlivre=2146646026']);
     expect(second.some((path) => first.includes(path))).toBe(false);
+    const feed = await fetchNoosfereFeed(fetcher, cache, matcher, NOW);
+    expect(feed.entries.map((entry) => entry.book.title)).toEqual(['La Bataille de Cerimis', 'Le Dieu des flammes']);
   });
 });

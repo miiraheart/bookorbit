@@ -7,7 +7,7 @@ import { Permission, type DiscoverHiddenEntry, type DiscoverSourceStatus } from 
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
-import { formatDate, formatNumber } from '@/i18n/formatters'
+import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { fetchDiscoverPreferences, fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
 import { useDiscoverHidden, type HiddenKind } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
@@ -101,6 +101,10 @@ function unhide(kind: HiddenKind, key: string): void {
             <p class="text-sm font-medium">{{ dt(`sources.names.${source.key}`) }}</p>
             <p class="text-xs text-muted-foreground">{{ stats(source) }}</p>
             <p v-if="source.key === 'apple-fr'" class="text-xs text-muted-foreground" data-testid="discover-source-private">{{ dt('sources.privateUse') }}</p>
+            <p v-if="source.slow" class="text-xs text-muted-foreground" data-testid="discover-source-slow">{{ dt('sources.slow') }}</p>
+            <p v-if="source.stoppedUntil" class="text-xs text-amber-700 dark:text-amber-400" data-testid="discover-source-stopped">
+              {{ dt('sources.stopped', { date: formatDateTime(new Date(source.stoppedUntil)), reason: source.stopReason ?? '' }) }}
+            </p>
             <p v-if="source.lastError" class="text-xs text-destructive" data-testid="discover-source-error">{{ dt('sources.lastError', { error: source.lastError }) }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-1">

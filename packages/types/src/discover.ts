@@ -353,5 +353,10 @@ export interface DiscoverSourceStatus {
   requestsPerNight: number;
   /** A source not wired in this version (Hardcover needs its probe first). */
   available: boolean;
+  /** Read in the slow afternoon slot, a few pages 30 s apart, instead of the nightly pass. */
+  slow: boolean;
+  /** A challenge or throttle stopped it for a day: until when, and why. */
+  stoppedUntil: string | null;
+  stopReason: string | null;
 }
 

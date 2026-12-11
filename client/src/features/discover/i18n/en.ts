@@ -192,6 +192,8 @@ export const EN = {
     description: 'Sources, hidden books and hidden authors',
   },
   sources: {
+    slow: 'Read gently in the afternoon, a few pages 30 s apart, never in the nightly pass.',
+    stopped: 'Stopped until {date}: {reason}',
     title: 'Sources',
     hint: 'What Discover reads. A source turned off is not read and its books leave every shelf. Higher sources come first on the shelves and inside shelves that mix sources.',
     names: {

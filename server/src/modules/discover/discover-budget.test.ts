@@ -3,20 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { DISCOVER_POLITENESS } from './discover.config';
 import { DISCOVER_MATCHING } from './discover-french.config';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
-import { NOOSFERE_LIMITS } from './discover-noosfere.config';
-import { LIVRADDICT_TOPS, READER_LISTS } from './discover-reader-lists.config';
 import { appleLookups, awardPass, DAY, nightlyPaths, NOW, periodicPass, setup, storedList } from './discover-refresh.test-helpers';
 import { GENRE_SOURCES } from './discover-sources.config';
 
 const EXTRA_LOOKUPS = DISCOVER_MATCHING.lookupsPerRun - appleLookups;
 const WIKI_PAGES = 4;
-/** French reader lists due: three Livraddict tops and the Paris list (all ten tops on a full pass). */
-const READERS = READER_LISTS.livraddictPerNight + 1;
-const READERS_FULL = LIVRADDICT_TOPS.length + 1;
+/** The Paris list when due; nooSFere and Livraddict are read in their own slow slot, not in a pass. */
+const READERS = 1;
+const READERS_FULL = 1;
 /** Book checks after every pass, full ones included, on their own allowance. */
 const CHECKS = DISCOVER_OWNERSHIP.checksPerNight;
-/** nooSFere's month page and its new book pages, on the twice-weekly nights. */
-const NOOSFERE = NOOSFERE_LIMITS.months + NOOSFERE_LIMITS.bookPagesPerRun;
 /** The French genre prizes' Goodreads pages in this harness (paged ones up to their page cap, the others answer 404 once). */
 const FRENCH_AWARDS = 11;
 
@@ -50,9 +46,9 @@ describe('Discover request budget', () => {
     const admin = await requestsFor([], true);
     expect({ plain, twiceWeekly, awards, admin }).toEqual({
       plain: nightlyPaths.length + EXTRA_LOOKUPS + READERS + 45 + CHECKS,
-      twiceWeekly: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + NOOSFERE + READERS + 45 + CHECKS,
+      twiceWeekly: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + READERS + 45 + CHECKS,
       awards: nightlyPaths.length + 45 + 46 + FRENCH_AWARDS + EXTRA_LOOKUPS + READERS + CHECKS,
-      admin: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + NOOSFERE + READERS_FULL + 45 + 46 + FRENCH_AWARDS + CHECKS,
+      admin: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + READERS_FULL + 45 + 46 + FRENCH_AWARDS + CHECKS,
     });
     const nights = Math.max(plain, twiceWeekly, awards);
     expect(nights).toBeLessThan(200);

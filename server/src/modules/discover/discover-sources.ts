@@ -43,6 +43,9 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
 /** Goodreads lookups and book checks a night, shared by every source that matches books to Goodreads. */
 export const MATCHING_REQUESTS = DISCOVER_MATCHING.lookupsPerRun + DISCOVER_OWNERSHIP.checksPerNight;
 
+/** Read in the slow afternoon slot instead of the nightly pass. */
+export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict']);
+
 export const AVAILABLE_SOURCES: ReadonlySet<DiscoverSourceKey> = new Set(DISCOVER_SOURCE_KEYS.filter((key) => key !== 'hardcover'));
 
 export function sourceOf(feedKey: string): DiscoverSourceKey | null {
@@ -52,8 +55,12 @@ export function sourceOf(feedKey: string): DiscoverSourceKey | null {
 const KNOWN = new Set<string>(DISCOVER_SOURCE_KEYS);
 
 /** Stored settings made whole: every source once (new ones at the end), unknown keys dropped. */
+/** Off until an admin turns them on: sites that refused the nightly reads (2026-12-11). */
+export const SOURCES_OFF_BY_DEFAULT: readonly DiscoverSourceKey[] = ['noosfere', 'livraddict'];
+
 export function normalizeSources(data: unknown): DiscoverSourceSettings {
-  const stored = (data ?? {}) as Partial<Record<keyof DiscoverSourceSettings, unknown>>;
+  if (data === null || data === undefined) return { order: [...DISCOVER_SOURCE_KEYS], disabled: [...SOURCES_OFF_BY_DEFAULT] };
+  const stored = data as Partial<Record<keyof DiscoverSourceSettings, unknown>>;
   const known = (value: unknown) =>
     Array.isArray(value) ? [...new Set(value.filter((key): key is DiscoverSourceKey => typeof key === 'string' && KNOWN.has(key)))] : [];
   const order = known(stored.order);

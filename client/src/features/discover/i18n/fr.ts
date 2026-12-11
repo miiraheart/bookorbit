@@ -199,6 +199,8 @@ export const FR: DiscoverMessages = {
     description: 'Sources, livres et auteurs masqués',
   },
   sources: {
+    slow: 'Lu doucement l’après-midi, quelques pages à 30 s d’intervalle, jamais pendant la passe de nuit.',
+    stopped: 'Arrêté jusqu’au {date} : {reason}',
     title: 'Sources',
     hint: 'Ce que Découvrir lit. Une source coupée n’est plus lue et ses livres quittent toutes les étagères. Les sources du haut passent en premier sur les étagères et dans les étagères qui mêlent plusieurs sources.',
     names: {

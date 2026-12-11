@@ -58,7 +58,7 @@ function catalogueFor(slug: string): string {
 export function pageFor(path: string): { status: number; body: string; bytes?: Buffer } {
   if (path.startsWith(NOOSFERE_ORIGIN.base)) {
     const book = /numlivre=(\d+)$/.exec(path)?.[1];
-    const name = book ? `noosfere-book-${book}.html` : /mois=12&annee=2026$/.test(path) ? 'noosfere-month.html' : null;
+    const name = book ? `noosfere-book-${book}.html` : path.endsWith('/livres/parutions.asp?interv=mois') ? 'noosfere-month.html' : null;
     if (!name || !existsSync(join(__dirname, 'test-fixtures', name))) return { status: 404, body: '' };
     const bytes = readFileSync(join(__dirname, 'test-fixtures', name));
     return { status: 200, body: bytes.toString('latin1'), bytes };
@@ -212,7 +212,7 @@ export function setup(
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, clock: () => clock };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, stored: sources, clock: () => clock };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */

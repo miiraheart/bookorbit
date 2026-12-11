@@ -38,6 +38,9 @@ function sources(disabled: string[] = []): DiscoverSourceStatus[] {
     feeds: key === 'apple-fr' ? 10 : 0,
     requestsPerNight: key === 'apple-fr' ? 10 : 1,
     available: key !== 'hardcover',
+    slow: key === 'noosfere' || key === 'livraddict',
+    stoppedUntil: key === 'livraddict' ? AT : null,
+    stopReason: key === 'livraddict' ? 'bot challenge on www.livraddict.com/biblio/toplivres.php?g=Fantasy' : null,
   }))
 }
 
@@ -78,6 +81,8 @@ describe('Discover settings', () => {
     expect(apple.find('[data-testid="discover-source-private"]').text()).toContain('never shared')
     expect(wrapper.find('[data-testid="discover-source-paris"] [data-testid="discover-source-error"]').text()).toBe('Last error: HTTP 503')
     expect(wrapper.find('[data-testid="discover-source-hardcover"]').text()).toContain('Not connected yet')
+    expect(wrapper.find('[data-testid="discover-source-noosfere"] [data-testid="discover-source-slow"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="discover-source-livraddict"] [data-testid="discover-source-stopped"]').text()).toContain('bot challenge on www.livraddict.com')
     await apple.find('[role="switch"]').trigger('click')
     await flushPromises()
     expect(mocks.saveSources).toHaveBeenLastCalledWith({ order: [...DISCOVER_SOURCE_KEYS], disabled: ['apple-fr'] })

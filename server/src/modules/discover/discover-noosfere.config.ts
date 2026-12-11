@@ -2,8 +2,14 @@ import type { DiscoverGenreTab } from '@bookorbit/types';
 
 export const NOOSFERE_FEED_KEY = 'ns:new:fr';
 
-/** nooSFere release pages read each twice-weekly pass (this month's), and new book pages read per pass at most. */
-export const NOOSFERE_LIMITS = { months: 1, bookPagesPerRun: 10 } as const;
+/** nooSFere's month page read each slow slot, and new book pages read per slot at most. */
+export const NOOSFERE_LIMITS = { months: 1, bookPagesPerRun: 2 } as const;
+
+/**
+ * The slow slot for French sites that refused the nightly burst: its own hour, 30 s between requests, a
+ * handful of requests and lookups at most.
+ */
+export const SLOW_SOURCES = { politeness: { spacingMs: 30_000, maxRequestsPerRun: 12 }, lookups: 4 } as const;
 
 /** nooSFere tags to Discover tabs; a book with none of them is left out. */
 export const NOOSFERE_TAGS: Readonly<Record<string, readonly DiscoverGenreTab[]>> = {
@@ -14,6 +20,7 @@ export const NOOSFERE_TAGS: Readonly<Record<string, readonly DiscoverGenreTab[]>
   jeunesse: ['young-adult'],
 };
 
-export const noosfereMonthPath = (year: number, month: number) => `/livres/parutions.asp?interv=mois&mois=${month}&annee=${year}`;
+/** This month's releases, the page as a reader opens it from the menu. */
+export const NOOSFERE_MONTH_PATH = '/livres/parutions.asp?interv=mois';
 export const noosfereBookPath = (numLivre: string) => `/livres/niourf.asp?numlivre=${numLivre}`;
 export const noosfereCacheKey = (numLivre: string) => `noosfere:${numLivre}`;

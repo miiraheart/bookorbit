@@ -17,4 +17,14 @@ export class DiscoverRefreshJob {
       this.logger.error(`[discover.refresh] [fail] - ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+
+  /** French sites that refused the nightly burst, read gently at another hour. */
+  @SystemCron('10 14 * * *')
+  async runSlow() {
+    try {
+      await this.refresh.slowPass();
+    } catch (err) {
+      this.logger.error(`[discover.refresh] [slow-fail] - ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 }

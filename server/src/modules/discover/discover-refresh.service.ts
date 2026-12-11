@@ -4,6 +4,8 @@ import type { DiscoverRefreshStatus } from '@bookorbit/types';
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
 import { ALL_PRIZES } from './discover-french.config';
 import { DiscoverFrenchPass } from './discover-french-pass';
+import { NOOSFERE_FEED_KEY, SLOW_SOURCES } from './discover-noosfere.config';
+import { livraddictFeedKey } from './discover-reader-lists.config';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
@@ -137,9 +139,7 @@ export class DiscoverRefreshService {
         this.rules = sourceRules(await this.sources.settings());
         const feeds = await this.repo.listFeeds();
         const plan = planNight(feeds, startedAt, full);
-        const french = new DiscoverFrenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => deps.now()), this.french, (key, load, date) =>
-          this.feed(fetcher, key, load, date),
-        );
+        const french = this.frenchPass(fetcher);
         for (const chart of CHART_FEEDS) {
           await this.feed(
             fetcher,
@@ -157,9 +157,8 @@ export class DiscoverRefreshService {
         if (plan.periodic) {
           await this.periodic(fetcher);
           await french.wikiPrizes(fromYear);
-          await french.noosfere(new Date(deps.now()));
         }
-        await french.readerLists(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+        await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
         await this.topLists(fetcher);
         if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0))) await this.choice(fetcher, new Date(deps.now()).getFullYear());
         for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
@@ -183,6 +182,40 @@ export class DiscoverRefreshService {
       this.cache.clear();
     }
     return this.status();
+  }
+
+  private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
+    const now = () => this.fetchDeps.now();
+    return new DiscoverFrenchPass(
+      fetcher,
+      new TitleMatcher(fetcher, this.french, now, lookups),
+      this.french,
+      (key, load, date) => this.feed(fetcher, key, load, date),
+      now,
+    );
+  }
+
+  /**
+   * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
+   * Livraddict), each turned on in the settings, a few pages 30 s apart. Skipped while a pass runs.
+   */
+  async slowPass(): Promise<void> {
+    if (this.state.running) return;
+    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
+    this.rules = sourceRules(await this.sources.settings());
+    const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
+    const now = this.fetchDeps.now();
+    try {
+      if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
+      const feeds = await this.repo.listFeeds();
+      if (this.rules.enabled(livraddictFeedKey('fantasy')))
+        await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
+    } catch (err) {
+      if (!isStop(err)) throw err;
+      this.logger.warn(`[discover.refresh] [slow-stop] requests=${fetcher.requests} - ${err.message}`);
+    } finally {
+      this.cache.clear();
+    }
   }
 
   /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
