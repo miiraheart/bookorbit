@@ -1,5 +1,6 @@
 import { GOODREADS_TITLE_KEY } from '@/features/goodreads/i18n'
 import { DISCOVER_TITLE_KEY } from '@/features/discover/i18n'
+import { SERIES_CATALOG_MESSAGE_ROOT } from '@/features/series-catalog/i18n'
 import {
   createRouter,
   createWebHistory,
@@ -738,6 +739,18 @@ export const routes: RouteRecordRaw[] = [
         name: 'series',
         component: () => import('@/features/series/views/SeriesView.vue'),
         meta: { titleRow: true, title: () => t('titles.series') },
+      },
+      {
+        path: '/my-series',
+        name: 'my-series',
+        component: () => import('@/features/series-catalog/views/MySeriesView.vue'),
+        meta: { titleRow: true, title: () => t(`${SERIES_CATALOG_MESSAGE_ROOT}.mySeries.title`) },
+      },
+      {
+        path: '/upcoming',
+        name: 'upcoming',
+        component: () => import('@/features/series-catalog/views/UpcomingView.vue'),
+        meta: { titleRow: true, title: () => t(`${SERIES_CATALOG_MESSAGE_ROOT}.upcoming.title`) },
       },
       {
         path: '/series/:seriesId',

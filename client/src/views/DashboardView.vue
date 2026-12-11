@@ -10,6 +10,8 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import DashboardScroller from '@/features/dashboard/components/DashboardScroller.vue'
+import ContinueSeriesShelf from '@/features/series-catalog/components/ContinueSeriesShelf.vue'
+import SeriesFollowPrompts from '@/features/series-catalog/components/SeriesFollowPrompts.vue'
 import DashboardSettingsSheet from '@/features/dashboard/components/DashboardSettingsSheet.vue'
 import DashboardWelcome from '@/features/dashboard/components/DashboardWelcome.vue'
 import DashboardWidgetRow from '@/features/dashboard/components/DashboardWidgetRow.vue'
@@ -162,9 +164,18 @@ onUnmounted(() => {
         <DashboardWelcome v-else-if="libraryState === 'empty'" :can-create="hasPermission('manage_libraries')" />
         <template v-else>
           <DashboardWidgetRow :key="`widgets-${dashboardRevision}`" class="animate-fade-up" />
+          <SeriesFollowPrompts class="mb-4" />
           <div v-if="enabledScrollers.length > 0" :class="shelfLayoutClass">
             <template v-for="(shelf, index) in shelves" :key="`${dashboardRevision}-${shelf.key}`">
+              <ContinueSeriesShelf
+                v-if="shelf.type === 'up-next-in-series'"
+                :title="shelf.title"
+                :limit="shelf.limit"
+                class="min-w-0 animate-fade-up"
+                :style="{ animationDelay: `${index * 100}ms` }"
+              />
               <DashboardScroller
+                v-else
                 :type="shelf.type"
                 :title="shelf.title"
                 :limit="shelf.limit"

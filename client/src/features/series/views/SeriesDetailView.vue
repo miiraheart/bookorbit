@@ -23,6 +23,7 @@ import { usePageTitle } from '@/composables/usePageTitle'
 import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import SeriesTimelinePanel from '@/features/series-catalog/components/SeriesTimelinePanel.vue'
 import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
 import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
 import { libraryBookPayload } from '@/features/bulk-request/lib/payload'
@@ -725,6 +726,10 @@ defineOptions({ name: 'SeriesDetailView' })
         <div v-if="loadingBooks && !seriesInfo" class="mb-4 rounded-lg border border-border/70 bg-card/60 p-4 text-sm text-muted-foreground">
           {{ t('series.detail.loadingSeries') }}
         </div>
+
+        <section v-if="seriesInfo && seriesId !== null" class="mb-4 rounded-lg border border-border/70 bg-card/60 p-3">
+          <SeriesTimelinePanel :series-id="seriesId" />
+        </section>
 
         <!-- Books section -->
         <section v-if="seriesInfo" class="rounded-lg border border-border/70 bg-card/60 p-3">

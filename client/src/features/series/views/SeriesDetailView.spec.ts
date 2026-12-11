@@ -274,6 +274,7 @@ function mountView() {
         EntityNotFound: true,
         SeriesCompletionBar: true,
         SeriesGapBanner: true,
+        SeriesTimelinePanel: true,
       },
     },
   })

@@ -119,12 +119,12 @@ describe('NotificationPreferences', () => {
     expect(wrapper.find('section').attributes('aria-labelledby')).toBe('notification-group-push')
   })
 
-  it('lists the reserved watches category with a push switch and no level control', () => {
+  it('lists the watches category with a push switch, on by default, and a level control', () => {
     const wrapper = shallowMount(NotificationPreferences, { props: { embedded: true } })
 
     expect(categoryLabels(wrapper)).toContain(t('notifications.preferences.categories.watches.label'))
     expect(pushSwitch(wrapper, 'watches').props('modelValue')).toBe(true)
-    expect(wrapper.findAllComponents(NotificationLevelSegmented).some((c) => c.props('category') === 'watches')).toBe(false)
+    expect(wrapper.findAllComponents(NotificationLevelSegmented).some((c) => c.props('category') === 'watches')).toBe(true)
   })
 
   it('shows the category push defaults', () => {

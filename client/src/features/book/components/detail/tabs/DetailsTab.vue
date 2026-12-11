@@ -107,6 +107,7 @@ import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAl
 import PublicRatingsLine from '@/features/book/components/detail/details/PublicRatingsLine.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
+import BookSeriesStrip from '@/features/series-catalog/components/BookSeriesStrip.vue'
 import { useBookReadingLog } from '@/features/book/composables/useBookReadingLog'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
@@ -1826,6 +1827,7 @@ watch(
         </div>
 
         <BookMissingFormatRequest :book="book" />
+        <BookSeriesStrip :book-id="book.id" class="mt-2" />
         <KoreaderResetHoldNotice v-if="resetHeldDevices.length > 0" class="mt-2" :held="resetHeldDevices" :release="releaseResetHold" />
         <Tooltip v-if="koboAnomaly">
           <TooltipTrigger as-child>

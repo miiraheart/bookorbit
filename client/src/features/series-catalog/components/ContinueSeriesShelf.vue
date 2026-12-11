@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import { computed, onMounted, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ListOrdered } from '@lucide/vue'
+import type { MySeriesRow } from '@bookorbit/types'
+import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
+import { fetchMySeries } from '../api/seriesCatalog.api'
+import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '../i18n'
+
+installSeriesCatalogMessages()
+
+/**
+ * "Continue your series" on the dashboard: the next book of each series that is up next, the ones
+ * on the shelf first, then the ones to get. Replaces the owned-only "Up Next in Series" shelf.
+ */
+const props = withDefaults(defineProps<{ title: string; limit?: number }>(), { limit: 20 })
+const { t } = useI18n()
+function st(key: string, params: Record<string, unknown> = {}): string {
+  return t(`${SERIES_CATALOG_MESSAGE_ROOT}.${key}`, params)
+}
+const { coverUrl } = useCoverVersions()
+const rows = shallowRef<MySeriesRow[]>([])
+
+const shown = computed(() =>
+  [...rows.value.filter((row) => row.bucket === 'upNextOwned'), ...rows.value.filter((row) => row.bucket === 'upNextMissing')].slice(0, props.limit),
+)
+
+function cover(row: MySeriesRow): string | null {
+  return row.next?.coverBookId ? coverUrl(row.next.coverBookId) : (row.next?.coverUrl ?? null)
+}
+
+onMounted(async () => {
+  try {
+    rows.value = (await fetchMySeries()).rows
+  } catch {
+    rows.value = []
+  }
+})
+</script>
+
+<template>
+  <section class="space-y-3" data-testid="continue-series-shelf">
+    <header class="flex items-center gap-2">
+      <ListOrdered class="size-5 text-primary" aria-hidden="true" />
+      <RouterLink :to="{ name: 'my-series' }" class="text-lg font-semibold hover:underline">{{ title }}</RouterLink>
+    </header>
+    <p v-if="shown.length === 0" class="text-sm text-muted-foreground">{{ st('continueShelf.empty') }}</p>
+    <ul v-else class="flex gap-4 overflow-x-auto pb-2">
+      <li v-for="row in shown" :key="row.seriesId" class="w-28 shrink-0 space-y-1" data-testid="continue-series-item">
+        <RouterLink
+          :to="row.next?.bookId ? { name: 'book-detail', params: { bookId: row.next.bookId } } : { name: 'series-detail', params: { seriesId: row.seriesId } }"
+          class="block aspect-[2/3] overflow-hidden rounded-sm bg-muted"
+          :class="row.bucket === 'upNextMissing' ? 'opacity-70 grayscale' : ''"
+        >
+          <img v-if="cover(row)" :src="cover(row)!" alt="" class="size-full object-cover" loading="lazy" />
+        </RouterLink>
+        <p class="truncate text-xs font-medium" :title="row.next?.title">{{ row.next?.label ? `#${row.next.label} ` : '' }}{{ row.next?.title }}</p>
+        <RouterLink :to="{ name: 'series-detail', params: { seriesId: row.seriesId } }" class="block truncate text-[11px] text-muted-foreground hover:underline">{{ row.name }}</RouterLink>
+        <p v-if="row.bucket === 'upNextMissing'" class="text-[10px] text-warning">{{ st('continueShelf.notOwned') }}</p>
+      </li>
+    </ul>
+  </section>
+</template>

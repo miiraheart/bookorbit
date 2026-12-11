@@ -6,11 +6,13 @@ import {
   BarChart3,
   BookMarked,
   BookPlus,
+  CalendarDays,
   Compass,
   Highlighter,
   History,
   LayoutDashboard,
   Library,
+  LibraryBig,
   ListOrdered,
   PackageOpen,
   Shapes,
@@ -30,9 +32,11 @@ import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { formatList } from '@/i18n/formatters'
 import { GOODREADS_TITLE_KEY, installGoodreadsMessages } from '@/features/goodreads/i18n'
 import { DISCOVER_TITLE_KEY, installDiscoverMessages } from '@/features/discover/i18n'
+import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '@/features/series-catalog/i18n'
 
 installGoodreadsMessages()
 installDiscoverMessages()
+installSeriesCatalogMessages()
 
 /** `primary` is pinned on top; useSidebarLayout places the others among the list sections in the user's order. */
 export const SIDEBAR_ZONE_IDS = ['primary', 'browse', 'reading'] as const
@@ -168,6 +172,22 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     to: { name: 'next-up' },
     isActive: (route) => route.name === 'next-up',
     badge: (context) => (context.nextUpTotal ? { value: context.nextUpTotal } : null),
+  },
+  {
+    id: 'my-series',
+    labelKey: `${SERIES_CATALOG_MESSAGE_ROOT}.mySeries.nav`,
+    icon: LibraryBig,
+    zone: 'primary',
+    to: { name: 'my-series' },
+    isActive: (route) => route.name === 'my-series',
+  },
+  {
+    id: 'upcoming',
+    labelKey: `${SERIES_CATALOG_MESSAGE_ROOT}.upcoming.nav`,
+    icon: CalendarDays,
+    zone: 'primary',
+    to: { name: 'upcoming' },
+    isActive: (route) => route.name === 'upcoming',
   },
   {
     id: 'discover',

@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
+import { Loader2 } from '@lucide/vue'
+import type { ReadBackfillReport } from '@bookorbit/types'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { errorMessage } from '@/lib/api-json'
+import { runReadBackfill } from '../api/seriesCatalog.api'
+import { SERIES_CATALOG_MESSAGE_ROOT } from '../i18n'
+
+/** Her Goodreads "read" and "currently reading" shelves onto the library: checked first, then applied. */
+const emit = defineEmits<{ applied: [] }>()
+const { t } = useI18n()
+function st(key: string, params: Record<string, unknown> = {}): string {
+  return t(`${SERIES_CATALOG_MESSAGE_ROOT}.${key}`, params)
+}
+const open = ref(false)
+const busy = ref(false)
+const report = ref<ReadBackfillReport | null>(null)
+
+async function run(dryRun: boolean) {
+  busy.value = true
+  try {
+    const result = await runReadBackfill(dryRun)
+    if (dryRun) report.value = result
+    else {
+      toast.success(st('mySeries.backfill.done', { count: result.changes.length }))
+      open.value = false
+      report.value = null
+      emit('applied')
+    }
+  } catch (reason) {
+    toast.error(errorMessage(reason, `${SERIES_CATALOG_MESSAGE_ROOT}.backfillFailed`))
+  } finally {
+    busy.value = false
+  }
+}
+
+function handleOpen() {
+  open.value = true
+  void run(true)
+}
+</script>
+
+<template>
+  <Button variant="outline" size="sm" data-testid="read-backfill-open" @click="handleOpen">{{ st('mySeries.backfill.action') }}</Button>
+  <Sheet :open="open" @update:open="open = $event">
+    <SheetContent side="right" class="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg" data-testid="read-backfill-sheet">
+      <SheetHeader class="border-b border-border p-4">
+        <SheetTitle>{{ st('mySeries.backfill.title') }}</SheetTitle>
+        <SheetDescription>{{ st('mySeries.backfill.description') }}</SheetDescription>
+      </SheetHeader>
+      <div class="space-y-3 p-4 text-sm">
+        <p v-if="busy && !report" class="flex items-center gap-2 text-muted-foreground"><Loader2 class="size-4 animate-spin" aria-hidden="true" /></p>
+        <template v-if="report">
+          <p class="text-muted-foreground">{{ st('mySeries.backfill.summary', { matched: report.matched, unmatched: report.unmatched, unchanged: report.unchanged }) }}</p>
+          <p v-if="report.changes.length === 0">{{ st('mySeries.backfill.none') }}</p>
+          <ul v-else class="max-h-96 divide-y divide-border overflow-y-auto rounded-md border border-border">
+            <li v-for="change in report.changes" :key="change.bookId" class="flex justify-between gap-2 px-2 py-1.5">
+              <span class="min-w-0 truncate">{{ change.title }}</span>
+              <span class="shrink-0 text-xs text-muted-foreground">{{ st(`mySeries.backfill.to.${change.to}`) }}</span>
+            </li>
+          </ul>
+          <Button v-if="report.changes.length" :disabled="busy" data-testid="read-backfill-apply" @click="run(false)">
+            {{ st('mySeries.backfill.apply', { count: report.changes.length }) }}
+          </Button>
+        </template>
+      </div>
+    </SheetContent>
+  </Sheet>
+</template>
