@@ -30,6 +30,7 @@ import { readCssColor, toLegacyColor } from '@/lib/css-color'
 import { DEFAULT_ACCENT } from '@/lib/theme-accent-meta'
 import { getAppearanceControls, getThemeStyle, isAppShellPath } from '@/lib/theme-styles'
 import { storage } from '@/services/storage'
+import { createGlassAppearance } from './theme-glass'
 
 export { ACCENT_VIVID, ACCENT_PASTEL, ACCENT_OPTIONS, ACCENT_PAIRS, ACCENT_ROWS } from '@/lib/theme-accent-meta'
 
@@ -151,6 +152,7 @@ export const useThemeStore = defineStore('theme', () => {
   /** A style dresses the app shell only; sign-in pages and readers always paint as BookOrbit. */
   const styleScopeActive = ref(isAppShellPath(window.location.pathname))
   const appliedStyle = computed<Style>(() => (styleScopeActive.value ? style.value : 'bookorbit'))
+  const glass = createGlassAppearance(root, appliedStyle)
   const appliedStyleDefinition = computed(() => getThemeStyle(appliedStyle.value))
   const styleDefinition = computed(() => getThemeStyle(style.value))
   const appearanceControls = computed(() => getAppearanceControls(style.value))
@@ -287,6 +289,7 @@ export const useThemeStore = defineStore('theme', () => {
   watch(glowTexture, (texture) => storage.set('glowTexture', texture), { immediate: true })
 
   return {
+    ...glass,
     theme,
     resolvedTheme,
     accent,

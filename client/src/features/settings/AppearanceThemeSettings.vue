@@ -9,6 +9,7 @@ import { ACCENT_ROWS, BACKGROUND_OPTIONS, RADIUS_OPTIONS, useThemeStore } from '
 import SurfacePalettePicker from '@/components/SurfacePalettePicker.vue'
 import GlowReachPicker from '@/components/GlowReachPicker.vue'
 import GlowTexturePicker from '@/components/GlowTexturePicker.vue'
+import GlassAppearanceSection from '@/components/GlassAppearanceSection.vue'
 import AppearancePreferenceStorage from './AppearancePreferenceStorage.vue'
 
 const { t } = useI18n()
@@ -255,6 +256,13 @@ function handleBrightnessInput(event: Event) {
           />
         </div>
       </div>
+    </div>
+
+    <div v-if="themeStore.appearanceControls.glass">
+      <p class="settings-group-label">
+        {{ t('settings.appearance.theme.glass.title') }}
+      </p>
+      <GlassAppearanceSection layout="settings" />
     </div>
 
     <div v-if="themeStore.appearanceControls.background">

@@ -169,6 +169,50 @@
             "none": "Aucune"
           }
         },
+        "glass": {
+          "label": "Verre",
+          "description": "Des panneaux givrés et translucides sur un fond d'écran, avec votre flou et votre opacité.",
+          "title": "Verre",
+          "hint": "Le fond d'écran derrière le verre, et ce qu'on en voit à travers les panneaux.",
+          "presets": "Préréglages",
+          "presetOptions": {
+            "frosted": "Givré",
+            "clear": "Limpide",
+            "midnight": "Minuit",
+            "paper": "Papier"
+          },
+          "wallpaper": "Fond d'écran",
+          "wallpapers": {
+            "none": "Aucun",
+            "aurora": "Aurore",
+            "lagoon": "Lagon",
+            "dusk": "Crépuscule",
+            "meadow": "Prairie",
+            "ember": "Braise",
+            "nebula": "Nébuleuse",
+            "custom": "Votre image"
+          },
+          "panelOpacity": "Opacité des panneaux",
+          "panelBlur": "Flou des panneaux",
+          "wallpaperBlur": "Flou du fond",
+          "wallpaperDim": "Assombrir le fond",
+          "percentValue": "{value} %",
+          "pixelValue": "{value} px",
+          "reduceTransparency": "Réduire la transparence",
+          "reduceTransparencyHint": "Panneaux opaques et sans flou. Le fond reste visible entre eux.",
+          "upload": {
+            "choose": "Choisir une image",
+            "drop": "Déposez une image ici, ou choisissez-en une",
+            "replace": "Remplacer",
+            "remove": "Retirer",
+            "uploading": "Envoi...",
+            "hint": "JPEG, PNG, WebP, AVIF ou GIF, 10 Mo au plus. Vous seul la voyez.",
+            "failed": "Impossible d'envoyer l'image",
+            "removeFailed": "Impossible de retirer l'image",
+            "tooLarge": "L'image dépasse 10 Mo",
+            "notImage": "Choisissez un fichier image"
+          }
+        },
         "accents": {
           "grey": "Gris",
           "scarlet": "Écarlate",

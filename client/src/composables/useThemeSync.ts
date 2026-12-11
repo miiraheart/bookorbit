@@ -18,6 +18,7 @@ import { i18n } from '@/i18n'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { api, getAccessToken } from '@/lib/api'
 import { useThemeStore } from '@/stores/theme'
+import { applyGlassPrefs, currentGlassPrefs, sanitizeGlassPrefs } from './theme-sync-glass'
 
 let initialized = false
 let isApplyingServerPrefs = false
@@ -38,6 +39,7 @@ function getCurrentPrefs(): ThemePreferences {
     surfacePalette: store.surfacePalette,
     glowReach: store.glowReach,
     glowTexture: store.glowTexture,
+    ...currentGlassPrefs(store),
   }
 }
 
@@ -78,7 +80,7 @@ function sanitizeServerPrefs(raw: unknown): Partial<ThemePreferences> {
     out.glowTexture = obj.glowTexture as ThemePreferences['glowTexture']
   }
 
-  return out
+  return { ...out, ...sanitizeGlassPrefs(obj) }
 }
 
 function flushPendingSave(): void {
@@ -125,6 +127,7 @@ export async function loadFromServer(): Promise<void> {
       if (prefs.surfacePalette !== undefined) store.setSurfacePalette(prefs.surfacePalette)
       if (prefs.glowReach !== undefined) store.setGlowReach(prefs.glowReach)
       if (prefs.glowTexture !== undefined) store.setGlowTexture(prefs.glowTexture)
+      applyGlassPrefs(store, prefs)
     } finally {
       isApplyingServerPrefs = false
     }
@@ -187,6 +190,7 @@ export function initThemeSync(): void {
         store.surfacePalette,
         store.glowReach,
         store.glowTexture,
+        ...Object.values(currentGlassPrefs(store)),
       ] as const,
     () => {
       if (isApplyingServerPrefs || !isSyncEnabled()) return

@@ -169,6 +169,50 @@
             "none": "None"
           }
         },
+        "glass": {
+          "label": "Glass",
+          "description": "Frosted, see-through panels over a wallpaper, with your own blur and opacity.",
+          "title": "Glass",
+          "hint": "The wallpaper behind the glass and how much of it shows through the panels.",
+          "presets": "Presets",
+          "presetOptions": {
+            "frosted": "Frosted",
+            "clear": "Clear",
+            "midnight": "Midnight",
+            "paper": "Paper"
+          },
+          "wallpaper": "Wallpaper",
+          "wallpapers": {
+            "none": "None",
+            "aurora": "Aurora",
+            "lagoon": "Lagoon",
+            "dusk": "Dusk",
+            "meadow": "Meadow",
+            "ember": "Ember",
+            "nebula": "Nebula",
+            "custom": "Your picture"
+          },
+          "panelOpacity": "Panel opacity",
+          "panelBlur": "Panel blur",
+          "wallpaperBlur": "Wallpaper blur",
+          "wallpaperDim": "Wallpaper dim",
+          "percentValue": "{value}%",
+          "pixelValue": "{value} px",
+          "reduceTransparency": "Reduce transparency",
+          "reduceTransparencyHint": "Solid panels and no blur. The wallpaper still shows between them.",
+          "upload": {
+            "choose": "Choose a picture",
+            "drop": "Drop a picture here, or choose one",
+            "replace": "Replace",
+            "remove": "Remove",
+            "uploading": "Uploading...",
+            "hint": "JPEG, PNG, WebP, AVIF or GIF, up to 10 MB. Only you can see it.",
+            "failed": "Could not upload the picture",
+            "removeFailed": "Could not remove the picture",
+            "tooLarge": "The picture is larger than 10 MB",
+            "notImage": "Choose an image file"
+          }
+        },
         "accents": {
           "grey": "Grey",
           "scarlet": "Scarlet",

@@ -19,6 +19,7 @@ const tintVars = computed(() => coverTintVars(props.coverTint))
 
 <template>
   <div
+    data-slot="book-detail"
     :class="[
       'flex flex-col h-full overflow-hidden rounded-lg border border-border/70 bg-card/60 shadow-sm',
       coverTint ? 'book-detail-cover-tint' : '',

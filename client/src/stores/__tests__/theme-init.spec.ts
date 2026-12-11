@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import { runInThisContext } from 'node:vm'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_GLOW_TEXTURE, DEFAULT_STYLE, DEFAULT_SURFACE_PALETTE, GLOW_REACH_DEFAULT } from '@bookorbit/types'
+import { DEFAULT_GLOW_TEXTURE, DEFAULT_STYLE, DEFAULT_SURFACE_PALETTE, DEFAULT_WALLPAPER, GLOW_REACH_DEFAULT, WALLPAPER_IDS } from '@bookorbit/types'
+import { GLASS_RANGES, GLASS_SLIDERS } from '@/lib/glass-settings'
 import { DEFAULT_ACCENT } from '@/lib/theme-accent-meta'
 import { STANDALONE_ROUTE_PREFIXES, THEME_STYLES, isAppShellPath } from '@/lib/theme-styles'
 import { routes } from '@/router'
@@ -33,6 +34,9 @@ describe('theme-init', () => {
     document.documentElement.removeAttribute('data-surface')
     document.documentElement.removeAttribute('data-glow-texture')
     document.documentElement.removeAttribute('data-glow-spill')
+    document.documentElement.removeAttribute('data-wallpaper')
+    document.documentElement.removeAttribute('data-glass-solid')
+    document.documentElement.removeAttribute('style')
   })
 
   it.each([
@@ -159,6 +163,59 @@ describe('theme-init', () => {
     expect(document.documentElement.getAttribute('data-glow-texture')).toBe('galaxy')
   })
 
+  it('paints the glass defaults the theme store starts from', () => {
+    runThemeInit(false)
+    const root = document.documentElement
+    const initPainted = {
+      wallpaper: root.getAttribute('data-wallpaper'),
+      panelOpacity: root.style.getPropertyValue('--glass-user-panel-opacity'),
+      panelBlur: root.style.getPropertyValue('--glass-user-panel-blur'),
+      wallpaperBlur: root.style.getPropertyValue('--wallpaper-blur'),
+      wallpaperDim: root.style.getPropertyValue('--wallpaper-dim'),
+    }
+
+    root.removeAttribute('style')
+    setActivePinia(createPinia())
+    useThemeStore()
+
+    expect(initPainted).toEqual({
+      wallpaper: DEFAULT_WALLPAPER,
+      panelOpacity: root.style.getPropertyValue('--glass-user-panel-opacity'),
+      panelBlur: root.style.getPropertyValue('--glass-user-panel-blur'),
+      wallpaperBlur: root.style.getPropertyValue('--wallpaper-blur'),
+      wallpaperDim: root.style.getPropertyValue('--wallpaper-dim'),
+    })
+    expect(root.hasAttribute('data-glass-solid')).toBe(false)
+  })
+
+  it('paints stored glass values clamped, the solid switch, and an unknown wallpaper as the default', () => {
+    localStorage.setItem('glassPanelOpacity', '5')
+    localStorage.setItem('wallpaperBlur', '18')
+    localStorage.setItem('wallpaperDim', '"dark"')
+    localStorage.setItem('wallpaper', JSON.stringify('beach'))
+    localStorage.setItem('reduceTransparency', 'true')
+
+    runThemeInit(true, '/library/3')
+
+    const root = document.documentElement
+    expect(root.style.getPropertyValue('--glass-user-panel-opacity')).toBe('20%')
+    expect(root.style.getPropertyValue('--wallpaper-blur')).toBe('18px')
+    expect(root.style.getPropertyValue('--wallpaper-dim')).toBe('35%')
+    expect(root.getAttribute('data-wallpaper')).toBe(DEFAULT_WALLPAPER)
+    expect(root.hasAttribute('data-glass-solid')).toBe(true)
+  })
+
+  it('points the first paint at the uploaded wallpaper only when one is chosen and versioned', () => {
+    localStorage.setItem('wallpaper', JSON.stringify('custom'))
+    runThemeInit(false)
+    expect(document.documentElement.style.getPropertyValue('--wallpaper-custom-image')).toBe('')
+
+    localStorage.setItem('wallpaperVersion', '1765400000123')
+    runThemeInit(false)
+    expect(document.documentElement.getAttribute('data-wallpaper')).toBe('custom')
+    expect(document.documentElement.style.getPropertyValue('--wallpaper-custom-image')).toBe('url("/api/v1/users/me/wallpaper?v=1765400000123")')
+  })
+
   it('ignores stored values that are not strings', () => {
     localStorage.setItem('accent', JSON.stringify(42))
 
@@ -172,6 +229,15 @@ describe('style scope paths', () => {
   it('mirrors the styles whose glow spills onto the cards', () => {
     const literal = /GLOW_SPILL_STYLES = (\[[^\]]*\])/.exec(themeInitSource)?.[1]
     expect(JSON.parse(literal!.replace(/'/g, '"'))).toEqual(THEME_STYLES.filter((style) => style.glowSpill).map((style) => style.id))
+  })
+
+  it('mirrors the wallpapers and the glass slider ranges', () => {
+    const ids = /WALLPAPER_IDS = (\[[^\]]*\])/.exec(themeInitSource)?.[1]
+    expect(JSON.parse(ids!.replace(/'/g, '"'))).toEqual([...WALLPAPER_IDS])
+
+    const ranges = /GLASS_RANGES = (\{[^\n]*\})\n/.exec(themeInitSource)?.[1]
+    const parsed = JSON.parse(ranges!.replace(/(\w+):/g, '"$1":')) as Record<string, number[]>
+    expect(parsed).toEqual(Object.fromEntries(GLASS_SLIDERS.map((slider) => [slider, [GLASS_RANGES[slider].min, GLASS_RANGES[slider].max, GLASS_RANGES[slider].fallback]])))
   })
 
   it('mirrors the standalone prefixes of the app', () => {

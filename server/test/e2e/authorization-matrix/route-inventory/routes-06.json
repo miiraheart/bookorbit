@@ -958,6 +958,45 @@
     "apiKey": "read"
   },
   {
+    "file": "server/src/modules/user/user-wallpaper.controller.ts",
+    "className": "UserWallpaperController",
+    "methodName": "uploadMyWallpaper",
+    "httpMethod": "POST",
+    "path": "/users/me/wallpaper",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/user/user-wallpaper.controller.ts",
+    "className": "UserWallpaperController",
+    "methodName": "deleteMyWallpaper",
+    "httpMethod": "DELETE",
+    "path": "/users/me/wallpaper",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/user/user-wallpaper.controller.ts",
+    "className": "UserWallpaperController",
+    "methodName": "getMyWallpaper",
+    "httpMethod": "GET",
+    "path": "/users/me/wallpaper",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
     "file": "server/src/modules/user/user.controller.ts",
     "className": "UserController",
     "methodName": "createUser",

@@ -691,7 +691,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="relative flex-1 min-h-0 flex flex-col overflow-hidden rounded-md border border-border">
+  <div data-slot="book-table" class="relative flex-1 min-h-0 flex flex-col overflow-hidden rounded-md border border-border">
     <!-- Screen-reader live region for dynamic announcements -->
     <div aria-live="polite" aria-atomic="true" class="sr-only">
       <span v-if="selectionMode && selectedCount != null && selectedCount > 0">{{

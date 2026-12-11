@@ -343,6 +343,7 @@ describe('useThemeStore', () => {
       expect(store.appearanceControls).toEqual({
         surfacePalette: true,
         glowTexture: true,
+        glass: false,
         background: false,
         surfaceOpacity: false,
         brightness: false,
