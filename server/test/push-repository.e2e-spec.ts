@@ -1,7 +1,7 @@
 /**
  * Push storage against a real Postgres: the endpoint upsert that moves a browser to whoever signs
- * in on it, the 20-per-user cap, scoped deletes, delivery bookkeeping, who counts as a target, and
- * the single VAPID row. The unit tests mock the repository; these run its SQL.
+ * in on it, the 20-per-user cap, scoped deletes, delivery bookkeeping and failure pruning, who counts
+ * as a target, and the single VAPID row. The unit tests mock the repository; these run its SQL.
  */
 import { randomUUID } from 'crypto';
 
@@ -13,6 +13,7 @@ import { Permission } from '@bookorbit/types';
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
 import { PushRepository } from '../src/modules/push/push.repository';
+import { PUSH_FAILURE_PRUNE_POLICY } from '../src/modules/push/push.service';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -57,7 +58,7 @@ describe('Push queries (e2e)', { timeout: 60_000 }, () => {
     const second = await user('second');
     await repo.upsertSubscription(first, input('shared'));
     const [row] = await subscriptionsOf(first);
-    await repo.recordOutcomes({ succeeded: [], failed: [row!.id], expired: [] });
+    await repo.recordOutcomes({ succeeded: [], failed: [row!.id], expired: [] }, PUSH_FAILURE_PRUNE_POLICY);
 
     await repo.upsertSubscription(second, { ...input('shared'), p256dh: 'p-new' });
 
@@ -74,7 +75,7 @@ describe('Push queries (e2e)', { timeout: 60_000 }, () => {
       await db.execute(sql`select pg_sleep(0.002)`);
     }
     const oldest = (await subscriptionsOf(heavy)).find((s) => s.endpoint === endpoint('d0'))!;
-    await repo.recordOutcomes({ succeeded: [oldest.id], failed: [], expired: [] });
+    await repo.recordOutcomes({ succeeded: [oldest.id], failed: [], expired: [] }, PUSH_FAILURE_PRUNE_POLICY);
 
     const pruned = await repo.pruneUserSubscriptions(heavy, 20);
 
@@ -125,17 +126,60 @@ describe('Push queries (e2e)', { timeout: 60_000 }, () => {
     await repo.upsertSubscription(id, input('gone'));
     const byEndpoint = new Map((await subscriptionsOf(id)).map((s) => [s.endpoint, s.id]));
 
-    await repo.recordOutcomes({
-      succeeded: [byEndpoint.get(endpoint('ok'))!],
-      failed: [byEndpoint.get(endpoint('flaky'))!],
-      expired: [byEndpoint.get(endpoint('gone'))!],
-    });
-    await repo.recordOutcomes({ succeeded: [], failed: [byEndpoint.get(endpoint('flaky'))!], expired: [] });
+    await repo.recordOutcomes(
+      {
+        succeeded: [byEndpoint.get(endpoint('ok'))!],
+        failed: [byEndpoint.get(endpoint('flaky'))!],
+        expired: [byEndpoint.get(endpoint('gone'))!],
+      },
+      PUSH_FAILURE_PRUNE_POLICY,
+    );
+    await repo.recordOutcomes({ succeeded: [], failed: [byEndpoint.get(endpoint('flaky'))!], expired: [] }, PUSH_FAILURE_PRUNE_POLICY);
 
     const rows = new Map((await subscriptionsOf(id)).map((s) => [s.endpoint, s]));
     expect(rows.has(endpoint('gone'))).toBe(false);
     expect(rows.get(endpoint('ok'))).toMatchObject({ failureCount: 0, lastSuccessAt: expect.any(Date) });
     expect(rows.get(endpoint('flaky'))).toMatchObject({ failureCount: 2, lastSuccessAt: null });
+  });
+
+  it('prunes a failing device at 10 failures only when nothing reached it for 7 days', async () => {
+    const id = await user('prune');
+    const other = await user('prune-other');
+    const names = ['old-ninth', 'old-tenth', 'recent-success', 'new-never', 'stale-success'];
+    for (const name of names) await repo.upsertSubscription(id, input(name));
+    await repo.upsertSubscription(other, input('other-old'));
+    const ids = new Map([...(await subscriptionsOf(id)), ...(await subscriptionsOf(other))].map((s) => [s.endpoint, s.id]));
+    const age = (name: string, failureCount: number, created: string, success: string | null) =>
+      db
+        .update(schema.pushSubscriptions)
+        .set({
+          failureCount,
+          createdAt: sql`now() - ${created}::interval`,
+          lastSuccessAt: success === null ? null : sql`now() - ${success}::interval`,
+        })
+        .where(eq(schema.pushSubscriptions.id, ids.get(endpoint(name))!));
+    await age('old-ninth', 8, '30 days', null);
+    await age('old-tenth', 9, '30 days', null);
+    await age('recent-success', 9, '30 days', '1 day');
+    await age('new-never', 9, '1 day', null);
+    await age('stale-success', 9, '30 days', '8 days');
+    await age('other-old', 20, '30 days', null);
+
+    const { pruned } = await repo.recordOutcomes(
+      { succeeded: [], failed: names.map((name) => ids.get(endpoint(name))!), expired: [] },
+      PUSH_FAILURE_PRUNE_POLICY,
+    );
+
+    const left = new Map((await subscriptionsOf(id)).map((s) => [s.endpoint, s.failureCount]));
+    expect(pruned).toBe(2);
+    expect(left).toEqual(
+      new Map([
+        [endpoint('old-ninth'), 9],
+        [endpoint('recent-success'), 10],
+        [endpoint('new-never'), 10],
+      ]),
+    );
+    expect(await subscriptionsOf(other)).toEqual([expect.objectContaining({ failureCount: 20 })]);
   });
 
   it('keeps the first VAPID key pair when a second one is offered', async () => {

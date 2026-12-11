@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Permission } from '@bookorbit/types';
 
@@ -24,6 +24,15 @@ export interface PushTarget {
   endpoint: string;
   p256dh: string;
   auth: string;
+}
+
+/**
+ * A failing subscription is deleted once it reached `minFailures` consecutive failures and had no
+ * success for `quietDays` (counted from registration when it never succeeded).
+ */
+export interface PushPrunePolicy {
+  minFailures: number;
+  quietDays: number;
 }
 
 export interface PushOutcomes {
@@ -102,7 +111,7 @@ export class PushRepository {
       .where(and(inArray(pushSubscriptions.userId, userIds), eq(users.active, true), sql`(${users.isSuperuser} or ${hasNotificationAccess})`));
   }
 
-  async recordOutcomes({ succeeded, failed, expired }: PushOutcomes): Promise<void> {
+  async recordOutcomes({ succeeded, failed, expired }: PushOutcomes, prune: PushPrunePolicy): Promise<{ pruned: number }> {
     if (expired.length > 0) await this.db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, expired));
     if (succeeded.length > 0) {
       await this.db
@@ -115,6 +124,18 @@ export class PushRepository {
         .update(pushSubscriptions)
         .set({ failureCount: sql`${pushSubscriptions.failureCount} + 1` })
         .where(inArray(pushSubscriptions.id, failed));
+      const rows = await this.db
+        .delete(pushSubscriptions)
+        .where(
+          and(
+            inArray(pushSubscriptions.id, failed),
+            gte(pushSubscriptions.failureCount, prune.minFailures),
+            sql`coalesce(${pushSubscriptions.lastSuccessAt}, ${pushSubscriptions.createdAt}) < now() - make_interval(days => ${prune.quietDays})`,
+          ),
+        )
+        .returning({ id: pushSubscriptions.id });
+      return { pruned: rows.length };
     }
+    return { pruned: 0 };
   }
 }

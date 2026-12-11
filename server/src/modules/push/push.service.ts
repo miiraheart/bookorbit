@@ -5,15 +5,18 @@ import type { PushDeliveryResult, PushMessage, SavePushSubscriptionRequest } fro
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { appConfig } from '../../config/config';
-import { ConcurrencyGate } from './lib/concurrency-gate';
+import { ConcurrencyGate, GateQueueFullError } from './lib/concurrency-gate';
 import { buildPushMessage, isAllowedPushEndpoint, pushEndpointHost } from './lib/push-message';
 import { resolveVapidSubject, VAPID_SUBJECT_SETTING } from './lib/vapid-subject';
-import { PushRepository, type PushTarget } from './push.repository';
+import { PushRepository, type PushPrunePolicy, type PushTarget } from './push.repository';
 
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 20;
 export const PUSH_SEND_CONCURRENCY = 8;
+export const PUSH_MAX_WAITING_SENDS = 500;
 export const PUSH_TTL_SECONDS = 24 * 60 * 60;
 const PUSH_SEND_TIMEOUT_MS = 10_000;
+/** A device that keeps failing is dropped once it has not received anything for a week. */
+export const PUSH_FAILURE_PRUNE_POLICY: PushPrunePolicy = { minFailures: 10, quietDays: 7 };
 const TEST_TITLE = 'BookOrbit';
 const TEST_BODY = 'Push notifications work on this device.';
 
@@ -29,6 +32,11 @@ interface VapidKeyPair {
 
 type SendOutcome = 'sent' | 'failed' | 'expired';
 
+export interface SendOptions {
+  /** Jumps ahead of queued background sends and is never dropped (the test push). */
+  priority?: boolean;
+}
+
 function statusCodeOf(err: unknown): number | null {
   const statusCode = (err as { statusCode?: unknown } | null)?.statusCode;
   return typeof statusCode === 'number' ? statusCode : null;
@@ -37,7 +45,7 @@ function statusCodeOf(err: unknown): number | null {
 @Injectable()
 export class PushService {
   private readonly logger = new Logger(PushService.name);
-  private readonly gate = new ConcurrencyGate(PUSH_SEND_CONCURRENCY);
+  private readonly gate = new ConcurrencyGate(PUSH_SEND_CONCURRENCY, PUSH_MAX_WAITING_SENDS);
   private vapidKeys: Promise<VapidKeyPair> | null = null;
   private readonly vapidSubject: string | null;
 
@@ -84,14 +92,15 @@ export class PushService {
       throw new ServiceUnavailableException(`Push sending is disabled on this server: set ${VAPID_SUBJECT_SETTING} to its public https URL`);
     }
     const message = buildPushMessage({ title: text.title || TEST_TITLE, body: text.body || TEST_BODY, actionUrl: '/', tag: 'push-test' });
-    return this.sendToUsers([{ userId, message }]);
+    return this.sendToUsers([{ userId, message }], { priority: true });
   }
 
   /**
    * Sends each message to every device of its user and drops subscriptions the push service
    * reports gone. Never throws: a push failure must not reach whoever raised the notification.
+   * Sends dropped from a full queue count as devices but neither as sent nor failed.
    */
-  async sendToUsers(messages: UserPushMessage[]): Promise<PushDeliveryResult> {
+  async sendToUsers(messages: UserPushMessage[], options: SendOptions = {}): Promise<PushDeliveryResult> {
     const result: PushDeliveryResult = { devices: 0, sent: 0, failed: 0, expired: 0 };
     const subject = this.vapidSubject;
     if (messages.length === 0 || !subject) return result;
@@ -105,16 +114,35 @@ export class PushService {
       const sends = messages.flatMap(({ userId, message }) => (byUser.get(userId) ?? []).map((target) => ({ target, message })));
       result.devices = sends.length;
 
-      const outcomes = await Promise.all(sends.map(({ target, message }) => this.gate.run(() => this.sendOne(target, message, keys, subject))));
+      const outcomes = await Promise.all(
+        sends.map(({ target, message }) =>
+          this.gate
+            .run(() => this.sendOne(target, message, keys, subject), options)
+            .catch((err: unknown) => {
+              if (err instanceof GateQueueFullError) return 'dropped' as const;
+              throw err;
+            }),
+        ),
+      );
       const ids = { succeeded: [] as number[], failed: [] as number[], expired: [] as number[] };
+      let dropped = 0;
       outcomes.forEach((outcome, index) => {
+        if (outcome === 'dropped') {
+          dropped++;
+          return;
+        }
         const id = sends[index]!.target.subscriptionId;
         result[outcome]++;
         (outcome === 'sent' ? ids.succeeded : outcome === 'expired' ? ids.expired : ids.failed).push(id);
       });
-      await this.repo.recordOutcomes(ids);
+      if (dropped > 0) {
+        this.logger.warn(
+          `[push.deliver] [warn] dropped=${dropped} devices=${result.devices} queueCap=${PUSH_MAX_WAITING_SENDS} - push queue full, oldest sends dropped`,
+        );
+      }
+      const { pruned } = await this.repo.recordOutcomes(ids, PUSH_FAILURE_PRUNE_POLICY);
       this.logger.log(
-        `[push.deliver] [end] users=${byUser.size} devices=${result.devices} sent=${result.sent} failed=${result.failed} expired=${result.expired} durationMs=${Date.now() - startedAt} - push delivery completed`,
+        `[push.deliver] [end] users=${byUser.size} devices=${result.devices} sent=${result.sent} failed=${result.failed} expired=${result.expired} dropped=${dropped} pruned=${pruned} durationMs=${Date.now() - startedAt} - push delivery completed`,
       );
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';
