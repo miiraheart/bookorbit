@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import type { BookCompletion, BulkRequestAction, BulkRequestBatch, BulkRequestItemPayload } from '@bookorbit/types'
+import { i18n } from '@/i18n'
+import BulkRequestDock from '../components/BulkRequestDock.vue'
+import { useBulkSelection } from '../composables/useBulkSelection'
+
+vi.mock('../api/bulkRequest.api', () => ({
+  createBulkRequest: vi.fn<(action: BulkRequestAction, items: BulkRequestItemPayload[]) => Promise<BulkRequestBatch>>(),
+  fetchBulkRequest: vi.fn<(id: number) => Promise<BulkRequestBatch>>(),
+  fetchBookCompletions: vi.fn<() => Promise<BookCompletion[]>>(),
+}))
+
+import { createBulkRequest, fetchBulkRequest } from '../api/bulkRequest.api'
+
+const mockCreate = vi.mocked(createBulkRequest)
+const mockFetch = vi.mocked(fetchBulkRequest)
+const Empty = defineComponent({ render: () => null })
+const t = i18n.global.t
+
+const items: BulkRequestItemPayload[] = [
+  { key: 'a', title: 'Circe' },
+  { key: 'b', title: 'Dune' },
+]
+
+function batch(status: 'queued' | 'done'): BulkRequestBatch {
+  return {
+    id: 5,
+    action: 'complete',
+    createdAt: '',
+    stoppedReason: null,
+    items: [
+      {
+        key: 'a',
+        title: 'Circe',
+        status,
+        completionId: null,
+        halves:
+          status === 'done'
+            ? [
+                { mediaKind: 'ebook', outcome: 'skipped', reason: 'owned', requestId: null, requestVisible: false, bookId: 3, message: null },
+                { mediaKind: 'audiobook', outcome: 'skipped', reason: 'requested', requestId: 40, requestVisible: true, bookId: null, message: null },
+              ]
+            : [],
+      },
+    ],
+  }
+}
+
+function setup() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: Empty },
+      { path: '/book/:bookId', name: 'book-detail', component: Empty },
+      { path: '/requests', name: 'book-requests', component: Empty },
+      { path: '/requests/:id', name: 'book-request-detail', component: Empty },
+    ],
+  })
+  let selection!: ReturnType<typeof useBulkSelection>
+  const Host = defineComponent({
+    setup() {
+      selection = useBulkSelection()
+      selection.start()
+      return () => h(BulkRequestDock, { selection, pageItems: items })
+    },
+  })
+  const wrapper = mount(Host, { global: { plugins: [i18n, router] }, attachTo: document.body })
+  return { wrapper, selection: () => selection }
+}
+
+describe('BulkRequestDock', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockCreate.mockReset()
+    mockFetch.mockReset()
+  })
+
+  it('picks the whole page and sends one bulk request with every picked book', async () => {
+    mockCreate.mockResolvedValue(batch('queued'))
+    const { wrapper, selection } = setup()
+    expect(wrapper.find('[data-testid="bulk-action-complete"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
+    expect(wrapper.find('[data-testid="bulk-request-count"]').text()).toBe(t('bulkRequest.selected', { count: 2 }))
+
+    await wrapper.find('[data-testid="bulk-action-complete"]').trigger('click')
+    await flushPromises()
+    expect(mockCreate).toHaveBeenCalledWith('complete', items)
+    expect(selection().selecting.value).toBe(false)
+    expect(document.body.querySelector('[data-testid="bulk-result-sheet"]')).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('follows the batch until every book is done, then lists each skip with its reason and link', async () => {
+    mockCreate.mockResolvedValue(batch('queued'))
+    mockFetch.mockResolvedValue(batch('done'))
+    const { wrapper } = setup()
+    await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
+    await wrapper.find('[data-testid="bulk-action-ebook"]').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+
+    expect(mockFetch).toHaveBeenCalledWith(5)
+    const sheet = document.body.querySelector('[data-testid="bulk-result-sheet"]')!
+    expect(sheet.textContent).toContain(t('bulkRequest.reason.owned'))
+    expect(sheet.textContent).toContain(t('bulkRequest.reason.requested'))
+    const links = [...sheet.querySelectorAll('[data-testid="bulk-result-link"]')].map((link) => link.textContent?.trim())
+    expect(links).toEqual([t('bulkRequest.openBook'), t('bulkRequest.openRequest')])
+
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+})

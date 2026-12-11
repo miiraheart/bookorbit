@@ -22,6 +22,11 @@ import { useLibraryQueryParam } from '@/composables/useLibraryQueryParam'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
+import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
+import { libraryBookPayload } from '@/features/bulk-request/lib/payload'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { api } from '@/lib/api'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
@@ -60,6 +65,20 @@ const { coverUrl } = useCoverVersions()
 
 const { portraitCoverSize, gridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
+
+const bulkSelection = useBulkSelection()
+const bulkPageItems = computed(() => books.value.map(libraryBookPayload))
+const { hasPermission: hasBulkPermission } = usePermissions()
+const canBulkRequest = computed(() => hasBulkPermission('book_request_access'))
+
+function isBulkSelected(bookId: number): boolean {
+  return bulkSelection.isSelected(`book-${bookId}`)
+}
+
+function handleBulkSelect(bookId: number) {
+  const card = books.value.find((entry) => entry.id === bookId)
+  if (card) bulkSelection.toggle(libraryBookPayload(card))
+}
 
 function parseSeriesId(raw: unknown): number | null {
   const value = typeof raw === 'string' ? Number(raw) : NaN
@@ -736,6 +755,12 @@ defineOptions({ name: 'SeriesDetailView' })
                     :all-label="t('series.detail.allLibraries')"
                     @update:library-id="handleLibraryChange"
                   />
+                  <BulkSelectToggle
+                    v-if="canBulkRequest && books.length > 0"
+                    :selecting="bulkSelection.selecting.value"
+                    @start="bulkSelection.start"
+                    @stop="bulkSelection.stop"
+                  />
                 </div>
 
                 <div class="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input px-2.5 text-sm sm:w-auto">
@@ -770,6 +795,9 @@ defineOptions({ name: 'SeriesDetailView' })
                   :square-cover-scale="SERIES_SQUARE_COVER_SCALE"
                   :virtualized="false"
                   :media-kind="group.mediaKind"
+                  :selection-mode="bulkSelection.selecting.value"
+                  :is-selected="isBulkSelected"
+                  @select="handleBulkSelect"
                   @action="handleBookAction"
                   @update:book="handleBookUpdate"
                 />
@@ -783,10 +811,14 @@ defineOptions({ name: 'SeriesDetailView' })
               :grid-gap="gridGap"
               :square-cover-scale="SERIES_SQUARE_COVER_SCALE"
               :virtualized="false"
+              :selection-mode="bulkSelection.selecting.value"
+              :is-selected="isBulkSelected"
+              @select="handleBulkSelect"
               @action="handleBookAction"
               @update:book="handleBookUpdate"
             />
           </template>
+          <BulkRequestDock v-if="canBulkRequest" :selection="bulkSelection" :page-items="bulkPageItems" />
 
           <div ref="sentinel" data-testid="series-books-sentinel" class="mt-4 flex h-8 items-center justify-center">
             <span v-if="loadingBooks" class="text-xs text-muted-foreground">{{ t('common.loading') }}</span>

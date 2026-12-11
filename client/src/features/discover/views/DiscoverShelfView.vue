@@ -5,11 +5,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Compass, Loader2 } from '@lucide/vue'
 import { DISCOVER_GRID_SORTS, type BookRequestMediaKind, type DiscoverGridSort, type DiscoverItem, type DiscoverLanguageFilter, type DiscoverShelfGrid } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
 import { fetchDiscoverShelf } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCard from '../components/DiscoverCard.vue'
 import DiscoverListCards from '../components/DiscoverListCards.vue'
 import { queryLang, queryTab } from '../composables/useDiscover'
+import { provideDiscoverBulk, uniquePayloads } from '../composables/useDiscoverBulk'
 import { useDiscoverRequest } from '../composables/useDiscoverRequest'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
@@ -35,6 +38,8 @@ const loading = ref(true)
 const failed = ref(false)
 const sheet = useDiscoverSheet()
 const requests = useDiscoverRequest(() => load(true))
+const { selection, payloadFor } = provideDiscoverBulk()
+const pageItems = computed(() => (grid.value && !grid.value.lists.length ? uniquePayloads(grid.value.items, payloadFor) : []))
 let generation = 0
 
 const title = computed(() => (grid.value ? shelfTitle(dt, grid.value.key, grid.value.titleParams, tab.value) : dt('title')))
@@ -74,6 +79,10 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
 
 function handleCloseSheet() {
   sheet.close()
+}
+
+function handleBulkSent() {
+  void load(true)
 }
 
 watch([id, tab, lang, sort], () => void load(), { immediate: true })
@@ -119,6 +128,7 @@ watch([id, tab, lang, sort], () => void load(), { immediate: true })
         {{ dt(`sort.${entry}`) }}
       </button>
     </div>
+    <BulkSelectToggle v-if="requests.canRequest.value && pageItems.length > 0" class="ms-auto" :selecting="selection.selecting.value" @start="selection.start" @stop="selection.stop" />
     </div>
 
     <p v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('grid.loading') }}</p>
@@ -132,6 +142,7 @@ watch([id, tab, lang, sort], () => void load(), { immediate: true })
       </li>
     </ol>
 
+    <BulkRequestDock v-if="requests.canRequest.value" :selection="selection" :page-items="pageItems" @sent="handleBulkSent" />
     <DiscoverBookSheet :goodreads-id="sheet.openBookId.value" @close="handleCloseSheet" />
   </div>
 </template>

@@ -7,6 +7,8 @@ import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
+import BulkSelectable from '@/features/bulk-request/components/BulkSelectable.vue'
+import { useDiscoverBulk } from '../composables/useDiscoverBulk'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heldBookId } from '../lib/discoverItem'
 import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
@@ -24,6 +26,9 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
 
+const bulk = useDiscoverBulk()
+const selecting = computed(() => bulk?.selection.selecting.value ?? false)
+const selected = computed(() => bulk?.selection.isSelected(props.item.key) ?? false)
 const owned = computed(() => props.item.bookIds.length > 0)
 const nextUpBookId = computed(() => heldBookId(props.item))
 const maybeOwned = computed(() => !owned.value && props.item.possiblyOwnedBookId !== null)
@@ -43,59 +48,65 @@ function handleOpen() {
 function handleRequest(kind: BookRequestMediaKind) {
   emit('request', kind)
 }
+
+function handleToggle() {
+  if (bulk) bulk.selection.toggle(bulk.payloadFor(props.item))
+}
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
-    <GoodreadsRemoteCard
-      plain
-      show-label
-      :row="item"
-      :can-request="canRequest && !owned"
-      :busy="busy"
-      :pill-label="maybeOwned ? dt('maybeInLibrary') : undefined"
-      @open="handleOpen"
-      @request="handleRequest"
-    >
-      <template v-if="nextUpBookId !== null" #menu>
-        <DropdownMenuSeparator />
-        <NextUpMenuItems :book-id="nextUpBookId" />
-      </template>
-    </GoodreadsRemoteCard>
-    <span
-      v-if="badge"
-      class="inline-flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-3 font-medium"
-      :class="nominee ? 'border border-border text-muted-foreground' : 'bg-primary/15 text-primary'"
-      :title="badge"
-      data-testid="discover-badge"
-    >
-      <component :is="nominee ? Award : Trophy" v-if="item.award" class="size-3 shrink-0" aria-hidden="true" />
-      <span class="truncate">{{ badgeText }}</span>
-    </span>
-    <p v-if="item.award" class="truncate text-[10px] leading-3 text-muted-foreground" :title="badge ?? undefined" data-testid="discover-award-name">
-      {{ item.award.name }}
-    </p>
-    <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" data-testid="discover-rating">
-      <Star class="size-3 shrink-0 fill-current text-primary" aria-hidden="true" />
-      <span :title="dt('rating', { rating: formatNumber(item.avgRating, { maximumFractionDigits: 2 }) })">{{
-        formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      }}</span>
-      <template v-if="item.ratingsCount">
-        <span aria-hidden="true">·</span>
-        <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
-      </template>
-    </p>
-    <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
-    <RouterLink
-      v-if="maybeOwned"
-      :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"
-      class="inline-flex w-fit max-w-full items-start gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10px] leading-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      :title="possiblyOwnedText"
-      :aria-label="possiblyOwnedText"
-      data-testid="discover-possibly-owned"
-    >
-      <Library :size="12" class="shrink-0" aria-hidden="true" />
-      <span>{{ dt('checkYourCopy') }}</span>
-    </RouterLink>
-  </div>
+  <BulkSelectable :selecting="selecting" :selected="selected" :title="item.title" @toggle="handleToggle">
+    <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
+      <GoodreadsRemoteCard
+        plain
+        show-label
+        :row="item"
+        :can-request="canRequest && !owned"
+        :busy="busy"
+        :pill-label="maybeOwned ? dt('maybeInLibrary') : undefined"
+        @open="handleOpen"
+        @request="handleRequest"
+      >
+        <template v-if="nextUpBookId !== null" #menu>
+          <DropdownMenuSeparator />
+          <NextUpMenuItems :book-id="nextUpBookId" />
+        </template>
+      </GoodreadsRemoteCard>
+      <span
+        v-if="badge"
+        class="inline-flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-3 font-medium"
+        :class="nominee ? 'border border-border text-muted-foreground' : 'bg-primary/15 text-primary'"
+        :title="badge"
+        data-testid="discover-badge"
+      >
+        <component :is="nominee ? Award : Trophy" v-if="item.award" class="size-3 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ badgeText }}</span>
+      </span>
+      <p v-if="item.award" class="truncate text-[10px] leading-3 text-muted-foreground" :title="badge ?? undefined" data-testid="discover-award-name">
+        {{ item.award.name }}
+      </p>
+      <p v-if="item.avgRating !== null" class="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" data-testid="discover-rating">
+        <Star class="size-3 shrink-0 fill-current text-primary" aria-hidden="true" />
+        <span :title="dt('rating', { rating: formatNumber(item.avgRating, { maximumFractionDigits: 2 }) })">{{
+          formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        }}</span>
+        <template v-if="item.ratingsCount">
+          <span aria-hidden="true">·</span>
+          <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
+        </template>
+      </p>
+      <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
+      <RouterLink
+        v-if="maybeOwned"
+        :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"
+        class="inline-flex w-fit max-w-full items-start gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10px] leading-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        :title="possiblyOwnedText"
+        :aria-label="possiblyOwnedText"
+        data-testid="discover-possibly-owned"
+      >
+        <Library :size="12" class="shrink-0" aria-hidden="true" />
+        <span>{{ dt('checkYourCopy') }}</span>
+      </RouterLink>
+    </div>
+  </BulkSelectable>
 </template>

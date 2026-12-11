@@ -63,6 +63,11 @@ import RequestPairCover from './RequestPairCover.vue'
 import { requestMediaIcon } from '../requestMedia'
 import { pairHalfState, pairSubmission, pairSubmissionLabelKey, type PairHalfState, type PairSubmission } from '../requestPair'
 import { announcePossiblyOwned, possiblyOwnedRefusal } from '../possiblyOwned'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
+import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
+import { BULK_REQUEST_MESSAGE_ROOT } from '@/features/bulk-request/i18n'
+import { candidatePayload, pickedDestination } from '@/features/bulk-request/lib/payload'
 
 const emit = defineEmits<{ submitted: [] }>()
 
@@ -503,6 +508,33 @@ function isbnSearchChoices(group: CandidateGroup): CandidateIsbnChoice[] {
 
 function recommendedSearchChoice(group: CandidateGroup): CandidateIsbnChoice | null {
   return group.recommendedIsbnChoice
+}
+
+const bulkSelection = useBulkSelection()
+/** A result row as its Request button sends it, for a bulk request from the results. */
+function groupPayload(group: CandidateGroup) {
+  const choice = recommendedSearchChoice(group)
+  return candidatePayload(group.key, choice?.candidate ?? group.candidate, {
+    isbn13: choice?.isbn ?? null,
+    coverUrl: shownCover(group),
+    language: language.value,
+    destinations: pickedDestinations(),
+  })
+}
+
+/** The library, folder and formats picked on the form, per format the form is set up for. */
+function pickedDestinations() {
+  const ebook = pickedDestination(targetLibraryId.value, targetFolderId.value, preferredFormats.value.ebook)
+  const audio = pairMode.value
+    ? pickedDestination(audioTargetLibraryId.value, audioTargetFolderId.value, preferredFormats.value.audiobook)
+    : pickedDestination(targetLibraryId.value, targetFolderId.value, preferredFormats.value[mediaKind.value])
+  if (!pairMode.value) return audio ? { [mediaKind.value]: audio } : {}
+  return { ...(ebook ? { ebook } : {}), ...(audio ? { audiobook: audio } : {}) }
+}
+const bulkPageItems = computed(() => groups.value.map(groupPayload))
+
+function handleBulkToggle(group: CandidateGroup) {
+  bulkSelection.toggle(groupPayload(group))
 }
 
 function searchChoiceProviders(choice: CandidateIsbnChoice): string {
@@ -1309,6 +1341,9 @@ function mediaIconFor(kind: BookRequestMediaKind) {
       <SearchFreshButton @search-fresh="handleSearchFresh" />
     </div>
 
+    <div v-if="groups.length" class="flex justify-end">
+      <BulkSelectToggle :selecting="bulkSelection.selecting.value" @start="bulkSelection.start" @stop="bulkSelection.stop" />
+    </div>
     <!-- One row per work. The records behind it are a footnote on the row, not rows of their own. -->
     <ul v-if="groups.length" class="space-y-2">
       <li
@@ -1316,6 +1351,15 @@ function mediaIconFor(kind: BookRequestMediaKind) {
         :key="group.key"
         class="flex flex-wrap items-center gap-3.5 rounded-lg border border-border bg-card p-3 transition-colors hover:border-ring/50 motion-reduce:transition-none"
       >
+        <input
+          v-if="bulkSelection.selecting.value"
+          type="checkbox"
+          class="size-4 shrink-0 accent-primary"
+          :checked="bulkSelection.isSelected(group.key)"
+          :aria-label="t(`${BULK_REQUEST_MESSAGE_ROOT}.selectBook`, { title: group.title })"
+          data-testid="bulk-select-result"
+          @change="handleBulkToggle(group)"
+        />
         <RequestPairCover
           v-if="pairMode"
           :ebook-src="group.coverUrl"
@@ -1617,5 +1661,6 @@ function mediaIconFor(kind: BookRequestMediaKind) {
         </div>
       </li>
     </ul>
+    <BulkRequestDock :selection="bulkSelection" :page-items="bulkPageItems" />
   </div>
 </template>
