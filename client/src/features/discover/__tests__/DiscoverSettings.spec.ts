@@ -100,7 +100,7 @@ describe('Discover settings', () => {
     await flushPromises()
     const google = wrapper.find('[data-testid="discover-source-google-books"]')
     expect(google.text()).toContain('Needs a Google Books API key')
-    await google.find('input[type="password"]').setValue('AIza-test')
+    await google.find('input.input-secret').setValue('AIza-test')
     await google.find('form').trigger('submit')
     await flushPromises()
     expect(mocks.saveSources).toHaveBeenLastCalledWith(expect.objectContaining({ googleBooksKey: 'AIza-test' }))

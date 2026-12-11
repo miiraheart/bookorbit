@@ -7,6 +7,7 @@ import { Permission, type DiscoverHiddenEntry, type DiscoverSourceStatus } from 
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
+import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { fetchDiscoverPreferences, fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
 import { useDiscoverHidden, type HiddenKind } from '../composables/useDiscoverHidden'
@@ -116,9 +117,9 @@ function unhide(kind: HiddenKind, key: string): void {
             <form v-if="source.key === 'google-books' && source.needsKey" class="mt-1.5 flex gap-2" data-testid="discover-google-key" @submit.prevent="save(sources, googleKey)">
               <input
                 v-model="googleKey"
-                type="password"
-                autocomplete="off"
-                class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                type="text"
+                v-bind="SECRET_INPUT_ATTRS"
+                class="input-secret h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                 :placeholder="dt('sources.keyPlaceholder')"
                 :aria-label="dt('sources.keyLabel')"
               />
