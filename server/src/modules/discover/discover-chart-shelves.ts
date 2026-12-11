@@ -105,9 +105,25 @@ function genreRanking(input: ShelfInput, tab: DiscoverGenreTab, period: Discover
 }
 
 /** Top 10 this week, month or year. The All tab reads Goodreads' charts (France's in French); a genre tab its own. */
+/**
+ * Top 10 this week, month or year. The All tab reads Goodreads' charts (France's in French). A genre
+ * tab reads its own weekly chart and history; in French, the France chart keeps the books of the genre.
+ */
 export function topShelf(input: ShelfInput, period: DiscoverPeriod): ShelfDraft {
+  if (isGenreTab(input.tab) && input.lang === 'fr') {
+    const ranking = siteChart(input, 'fr', period);
+    const picks = toPicks({ ...input, lang: 'all' }, ranking, input.tab).map((p, index) => ({ ...p, rank: index + 1 }));
+    return draft(SHELF_KEY[period], 'ranking', { key: 'frGenreChart', params: { period } }, picks, { comparedWith: ranking.comparedWith });
+  }
   const ranking = isGenreTab(input.tab) ? genreRanking(input, input.tab, period) : siteChart(input, input.lang === 'fr' ? 'fr' : 'all', period);
   return draft(SHELF_KEY[period], 'ranking', ranking.basis, toPicks(input, ranking), { comparedWith: ranking.comparedWith });
+}
+
+/** A site chart as a fallback: every genre, in the chosen language's country. */
+export function siteChartPicks(input: ShelfInput, period: DiscoverPeriod): { basis: DiscoverBasis; picks: ShelfPick[] } {
+  const country = input.lang === 'fr' ? 'fr' : 'all';
+  const ranking = siteChart(input, country, period);
+  return { basis: ranking.basis, picks: toPicks({ ...input, lang: 'all' }, ranking) };
 }
 
 /**

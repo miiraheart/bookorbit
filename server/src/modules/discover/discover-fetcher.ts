@@ -2,7 +2,7 @@ import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fet
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { readBoundedText } from '../../common/utils/bounded-response';
-import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_BASE_URL, GOODREADS_HOSTS } from './discover.config';
+import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace } from './discover-pace';
 
 /** Goodreads asked for proof of a browser: the whole pass stops instead of pressing on. */
@@ -96,9 +96,9 @@ export class DiscoverFetcher {
    * The page body, or null for a page that does not exist (404). Throws on a challenge, the cap, a
    * throttle that outlasts the retries, or any other failure. A retry waits at least what Retry-After asks.
    */
-  async page(path: string): Promise<string | null> {
+  async page(path: string, origin: DiscoverOrigin = GOODREADS_ORIGIN): Promise<string | null> {
     for (let attempt = 0; ; attempt += 1) {
-      const { status, body, retryAfterSeconds } = await this.send(path);
+      const { status, body, retryAfterSeconds } = await this.send(path, origin);
       if (status === 404) return null;
       if (isChallenge(status, body)) throw new DiscoverChallengeError(path);
       if (status >= 200 && status < 300) return body;
@@ -109,21 +109,21 @@ export class DiscoverFetcher {
     }
   }
 
-  private send(path: string): Promise<Answer> {
+  private send(path: string, origin: DiscoverOrigin): Promise<Answer> {
     if (this.sent >= this.limits.maxRequestsPerRun) return Promise.reject(new DiscoverRequestCapError(this.limits.maxRequestsPerRun));
-    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path));
+    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path, origin));
   }
 
-  private async sendNow(path: string): Promise<Answer> {
+  private async sendNow(path: string, origin: DiscoverOrigin): Promise<Answer> {
     this.sent += 1;
     try {
-      const res = await this.deps.fetch(`${GOODREADS_BASE_URL}${path}`, {
+      const res = await this.deps.fetch(`${origin.base}${path}`, {
         headers: DISCOVER_HEADERS,
         redirect: 'follow',
         signal: AbortSignal.timeout(this.limits.timeoutMs),
       });
       const host = new URL(res.url).hostname;
-      if (!GOODREADS_HOSTS.includes(host)) {
+      if (!origin.hosts.includes(host)) {
         void res.body?.cancel().catch(() => undefined);
         throw new Error(`redirected off Goodreads to ${host}`);
       }

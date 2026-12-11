@@ -35,7 +35,7 @@ export class DiscoverListsService {
     return list;
   }
 
-  async page(user: RequestUser, id: string): Promise<DiscoverListPage> {
+  async page(user: RequestUser, id: string, french = false): Promise<DiscoverListPage> {
     const list = await this.known(id);
     const stale = list.pages === 0 || !list.fetchedAt || this.now() - list.fetchedAt.getTime() > DISCOVER_LISTS.maxAgeMs;
     if (stale) {
@@ -46,14 +46,14 @@ export class DiscoverListsService {
         this.logger.warn(`[discover.list] [fail] list=${id} - kept the stored page: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    return this.view(user, id);
+    return this.view(user, id, french);
   }
 
   /** The next 100 books, when Goodreads has them and the list is not at its last offered page. */
-  async more(user: RequestUser, id: string): Promise<DiscoverListPage> {
+  async more(user: RequestUser, id: string, french = false): Promise<DiscoverListPage> {
     const list = await this.known(id);
     if (list.pages > 0 && list.hasMore && list.pages < DISCOVER_LISTS.maxPages) await this.read(user, list, list.pages + 1);
-    return this.view(user, id);
+    return this.view(user, id, french);
   }
 
   private async read(user: RequestUser, list: StoredDiscoverList, page: number): Promise<void> {
@@ -65,13 +65,14 @@ export class DiscoverListsService {
     this.cache.clear();
   }
 
-  private async view(user: RequestUser, id: string): Promise<DiscoverListPage> {
+  private async view(user: RequestUser, id: string, french: boolean): Promise<DiscoverListPage> {
     const list = await this.known(id);
     const entries = await this.repo.entries({ feedKeys: [listFeedKey(id)] });
     const decorated = await this.items.prepare(
       user,
       entries.map((entry) => entry.item),
       'all',
+      french,
     );
     return {
       list: { ...listCard(list), fetchedAt: list.fetchedAt?.toISOString() ?? null },

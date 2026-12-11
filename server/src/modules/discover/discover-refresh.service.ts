@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
-import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
+import { ALL_PRIZES, WIKI_PRIZES, wikiFeedKey } from './discover-french.config';
+import { fetchWikiPrizeFeed } from './discover-french-feeds';
+import { DiscoverFrenchRepository } from './discover-french.repository';
+import { TitleMatcher } from './discover-title-matcher';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
@@ -82,6 +86,7 @@ export class DiscoverRefreshService {
     private readonly history: DiscoverHistoryRepository,
     private readonly pace: DiscoverPace,
     private readonly cache: DiscoverPageCache,
+    private readonly french: DiscoverFrenchRepository,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -132,11 +137,14 @@ export class DiscoverRefreshService {
           await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
         for (const period of ['month', 'year'] as const)
           await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
-        if (plan.periodic) await this.periodic(fetcher);
+        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
+        if (plan.periodic) {
+          await this.periodic(fetcher);
+          await this.wikiPrizes(fetcher, fromYear);
+        }
         await this.topLists(fetcher);
         if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
-        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-        for (const prize of plan.awards === 'full' ? JURIED_PRIZES : plan.awards)
+        for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
         if (!isStop(err)) throw err;
@@ -179,6 +187,12 @@ export class DiscoverRefreshService {
       await this.feed(fetcher, newFeedKey(source.slug), () => fetchNewReleasesFeed(fetcher, source.slug, source.tab));
       await this.feed(fetcher, popularFeedKey(source.slug), () => fetchPopularShelfFeed(fetcher, source.slug, source.tab));
     }
+  }
+
+  /** French prizes Goodreads does not list, from Wikipedia, their winners matched to Goodreads books within the run's budget. */
+  private async wikiPrizes(fetcher: DiscoverFetcher, fromYear: number): Promise<void> {
+    const matcher = new TitleMatcher(fetcher, this.french, () => this.fetchDeps.now());
+    for (const prize of WIKI_PRIZES) await this.feed(fetcher, wikiFeedKey(prize), () => fetchWikiPrizeFeed(fetcher, prize, fromYear, matcher));
   }
 
   /** The first page of each genre's best placed lists; a list in two genres is read once. */

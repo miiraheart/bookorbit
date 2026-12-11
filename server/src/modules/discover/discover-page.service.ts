@@ -143,11 +143,13 @@ export class DiscoverPageService {
       user,
       shown.flatMap((shelf) => [...shelf.picks, ...shelf.columns.flatMap((column) => column.picks)].map((p) => p.item)),
       tab,
+      lang === 'fr',
     );
     const shelves = shown
       .map((shelf) => this.toShelf(shelf, decorated.toItem, input))
       .filter(
         (shelf) =>
+          shelf.notice !== null ||
           (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
       );
     const hero = pickHero(shelves, input.today);
@@ -175,6 +177,7 @@ export class DiscoverPageService {
       prizes: shelf.prizes,
       total: shelf.total,
       comparedWith: shelf.comparedWith,
+      notice: shelf.notice,
     };
   }
 
@@ -189,6 +192,7 @@ export class DiscoverPageService {
       user,
       picks.map((p) => p.item),
       tab,
+      lang === 'fr',
     );
     const items = picks.map(decorated.toItem).sort(GRID_ORDER[sort]);
     return {

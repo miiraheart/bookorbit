@@ -12,6 +12,8 @@ type Db = NodePgDatabase<typeof schema>;
 
 /** Every Discover item comes from Goodreads in this release. */
 export const DISCOVER_SOURCE_GOODREADS = 'goodreads';
+/** A prize winner no Goodreads book was matched to: kept by its title and author. */
+export const DISCOVER_SOURCE_TITLE = 'title';
 
 export interface StoredDiscoverItem {
   id: number;
@@ -26,6 +28,11 @@ export interface StoredDiscoverItem {
   language: DiscoverLanguage | null;
   languages: DiscoverLanguage[];
   genreTabs: DiscoverGenreTab[];
+  /** `goodreads`, or `title` for a winner known by title and author only. */
+  source: string;
+  frTitle: string | null;
+  frCoverUrl: string | null;
+  frIsbn13: string | null;
   firstSeenAt: Date;
 }
 
@@ -86,6 +93,10 @@ const entryColumns = {
     languages: discoverItems.languages,
     genreTabs: discoverItems.genreTabs,
     firstSeenAt: discoverItems.firstSeenAt,
+    source: discoverItems.source,
+    frTitle: discoverItems.frTitle,
+    frCoverUrl: discoverItems.frCoverUrl,
+    frIsbn13: discoverItems.frIsbn13,
   },
 };
 
@@ -115,7 +126,7 @@ export class DiscoverRepository {
           .insert(discoverItems)
           .values(
             books.map((book) => ({
-              source: DISCOVER_SOURCE_GOODREADS,
+              source: book.source ?? DISCOVER_SOURCE_GOODREADS,
               sourceId: book.goodreadsId,
               title: book.title,
               authors: book.authors,

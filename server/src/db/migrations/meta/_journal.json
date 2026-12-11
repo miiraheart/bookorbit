@@ -1310,6 +1310,13 @@
       "when": 1796988604249,
       "tag": "0186_fork_add_request_language_unknown",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797000511773,
+      "tag": "0187_fork_discover_french",
+      "breakpoints": true
     }
   ]
 }

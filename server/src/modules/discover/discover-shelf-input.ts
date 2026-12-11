@@ -59,6 +59,8 @@ export interface ShelfDraft {
   columns: ShelfColumnDraft[];
   prizes: DiscoverPrizeChip[];
   comparedWith: string | null;
+  /** What this language and genre lack, when the picks come from the next best source (or there are none). */
+  notice: DiscoverBasis | null;
 }
 
 export function draft(
@@ -68,7 +70,7 @@ export function draft(
   picks: ShelfPick[],
   extra: Partial<ShelfDraft> = {},
 ): ShelfDraft {
-  return { id: key, key, shape, titleParams: {}, basis, picks, lists: [], columns: [], prizes: [], comparedWith: null, ...extra };
+  return { id: key, key, shape, titleParams: {}, basis, picks, lists: [], columns: [], prizes: [], comparedWith: null, notice: null, ...extra };
 }
 
 /** Books in the chosen language; a book can be in both. */

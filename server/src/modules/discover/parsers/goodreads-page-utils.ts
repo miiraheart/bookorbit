@@ -8,6 +8,8 @@ export interface ParsedBook {
   avgRating: number | null;
   ratingsCount: number | null;
   publishedYear: number | null;
+  /** `title` for a prize winner known by title and author only; its `goodreadsId` is then the match key. Goodreads otherwise. */
+  source?: 'goodreads' | 'title';
 }
 
 const BOOK_ID_RE = /\/book\/show\/(\d+)/;

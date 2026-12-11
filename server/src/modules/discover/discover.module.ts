@@ -6,6 +6,7 @@ import { GoodreadsModule } from '../goodreads/goodreads.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { DiscoverAdminController } from './discover-admin.controller';
 import { DiscoverBookService } from './discover-book.service';
+import { DiscoverFrenchRepository } from './discover-french.repository';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverItemsService } from './discover-items.service';
 import { DiscoverListsRepository } from './discover-lists.repository';
@@ -27,6 +28,7 @@ import { DiscoverService } from './discover.service';
   providers: [
     DiscoverRepository,
     DiscoverHistoryRepository,
+    DiscoverFrenchRepository,
     DiscoverListsRepository,
     DiscoverUserRepository,
     DiscoverPace,

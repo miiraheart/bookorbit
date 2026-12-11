@@ -37,19 +37,19 @@ export class DiscoverController {
   }
 
   @Get('lists/:id')
-  list(@CurrentUser() user: RequestUser, @Param('id') id: string) {
-    return this.lists.page(user, id);
+  list(@CurrentUser() user: RequestUser, @Param('id') id: string, @Query() query: DiscoverTabQueryDto) {
+    return this.lists.page(user, id, query.lang === 'fr');
   }
 
   @Post('lists/:id/more')
   @HttpCode(200)
-  listMore(@CurrentUser() user: RequestUser, @Param('id') id: string) {
-    return this.lists.more(user, id);
+  listMore(@CurrentUser() user: RequestUser, @Param('id') id: string, @Query() query: DiscoverTabQueryDto) {
+    return this.lists.more(user, id, query.lang === 'fr');
   }
 
   @Get('books/:goodreadsId')
-  book(@CurrentUser() user: RequestUser, @Param('goodreadsId') goodreadsId: string) {
-    return this.books.book(user, goodreadsId);
+  book(@CurrentUser() user: RequestUser, @Param('goodreadsId') goodreadsId: string, @Query() query: DiscoverTabQueryDto) {
+    return this.books.book(user, goodreadsId, query.lang === 'fr');
   }
 
   @Get('preferences')

@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS "discover_title_matches" (
+	"key" varchar(300) PRIMARY KEY NOT NULL,
+	"goodreads_id" varchar(64),
+	"checked_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "discover_items" ADD COLUMN IF NOT EXISTS "fr_title" text;--> statement-breakpoint
+ALTER TABLE "discover_items" ADD COLUMN IF NOT EXISTS "fr_cover_url" text;--> statement-breakpoint
+ALTER TABLE "discover_items" ADD COLUMN IF NOT EXISTS "fr_isbn13" varchar(13);--> statement-breakpoint
+ALTER TABLE "discover_items" ADD COLUMN IF NOT EXISTS "fr_checked_at" timestamp with time zone;

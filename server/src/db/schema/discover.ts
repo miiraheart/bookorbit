@@ -18,6 +18,12 @@ export const discoverItems = pgTable(
     language: varchar('language', { length: 10 }),
     languages: jsonb('languages').$type<DiscoverLanguage[]>().notNull().default([]),
     genreTabs: jsonb('genre_tabs').$type<DiscoverGenreTab[]>().notNull().default([]),
+    /** The French edition, when one is known: shown with the Français filter and used for French requests. */
+    frTitle: text('fr_title'),
+    frCoverUrl: text('fr_cover_url'),
+    frIsbn13: varchar('fr_isbn13', { length: 13 }),
+    /** When the French edition was last looked for, found or not. */
+    frCheckedAt: timestamp('fr_checked_at', { withTimezone: true }),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -96,4 +102,14 @@ export const discoverBookDetails = pgTable('discover_book_details', {
   sourceId: varchar('source_id', { length: 64 }).primaryKey(),
   candidate: jsonb('candidate').notNull(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * A prize winner read by title and author (from Wikipedia), matched once to a Goodreads book. A null
+ * Goodreads id means no match was found; it is looked for again after a while.
+ */
+export const discoverTitleMatches = pgTable('discover_title_matches', {
+  key: varchar('key', { length: 300 }).primaryKey(),
+  goodreadsId: varchar('goodreads_id', { length: 64 }),
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
 });

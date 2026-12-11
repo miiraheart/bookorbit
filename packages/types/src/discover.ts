@@ -150,6 +150,10 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   /** A copy that may be this book: a hint next to the request, never instead of it. */
   possiblyOwnedBookId: number | null;
   possiblyOwnedTitle: string | null;
+  /** Set when the title and cover shown are the French edition's: the title the feed listed. */
+  originalTitle: string | null;
+  /** False for a prize winner known by title and author only: no Goodreads book, so it opens a search instead. */
+  matched: boolean;
 }
 
 /** How a shelf was computed, for the small print under its title. The client owns the wording. */
@@ -201,6 +205,11 @@ export interface DiscoverShelfData {
   total: number;
   /** The date the movement arrows compare with. */
   comparedWith: string | null;
+  /**
+   * Set when the shelf has nothing of its own for this language and genre: what is missing. The items
+   * then come from the next best source, which `basis` describes, or the shelf is empty.
+   */
+  notice: DiscoverBasis | null;
 }
 
 export type DiscoverHeroReason = "top-week" | "award" | "new-release" | "for-you" | "hidden-gem";

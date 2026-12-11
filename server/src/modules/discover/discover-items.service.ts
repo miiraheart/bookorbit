@@ -9,7 +9,7 @@ import { DiscoverListsRepository } from './discover-lists.repository';
 import { availabilityQueries, foldOwnership, readSnapshot } from './discover-ownership';
 import { otherAppearances, toDiscoverItem } from './discover-rows';
 import type { ShelfPick } from './discover-shelf-input';
-import { DiscoverRepository, type StoredDiscoverItem } from './discover.repository';
+import { DISCOVER_SOURCE_TITLE, DiscoverRepository, type StoredDiscoverItem } from './discover.repository';
 
 const NO_OWNERSHIP = { bookIds: [], possiblyOwnedBookId: null, possiblyOwnedTitle: null, requests: {} };
 
@@ -32,9 +32,11 @@ export class DiscoverItemsService {
   ) {}
 
   /** One availability call for every book of the page, as the by-author row does. `tab` picks which weekly rank a card shows. */
-  async prepare(user: RequestUser, items: readonly StoredDiscoverItem[], tab: DiscoverTabKey): Promise<DecoratedPage> {
-    const shown = [...new Map(items.map((item) => [item.id, item])).values()];
-    if (shown.length === 0) return { toItem: (pick) => toDiscoverItem(pick, [], NO_OWNERSHIP, null, new Map()), cards: [] };
+  /** `french` shows each book's French edition (title, cover, ISBN) when one is known, as the Français filter asks. */
+  async prepare(user: RequestUser, items: readonly StoredDiscoverItem[], tab: DiscoverTabKey, french = false): Promise<DecoratedPage> {
+    const all = [...new Map(items.map((item) => [item.id, item])).values()];
+    if (all.length === 0) return { toItem: (pick) => toDiscoverItem(pick, [], NO_OWNERSHIP, null, new Map(), french), cards: [] };
+    const shown = all.filter((item) => item.source !== DISCOVER_SOURCE_TITLE);
     const { index, queries } = availabilityQueries(shown);
     const [answers, snapshot, ownRequests, appearances, lists] = await Promise.all([
       this.requests.checkAvailability(queries, user),
@@ -43,7 +45,7 @@ export class DiscoverItemsService {
         user.id,
         shown.map((item) => item.goodreadsId),
       ),
-      this.repo.entriesOfItems(shown.map((item) => item.id)),
+      this.repo.entriesOfItems(all.map((item) => item.id)),
       this.lists.all(),
     ]);
     const ownership = foldOwnership(index, answers, readSnapshot(snapshot).bookIdsByGoodreadsId, ownRequests);
@@ -66,6 +68,7 @@ export class DiscoverItemsService {
           ownership.get(pick.item.goodreadsId) ?? NO_OWNERSHIP,
           weekly.get(pick.item.id) ?? null,
           listTitles,
+          french,
         ),
     };
   }

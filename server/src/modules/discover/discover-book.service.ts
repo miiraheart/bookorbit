@@ -39,6 +39,10 @@ function fromShelf(row: Partial<GoodreadsShelfItem>, now: Date): StoredDiscoverI
     language: null,
     languages: [],
     genreTabs: [],
+    source: 'goodreads',
+    frTitle: null,
+    frCoverUrl: null,
+    frIsbn13: null,
     firstSeenAt: now,
   };
 }
@@ -99,7 +103,7 @@ export class DiscoverBookService {
     return { candidate: stale, status: stale ? 'cached' : 'unavailable' };
   }
 
-  async book(user: RequestUser, goodreadsId: string): Promise<DiscoverBookDetail> {
+  async book(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetail> {
     if (!GOODREADS_ID_RE.test(goodreadsId)) throw new BadRequestException('A Goodreads book id is digits only');
     const [[stored], snapshot] = await Promise.all([this.repo.itemsByGoodreadsIds([goodreadsId]), this.goodreads.findSnapshot(user.id)]);
     const rows = (Array.isArray(snapshot?.items) ? snapshot.items : []) as Partial<GoodreadsShelfItem>[];
@@ -108,7 +112,7 @@ export class DiscoverBookService {
     const item = stored ?? fromShelf(shelfRow!, new Date(this.clock.now()));
     const [{ candidate, status }, decorated, authorId] = await Promise.all([
       this.details(user, goodreadsId),
-      this.items.prepare(user, [item], 'all'),
+      this.items.prepare(user, [item], 'all', french),
       item.authors[0] ? this.users.authorIdByName(item.authors[0]) : Promise.resolve(null),
     ]);
     return { item: decorated.toItem(pick(item)), candidate, detailStatus: status, authorId, cards: decorated.cards };

@@ -35,6 +35,16 @@ export const GOODREADS_BASE_URL = 'https://www.goodreads.com';
 /** Hosts a page may end on after redirects; anything else is not read. */
 export const GOODREADS_HOSTS: readonly string[] = ['www.goodreads.com', 'goodreads.com'];
 
+/** A site Discover reads pages from, and the hosts a page may end on after redirects. */
+export interface DiscoverOrigin {
+  base: string;
+  hosts: readonly string[];
+}
+
+export const GOODREADS_ORIGIN: DiscoverOrigin = { base: GOODREADS_BASE_URL, hosts: GOODREADS_HOSTS };
+/** French Wikipedia, for prize winners Goodreads does not list; only `/wiki/` pages, which its robots allow. */
+export const WIKIPEDIA_FR_ORIGIN: DiscoverOrigin = { base: 'https://fr.wikipedia.org', hosts: ['fr.wikipedia.org'] };
+
 export const DISCOVER_HEADERS: HeadersInit = {
   'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -81,6 +91,10 @@ export interface JuriedPrize {
   tabs: readonly DiscoverGenreTab[];
   /** The award line of the main prize; pages also list other categories, essays and longlists. */
   category: RegExp;
+  /** Kept categories that go to other tabs than `tabs`, each with a short label shown after the prize name. */
+  sections?: readonly { category: RegExp; tabs: readonly DiscoverGenreTab[]; label: string }[];
+  /** A prize Goodreads stopped listing: its newest winners whatever their year, shown with that year. */
+  keepNewest?: number;
 }
 
 const LITERARY: readonly DiscoverGenreTab[] = ['literary-fiction'];
