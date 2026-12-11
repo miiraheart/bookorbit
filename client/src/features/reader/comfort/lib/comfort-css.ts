@@ -1,4 +1,4 @@
-import { isHexColor, type EpubComfortSettings } from '@bookorbit/types'
+import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
 import { readerTextAlignRule } from '../../epub/lib/book-alignment'
 import { BIONIC_CLASS, INERT_ATTRIBUTE } from './bionic'
 
@@ -31,7 +31,18 @@ function highlightColor({ comfort, themeHighlight, page }: ComfortCssInput): str
   return LEGACY_HIGHLIGHT
 }
 
+/** Untouched highlight settings leave the reader's long-standing highlight exactly as it was. */
+function isDefaultHighlight({ comfort, themeHighlight }: ComfortCssInput): boolean {
+  return (
+    comfort.readAlongHighlightColor === null &&
+    !isHexColor(themeHighlight) &&
+    comfort.readAlongHighlightStyle === 'filled' &&
+    comfort.readAlongHighlightOpacity === EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity
+  )
+}
+
 function highlightRule(input: ComfortCssInput, selector: string): string {
+  if (isDefaultHighlight(input)) return ''
   const color = highlightColor(input)
   const percent = Math.round(input.comfort.readAlongHighlightOpacity * 100)
   const tint = `color-mix(in srgb, ${color} ${percent}%, transparent)`
@@ -74,7 +85,7 @@ export function comfortCss(input: ComfortCssInput): string {
       `body ${current} { opacity: 1 !important; transition: opacity 0.2s ease; }`,
     )
   }
-  return rules.join('\n')
+  return rules.filter(Boolean).join('\n')
 }
 
 /** Writes the rules into a chapter, replacing what an earlier call wrote. */

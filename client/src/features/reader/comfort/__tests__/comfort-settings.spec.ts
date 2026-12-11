@@ -87,6 +87,28 @@ describe('read-along settings persistence', () => {
   })
 })
 
+describe('font family safety', () => {
+  it('keeps family names and stacks, and drops anything that could break out of the stylesheet', async () => {
+    localStorage.setItem('reader:book:16', JSON.stringify({ fontFamily: 'serif; } body { display: none' }))
+    const unsafe = useReaderSettings(16, 'epub')
+    await unsafe.load()
+    expect(epub(unsafe).fontFamily).toBeNull()
+
+    localStorage.setItem('reader:book:17', JSON.stringify({ fontFamily: '__userfont_my_font' }))
+    const safe = useReaderSettings(17, 'epub')
+    await safe.load()
+    expect(epub(safe).fontFamily).toBe('__userfont_my_font')
+  })
+
+  it('never writes an unsafe family into the chapter stylesheet', () => {
+    const state = useReaderState()
+    state.setFontFamily('x } html { background: url(evil)')
+    expect(state.generateCSS()).not.toContain('url(evil)')
+    state.setFontFamily('BoComfortLexend, sans-serif')
+    expect(state.generateCSS()).toContain('font-family: BoComfortLexend, sans-serif !important')
+  })
+})
+
 describe('font size 72', () => {
   it('clamps the reader size to the new maximum', () => {
     const state = useReaderState()

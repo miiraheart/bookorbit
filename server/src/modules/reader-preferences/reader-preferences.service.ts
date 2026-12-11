@@ -4,6 +4,7 @@ import {
   CBX_SPREAD_GAP_MIN,
   CSS_FONT_WEIGHT_MAX,
   CSS_FONT_WEIGHT_MIN,
+  EPUB_COMFORT_KEYS,
   EPUB_FONT_SIZE_MAX,
   EPUB_FONT_SIZE_MIN,
   EPUB_LETTER_SPACING_MAX,
@@ -14,6 +15,8 @@ import {
   EPUB_TEXT_INDENT_MIN,
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
+  FONT_FAMILY_MAX,
+  FONT_FAMILY_PATTERN,
   READER_GROUP_DEFAULTS,
   getFormatGroup,
   type ReaderFormatGroup,
@@ -32,7 +35,7 @@ const EPUB_SETTINGS_SCHEMA = z
   .object({
     themeName: z.string().min(1),
     isDark: z.boolean(),
-    fontFamily: z.string().min(1).nullable(),
+    fontFamily: z.string().min(1).max(FONT_FAMILY_MAX).regex(FONT_FAMILY_PATTERN).nullable(),
     fontWeight: z.number().int().min(CSS_FONT_WEIGHT_MIN).max(CSS_FONT_WEIGHT_MAX),
     fontStyle: z.enum(['normal', 'italic']),
     fontSize: z.number().min(EPUB_FONT_SIZE_MIN).max(EPUB_FONT_SIZE_MAX),
@@ -128,6 +131,18 @@ function keepProvidedKeys(input: Record<string, unknown>, parsed: Record<string,
   return kept;
 }
 
+const COMFORT_KEYS: readonly string[] = EPUB_COMFORT_KEYS;
+
+/**
+ * The built-in values a first PATCH folds under the row. Comfort keys stay out, so a row only
+ * carries them once its owner set one, and other clients read the same rows as before.
+ */
+function builtinDefaultsFor(group: ReaderFormatGroup): Record<string, unknown> {
+  const builtin = { ...READER_GROUP_DEFAULTS[group] } as Record<string, unknown>;
+  if (group === 'epub') for (const key of COMFORT_KEYS) delete builtin[key];
+  return builtin;
+}
+
 function normalizeFormatGroup(formatGroup: string): ReaderFormatGroup {
   const normalized = formatGroup.trim().toLowerCase();
   if (!VALID_FORMAT_GROUPS_SET.has(normalized as ReaderFormatGroup)) {
@@ -214,7 +229,7 @@ export class ReaderPreferencesService {
   async upsertDefault(userId: number, formatGroup: string, settings: Record<string, unknown>) {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
     const validatedSettings = this.validateSettings(normalizedGroup, settings, false);
-    await this.repo.upsertDefault(userId, normalizedGroup, validatedSettings);
+    await this.repo.upsertDefault(userId, normalizedGroup, await this.keepStoredComfort(userId, normalizedGroup, validatedSettings));
   }
 
   async patchDefault(userId: number, formatGroup: string, set?: Record<string, unknown>) {
@@ -223,7 +238,23 @@ export class ReaderPreferencesService {
       throw new BadRequestException('Reader defaults patch must carry at least one key in "set"');
     }
     const validatedSet = this.validatePartialSettings(normalizedGroup, set);
-    await this.repo.patchDefault(userId, normalizedGroup, { ...READER_GROUP_DEFAULTS[normalizedGroup] } as Record<string, unknown>, validatedSet);
+    await this.repo.patchDefault(userId, normalizedGroup, builtinDefaultsFor(normalizedGroup), validatedSet);
+  }
+
+  /**
+   * A full PUT from a client that predates the comfort keys would otherwise wipe the reader's
+   * read-along settings and colour themes, so stored comfort keys the body omits are kept.
+   */
+  private async keepStoredComfort(userId: number, group: ReaderFormatGroup, settings: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (group !== 'epub' || COMFORT_KEYS.every((key) => Object.hasOwn(settings, key))) return settings;
+    const stored = (await this.repo.findAllDefaults(userId)).find((row) => row.formatGroup === group)?.settings as
+      Record<string, unknown> | undefined;
+    if (!stored) return settings;
+    const kept: Record<string, unknown> = {};
+    for (const key of COMFORT_KEYS) {
+      if (!Object.hasOwn(settings, key) && Object.hasOwn(stored, key)) kept[key] = stored[key];
+    }
+    return { ...settings, ...kept };
   }
 
   async deleteDefault(userId: number, formatGroup: string) {

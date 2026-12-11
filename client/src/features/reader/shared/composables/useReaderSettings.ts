@@ -27,6 +27,7 @@ import {
   READER_GROUP_DEFAULTS,
   getFormatGroup,
   isCssFontWeight,
+  isSafeFontFamily,
 } from '@bookorbit/types'
 import { sanitizeEpubComfortSettings } from '../lib/sanitize-epub-comfort'
 
@@ -83,7 +84,7 @@ function sanitizeEpubPartialSettings(settings: unknown): Partial<EpubReaderSetti
   if (typeof settings.isDark === 'boolean') {
     out.isDark = settings.isDark
   }
-  if ((typeof settings.fontFamily === 'string' && settings.fontFamily.length > 0) || settings.fontFamily === null) {
+  if (isSafeFontFamily(settings.fontFamily) || settings.fontFamily === null) {
     out.fontFamily = settings.fontFamily
   }
   if (isCssFontWeight(settings.fontWeight)) {

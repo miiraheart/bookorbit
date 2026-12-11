@@ -158,6 +158,18 @@ export const EPUB_COMFORT_DEFAULTS: EpubComfortSettings = {
 
 export const EPUB_COMFORT_KEYS = Object.keys(EPUB_COMFORT_DEFAULTS) as (keyof EpubComfortSettings)[];
 
+/**
+ * A reader `fontFamily` value is written into the book's stylesheet, so only family names and
+ * stacks are allowed: letters, digits, spaces, commas, quotes, dots, hyphens and the underscores
+ * uploaded fonts use in their family names.
+ */
+export const FONT_FAMILY_MAX = 200;
+export const FONT_FAMILY_PATTERN = /^[\p{L}\p{N} ,'".\-_]{1,200}$/u;
+
+export function isSafeFontFamily(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= FONT_FAMILY_MAX && FONT_FAMILY_PATTERN.test(value);
+}
+
 /** Hex colours only: they are written into the book's stylesheet. */
 export function isHexColor(value: unknown): value is string {
   return typeof value === "string" && HEX_COLOR_PATTERN.test(value);
