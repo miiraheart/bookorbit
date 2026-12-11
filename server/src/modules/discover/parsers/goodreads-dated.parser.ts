@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 
-import { squash } from './goodreads-page-utils';
+import { safeCover, squash } from './goodreads-page-utils';
 import type { RankedBook } from './goodreads-table.parser';
 
 type ApolloRef = { __ref?: string };
@@ -75,7 +75,7 @@ export function parsePopularByDate(html: string, year: number): RankedBook[] {
       goodreadsId,
       title: squash(title),
       authors: typeof author?.name === 'string' && author.name.trim() ? [squash(author.name)] : [],
-      coverUrl: typeof book.imageUrl === 'string' && !/nophoto/i.test(book.imageUrl) ? book.imageUrl : null,
+      coverUrl: typeof book.imageUrl === 'string' && !/nophoto/i.test(book.imageUrl) ? safeCover(book.imageUrl) : null,
       description: plainText(book.description),
       avgRating: finite(stats.averageRating),
       ratingsCount: finite(stats.ratingsCount),

@@ -110,17 +110,12 @@ export class DiscoverFetcher {
   }
 
   private send(path: string): Promise<Answer> {
-    return this.pace.exclusive(() => this.sendNow(path));
+    if (this.sent >= this.limits.maxRequestsPerRun) return Promise.reject(new DiscoverRequestCapError(this.limits.maxRequestsPerRun));
+    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path));
   }
 
   private async sendNow(path: string): Promise<Answer> {
-    if (this.sent >= this.limits.maxRequestsPerRun) throw new DiscoverRequestCapError(this.limits.maxRequestsPerRun);
-    if (this.pace.lastSentAt !== null) {
-      const wait = this.pace.lastSentAt + this.limits.spacingMs - this.deps.now();
-      if (wait > 0) await this.deps.sleep(wait);
-    }
     this.sent += 1;
-    this.pace.lastSentAt = this.deps.now();
     try {
       const res = await this.deps.fetch(`${GOODREADS_BASE_URL}${path}`, {
         headers: DISCOVER_HEADERS,
@@ -140,8 +135,6 @@ export class DiscoverFetcher {
     } catch (err) {
       if (err instanceof ProviderThrottleError) return { status: 429, body: '', retryAfterSeconds: err.retryAfterSeconds };
       throw err;
-    } finally {
-      this.pace.lastSentAt = this.deps.now();
     }
   }
 }

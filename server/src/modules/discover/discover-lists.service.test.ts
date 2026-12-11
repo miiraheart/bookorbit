@@ -7,7 +7,8 @@ import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lis
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverOnDemandService, DiscoverUserLimitError } from './discover-on-demand.service';
 import { DiscoverPace } from './discover-pace';
-import { DAY, fixture, NOW, storedList } from './discover-refresh.test-helpers';
+import { DiscoverPageCache } from './discover-page-cache';
+import { DAY, fixture, NOW, quietNight, setup as refreshSetup, storedList } from './discover-refresh.test-helpers';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverRepository, ReplaceFeedOptions } from './discover.repository';
 
@@ -16,6 +17,7 @@ const user = (id: number) => ({ id }) as RequestUser;
 function setup(
   given: StoredDiscoverList | StoredDiscoverList[],
   answer: (path: string) => { status: number; body: string } = () => ({ status: 200, body: fixture('list-show-best-books.html') }),
+  pace = new DiscoverPace(),
 ) {
   let clock = NOW;
   const paths: string[] = [];
@@ -37,7 +39,7 @@ function setup(
     },
   };
   const items = { prepare: () => Promise.resolve({ toItem: () => ({}), cards: [] }) };
-  const onDemand = new DiscoverOnDemandService(new DiscoverPace());
+  const onDemand = new DiscoverOnDemandService(pace);
   onDemand.fetchDeps = {
     now: () => clock,
     sleep: (ms) => {
@@ -59,6 +61,7 @@ function setup(
     lists as unknown as DiscoverListsRepository,
     onDemand,
     items as unknown as DiscoverItemsService,
+    new DiscoverPageCache(),
   );
   service.now = () => clock;
   return {
@@ -118,6 +121,28 @@ describe('DiscoverListsService', () => {
     expect((refused as DiscoverUserLimitError).retryAfterSeconds).toBeGreaterThan(0);
     await service.page(user(2), '17');
     expect(paths).toHaveLength(7);
+  });
+
+  it('counts page reads for everyone in a sliding hour: the 41st waits until the oldest read is an hour old', async () => {
+    const lists = Array.from({ length: 45 }, (_, n) => ({ ...storedList(String(n + 100), { fantasy: n + 1 }), path: `/list/show/${n + 100}.L` }));
+    const { service, paths, advance } = setup(lists);
+    for (let n = 0; n < 40; n += 1) await service.page(user(1 + Math.floor(n / 6)), String(n + 100));
+    expect(paths).toHaveLength(40);
+    await expect(service.page(user(50), '140')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(paths).toHaveLength(40);
+    advance(60 * 60 * 1000 - 39 * 6_000 + 1);
+    await service.page(user(50), '140');
+    expect(paths).toHaveLength(41);
+  });
+
+  it('a challenge met on demand also stops the nightly pass, through the shared pace', async () => {
+    const pace = new DiscoverPace();
+    const { service } = setup({ ...list, pages: 0 }, () => ({ status: 202, body: '' }), pace);
+    await expect(service.page(user(1), '1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    const nightly = refreshSetup({ feeds: quietNight, pace });
+    const status = await nightly.service.run(false);
+    expect(nightly.paths).toEqual([]);
+    expect(status.stopReason).toContain('paused');
   });
 
   it('opens only lists a genre catalogue showed', async () => {

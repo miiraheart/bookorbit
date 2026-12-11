@@ -1,26 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChartSnapshotRow } from './discover-history.repository';
+import { historyNeeds } from './discover-chart-shelves';
 import { localDate } from './discover-night-plan';
-import { chartRanking, historyStanding, movements, shiftDate } from './discover-rankings';
+import { chartRanking, historyKey, historyStanding, movements, shiftDate, standingWindows } from './discover-rankings';
 
-const FEED = 'gr:most_read:fantasy';
 const TODAY = '2026-12-10';
-
-/** One night of a chart: the item ids in order. */
-function night(date: string, ids: number[]): ChartSnapshotRow[] {
-  return ids.map((itemId, index) => ({ feedKey: FEED, chartDate: date, itemId, rank: index + 1 }));
-}
-
-/** `count` nights ending `endOffset` days before today, each with the same order. */
-function nights(count: number, ids: number[], endOffset = 0): ChartSnapshotRow[] {
-  return Array.from({ length: count }, (_, index) => night(shiftDate(TODAY, -(endOffset + index)), ids)).flat();
-}
-
-const ratings =
-  (counts: Record<number, number> = {}) =>
-  (itemId: number) =>
-    counts[itemId] ?? 0;
+const basis = { key: 'goodreadsGenreWeek', params: {} };
 
 describe('Discover rankings', () => {
   it('counts dates in whole days and reads the server date', () => {
@@ -34,9 +19,8 @@ describe('Discover rankings', () => {
     expect(movements([1, 2], null)).toEqual([null, null]);
   });
 
-  it('compares a chart with the kept night one week earlier, or the closest before it', () => {
-    const history = [...night('2026-12-02', [2, 1, 5]), ...night('2026-12-04', [1, 2, 5])];
-    const ranking = chartRanking([1, 2, 3, 5], history, TODAY, 7, { key: 'goodreadsGenreWeek', params: {} }, 3);
+  it('compares a chart with the kept night found for the earlier date', () => {
+    const ranking = chartRanking([1, 2, 3, 5], { night: '2026-12-02', ids: [2, 1, 5] }, basis, 3);
     expect(ranking.comparedWith).toBe('2026-12-02');
     expect(ranking.ids).toEqual([
       { itemId: 1, rank: 1, movement: 'up' },
@@ -46,41 +30,50 @@ describe('Discover rankings', () => {
   });
 
   it('has no arrows on the first nights, before any earlier chart was kept', () => {
-    const ranking = chartRanking([1, 2], night(TODAY, [1, 2]), TODAY, 7, { key: 'x', params: {} }, 10);
-    expect(ranking.comparedWith).toBeNull();
-    expect(ranking.ids.map((id) => id.movement)).toEqual([null, null]);
+    for (const previous of [undefined, { night: null, ids: [] }]) {
+      const ranking = chartRanking([1, 2], previous, basis, 10);
+      expect(ranking.comparedWith).toBeNull();
+      expect(ranking.ids.map((id) => id.movement)).toEqual([null, null]);
+    }
   });
 
-  it('waits for seven nights before a month standing replaces the seed', () => {
-    expect(historyStanding(nights(6, [1, 2, 3]), TODAY, 'month', ratings(), 10)).toBeNull();
-    expect(historyStanding(nights(7, [1, 2, 3]), TODAY, 'month', ratings(), 10)).not.toBeNull();
+  it('reads a month as the last 30 days and compares it with the 30 days before', () => {
+    expect(standingWindows(TODAY, 'month')).toEqual({ now: { from: '2026-11-11', to: TODAY }, earlier: { from: '2026-10-12', to: '2026-11-10' } });
+    expect(standingWindows(TODAY, 'year').now).toEqual({ from: '2025-12-11', to: TODAY });
   });
 
-  it('ranks the month by points over its nights, a tie going to the more rated book, and says how it was computed', () => {
-    const history = [...nights(5, [1, 2, 3]), ...nights(5, [3, 2, 1], 5)];
-    const standing = historyStanding(history, TODAY, 'month', ratings({ 1: 10, 3: 500 }), 10)!;
-    expect(standing.ids.map((id) => id.itemId)).toEqual([3, 1, 2]);
-    expect(standing.basis).toEqual({ key: 'nightly', params: { nights: 10, since: shiftDate(TODAY, -9) } });
-    expect(standing.comparedWith).toBeNull();
+  it('waits for seven nights before a month standing replaces the seed, and thirty for a year', () => {
+    expect(historyStanding({ ids: [1], nights: 6, firstNight: '2026-12-05' }, undefined, TODAY, 'month', 10)).toBeNull();
+    expect(historyStanding({ ids: [1], nights: 7, firstNight: '2026-12-04' }, undefined, TODAY, 'month', 10)).not.toBeNull();
+    expect(historyStanding({ ids: [1], nights: 29, firstNight: '2026-11-12' }, undefined, TODAY, 'year', 10)).toBeNull();
+    expect(historyStanding(undefined, undefined, TODAY, 'year', 10)).toBeNull();
   });
 
-  it('leaves out nights older than the window', () => {
-    const history = [...nights(8, [1, 2]), ...night(shiftDate(TODAY, -40), [9])];
-    expect(historyStanding(history, TODAY, 'month', ratings(), 10)!.ids.map((id) => id.itemId)).toEqual([1, 2]);
+  it('says how a standing was computed, and draws arrows only when the earlier window had enough nights', () => {
+    const now = { ids: [2, 1, 3], nights: 10, firstNight: '2026-12-01' };
+    const lone = historyStanding(now, { ids: [1, 2], nights: 3, firstNight: '2026-11-08' }, TODAY, 'month', 2)!;
+    expect(lone).toEqual({
+      ids: [
+        { itemId: 2, rank: 1, movement: null },
+        { itemId: 1, rank: 2, movement: null },
+      ],
+      basis: { key: 'nightly', params: { nights: 10, since: '2026-12-01' } },
+      comparedWith: null,
+    });
+    const compared = historyStanding(now, { ids: [1, 2], nights: 8, firstNight: '2026-11-01' }, TODAY, 'month', 3)!;
+    expect(compared.comparedWith).toBe('2026-11-10');
+    expect(compared.ids.map((id) => id.movement)).toEqual(['up', 'down', 'new']);
   });
 
-  it('draws month arrows against the month before once that month had enough nights too', () => {
-    const history = [...nights(8, [2, 1]), ...nights(8, [1, 2], 30)];
-    const standing = historyStanding(history, TODAY, 'month', ratings(), 10)!;
-    expect(standing.comparedWith).toBe(shiftDate(TODAY, -30));
-    expect(standing.ids).toEqual([
-      { itemId: 2, rank: 1, movement: 'up' },
-      { itemId: 1, rank: 2, movement: 'down' },
+  it('asks the history for a bounded number of small answers per tab, never the nights themselves', () => {
+    expect(historyNeeds('all', TODAY)).toHaveLength(6);
+    const fantasy = historyNeeds('fantasy', TODAY);
+    expect(fantasy).toHaveLength(11);
+    expect(fantasy.filter((need) => need.kind === 'standing')).toHaveLength(4);
+    expect(new Set(fantasy.map(historyKey)).size).toBe(11);
+    expect(historyNeeds('mystery-thriller', TODAY).find((need) => need.kind === 'standing')?.feedKeys).toEqual([
+      'gr:most_read:thriller',
+      'gr:most_read:mystery',
     ]);
-  });
-
-  it('needs thirty nights for a year standing', () => {
-    expect(historyStanding(nights(29, [1]), TODAY, 'year', ratings(), 10)).toBeNull();
-    expect(historyStanding(nights(30, [1]), TODAY, 'year', ratings(), 10)!.basis.params.nights).toBe(30);
   });
 });

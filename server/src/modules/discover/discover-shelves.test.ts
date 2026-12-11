@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { DiscoverShelfKey } from '@bookorbit/types';
 
 import { discoverEntry, discoverItem } from './discover.fixtures';
-import type { ChartSnapshotRow } from './discover-history.repository';
-import { shiftDate } from './discover-rankings';
+import { historyNeeds } from './discover-chart-shelves';
+import { EMPTY_HISTORY, historyKey, shiftDate } from './discover-rankings';
 import type { ShelfInput } from './discover-shelf-input';
 import { buildShelves } from './discover-shelves';
 import { buildTaste } from './discover-taste';
@@ -29,7 +29,7 @@ function input(list: StoredDiscoverEntry[], extra: Partial<ShelfInput> = {}): Sh
     topTabs: ['fantasy'],
     entries: list,
     items,
-    history: [],
+    history: EMPTY_HISTORY,
     lists: [],
     taste: buildTaste(null, [], new Map()),
     ...extra,
@@ -55,10 +55,11 @@ describe('Discover shelves', () => {
   });
 
   it("uses the genre's own nightly charts once seven nights are kept", () => {
-    const history: ChartSnapshotRow[] = [0, 1, 2, 3, 4, 5, 6].flatMap((day) => [
-      { feedKey: 'gr:most_read:fantasy', chartDate: shiftDate(TODAY, -day), itemId: 9, rank: 1 },
-      { feedKey: 'gr:most_read:fantasy', chartDate: shiftDate(TODAY, -day), itemId: 1, rank: 2 },
-    ]);
+    const monthNow = historyNeeds('fantasy', TODAY).filter((need) => need.kind === 'standing')[0];
+    const history = {
+      previous: new Map(),
+      standings: new Map([[historyKey(monthNow), { ids: [9, 1], nights: 7, firstNight: shiftDate(TODAY, -6) }]]),
+    };
     const list = [...entries('gr:most_read:fantasy', 'trending', 'fantasy', [book(1)]), ...entries('gr:chart:all:month', 'chart', 'all', [book(1)])];
     const items = new Map([...list.map((entry) => [entry.item.id, entry.item] as const), [9, discoverItem(book(9))]]);
     const month = shelf(buildShelves(input(list, { history, items })), 'top-month')!;

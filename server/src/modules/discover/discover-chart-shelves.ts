@@ -1,8 +1,17 @@
-import type { DiscoverBasis, DiscoverChartCountry, DiscoverGenreTab, DiscoverPeriod } from '@bookorbit/types';
+import type { DiscoverBasis, DiscoverChartCountry, DiscoverGenreTab, DiscoverPeriod, DiscoverTabKey } from '@bookorbit/types';
 
 import { TRENDING_GENRES } from './discover.config';
 import { trendingFeedKey } from './discover-feeds';
-import { chartRanking, historyStanding, mergeChart, type Ranking } from './discover-rankings';
+import {
+  chartRanking,
+  historyKey,
+  historyStanding,
+  mergeChart,
+  shiftDate,
+  standingWindows,
+  type HistoryNeed,
+  type Ranking,
+} from './discover-rankings';
 import { draft, isGenreTab, pick, speaks, type ShelfColumnDraft, type ShelfDraft, type ShelfInput, type ShelfPick } from './discover-shelf-input';
 import { chartFeedKey, popularFeedKey } from './discover-source-feeds';
 import { DISCOVER_SHELF_LIMITS, GENRE_SOURCES } from './discover-sources.config';
@@ -21,9 +30,31 @@ function feedRows(input: ShelfInput, feedKeys: readonly string[]) {
     .map((entry) => ({ itemId: entry.item.id, rank: entry.rank, feedKey: entry.feedKey }));
 }
 
-function history(input: ShelfInput, feedKeys: readonly string[]) {
-  const keys = new Set(feedKeys);
-  return input.history.filter((row) => keys.has(row.feedKey));
+function previousNeed(feedKeys: readonly string[], today: string, offsetDays: number): HistoryNeed {
+  return { kind: 'previous', feedKeys, onOrBefore: shiftDate(today, -offsetDays) };
+}
+
+function standingNeeds(feedKeys: readonly string[], today: string, period: 'month' | 'year'): [HistoryNeed, HistoryNeed] {
+  const windows = standingWindows(today, period);
+  return [
+    { kind: 'standing', feedKeys, ...windows.now },
+    { kind: 'standing', feedKeys, ...windows.earlier },
+  ];
+}
+
+const siteFeeds = (country: DiscoverChartCountry, period: DiscoverPeriod) => [chartFeedKey(country, period)];
+
+/** Everything a tab's chart shelves read from the kept nights: earlier nights for arrows, standings for a genre's month and year. */
+export function historyNeeds(tab: DiscoverTabKey, today: string): HistoryNeed[] {
+  const needs: HistoryNeed[] = [];
+  for (const country of ['all', 'fr'] as const) {
+    for (const period of ['week', 'month', 'year'] as const) needs.push(previousNeed(siteFeeds(country, period), today, OFFSET_DAYS[period]));
+  }
+  if (tab !== 'all') {
+    const feeds = genreWeekFeeds(tab);
+    needs.push(previousNeed(feeds, today, OFFSET_DAYS.week), ...standingNeeds(feeds, today, 'month'), ...standingNeeds(feeds, today, 'year'));
+  }
+  return needs;
 }
 
 /** Ranked ids to picks: books in the language, with their place and arrow, as many as the grid shows. */
@@ -41,7 +72,8 @@ function toPicks(input: ShelfInput, ranking: Ranking, genre: DiscoverGenreTab | 
 function siteChart(input: ShelfInput, country: DiscoverChartCountry, period: DiscoverPeriod): Ranking {
   const key = chartFeedKey(country, period);
   const basis: DiscoverBasis = { key: 'goodreadsChart', params: { period, country } };
-  return chartRanking(mergeChart(feedRows(input, [key])), history(input, [key]), input.today, OFFSET_DAYS[period], basis, DISCOVER_SHELF_LIMITS.grid);
+  const previous = input.history.previous.get(historyKey(previousNeed([key], input.today, OFFSET_DAYS[period])));
+  return chartRanking(mergeChart(feedRows(input, [key])), previous, basis, DISCOVER_SHELF_LIMITS.grid);
 }
 
 /**
@@ -65,10 +97,11 @@ function genreRanking(input: ShelfInput, tab: DiscoverGenreTab, period: Discover
   const feeds = genreWeekFeeds(tab);
   if (period === 'week') {
     const basis: DiscoverBasis = { key: 'goodreadsGenreWeek', params: {} };
-    return chartRanking(mergeChart(feedRows(input, feeds)), history(input, feeds), input.today, 7, basis, DISCOVER_SHELF_LIMITS.grid);
+    const previous = input.history.previous.get(historyKey(previousNeed(feeds, input.today, OFFSET_DAYS.week)));
+    return chartRanking(mergeChart(feedRows(input, feeds)), previous, basis, DISCOVER_SHELF_LIMITS.grid);
   }
-  const ratings = (itemId: number) => input.items.get(itemId)?.ratingsCount ?? 0;
-  return historyStanding(history(input, feeds), input.today, period, ratings, DISCOVER_SHELF_LIMITS.grid) ?? seededStanding(input, tab, period);
+  const [now, earlier] = standingNeeds(feeds, input.today, period).map((need) => input.history.standings.get(historyKey(need)));
+  return historyStanding(now, earlier, input.today, period, DISCOVER_SHELF_LIMITS.grid) ?? seededStanding(input, tab, period);
 }
 
 /** Top 10 this week, month or year. The All tab reads Goodreads' charts (France's in French); a genre tab its own. */

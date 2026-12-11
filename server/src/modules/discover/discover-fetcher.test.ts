@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { ResponseTooLargeError } from '../../common/utils/bounded-response';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { DiscoverChallengeError, DiscoverFetcher, DiscoverRequestCapError, DiscoverThrottledError, type DiscoverFetchDeps } from './discover-fetcher';
+import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
 type Answer = { status: number; body?: string; headers?: Record<string, string>; url?: string } | Error;
 
-function setup(answers: Answer[], cap = 120) {
+function setup(answers: Answer[], cap = 120, pace = new DiscoverPace()) {
   let clock = 0;
   const waits: number[] = [];
   const urls: string[] = [];
@@ -27,18 +28,33 @@ function setup(answers: Answer[], cap = 120) {
       return Promise.resolve(res);
     }),
   };
-  const fetcher = new DiscoverFetcher(deps, {
-    spacingMs: 6_000,
-    maxRequestsPerRun: cap,
-    retryWaitsMs: [30_000, 60_000],
-    maxRetryAfterMs: 120_000,
-    maxPageBytes: 1_000,
-    timeoutMs: 1_000,
-  });
+  const fetcher = new DiscoverFetcher(
+    deps,
+    {
+      spacingMs: 6_000,
+      maxRequestsPerRun: cap,
+      retryWaitsMs: [30_000, 60_000],
+      maxRetryAfterMs: 120_000,
+      maxPageBytes: 1_000,
+      timeoutMs: 1_000,
+    },
+    pace,
+  );
   return { fetcher, waits, urls };
 }
 
 describe('DiscoverFetcher', () => {
+  it('sends nothing while the shared pace is paused, and resumes after it', async () => {
+    const pace = new DiscoverPace();
+    pace.pause(10_000);
+    const { fetcher, urls } = setup([], 120, pace);
+    await expect(fetcher.page('/genres/most_read/fantasy')).rejects.toBeInstanceOf(DiscoverPausedError);
+    expect(urls).toEqual([]);
+    pace.pausedUntil = 0;
+    await fetcher.page('/genres/most_read/fantasy');
+    expect(urls).toHaveLength(1);
+  });
+
   it('sends one request at a time, six seconds apart', async () => {
     const { fetcher, waits, urls } = setup([]);
     await fetcher.page('/genres/most_read/fantasy');
