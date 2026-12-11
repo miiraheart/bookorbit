@@ -50,6 +50,7 @@ describe('Discover settings', () => {
       hidden: [],
       hiddenBooks: [{ key: '1001', label: 'Fourth Wing', hiddenAt: AT }],
       hiddenAuthors: [{ key: 'colleen hoover', label: 'Colleen Hoover', hiddenAt: AT }],
+      hiddenLists: [],
     })
     mocks.fetchSources.mockResolvedValue(sources())
     mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled)))

@@ -38,6 +38,10 @@ export class DiscoverPreferencesDto {
   @IsOptional()
   @IsArray()
   hiddenAuthors?: unknown[];
+
+  @IsOptional()
+  @IsArray()
+  hiddenLists?: unknown[];
 }
 
 /** Every source in order and the ones turned off; the service checks the keys. */

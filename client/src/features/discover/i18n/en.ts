@@ -122,6 +122,10 @@ export const EN = {
   prizesAll: 'All prizes',
   prizesLabel: 'Prizes',
   list: {
+    menu: 'More for the list {title}',
+    open: 'Open list',
+    hide: 'Hide this list',
+    openGoodreads: 'Open on Goodreads',
     books: '{count, plural, one {# book} other {# books}}',
     voters: '{count, plural, one {# voter} other {# voters}}',
     votes: '{count, plural, one {# vote} other {# votes}}',
@@ -216,6 +220,9 @@ export const EN = {
     off: 'Turned off in Settings, Discover: {names}',
   },
   hidden: {
+    listHidden: 'List hidden from Discover: {label}',
+    listsTitle: 'Hidden lists',
+    listsHint: 'These public lists no longer show in Discover.',
     authorsTitle: 'Hidden authors',
     authorsHint: 'None of their books show anywhere in Discover.',
     booksTitle: 'Not interested',
@@ -232,6 +239,8 @@ export const EN = {
     failed: 'Could not change what Discover hides',
   },
   holdings: {
+    absent: 'Not in library',
+    owned: 'In library',
     both: 'In library: {formats}',
     ebook: 'Ebook only: {formats}',
     audiobook: 'Audiobook only: {formats}',

@@ -19,6 +19,9 @@ export const stubs = {
   SheetHeader: Passthrough,
   SheetTitle: Passthrough,
   SheetDescription: Passthrough,
+  Tooltip: Passthrough,
+  TooltipTrigger: Passthrough,
+  TooltipContent: true,
 }
 
 function sidebarContext(setOpenMobile: (value: boolean) => void) {

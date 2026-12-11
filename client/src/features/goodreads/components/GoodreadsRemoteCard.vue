@@ -96,7 +96,8 @@ function handleToggle() {
           />
 
           <div class="absolute inset-0 z-10 overflow-hidden rounded-[inherit]">
-            <div v-if="!selectionMode" class="absolute top-1.5 right-1.5 z-10 pointer-events-none">
+            <slot v-if="!selectionMode && $slots.badges" name="badges" />
+            <div v-if="!selectionMode && (!$slots.badges || (row.request && row.bookIds.length === 0))" class="absolute top-1.5 right-1.5 z-10 pointer-events-none">
               <span
                 class="flex items-center rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-bold leading-none text-white transition-opacity duration-150 group-hover:opacity-0"
                 :data-testid="unavailable ? 'goodreads-unavailable' : 'goodreads-remote-pill'"
@@ -123,6 +124,7 @@ function handleToggle() {
               :class="overlayBackground"
             >
               <div class="shrink-0 flex items-center justify-end gap-1">
+                <slot name="actions" />
                 <button
                   type="button"
                   class="p-[3cqi] rounded-[2.5cqi] bg-black/50 hover:bg-black/30 transition-colors text-white"

@@ -6,9 +6,9 @@ import { errorMessage } from '@/lib/api-json'
 import { fetchDiscoverPreferences, saveDiscoverHidden } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 
-export type HiddenKind = 'books' | 'authors'
+export type HiddenKind = 'books' | 'authors' | 'lists'
 
-const FIELD = { books: 'hiddenBooks', authors: 'hiddenAuthors' } as const
+const FIELD = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const
 
 /** Bumped after every change, so each open Discover view reloads without the hidden books. */
 const version = ref(0)
@@ -37,7 +37,7 @@ export function useDiscoverHidden() {
     try {
       const saved = await change(kind, (entries) => [...entries.filter((entry) => entry.key !== key), { key, label, hiddenAt: new Date().toISOString() }])
       const storedKey = saved[FIELD[kind]].at(-1)?.key ?? key
-      toast.success(dt(kind === 'books' ? 'bookHidden' : 'authorHidden', { label }), {
+      toast.success(dt({ books: 'bookHidden', authors: 'authorHidden', lists: 'listHidden' }[kind], { label }), {
         action: { label: dt('undo'), onClick: () => void unhide(kind, storedKey).catch((reason: unknown) => toast.error(errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.hidden.failed`))) },
       })
     } catch (reason) {
@@ -49,6 +49,7 @@ export function useDiscoverHidden() {
     version,
     hideBook: (item: Pick<DiscoverItem, 'key' | 'title'>) => hide('books', item.key, item.title),
     hideAuthor: (name: string) => hide('authors', name, name),
+    hideList: (id: string, title: string) => hide('lists', id, title),
     unhide,
   }
 }

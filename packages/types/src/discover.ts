@@ -247,6 +247,8 @@ export interface DiscoverShelfPreferences {
   hiddenBooks: DiscoverHiddenEntry[];
   /** "Hide author": none of their books shown anywhere in Discover. */
   hiddenAuthors: DiscoverHiddenEntry[];
+  /** "Hide list": a public list's card no longer shown; its key is the list id. */
+  hiddenLists: DiscoverHiddenEntry[];
 }
 
 export interface DiscoverTabPage {

@@ -155,6 +155,11 @@ describe('searchSettingsNav', () => {
     expect(ids).toContain('book-dock')
   })
 
+  it.each(['disc', 'discover', 'découvrir', 'hidden author', 'not interested', 'sources'])('finds the Discover settings for "%s"', (query) => {
+    const ids = searchSettingsNav(SETTINGS_NAV, query, identity).map((hit) => hit.item.id)
+    expect(ids).toContain('discover')
+  })
+
   it('no longer offers the Book Dock settings for book page toolbar searches', () => {
     const ids = searchSettingsNav(SETTINGS_NAV, 'toolbar', identity).map((hit) => hit.item.id)
     expect(ids).not.toContain('book-dock')

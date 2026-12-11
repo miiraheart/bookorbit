@@ -145,7 +145,13 @@ export class DiscoverPageService {
       .map(([key]) => key);
     const shared = await this.shared(tab, today, topTabs);
     const input = withoutHidden({ tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores) }, hiddenBy(preferences));
-    return { ...input, entries: input.entries.filter((entry) => rules.enabled(entry.feedKey)), sourceRank: rules.rank };
+    const hiddenLists = new Set(preferences.hiddenLists.map((entry) => entry.key));
+    return {
+      ...input,
+      entries: input.entries.filter((entry) => rules.enabled(entry.feedKey)),
+      lists: input.lists.filter((list) => !hiddenLists.has(list.id)),
+      sourceRank: rules.rank,
+    };
   }
 
   async page(user: RequestUser, tab: string, lang: DiscoverLanguageFilter): Promise<DiscoverTabPage> {

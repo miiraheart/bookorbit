@@ -51,7 +51,9 @@ export function fetchDiscoverPreferences(): Promise<DiscoverShelfPreferences> {
 }
 
 /** Saves only her hidden books or authors; the shelf choices stay as stored. */
-export function saveDiscoverHidden(part: Pick<DiscoverShelfPreferences, 'hiddenBooks'> | Pick<DiscoverShelfPreferences, 'hiddenAuthors'>): Promise<DiscoverShelfPreferences> {
+export function saveDiscoverHidden(
+  part: Pick<DiscoverShelfPreferences, 'hiddenBooks'> | Pick<DiscoverShelfPreferences, 'hiddenAuthors'> | Pick<DiscoverShelfPreferences, 'hiddenLists'>,
+): Promise<DiscoverShelfPreferences> {
   return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', part), 'discover.hidden.failed')
 }
 

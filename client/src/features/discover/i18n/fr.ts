@@ -129,6 +129,10 @@ export const FR: DiscoverMessages = {
   prizesAll: 'Tous les prix',
   prizesLabel: 'Prix',
   list: {
+    menu: 'Plus pour la liste {title}',
+    open: 'Ouvrir la liste',
+    hide: 'Masquer cette liste',
+    openGoodreads: 'Ouvrir sur Goodreads',
     books: '{count, plural, one {# livre} other {# livres}}',
     voters: '{count, plural, one {# votant} other {# votants}}',
     votes: '{count, plural, one {# vote} other {# votes}}',
@@ -223,6 +227,9 @@ export const FR: DiscoverMessages = {
     off: 'Coupé dans Paramètres, Découvrir : {names}',
   },
   hidden: {
+    listHidden: 'Liste masquée dans Découvrir : {label}',
+    listsTitle: 'Listes masquées',
+    listsHint: 'Ces listes publiques n’apparaissent plus dans Découvrir.',
     authorsTitle: 'Auteurs masqués',
     authorsHint: 'Aucun de leurs livres n’apparaît dans Découvrir.',
     booksTitle: 'Ça ne m’intéresse pas',
@@ -239,6 +246,8 @@ export const FR: DiscoverMessages = {
     failed: 'Impossible de modifier ce que Découvrir masque',
   },
   holdings: {
+    absent: 'Pas dans la bibliothèque',
+    owned: 'Dans la bibliothèque',
     both: 'Dans la bibliothèque : {formats}',
     ebook: 'Ebook seulement : {formats}',
     audiobook: 'Livre audio seulement : {formats}',

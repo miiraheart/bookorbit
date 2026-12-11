@@ -134,7 +134,7 @@ export class DiscoverFetcher {
     this.sent += 1;
     try {
       const res = await this.deps.fetch(`${origin.base}${path}`, {
-        headers: DISCOVER_HEADERS,
+        headers: origin.acceptLanguage ? { ...DISCOVER_HEADERS, 'accept-language': origin.acceptLanguage } : DISCOVER_HEADERS,
         redirect: 'follow',
         signal: AbortSignal.timeout(this.limits.timeoutMs),
       });

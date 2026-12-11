@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Star, Trophy } from '@lucide/vue'
-import type { DiscoverItem, DiscoverShelfData } from '@bookorbit/types'
-import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
-import { formatNumber } from '@/i18n/formatters'
+import type { BookRequestMediaKind, DiscoverItem, DiscoverShelfData } from '@bookorbit/types'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-import { awardYearRole } from '../lib/discoverLabels'
-import DiscoverScroller from './DiscoverScroller.vue'
+import DiscoverShelfRow from './DiscoverShelfRow.vue'
 
-/** Award winners as wide cards (cover, prize, blurb), with a chip per prize to narrow the shelf. */
-const props = defineProps<{ shelf: DiscoverShelfData }>()
-const emit = defineEmits<{ open: [item: DiscoverItem] }>()
+/** Award winners as the standard cards, each with its prize as a badge, and a chip per prize to narrow the shelf. */
+const props = defineProps<{ shelf: DiscoverShelfData; canRequest: boolean; requestingKey: string | null }>()
+const emit = defineEmits<{ open: [item: DiscoverItem]; request: [item: DiscoverItem, kind: BookRequestMediaKind] }>()
 
 const { t } = useI18n()
 function dt(key: string, params: Record<string, unknown> = {}): string {
@@ -27,6 +23,10 @@ function handlePrize(key: string | null) {
 
 function handleOpen(item: DiscoverItem) {
   emit('open', item)
+}
+
+function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
+  emit('request', item, kind)
 }
 </script>
 
@@ -51,32 +51,6 @@ function handleOpen(item: DiscoverItem) {
         {{ chip.name }}
       </button>
     </div>
-    <DiscoverScroller>
-      <li v-for="item in shown" :key="item.key" class="w-[19rem] shrink-0 snap-start sm:w-[22rem]" data-testid="discover-spotlight">
-        <button
-          type="button"
-          class="flex h-44 w-full gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          @click="handleOpen(item)"
-        >
-          <div class="relative aspect-[2/3] h-full shrink-0 overflow-hidden rounded-md shadow">
-            <BookCoverArtwork :src="item.coverUrl" :has-cover="item.coverUrl !== null" :title="item.title" :authors="item.authors" :seed="item.key" frame-aspect-ratio="2/3" />
-          </div>
-          <div class="flex min-w-0 flex-col gap-1">
-            <p v-if="item.award" class="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-primary uppercase">
-              <Trophy class="size-3.5 shrink-0" aria-hidden="true" />
-              <span class="truncate">{{ item.award.name }} · {{ awardYearRole(dt, item.award) }}</span>
-            </p>
-            <p class="line-clamp-2 text-sm leading-snug font-semibold">{{ item.title }}</p>
-            <p class="truncate text-xs text-muted-foreground">{{ item.authors.join(', ') }}</p>
-            <p v-if="item.description" class="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{{ item.description }}</p>
-            <p v-if="item.avgRating !== null" class="mt-auto flex items-center gap-1 text-[11px] text-muted-foreground">
-              <Star class="size-3 fill-current text-primary" aria-hidden="true" />
-              {{ formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
-              <template v-if="item.ratingsCount">· {{ dt('ratings', { count: item.ratingsCount }) }}</template>
-            </p>
-          </div>
-        </button>
-      </li>
-    </DiscoverScroller>
+    <DiscoverShelfRow :items="shown" :can-request="canRequest" :requesting-key="requestingKey" @open="handleOpen" @request="handleRequest" />
   </div>
 </template>

@@ -69,11 +69,12 @@ describe('DiscoverView', () => {
     expect(ranking.find('[data-testid="discover-see-all"]').attributes('href')).toBe('/discover/shelves/top-week')
 
     const spotlight = wrapper.find('[data-testid="discover-shelf-award-winners"]')
-    expect(spotlight.findAll('[data-testid="discover-spotlight"]')).toHaveLength(4)
+    expect(spotlight.findAll('[data-testid="discover-card"]')).toHaveLength(4)
+    expect(spotlight.findAll('[data-testid="goodreads-remote-kebab"]').length).toBeGreaterThan(0)
     await spotlight.findAll('[data-testid="discover-prize-chips"] button').find((node) => node.text() === 'Hugo Award')!.trigger('click')
-    expect(spotlight.findAll('[data-testid="discover-spotlight"]').map((node) => node.text())).toEqual([expect.stringContaining('Book w2'), expect.stringContaining('Book w4')])
+    expect(spotlight.findAll('[data-testid="discover-card"]').map((node) => node.text())).toEqual([expect.stringContaining('Book w2'), expect.stringContaining('Book w4')])
 
-    const lists = wrapper.findAll('[data-testid="discover-list-card"] a')
+    const lists = wrapper.findAll('[data-testid="discover-list-card"] > a')
     expect(lists.map((node) => node.attributes('href'))).toEqual(['/discover/lists/1', '/discover/lists/2', '/discover/lists/3', '/discover/lists/4'])
 
     const compact = wrapper.find('[data-testid="discover-compact"]')
@@ -310,7 +311,7 @@ describe('DiscoverView', () => {
     expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'fr')
   })
 
-  it('says what the library holds of each book, never a guess: formats, the one medium there, or not in library', async () => {
+  it('says what the library holds of each book with an icon inside the cover, never a guess, and its formats as chips', async () => {
     const items = [
       discoverItem('1001', { bookIds: [7], holdings: { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false } }),
       discoverItem('1002', { bookIds: [8], holdings: { formats: ['M4B'], ebook: false, audiobook: true } }),
@@ -320,20 +321,25 @@ describe('DiscoverView', () => {
     ]
     mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items }] }))
     const { wrapper } = await render()
-    expect(wrapper.findAll('[data-testid="goodreads-remote-pill"]').map((pill) => pill.text())).toEqual([
-      'Ebook only: EPUB, PDF',
-      'Audiobook only: M4B',
-      'In library: EPUB, M4B',
-      'Not in library',
-      'Checking...',
+    const icons = wrapper.findAll('[data-testid="discover-ownership-icon"]')
+    expect(icons.map((icon) => [icon.attributes('data-state'), icon.attributes('aria-label')])).toEqual([
+      ['partial', 'Ebook only: EPUB, PDF'],
+      ['partial', 'Audiobook only: M4B'],
+      ['owned', 'In library: EPUB, M4B'],
+      ['absent', 'Not in library'],
+      ['checking', 'Matching your editions'],
     ])
-    expect(wrapper.findAll('[data-testid="discover-card"]')[4].attributes('title')).toBe('Matching your editions')
-    expect(wrapper.findAll('[data-testid="discover-card"]')[3].attributes('title')).toBeUndefined()
+    const cards = wrapper.findAll('[data-testid="discover-card"]')
+    expect(cards[0].findAll('[data-testid="discover-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB+1'])
+    expect(cards[2].findAll('[data-testid="discover-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB', 'M4B'])
+    expect(cards[3].findAll('[data-testid="discover-format-chip"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid="goodreads-remote-pill"]')).toHaveLength(0)
+    expect(cards[3].find('[data-testid="discover-quick-hide"]').attributes('aria-label')).toBe('Not interested in this book')
     expect(wrapper.text()).not.toMatch(/maybe|may already/i)
   })
 
   it('hides a book or its author from the card menu, reloads the page, and undoes it from the toast', async () => {
-    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [] }
+    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
     mocks.fetchPreferences.mockResolvedValue(stored)
     mocks.saveHidden.mockImplementation((part) => Promise.resolve({ ...stored, ...part }))
     const { wrapper } = await render()
@@ -362,5 +368,20 @@ describe('DiscoverView', () => {
     const line = wrapper.find('[data-testid="discover-sources-off"]')
     expect(line.text()).toBe('Turned off in Settings, Discover: Apple Books France best sellers, Paris libraries')
     expect(line.attributes('href')).toBe('/settings/account/discover')
+  })
+
+  it('gives every shelf format the same menu: hero, compact chart and list cards, a list hidden from its own menu', async () => {
+    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
+    mocks.fetchPreferences.mockResolvedValue(stored)
+    mocks.saveHidden.mockImplementation((part) => Promise.resolve({ ...stored, ...part }))
+    const { wrapper } = await render()
+    expect(wrapper.find('[data-testid="discover-hero-menu"] [data-testid="discover-hide-book"]').exists()).toBe(true)
+    const compact = wrapper.find('[data-testid="discover-compact"]')
+    expect(compact.findAll('[data-testid="goodreads-remote-kebab"]')).toHaveLength(compact.findAll('[data-testid="discover-compact-item"]').length)
+    const list = wrapper.findAll('[data-testid="discover-list-card"]')[0]
+    expect(list.find('[data-testid="discover-list-goodreads"]').attributes('href')).toBe('https://www.goodreads.com/list/show/1')
+    await list.find('[data-testid="discover-list-hide"]').trigger('click')
+    await flushPromises()
+    expect(mocks.saveHidden.mock.calls.at(-1)![0].hiddenLists).toEqual([expect.objectContaining({ key: '1', label: 'List 1' })])
   })
 })

@@ -73,9 +73,23 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
       @open="handleOpen"
       @request="handleRequest"
     />
-    <DiscoverSpotlightRow v-else-if="shelf.shape === 'spotlight'" :shelf="shelf" @open="handleOpen" />
+    <DiscoverSpotlightRow
+      v-else-if="shelf.shape === 'spotlight'"
+      :shelf="shelf"
+      :can-request="canRequest"
+      :requesting-key="requestingKey"
+      @open="handleOpen"
+      @request="handleRequest"
+    />
     <DiscoverListCards v-else-if="shelf.shape === 'lists'" :lists="shelf.lists" :lang="lang" />
-    <DiscoverCompactChart v-else-if="shelf.shape === 'compact'" :shelf="shelf" @open="handleOpen" />
+    <DiscoverCompactChart
+      v-else-if="shelf.shape === 'compact'"
+      :shelf="shelf"
+      :can-request="canRequest"
+      :requesting-key="requestingKey"
+      @open="handleOpen"
+      @request="handleRequest"
+    />
     <DiscoverShelfRow v-else :items="shelf.items" :can-request="canRequest" :requesting-key="requestingKey" @open="handleOpen" @request="handleRequest" />
   </section>
 </template>
