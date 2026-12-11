@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import type { BookCard } from '@bookorbit/types'
 import { useI18n } from 'vue-i18n'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
@@ -13,6 +14,7 @@ import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import { cardEditionCount } from '@/features/book/lib/book-editions'
 import { bookFormatEntries } from '@/features/book/lib/book-formats'
+import { workBookFace } from '@/features/book/lib/card-media'
 import BookUploadModal from '@/features/library/components/BookUploadModal.vue'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
@@ -25,6 +27,11 @@ const { t } = useI18n()
 const router = useRouter()
 const { openInNewTab, openInNewTabIfRequested } = useOpenInNewTab()
 const { isOpen, closePalette } = useCommandPalette()
+
+function bookCover(book: Pick<BookCard, 'id' | 'coverVersion' | 'files' | 'linked'>) {
+  const face = workBookFace(book, null)
+  return face ? { bookId: face.bookId, version: face.coverVersion } : { bookId: book.id, version: book.coverVersion }
+}
 
 const query = ref('')
 const tab = ref<PaletteTab>('all')
@@ -367,9 +374,9 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
             >
               <template v-if="item.kind === 'book' || item.kind === 'reading'">
                 <BookCoverImage
-                  :book-id="item.book.id"
+                  :book-id="bookCover(item.book).bookId"
                   type="thumbnail"
-                  :version="item.book.coverVersion"
+                  :version="bookCover(item.book).version"
                   class="h-12 w-8 shrink-0 rounded-[2px] bg-muted object-cover"
                   alt=""
                 />

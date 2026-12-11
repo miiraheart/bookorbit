@@ -217,7 +217,16 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     expect(page).not.toHaveProperty('bookTotal');
     expect(card(page, ids.duneEbook).linked).toEqual({
       groupId: duneGroupId,
-      books: [{ bookId: ids.duneAudio, libraryId: audiobooks.libraryId, formats: ['m4b'], mediaKind: 'audiobook' }],
+      books: [
+        {
+          bookId: ids.duneAudio,
+          libraryId: audiobooks.libraryId,
+          formats: ['m4b'],
+          mediaKind: 'audiobook',
+          hasCover: expect.any(Boolean),
+          coverVersion: expect.stringMatching(/^link:\d{4}-/),
+        },
+      ],
       memberCount: 2,
     });
     expect(card(page, ids.hyperionEpub).linked?.books.map((book) => [book.bookId, book.formats])).toEqual([[ids.hyperionPdf, ['pdf']]]);

@@ -73,6 +73,7 @@ import { useScanProgress } from '@/features/scanner/composables/useScanProgress'
 import { useViewSort } from '@/features/book/composables/useViewSort'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
+import { LIST_COVER_ASPECT_RATIO } from '@/features/book/lib/card-media'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookViewContext } from '@/features/book/composables/useBookViewContext'
@@ -98,7 +99,9 @@ const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const libraryId = shallowRef<number | null>(route.params.id ? Number(route.params.id) : null)
 const currentLibrary = computed(() => libraries.value.find((l) => l.id === libraryId.value))
 const currentCoverAspectRatio = computed(() => currentLibrary.value?.coverAspectRatio ?? DEFAULT_COVER_ASPECT_RATIO)
-const { coverSize, gridGap } = useViewDisplaySettings('library', libraryId, currentCoverAspectRatio)
+// A library set to open books as audiobooks shows and plays their audiobook, in the same book-shaped card.
+const gridMediaKind = computed(() => (currentCoverAspectRatio.value === '1/1' ? ('audiobook' as const) : null))
+const { coverSize, gridGap } = useViewDisplaySettings('library', libraryId)
 const { tableDensity, showJumpRails } = useDisplaySettings()
 
 const libraryNotFound = computed(() => librariesLoaded.value && libraryId.value !== null && !currentLibrary.value)
@@ -110,7 +113,7 @@ const pageTitle = computed(() => {
 })
 usePageTitle(pageTitle)
 
-provide(COVER_ASPECT_RATIO_KEY, currentCoverAspectRatio)
+provide(COVER_ASPECT_RATIO_KEY, ref(LIST_COVER_ASPECT_RATIO))
 
 const { getEffectivePreference, setPreference, prefs } = useSeriesCollapsePreference()
 const collapseEnabledRef = ref(libraryId.value !== null ? getEffectivePreference({ libraryId: libraryId.value }) : false)
@@ -1042,6 +1045,7 @@ function handleAddToNextUp() {
             :new-book-ids="newBookIds"
             :rail-gutter="railGutterReserved"
             :rail-gutter-kind="bucketKind"
+            :media-kind="gridMediaKind"
             @range="handleRange"
             @first-visible-index="handleFirstVisibleIndex"
             :allow-move-to-library="true"

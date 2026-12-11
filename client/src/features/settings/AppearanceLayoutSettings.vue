@@ -16,10 +16,8 @@ const { t } = useI18n()
 
 const {
   portraitCoverSize,
-  squareCoverSize,
   coverSizeScope,
   portraitGridGap,
-  squareGridGap,
   authorCoverSize,
   authorCoverShape,
   tableZebraStriping,
@@ -85,17 +83,11 @@ function handlePortraitCoverSizeInput(event: Event) {
   portraitCoverSize.value = Number((event.target as HTMLInputElement).value)
 }
 
-function handleSquareCoverSizeInput(event: Event) {
-  squareCoverSize.value = Number((event.target as HTMLInputElement).value)
-}
 
 function handlePortraitGridGapInput(event: Event) {
   portraitGridGap.value = Number((event.target as HTMLInputElement).value)
 }
 
-function handleSquareGridGapInput(event: Event) {
-  squareGridGap.value = Number((event.target as HTMLInputElement).value)
-}
 
 function handleAuthorCoverSizeInput(event: Event) {
   authorCoverSize.value = Number((event.target as HTMLInputElement).value)
@@ -169,33 +161,6 @@ function handleAuthorCoverSizeInput(event: Event) {
         <div class="settings-row" :class="{ 'opacity-60': !syncModeEnabled }">
           <div>
             <p class="settings-label">
-              {{ t('settings.appearance.layout.squareCoverSize.label') }}
-            </p>
-            <p class="settings-hint">
-              {{ t('settings.appearance.layout.squareCoverSize.hint') }}
-            </p>
-          </div>
-          <div class="w-full md:w-72">
-            <div class="mb-1.5 flex items-center justify-between gap-3">
-              <span class="text-xs text-muted-foreground">{{ t('settings.appearance.layout.coverSize') }}</span>
-              <span class="text-xs font-medium tabular-nums text-foreground">{{ squareCoverSize }}px</span>
-            </div>
-            <input
-              :value="squareCoverSize"
-              type="range"
-              min="100"
-              max="280"
-              step="10"
-              class="w-full accent-primary cursor-pointer"
-              :disabled="!syncModeEnabled"
-              @input="handleSquareCoverSizeInput"
-            />
-          </div>
-        </div>
-
-        <div class="settings-row" :class="{ 'opacity-60': !syncModeEnabled }">
-          <div>
-            <p class="settings-label">
               {{ t('settings.appearance.layout.portraitGridSpacing.label') }}
             </p>
             <p class="settings-hint">
@@ -216,33 +181,6 @@ function handleAuthorCoverSizeInput(event: Event) {
               class="w-full accent-primary cursor-pointer"
               :disabled="!syncModeEnabled"
               @input="handlePortraitGridGapInput"
-            />
-          </div>
-        </div>
-
-        <div class="settings-row" :class="{ 'opacity-60': !syncModeEnabled }">
-          <div>
-            <p class="settings-label">
-              {{ t('settings.appearance.layout.squareGridSpacing.label') }}
-            </p>
-            <p class="settings-hint">
-              {{ t('settings.appearance.layout.squareGridSpacing.hint') }}
-            </p>
-          </div>
-          <div class="w-full md:w-72">
-            <div class="mb-1.5 flex items-center justify-between gap-3">
-              <span class="text-xs text-muted-foreground">{{ t('settings.appearance.layout.gridSpacing') }}</span>
-              <span class="text-xs font-medium tabular-nums text-foreground">{{ squareGridGap }}px</span>
-            </div>
-            <input
-              :value="squareGridGap"
-              type="range"
-              min="4"
-              max="40"
-              step="4"
-              class="w-full accent-primary cursor-pointer"
-              :disabled="!syncModeEnabled"
-              @input="handleSquareGridGapInput"
             />
           </div>
         </div>

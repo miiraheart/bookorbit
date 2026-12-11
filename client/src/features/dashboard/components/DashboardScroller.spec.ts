@@ -209,7 +209,7 @@ describe('DashboardScroller', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
-  it('draws a dual-format book as an audiobook on the continue-listening shelf', () => {
+  it('draws a dual-format book as an audiobook on the continue-listening shelf, in the same book-shaped card', () => {
     const book = makeBook(1, 'epub', '2/3')
     book.files.push({ id: 2, format: 'm4b', role: 'content', sizeBytes: 456 })
 
@@ -217,8 +217,8 @@ describe('DashboardScroller', () => {
 
     const card = wrapper.get('.book-card')
     expect(card.attributes('data-media-kind')).toBe('audiobook')
-    expect(card.attributes('data-aspect')).toBe('1/1')
-    expect(card.element.parentElement?.classList.contains('w-[150px]')).toBe(true)
+    expect(card.attributes('data-aspect')).toBe('2/3')
+    expect(card.element.parentElement?.classList.contains('w-[120px]')).toBe(true)
   })
 
   it('keeps the read-along face when the continue-listening book has no separate audio file', () => {

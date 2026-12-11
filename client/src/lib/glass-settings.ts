@@ -78,13 +78,29 @@ export function isWallpaper(value: unknown): value is Wallpaper {
   return WALLPAPER_IDS.includes(value as Wallpaper)
 }
 
-export const BUILT_IN_WALLPAPERS = WALLPAPER_IDS.filter((id) => id !== 'none' && id !== 'custom')
+export const PICTURE_WALLPAPERS = ['flames', 'rings', 'chroma', 'citrus', 'celestials'] as const satisfies readonly Wallpaper[]
+type PictureWallpaper = (typeof PICTURE_WALLPAPERS)[number]
+
+export const BUILT_IN_WALLPAPERS = WALLPAPER_IDS.filter((id) => id !== 'none' && id !== 'custom' && !isPictureWallpaper(id))
+
+export function isPictureWallpaper(id: Wallpaper): id is PictureWallpaper {
+  return (PICTURE_WALLPAPERS as readonly Wallpaper[]).includes(id)
+}
+
+/** A picture, painted or uploaded, rather than a calm gradient: it starts under the stronger dim. */
+export function isPhotoWallpaper(id: Wallpaper): boolean {
+  return id === 'custom' || isPictureWallpaper(id)
+}
+
+export function pictureWallpaperUrl(id: PictureWallpaper, size: 'full' | 'thumb'): string {
+  return size === 'full' ? `/wallpapers/${id}.webp` : `/wallpapers/thumbs/${id}.webp`
+}
 
 export function wallpaperLabelKey(id: Wallpaper): string {
   return `settings.appearance.theme.glass.wallpapers.${id}`
 }
 
-/** An uploaded picture starts under a stronger dim than the built-in gradients, which are calm by design. */
+/** A picture starts under a stronger dim than the built-in gradients, which are calm by design. */
 export const CUSTOM_WALLPAPER_DIM_DEFAULT = 50
 
 export function wallpaperEndpoint(owner: number): string {

@@ -751,6 +751,8 @@ export class BookRepository {
       book_id: number;
       library_id: number;
       formats: string[] | null;
+      has_cover: boolean;
+      cover_at: Date | string | null;
     }>(sql`
       SELECT
         mine.book_id AS card_book_id,
@@ -767,7 +769,13 @@ export class BookRepository {
             WHERE bf.book_id = books.id AND bf.role = 'content' AND bf.format IS NOT NULL
             GROUP BY lower(bf.format)
           ) file_formats
-        ) AS formats
+        ) AS formats,
+        (book_metadata.cover_source IS NOT NULL) AS has_cover,
+        coalesce(
+          (SELECT max(bc.updated_at) FROM book_covers bc WHERE bc.book_id = books.id AND bc.dormant_since IS NULL),
+          books.updated_at,
+          books.added_at
+        ) AS cover_at
       FROM book_links mine
       INNER JOIN book_links bl ON bl.group_id = mine.group_id AND bl.book_id <> mine.book_id
       INNER JOIN books ON books.id = bl.book_id
@@ -785,7 +793,14 @@ export class BookRepository {
       const cardBookId = Number(row.card_book_id);
       const formats = row.formats ?? [];
       const info = links.get(cardBookId) ?? { groupId: Number(row.group_id), books: [], memberCount: 1 };
-      info.books.push({ bookId: Number(row.book_id), libraryId: Number(row.library_id), formats, mediaKind: getBookMediaKind(formats[0]) });
+      info.books.push({
+        bookId: Number(row.book_id),
+        libraryId: Number(row.library_id),
+        formats,
+        mediaKind: getBookMediaKind(formats[0]),
+        hasCover: row.has_cover === true,
+        coverVersion: row.cover_at ? `link:${new Date(row.cover_at).toISOString()}` : null,
+      });
       info.memberCount = info.books.length + 1;
       links.set(cardBookId, info);
     }

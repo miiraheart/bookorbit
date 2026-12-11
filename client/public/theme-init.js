@@ -51,7 +51,7 @@
 
   // Glass: mirrors GLASS_RANGES and WALLPAPER_IDS in src/lib/glass-settings.ts and @bookorbit/types;
   // theme-init.spec.ts keeps them equal. Painted for every style, only the glass CSS reads them.
-  var WALLPAPER_IDS = ['none', 'aurora', 'lagoon', 'dusk', 'meadow', 'ember', 'nebula', 'custom']
+  var WALLPAPER_IDS = ['none', 'aurora', 'lagoon', 'dusk', 'meadow', 'ember', 'nebula', 'flames', 'rings', 'chroma', 'citrus', 'celestials', 'custom']
   var GLASS_RANGES = { glassPanelOpacity: [20, 100, 55], glassPanelBlur: [0, 32, 16], wallpaperBlur: [0, 40, 0], wallpaperDim: [0, 90, 35] }
   function readSlider(key) {
     var range = GLASS_RANGES[key]
