@@ -1,17 +1,11 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { stat } from 'fs/promises';
 
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { DB } from '../../db';
-import * as schema from '../../db/schema';
 import { AppSettingsService } from '../app-settings/app-settings.service';
-import { METADATA_AUDIO_FORMATS } from './metadata-extraction.service';
+import { AudioBitrateBackfillRepository } from './audio-bitrate-backfill.repository';
 import { MetadataService } from './metadata.service';
-
-type Db = NodePgDatabase<typeof schema>;
 
 const SETTING_KEY = 'audio_bitrate_backfill';
 const VERSION = 1;
@@ -44,7 +38,7 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
   private running: Promise<AudioBitrateBackfillTotals> | null = null;
 
   constructor(
-    @Inject(DB) private readonly db: Db,
+    private readonly repository: AudioBitrateBackfillRepository,
     private readonly appSettings: AppSettingsService,
     private readonly metadata: MetadataService,
   ) {}
@@ -77,7 +71,7 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
 
     let afterId = 0;
     for (;;) {
-      const files = await this.nextBatch(afterId);
+      const files = await this.repository.findFilesWithoutBitrate(afterId, BATCH_SIZE);
       if (files.length === 0) break;
       afterId = files[files.length - 1].id;
       await mapWithConcurrency(files, CONCURRENCY, async (file) => {
@@ -86,8 +80,13 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
           return;
         }
         try {
-          if ((await this.metadata.measureAudioBitrate(file.id, file.absolutePath)) !== null) totals.measured++;
-          else totals.unmeasured++;
+          const bitrateKbps = await this.metadata.probeAudioBitrate(file.absolutePath);
+          if (bitrateKbps === null) {
+            totals.unmeasured++;
+            return;
+          }
+          await this.repository.writeBitrate(file.id, bitrateKbps);
+          totals.measured++;
         } catch (error) {
           totals.failed++;
           this.logFailure(error, startedAt, file.id);
@@ -100,16 +99,6 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
       `[${EVENT}] [end] version=${VERSION} durationMs=${Date.now() - startedAt} measured=${totals.measured} unmeasured=${totals.unmeasured} missing=${totals.missing} failed=${totals.failed} - audio bitrate backfill finished`,
     );
     return totals;
-  }
-
-  private nextBatch(afterId: number): Promise<Array<{ id: number; absolutePath: string }>> {
-    const files = schema.bookFiles;
-    return this.db
-      .select({ id: files.id, absolutePath: files.absolutePath })
-      .from(files)
-      .where(and(gt(files.id, afterId), eq(files.role, 'content'), inArray(files.format, [...METADATA_AUDIO_FORMATS]), isNull(files.bitrateKbps)))
-      .orderBy(asc(files.id))
-      .limit(BATCH_SIZE);
   }
 
   private logFailure(error: unknown, startedAt: number, fileId?: number): void {

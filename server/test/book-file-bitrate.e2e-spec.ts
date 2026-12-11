@@ -1,5 +1,5 @@
 /**
- * The bitrate backfill's write against a real Postgres: `book_files.updated_at` has an on-update
+ * The bitrate backfill repository against a real Postgres: `book_files.updated_at` has an on-update
  * hook, and the backfill must store the bitrate without moving it or anything else on the row.
  */
 import { randomUUID } from 'crypto';
@@ -10,11 +10,11 @@ import { Pool } from 'pg';
 
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
-import { writeFileBitrate } from '../src/modules/metadata/file-bitrate';
+import { AudioBitrateBackfillRepository } from '../src/modules/metadata/audio-bitrate-backfill.repository';
 
 type Db = NodePgDatabase<typeof schema>;
 
-describe('Audio bitrate write (e2e)', { timeout: 60_000 }, () => {
+describe('Audio bitrate backfill repository (e2e)', { timeout: 60_000 }, () => {
   let pool: Pool;
   let db: Db;
   const run = randomUUID().slice(0, 8);
@@ -66,11 +66,15 @@ describe('Audio bitrate write (e2e)', { timeout: 60_000 }, () => {
     expect(before.updatedAt.toISOString()).toBe(past.toISOString());
     expect(before.bitrateKbps).toBeNull();
 
-    await writeFileBitrate(db, file.id, 128);
+    const repository = new AudioBitrateBackfillRepository(db as never);
+    expect((await repository.findFilesWithoutBitrate(file.id - 1, 10)).map((row) => row.id)).toEqual([file.id]);
+
+    await repository.writeBitrate(file.id, 128);
 
     const [after] = await db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, file.id));
     expect(after.bitrateKbps).toBe(128);
     expect(after.updatedAt.toISOString()).toBe(past.toISOString());
     expect({ ...after, bitrateKbps: null }).toEqual(before);
+    expect(await repository.findFilesWithoutBitrate(file.id - 1, 10)).toEqual([]);
   });
 });

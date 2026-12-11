@@ -44,7 +44,6 @@ import {
   MIN_COVER_SHORT_SIDE_PX,
 } from '@bookorbit/types';
 import { chaptersReachLastFile, mergeAudioChapters, type AudioChapterSource } from './extractors/audio-chapter-merge';
-import { writeFileBitrate } from './file-bitrate';
 import { probeAudioChapters, probeAudioFile, type AudioChapterProbe, type AudioFileProbe } from './extractors/audio.extractor';
 import type { FormatExtractOptions, ParsedBookData } from './extractors/format-extractor.interface';
 import { METADATA_AUDIO_FORMATS, MetadataExtractionService } from './metadata-extraction.service';
@@ -749,12 +748,9 @@ export class MetadataService {
     return probe;
   }
 
-  /** Stores one file's bitrate (see `writeFileBitrate`). Null when no reader reported a bitrate. */
-  async measureAudioBitrate(fileId: number, absolutePath: string): Promise<number | null> {
-    const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
-    if (probe?.bitrateKbps == null) return null;
-    await writeFileBitrate(this.db, fileId, probe.bitrateKbps);
-    return probe.bitrateKbps;
+  /** One file's bitrate, read with the scan's reader. Null when no reader reported one. */
+  async probeAudioBitrate(absolutePath: string): Promise<number | null> {
+    return (await probeAudioFile(absolutePath, this.audioTools.scanReader))?.bitrateKbps ?? null;
   }
 
   /**

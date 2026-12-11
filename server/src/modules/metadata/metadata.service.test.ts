@@ -2634,21 +2634,18 @@ describe('MetadataService', () => {
     expect(updateSet).toHaveBeenCalledExactlyOnceWith({ durationSeconds: 3600, bitrateKbps: 64 });
   });
 
-  it('measureAudioBitrate stores only the bitrate and keeps the file updated_at as it was', async () => {
+  it('probeAudioBitrate reads the bitrate with the scan reader and writes nothing', async () => {
     const { db, updateSet } = makeDb();
     const service = makeService(db);
     mockProbeAudioFile
       .mockResolvedValueOnce({ durationSeconds: 3600, durationMs: 3_600_000, bitrateKbps: 96, chapters: [] })
       .mockResolvedValueOnce(null);
 
-    await expect(service.measureAudioBitrate(7, '/tmp/part-01.mp3')).resolves.toBe(96);
-    await expect(service.measureAudioBitrate(8, '/tmp/part-02.mp3')).resolves.toBeNull();
+    await expect(service.probeAudioBitrate('/tmp/part-01.mp3')).resolves.toBe(96);
+    await expect(service.probeAudioBitrate('/tmp/part-02.mp3')).resolves.toBeNull();
 
-    expect(updateSet).toHaveBeenCalledTimes(1);
-    const written = updateSet.mock.calls[0]![0] as Record<string, unknown>;
-    expect(Object.keys(written).sort()).toEqual(['bitrateKbps', 'updatedAt']);
-    expect(written.bitrateKbps).toBe(96);
-    expect(written.updatedAt).not.toBeInstanceOf(Date);
+    expect(mockProbeAudioFile).toHaveBeenCalledWith('/tmp/part-01.mp3', 'builtin');
+    expect(updateSet).not.toHaveBeenCalled();
   });
 
   it('measureAudioFile writes nothing for a file whose length cannot be read', async () => {
