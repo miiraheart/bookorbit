@@ -1,9 +1,22 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { GoodreadsShelfRow } from '@bookorbit/types'
 import { i18n } from '@/i18n'
+const bulk = vi.hoisted(() => ({
+  create: vi.fn<(action: string, items: unknown[]) => Promise<unknown>>(),
+}))
+
+vi.mock('@/features/bulk-request/api/bulkRequest.api', () => ({
+  createBulkRequest: bulk.create,
+  fetchBulkRequest: vi.fn<(id: number) => Promise<unknown>>(),
+}))
+vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/book-requests/composables/useRequestDestinationDefault')>()),
+  useRequestLanguageDefault: () => ({ load: async () => true, resolveLanguage: () => 'fr' }),
+}))
+
 import GoodreadsRemoteMenu from '../GoodreadsRemoteMenu.vue'
 import { installGoodreadsMessages } from '../../i18n'
 
@@ -59,6 +72,7 @@ async function mountMenu(props: { row: GoodreadsShelfRow; canRequest?: boolean; 
         DropdownMenuContent: passThrough,
         DropdownMenuItem: { template: '<div role="menuitem" @click="$emit(\'click\')"><slot /></div>', emits: ['click'] },
         DropdownMenuSeparator: true,
+        BulkResultSheet: { props: ['batch', 'open'], template: '<div data-testid="bulk-result-sheet" :data-open="String(open)" :data-batch="batch?.id" />' },
       },
     },
   })
@@ -108,7 +122,23 @@ describe('GoodreadsRemoteMenu', () => {
     expect(has(wrapper, 'goodreads-menu-goodreads')).toBe(false)
     expect(has(wrapper, 'goodreads-menu-request-ebook')).toBe(false)
     expect(has(wrapper, 'goodreads-menu-request-audiobook')).toBe(false)
+    expect(has(wrapper, 'goodreads-menu-get-complete')).toBe(false)
     expect(has(wrapper, 'goodreads-menu-info')).toBe(true)
+  })
+
+  it('sends Get complete for the book, in the default request language', async () => {
+    bulk.create.mockResolvedValue({ id: 3, action: 'complete', items: [] })
+    const { wrapper } = await mountMenu({ row: row() })
+
+    expect(wrapper.find('[data-testid="goodreads-menu-get-complete"]').text()).toContain(t('bulkRequest.getComplete.action'))
+    await wrapper.find('[data-testid="goodreads-menu-get-complete"]').trigger('click')
+    await flushPromises()
+
+    expect(bulk.create).toHaveBeenCalledWith('complete', [expect.objectContaining({ key: '62335', title: 'Le Petit Prince', language: 'fr' })])
+    const sheet = wrapper.get('[data-testid="bulk-result-sheet"]')
+    expect(sheet.attributes('data-open')).toBe('true')
+    expect(sheet.attributes('data-batch')).toBe('3')
+    wrapper.unmount()
   })
 
   it('offers Download both for read-along only to someone who may fetch books directly', async () => {

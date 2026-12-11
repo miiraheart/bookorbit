@@ -2,9 +2,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { BookPlus, Download, ExternalLink, Eye, Headphones, Info, ListChecks, MoreHorizontal, MoreVertical } from '@lucide/vue'
+import { BookPlus, Download, ExternalLink, Eye, Headphones, Info, ListChecks, MoreHorizontal, MoreVertical, Sparkles } from '@lucide/vue'
 import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type GoodreadsShelfRow } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import BulkResultSheet from '@/features/bulk-request/components/BulkResultSheet.vue'
+import { useBulkRequestRun } from '@/features/bulk-request/composables/useBulkRequestRun'
+import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
+import { BULK_REQUEST_MESSAGE_ROOT } from '@/features/bulk-request/i18n'
 import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../i18n'
 import { isLiveRequest } from '../lib/bulk'
 import { readAlongPlan } from '../lib/readAlongPlan'
@@ -31,6 +35,8 @@ function gt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${GOODREADS_MESSAGE_ROOT}.${key}`, params)
 }
 const router = useRouter()
+const completeRun = useBulkRequestRun()
+const { payloadFor } = useGoodreadsBulkPayloads()
 
 const TRIGGER_CLASS: Record<MenuVariant, string> = {
   overlay: 'px-0.75 py-1.5 rounded-md bg-black/40 hover:bg-white/30 transition-colors text-white shrink-0',
@@ -42,6 +48,10 @@ const requestKinds = computed(() => (props.canRequest ? BOOK_REQUEST_MEDIA_KINDS
 const readAlong = computed(() => (props.readAlongAccess?.allowed ? readAlongPlan(props.row, [], props.readAlongAccess.canManage).kind : 'none'))
 const viewKinds = computed(() => BOOK_REQUEST_MEDIA_KINDS.filter((kind) => props.row.requests[kind]))
 const goodreadsUrl = computed(() => (props.row.goodreadsId ? `https://www.goodreads.com/book/show/${props.row.goodreadsId}` : null))
+
+function handleComplete() {
+  void completeRun.send('complete', [payloadFor(props.row)])
+}
 
 function handleView(kind: BookRequestMediaKind) {
   const state = props.row.requests[kind]
@@ -74,6 +84,16 @@ function handleView(kind: BookRequestMediaKind) {
         <component :is="kind === 'ebook' ? BookPlus : Headphones" class="size-4 mr-2" aria-hidden="true" />
         {{ gt(goodreadsRequestKeys(kind).request) }}
       </DropdownMenuItem>
+      <DropdownMenuItem
+        v-if="canRequest"
+        :disabled="busy || completeRun.sending.value"
+        :title="t(`${BULK_REQUEST_MESSAGE_ROOT}.completeHint`)"
+        data-testid="goodreads-menu-get-complete"
+        @click="handleComplete"
+      >
+        <Sparkles class="size-4 mr-2" aria-hidden="true" />
+        {{ t(`${BULK_REQUEST_MESSAGE_ROOT}.getComplete.action`) }}
+      </DropdownMenuItem>
       <DropdownMenuItem v-if="readAlong !== 'none'" :disabled="busy" data-testid="goodreads-menu-read-along" @click="emit('readAlong')">
         <Download class="size-4 mr-2" aria-hidden="true" />
         {{ gt(readAlong === 'resume' ? 'readAlongResume' : 'readAlongStart') }}
@@ -82,7 +102,7 @@ function handleView(kind: BookRequestMediaKind) {
         <Eye class="size-4 mr-2" aria-hidden="true" />
         {{ gt(goodreadsRequestKeys(kind).view) }}
       </DropdownMenuItem>
-      <DropdownMenuSeparator v-if="requestKinds.length > 0 || viewKinds.length > 0 || readAlong !== 'none'" />
+      <DropdownMenuSeparator v-if="canRequest || viewKinds.length > 0 || readAlong !== 'none'" />
       <DropdownMenuItem v-if="goodreadsUrl" as-child>
         <a :href="goodreadsUrl" target="_blank" rel="noopener noreferrer" data-testid="goodreads-menu-goodreads">
           <ExternalLink class="size-4 mr-2" aria-hidden="true" />
@@ -100,4 +120,5 @@ function handleView(kind: BookRequestMediaKind) {
       <slot />
     </DropdownMenuContent>
   </DropdownMenu>
+  <BulkResultSheet v-if="completeRun.batch.value" :batch="completeRun.batch.value" :open="completeRun.open.value" @close="completeRun.close" />
 </template>
