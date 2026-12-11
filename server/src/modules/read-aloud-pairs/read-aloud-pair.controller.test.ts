@@ -12,6 +12,8 @@ import { ReadAloudPairListService } from './read-aloud-pair-list.service';
 import { ReadAloudPairController } from './read-aloud-pair.controller';
 import { EDITOR } from './read-aloud-pairs.fixtures';
 import { ReadAloudPairsDataModule } from './read-aloud-pairs-data.module';
+import { ReadAloudService } from '../read-aloud/read-aloud.service';
+import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { ReadAloudPairsModule } from './read-aloud-pairs.module';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 
@@ -66,6 +68,8 @@ describe('ReadAloudPairController', () => {
         { provide: DB, useValue: {} },
         { provide: BookService, useValue: books },
         { provide: LibraryService, useValue: libraries },
+        { provide: ReadAloudService, useValue: {} },
+        { provide: UserPreferencesService, useValue: {} },
       ],
     }).compile();
     const list = moduleRef.get(ReadAloudPairListService) as unknown as Record<string, unknown>;

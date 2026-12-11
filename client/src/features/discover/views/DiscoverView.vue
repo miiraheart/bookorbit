@@ -10,7 +10,10 @@ import DiscoverHero from '../components/DiscoverHero.vue'
 import DiscoverRefreshBar from '../components/DiscoverRefreshBar.vue'
 import DiscoverShelf from '../components/DiscoverShelf.vue'
 import DiscoverToolbar from '../components/DiscoverToolbar.vue'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
 import { useDiscover } from '../composables/useDiscover'
+import { provideDiscoverBulk, uniquePayloads } from '../composables/useDiscoverBulk'
 import { useDiscoverRefresh } from '../composables/useDiscoverRefresh'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
@@ -27,6 +30,15 @@ const refresh = useDiscoverRefresh(() => discover.overview, discover.load)
 const hero = computed(() => discover.page?.hero ?? [])
 const shelves = computed(() => discover.page?.shelves ?? [])
 const empty = computed(() => hero.value.length === 0 && shelves.value.length === 0)
+const { selection, payloadFor } = provideDiscoverBulk()
+const CARD_SHAPES = new Set(['row', 'ranking'])
+/** The books the page shows as cards, which are the ones select mode can pick: shelves of covers and the top 10s. */
+const pageItems = computed(() =>
+  uniquePayloads(
+    shelves.value.filter((shelf) => CARD_SHAPES.has(shelf.shape)).flatMap((shelf) => shelf.items),
+    payloadFor,
+  ),
+)
 
 function handleTab(key: DiscoverTabKey) {
   discover.selectTab(key)
@@ -51,6 +63,10 @@ function handleCloseSheet() {
 function handleSaved() {
   void discover.loadTab(true)
 }
+
+function handleBulkSent() {
+  void discover.loadTab(true)
+}
 </script>
 
 <template>
@@ -65,6 +81,12 @@ function handleSaved() {
       <div class="min-w-0 flex-1">
         <DiscoverToolbar :tabs="discover.tabs" :tab="discover.tab" :lang="discover.lang" @update:tab="handleTab" @update:lang="handleLanguage" />
       </div>
+      <BulkSelectToggle
+        v-if="discover.canRequest && pageItems.length > 0"
+        :selecting="selection.selecting.value"
+        @start="selection.start"
+        @stop="selection.stop"
+      />
       <DiscoverCustomize v-if="discover.page" :preferences="discover.page.preferences" @saved="handleSaved" />
     </div>
 
@@ -100,6 +122,7 @@ function handleSaved() {
       />
     </template>
 
+    <BulkRequestDock v-if="discover.canRequest" :selection="selection" :page-items="pageItems" @sent="handleBulkSent" />
     <DiscoverBookSheet :goodreads-id="sheet.openBookId.value" @close="handleCloseSheet" />
   </div>
 </template>

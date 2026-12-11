@@ -27,11 +27,28 @@ function setup(options: { files?: ReadAlongBookFile[]; outputs?: ReadAlongOutput
   const view = new ReadAlongIndexView(buildReadAlongCorpus(CORPUS), new Set(CORPUS.map((row) => row.id)));
   const index = { forUser: vi.fn(() => Promise.resolve(view)), invalidate: vi.fn() };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
-  const service = new ReadAloudPairService(pairs.repo as never, index as never, files as never, books as never);
-  return { service, pairs, files, index, books };
+  const builds = { buildIfAutomatic: vi.fn(() => Promise.resolve()) };
+  const service = new ReadAloudPairService(pairs.repo as never, index as never, files as never, books as never, builds as never);
+  return { service, pairs, files, index, books, builds };
 }
 
 describe('ReadAloudPairService.pair', () => {
+  it('offers a new pair to the automatic read-along build', async () => {
+    const { service, builds } = setup();
+    await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
+    expect(builds.buildIfAutomatic).toHaveBeenCalledWith({ audiobookBookId: 2238, ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
+  });
+
+  it('builds nothing when the same ebook is paired again or a read-along already exists', async () => {
+    const again = setup({ pairs: { '2238': { ...circeEntry, ebookBookId: 2614, ebookFileId: 11728 } } });
+    await again.service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
+    expect(again.builds.buildIfAutomatic).not.toHaveBeenCalled();
+
+    const made = setup({ outputs: [{ bookId: 2238, fileId: 900, filename: 'old.epub', epubFileId: 1, epubHash: null } as never] });
+    await made.service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
+    expect(made.builds.buildIfAutomatic).not.toHaveBeenCalled();
+  });
+
   it('pairs the audiobook with the chosen EPUB, storing its hash and the language from the ebook', async () => {
     const { service, pairs, books, index } = setup();
     const result = await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);

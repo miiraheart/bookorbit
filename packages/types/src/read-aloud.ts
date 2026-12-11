@@ -290,6 +290,8 @@ export interface ReadAloudPreferences {
    */
   defaultLanguage: string | null;
   defaultGranularity?: ReadAloudGranularity;
+  /** Build a read-along as soon as an ebook is paired with an audiobook. Off unless turned on. */
+  autoBuildPairs?: boolean;
 }
 
 export const DEFAULT_READ_ALOUD_PREFERENCES: ReadAloudPreferences = { defaultLanguage: null };

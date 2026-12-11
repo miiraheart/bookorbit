@@ -1,0 +1,261 @@
+import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
+import type {
+  BookRequestMediaKind,
+  BulkRequestAction,
+  BulkRequestBatch,
+  BulkRequestHalfResult,
+  BulkRequestItemPayload,
+  CreateBulkRequestPayload,
+} from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { AuthService } from '../auth/auth.service';
+import { BookRequestService } from '../book-request/book-request.service';
+import { UserPreferencesService } from '../user-preferences/user-preferences.service';
+import { BookCompletionService } from './book-completion.service';
+import { BookRequestBulkRepository, type BulkBatchRow, type BulkItemRow } from './book-request-bulk.repository';
+import { availabilityQuery, half, halfFromError, halfFromSubmit, kindsFor, skipFromAvailability, stoppedHalves } from './bulk-plan';
+
+/** At least this long between two books, so a batch never stacks searches on the trackers. */
+export const BULK_MIN_GAP_MS = 15_000;
+/** The longest one book's search may hold the queue before the next goes anyway. */
+export const BULK_MAX_WAIT_MS = 180_000;
+const BULK_POLL_MS = 3_000;
+
+interface ItemOutcome {
+  halves: BulkRequestHalfResult[];
+  completionId: number | null;
+  stop: boolean;
+}
+
+/**
+ * Bulk requests, one book at a time. Each book goes through the request service the way its own
+ * button would send it; the next book waits until that one's search has finished (no two searches
+ * from a batch overlap), with a floor and a ceiling on the wait. Items are stored, so a restart
+ * resumes the batch, and an item caught mid-submit is sent again, which returns the request it
+ * already made.
+ */
+@Injectable()
+export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(BookRequestBulkService.name);
+  private running: Promise<void> | null = null;
+  private stopped = false;
+  /** Replaced in tests, so pacing runs on a fake clock. */
+  sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+  now = () => Date.now();
+
+  constructor(
+    private readonly repository: BookRequestBulkRepository,
+    private readonly requests: BookRequestService,
+    private readonly auth: AuthService,
+    private readonly completions: BookCompletionService,
+    private readonly preferences: UserPreferencesService,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    void this.kick();
+  }
+
+  onModuleDestroy(): void {
+    this.stopped = true;
+  }
+
+  async enqueue(payload: CreateBulkRequestPayload, user: RequestUser): Promise<BulkRequestBatch> {
+    if (payload.items.length === 0) throw new BadRequestException('Pick at least one book');
+    if (payload.items.length > MAX_BULK_REQUEST_ITEMS) throw new BadRequestException(`At most ${MAX_BULK_REQUEST_ITEMS} books at a time`);
+    const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
+    this.logger.log(
+      `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
+    );
+    void this.kick();
+    return this.getBatch(batchId, user);
+  }
+
+  async getBatch(batchId: number, user: RequestUser): Promise<BulkRequestBatch> {
+    const found = await this.repository.findBatch(batchId);
+    if (!found || found.batch.userId !== user.id) throw new NotFoundException('Bulk request not found');
+    return {
+      id: found.batch.id,
+      action: found.batch.action,
+      createdAt: found.batch.createdAt.toISOString(),
+      stoppedReason: found.batch.stoppedReason ?? null,
+      items: found.items.map((item) => ({
+        key: item.payload.key,
+        title: item.payload.title,
+        status: item.status,
+        halves: item.halves,
+        completionId: item.completionId,
+      })),
+    };
+  }
+
+  /** Starts working the queue unless it already is. Returns the run, for tests to await. */
+  kick(): Promise<void> | null {
+    if (this.stopped) return null;
+    this.running ??= this.drain()
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `[book_request.bulk] [fail] error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - bulk queue stopped`,
+        );
+      })
+      .finally(() => {
+        this.running = null;
+      });
+    return this.running;
+  }
+
+  private async drain(): Promise<void> {
+    while (!this.stopped) {
+      const next = await this.repository.nextItem();
+      if (!next) return;
+      const requestIds = await this.process(next.batch, next.item);
+      await this.pace(requestIds);
+    }
+  }
+
+  private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
+    await this.repository.markRunning(item.id);
+    const user = await this.auth.findActingUser(batch.userId);
+    if (!user) {
+      const halves = kindsFor(batch.action).map((mediaKind) =>
+        half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
+      );
+      await this.repository.finishItem(item.id, halves, null);
+      return [];
+    }
+
+    const outcome = await this.submitItem(batch.action, item.payload, user);
+    await this.repository.finishItem(item.id, outcome.halves, outcome.completionId);
+    if (outcome.stop) {
+      await this.repository.stopBatch(batch.id, 'selfServeLimit', () => stoppedHalves(batch.action, 'selfServeLimit'));
+      this.logger.log(`[book_request.bulk] [end] batchId=${batch.id} reason=selfServeLimit - bulk request stopped at the self-serve limit`);
+    }
+    return outcome.halves.filter((half) => half.outcome === 'requested' && half.requestId !== null).map((half) => half.requestId!);
+  }
+
+  /** One book: what is already there is skipped, the rest is asked for, a "complete" is tracked. */
+  async submitItem(action: BulkRequestAction, sent: BulkRequestItemPayload, user: RequestUser): Promise<ItemOutcome> {
+    const payload = await this.withDefaultLanguage(sent, user);
+    const kinds = kindsFor(action);
+    const availability = await this.requests.checkAvailability(
+      kinds.map((kind) => availabilityQuery(payload, kind)),
+      user,
+    );
+    const halves = new Map<BookRequestMediaKind, BulkRequestHalfResult>();
+    kinds.forEach((kind, index) => {
+      const skip = skipFromAvailability(kind, availability[index]);
+      if (skip) halves.set(kind, skip);
+    });
+
+    const wanted = kinds.filter((kind) => !halves.has(kind));
+    // A half already on the shelf is the book the other half is asked for from, so import pairing
+    // links the two as editions once it lands.
+    const ownedBookId = [...halves.values()].find((half) => half.reason === 'owned')?.bookId ?? null;
+    const sourceBookId = payload.targetBookId ?? ownedBookId;
+    let stop = false;
+
+    if (wanted.length === 2 && sourceBookId === null) {
+      try {
+        const pair = await this.requests.submitPair(
+          { ...this.work(payload), ebook: this.destination(payload, 'ebook'), audiobook: this.destination(payload, 'audiobook') },
+          user,
+        );
+        halves.set('ebook', halfFromSubmit('ebook', pair.ebook, user.id));
+        halves.set('audiobook', halfFromSubmit('audiobook', pair.audiobook, user.id));
+      } catch {
+        // A refusal of the pair refuses both halves; each is asked for alone to learn which one.
+      }
+    }
+    for (const kind of wanted) {
+      if (halves.has(kind) || stop) continue;
+      try {
+        const result = await this.requests.submit(
+          {
+            ...this.work(payload),
+            ...this.destination(payload, kind),
+            mediaKind: kind,
+            ...(sourceBookId !== null ? { targetBookId: sourceBookId, fromBookPage: true } : {}),
+          },
+          user,
+        );
+        halves.set(kind, halfFromSubmit(kind, result, user.id));
+      } catch (error) {
+        const refused = halfFromError(kind, error);
+        if (refused.half.reason === 'owned' && refused.half.bookId === null) refused.half.bookId = sourceBookId;
+        halves.set(kind, refused.half);
+        stop ||= refused.stop;
+      }
+    }
+    for (const kind of kinds) if (!halves.has(kind)) halves.set(kind, half(kind, { reason: 'selfServeLimit' }));
+
+    const ordered = kinds.map((kind) => halves.get(kind)!);
+    const completionId = action === 'complete' ? await this.startCompletion(payload, ordered, user) : null;
+    return { halves: ordered, completionId, stop };
+  }
+
+  /** A "complete" is tracked only when each half is either on the shelf or has a request to follow. */
+  private async startCompletion(payload: BulkRequestItemPayload, halves: BulkRequestHalfResult[], user: RequestUser): Promise<number | null> {
+    const side = (kind: BookRequestMediaKind) => {
+      const found = halves.find((half) => half.mediaKind === kind);
+      if (!found) return null;
+      if (found.reason === 'owned' && found.bookId !== null) return { requestId: null, bookId: found.bookId };
+      if (found.requestId !== null) return { requestId: found.requestId, bookId: null };
+      return null;
+    };
+    const ebook = side('ebook');
+    const audiobook = side('audiobook');
+    if (!ebook || !audiobook) return null;
+    return this.completions.start({ userId: user.id, title: payload.title, ebook, audiobook });
+  }
+
+  /** A book that names no language is asked for in the requester's default one, as the request form does. */
+  private async withDefaultLanguage(payload: BulkRequestItemPayload, user: RequestUser): Promise<BulkRequestItemPayload> {
+    if (payload.language?.trim()) return payload;
+    const { defaultLanguage } = await this.preferences.getBookRequestPreferences(user.id);
+    return defaultLanguage ? { ...payload, language: defaultLanguage } : payload;
+  }
+
+  /** Only what was picked, so a format with no pick keeps the instance default. */
+  private destination(payload: BulkRequestItemPayload, kind: BookRequestMediaKind) {
+    const picked = payload.destinations?.[kind];
+    return {
+      ...(picked?.targetLibraryId ? { targetLibraryId: picked.targetLibraryId } : {}),
+      ...(picked?.targetFolderId ? { targetFolderId: picked.targetFolderId } : {}),
+      ...(picked?.preferredFormats?.length ? { preferredFormats: picked.preferredFormats } : {}),
+    };
+  }
+
+  private work(payload: BulkRequestItemPayload) {
+    return {
+      title: payload.title,
+      ...(payload.subtitle ? { subtitle: payload.subtitle } : {}),
+      ...(payload.authors?.length ? { authors: payload.authors } : {}),
+      ...(payload.seriesName ? { seriesName: payload.seriesName } : {}),
+      ...(payload.seriesIndex !== undefined ? { seriesIndex: payload.seriesIndex } : {}),
+      ...(payload.isbn10 ? { isbn10: payload.isbn10 } : {}),
+      ...(payload.isbn13 ? { isbn13: payload.isbn13 } : {}),
+      ...(payload.publishedYear !== undefined ? { publishedYear: payload.publishedYear } : {}),
+      ...(payload.language ? { language: payload.language } : {}),
+      ...(payload.coverUrl ? { coverUrl: payload.coverUrl } : {}),
+      ...(payload.providerKey ? { providerKey: payload.providerKey } : {}),
+      ...(payload.providerId ? { providerId: payload.providerId } : {}),
+    };
+  }
+
+  /**
+   * Holds the queue after a book: never less than the floor, then for as long as one of its
+   * requests is still searching, up to the ceiling.
+   */
+  private async pace(requestIds: number[]): Promise<void> {
+    if (requestIds.length === 0) return;
+    const deadline = this.now() + BULK_MAX_WAIT_MS;
+    await this.sleep(BULK_MIN_GAP_MS);
+    while (!this.stopped && this.now() < deadline) {
+      const statuses = await this.repository.findRequestStatuses(requestIds);
+      if (![...statuses.values()].includes('searching')) return;
+      await this.sleep(BULK_POLL_MS);
+    }
+  }
+}

@@ -182,6 +182,7 @@ const READ_ALOUD_PREFERENCES_SCHEMA = z
       .nullable()
       .default(null),
     defaultGranularity: z.enum(['sentence', 'word']).optional(),
+    autoBuildPairs: z.boolean().optional(),
   })
   .strict() satisfies z.ZodType<ReadAloudPreferences>;
 
@@ -446,10 +447,12 @@ export class UserPreferencesService {
       throw new BadRequestException(`Invalid read-aloud preferences at "${issuePath}": ${issueMessage}`);
     }
 
-    const { defaultLanguage, defaultGranularity } = result.data;
+    const { defaultLanguage, defaultGranularity, autoBuildPairs } = result.data;
+    const languageOnly = defaultGranularity === undefined && autoBuildPairs === undefined;
     await this.repo.merge(userId, 'read-aloud', {
-      ...(defaultGranularity === undefined || 'defaultLanguage' in data ? { defaultLanguage } : {}),
+      ...(languageOnly || 'defaultLanguage' in data ? { defaultLanguage } : {}),
       ...(defaultGranularity === undefined ? {} : { defaultGranularity }),
+      ...(autoBuildPairs === undefined ? {} : { autoBuildPairs }),
     });
   }
 

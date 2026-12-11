@@ -9,6 +9,9 @@ import GoodreadsDetailCover from '@/features/goodreads/components/detail/Goodrea
 import GoodreadsDetailMain from '@/features/goodreads/components/detail/GoodreadsDetailMain.vue'
 import GoodreadsDetailRail from '@/features/goodreads/components/detail/GoodreadsDetailRail.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
+import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { formatNumber } from '@/i18n/formatters'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
@@ -31,6 +34,9 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 const book = useDiscoverBook(() => props.goodreadsId)
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
+const { hasPermission } = usePermissions()
+const { payloadFor } = useGoodreadsBulkPayloads()
+const completePayload = computed(() => (item.value && hasPermission('book_request_access') ? payloadFor(item.value) : null))
 const why = computed(() => {
   const current = item.value
   if (!current) return []
@@ -102,6 +108,9 @@ function handleReload() {
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
             </section>
+            <div v-if="completePayload" class="flex">
+              <GetCompleteButton :payload="completePayload" />
+            </div>
             <section v-if="cards.length" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-library">
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">

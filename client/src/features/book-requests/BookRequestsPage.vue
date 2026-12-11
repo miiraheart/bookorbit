@@ -40,6 +40,7 @@ import {
 import RequestDrawer from './components/RequestDrawer.vue'
 import NoRequestSourcesNotice from './components/NoRequestSourcesNotice.vue'
 import RequestBulkDock from './components/RequestBulkDock.vue'
+import BookCompletionPanel from '@/features/bulk-request/components/BookCompletionPanel.vue'
 import RequestEmptyState from './components/RequestEmptyState.vue'
 import RequestListPager from './components/RequestListPager.vue'
 import RequestListSkeleton from './components/RequestListSkeleton.vue'
@@ -879,6 +880,7 @@ const emptyMessage = computed(() => {
         @change="handleListChange"
         @update:density="handleDensity"
       />
+      <BookCompletionPanel v-if="activeTab === 'mine'" />
 
       <!-- Said once, here, rather than as the same sentence on every approved row below it. -->
       <div

@@ -22,6 +22,7 @@ import UnpairReadAlongOffer from '@/features/read-along-pairs/components/UnpairR
 import { useReadAlongList } from '@/features/read-along-pairs/composables/useReadAlongList'
 import ReadAlongRow from '../components/ReadAlongRow.vue'
 import ReadAlongSummaryBand from '../components/ReadAlongSummaryBand.vue'
+import ReadAlongAutoBuildToggle from '@/features/bulk-request/components/ReadAlongAutoBuildToggle.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -226,6 +227,7 @@ function handleCancelExact(): void {
 
     <ReadAlongSummaryBand :summary="list.summary.value" :active-status="list.status.value" @filter="handleFilter" />
     <p class="shrink-0 text-[12px] text-muted-foreground">{{ t('tools.readAlong.hint') }}</p>
+    <ReadAlongAutoBuildToggle />
 
     <UnpairReadAlongOffer v-if="unpaired" :result="unpaired.result" @done="handleUnpairDone" />
 

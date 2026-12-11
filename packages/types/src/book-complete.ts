@@ -1,0 +1,122 @@
+import type { BookRequestMediaKind, BookRequestStatus } from "./book-request";
+
+/**
+ * Asking for many books at once, and asking for a book "complete": its ebook and its audiobook,
+ * linked as editions, paired, and made into a read-along. Both are stored, so a restart picks up
+ * where it stopped.
+ */
+export const BULK_REQUEST_ACTIONS = ["ebook", "audiobook", "both", "complete"] as const;
+export type BulkRequestAction = (typeof BULK_REQUEST_ACTIONS)[number];
+
+/** How many books one bulk submission may hold. A page of a list, not the whole list. */
+export const MAX_BULK_REQUEST_ITEMS = 100;
+
+/** Where one format lands and what it prefers, as picked on the form the books were chosen from. */
+export interface BulkRequestDestination {
+  targetLibraryId?: number;
+  targetFolderId?: number;
+  preferredFormats?: string[];
+}
+
+/** One book of a bulk submission, described the way its own Request button would describe it. */
+export interface BulkRequestItemPayload {
+  /** The caller's own key for the card, echoed back so the sheet can find it. */
+  key: string;
+  title: string;
+  subtitle?: string;
+  authors?: string[];
+  seriesName?: string;
+  seriesIndex?: number;
+  isbn10?: string;
+  isbn13?: string;
+  publishedYear?: number;
+  language?: string;
+  coverUrl?: string;
+  providerKey?: string;
+  providerId?: string;
+  /** A book already on the shelf the request is made from, as its page's button does. */
+  targetBookId?: number;
+  /** Per format; a format left out lands where the instance default puts it. */
+  destinations?: Partial<Record<BookRequestMediaKind, BulkRequestDestination>>;
+}
+
+export interface CreateBulkRequestPayload {
+  action: BulkRequestAction;
+  items: BulkRequestItemPayload[];
+}
+
+/** Why one half of a book was not asked for. */
+export const BULK_SKIP_REASONS = ["owned", "possiblyOwned", "requested", "selfServeLimit"] as const;
+export type BulkSkipReason = (typeof BULK_SKIP_REASONS)[number];
+
+export interface BulkRequestHalfResult {
+  mediaKind: BookRequestMediaKind;
+  outcome: "requested" | "skipped" | "failed";
+  reason: BulkSkipReason | null;
+  /** The request it made or found, when there is one. */
+  requestId: number | null;
+  /** True when that request is one the viewer may open. */
+  requestVisible: boolean;
+  /** The book that made it a skip, when a copy is on the shelf. */
+  bookId: number | null;
+  /** A failure's own words. */
+  message: string | null;
+}
+
+export const BULK_ITEM_STATUSES = ["queued", "running", "done"] as const;
+export type BulkItemStatus = (typeof BULK_ITEM_STATUSES)[number];
+
+export interface BulkRequestItemState {
+  key: string;
+  title: string;
+  status: BulkItemStatus;
+  halves: BulkRequestHalfResult[];
+  /** The "complete" tracker the item started, for that action. */
+  completionId: number | null;
+}
+
+export interface BulkRequestBatch {
+  id: number;
+  action: BulkRequestAction;
+  createdAt: string;
+  items: BulkRequestItemState[];
+  /** Set when the batch stopped before its end, such as at the self-serve request limit. */
+  stoppedReason: BulkSkipReason | null;
+}
+
+/** Where one book's "complete" stands. Terminal: ready, attention, failed. */
+export const BOOK_COMPLETION_STATES = ["waiting", "linking", "pairing", "building", "review", "ready", "attention", "failed"] as const;
+export type BookCompletionState = (typeof BOOK_COMPLETION_STATES)[number];
+
+export const BOOK_COMPLETION_TERMINAL_STATES: readonly BookCompletionState[] = ["ready", "attention", "failed"];
+
+export const READ_ALONG_PROGRESS = ["none", "queued", "building", "review", "ready", "failed"] as const;
+export type ReadAlongProgress = (typeof READ_ALONG_PROGRESS)[number];
+
+export interface BookCompletionHalf {
+  requestId: number | null;
+  /** The request's status, or null where the book was already on the shelf. */
+  status: BookRequestStatus | null;
+  bookId: number | null;
+}
+
+/**
+ * Why a "complete" stopped. Codes, so the page can say it in the reader's language: a request that
+ * failed or was cancelled, editions that import pairing refused to link (`NOT_LINKED_*`), a pair
+ * or a read-along that could not be made.
+ */
+export interface BookCompletion {
+  id: number;
+  title: string;
+  state: BookCompletionState;
+  ebook: BookCompletionHalf;
+  audiobook: BookCompletionHalf;
+  paired: boolean;
+  readAlong: ReadAlongProgress;
+  readAlongJobId: string | null;
+  reason: string | null;
+  updatedAt: string;
+}
+
+/** The read-along setting: build one for every new ebook and audiobook pair. */
+export const READ_ALONG_AUTO_BUILD_SETTING_KEY = "read_along_auto_build_pairs";

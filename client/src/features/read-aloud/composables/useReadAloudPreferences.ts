@@ -11,6 +11,7 @@ const ENDPOINT = '/api/v1/user-preferences/read-aloud'
 export function useReadAloudPreferences() {
   const defaultLanguage = ref<string | null>(null)
   const defaultGranularity = ref<ReadAloudGranularity | null>(null)
+  const autoBuildPairs = ref(false)
   const loaded = ref(false)
   const saving = ref(false)
 
@@ -23,6 +24,7 @@ export function useReadAloudPreferences() {
       defaultLanguage.value = typeof stored === 'string' && stored ? stored : null
       const highlighting = body.settings?.defaultGranularity
       defaultGranularity.value = highlighting === 'word' || highlighting === 'sentence' ? highlighting : null
+      autoBuildPairs.value = body.settings?.autoBuildPairs === true
     } catch {
       // Without a saved default nothing is preselected, which the dialog already handles.
     } finally {
@@ -41,6 +43,7 @@ export function useReadAloudPreferences() {
       if (!response.ok) return false
       if (settings.defaultLanguage !== undefined) defaultLanguage.value = settings.defaultLanguage
       if (settings.defaultGranularity !== undefined) defaultGranularity.value = settings.defaultGranularity
+      if (settings.autoBuildPairs !== undefined) autoBuildPairs.value = settings.autoBuildPairs
       return true
     } catch {
       return false
@@ -57,5 +60,9 @@ export function useReadAloudPreferences() {
     return save({ defaultGranularity: value })
   }
 
-  return { defaultLanguage, defaultGranularity, loaded, saving, load, saveDefaultLanguage, saveDefaultGranularity }
+  function saveAutoBuildPairs(value: boolean) {
+    return save({ autoBuildPairs: value })
+  }
+
+  return { defaultLanguage, defaultGranularity, autoBuildPairs, loaded, saving, load, saveDefaultLanguage, saveDefaultGranularity, saveAutoBuildPairs }
 }

@@ -83,7 +83,7 @@ export function candidateTitle(candidate: MetadataCandidate): string {
  * A candidate's series index is a label ("01", "1.5"); a request stores a whole number. A request
  * for book 1.5 is still a request for that book, so narrow rather than refuse the submission.
  */
-function requestSeriesIndex(candidate: MetadataCandidate): number | null {
+export function requestSeriesIndex(candidate: MetadataCandidate): number | null {
   if (candidate.seriesIndex == null) return null
   const parsed = Number.parseFloat(candidate.seriesIndex)
   return Number.isFinite(parsed) ? Math.trunc(parsed) : null
@@ -491,7 +491,7 @@ function halfPayload(half: BookRequestPairHalfPayload): BookRequestPairHalfPaylo
   }
 }
 
-function normalizeCoverUrl(value: string | null | undefined): string | null {
+export function normalizeCoverUrl(value: string | null | undefined): string | null {
   if (!value) return null
   try {
     const protocol = new URL(value).protocol

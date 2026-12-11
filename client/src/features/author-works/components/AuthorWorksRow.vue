@@ -6,6 +6,11 @@ import type { AuthorWork, BookCard, BookRequestMediaKind } from '@bookorbit/type
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import ReadAlongPairPanel from '@/features/goodreads/components/readalong/ReadAlongPairPanel.vue'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import BulkSelectable from '@/features/bulk-request/components/BulkSelectable.vue'
+import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
+import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
+import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
 import type { AuthorWorksState } from '../composables/useAuthorWorks'
 import { AUTHOR_WORKS_MESSAGE_ROOT, installAuthorWorksMessages } from '../i18n'
 import { hardcoverBookUrl, toShelfRow } from '../lib/authorWorkRow'
@@ -30,6 +35,9 @@ function at(key: string, params: Record<string, unknown> = {}): string {
 const NO_CARDS: BookCard[] = []
 const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
 const entries = computed(() => props.state.visible.map((work) => ({ work, row: toShelfRow(work) })))
+const selection = useBulkSelection()
+const { payloadFor } = useGoodreadsBulkPayloads()
+const pageItems = computed(() => entries.value.map((entry) => payloadFor(entry.row)))
 const listStyle = computed(() =>
   props.layout === 'grid'
     ? { gap: `${portraitGridGap.value}px`, gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${portraitCoverSize.value}px), 1fr))` }
@@ -64,12 +72,18 @@ function handleChanged() {
 function handleToggleAll() {
   props.state.toggleShowAll()
 }
+
+function handleSelect(row: ReturnType<typeof toShelfRow>) {
+  selection.toggle(payloadFor(row))
+}
 </script>
 
 <template>
   <section v-if="state.remote.length > 0" data-testid="author-works-remote">
     <div class="mb-2 flex items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-foreground">{{ at('notInLibrary') }}</h3>
+      <span class="flex-1" />
+      <BulkSelectToggle v-if="state.canRequest" :selecting="selection.selecting.value" @start="selection.start" @stop="selection.stop" />
       <button
         v-if="state.minorCount > 0"
         type="button"
@@ -83,17 +97,19 @@ function handleToggleAll() {
     </div>
     <ul :class="layout === 'grid' ? 'grid w-full items-start' : 'flex items-start gap-6 overflow-x-auto pb-2'" :style="listStyle">
       <li v-for="entry in entries" :key="entry.work.slug" class="author-work flex min-w-0 flex-col gap-1" :class="itemWidth" data-testid="author-work">
-        <GoodreadsRemoteCard
-          plain
-          :row="entry.row"
-          :can-request="state.canRequest"
-          :busy="state.requestingSlug !== null"
-          show-label
-          :read-along-access="state.readAlongAccess"
-          @open="handleOpen(entry.work)"
-          @request="handleRequest(entry.work, $event)"
-          @read-along="handleReadAlong(entry.work)"
-        />
+        <BulkSelectable :selecting="selection.selecting.value" :selected="selection.isSelected(entry.row.key)" :title="entry.work.title" @toggle="handleSelect(entry.row)">
+          <GoodreadsRemoteCard
+            plain
+            :row="entry.row"
+            :can-request="state.canRequest"
+            :busy="state.requestingSlug !== null"
+            show-label
+            :read-along-access="state.readAlongAccess"
+            @open="handleOpen(entry.work)"
+            @request="handleRequest(entry.work, $event)"
+            @read-along="handleReadAlong(entry.work)"
+          />
+        </BulkSelectable>
         <p class="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" data-testid="author-work-stats">
           <template v-if="entry.work.rating !== null">
             <Star class="size-3 shrink-0 fill-current text-primary" aria-hidden="true" />
@@ -104,6 +120,7 @@ function handleToggleAll() {
         </p>
       </li>
     </ul>
+    <BulkRequestDock v-if="state.canRequest" :selection="selection" :page-items="pageItems" @sent="handleChanged" />
     <ReadAlongPairPanel
       :open="state.readAlongRow !== null"
       :row="state.readAlongRow"

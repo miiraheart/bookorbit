@@ -11,6 +11,8 @@ import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
 import { announcePossiblyOwned, possiblyOwnedRefusal } from '../possiblyOwned'
 import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-class'
+import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
+import { libraryBookPayload } from '@/features/bulk-request/lib/payload'
 
 /**
  * The format a book does not have yet, offered beside the book's own actions: an ebook's missing
@@ -32,6 +34,7 @@ const { missing, state, requestId, requestStatus, ownedBookId, possiblyOwnedBook
   useMissingFormatRequest(toRef(props, 'book'), enabled)
 
 const visible = computed(() => enabled.value && missing.value !== null)
+const completePayload = computed(() => libraryBookPayload(props.book))
 const audio = computed(() => missing.value === 'audiobook')
 const icon = computed(() => (audio.value ? Headphones : BookOpen))
 const groupLabel = computed(() => (audio.value ? t('bookRequests.missingFormat.labelAudiobook') : t('bookRequests.missingFormat.labelEbook')))
@@ -184,6 +187,9 @@ async function handleRequest(requestAnyway = false) {
       <p v-if="destinationText" class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="missing-format-destination">
         {{ destinationText }}
       </p>
+      <div class="mt-2">
+        <GetCompleteButton :payload="completePayload" />
+      </div>
     </template>
   </div>
 </template>

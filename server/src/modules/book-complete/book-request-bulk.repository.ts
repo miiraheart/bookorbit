@@ -1,0 +1,94 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { BulkRequestAction, BulkRequestHalfResult, BulkRequestItemPayload, BulkSkipReason } from '@bookorbit/types';
+
+import { DB } from '../../db';
+import * as schema from '../../db/schema';
+import { bookRequestBulkBatches, bookRequestBulkItems } from '../../db/schema';
+
+type Db = NodePgDatabase<typeof schema>;
+
+export type BulkBatchRow = typeof bookRequestBulkBatches.$inferSelect;
+export type BulkItemRow = typeof bookRequestBulkItems.$inferSelect;
+
+@Injectable()
+export class BookRequestBulkRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  async createBatch(userId: number, action: BulkRequestAction, items: BulkRequestItemPayload[]): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      const [batch] = await tx.insert(bookRequestBulkBatches).values({ userId, action }).returning({ id: bookRequestBulkBatches.id });
+      await tx.insert(bookRequestBulkItems).values(items.map((payload, position) => ({ batchId: batch.id, position, payload })));
+      return batch.id;
+    });
+  }
+
+  async findBatch(batchId: number): Promise<{ batch: BulkBatchRow; items: BulkItemRow[] } | null> {
+    const [batch] = await this.db.select().from(bookRequestBulkBatches).where(eq(bookRequestBulkBatches.id, batchId));
+    if (!batch) return null;
+    const items = await this.db
+      .select()
+      .from(bookRequestBulkItems)
+      .where(eq(bookRequestBulkItems.batchId, batchId))
+      .orderBy(asc(bookRequestBulkItems.position));
+    return { batch, items };
+  }
+
+  /**
+   * The next item to work on: one left running by a restart first, then the oldest queued one of
+   * the oldest batch that has not stopped.
+   */
+  async nextItem(): Promise<{ item: BulkItemRow; batch: BulkBatchRow } | null> {
+    const [row] = await this.db
+      .select({ item: bookRequestBulkItems, batch: bookRequestBulkBatches })
+      .from(bookRequestBulkItems)
+      .innerJoin(bookRequestBulkBatches, eq(bookRequestBulkBatches.id, bookRequestBulkItems.batchId))
+      .where(and(inArray(bookRequestBulkItems.status, ['running', 'queued']), sql`${bookRequestBulkBatches.stoppedReason} is null`))
+      .orderBy(
+        sql`case when ${bookRequestBulkItems.status} = 'running' then 0 else 1 end`,
+        asc(bookRequestBulkItems.batchId),
+        asc(bookRequestBulkItems.position),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** The status of each request, for pacing: a request still searching holds the queue. */
+  async findRequestStatuses(requestIds: number[]): Promise<Map<number, string>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: schema.bookRequests.id, status: schema.bookRequests.status })
+      .from(schema.bookRequests)
+      .where(inArray(schema.bookRequests.id, requestIds));
+    return new Map(rows.map((row) => [row.id, row.status]));
+  }
+
+  async markRunning(itemId: number): Promise<void> {
+    await this.db.update(bookRequestBulkItems).set({ status: 'running', updatedAt: new Date() }).where(eq(bookRequestBulkItems.id, itemId));
+  }
+
+  async finishItem(itemId: number, halves: BulkRequestHalfResult[], completionId: number | null): Promise<void> {
+    await this.db
+      .update(bookRequestBulkItems)
+      .set({ status: 'done', halves, completionId, updatedAt: new Date() })
+      .where(eq(bookRequestBulkItems.id, itemId));
+  }
+
+  /** Ends a batch early: its queued items are closed with the same reason on each half. */
+  async stopBatch(batchId: number, reason: BulkSkipReason, halvesFor: (payload: BulkRequestItemPayload) => BulkRequestHalfResult[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.update(bookRequestBulkBatches).set({ stoppedReason: reason }).where(eq(bookRequestBulkBatches.id, batchId));
+      const left = await tx
+        .select({ id: bookRequestBulkItems.id, payload: bookRequestBulkItems.payload })
+        .from(bookRequestBulkItems)
+        .where(and(eq(bookRequestBulkItems.batchId, batchId), eq(bookRequestBulkItems.status, 'queued')));
+      for (const item of left) {
+        await tx
+          .update(bookRequestBulkItems)
+          .set({ status: 'done', halves: halvesFor(item.payload), updatedAt: new Date() })
+          .where(eq(bookRequestBulkItems.id, item.id));
+      }
+    });
+  }
+}

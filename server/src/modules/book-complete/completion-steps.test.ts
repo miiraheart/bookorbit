@@ -1,0 +1,161 @@
+import { LINK_GRACE_MS, nextCompletionStep, readAlongProgress, type CompletionSnapshot, type RequestSnapshot } from './completion-steps';
+
+const NOW = new Date('2026-12-11T12:00:00Z');
+
+function request(status: string, matchedBookId: number | null = null, failureCode: string | null = null): RequestSnapshot {
+  return { status, matchedBookId, failureCode };
+}
+
+function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapshot {
+  return {
+    ebookBookId: null,
+    audiobookBookId: null,
+    ebookRequest: request('searching'),
+    audiobookRequest: request('downloading'),
+    linked: false,
+    pairedEbookBookId: null,
+    job: null,
+    readAlongMade: false,
+    bothLandedAt: null,
+    now: NOW,
+    ...overrides,
+  };
+}
+
+const landed = { ebookRequest: request('available', 10), audiobookRequest: request('available', 20) };
+
+describe('nextCompletionStep', () => {
+  it('waits while either request is still on its way', () => {
+    expect(nextCompletionStep(snapshot())).toEqual({ kind: 'wait', state: 'waiting', ebookBookId: null, audiobookBookId: null });
+    expect(nextCompletionStep(snapshot({ ebookRequest: request('available', 10) }))).toEqual({
+      kind: 'wait',
+      state: 'waiting',
+      ebookBookId: 10,
+      audiobookBookId: null,
+    });
+  });
+
+  it('takes a half already on the shelf as landed', () => {
+    expect(nextCompletionStep(snapshot({ ebookRequest: null, ebookBookId: 10, audiobookRequest: request('available', 20) }))).toMatchObject({
+      kind: 'wait',
+      state: 'linking',
+    });
+  });
+
+  it.each(['failed', 'cancelled', 'rejected'])('stops when a request is %s', (status) => {
+    expect(nextCompletionStep(snapshot({ audiobookRequest: request(status) }))).toEqual({
+      kind: 'settle',
+      state: 'failed',
+      reason: `REQUEST_${status.toUpperCase()}`,
+      jobId: null,
+    });
+  });
+
+  it('waits for import pairing to link the editions, and never links on its own', () => {
+    expect(nextCompletionStep(snapshot({ ...landed, bothLandedAt: NOW }))).toEqual({
+      kind: 'wait',
+      state: 'linking',
+      ebookBookId: 10,
+      audiobookBookId: 20,
+    });
+  });
+
+  it('carries on when a request that failed is retried', () => {
+    expect(nextCompletionStep(snapshot({ ebookRequest: request('searching') }))).toMatchObject({ kind: 'wait', state: 'waiting' });
+  });
+
+  it('carries on once a person links editions that import pairing would not', () => {
+    const refused = { ...landed, audiobookRequest: request('available', 20, 'NOT_LINKED_EDITION') };
+    expect(nextCompletionStep(snapshot({ ...refused, linked: true }))).toEqual({ kind: 'pair', ebookBookId: 10, audiobookBookId: 20 });
+  });
+
+  it('asks a person when import pairing said why it did not link', () => {
+    expect(nextCompletionStep(snapshot({ ...landed, audiobookRequest: request('available', 20, 'NOT_LINKED_LANGUAGE') }))).toEqual({
+      kind: 'settle',
+      state: 'attention',
+      reason: 'NOT_LINKED_LANGUAGE',
+      jobId: null,
+    });
+  });
+
+  it('asks a person when the editions stay unlinked past the grace period', () => {
+    const since = new Date(NOW.getTime() - LINK_GRACE_MS);
+    expect(nextCompletionStep(snapshot({ ...landed, bothLandedAt: since }))).toMatchObject({
+      kind: 'settle',
+      state: 'attention',
+      reason: 'NOT_LINKED',
+    });
+    const recent = new Date(NOW.getTime() - LINK_GRACE_MS + 1000);
+    expect(nextCompletionStep(snapshot({ ...landed, bothLandedAt: recent }))).toMatchObject({ kind: 'wait', state: 'linking' });
+  });
+
+  it('pairs linked editions, and pairs again when the audiobook is paired with another ebook', () => {
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true }))).toEqual({ kind: 'pair', ebookBookId: 10, audiobookBookId: 20 });
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 99 }))).toEqual({
+      kind: 'pair',
+      ebookBookId: 10,
+      audiobookBookId: 20,
+    });
+  });
+
+  it('builds straight away when the missing format landed in the same book', () => {
+    const sameBook = { ebookRequest: null, ebookBookId: 10, audiobookRequest: request('available', 10) };
+    expect(nextCompletionStep(snapshot(sameBook))).toEqual({ kind: 'build', ebookBookId: 10, audiobookBookId: 10 });
+    expect(nextCompletionStep(snapshot({ ...sameBook, job: { id: 'j', status: 'processing' } }))).toMatchObject({
+      kind: 'settle',
+      state: 'building',
+    });
+  });
+
+  it('links two editions that were both on the shelf, since no import will', () => {
+    expect(nextCompletionStep(snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20 }))).toEqual({
+      kind: 'link',
+      ebookBookId: 10,
+      audiobookBookId: 20,
+    });
+  });
+
+  it('is ready without a new job when the read-along was already made from this EPUB', () => {
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, readAlongMade: true }))).toEqual({
+      kind: 'settle',
+      state: 'ready',
+      reason: null,
+      jobId: null,
+    });
+  });
+
+  it('queues the read-along once paired', () => {
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10 }))).toEqual({
+      kind: 'build',
+      ebookBookId: 10,
+      audiobookBookId: 20,
+    });
+  });
+
+  it.each([
+    ['queued', 'building', null],
+    ['processing', 'building', null],
+    ['awaiting_review', 'review', null],
+    ['completed', 'ready', null],
+    ['completed_with_warnings', 'ready', null],
+    ['failed', 'failed', 'READ_ALONG_FAILED'],
+    ['cancelled', 'failed', 'READ_ALONG_CANCELLED'],
+  ])('follows a %s read-along job to %s', (status, state, reason) => {
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, job: { id: 'j1', status } }))).toEqual({
+      kind: 'settle',
+      state,
+      reason,
+      jobId: 'j1',
+    });
+  });
+
+  it('shows the read-along column from the job', () => {
+    expect(readAlongProgress('waiting', null)).toBe('none');
+    expect(readAlongProgress('ready', null)).toBe('ready');
+    expect(readAlongProgress('building', 'queued')).toBe('queued');
+    expect(readAlongProgress('building', 'processing')).toBe('building');
+    expect(readAlongProgress('review', 'awaiting_review')).toBe('review');
+    expect(readAlongProgress('ready', 'completed')).toBe('ready');
+    expect(readAlongProgress('failed', 'failed')).toBe('failed');
+  });
+});

@@ -7,9 +7,12 @@ import type { BookRequestMediaKind, DiscoverItem, DiscoverListPage } from '@book
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { formatRelativeTimeFromNow } from '@/i18n/formatters'
 import { ApiError } from '@/lib/api-json'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
 import { fetchDiscoverList, loadMoreDiscoverList } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCard from '../components/DiscoverCard.vue'
+import { provideDiscoverBulk, uniquePayloads } from '../composables/useDiscoverBulk'
 import { useDiscoverRequest } from '../composables/useDiscoverRequest'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
@@ -31,6 +34,8 @@ const error = ref<string | null>(null)
 const moreError = ref<string | null>(null)
 const sheet = useDiscoverSheet()
 const requests = useDiscoverRequest(() => load(true))
+const { selection, payloadFor } = provideDiscoverBulk()
+const pageItems = computed(() => uniquePayloads(page.value?.items ?? [], payloadFor))
 
 function explain(reason: unknown): string {
   if (reason instanceof ApiError && reason.status === 429) {
@@ -70,6 +75,10 @@ function handleOpen(item: DiscoverItem) {
   sheet.open(item)
 }
 
+function handleBulkSent() {
+  void load(true)
+}
+
 function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
   void requests.request(item, kind)
 }
@@ -96,6 +105,7 @@ watch(id, () => void load(), { immediate: true })
         <a :href="goodreadsUrl" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs hover:text-foreground">
           <ExternalLink class="size-3.5" aria-hidden="true" />{{ dt('list.openOnGoodreads') }}
         </a>
+        <BulkSelectToggle v-if="requests.canRequest.value && page.items.length > 0" class="ml-auto" :selecting="selection.selecting.value" @start="selection.start" @stop="selection.stop" />
       </p>
     </header>
 
@@ -127,6 +137,7 @@ watch(id, () => void load(), { immediate: true })
       </div>
     </template>
 
+    <BulkRequestDock v-if="requests.canRequest.value" :selection="selection" :page-items="pageItems" @sent="handleBulkSent" />
     <DiscoverBookSheet :goodreads-id="sheet.openBookId.value" @close="handleCloseSheet" />
   </div>
 </template>
