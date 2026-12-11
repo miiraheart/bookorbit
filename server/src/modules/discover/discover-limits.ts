@@ -75,6 +75,7 @@ export function normalizePreferences(data: Record<string, unknown> | null): Disc
     hidden: [...new Set(hidden.filter((key): key is DiscoverShelfKey => typeof key === 'string' && KNOWN.has(key)))],
     hiddenBooks: hiddenEntries(data?.hiddenBooks),
     hiddenAuthors: hiddenEntries(data?.hiddenAuthors).map((entry) => ({ ...entry, key: authorKey(entry.key) })),
+    hiddenLists: hiddenEntries(data?.hiddenLists),
   };
 }
 
@@ -83,6 +84,7 @@ export interface PreferencesBody {
   hidden?: unknown;
   hiddenBooks?: unknown;
   hiddenAuthors?: unknown;
+  hiddenLists?: unknown;
 }
 
 /**
@@ -90,8 +92,8 @@ export interface PreferencesBody {
  * rather than silently dropped. A part the save leaves out keeps what is stored.
  */
 export function validatePreferences(body: PreferencesBody, stored: DiscoverShelfPreferences): DiscoverShelfPreferences {
-  const entries = (value: unknown, field: string): DiscoverHiddenEntry[] => {
-    if (value === undefined) return field === 'hiddenBooks' ? stored.hiddenBooks : stored.hiddenAuthors;
+  const entries = (value: unknown, field: 'hiddenBooks' | 'hiddenAuthors' | 'hiddenLists'): DiscoverHiddenEntry[] => {
+    if (value === undefined) return stored[field];
     if (!Array.isArray(value) || value.length > HIDDEN_LIMIT || !value.every(isHiddenEntry)) {
       throw new BadRequestException(`${field} must list at most ${HIDDEN_LIMIT} entries with a key, a label and a date`);
     }
@@ -108,5 +110,6 @@ export function validatePreferences(body: PreferencesBody, stored: DiscoverShelf
     hidden: body.hidden === undefined ? stored.hidden : check(body.hidden, 'hidden'),
     hiddenBooks: entries(body.hiddenBooks, 'hiddenBooks'),
     hiddenAuthors: entries(body.hiddenAuthors, 'hiddenAuthors'),
+    hiddenLists: entries(body.hiddenLists, 'hiddenLists'),
   });
 }

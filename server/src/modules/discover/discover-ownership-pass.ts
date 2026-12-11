@@ -13,14 +13,28 @@ async function bookPage(fetcher: DiscoverFetcher, goodreadsId: string): Promise<
   return facts;
 }
 
+/** One work check: a book page for a Goodreads id, an ISBN lookup for an ISBN; the answer is kept either way. */
+async function checkKey(fetcher: DiscoverFetcher, store: MatchStore, key: string, now: number): Promise<void> {
+  const [kind, value] = key.split(':') as ['gr' | 'isbn', string];
+  if (kind === 'gr') {
+    await store.saveMatch(key, value, new Date(now), (await bookPage(fetcher, value)).workId);
+    return;
+  }
+  const path = `/book/auto_complete?format=json&q=${value}`;
+  const body = await fetcher.page(path);
+  const hits = body === null ? [] : parseAutocomplete(body);
+  if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
+  await store.saveMatch(key, hits[0]?.goodreadsId ?? null, new Date(now), hits[0]?.workId ?? null);
+}
+
 /**
  * Book checks after a pass, within `budget` requests, each answer kept:
- * - first, the edition language of books a French prize lists (Goodreads may list a translation, which the
- *   French filter then leaves out);
- * - then, whether library copies titled like a Discover book are that book: each side's Goodreads work is read
- *   (a book page for a Goodreads id, an ISBN lookup for an ISBN), books on the shelves' first places first,
- *   so a copy shows as owned only when the works agree.
- * Returns the requests spent.
+ * - ownership first: whether library copies titled like a Discover book are that book, each side's Goodreads
+ *   work read once, books on the shelves' first places first, so a copy shows as owned only when the works agree;
+ * - then the edition language of books a French prize lists (Goodreads may list a translation, which the French
+ *   filter then leaves out).
+ * Ownership gets at least `budget - editionChecksPerNight` checks and editions at most `editionChecksPerNight`;
+ * whichever queue runs short leaves the rest to the other. Returns the requests spent.
  */
 export async function settleOwnership(
   fetcher: DiscoverFetcher,
@@ -29,33 +43,22 @@ export async function settleOwnership(
   now: number,
   budget: number,
 ): Promise<number> {
-  let spent = 0;
-  for (const goodreadsId of await holdings.uncheckedPrizeEditions(budget)) {
-    spent += 1;
-    const facts = await bookPage(fetcher, goodreadsId);
-    await holdings.saveEditionLanguage(goodreadsId, facts.language);
-    await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
-  }
-  if (spent >= budget) return spent;
-  const pairs = await holdings.unsettledPairs(new Date(now - DISCOVER_OWNERSHIP.retryMissAfterMs), budget - spent);
+  const editions = await holdings.uncheckedPrizeEditions(budget);
+  const pairs = await holdings.unsettledPairs(new Date(now - DISCOVER_OWNERSHIP.retryMissAfterMs), budget);
   const keys = [...new Set(pairs.flatMap((pair) => [pair.itemKey, pair.libraryKey]))];
   const known = await store.matches(keys);
   const due = keys.filter((key) => {
     const kept = known.get(key);
     return !kept?.workId && !(kept && now - kept.checkedAt.getTime() < DISCOVER_OWNERSHIP.retryMissAfterMs);
   });
-  for (const key of due.slice(0, budget - spent)) {
-    spent += 1;
-    const [kind, value] = key.split(':') as ['gr' | 'isbn', string];
-    if (kind === 'gr') {
-      await store.saveMatch(key, value, new Date(now), (await bookPage(fetcher, value)).workId);
-      continue;
-    }
-    const path = `/book/auto_complete?format=json&q=${value}`;
-    const body = await fetcher.page(path);
-    const hits = body === null ? [] : parseAutocomplete(body);
-    if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
-    await store.saveMatch(key, hits[0]?.goodreadsId ?? null, new Date(now), hits[0]?.workId ?? null);
+  const editionShare = Math.min(editions.length, DISCOVER_OWNERSHIP.editionChecksPerNight);
+  const ownershipChecks = due.slice(0, budget - editionShare);
+  const editionChecks = editions.slice(0, budget - ownershipChecks.length);
+  for (const key of ownershipChecks) await checkKey(fetcher, store, key, now);
+  for (const goodreadsId of editionChecks) {
+    const facts = await bookPage(fetcher, goodreadsId);
+    await holdings.saveEditionLanguage(goodreadsId, facts.language);
+    await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
   }
-  return spent;
+  return ownershipChecks.length + editionChecks.length;
 }

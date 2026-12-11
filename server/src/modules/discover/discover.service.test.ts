@@ -7,9 +7,10 @@ import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverItemsService } from './discover-items.service';
+import { storedList } from './discover-refresh.test-helpers';
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
-import type { DiscoverListsRepository } from './discover-lists.repository';
+import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
 import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
 import { EMPTY_HISTORY, type ChartHistory } from './discover-rankings';
@@ -36,6 +37,7 @@ function setup(
     held?: Record<string, number[]>;
     read?: number[];
     sources?: Record<string, unknown>;
+    lists?: StoredDiscoverList[];
   } = {},
 ) {
   const entries = options.entries ?? [];
@@ -87,7 +89,7 @@ function setup(
   const pages = new DiscoverPageService(
     repo as unknown as DiscoverRepository,
     history as unknown as DiscoverHistoryRepository,
-    { all: () => Promise.resolve([]) } as unknown as DiscoverListsRepository,
+    { all: () => Promise.resolve(options.lists ?? []) } as unknown as DiscoverListsRepository,
     users as unknown as DiscoverUserRepository,
     { findSnapshot: () => Promise.resolve(null) } as unknown as GoodreadsRepository,
     items as unknown as DiscoverItemsService,
@@ -185,7 +187,13 @@ describe('DiscoverService', () => {
     const { discover, users } = setup();
     const saved = await discover.savePreferences(user, { order: ['hidden-gems'], hidden: ['top-year'] });
     expect(saved.order[0]).toBe('hidden-gems');
-    expect(users.savePreferences).toHaveBeenCalledWith(1, { order: saved.order, hidden: ['top-year'], hiddenBooks: [], hiddenAuthors: [] });
+    expect(users.savePreferences).toHaveBeenCalledWith(1, {
+      order: saved.order,
+      hidden: ['top-year'],
+      hiddenBooks: [],
+      hiddenAuthors: [],
+      hiddenLists: [],
+    });
     await expect(discover.savePreferences(user, { order: ['x'], hidden: [] })).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -196,5 +204,15 @@ describe('DiscoverService', () => {
     expect(page.disabledSources).toEqual(['goodreads-charts']);
     const prepared = (items.prepare.mock.calls[0] as unknown as [unknown, { id: number }[]])[1].map((item) => item.id);
     expect(prepared).not.toContain(1);
+  });
+
+  it('leaves out the public lists she hid', async () => {
+    const lists = ['1', '2', '3', '4', '5'].map((id) => storedList(id, { fantasy: Number(id) }));
+    const shown = async (preferences: Record<string, unknown> | null) => {
+      const page = await setup({ lists, preferences }).pages.page(user, 'fantasy', 'all');
+      return page.shelves.find((shelf) => shelf.key === 'public-lists')?.lists.map((list) => list.id);
+    };
+    expect(await shown(null)).toEqual(['1', '2', '3', '4', '5']);
+    expect(await shown({ hiddenLists: [{ key: '1', label: 'List 1', hiddenAt: '2026-12-11T17:00:00.000Z' }] })).toEqual(['2', '3', '4', '5']);
   });
 });

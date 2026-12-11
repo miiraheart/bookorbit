@@ -97,19 +97,27 @@ describe('Settling ownership by Goodreads work', () => {
     ]);
   });
 
-  it('checks first the edition language of books a French prize lists, then the pairs, within the allowance', async () => {
-    const { run, paths, saved, holdings } = setup(
-      [{ itemKey: 'gr:2767052', libraryKey: 'gr:18626858' }],
-      {},
-      (path) => (path === '/book/show/111' ? fixture('book-work-2767052.html') : null),
-      ['111', '222'],
-    );
-    expect(await run(3)).toBe(3);
-    expect(paths).toEqual(['/book/show/111', '/book/show/222', '/book/show/2767052']);
-    expect((holdings as unknown as { languages: [string, string][] }).languages).toEqual([
-      ['111', 'english'],
-      ['222', ''],
-    ]);
+  it('gives ownership at least 25 of the 40 checks and prize editions at most 15, either taking what the other leaves', async () => {
+    const pairs = [...Array(40).keys()].map((n) => ({ itemKey: `gr:${1000 + n}`, libraryKey: `gr:${2000 + n}` }));
+    const editions = [...Array(30).keys()].map((n) => String(3000 + n));
+    const edition = (path: string) => /\/book\/show\/3\d{3}$/.test(path);
+    const busy = setup(pairs, {}, () => null, editions);
+    expect(await busy.run(40)).toBe(40);
+    expect(busy.paths.filter((path) => !edition(path))).toHaveLength(25);
+    expect(busy.paths.filter(edition)).toHaveLength(15);
+    expect(busy.paths[0]).toBe('/book/show/1000');
+    const fewPairs = setup(pairs.slice(0, 2), {}, () => null, editions);
+    expect(await fewPairs.run(40)).toBe(34);
+    expect(fewPairs.paths.filter(edition)).toHaveLength(30);
+    const fewEditions = setup(pairs, {}, () => null, editions.slice(0, 3));
+    expect(await fewEditions.run(40)).toBe(40);
+    expect(fewEditions.paths.filter(edition)).toHaveLength(3);
+  });
+
+  it('keeps the edition language of a book a French prize lists', async () => {
+    const { run, saved, holdings } = setup([], {}, (path) => (path === '/book/show/111' ? fixture('book-work-2767052.html') : null), ['111']);
+    expect(await run(40)).toBe(1);
+    expect((holdings as unknown as { languages: [string, string][] }).languages).toEqual([['111', 'english']]);
     expect(saved[0]).toEqual(['gr:111', '111', 'now', '2792775']);
   });
 
