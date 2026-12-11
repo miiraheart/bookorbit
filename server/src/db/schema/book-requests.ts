@@ -60,6 +60,9 @@ export const bookRequests = pgTable(
     isbn13: varchar('isbn13', { length: 20 }),
     publishedYear: integer('published_year'),
     language: varchar('language', { length: 20 }),
+    // The request named a language nobody could read and nothing settled it, so it is left to a
+    // person rather than grabbed with no language filter.
+    languageUnknown: boolean('language_unknown').notNull().default(false),
     coverUrl: text('cover_url'),
     providerKey: varchar('provider_key', { length: 50 }),
     providerId: varchar('provider_id', { length: 255 }),

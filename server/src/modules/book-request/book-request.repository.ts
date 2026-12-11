@@ -1195,6 +1195,20 @@ export class BookRequestRepository {
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 
+  /** The languages a library's books state, most common first, as the metadata writes them. */
+  async findLibraryBookLanguages(libraryId: number, limit = 5): Promise<string[]> {
+    const { bookMetadata } = schema;
+    const rows = await this.db
+      .select({ language: bookMetadata.language })
+      .from(books)
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .where(and(eq(books.libraryId, libraryId), isNotNull(bookMetadata.language)))
+      .groupBy(bookMetadata.language)
+      .orderBy(desc(count()))
+      .limit(limit);
+    return rows.map((row) => row.language).filter((language): language is string => language !== null);
+  }
+
   /**
    * The fallback destination when a request names a library but no folder. Finalize refuses to
    * resolve a destination without one, and the Book Dock's global default folder is usually unset

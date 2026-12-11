@@ -388,18 +388,27 @@ describe('requestImportIdentity', () => {
     expect(filedAs(request, HARPMAN_TAGS, null, ebook)?.language).toBe('en');
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null, ebook)?.language).toBe('en');
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fr' } as BookDockMetadata, null, ebook)?.language).toBe('fr');
-    expect(filedAs(request, HARPMAN_TAGS, { ...agreeing, language: 'en-GB' } as BookDockMetadata, ebook)?.language).toBe('en');
+    expect(filedAs(request, HARPMAN_TAGS, { ...agreeing, language: 'en-GB' } as BookDockMetadata, ebook)?.language).toBe('en-GB');
     expect(filedAs(request, HARPMAN_TAGS, null)?.language ?? null).toBeNull();
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null)?.language ?? null).toBeNull();
   });
 
-  it('files a language stated as a name or a long code as its two-letter code, and never a junk code', () => {
+  it('files a language stated as a name as its code, keeps a code as written, and never files a junk code', () => {
     const request = { ...HARPMAN_REQUEST, language: 'en' };
     const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'], language: 'fr' };
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'English' } as BookDockMetadata, null)?.language).toBe('en');
-    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fra' } as BookDockMetadata, null)?.language).toBe('fr');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fra' } as BookDockMetadata, null)?.language).toBe('fra');
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'eee' } as BookDockMetadata, null, ebook)?.language).toBe('fr');
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'XXX' } as BookDockMetadata, null)?.language ?? null).toBeNull();
+  });
+
+  it('keeps a well-formed tag the file states as written, even one the request list does not offer', () => {
+    const request = { ...HARPMAN_REQUEST, language: 'en' };
+    for (const tag of ['en-US', 'pt-BR', 'fil', 'yue', 'haw', 'be']) {
+      expect(filedAs(request, { ...HARPMAN_TAGS, language: tag } as BookDockMetadata, null)?.language).toBe(tag);
+    }
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'English (US)' } as BookDockMetadata, null)?.language).toBe('en');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'Belarusian' } as BookDockMetadata, null)?.language).toBe('be');
   });
 
   describe('a French book asked for from an English interface, with no book to be made from', () => {

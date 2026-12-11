@@ -264,6 +264,8 @@ export const BOOK_REQUEST_HANDBACK_CODES = [
   "ALL_TRIED",
   /** Nothing cleared the operator's score floor. Carries `floor`. */
   "BELOW_SCORE_FLOOR",
+  /** The book's language could not be read and nothing settled it, so a person picks the release. */
+  "LANGUAGE_UNKNOWN",
   /** Everything good enough was ruled out by an earlier refusal in the same pass. */
   "ALL_BLOCKED",
   /**

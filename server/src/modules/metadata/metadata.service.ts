@@ -748,19 +748,9 @@ export class MetadataService {
     return probe;
   }
 
-  /**
-   * Stores one file's bitrate and nothing else, keeping its `updated_at`: a file whose bytes did not
-   * change must not read as changed to anything that syncs on that timestamp. Null when no reader
-   * reported a bitrate.
-   */
-  async measureAudioBitrate(fileId: number, absolutePath: string): Promise<number | null> {
-    const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
-    if (probe?.bitrateKbps == null) return null;
-    await this.db
-      .update(schema.bookFiles)
-      .set({ bitrateKbps: probe.bitrateKbps, updatedAt: sql`${schema.bookFiles.updatedAt}` })
-      .where(eq(schema.bookFiles.id, fileId));
-    return probe.bitrateKbps;
+  /** One file's bitrate, read with the scan's reader. Null when no reader reported one. */
+  async probeAudioBitrate(absolutePath: string): Promise<number | null> {
+    return (await probeAudioFile(absolutePath, this.audioTools.scanReader))?.bitrateKbps ?? null;
   }
 
   /**

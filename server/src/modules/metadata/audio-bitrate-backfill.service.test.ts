@@ -7,19 +7,19 @@ import { AudioBitrateBackfillService } from './audio-bitrate-backfill.service';
 
 type Row = { id: number; absolutePath: string };
 
-function fakeDb(batches: Row[][]) {
-  const limit = vi.fn();
-  for (const batch of batches) limit.mockResolvedValueOnce(batch);
-  limit.mockResolvedValue([]);
-  const chain = { from: () => chain, where: () => chain, orderBy: () => chain, limit };
-  return { db: { select: vi.fn(() => chain) }, limit };
+function fakeRepository(batches: Row[][]) {
+  const findFilesWithoutBitrate = vi.fn<(afterId: number, limit: number) => Promise<Row[]>>();
+  for (const batch of batches) findFilesWithoutBitrate.mockResolvedValueOnce(batch);
+  findFilesWithoutBitrate.mockResolvedValue([]);
+  return { findFilesWithoutBitrate, writeBitrate: vi.fn<(fileId: number, kbps: number) => Promise<void>>().mockResolvedValue(undefined) };
 }
 
 function makeService(batches: Row[][], marker: string | null = null, measure = vi.fn()) {
-  const { db, limit } = fakeDb(batches);
+  const repository = fakeRepository(batches);
   const appSettings = { getValue: vi.fn().mockResolvedValue(marker), setValue: vi.fn().mockResolvedValue(undefined) };
-  const metadata = { measureAudioBitrate: measure };
-  return { service: new AudioBitrateBackfillService(db as never, appSettings as never, metadata as never), appSettings, metadata, limit };
+  const metadata = { probeAudioBitrate: measure };
+  const service = new AudioBitrateBackfillService(repository as never, appSettings as never, metadata as never);
+  return { service, appSettings, metadata, repository, limit: repository.findFilesWithoutBitrate };
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'bitrate-backfill-'));
@@ -32,16 +32,20 @@ const onDisk = (name: string) => {
 describe('AudioBitrateBackfillService', () => {
   it('measures every audio file still without a bitrate, batch after batch, then marks itself done', async () => {
     const measure = vi.fn().mockResolvedValue(64);
-    const { service, appSettings, limit } = makeService(
+    const { service, appSettings, limit, repository } = makeService(
       [[{ id: 1, absolutePath: onDisk('a.m4b') }], [{ id: 5, absolutePath: onDisk('b.mp3') }]],
       null,
       measure,
     );
 
     await expect(service.run()).resolves.toEqual({ measured: 2, unmeasured: 0, missing: 0, failed: 0 });
-    expect(measure).toHaveBeenCalledWith(1, join(dir, 'a.m4b'));
-    expect(measure).toHaveBeenCalledWith(5, join(dir, 'b.mp3'));
+    expect(measure).toHaveBeenCalledWith(join(dir, 'a.m4b'));
+    expect(measure).toHaveBeenCalledWith(join(dir, 'b.mp3'));
     expect(limit).toHaveBeenCalledTimes(3);
+    expect(repository.writeBitrate.mock.calls).toEqual([
+      [1, 64],
+      [5, 64],
+    ]);
     expect(appSettings.setValue).toHaveBeenCalledWith('audio_bitrate_backfill', '1');
   });
 

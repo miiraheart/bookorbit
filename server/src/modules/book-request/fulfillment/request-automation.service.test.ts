@@ -501,6 +501,22 @@ describe('RequestAutomationService.considerRequest', () => {
     );
   });
 
+  it('leaves a request whose language could not be read for a human, without searching', async () => {
+    const { service, fulfillment, releases } = makeService({ request: { languageUnknown: true, language: null } });
+
+    service.considerRequest(7);
+    await settle();
+
+    expect(releases.search).not.toHaveBeenCalled();
+    expect(fulfillment.setRequestStatus).toHaveBeenCalledWith(
+      7,
+      'approved',
+      expect.stringContaining('no language'),
+      { code: 'LANGUAGE_UNKNOWN', meta: undefined },
+      FROM_APPROVED,
+    );
+  });
+
   it('ignores a request that is not in a state a grab may start from', async () => {
     const { service, fulfillment } = makeService({ request: { status: 'pending' } });
 

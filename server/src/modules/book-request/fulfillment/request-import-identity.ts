@@ -1,4 +1,4 @@
-import { canonicalizeBookRequestIsbn, toRequestLanguage, type BookDockMetadata } from '@bookorbit/types';
+import { canonicalizeBookRequestIsbn, isLanguageTag, toRequestLanguage, type BookDockMetadata } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
 import { normalizeBookDockMetadata } from '../../book-dock/book-dock-metadata.utils';
@@ -56,9 +56,9 @@ export function requestImportIdentity(
     (identity as Record<string, unknown>)[field] = own !== undefined ? own : LIST_FIELDS.has(field) ? [] : null;
   }
 
-  const filedLanguage = importLanguage(embedded, fetched, language, disagrees);
+  const bookLanguage = importLanguage(embedded, fetched, language, disagrees);
   // A file stating junk ("und", "eee") must not have it carried onto the book by the merge.
-  if (filedLanguage !== null) identity.language = filedLanguage;
+  if (bookLanguage !== null) identity.language = bookLanguage;
   else if (embedded?.language?.trim()) identity.language = null;
 
   const title = request.title.trim() || embedded?.title?.trim();
@@ -120,9 +120,9 @@ function referenceLanguage(embedded: BookDockMetadata | null, source: BookIdenti
 }
 
 /**
- * The language the imported book is filed under, always as a two-letter code: the file's, else the
- * lookup's where it agrees, else the reference one. "English" is filed as
- * "en", and a placeholder or junk code ("und", "eee") is never filed at all.
+ * The language the imported book is filed under: the file's, else the lookup's where it agrees,
+ * else the reference one. A well-formed tag is kept as written ("en-US", "pt-BR", "fil"); a name
+ * becomes its code ("English" is "en"); a placeholder or junk ("und", "eee") is never filed.
  */
 function importLanguage(
   embedded: BookDockMetadata | null,
@@ -130,10 +130,14 @@ function importLanguage(
   reference: string | null,
   disagrees: boolean,
 ): string | null {
-  const fromFile = toRequestLanguage(embedded?.language);
+  const fromFile = filedLanguage(embedded?.language);
   if (fromFile) return fromFile;
-  const fromLookup = disagrees ? null : toRequestLanguage(fetched?.language);
+  const fromLookup = disagrees ? null : filedLanguage(fetched?.language);
   return fromLookup ?? reference;
+}
+
+function filedLanguage(value: string | null | undefined): string | null {
+  return isLanguageTag(value) ? value!.trim() : toRequestLanguage(value);
 }
 
 /** The lookup's ISBN is the one the book the request was made from carries, which is the other format's. */

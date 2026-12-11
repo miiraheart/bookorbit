@@ -360,6 +360,21 @@ describe('RequestAutomationSettingsService.resolveDestinationFor', () => {
       );
     });
 
+    it('writes nothing, tiers included, when the watch settings sent beside them are refused', async () => {
+      const { service, appSettings } = makeService();
+      const one = { id: 't1', name: 'M4B', conditions: { formats: ['m4b'] } };
+
+      await expect(
+        service.update({
+          autoGrabEnabled: true,
+          profiles: { audiobook: [one] },
+          profileSettings: { audiobook: settings },
+          blockedWords: ['summary'],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(appSettings.setValue).not.toHaveBeenCalled();
+    });
+
     it('refuses a cutoff past the last tier rather than storing a rank the profile does not have', async () => {
       const { service, appSettings } = makeService({ [bookRequestReleaseProfileKey('audiobook')]: tiers });
 
