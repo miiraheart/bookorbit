@@ -41,9 +41,11 @@ function makeService() {
     countWantToReadBooks: vi.fn().mockResolvedValue(0),
     countFinishedBooks: vi.fn().mockResolvedValue(0),
     countNextUpBooks: vi.fn().mockResolvedValue(0),
+    visibleBooksWhere: vi.fn().mockReturnValue('visible-books'),
   };
   const bookReadService = {
     findCardsByBookIds: vi.fn(),
+    attachCardLinks: vi.fn().mockResolvedValue(undefined),
   };
   const libraryService = {
     findAccessibleLibraryIds: vi.fn(),
@@ -107,7 +109,7 @@ describe('DashboardService', () => {
     await expect(service.getScrollerBookIds(ScrollerType.RECENTLY_ADDED, user, 12)).resolves.toEqual([5]);
 
     expect(dashboardRepo.findUpNextInSeriesBookIds).toHaveBeenCalledWith([10], 8, 50, EMPTY_CONTENT_FILTER_RULES, { excludeAudioOnly: true });
-    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([10], 12, EMPTY_CONTENT_FILTER_RULES, {});
+    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([10], 8, 12, EMPTY_CONTENT_FILTER_RULES, {});
   });
 
   it('selects smart-scope shelf ids through the id-only scope query with the narrowing', async () => {
@@ -153,7 +155,7 @@ describe('DashboardService', () => {
 
     await service.getScroller(ScrollerType.RECENTLY_ADDED, user, 20);
 
-    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([200], 20, EMPTY_CONTENT_FILTER_RULES, {});
+    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([200], 5, 20, EMPTY_CONTENT_FILTER_RULES, {});
   });
 
   it('returns empty list when user has no accessible libraries', async () => {
@@ -189,11 +191,29 @@ describe('DashboardService', () => {
 
     const result = await service.getScroller(ScrollerType.RECENTLY_ADDED, user, 0);
 
-    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([100, 200], 1, EMPTY_CONTENT_FILTER_RULES, {});
+    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([100, 200], 5, 1, EMPTY_CONTENT_FILTER_RULES, {});
     expect(bookReadService.findCardsByBookIds).toHaveBeenCalledWith([9, 3], 5);
     expect(dashboardRepo.countBooksAddedThisMonth).toHaveBeenCalledWith([100, 200], EMPTY_CONTENT_FILTER_RULES);
     expect(result.books.map((card) => card.id)).toEqual([9, 3]);
     expect(result.books[0]?.readStatus?.status).toBe('reading');
+  });
+
+  it('gives each card its linked editions, matched against the books this reader may see', async () => {
+    const { service, dashboardRepo, bookReadService, libraryService } = makeService();
+    const user = makeUser({ id: 5 });
+    libraryService.findAccessibleLibraryIds.mockResolvedValue([100, 200]);
+    dashboardRepo.findRecentlyAddedBookIds.mockResolvedValue([9]);
+    bookReadService.findCardsByBookIds.mockResolvedValue(makeFindCardsResult([9]));
+    bookReadService.attachCardLinks.mockImplementation((cards: { linked?: unknown }[]) => {
+      cards[0]!.linked = { groupId: 299, formats: ['m4b'] };
+      return Promise.resolve();
+    });
+
+    const result = await service.getScroller(ScrollerType.RECENTLY_ADDED, user, 20);
+
+    expect(dashboardRepo.visibleBooksWhere).toHaveBeenCalledWith([100, 200], EMPTY_CONTENT_FILTER_RULES);
+    expect(bookReadService.attachCardLinks).toHaveBeenCalledWith([expect.objectContaining({ id: 9 })], 'visible-books');
+    expect(result.books[0]?.linked).toEqual({ groupId: 299, formats: ['m4b'] });
   });
 
   it('routes continue reading requests to repository with clamped max limit', async () => {
@@ -370,7 +390,7 @@ describe('DashboardService', () => {
     );
 
     expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledOnce();
-    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([11], 20, EMPTY_CONTENT_FILTER_RULES, {});
+    expect(dashboardRepo.findRecentlyAddedBookIds).toHaveBeenCalledWith([11], 8, 20, EMPTY_CONTENT_FILTER_RULES, {});
     expect(smartScopeService.executeSmartScopeBookIds).toHaveBeenCalledWith(7, user, 20, [11]);
     expect(bookReadService.findCardsByBookIds).not.toHaveBeenCalled();
   });
