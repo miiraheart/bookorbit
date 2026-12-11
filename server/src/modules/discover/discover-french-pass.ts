@@ -2,10 +2,10 @@ import { Logger } from '@nestjs/common';
 import type { DiscoverSourceKey } from '@bookorbit/types';
 
 import { APPLE_CHARTS, appleFeedKey } from './discover-apple.config';
-import { fetchAppleChartFeed } from './discover-apple-feeds';
+import { APPLE_TOP_FIRST, appleChartFeed, readAppleChart } from './discover-apple-feeds';
 import { WIKI_PRIZES, wikiFeedKey } from './discover-french.config';
 import { fetchWikiPrizeFeed } from './discover-french-feeds';
-import { isOtherSiteStop, type DiscoverFetcher } from './discover-fetcher';
+import { isOtherSiteStop, isStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import { GOOGLE_BOOKS_QUERIES, googleBooksFeedKey } from './discover-google-books.config';
 import { fetchGoogleBooksFeed } from './discover-google-books-feeds';
@@ -14,7 +14,7 @@ import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY, READER_LISTS } from
 import { fetchLivraddictFeed, fetchParisFeed } from './discover-reader-feeds';
 import { fetchNoosfereFeed, type SourceCache } from './discover-noosfere-feeds';
 import { sourceStop, stopSource } from './discover-source-stops';
-import type { TitleMatcher } from './discover-title-matcher';
+import type { IsbnBook, TitleMatcher } from './discover-title-matcher';
 
 type LoadFeed = (feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string) => Promise<boolean>;
 
@@ -34,11 +34,32 @@ export class DiscoverFrenchPass {
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** Every night: Apple Books France top charts, the whole store and one per genre, kept as nightly snapshots. */
+  /**
+   * Every night: Apple Books France top charts, the whole store and one per genre, kept as nightly snapshots.
+   * All charts are read first, then the books in every chart's top 10 are matched to Goodreads before the rest,
+   * so the top 10s get their ratings soonest.
+   */
   apple(snapshotDate: string): Promise<void> {
     return this.source('apple-fr', async () => {
+      const read = new Map<(typeof APPLE_CHARTS)[number], IsbnBook[] | Error>();
       for (const chart of APPLE_CHARTS) {
-        await this.feed(appleFeedKey(chart.tab), () => fetchAppleChartFeed(this.fetcher, chart, this.matcher), snapshotDate);
+        read.set(
+          chart,
+          await readAppleChart(this.fetcher, chart).catch((err: unknown) => {
+            if (isOtherSiteStop(err) || isStop(err)) throw err;
+            return err instanceof Error ? err : new Error(String(err));
+          }),
+        );
+      }
+      const tops = [...read.values()].flatMap((books) => (books instanceof Error ? [] : books.slice(0, APPLE_TOP_FIRST)));
+      await this.matcher.resolveIsbns([...new Map(tops.map((book) => [book.isbn13, book])).values()]);
+      for (const chart of APPLE_CHARTS) {
+        const books = read.get(chart)!;
+        await this.feed(
+          appleFeedKey(chart.tab),
+          () => (books instanceof Error ? Promise.reject(books) : appleChartFeed(chart, books, this.matcher)),
+          snapshotDate,
+        );
       }
     });
   }

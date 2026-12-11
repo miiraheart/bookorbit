@@ -9,6 +9,7 @@ import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY } from './discover-r
 import { APPLE_CHARTS, appleChartPath } from './discover-apple.config';
 import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
 import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
+import { APPLE_TOP_FIRST } from './discover-apple-feeds';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
@@ -245,18 +246,20 @@ export const chartPaths = CHART_FEEDS.map(
 export const trendingPaths = TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`);
 export const datedPaths = ['/book/popular_by_date/2026/12', '/book/popular_by_date/2026'];
 /** Apple's French charts in order, each followed by the ISBN lookups of its French books not asked yet, within the run's budget. */
-function appleNight(): { paths: string[]; lookups: number } {
+export function appleNight(budget: number = DISCOVER_MATCHING.lookupsPerNight): { paths: string[]; lookups: number } {
   const asked = new Set<string>();
-  const paths: string[] = [];
-  for (const chart of APPLE_CHARTS) {
+  const charts = APPLE_CHARTS.map((chart) => {
     const path = `${APPLE_ORIGIN.base}${appleChartPath(chart.genreId)}`;
-    paths.push(path);
-    for (const book of parseAppleChart(pageFor(path).body)) {
-      if (!isFrenchIsbn(book.isbn13) || asked.has(book.isbn13!) || asked.size >= DISCOVER_MATCHING.lookupsPerRun) continue;
-      asked.add(book.isbn13!);
-      paths.push(`/book/auto_complete?format=json&q=${book.isbn13}`);
-    }
-  }
+    return { path, isbns: parseAppleChart(pageFor(path).body).flatMap((book) => (isFrenchIsbn(book.isbn13) ? [book.isbn13!] : [])) };
+  });
+  const paths = charts.map((chart) => chart.path);
+  const ask = (isbn: string) => {
+    if (asked.has(isbn) || asked.size >= budget) return;
+    asked.add(isbn);
+    paths.push(`/book/auto_complete?format=json&q=${isbn}`);
+  };
+  for (const chart of charts) chart.isbns.slice(0, APPLE_TOP_FIRST).forEach(ask);
+  for (const chart of charts) chart.isbns.forEach(ask);
   return { paths, lookups: asked.size };
 }
 

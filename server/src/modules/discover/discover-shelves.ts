@@ -3,7 +3,7 @@ import { DISCOVER_GENRE_TABS, DISCOVER_SHELF_KEYS, type DiscoverGenreTab, type D
 import { FRENCH_PRIZE_FEED_KEYS } from './discover-french.config';
 import { awardKeyOf } from './discover-feeds';
 import { franceShelf, topShelf } from './discover-chart-shelves';
-import { CORE_SHELVES, withFallback } from './discover-fallbacks';
+import { CORE_SHELVES, withFallback, withoutRepeats } from './discover-fallbacks';
 import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
 import {
   bySource,
@@ -268,5 +268,5 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
     const shelf = built.get(key)?.[0];
     if (shelf) built.set(key, [withFallback(input, shelf)]);
   }
-  return DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []);
+  return withoutRepeats(DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []));
 }

@@ -36,7 +36,9 @@ function winnersFallback(input: ShelfInput, genre: DiscoverGenreTab | null): { p
 
 /**
  * A core shelf with fewer than four books for this language and genre: the notice says what is missing
- * (the client words it), and the picks come from the next best source in that language. A shelf with no
+ * (the client words it), and the picks come from the next best source in that language. In French, new
+ * releases and lists have no next best source of their own: they keep only the notice, rather than repeat
+ * the prize winners. A shelf with no
  * next best source keeps its notice and stays on the page, never vanishing silently.
  */
 export function withFallback(input: ShelfInput, shelf: ShelfDraft): ShelfDraft {
@@ -65,12 +67,24 @@ export function withFallback(input: ShelfInput, shelf: ShelfDraft): ShelfDraft {
     };
   }
   if (input.lang !== 'fr') return { ...shelf, notice: { key: shelf.key === 'public-lists' ? 'noLists' : 'noNew', params } };
-  const fallback = winnersFallback(input, genre);
-  if (shelf.key === 'public-lists') return { ...shelf, shape: 'row', lists: [], notice: { key: 'noFrenchLists', params }, ...fallback };
-  return {
-    ...shelf,
-    notice: { key: 'noFrenchNew', params },
-    picks: after(shelf.picks, fallback.picks),
-    basis: shelf.picks.length ? shelf.basis : fallback.basis,
-  };
+  if (shelf.key === 'public-lists') return { ...shelf, shape: 'row', lists: [], picks: [], notice: { key: 'noFrenchLists', params } };
+  return { ...shelf, notice: { key: 'noFrenchNew', params } };
+}
+
+/**
+ * Fallback rows never repeat the page: a book already on a shelf of its own, or on an earlier fallback,
+ * leaves the later fallback, which keeps its notice even when nothing is left.
+ */
+export function withoutRepeats(shelves: readonly ShelfDraft[]): ShelfDraft[] {
+  const own = new Set(
+    shelves
+      .filter((shelf) => !shelf.notice)
+      .flatMap((shelf) => [...shelf.picks, ...shelf.columns.flatMap((column) => column.picks)].map((p) => p.item.id)),
+  );
+  return shelves.map((shelf) => {
+    if (!shelf.notice) return shelf;
+    const picks = shelf.picks.filter((p) => !own.has(p.item.id));
+    for (const p of picks) own.add(p.item.id);
+    return { ...shelf, picks: picks.map((p, index) => (p.rank === null ? p : { ...p, rank: index + 1 })) };
+  });
 }

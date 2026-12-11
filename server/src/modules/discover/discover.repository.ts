@@ -55,6 +55,9 @@ export interface ReplaceFeedOptions {
   snapshotDate?: string;
   /** Replace only the entries from this place on, as when a list's later page is added. */
   fromRank?: number;
+  /** The source of this feed and every source in priority order: a book keeps the title and cover of the highest one that listed it. */
+  titleSource?: string;
+  sourceOrder?: readonly string[];
 }
 
 export interface EntryFilter {
@@ -122,6 +125,14 @@ export class DiscoverRepository {
       tabs.add(entry.tab as DiscoverGenreTab);
       tabsOf.set(entry.book.goodreadsId, tabs);
     }
+    const order = options.sourceOrder?.length
+      ? sql`ARRAY[${sql.join(
+          options.sourceOrder.map((key) => sql`${key}`),
+          sql`, `,
+        )}]::text[]`
+      : sql`ARRAY[]::text[]`;
+    const rankOf = (column: SQL) => sql`coalesce(array_position(${order}, ${column}::text), 1000)`;
+    const wins = sql`(${discoverItems.titleSource} is null or ${rankOf(sql`excluded.title_source`)} <= ${rankOf(sql`${discoverItems.titleSource}`)})`;
     await this.db.transaction(async (tx) => {
       const ids = new Map<string, number>();
       if (books.length > 0) {
@@ -141,15 +152,17 @@ export class DiscoverRepository {
               language: feed.language,
               languages: filterLanguage ? [filterLanguage] : [],
               genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
+              titleSource: options.titleSource ?? null,
               updatedAt: now,
             })),
           )
           .onConflictDoUpdate({
             target: [discoverItems.source, discoverItems.sourceId],
             set: {
-              title: sql`excluded.title`,
+              title: sql`case when ${wins} then excluded.title else ${discoverItems.title} end`,
+              titleSource: sql`case when ${wins} then excluded.title_source else ${discoverItems.titleSource} end`,
               authors: sql`case when jsonb_array_length(excluded.authors) > 0 then excluded.authors else ${discoverItems.authors} end`,
-              coverUrl: sql`coalesce(excluded.cover_url, ${discoverItems.coverUrl})`,
+              coverUrl: sql`case when ${wins} then coalesce(excluded.cover_url, ${discoverItems.coverUrl}) else coalesce(${discoverItems.coverUrl}, excluded.cover_url) end`,
               description: sql`coalesce(excluded.description, ${discoverItems.description})`,
               avgRating: sql`coalesce(excluded.avg_rating, ${discoverItems.avgRating})`,
               ratingsCount: sql`coalesce(excluded.ratings_count, ${discoverItems.ratingsCount})`,

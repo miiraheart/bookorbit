@@ -76,12 +76,14 @@ export interface SourceRules {
   enabled: (feedKey: string) => boolean;
   rank: (feedKey: string) => number;
   disabled: DiscoverSourceKey[];
+  order: DiscoverSourceKey[];
 }
 
 export function sourceRules(settings: DiscoverSourceSettings): SourceRules {
   const off = new Set(settings.disabled);
   return {
     disabled: settings.disabled,
+    order: settings.order,
     enabled: (feedKey) => {
       const source = sourceOf(feedKey);
       return source === null || !off.has(source);
