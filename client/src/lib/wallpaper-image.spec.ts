@@ -37,9 +37,9 @@ describe('custom wallpaper painting', () => {
   it('paints the versioned URL the first paint used and keeps it when it loads', async () => {
     const { showCustomWallpaper } = await import('./wallpaper-image')
 
-    await showCustomWallpaper(root, 7, true)
+    await showCustomWallpaper(root, 3, 7, true)
 
-    expect(painted()).toBe('url("/api/v1/users/me/wallpaper?v=7")')
+    expect(painted()).toBe('url("/api/v1/users/3/wallpaper?v=7")')
     expect(apiMock).not.toHaveBeenCalled()
   })
 
@@ -48,24 +48,28 @@ describe('custom wallpaper painting', () => {
     apiMock.mockResolvedValue(new Response(new Blob(['webp']), { status: 200 }))
     const { showCustomWallpaper } = await import('./wallpaper-image')
 
-    await showCustomWallpaper(root, 7, true)
+    await showCustomWallpaper(root, 3, 7, true)
 
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/users/me/wallpaper?v=7')
+    expect(apiMock).toHaveBeenCalledWith('/api/v1/users/3/wallpaper?v=7')
     expect(painted()).toBe('url("blob:wallpaper")')
 
     root.removeAttribute('style')
-    await showCustomWallpaper(root, 7, true)
+    await showCustomWallpaper(root, 3, 7, true)
     expect(painted()).toBe('url("blob:wallpaper")')
     expect(apiMock).toHaveBeenCalledTimes(1)
+
+    await showCustomWallpaper(root, 4, 7, true)
+    expect(apiMock).toHaveBeenLastCalledWith('/api/v1/users/4/wallpaper?v=7')
+    expect(apiMock).toHaveBeenCalledTimes(2)
   })
 
   it('does not check the picture outside the glass shell, and clears it', async () => {
     imageLoads = false
     const { clearCustomWallpaper, showCustomWallpaper } = await import('./wallpaper-image')
 
-    await showCustomWallpaper(root, 9, false)
+    await showCustomWallpaper(root, 3, 9, false)
     expect(apiMock).not.toHaveBeenCalled()
-    expect(painted()).toBe('url("/api/v1/users/me/wallpaper?v=9")')
+    expect(painted()).toBe('url("/api/v1/users/3/wallpaper?v=9")')
 
     clearCustomWallpaper(root)
     expect(painted()).toBe('')

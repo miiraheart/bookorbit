@@ -25,6 +25,7 @@ function createThemeStore() {
     wallpaperDim: 35,
     reduceTransparency: false,
     wallpaperVersion: 0,
+    wallpaperOwner: 0,
     setGlassSetting(slider: 'glassPanelOpacity' | 'glassPanelBlur' | 'wallpaperBlur' | 'wallpaperDim', value: number) {
       this[slider] = value
     },
@@ -34,8 +35,9 @@ function createThemeStore() {
     setReduceTransparency(reduce: boolean) {
       this.reduceTransparency = reduce
     },
-    setWallpaperVersion(version: number) {
+    setWallpaperVersion(version: number, owner: number) {
       this.wallpaperVersion = version
+      this.wallpaperOwner = owner
     },
     setTheme(nextTheme: ThemePreferences['theme']) {
       this.theme = nextTheme

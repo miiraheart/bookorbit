@@ -6,11 +6,13 @@ import WallpaperPicker from '../WallpaperPicker.vue'
 const themeStore = reactive({
   wallpaper: 'aurora' as string,
   wallpaperVersion: 0,
+  wallpaperOwner: 0,
   setWallpaper: vi.fn<(id: string) => void>((id: string) => {
     themeStore.wallpaper = id
   }),
-  setWallpaperVersion: vi.fn<(version: number) => void>((version: number) => {
+  setWallpaperVersion: vi.fn<(version: number, owner: number) => void>((version: number, owner: number) => {
     themeStore.wallpaperVersion = version
+    themeStore.wallpaperOwner = version > 0 ? owner : 0
   }),
 })
 
@@ -18,6 +20,10 @@ const apiMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>()
 
 vi.mock('@/stores/theme', () => ({ useThemeStore: () => themeStore }))
 vi.mock('@/lib/api', () => ({ api: (url: string, init?: RequestInit) => apiMock(url, init) }))
+vi.mock('@/features/auth/composables/useAuth', async () => {
+  const { ref } = await import('vue')
+  return { useAuth: () => ({ user: ref({ id: 3 }) }) }
+})
 
 function picture(name = 'beach.jpg', type = 'image/jpeg', size = 2048) {
   return new File([new Uint8Array(size)], name, { type })
@@ -34,6 +40,7 @@ describe('WallpaperPicker', () => {
   beforeEach(() => {
     themeStore.wallpaper = 'aurora'
     themeStore.wallpaperVersion = 0
+    themeStore.wallpaperOwner = 0
     themeStore.setWallpaper.mockClear()
     themeStore.setWallpaperVersion.mockClear()
     apiMock.mockReset()
@@ -59,10 +66,10 @@ describe('WallpaperPicker', () => {
     const wrapper = mount(WallpaperPicker)
     await flushPromises()
 
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/users/me/wallpaper', undefined)
-    expect(themeStore.setWallpaperVersion).toHaveBeenCalledWith(1765400000123)
+    expect(apiMock).toHaveBeenCalledWith('/api/v1/users/3/wallpaper', undefined)
+    expect(themeStore.setWallpaperVersion).toHaveBeenCalledWith(1765400000123, 3)
     const custom = wrapper.get('[data-wallpaper-tile="custom"] .wallpaper-tile')
-    expect(custom.attributes('style')).toContain('/api/v1/users/me/wallpaper?v=1765400000123')
+    expect(custom.attributes('style')).toContain('/api/v1/users/3/wallpaper?v=1765400000123')
   })
 
   it('uploads a chosen picture and switches to it', async () => {
@@ -76,7 +83,7 @@ describe('WallpaperPicker', () => {
     expect(url).toBe('/api/v1/users/me/wallpaper')
     expect(init!.method).toBe('POST')
     expect((init!.body as FormData).get('file')).toBeInstanceOf(File)
-    expect(themeStore.setWallpaperVersion).toHaveBeenCalledWith(42)
+    expect(themeStore.setWallpaperVersion).toHaveBeenCalledWith(42, 3)
     expect(themeStore.setWallpaper).toHaveBeenCalledWith('custom')
     expect(wrapper.find('[data-wallpaper-tile="custom"]').exists()).toBe(true)
   })
@@ -110,6 +117,7 @@ describe('WallpaperPicker', () => {
   it('removes the picture and falls back to the default wallpaper', async () => {
     themeStore.wallpaper = 'custom'
     themeStore.wallpaperVersion = 42
+    themeStore.wallpaperOwner = 3
     const wrapper = mount(WallpaperPicker)
     await flushPromises()
     apiMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -119,7 +127,7 @@ describe('WallpaperPicker', () => {
     await flushPromises()
 
     expect(apiMock).toHaveBeenLastCalledWith('/api/v1/users/me/wallpaper', { method: 'DELETE' })
-    expect(themeStore.setWallpaperVersion).toHaveBeenCalledWith(0)
+    expect(themeStore.setWallpaperVersion).toHaveBeenCalledWith(0, 0)
     expect(themeStore.setWallpaper).toHaveBeenCalledWith('aurora')
     expect(wrapper.find('[data-wallpaper-tile="custom"]').exists()).toBe(false)
   })

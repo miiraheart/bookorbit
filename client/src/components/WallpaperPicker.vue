@@ -18,8 +18,10 @@ const { busy, error, upload, remove, discoverStoredWallpaper } = useWallpaperUpl
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
 
-const hasCustom = computed(() => themeStore.wallpaperVersion > 0)
-const customImage = computed(() => (hasCustom.value ? `url("${customWallpaperUrl(themeStore.wallpaperVersion)}")` : 'none'))
+const hasCustom = computed(() => themeStore.wallpaperVersion > 0 && themeStore.wallpaperOwner > 0)
+const customImage = computed(() =>
+  hasCustom.value ? `url("${customWallpaperUrl(themeStore.wallpaperOwner, themeStore.wallpaperVersion)}")` : 'none',
+)
 const errorLabel = computed(() => (error.value ? t(`settings.appearance.theme.glass.upload.${error.value}`) : ''))
 
 const tiles = computed<{ id: Wallpaper; image: string }[]>(() => [

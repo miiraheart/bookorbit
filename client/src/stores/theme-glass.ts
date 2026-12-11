@@ -1,6 +1,13 @@
 import { ref, watch, type Ref } from 'vue'
-import { DEFAULT_WALLPAPER, type Style, type Wallpaper } from '@bookorbit/types'
-import { clampGlassSetting, clampWallpaperVersion, isWallpaper, type GlassPreset, type GlassSlider } from '@/lib/glass-settings'
+import { DEFAULT_WALLPAPER, WALLPAPER_DIM_DEFAULT, type Style, type Wallpaper } from '@bookorbit/types'
+import {
+  CUSTOM_WALLPAPER_DIM_DEFAULT,
+  clampGlassSetting,
+  clampWallpaperVersion,
+  isWallpaper,
+  type GlassPreset,
+  type GlassSlider,
+} from '@/lib/glass-settings'
 import { clearCustomWallpaper, showCustomWallpaper } from '@/lib/wallpaper-image'
 import { storage } from '@/services/storage'
 
@@ -17,6 +24,7 @@ export function createGlassAppearance(root: HTMLElement, appliedStyle: Ref<Style
   const wallpaper = ref<Wallpaper>(isWallpaper(storedWallpaper) ? storedWallpaper : DEFAULT_WALLPAPER)
   const reduceTransparency = ref(storage.get<unknown>('reduceTransparency', false) === true)
   const wallpaperVersion = ref(clampWallpaperVersion(storage.get<unknown>('wallpaperVersion', 0)))
+  const wallpaperOwner = ref(clampWallpaperVersion(storage.get<unknown>('wallpaperOwner', 0)))
 
   const sliders: Record<GlassSlider, Ref<number>> = { glassPanelOpacity, glassPanelBlur, wallpaperBlur, wallpaperDim }
 
@@ -25,6 +33,10 @@ export function createGlassAppearance(root: HTMLElement, appliedStyle: Ref<Style
   }
 
   function setWallpaper(next: Wallpaper) {
+    const entering = next === 'custom' && wallpaper.value !== 'custom'
+    const leaving = next !== 'custom' && wallpaper.value === 'custom'
+    if (entering && wallpaperDim.value === WALLPAPER_DIM_DEFAULT) wallpaperDim.value = CUSTOM_WALLPAPER_DIM_DEFAULT
+    if (leaving && wallpaperDim.value === CUSTOM_WALLPAPER_DIM_DEFAULT) wallpaperDim.value = WALLPAPER_DIM_DEFAULT
     wallpaper.value = next
   }
 
@@ -32,8 +44,14 @@ export function createGlassAppearance(root: HTMLElement, appliedStyle: Ref<Style
     reduceTransparency.value = reduce
   }
 
-  function setWallpaperVersion(version: number) {
+  function setWallpaperVersion(version: number, owner: number) {
     wallpaperVersion.value = clampWallpaperVersion(version)
+    wallpaperOwner.value = wallpaperVersion.value > 0 ? clampWallpaperVersion(owner) : 0
+  }
+
+  function forgetCustomWallpaper() {
+    if (wallpaper.value === 'custom') setWallpaper(DEFAULT_WALLPAPER)
+    setWallpaperVersion(0, 0)
   }
 
   function applyGlassPreset(preset: GlassPreset) {
@@ -51,15 +69,15 @@ export function createGlassAppearance(root: HTMLElement, appliedStyle: Ref<Style
   watch(wallpaper, (value) => root.setAttribute('data-wallpaper', value), SYNC)
   watch(reduceTransparency, (reduce) => root.toggleAttribute('data-glass-solid', reduce), SYNC)
   watch(
-    [wallpaper, wallpaperVersion, appliedStyle] as const,
-    ([id, version, style]) => {
-      if (id === 'custom' && version > 0) void showCustomWallpaper(root, version, style === 'glass')
+    [wallpaper, wallpaperVersion, wallpaperOwner, appliedStyle] as const,
+    ([id, version, owner, style]) => {
+      if (id === 'custom' && version > 0 && owner > 0) void showCustomWallpaper(root, owner, version, style === 'glass')
       else clearCustomWallpaper(root)
     },
     SYNC,
   )
 
-  for (const [key, source] of Object.entries({ ...sliders, wallpaper, reduceTransparency, wallpaperVersion })) {
+  for (const [key, source] of Object.entries({ ...sliders, wallpaper, reduceTransparency, wallpaperVersion, wallpaperOwner })) {
     watch(source, (value) => storage.set(key, value), { immediate: true })
   }
 
@@ -71,10 +89,12 @@ export function createGlassAppearance(root: HTMLElement, appliedStyle: Ref<Style
     wallpaperDim,
     reduceTransparency,
     wallpaperVersion,
+    wallpaperOwner,
     setGlassSetting,
     setWallpaper,
     setReduceTransparency,
     setWallpaperVersion,
+    forgetCustomWallpaper,
     applyGlassPreset,
   }
 }

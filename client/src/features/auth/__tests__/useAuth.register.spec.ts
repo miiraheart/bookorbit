@@ -25,6 +25,7 @@ vi.mock('@/composables/useDisplaySettingsSync', () => ({
 }))
 vi.mock('@/composables/useThemeSync', () => ({
   cancelPendingThemeSync: vi.fn<() => void>(),
+  forgetCustomWallpaper: vi.fn<() => void>(),
   initThemeSync: vi.fn<() => void>(),
   loadFromServer: vi.fn<() => void>(),
 }))
