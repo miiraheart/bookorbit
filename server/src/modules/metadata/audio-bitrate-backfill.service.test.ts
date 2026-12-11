@@ -3,7 +3,6 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AudioBitrateBackfillRepository } from './audio-bitrate-backfill.repository';
 import { AudioBitrateBackfillService } from './audio-bitrate-backfill.service';
 
 type Row = { id: number; absolutePath: string };
@@ -20,12 +19,7 @@ function makeService(batches: Row[][], marker: string | null = null, measure = v
   const { db, limit } = fakeDb(batches);
   const appSettings = { getValue: vi.fn().mockResolvedValue(marker), setValue: vi.fn().mockResolvedValue(undefined) };
   const metadata = { measureAudioBitrate: measure };
-  return {
-    service: new AudioBitrateBackfillService(new AudioBitrateBackfillRepository(db as never), appSettings as never, metadata as never),
-    appSettings,
-    metadata,
-    limit,
-  };
+  return { service: new AudioBitrateBackfillService(db as never, appSettings as never, metadata as never), appSettings, metadata, limit };
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'bitrate-backfill-'));
