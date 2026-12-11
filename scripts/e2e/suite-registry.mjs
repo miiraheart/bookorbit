@@ -2062,6 +2062,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "discover-french-repository": {
+    id: "discover-french-repository",
+    name: "Discover French Storage",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Discover v3 SQL on Postgres: prize winners matched by title kept and updated, winners known by title only stored under their own source, and French editions looked for, saved and dated",
+    vitestTarget: "test/discover-french-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-french-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/test/discover-french-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",
