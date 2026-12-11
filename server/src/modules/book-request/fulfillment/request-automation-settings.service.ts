@@ -106,53 +106,54 @@ export class RequestAutomationSettingsService {
   }
 
   async update(payload: UpdateBookRequestAutomationSettingsPayload): Promise<BookRequestAutomationSettings> {
-    const writes: Array<Promise<void>> = [];
+    // Every value is checked before any is written, so a refused save changes nothing.
+    const writes: Array<[string, string]> = [];
 
     if (payload.autoGrabEnabled !== undefined) {
-      writes.push(this.appSettings.setValue(KEYS.AUTO_GRAB_ENABLED, String(payload.autoGrabEnabled)));
+      writes.push([KEYS.AUTO_GRAB_ENABLED, String(payload.autoGrabEnabled)]);
     }
     if (payload.autoGrabMinScore !== undefined) {
       assertRange('The auto-grab score floor', payload.autoGrabMinScore, MIN_AUTO_GRAB_SCORE_FLOOR, 100);
-      writes.push(this.appSettings.setValue(KEYS.AUTO_GRAB_MIN_SCORE, String(payload.autoGrabMinScore)));
+      writes.push([KEYS.AUTO_GRAB_MIN_SCORE, String(payload.autoGrabMinScore)]);
     }
     if (payload.autoRetryEnabled !== undefined) {
-      writes.push(this.appSettings.setValue(KEYS.AUTO_RETRY_ENABLED, String(payload.autoRetryEnabled)));
+      writes.push([KEYS.AUTO_RETRY_ENABLED, String(payload.autoRetryEnabled)]);
     }
     if (payload.maxAutoGrabAttempts !== undefined) {
       assertRange('The attempt limit', payload.maxAutoGrabAttempts, 1, MAX_AUTO_GRAB_ATTEMPTS_LIMIT);
-      writes.push(this.appSettings.setValue(KEYS.MAX_AUTO_GRAB_ATTEMPTS, String(payload.maxAutoGrabAttempts)));
+      writes.push([KEYS.MAX_AUTO_GRAB_ATTEMPTS, String(payload.maxAutoGrabAttempts)]);
     }
     if (payload.autoSearchEnabled !== undefined) {
-      writes.push(this.appSettings.setValue(KEYS.AUTO_SEARCH_ENABLED, String(payload.autoSearchEnabled)));
+      writes.push([KEYS.AUTO_SEARCH_ENABLED, String(payload.autoSearchEnabled)]);
     }
     if (payload.autoSearchIntervalHours !== undefined) {
       assertRange('The re-search interval', payload.autoSearchIntervalHours, MIN_AUTO_SEARCH_INTERVAL_HOURS, MAX_AUTO_SEARCH_INTERVAL_HOURS);
-      writes.push(this.appSettings.setValue(KEYS.AUTO_SEARCH_INTERVAL_HOURS, String(payload.autoSearchIntervalHours)));
+      writes.push([KEYS.AUTO_SEARCH_INTERVAL_HOURS, String(payload.autoSearchIntervalHours)]);
     }
     if (payload.autoSearchMaxAgeDays !== undefined) {
       assertRange('The re-search cut-off', payload.autoSearchMaxAgeDays, MIN_AUTO_SEARCH_MAX_AGE_DAYS, MAX_AUTO_SEARCH_MAX_AGE_DAYS);
-      writes.push(this.appSettings.setValue(KEYS.AUTO_SEARCH_MAX_AGE_DAYS, String(payload.autoSearchMaxAgeDays)));
+      writes.push([KEYS.AUTO_SEARCH_MAX_AGE_DAYS, String(payload.autoSearchMaxAgeDays)]);
     }
     if (payload.verificationEnabled !== undefined) {
-      writes.push(this.appSettings.setValue(KEYS.VERIFICATION_ENABLED, String(payload.verificationEnabled)));
+      writes.push([KEYS.VERIFICATION_ENABLED, String(payload.verificationEnabled)]);
     }
     if (payload.verificationThreshold !== undefined) {
       assertRange('The verification threshold', payload.verificationThreshold, 0, 100);
-      writes.push(this.appSettings.setValue(KEYS.VERIFICATION_THRESHOLD, String(payload.verificationThreshold)));
+      writes.push([KEYS.VERIFICATION_THRESHOLD, String(payload.verificationThreshold)]);
     }
     if (payload.importFormats !== undefined) {
       if (!BOOK_REQUEST_IMPORT_FORMATS.includes(payload.importFormats)) {
         throw new BadRequestException(`Import formats must be one of: ${BOOK_REQUEST_IMPORT_FORMATS.join(', ')}`);
       }
-      writes.push(this.appSettings.setValue(KEYS.IMPORT_FORMATS, payload.importFormats));
+      writes.push([KEYS.IMPORT_FORMATS, payload.importFormats]);
     }
     if (payload.destinations !== undefined) {
       for (const mediaKind of BOOK_REQUEST_MEDIA_KINDS) {
         const destination = payload.destinations[mediaKind];
         if (destination === undefined) continue;
         const checked = await this.checkDestination(mediaKind, destination);
-        writes.push(this.appSettings.setValue(bookRequestDefaultLibraryKey(mediaKind), checked.libraryId?.toString() ?? ''));
-        writes.push(this.appSettings.setValue(bookRequestDefaultFolderKey(mediaKind), checked.folderId?.toString() ?? ''));
+        writes.push([bookRequestDefaultLibraryKey(mediaKind), checked.libraryId?.toString() ?? '']);
+        writes.push([bookRequestDefaultFolderKey(mediaKind), checked.folderId?.toString() ?? '']);
       }
     }
 
@@ -160,7 +161,7 @@ export class RequestAutomationSettingsService {
       for (const mediaKind of BOOK_REQUEST_MEDIA_KINDS) {
         const tiers = payload.profiles[mediaKind];
         if (tiers === undefined) continue;
-        writes.push(this.appSettings.setValue(bookRequestReleaseProfileKey(mediaKind), JSON.stringify(checkTiers(mediaKind, tiers))));
+        writes.push([bookRequestReleaseProfileKey(mediaKind), JSON.stringify(checkTiers(mediaKind, tiers))]);
       }
     }
     if (payload.profileSettings !== undefined) {
@@ -169,19 +170,14 @@ export class RequestAutomationSettingsService {
         const settings = payload.profileSettings[mediaKind];
         if (settings === undefined) continue;
         const tierCount = (payload.profiles?.[mediaKind] ?? stored?.[mediaKind] ?? []).length;
-        writes.push(
-          this.appSettings.setValue(
-            bookRequestReleaseProfileSettingsKey(mediaKind),
-            JSON.stringify(checkProfileSettings(mediaKind, settings, tierCount)),
-          ),
-        );
+        writes.push([bookRequestReleaseProfileSettingsKey(mediaKind), JSON.stringify(checkProfileSettings(mediaKind, settings, tierCount))]);
       }
     }
     if (payload.blockedWords !== undefined) {
-      writes.push(this.appSettings.setValue(BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY, JSON.stringify(normalizeReleaseWords(payload.blockedWords))));
+      writes.push([BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY, JSON.stringify(normalizeReleaseWords(payload.blockedWords))]);
     }
 
-    await Promise.all(writes);
+    await Promise.all(writes.map(([key, value]) => this.appSettings.setValue(key, value)));
     return this.get();
   }
 
