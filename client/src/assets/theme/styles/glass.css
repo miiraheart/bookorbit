@@ -43,6 +43,10 @@ html[data-style='glass'] .shell-backdrop {
 
 html[data-style='glass'] .app-shell-scroll {
   --card: color-mix(in oklch, var(--glass-card-solid) var(--glass-panel-alpha), transparent);
+  /* Titles and empty states sit straight on the wallpaper; a halo in the ground colour keeps them legible on a busy picture. */
+  text-shadow:
+    0 0 2px color-mix(in oklch, var(--glass-ground-solid) 70%, transparent),
+    0 0 12px color-mix(in oklch, var(--glass-ground-solid) 60%, transparent);
 }
 
 /* Big panels: the only content surfaces that blur what is behind them. Grid tiles and table rows never do. */
