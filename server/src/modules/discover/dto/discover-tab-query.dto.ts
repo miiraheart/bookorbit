@@ -53,4 +53,8 @@ export class DiscoverSourcesDto {
   @IsArray()
   @IsString({ each: true })
   disabled!: string[];
+
+  @IsOptional()
+  @IsString()
+  googleBooksKey?: string;
 }

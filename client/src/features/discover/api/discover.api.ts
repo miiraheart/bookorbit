@@ -9,7 +9,7 @@ import type {
   DiscoverShelfPreferences,
   DiscoverTabKey,
   DiscoverTabPage,
-  DiscoverSourceSettings,
+  DiscoverSourceSave,
   DiscoverSourceStatus,
 } from '@bookorbit/types'
 import { apiJson, jsonBody } from '@/lib/api-json'
@@ -69,7 +69,7 @@ export function fetchDiscoverSources(): Promise<DiscoverSourceStatus[]> {
   return apiJson<DiscoverSourceStatus[]>(ADMIN_SOURCES, undefined, 'discover.sources.failed')
 }
 
-export function saveDiscoverSources(settings: DiscoverSourceSettings): Promise<DiscoverSourceStatus[]> {
+export function saveDiscoverSources(settings: DiscoverSourceSave): Promise<DiscoverSourceStatus[]> {
   return apiJson<DiscoverSourceStatus[]>(ADMIN_SOURCES, jsonBody('PUT', settings), 'discover.sources.failed')
 }
 

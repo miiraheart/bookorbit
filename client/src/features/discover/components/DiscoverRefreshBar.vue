@@ -26,9 +26,13 @@ function handleRefresh() {
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="discover-status">
     <span>{{ updatedText }}</span>
     <template v-if="refresh.allowed">
-      <span v-if="refresh.failedFeeds > 0" class="text-destructive" data-testid="discover-feeds-failed">{{
-        dt('feedsFailed', { count: refresh.failedFeeds })
-      }}</span>
+      <RouterLink
+        v-if="refresh.failedFeeds > 0"
+        :to="{ name: 'settings-account-discover' }"
+        class="underline-offset-2 hover:text-foreground hover:underline"
+        data-testid="discover-feeds-failed"
+        >{{ dt('feedsFailed', { count: refresh.failedFeeds }) }}</RouterLink
+      >
       <Button size="sm" variant="outline" :disabled="refresh.running" data-testid="discover-refresh" @click="handleRefresh">
         <RefreshCw class="size-3.5" :class="refresh.running ? 'animate-spin' : ''" aria-hidden="true" />
         {{ refresh.running ? dt('refreshing') : dt('refreshNow') }}

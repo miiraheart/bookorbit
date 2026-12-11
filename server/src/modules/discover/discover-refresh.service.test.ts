@@ -266,17 +266,47 @@ describe('DiscoverRefreshService', () => {
     expect(paths).toHaveLength(nightlyPaths.length);
   });
 
-  it('reads French reader lists only when old: three Livraddict tops a night and the Paris list weekly, all of them on a full pass', async () => {
-    const stale = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY), ...readerPass(NOW - 30 * DAY)];
-    const night = setup({ feeds: stale });
-    await night.service.run(false);
-    expect(night.paths.filter((path) => path.includes('livraddict.com'))).toHaveLength(3);
+  it('reads the Paris list weekly in the pass, and nooSFere and Livraddict never in a pass', async () => {
+    const stale = [...awardPass(NOW - DAY), ...periodicPass(NOW - 3 * DAY), ...readerPass(NOW - 30 * DAY)];
+    const night = setup({ feeds: stale, sources: { disabled: [] } });
+    await night.service.run(true);
     expect(night.paths.filter((path) => path.includes('opendata.paris.fr'))).toHaveLength(1);
+    expect(night.paths.some((path) => path.includes('livraddict.com') || path.includes('noosfere.org'))).toBe(false);
     const fresh = setup({ feeds: quietNight });
     await fresh.service.run(false);
-    expect(fresh.paths.some((path) => path.includes('livraddict.com') || path.includes('opendata.paris.fr'))).toBe(false);
-    const full = setup({ feeds: quietNight });
-    await full.service.run(true);
-    expect(full.paths.filter((path) => path.includes('livraddict.com'))).toHaveLength(10);
+    expect(fresh.paths.some((path) => path.includes('opendata.paris.fr'))).toBe(false);
+  }, 60_000);
+
+  it('reads nooSFere and Livraddict in the slow slot when turned on: a few pages, 30 s apart, the URLs a reader opens', async () => {
+    const off = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)] });
+    await off.service.slowPass();
+    expect(off.paths).toEqual([]);
+    const on = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)], sources: { disabled: [] } });
+    const start = on.clock();
+    await on.service.slowPass();
+    const sites = on.paths.filter((path) => path.includes('noosfere.org') || path.includes('livraddict.com'));
+    expect(sites[0]).toBe('https://www.noosfere.org/livres/parutions.asp?interv=mois');
+    expect(sites.filter((path) => path.includes('niourf.asp'))).toHaveLength(2);
+    expect(sites.filter((path) => path.includes('livraddict.com'))).toEqual([
+      'https://www.livraddict.com/biblio/toplivres.php?g=Fantasy',
+      'https://www.livraddict.com/biblio/toplivres.php?g=Science-Fiction',
+    ]);
+    expect(on.clock() - start).toBeGreaterThanOrEqual((on.paths.length - 1) * 30_000);
+  }, 60_000);
+
+  it('stops a French site for a day after a challenge, says so, and skips it until then', async () => {
+    const blocked = (path: string) => (path.includes('noosfere.org') ? { status: 403, body: '<title>Just a moment...</title>' } : null);
+    const first = setup({ sources: { disabled: [] }, override: blocked });
+    await first.service.slowPass();
+    expect(first.paths.filter((path) => path.includes('noosfere.org'))).toHaveLength(1);
+    expect(first.paths.some((path) => path.includes('livraddict.com'))).toBe(true);
+    const stop = first.stored.get('stop:noosfere') as { until: string; reason: string };
+    const left = Date.parse(stop.until) - first.clock();
+    expect(left).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+    expect(left).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(stop.reason).toMatch(/bot challenge on www\.noosfere\.org/);
+    first.paths.length = 0;
+    await first.service.slowPass();
+    expect(first.paths.some((path) => path.includes('noosfere.org'))).toBe(false);
   }, 60_000);
 });

@@ -7,6 +7,7 @@ import {
 } from '@bookorbit/types';
 
 import { APPLE_CHARTS } from './discover-apple.config';
+import { GOOGLE_BOOKS_QUERIES } from './discover-google-books.config';
 import { DISCOVER_MATCHING } from './discover-french.config';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { NOOSFERE_LIMITS } from './discover-noosfere.config';
@@ -20,6 +21,7 @@ const PREFIXES: Record<DiscoverSourceKey, readonly string[]> = {
   'goodreads-prizes': ['gr:award:', 'gr:choice:'],
   'wikipedia-prizes': ['wp:'],
   'apple-fr': ['ap:'],
+  'google-books': ['gb:'],
   noosfere: ['ns:'],
   livraddict: ['la:'],
   paris: ['pa:'],
@@ -34,6 +36,7 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
   'goodreads-prizes': 57,
   'wikipedia-prizes': 4,
   'apple-fr': APPLE_CHARTS.length,
+  'google-books': GOOGLE_BOOKS_QUERIES.length,
   noosfere: NOOSFERE_LIMITS.months + NOOSFERE_LIMITS.bookPagesPerRun,
   livraddict: READER_LISTS.livraddictPerNight,
   paris: 1,
@@ -42,6 +45,9 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
 
 /** Goodreads lookups and book checks a night, shared by every source that matches books to Goodreads. */
 export const MATCHING_REQUESTS = DISCOVER_MATCHING.lookupsPerRun + DISCOVER_OWNERSHIP.checksPerNight;
+
+/** Read in the slow afternoon slot instead of the nightly pass. */
+export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict']);
 
 export const AVAILABLE_SOURCES: ReadonlySet<DiscoverSourceKey> = new Set(DISCOVER_SOURCE_KEYS.filter((key) => key !== 'hardcover'));
 
@@ -52,8 +58,12 @@ export function sourceOf(feedKey: string): DiscoverSourceKey | null {
 const KNOWN = new Set<string>(DISCOVER_SOURCE_KEYS);
 
 /** Stored settings made whole: every source once (new ones at the end), unknown keys dropped. */
+/** Off until an admin turns them on: sites that refused the nightly reads (2026-12-11). */
+export const SOURCES_OFF_BY_DEFAULT: readonly DiscoverSourceKey[] = ['noosfere', 'livraddict'];
+
 export function normalizeSources(data: unknown): DiscoverSourceSettings {
-  const stored = (data ?? {}) as Partial<Record<keyof DiscoverSourceSettings, unknown>>;
+  if (data === null || data === undefined) return { order: [...DISCOVER_SOURCE_KEYS], disabled: [...SOURCES_OFF_BY_DEFAULT] };
+  const stored = data as Partial<Record<keyof DiscoverSourceSettings, unknown>>;
   const known = (value: unknown) =>
     Array.isArray(value) ? [...new Set(value.filter((key): key is DiscoverSourceKey => typeof key === 'string' && KNOWN.has(key)))] : [];
   const order = known(stored.order);
@@ -90,7 +100,7 @@ const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey
   'top-week': ['goodreads-charts', 'apple-fr'],
   'top-month': ['goodreads-charts', 'apple-fr'],
   'top-year': ['goodreads-charts', 'apple-fr'],
-  'new-releases': ['goodreads-genres', 'noosfere'],
+  'new-releases': ['goodreads-genres', 'google-books', 'noosfere'],
   'award-winners': ['goodreads-prizes', 'wikipedia-prizes'],
   'award-nominees': ['goodreads-prizes'],
   'worth-the-hype': ['goodreads-charts', 'goodreads-genres'],

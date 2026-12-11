@@ -58,7 +58,7 @@ function catalogueFor(slug: string): string {
 export function pageFor(path: string): { status: number; body: string; bytes?: Buffer } {
   if (path.startsWith(NOOSFERE_ORIGIN.base)) {
     const book = /numlivre=(\d+)$/.exec(path)?.[1];
-    const name = book ? `noosfere-book-${book}.html` : /mois=12&annee=2026$/.test(path) ? 'noosfere-month.html' : null;
+    const name = book ? `noosfere-book-${book}.html` : path.endsWith('/livres/parutions.asp?interv=mois') ? 'noosfere-month.html' : null;
     if (!name || !existsSync(join(__dirname, 'test-fixtures', name))) return { status: 404, body: '' };
     const bytes = readFileSync(join(__dirname, 'test-fixtures', name));
     return { status: 200, body: bytes.toString('latin1'), bytes };
@@ -69,6 +69,7 @@ export function pageFor(path: string): { status: number; body: string; bytes?: B
   }
   if (path.startsWith(LIVRADDICT_ORIGIN.base)) return { status: 200, body: fixture('livraddict-fantasy.html') };
   if (path.startsWith(PARIS_ORIGIN.base)) return { status: 200, body: fixture('paris-reserved.json') };
+  if (path.startsWith('https://www.googleapis.com/')) return { status: 200, body: fixture('google-books-fantasy-fr.json') };
   if (path.startsWith('https://itunes.apple.com/'))
     return { status: 200, body: fixture(path.includes('genre=10048') ? 'apple-fr-horror.json' : 'apple-fr-fantasy.json') };
   if (/^\/book\/auto_complete\?format=json&q=97[89]\d{10}$/.test(path)) return { status: 200, body: '[]' };
@@ -111,6 +112,7 @@ export function setup(
     pace?: DiscoverPace;
     pairs?: OwnershipPair[];
     sources?: Partial<DiscoverSourceSettings>;
+    googleBooksKey?: string;
     override?: (path: string, call: number) => { status: number; body: string; bytes?: Buffer } | Error | null;
   } = {},
 ) {
@@ -194,7 +196,10 @@ export function setup(
       uncheckedPrizeEditions: () => Promise.resolve([]),
       saveEditionLanguage: () => Promise.resolve(),
     } as unknown as DiscoverHoldingsRepository,
-    { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
+    {
+      settings: () => Promise.resolve(normalizeSources(options.sources ?? null)),
+      googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
+    } as unknown as DiscoverSourcesRepository,
   );
   service.fetchDeps = {
     now: () => clock,
@@ -212,7 +217,7 @@ export function setup(
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, clock: () => clock };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, stored: sources, clock: () => clock };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */

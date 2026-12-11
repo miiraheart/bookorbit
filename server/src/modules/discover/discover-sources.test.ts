@@ -10,6 +10,7 @@ import type { ShelfInput } from './discover-shelf-input';
 import { buildShelves } from './discover-shelves';
 import { defaultShelfOrder, normalizeSources, sourceOf, sourceRules } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
+import type { DiscoverFrenchRepository } from './discover-french.repository';
 import { DiscoverSourcesService } from './discover-sources.service';
 import { buildTaste } from './discover-taste';
 import type { DiscoverRepository } from './discover.repository';
@@ -42,6 +43,7 @@ describe('Discover sources', () => {
   });
 
   it('makes stored settings whole, and orders the shelves by their first source for a user who never reordered them', () => {
+    expect(normalizeSources(null).disabled).toEqual(['noosfere', 'livraddict']);
     expect(normalizeSources({ order: ['paris', 'nope', 'paris'], disabled: ['apple-fr', 'x'] })).toEqual({
       order: ['paris', ...DISCOVER_SOURCE_KEYS.filter((key) => key !== 'paris')],
       disabled: ['apple-fr'],
@@ -86,7 +88,13 @@ describe('Discover sources', () => {
 
   it('saves a whole order and known sources only, and tells how each fared', async () => {
     const save = vi.fn(() => Promise.resolve());
-    const sources = { settings: () => Promise.resolve(normalizeSources({ disabled: ['paris'] })), save } as unknown as DiscoverSourcesRepository;
+    const saveKey = vi.fn(() => Promise.resolve());
+    const sources = {
+      settings: () => Promise.resolve(normalizeSources({ disabled: ['paris'] })),
+      save,
+      googleBooksKey: () => Promise.resolve(null),
+      saveGoogleBooksKey: saveKey,
+    } as unknown as DiscoverSourcesRepository;
     const repo = {
       listFeeds: () =>
         Promise.resolve([
@@ -106,7 +114,17 @@ describe('Discover sources', () => {
           },
         ]),
     } as unknown as DiscoverRepository;
-    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache());
+    const stopsCache = {
+      sources: (keys: readonly string[]) =>
+        Promise.resolve(
+          new Map(
+            keys
+              .filter((key) => key === 'stop:noosfere')
+              .map((key) => [key, { until: '2099-01-01T00:00:00.000Z', reason: 'bot challenge on www.noosfere.org' }]),
+          ),
+        ),
+    } as unknown as DiscoverFrenchRepository;
+    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopsCache);
     const status = await service.status();
     expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({
       enabled: true,
@@ -120,9 +138,20 @@ describe('Discover sources', () => {
     });
     expect(status.find((source) => source.key === 'paris')).toMatchObject({ enabled: false });
     expect(status.find((source) => source.key === 'hardcover')).toMatchObject({ available: false });
+    expect(status.find((source) => source.key === 'noosfere')).toMatchObject({
+      slow: true,
+      stoppedUntil: '2099-01-01T00:00:00.000Z',
+      stopReason: 'bot challenge on www.noosfere.org',
+    });
+    expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({ slow: false, stoppedUntil: null, needsKey: false });
+    expect(status.find((source) => source.key === 'google-books')).toMatchObject({ needsKey: true, requestsPerNight: 9 });
+    expect(JSON.stringify(status)).not.toContain('googleBooksKey');
     await expect(service.save({ order: ['paris'], disabled: [] })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.save({ order: [...DISCOVER_SOURCE_KEYS], disabled: ['bogus'] })).rejects.toBeInstanceOf(BadRequestException);
     await service.save({ order: [...DISCOVER_SOURCE_KEYS].reverse(), disabled: ['noosfere'] });
     expect(save).toHaveBeenCalledWith({ order: [...DISCOVER_SOURCE_KEYS].reverse(), disabled: ['noosfere'] });
+    expect(saveKey).not.toHaveBeenCalled();
+    await service.save({ order: [...DISCOVER_SOURCE_KEYS], disabled: [], googleBooksKey: 'AIza-test' });
+    expect(saveKey).toHaveBeenCalledWith('AIza-test');
   });
 });

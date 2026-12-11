@@ -325,6 +325,7 @@ export const DISCOVER_SOURCE_KEYS = [
   "goodreads-prizes",
   "wikipedia-prizes",
   "apple-fr",
+  "google-books",
   "noosfere",
   "livraddict",
   "paris",
@@ -337,6 +338,11 @@ export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
 export interface DiscoverSourceSettings {
   order: DiscoverSourceKey[];
   disabled: DiscoverSourceKey[];
+}
+
+/** A save of the sources page: the settings, and optionally the Google Books key ("" removes it). The key is never sent back. */
+export interface DiscoverSourceSave extends DiscoverSourceSettings {
+  googleBooksKey?: string;
 }
 
 /** A source as the settings page shows it. */
@@ -353,5 +359,12 @@ export interface DiscoverSourceStatus {
   requestsPerNight: number;
   /** A source not wired in this version (Hardcover needs its probe first). */
   available: boolean;
+  /** Read in the slow afternoon slot, a few pages 30 s apart, instead of the nightly pass. */
+  slow: boolean;
+  /** A challenge or throttle stopped it for a day: until when, and why. */
+  stoppedUntil: string | null;
+  stopReason: string | null;
+  /** A source that reads with an API key nobody has set yet (Google Books). */
+  needsKey: boolean;
 }
 

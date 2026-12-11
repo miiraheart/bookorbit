@@ -3,7 +3,11 @@ import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
 import { ALL_PRIZES } from './discover-french.config';
+import { readChoiceAwards } from './discover-choice-pass';
 import { DiscoverFrenchPass } from './discover-french-pass';
+import { googleBooksFeedKey } from './discover-google-books.config';
+import { NOOSFERE_FEED_KEY, SLOW_SOURCES } from './discover-noosfere.config';
+import { livraddictFeedKey } from './discover-reader-lists.config';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
@@ -14,23 +18,13 @@ import { TitleMatcher } from './discover-title-matcher';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
-  DiscoverRequestCapError,
+  isStop,
   DiscoverThrottledError,
   defaultFetchDeps,
   type DiscoverFetchDeps,
   type DiscoverPoliteness,
 } from './discover-fetcher';
-import {
-  choiceFeedKey,
-  choiceIndexKey,
-  fetchChoiceFeed,
-  fetchChoiceIndex,
-  fetchPrizeFeed,
-  fetchTrendingFeed,
-  prizeFeedKey,
-  trendingFeedKey,
-  type FeedResult,
-} from './discover-feeds';
+import { choiceIndexKey, fetchPrizeFeed, fetchTrendingFeed, prizeFeedKey, trendingFeedKey, type FeedResult } from './discover-feeds';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverListsRepository, topListsOf } from './discover-lists.repository';
 import { localDate, planNight } from './discover-night-plan';
@@ -53,16 +47,6 @@ import {
 } from './discover-source-feeds';
 import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
-
-/** Ends the whole pass: the feeds not reached keep yesterday's rows. */
-function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError | DiscoverPausedError {
-  return (
-    err instanceof DiscoverChallengeError ||
-    err instanceof DiscoverRequestCapError ||
-    err instanceof DiscoverThrottledError ||
-    err instanceof DiscoverPausedError
-  );
-}
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -137,9 +121,7 @@ export class DiscoverRefreshService {
         this.rules = sourceRules(await this.sources.settings());
         const feeds = await this.repo.listFeeds();
         const plan = planNight(feeds, startedAt, full);
-        const french = new DiscoverFrenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => deps.now()), this.french, (key, load, date) =>
-          this.feed(fetcher, key, load, date),
-        );
+        const french = this.frenchPass(fetcher);
         for (const chart of CHART_FEEDS) {
           await this.feed(
             fetcher,
@@ -149,6 +131,8 @@ export class DiscoverRefreshService {
           );
         }
         await french.apple(snapshotDate);
+        const googleKey = await this.sources.googleBooksKey();
+        if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
         for (const genre of TRENDING_GENRES)
           await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
         for (const period of ['month', 'year'] as const)
@@ -157,11 +141,15 @@ export class DiscoverRefreshService {
         if (plan.periodic) {
           await this.periodic(fetcher);
           await french.wikiPrizes(fromYear);
-          await french.noosfere(new Date(deps.now()));
         }
-        await french.readerLists(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+        await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
         await this.topLists(fetcher);
-        if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0))) await this.choice(fetcher, new Date(deps.now()).getFullYear());
+        if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
+          await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
+            repo: this.repo,
+            feed: (key, load) => this.feed(fetcher, key, load),
+            fail: (key, err) => this.fail(key, err),
+          });
         for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
@@ -183,6 +171,40 @@ export class DiscoverRefreshService {
       this.cache.clear();
     }
     return this.status();
+  }
+
+  private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
+    const now = () => this.fetchDeps.now();
+    return new DiscoverFrenchPass(
+      fetcher,
+      new TitleMatcher(fetcher, this.french, now, lookups),
+      this.french,
+      (key, load, date) => this.feed(fetcher, key, load, date),
+      now,
+    );
+  }
+
+  /**
+   * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
+   * Livraddict), each turned on in the settings, a few pages 30 s apart. Skipped while a pass runs.
+   */
+  async slowPass(): Promise<void> {
+    if (this.state.running) return;
+    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
+    this.rules = sourceRules(await this.sources.settings());
+    const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
+    const now = this.fetchDeps.now();
+    try {
+      if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
+      const feeds = await this.repo.listFeeds();
+      if (this.rules.enabled(livraddictFeedKey('fantasy')))
+        await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
+    } catch (err) {
+      if (!isStop(err)) throw err;
+      this.logger.warn(`[discover.refresh] [slow-stop] requests=${fetcher.requests} - ${err.message}`);
+    } finally {
+      this.cache.clear();
+    }
   }
 
   /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
@@ -240,40 +262,6 @@ export class DiscoverRefreshService {
         if (kept && read.page) await this.lists.markFetched(list.id, 1, read.page.hasMore, read.page.header);
       }
     }
-  }
-
-  /**
-   * The newest Choice years Goodreads has, as many as kept. Once they are known, older years' feeds are dropped.
-   * Finding none is noted on this year's index, which also dates the pass.
-   */
-  private async choice(fetcher: DiscoverFetcher, currentYear: number): Promise<void> {
-    const kept: number[] = [];
-    for (
-      let year = currentYear;
-      year > currentYear - DISCOVER_OPTIONS.choiceYearsKept - 1 && kept.length < DISCOVER_OPTIONS.choiceYearsKept;
-      year -= 1
-    ) {
-      let links;
-      try {
-        links = await fetchChoiceIndex(fetcher, year);
-      } catch (err) {
-        if (isStop(err)) throw err;
-        await this.fail(choiceIndexKey(year), err);
-        return;
-      }
-      if (!links) continue;
-      kept.push(year);
-      await this.repo.markFeedOk(choiceIndexKey(year), links.length);
-      for (const link of links) {
-        await this.feed(fetcher, choiceFeedKey(year, link.category), () => fetchChoiceFeed(fetcher, year, link, DISCOVER_OPTIONS.choiceNominees));
-      }
-    }
-    if (kept.length === 0) await this.fail(choiceIndexKey(currentYear), new Error('no Choice Awards index found'));
-    if (kept.length < DISCOVER_OPTIONS.choiceYearsKept) return;
-    const stale = (await this.repo.listFeeds())
-      .map((feed) => feed.feedKey)
-      .filter((key) => /^gr:choice:\d{4}/.test(key) && !kept.some((year) => key.startsWith(choiceIndexKey(year))));
-    await this.repo.deleteFeeds(stale);
   }
 
   /** One feed: stored when it parsed enough rows, otherwise yesterday's rows stay and the error is noted. */

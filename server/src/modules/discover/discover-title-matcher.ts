@@ -94,7 +94,7 @@ export class TitleMatcher {
     private readonly fetcher: DiscoverFetcher,
     private readonly store: MatchStore,
     private readonly now: () => number,
-    private readonly budget = DISCOVER_MATCHING.lookupsPerRun,
+    private readonly budget: number = DISCOVER_MATCHING.lookupsPerRun,
   ) {}
 
   get used(): number {

@@ -7,7 +7,7 @@ import { Permission, type DiscoverHiddenEntry, type DiscoverSourceStatus } from 
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
-import { formatDate, formatNumber } from '@/i18n/formatters'
+import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { fetchDiscoverPreferences, fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
 import { useDiscoverHidden, type HiddenKind } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
@@ -50,10 +50,17 @@ onMounted(async () => {
 
 watch(hidden.version, () => void loadHidden())
 
-async function save(next: DiscoverSourceStatus[]): Promise<void> {
+const googleKey = ref('')
+
+async function save(next: DiscoverSourceStatus[], key?: string): Promise<void> {
   saving.value = true
   try {
-    sources.value = await saveDiscoverSources({ order: next.map((source) => source.key), disabled: next.filter((source) => !source.enabled).map((source) => source.key) })
+    sources.value = await saveDiscoverSources({
+      order: next.map((source) => source.key),
+      disabled: next.filter((source) => !source.enabled).map((source) => source.key),
+      ...(key === undefined ? {} : { googleBooksKey: key }),
+    })
+    if (key !== undefined) googleKey.value = ''
   } catch (reason) {
     toast.error(errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.sources.failed`))
   } finally {
@@ -73,6 +80,7 @@ function move(index: number, by: -1 | 1): void {
 
 function stats(source: DiscoverSourceStatus): string {
   if (!source.available) return dt('sources.notConnected')
+  if (source.needsKey) return dt('sources.needsKey')
   const read = source.lastSuccessAt ? dt('sources.lastRead', { date: formatDate(new Date(source.lastSuccessAt)) }) : dt('sources.neverRead')
   return [read, dt('sources.items', { items: formatNumber(source.items), feeds: source.feeds }), dt('sources.requests', { count: source.requestsPerNight })].join(' · ')
 }
@@ -101,6 +109,27 @@ function unhide(kind: HiddenKind, key: string): void {
             <p class="text-sm font-medium">{{ dt(`sources.names.${source.key}`) }}</p>
             <p class="text-xs text-muted-foreground">{{ stats(source) }}</p>
             <p v-if="source.key === 'apple-fr'" class="text-xs text-muted-foreground" data-testid="discover-source-private">{{ dt('sources.privateUse') }}</p>
+            <p v-if="source.slow" class="text-xs text-muted-foreground" data-testid="discover-source-slow">{{ dt('sources.slow') }}</p>
+            <p v-if="source.stoppedUntil" class="text-xs text-amber-700 dark:text-amber-400" data-testid="discover-source-stopped">
+              {{ dt('sources.stopped', { date: formatDateTime(new Date(source.stoppedUntil)), reason: source.stopReason ?? '' }) }}
+            </p>
+            <form v-if="source.key === 'google-books' && source.needsKey" class="mt-1.5 flex gap-2" data-testid="discover-google-key" @submit.prevent="save(sources, googleKey)">
+              <input
+                v-model="googleKey"
+                type="password"
+                autocomplete="off"
+                class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                :placeholder="dt('sources.keyPlaceholder')"
+                :aria-label="dt('sources.keyLabel')"
+              />
+              <button type="submit" class="h-8 rounded-md border border-input px-3 text-sm hover:bg-muted disabled:opacity-50" :disabled="saving || !googleKey.trim()">
+                {{ dt('sources.keySave') }}
+              </button>
+            </form>
+            <p v-else-if="source.key === 'google-books'" class="text-xs text-muted-foreground" data-testid="discover-google-key-set">
+              {{ dt('sources.keySet') }}
+              <button type="button" class="ml-1 underline hover:text-foreground" :disabled="saving" @click="save(sources, '')">{{ dt('sources.keyRemove') }}</button>
+            </p>
             <p v-if="source.lastError" class="text-xs text-destructive" data-testid="discover-source-error">{{ dt('sources.lastError', { error: source.lastError }) }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-1">

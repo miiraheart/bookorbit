@@ -6,6 +6,7 @@ import type { DiscoverSourceSettings } from '@bookorbit/types';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { appSettings } from '../../db/schema';
+import { GOOGLE_BOOKS_KEY_SETTING } from './discover-google-books.config';
 import { normalizeSources } from './discover-sources';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -26,6 +27,20 @@ export class DiscoverSourcesRepository {
     } catch {
       return normalizeSources(null);
     }
+  }
+
+  /** The Google Books key, read only by the refresh: no endpoint returns it. */
+  async googleBooksKey(): Promise<string | null> {
+    const [row] = await this.db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, GOOGLE_BOOKS_KEY_SETTING)).limit(1);
+    return row?.value.trim() ? row.value.trim() : null;
+  }
+
+  async saveGoogleBooksKey(key: string): Promise<void> {
+    const value = key.trim();
+    await this.db
+      .insert(appSettings)
+      .values({ key: GOOGLE_BOOKS_KEY_SETTING, value })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: new Date() } });
   }
 
   async save(settings: DiscoverSourceSettings): Promise<void> {
