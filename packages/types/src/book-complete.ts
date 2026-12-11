@@ -98,6 +98,8 @@ export interface BookCompletionHalf {
   /** The request's status, or null where the book was already on the shelf. */
   status: BookRequestStatus | null;
   bookId: number | null;
+  /** The request's newest download attempt while it is in hand: its status and how far along it is. */
+  download: { status: string; percent: number } | null;
 }
 
 /**
@@ -114,6 +116,9 @@ export interface BookCompletion {
   paired: boolean;
   readAlong: ReadAlongProgress;
   readAlongJobId: string | null;
+  /** The read-along job's stage and overall percent while it runs. */
+  readAlongStage: string | null;
+  readAlongPercent: number | null;
   reason: string | null;
   updatedAt: string;
 }

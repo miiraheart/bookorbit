@@ -18,6 +18,20 @@ export const FR: typeof EN = {
   tooMany: '{max} livres au plus à la fois',
   failed: 'Impossible d’envoyer la demande groupée',
   completionsFailed: 'Impossible de charger l’avancement de vos livres complets',
+  live: {
+    requested: 'Demandé',
+    searching: 'Recherche',
+    downloading: 'Téléchargement {percent} %',
+    filing: 'Classement dans la bibliothèque',
+    filed: 'Classé',
+    linking: 'Liaison des éditions',
+    pairing: 'Association pour la lecture synchronisée',
+    building: 'Lecture synchronisée : {step} {percent} %',
+    review: 'Lecture synchronisée en attente de vérification',
+    ready: 'Prêt : relié, associé, lecture synchronisée créée',
+    stopped: 'Arrêté',
+    steps: { queued: 'en attente', audio: 'Audio', speech: 'Parole', text: 'Texte', align: 'Alignement', check: 'Contrôle', publish: 'Publication' },
+  },
   sheet: {
     title: {
       ebook: 'Demande des ebooks',

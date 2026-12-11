@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, CircleAlert, Clock, Loader2, Minus } from '@lucide/vue'
-import type { BulkRequestBatch, BulkRequestHalfResult } from '@bookorbit/types'
+import type { BookCompletion, BulkRequestBatch, BulkRequestHalfResult } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useBookRequestProgress } from '@/features/book-requests/composables/useBookRequestProgress'
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
+import { fetchBookCompletions } from '../api/bulkRequest.api'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
-import { batchDone, doneCount, halfLabelKey, halfLink } from '../lib/result'
+import { doneCount, halfLabelKey, halfLink } from '../lib/result'
+import { batchSettled } from '../lib/live'
+import CompletionLiveLines from './CompletionLiveLines.vue'
 
 installBulkRequestMessages()
 
@@ -21,7 +25,43 @@ function bt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${BULK_REQUEST_MESSAGE_ROOT}.${key}`, params)
 }
 
-const finished = computed(() => batchDone(props.batch))
+const LIVE_REFRESH_MS = 8000
+
+const { progressByRequest, onRequestsChanged } = useBookRequestProgress()
+const completions = shallowRef(new Map<number, BookCompletion>())
+const isComplete = computed(() => props.batch?.action === 'complete')
+const finished = computed(() => batchSettled(props.batch, completions.value))
+let timer: ReturnType<typeof setTimeout> | null = null
+
+function clearTimer(): void {
+  if (timer) clearTimeout(timer)
+  timer = null
+}
+
+/** A "complete" sheet follows each book past its request: downloads, filing, linking, pairing, the read-along. */
+async function loadCompletions(): Promise<void> {
+  clearTimer()
+  if (!props.open || !isComplete.value) return
+  try {
+    const list = await fetchBookCompletions()
+    completions.value = new Map(list.map((completion) => [completion.id, completion]))
+  } catch {
+    // The sheet keeps what it showed; the next read tries again.
+  }
+  if (props.open && !finished.value) timer = setTimeout(() => void loadCompletions(), LIVE_REFRESH_MS)
+}
+
+watch(
+  () => [props.open, props.batch?.id, props.batch?.items.map((item) => `${item.status}:${item.completionId}`).join()],
+  () => void loadCompletions(),
+  { immediate: true },
+)
+onRequestsChanged(() => void loadCompletions())
+onUnmounted(clearTimer)
+
+function completionOf(id: number | null): BookCompletion | null {
+  return id === null ? null : (completions.value.get(id) ?? null)
+}
 const done = computed(() => doneCount(props.batch))
 
 function icon(half: BulkRequestHalfResult) {
@@ -68,6 +108,11 @@ function handleOpenChange(value: boolean) {
             <Clock v-else class="size-3.5" aria-hidden="true" />
             {{ bt(`sheet.${item.status}`) }}
           </p>
+          <CompletionLiveLines
+            v-else-if="isComplete && completionOf(item.completionId)"
+            :completion="completionOf(item.completionId)!"
+            :ticks="progressByRequest"
+          />
           <ul v-else class="space-y-0.5">
             <li v-for="half in item.halves" :key="half.mediaKind" class="flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid="bulk-result-half">
               <component

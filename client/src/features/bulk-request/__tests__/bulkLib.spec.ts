@@ -112,9 +112,9 @@ describe('complete book progress', () => {
   })
 
   it('says a half is in the library when it was there before the request', () => {
-    expect(halfStatusKey({ requestId: 1, status: 'downloading', bookId: null })).toBe('bookRequests.status.downloading')
-    expect(halfStatusKey({ requestId: null, status: null, bookId: 3 })).toBe('onShelf')
-    expect(halfStatusKey({ requestId: null, status: null, bookId: null })).toBeNull()
+    expect(halfStatusKey({ requestId: 1, status: 'downloading', bookId: null, download: null })).toBe('bookRequests.status.downloading')
+    expect(halfStatusKey({ requestId: null, status: null, bookId: 3, download: null })).toBe('onShelf')
+    expect(halfStatusKey({ requestId: null, status: null, bookId: null, download: null })).toBeNull()
   })
 
   it('keeps following a complete book until it is ready or stopped', () => {

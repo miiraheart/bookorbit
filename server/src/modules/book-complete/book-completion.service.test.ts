@@ -45,7 +45,10 @@ function setup(
     areLinked: vi.fn(() => state.linked ?? false),
     findPlainEpubFileId: vi.fn(() => 9001 as number | null),
     findLatestJob: vi.fn(() => state.job ?? null),
-    findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
+    findJobStatuses: vi.fn(
+      (ids: string[]) => new Map(ids.map((id) => [id, { status: state.job?.status ?? 'queued', stage: 'aligning', progress: 40 }])),
+    ),
+    findDownloads: vi.fn(() => new Map()),
     findOpen: vi.fn(() => [...rows.values()]),
     findRecent: vi.fn(() => [...rows.values()]),
   };
@@ -159,7 +162,29 @@ describe('BookCompletionService', () => {
       audiobook: { requestId: 12, status: 'available', bookId: 20 },
       paired: true,
       readAlong: 'building',
+      readAlongStage: 'aligning',
+      readAlongPercent: 40,
     });
+  });
+
+  it('shows the download of a half still in hand, and none once it is on the shelf', async () => {
+    const { service, repository, rows } = setup({
+      requests: {
+        11: { status: 'approved', matchedBookId: null, failureCode: null },
+        12: { status: 'available', matchedBookId: 20, failureCode: null },
+      },
+    });
+    repository.findDownloads.mockReturnValueOnce(
+      new Map([
+        [11, { status: 'downloading', percent: 42 }],
+        [12, { status: 'imported', percent: 100 }],
+      ]),
+    );
+    rows.set(1, row({ state: 'waiting' }));
+    const [line] = await service.list(USER);
+    expect(line!.ebook.download).toEqual({ status: 'downloading', percent: 42 });
+    expect(line!.audiobook.download).toBeNull();
+    expect(line!.readAlongStage).toBeNull();
   });
 
   it('hides another user "complete"', async () => {

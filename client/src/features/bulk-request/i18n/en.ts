@@ -17,6 +17,20 @@ export const EN = {
   tooMany: 'At most {max} books at a time',
   failed: 'Could not send the bulk request',
   completionsFailed: 'Could not load the progress of your complete books',
+  live: {
+    requested: 'Requested',
+    searching: 'Searching',
+    downloading: 'Downloading {percent}%',
+    filing: 'Filing into the library',
+    filed: 'Filed',
+    linking: 'Linking the editions',
+    pairing: 'Pairing for read-along',
+    building: 'Read-along: {step} {percent}%',
+    review: 'Read-along waiting for review',
+    ready: 'Ready: linked, paired, read-along built',
+    stopped: 'Stopped',
+    steps: { queued: 'waiting', audio: 'Audio', speech: 'Speech', text: 'Text', align: 'Align', check: 'Check', publish: 'Publish' },
+  },
   sheet: {
     title: {
       ebook: 'Requesting ebooks',

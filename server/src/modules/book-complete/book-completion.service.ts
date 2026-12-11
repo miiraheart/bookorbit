@@ -253,10 +253,11 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private async present(rows: CompletionRow[]): Promise<BookCompletion[]> {
     const requestIds = rows.flatMap((row) => [row.ebookRequestId, row.audiobookRequestId]).filter((id): id is number => id !== null);
     const jobIds = rows.map((row) => row.readAlongJobId).filter((id): id is string => id !== null);
-    const [requests, jobs, store] = await Promise.all([
+    const [requests, jobs, store, downloads] = await Promise.all([
       this.repository.findRequests(requestIds),
       this.repository.findJobStatuses(jobIds),
       this.pairStore.read(),
+      this.repository.findDownloads(requestIds),
     ]);
     const half = (requestId: number | null, bookId: number | null) => {
       const request = requestId !== null ? requests.get(requestId) : undefined;
@@ -264,13 +265,16 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         requestId,
         status: (request?.status ?? null) as BookRequestStatus | null,
         bookId: bookId ?? (request?.status === 'available' ? request.matchedBookId : null),
+        download: requestId !== null && request?.status !== 'available' ? (downloads.get(requestId) ?? null) : null,
       };
     };
     return rows.map((row) => {
       const ebook = half(row.ebookRequestId, row.ebookBookId);
       const audiobook = half(row.audiobookRequestId, row.audiobookBookId);
       const pairedEbook = audiobook.bookId !== null ? (store.pairs[String(audiobook.bookId)]?.ebookBookId ?? null) : null;
-      const jobStatus = row.readAlongJobId ? (jobs.get(row.readAlongJobId) ?? null) : null;
+      const job = row.readAlongJobId ? (jobs.get(row.readAlongJobId) ?? null) : null;
+      const jobStatus = job?.status ?? null;
+      const running = jobStatus === 'processing' || jobStatus === 'queued';
       return {
         id: row.id,
         title: row.title,
@@ -280,6 +284,8 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         paired: ebook.bookId !== null && (ebook.bookId === audiobook.bookId || pairedEbook === ebook.bookId),
         readAlong: readAlongProgress(row.state, jobStatus),
         readAlongJobId: row.readAlongJobId,
+        readAlongStage: running ? job!.stage : null,
+        readAlongPercent: running ? job!.progress : null,
         reason: row.reason,
         updatedAt: row.updatedAt.toISOString(),
       };

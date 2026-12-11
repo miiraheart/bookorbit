@@ -130,12 +130,32 @@ export class BookCompletionRepository {
     return row ?? null;
   }
 
-  async findJobStatuses(jobIds: string[]): Promise<Map<string, string>> {
+  async findJobStatuses(jobIds: string[]): Promise<Map<string, { status: string; stage: string; progress: number }>> {
     if (jobIds.length === 0) return new Map();
     const rows = await this.db
-      .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
+      .select({
+        id: schema.readAloudJobs.id,
+        status: schema.readAloudJobs.status,
+        stage: schema.readAloudJobs.stage,
+        progress: schema.readAloudJobs.progress,
+      })
       .from(schema.readAloudJobs)
       .where(inArray(schema.readAloudJobs.id, jobIds));
-    return new Map(rows.map((row) => [row.id, row.status]));
+    return new Map(rows.map(({ id, ...job }) => [id, job]));
+  }
+
+  /** Each request's newest download attempt. */
+  async findDownloads(requestIds: number[]): Promise<Map<number, { status: string; percent: number }>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectDistinctOn([schema.bookRequestDownloads.requestId], {
+        requestId: schema.bookRequestDownloads.requestId,
+        status: schema.bookRequestDownloads.status,
+        percent: schema.bookRequestDownloads.progressPercent,
+      })
+      .from(schema.bookRequestDownloads)
+      .where(inArray(schema.bookRequestDownloads.requestId, requestIds))
+      .orderBy(schema.bookRequestDownloads.requestId, desc(schema.bookRequestDownloads.id));
+    return new Map(rows.map(({ requestId, ...download }) => [requestId, download]));
   }
 }
