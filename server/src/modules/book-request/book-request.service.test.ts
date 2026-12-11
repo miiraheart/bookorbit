@@ -918,6 +918,8 @@ describe('BookRequestService.submit language', () => {
     ['fre', 'fr'],
     ['French', 'fr'],
     ['français', 'fr'],
+    ['bel', 'be'],
+    ['kaz', 'kk'],
   ])('stores %s as %s without asking for the requester default', async (given, stored) => {
     const { service, repo, preferences } = makeService({ defaultLanguage: 'de' });
     await service.submit({ title: 'Dune', mediaKind: 'ebook', language: given } as never, user());

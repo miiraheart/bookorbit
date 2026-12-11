@@ -125,12 +125,22 @@ export function toRequestLanguage(value: string | null | undefined): string | nu
   const subtag = lowered.split(/[-_]/)[0];
   if (/^[a-z]{2}$/.test(subtag)) return isKnownTwoLetterCode(subtag) ? subtag : null;
   // Never truncated: "eee" is junk, and cutting it to "ee" would name Ewe.
-  if (/^[a-z]{3}$/.test(subtag)) return ISO_639_2_TO_1[subtag] ?? (THREE_LETTER_TRUNCATING.has(subtag) ? subtag.slice(0, 2) : null);
+  if (/^[a-z]{3}$/.test(subtag)) return ISO_639_2_TO_1[subtag] ?? (THREE_LETTER_TRUNCATING.has(subtag) ? subtag.slice(0, 2) : twoLetterAlias(subtag));
   return REQUEST_LANGUAGE_CODES.find((code) => languageNamesOf(code).includes(lowered)) ?? null;
 }
 
 /** Three-letter codes whose two-letter form is their first two letters. */
 const THREE_LETTER_TRUNCATING = new Set(["eng", "fre", "fra", "afr", "gle", "glg", "lat", "nno", "nob", "swa", "tam", "tel", "urd", "bos", "epo", "ltz", "mlt"]);
+
+/** The ISO 639-1 code a three-letter code stands for ("bel" is "be"), from the locale data itself. */
+function twoLetterAlias(code: string): string | null {
+  try {
+    const canonical = Intl.getCanonicalLocales(code)[0] ?? "";
+    return /^[a-z]{2}$/.test(canonical) && isKnownTwoLetterCode(canonical) ? canonical : null;
+  } catch {
+    return null;
+  }
+}
 
 let englishCodeNames: Intl.DisplayNames | null = null;
 
