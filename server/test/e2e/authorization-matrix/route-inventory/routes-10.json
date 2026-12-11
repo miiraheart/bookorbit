@@ -2246,5 +2246,57 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-complete/book-complete.controller.ts",
+    "className": "BookRequestBatchController",
+    "methodName": "create",
+    "httpMethod": "POST",
+    "path": "/book-request-batches",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-complete/book-complete.controller.ts",
+    "className": "BookRequestBatchController",
+    "methodName": "get",
+    "httpMethod": "GET",
+    "path": "/book-request-batches/:id",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/book-complete/book-complete.controller.ts",
+    "className": "BookCompletionController",
+    "methodName": "list",
+    "httpMethod": "GET",
+    "path": "/book-completions",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/book-complete/book-complete.controller.ts",
+    "className": "BookCompletionController",
+    "methodName": "get",
+    "httpMethod": "GET",
+    "path": "/book-completions/:id",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
   }
 ]

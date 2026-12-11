@@ -1,0 +1,140 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, desc, eq, gt, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { BOOK_COMPLETION_TERMINAL_STATES } from '@bookorbit/types';
+
+import { DB } from '../../db';
+import * as schema from '../../db/schema';
+import { bookCompletions } from '../../db/schema';
+import type { RequestSnapshot } from './completion-steps';
+
+type Db = NodePgDatabase<typeof schema>;
+
+export type CompletionRow = typeof bookCompletions.$inferSelect;
+export type NewCompletionRow = typeof bookCompletions.$inferInsert;
+
+@Injectable()
+export class BookCompletionRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  async create(row: NewCompletionRow): Promise<number> {
+    const [created] = await this.db.insert(bookCompletions).values(row).returning({ id: bookCompletions.id });
+    return created.id;
+  }
+
+  /**
+   * Every "complete" not yet ready, from the last month. One that stopped is looked at again too:
+   * a request retried, or editions a person linked by hand, carry it on from where it stopped.
+   */
+  findOpen(): Promise<CompletionRow[]> {
+    return this.db
+      .select()
+      .from(bookCompletions)
+      .where(and(ne(bookCompletions.state, 'ready'), gt(bookCompletions.createdAt, sql`now() - interval '30 days'`)));
+  }
+
+  async findById(id: number): Promise<CompletionRow | null> {
+    const [row] = await this.db.select().from(bookCompletions).where(eq(bookCompletions.id, id));
+    return row ?? null;
+  }
+
+  /** A user's newest "complete"s, open ones first. */
+  findRecent(userId: number, limit: number): Promise<CompletionRow[]> {
+    return this.db
+      .select()
+      .from(bookCompletions)
+      .where(eq(bookCompletions.userId, userId))
+      .orderBy(sql`case when ${bookCompletions.state} in ('ready', 'attention', 'failed') then 1 else 0 end`, desc(bookCompletions.updatedAt))
+      .limit(limit);
+  }
+
+  /** A user's "complete" still under way on any of these requests or books, so asking twice tracks it once. */
+  async findOpenMatching(userId: number, halves: { requestIds: number[]; bookIds: number[] }): Promise<CompletionRow | null> {
+    const matches = [
+      ...(halves.requestIds.length
+        ? [inArray(bookCompletions.ebookRequestId, halves.requestIds), inArray(bookCompletions.audiobookRequestId, halves.requestIds)]
+        : []),
+      ...(halves.bookIds.length
+        ? [inArray(bookCompletions.ebookBookId, halves.bookIds), inArray(bookCompletions.audiobookBookId, halves.bookIds)]
+        : []),
+    ];
+    if (matches.length === 0) return null;
+    const [row] = await this.db
+      .select()
+      .from(bookCompletions)
+      .where(and(eq(bookCompletions.userId, userId), or(...matches), notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES])))
+      .orderBy(desc(bookCompletions.id))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async update(id: number, patch: Partial<NewCompletionRow>): Promise<void> {
+    await this.db
+      .update(bookCompletions)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(bookCompletions.id, id));
+  }
+
+  async findRequests(requestIds: number[]): Promise<Map<number, RequestSnapshot>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: schema.bookRequests.id,
+        status: schema.bookRequests.status,
+        matchedBookId: schema.bookRequests.matchedBookId,
+        failureCode: schema.bookRequests.failureCode,
+      })
+      .from(schema.bookRequests)
+      .where(inArray(schema.bookRequests.id, requestIds));
+    return new Map(rows.map(({ id, ...snapshot }) => [id, snapshot]));
+  }
+
+  /** Whether two books are editions of one work: members of the same link group. */
+  async areLinked(firstBookId: number, secondBookId: number): Promise<boolean> {
+    const result = await this.db.execute<{ linked: boolean }>(sql`
+      SELECT EXISTS (
+        SELECT 1 FROM ${schema.bookLinks} a
+        INNER JOIN ${schema.bookLinks} b ON b.group_id = a.group_id
+        WHERE a.book_id = ${firstBookId} AND b.book_id = ${secondBookId}
+      ) AS linked
+    `);
+    return result.rows[0]?.linked === true;
+  }
+
+  /** The ebook's plain EPUB, the one a read-along is made from. */
+  async findPlainEpubFileId(bookId: number): Promise<number | null> {
+    const [row] = await this.db
+      .select({ id: schema.bookFiles.id })
+      .from(schema.bookFiles)
+      .where(
+        and(
+          eq(schema.bookFiles.bookId, bookId),
+          eq(schema.bookFiles.role, 'content'),
+          sql`lower(${schema.bookFiles.format}) = 'epub'`,
+          eq(schema.bookFiles.mediaOverlayAvailable, false),
+        ),
+      )
+      .orderBy(schema.bookFiles.id)
+      .limit(1);
+    return row?.id ?? null;
+  }
+
+  async findLatestJob(audiobookBookId: number): Promise<{ id: string; status: string } | null> {
+    const [row] = await this.db
+      .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
+      .from(schema.readAloudJobs)
+      .where(eq(schema.readAloudJobs.bookId, audiobookBookId))
+      .orderBy(desc(schema.readAloudJobs.createdAt))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async findJobStatuses(jobIds: string[]): Promise<Map<string, string>> {
+    if (jobIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
+      .from(schema.readAloudJobs)
+      .where(inArray(schema.readAloudJobs.id, jobIds));
+    return new Map(rows.map((row) => [row.id, row.status]));
+  }
+}

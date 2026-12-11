@@ -1,0 +1,80 @@
+import { HttpException } from '@nestjs/common';
+import type {
+  BookRequestAvailability,
+  BookRequestAvailabilityQuery,
+  BookRequestMediaKind,
+  BookRequestSubmitResult,
+  BulkRequestAction,
+  BulkRequestHalfResult,
+  BulkRequestItemPayload,
+  BulkSkipReason,
+} from '@bookorbit/types';
+
+/** The media an action asks for. "Complete" asks for both, and keeps whichever is already there. */
+export function kindsFor(action: BulkRequestAction): BookRequestMediaKind[] {
+  if (action === 'ebook' || action === 'audiobook') return [action];
+  return ['ebook', 'audiobook'];
+}
+
+export function availabilityQuery(payload: BulkRequestItemPayload, mediaKind: BookRequestMediaKind): BookRequestAvailabilityQuery {
+  return {
+    title: payload.title,
+    mediaKind,
+    ...(payload.authors?.[0] ? { author: payload.authors[0] } : {}),
+    ...(payload.isbn13 ? { isbn13: payload.isbn13 } : {}),
+    ...(payload.providerKey && payload.providerId ? { providerKey: payload.providerKey, providerId: payload.providerId } : {}),
+    ...(payload.targetBookId ? { bookId: payload.targetBookId } : {}),
+    ...(payload.language ? { language: payload.language } : {}),
+  };
+}
+
+export function half(mediaKind: BookRequestMediaKind, fields: Partial<BulkRequestHalfResult>): BulkRequestHalfResult {
+  return { mediaKind, outcome: 'skipped', reason: null, requestId: null, requestVisible: false, bookId: null, message: null, ...fields };
+}
+
+/**
+ * Why a half is not asked for, read before anything is submitted: submitting first would file an
+ * `available` row for a copy already owned, or join a request somebody else made.
+ */
+export function skipFromAvailability(
+  mediaKind: BookRequestMediaKind,
+  availability: BookRequestAvailability | undefined,
+): BulkRequestHalfResult | null {
+  if (!availability) return null;
+  if (availability.ownedBookId) return half(mediaKind, { reason: 'owned', bookId: availability.ownedBookId });
+  if (availability.existingRequestId) {
+    return half(mediaKind, { reason: 'requested', requestId: availability.existingRequestId, requestVisible: availability.alreadySubscribed });
+  }
+  if (availability.possiblyOwnedBookId) return half(mediaKind, { reason: 'possiblyOwned', bookId: availability.possiblyOwnedBookId });
+  return null;
+}
+
+/**
+ * What a submission answered. The owner getting their own request back (a restart re-sending an
+ * item it had already sent) is that request; a request somebody else made is a skip.
+ */
+export function halfFromSubmit(mediaKind: BookRequestMediaKind, result: BookRequestSubmitResult, userId: number): BulkRequestHalfResult {
+  const requestId = result.request.id;
+  if (result.subscribed && result.request.userId !== userId) {
+    return half(mediaKind, { reason: 'requested', requestId, requestVisible: true });
+  }
+  return half(mediaKind, { outcome: 'requested', requestId, requestVisible: true });
+}
+
+/** A refusal, read by its code: a library copy is a skip, the self-serve limit stops the batch. */
+export function halfFromError(mediaKind: BookRequestMediaKind, error: unknown): { half: BulkRequestHalfResult; stop: boolean } {
+  const body = error instanceof HttpException ? error.getResponse() : null;
+  const code = body && typeof body === 'object' ? (body as { errorCode?: unknown }).errorCode : undefined;
+  const meta = body && typeof body === 'object' ? ((body as { errorMeta?: Record<string, unknown> }).errorMeta ?? {}) : {};
+  const bookId = typeof meta.bookId === 'number' ? meta.bookId : null;
+  if (code === 'SUBMIT_POSSIBLY_OWNED') return { half: half(mediaKind, { reason: 'possiblyOwned', bookId }), stop: false };
+  if (code === 'SUBMIT_TARGET_BOOK_HAS_MEDIUM') return { half: half(mediaKind, { reason: 'owned', bookId }), stop: false };
+  if (code === 'SUBMIT_SELF_SERVE_LIMIT') return { half: half(mediaKind, { reason: 'selfServeLimit' }), stop: true };
+  const message = error instanceof Error ? error.message : String(error);
+  return { half: half(mediaKind, { outcome: 'failed', message: message.slice(0, 300) }), stop: false };
+}
+
+/** Every half of an item closed with one reason, for the items left when a batch stops. */
+export function stoppedHalves(action: BulkRequestAction, reason: BulkSkipReason): BulkRequestHalfResult[] {
+  return kindsFor(action).map((mediaKind) => half(mediaKind, { reason }));
+}

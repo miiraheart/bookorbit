@@ -1,0 +1,264 @@
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
+
+import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BookRequestBulkService } from './book-request-bulk.service';
+
+const USER = { id: 7 } as never;
+const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
+
+interface FakeItem {
+  id: number;
+  batchId: number;
+  position: number;
+  payload: BulkRequestItemPayload;
+  status: 'queued' | 'running' | 'done';
+  halves: BulkRequestHalfResult[];
+  completionId: number | null;
+}
+
+/** The queue in memory, with a clock the service sleeps on, and a log of when each search ran. */
+function setup(options: { availability?: (title: string, kind: string) => BookRequestAvailability; searchMs?: number } = {}) {
+  let clock = 0;
+  let nextRequestId = 100;
+  const batches = new Map<
+    number,
+    { id: number; userId: number; action: 'ebook' | 'audiobook' | 'both' | 'complete'; stoppedReason: string | null; createdAt: Date }
+  >();
+  const items: FakeItem[] = [];
+  const searches: { requestId: number; title: string; start: number; end: number }[] = [];
+  const searchMs = options.searchMs ?? 40_000;
+
+  const repository = {
+    createBatch: vi.fn((userId: number, action: 'ebook' | 'audiobook' | 'both' | 'complete', payloads: BulkRequestItemPayload[]) => {
+      const id = batches.size + 1;
+      batches.set(id, { id, userId, action, stoppedReason: null, createdAt: new Date(0) });
+      payloads.forEach((payload, position) =>
+        items.push({ id: items.length + 1, batchId: id, position, payload, status: 'queued', halves: [], completionId: null }),
+      );
+      return id;
+    }),
+    findBatch: vi.fn((id: number) => {
+      const batch = batches.get(id);
+      return batch ? { batch, items: items.filter((item) => item.batchId === id) } : null;
+    }),
+    nextItem: vi.fn(() => {
+      const open = items.filter((item) => item.status !== 'done' && !batches.get(item.batchId)!.stoppedReason);
+      const item = open.find((row) => row.status === 'running') ?? open[0];
+      return item ? { item, batch: batches.get(item.batchId)! } : null;
+    }),
+    markRunning: vi.fn((id: number) => {
+      items.find((item) => item.id === id)!.status = 'running';
+    }),
+    finishItem: vi.fn((id: number, halves: BulkRequestHalfResult[], completionId: number | null) => {
+      Object.assign(
+        items.find((item) => item.id === id)!,
+        { status: 'done', halves, completionId },
+      );
+    }),
+    stopBatch: vi.fn((batchId: number, reason: string, halvesFor: (payload: BulkRequestItemPayload) => BulkRequestHalfResult[]) => {
+      batches.get(batchId)!.stoppedReason = reason;
+      for (const item of items.filter((row) => row.batchId === batchId && row.status === 'queued'))
+        Object.assign(item, { status: 'done', halves: halvesFor(item.payload) });
+    }),
+    findRequestStatuses: vi.fn((ids: number[]) => {
+      return new Map(ids.map((id) => [id, searches.some((search) => search.requestId === id && search.end > clock) ? 'searching' : 'grabbed']));
+    }),
+  };
+
+  const startSearch = (title: string) => {
+    const requestId = nextRequestId++;
+    const overlapping = searches.find((search) => search.start <= clock && search.end > clock);
+    if (overlapping) throw new Error(`"${title}" searched while "${overlapping.title}" was still searching`);
+    searches.push({ requestId, title, start: clock, end: clock + searchMs });
+    return requestId;
+  };
+  const requests = {
+    checkAvailability: vi.fn((queries: { title: string; mediaKind: string }[]) =>
+      queries.map((query) => options.availability?.(query.title, query.mediaKind) ?? none),
+    ),
+    submit: vi.fn((dto: { title: string; mediaKind: string }) => ({
+      request: { id: startSearch(`${dto.title} ${dto.mediaKind}`), userId: 7 },
+      subscribed: false,
+    })),
+    submitPair: vi.fn((dto: { title: string }) => {
+      const ebook = startSearch(`${dto.title} pair`);
+      searches.push({ requestId: ebook + 1000, title: `${dto.title} pair audio`, start: clock, end: clock + searchMs });
+      return {
+        ebook: { request: { id: ebook, userId: 7 }, subscribed: false },
+        audiobook: { request: { id: ebook + 1000, userId: 7 }, subscribed: false },
+      };
+    }),
+  };
+  const auth = { findActingUser: vi.fn(() => USER) };
+  const completions = { start: vi.fn(() => 500) };
+  const preferences = { getBookRequestPreferences: vi.fn(() => ({ defaultLanguage: 'en' })) };
+  const service = new BookRequestBulkService(repository as never, requests as never, auth as never, completions as never, preferences as never);
+  const sleeps: number[] = [];
+  service.sleep = (ms: number) => {
+    sleeps.push(ms);
+    clock += ms;
+    return Promise.resolve();
+  };
+  service.now = () => clock;
+  return { service, repository, requests, completions, preferences, items, batches, searches, sleeps, clock: () => clock };
+}
+
+const book = (title: string, extra: Partial<BulkRequestItemPayload> = {}): BulkRequestItemPayload => ({ key: title, title, ...extra });
+
+describe('BookRequestBulkService', () => {
+  it('works a batch one book at a time, never starting a search while the last one is running', async () => {
+    const { service, searches, items } = setup({ searchMs: 40_000 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B'), book('C')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(items.map((item) => item.status)).toEqual(['done', 'done', 'done']);
+    expect(searches.map((search) => search.title)).toEqual(['A ebook', 'B ebook', 'C ebook']);
+    for (let i = 1; i < searches.length; i++) expect(searches[i]!.start).toBeGreaterThanOrEqual(searches[i - 1]!.end);
+  });
+
+  it('keeps at least the minimum gap between books even when searches end at once', async () => {
+    const { service, searches } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'audiobook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(searches[1]!.start - searches[0]!.start).toBe(BULK_MIN_GAP_MS);
+  });
+
+  it('moves on after the ceiling when a search never finishes', async () => {
+    const { service, searches } = setup({ searchMs: 10 * BULK_MAX_WAIT_MS });
+    service.submitItem = (_action, payload) => {
+      searches.push({ requestId: searches.length + 1, title: payload.title, start: 0, end: Number.MAX_SAFE_INTEGER });
+      return Promise.resolve({
+        halves: [
+          { mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: searches.length, requestVisible: true, bookId: null, message: null },
+        ],
+        completionId: null,
+        stop: false,
+      });
+    };
+    const started: number[] = [];
+    const original = service.submitItem.bind(service);
+    service.submitItem = (...args) => {
+      started.push(service.now());
+      return original(...args);
+    };
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(started[1]! - started[0]!).toBeGreaterThanOrEqual(BULK_MAX_WAIT_MS);
+    expect(started[1]! - started[0]!).toBeLessThan(BULK_MAX_WAIT_MS + 10_000);
+  });
+
+  it('does not wait after a book that started no search', async () => {
+    const { service, sleeps } = setup({ availability: () => ({ ...none, ownedBookId: 3 }) });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(sleeps).toEqual([]);
+  });
+
+  it('resumes after a restart with the item it was working on, then the rest in order', async () => {
+    const { service, items, searches } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B'), book('C')] }, USER);
+    items[0]!.status = 'done';
+    items[2]!.status = 'running';
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(searches.map((search) => search.title)).toEqual(['C ebook', 'B ebook']);
+  });
+
+  it('skips what is owned or requested and asks for the rest, without requestAnyway', async () => {
+    const { service, requests } = setup({
+      availability: (title, kind) =>
+        kind === 'ebook'
+          ? { ...none, ownedBookId: 4 }
+          : title === 'B'
+            ? { ...none, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: true }
+            : none,
+    });
+    const a = await service.submitItem('both', book('A'), USER);
+    expect(a.halves.map((half) => [half.mediaKind, half.outcome, half.reason])).toEqual([
+      ['ebook', 'skipped', 'owned'],
+      ['audiobook', 'requested', null],
+    ]);
+    expect(requests.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ mediaKind: 'audiobook', targetBookId: 4, fromBookPage: true, language: 'en' }),
+      USER,
+    );
+    expect(requests.submit.mock.calls.every(([dto]) => !('requestAnyway' in (dto as object)))).toBe(true);
+
+    const b = await service.submitItem('both', book('B'), USER);
+    expect(b.halves.map((half) => [half.reason, half.requestId, half.requestVisible])).toEqual([
+      ['owned', null, false],
+      ['requested', 77, true],
+    ]);
+  });
+
+  it('sends both media as one pair when neither is on the shelf', async () => {
+    const { service, requests } = setup();
+    const result = await service.submitItem('both', book('A', { language: 'fr' }), USER);
+    expect(requests.submitPair).toHaveBeenCalledWith(expect.objectContaining({ title: 'A', language: 'fr' }), USER);
+    expect(requests.submit).not.toHaveBeenCalled();
+    expect(result.halves.every((half) => half.outcome === 'requested')).toBe(true);
+  });
+
+  it('asks in the requester default language when the book names none', async () => {
+    const { service, requests } = setup();
+    await service.submitItem('ebook', book('A'), USER);
+    expect(requests.checkAvailability).toHaveBeenCalledWith([expect.objectContaining({ language: 'en' })], USER);
+    expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ language: 'en' }), USER);
+  });
+
+  it('turns a "possibly owned" refusal into a skip', async () => {
+    const { service, requests } = setup();
+    requests.submit.mockRejectedValueOnce(new ConflictException({ message: 'maybe', errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: { bookId: 12 } }));
+    const result = await service.submitItem('ebook', book('A'), USER);
+    expect(result.halves[0]).toMatchObject({ outcome: 'skipped', reason: 'possiblyOwned', bookId: 12 });
+  });
+
+  it('stops the batch at the self-serve limit, closing what is left', async () => {
+    const { service, requests, items, batches } = setup({ searchMs: 1 });
+    requests.submit.mockRejectedValueOnce(new ForbiddenException({ message: 'limit', errorCode: 'SUBMIT_SELF_SERVE_LIMIT' }));
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B'), book('C')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(batches.get(1)!.stoppedReason).toBe('selfServeLimit');
+    expect(items.map((item) => item.halves[0]?.reason)).toEqual(['selfServeLimit', 'selfServeLimit', 'selfServeLimit']);
+    expect(requests.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks a "complete" only when each half is on the shelf or requested', async () => {
+    const owned = setup({ availability: (_title, kind) => (kind === 'ebook' ? { ...none, ownedBookId: 4 } : none) });
+    const tracked = await owned.service.submitItem('complete', book('A'), USER);
+    expect(tracked.completionId).toBe(500);
+    expect(owned.completions.start).toHaveBeenCalledWith({
+      userId: 7,
+      title: 'A',
+      ebook: { requestId: null, bookId: 4 },
+      audiobook: { requestId: 100, bookId: null },
+    });
+
+    const maybe = setup({ availability: (_title, kind) => (kind === 'ebook' ? { ...none, possiblyOwnedBookId: 4 } : none) });
+    const untracked = await maybe.service.submitItem('complete', book('A'), USER);
+    expect(untracked.completionId).toBeNull();
+    expect(maybe.completions.start).not.toHaveBeenCalled();
+  });
+
+  it('refuses an empty or oversized batch and hides another user batch', async () => {
+    const { service } = setup();
+    await expect(service.enqueue({ action: 'ebook', items: [] }, USER)).rejects.toThrow('at least one');
+    await expect(service.enqueue({ action: 'ebook', items: Array.from({ length: 101 }, (_, i) => book(String(i))) }, USER)).rejects.toThrow(
+      'At most',
+    );
+    service.kick = () => null;
+    const batch = await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    await expect(service.getBatch(batch.id, { id: 8 } as never)).rejects.toThrow('not found');
+  });
+});

@@ -59,3 +59,4 @@ export * from './story-guides';
 export * from './story-guide-fixes';
 export * from './discover';
 export * from './push';
+export * from './book-complete';

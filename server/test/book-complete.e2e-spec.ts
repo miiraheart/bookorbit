@@ -1,0 +1,284 @@
+/**
+ * Bulk requests and "complete" books against a real Postgres: the queue's order and resume after a
+ * restart, the batch stop, and a "complete" carried from its requests to a ready read-along by
+ * reading what the database says at each step, across a restart of the service.
+ */
+import { randomUUID } from 'crypto';
+
+import { eq, inArray, ne } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+
+import * as schema from '../src/db/schema';
+import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
+import { BookCompletionRepository } from '../src/modules/book-complete/book-completion.repository';
+import { BookCompletionService } from '../src/modules/book-complete/book-completion.service';
+import { BookRequestBulkRepository } from '../src/modules/book-complete/book-request-bulk.repository';
+import { BookRequestBulkService } from '../src/modules/book-complete/book-request-bulk.service';
+import { ReadAloudPairsRepository } from '../src/modules/read-aloud-pairs/read-aloud-pairs.repository';
+
+type Db = NodePgDatabase<typeof schema>;
+
+describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
+  let pool: Pool;
+  let db: Db;
+  let bulk: BookRequestBulkRepository;
+  let completions: BookCompletionRepository;
+  const run = randomUUID().slice(0, 8);
+  const userIds: number[] = [];
+  const libraryIds: number[] = [];
+
+  async function user(name: string) {
+    const [row] = await db
+      .insert(schema.users)
+      .values({ username: `gc-${run}-${name}`, name, passwordHash: 'x' })
+      .returning({ id: schema.users.id });
+    userIds.push(row!.id);
+    return row!.id;
+  }
+
+  async function library() {
+    const [row] = await db
+      .insert(schema.libraries)
+      .values({ name: `gc-${run}-${libraryIds.length}` })
+      .returning({ id: schema.libraries.id });
+    libraryIds.push(row!.id);
+    const [folder] = await db
+      .insert(schema.libraryFolders)
+      .values({ libraryId: row!.id, path: `/e2e/${run}/${row!.id}` })
+      .returning({ id: schema.libraryFolders.id });
+    return { libraryId: row!.id, folderId: folder!.id };
+  }
+
+  async function book(where: { libraryId: number; folderId: number }, files: { format: string; role?: string; overlay?: boolean }[]) {
+    const folderPath = `/e2e/${run}/${randomUUID()}`;
+    const [row] = await db
+      .insert(schema.books)
+      .values({ libraryId: where.libraryId, libraryFolderId: where.folderId, folderPath, status: 'present' })
+      .returning({ id: schema.books.id });
+    const ids: number[] = [];
+    for (const [index, file] of files.entries()) {
+      const [inserted] = await db
+        .insert(schema.bookFiles)
+        .values({
+          bookId: row!.id,
+          libraryFolderId: where.folderId,
+          absolutePath: `${folderPath}/f${index}.${file.format}`,
+          ino: BigInt(row!.id * 100 + index),
+          format: file.format,
+          role: file.role ?? 'content',
+          mediaOverlayAvailable: file.overlay ?? false,
+        })
+        .returning({ id: schema.bookFiles.id });
+      ids.push(inserted!.id);
+    }
+    return { bookId: row!.id, fileIds: ids };
+  }
+
+  async function request(userId: number, mediaKind: 'ebook' | 'audiobook', status: string) {
+    const [row] = await db
+      .insert(schema.bookRequests)
+      .values({ userId, mediaKind, title: `Circe ${run}`, status: status as never, dedupeKey: `gc-${run}-${randomUUID()}` })
+      .returning({ id: schema.bookRequests.id });
+    return row!.id;
+  }
+
+  beforeAll(() => {
+    pool = new Pool(createPostgresClientConfig(process.env.DATABASE_URL!, { max: 4 }));
+    db = drizzle(pool, { schema });
+    bulk = new BookRequestBulkRepository(db as never);
+    completions = new BookCompletionRepository(db as never);
+  });
+
+  afterAll(async () => {
+    if (libraryIds.length) await db.delete(schema.libraries).where(inArray(schema.libraries.id, libraryIds));
+    if (userIds.length) await db.delete(schema.users).where(inArray(schema.users.id, userIds));
+    await pool.end();
+  });
+
+  it('works a running item first, then queued ones by batch and position, and never a stopped batch', async () => {
+    const owner = await user('queue');
+    const first = await bulk.createBatch(owner, 'ebook', [
+      { key: 'a', title: 'A' },
+      { key: 'b', title: 'B' },
+    ]);
+    const second = await bulk.createBatch(owner, 'audiobook', [{ key: 'c', title: 'C' }]);
+    const stopped = await bulk.createBatch(owner, 'ebook', [{ key: 'd', title: 'D' }]);
+    await bulk.stopBatch(stopped, 'selfServeLimit', () => [
+      { mediaKind: 'ebook', outcome: 'skipped', reason: 'selfServeLimit', requestId: null, requestVisible: false, bookId: null, message: null },
+    ]);
+
+    const secondItem = (await bulk.findBatch(second))!.items[0]!;
+    await bulk.markRunning(secondItem.id);
+    expect((await bulk.nextItem())!.item.id).toBe(secondItem.id);
+
+    await bulk.finishItem(secondItem.id, [], null);
+    const next = (await bulk.nextItem())!;
+    expect([next.batch.id, next.item.payload.key]).toEqual([first, 'a']);
+
+    const closed = await bulk.findBatch(stopped);
+    expect(closed!.batch.stoppedReason).toBe('selfServeLimit');
+    expect(closed!.items.map((item) => [item.status, item.halves[0]?.reason])).toEqual([['done', 'selfServeLimit']]);
+  });
+
+  it('resumes a batch after a restart, sending again the item caught mid-submit', async () => {
+    const owner = await user('resume');
+    const batchId = await bulk.createBatch(owner, 'ebook', [
+      { key: 'x', title: 'X' },
+      { key: 'y', title: 'Y' },
+    ]);
+    const { items } = (await bulk.findBatch(batchId))!;
+    await bulk.markRunning(items[0]!.id);
+    await db.update(schema.bookRequestBulkItems).set({ status: 'done' }).where(ne(schema.bookRequestBulkItems.batchId, batchId));
+
+    const sent: string[] = [];
+    const requests = {
+      checkAvailability: (queries: unknown[]) =>
+        Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }))),
+      submit: (dto: { title: string }) => {
+        sent.push(dto.title);
+        return Promise.resolve({ request: { id: 1, userId: owner }, subscribed: dto.title === 'X' });
+      },
+    };
+    const restarted = new BookRequestBulkService(
+      bulk,
+      requests as never,
+      { findActingUser: () => Promise.resolve({ id: owner }) } as never,
+      {} as never,
+      { getBookRequestPreferences: () => Promise.resolve({ defaultLanguage: 'en' }) } as never,
+    );
+    restarted.sleep = () => Promise.resolve();
+    await restarted.kick();
+
+    expect(sent).toEqual(['X', 'Y']);
+    const done = await bulk.findBatch(batchId);
+    expect(done!.items.map((item) => [item.status, item.halves[0]?.outcome])).toEqual([
+      ['done', 'requested'],
+      ['done', 'requested'],
+    ]);
+  });
+
+  it('reads links, the plain EPUB and the newest job the way a step needs them', async () => {
+    const where = await library();
+    const ebook = await book(where, [{ format: 'kepub' }, { format: 'epub', overlay: true }, { format: 'jpg', role: 'cover' }, { format: 'EPUB' }]);
+    const audio = await book(where, [{ format: 'm4b' }]);
+    const other = await book(where, [{ format: 'epub' }]);
+    expect(await completions.findPlainEpubFileId(ebook.bookId)).toBe(ebook.fileIds[3]);
+    expect(await completions.findPlainEpubFileId(audio.bookId)).toBeNull();
+
+    expect(await completions.areLinked(ebook.bookId, audio.bookId)).toBe(false);
+    const [group] = await db.insert(schema.bookLinkGroups).values({ leadBookId: ebook.bookId }).returning({ id: schema.bookLinkGroups.id });
+    await db.insert(schema.bookLinks).values([
+      { bookId: ebook.bookId, groupId: group!.id },
+      { bookId: audio.bookId, groupId: group!.id },
+    ]);
+    expect(await completions.areLinked(ebook.bookId, audio.bookId)).toBe(true);
+    expect(await completions.areLinked(other.bookId, audio.bookId)).toBe(false);
+  });
+
+  it('carries a complete book from its requests to a ready read-along, across a restart', async () => {
+    const owner = await user('complete');
+    const where = await library();
+    const ebook = await book(where, [{ format: 'epub' }]);
+    const audio = await book(where, [{ format: 'm4b' }]);
+    const ebookRequest = await request(owner, 'ebook', 'searching');
+    const audioRequest = await request(owner, 'audiobook', 'downloading');
+
+    const pairs = new ReadAloudPairsRepository(db as never);
+    const paired: number[] = [];
+    let clock = new Date();
+    const service = () => {
+      const made = new BookCompletionService(
+        completions,
+        { findActingUser: () => Promise.resolve({ id: owner }) } as never,
+        {
+          pair: async (audiobookBookId: number, dto: { ebookBookId: number }) => {
+            paired.push(audiobookBookId);
+            await pairs.update((store) => {
+              store.pairs[String(audiobookBookId)] = {
+                ebookBookId: dto.ebookBookId,
+                ebookFileId: ebook.fileIds[0]!,
+                fileHash: 'hash',
+                pairedAt: clock.toISOString(),
+                pairedBy: owner,
+                source: 'manual',
+                language: 'en',
+              };
+            });
+          },
+        } as never,
+        pairs,
+        {
+          build: async () => {
+            const [job] = await db
+              .insert(schema.readAloudJobs)
+              .values({
+                bookId: audio.bookId,
+                requestedByUserId: owner,
+                input: {
+                  epubFileId: ebook.fileIds[0]!,
+                  audioFileIds: [audio.fileIds[0]!],
+                  language: 'en',
+                  granularity: 'sentence',
+                  sourceBytes: 1,
+                  replaceFileId: null,
+                  sourceHashes: {},
+                },
+              })
+              .returning({ id: schema.readAloudJobs.id });
+            return { id: job!.id };
+          },
+        } as never,
+      );
+      made.now = () => clock;
+      return made;
+    };
+    const state = async () => (await completions.findById(id))!;
+
+    const id = await service().start({
+      userId: owner,
+      title: 'Circe',
+      ebook: { requestId: ebookRequest, bookId: null },
+      audiobook: { requestId: audioRequest, bookId: null },
+    });
+    expect((await state()).state).toBe('waiting');
+    expect(
+      await service().start({
+        userId: owner,
+        title: 'Circe',
+        ebook: { requestId: ebookRequest, bookId: null },
+        audiobook: { requestId: null, bookId: 1 },
+      }),
+    ).toBe(id);
+
+    await db.update(schema.bookRequests).set({ status: 'available', matchedBookId: ebook.bookId }).where(eq(schema.bookRequests.id, ebookRequest));
+    await db.update(schema.bookRequests).set({ status: 'available', matchedBookId: audio.bookId }).where(eq(schema.bookRequests.id, audioRequest));
+    await service().advanceAll();
+    expect(await state()).toMatchObject({ state: 'linking', ebookBookId: ebook.bookId, audiobookBookId: audio.bookId });
+
+    const [group] = await db.insert(schema.bookLinkGroups).values({ leadBookId: ebook.bookId }).returning({ id: schema.bookLinkGroups.id });
+    await db.insert(schema.bookLinks).values([
+      { bookId: ebook.bookId, groupId: group!.id },
+      { bookId: audio.bookId, groupId: group!.id },
+    ]);
+    clock = new Date(clock.getTime() + 60_000);
+    await service().advanceAll();
+    expect(paired).toEqual([audio.bookId]);
+    expect((await state()).state).toBe('pairing');
+
+    await service().advanceAll();
+    const building = await state();
+    expect(building.state).toBe('building');
+    expect(building.readAlongJobId).not.toBeNull();
+
+    await db.update(schema.readAloudJobs).set({ status: 'completed' }).where(eq(schema.readAloudJobs.id, building.readAlongJobId!));
+    await service().advanceAll();
+    expect((await state()).state).toBe('ready');
+    const [line] = await service().list({ id: owner } as never);
+    expect(line).toMatchObject({ id, paired: true, readAlong: 'ready', ebook: { status: 'available', bookId: ebook.bookId } });
+
+    await pairs.update((store) => {
+      delete store.pairs[String(audio.bookId)];
+    });
+  });
+});
