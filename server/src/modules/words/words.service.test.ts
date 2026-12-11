@@ -122,6 +122,10 @@ describe('WordsService', () => {
     expect(lemmas).toEqual([{ lemma: 'chuchoter', status: 'learning', forms: expect.arrayContaining(['chuchotait', 'chuchoter']) }]);
   });
 
+  it('refuses a lesson change that changes nothing', async () => {
+    await expect(ctx.service.updateSession(reader, 1, {})).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('cleans translations: trimmed, no duplicates, at most eight', () => {
     expect(cleanTranslations(['a', ' A ', '', 3, ...'bcdefghij'.split('')])).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
   });

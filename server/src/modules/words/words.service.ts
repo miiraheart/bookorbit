@@ -207,6 +207,7 @@ export class WordsService {
   async updateSession(user: RequestUser, id: number, patch: { title?: string; end?: boolean }): Promise<WordSession> {
     const title = patch.title?.trim().slice(0, WORD_SESSION_TITLE_MAX);
     if (patch.title !== undefined && !title) throw new BadRequestException('A lesson needs a title');
+    if (title === undefined && !patch.end) throw new BadRequestException('Nothing to change on the lesson');
     const row = await this.repo.updateSession(user.id, id, { title, end: patch.end });
     if (!row) throw new NotFoundException(`Lesson ${id} not found`);
     return sessionDto(row);
