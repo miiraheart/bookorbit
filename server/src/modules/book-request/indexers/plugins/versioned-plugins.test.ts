@@ -77,7 +77,7 @@ describe('myanonamouse plugin', () => {
     const plugin = await loadPlugin('myanonamouse');
     const [graphic, plain] = await plugin.search(query('audiobook'), config, host({ data: MAM_ROWS }), new AbortController().signal);
 
-    expect(plugin.version).toBe('1.1.0');
+    expect(plugin.version).toBe('1.1.1');
     expect(plugin.update).toBeUndefined();
     expect(graphic).toMatchObject({
       narrators: ['Gabriel Michael', 'Torian Brackett', 'full cast'],
@@ -92,6 +92,39 @@ describe('myanonamouse plugin', () => {
     expect(plain.publisher).toBeUndefined();
     expect(plain.abridged).toBeUndefined();
     expect(plain.title).toBe('Rebecca Yarros - Iron Flame (read by Rebecca Soler, Teddy Hamilton) [m4b] [FL]');
+  });
+
+  it('lets a title saying abridged win over a description saying unabridged, and settles nothing on mixed tags', async () => {
+    const plugin = await loadPlugin('myanonamouse');
+    const rows = [
+      { ...MAM_ROWS[1], id: 2001, title: 'Iron Flame (Abridged)', description: 'The unabridged edition is also available.', tags: '' },
+      { ...MAM_ROWS[1], id: 2002, title: 'Iron Flame', description: 'Abridged and unabridged editions exist.', tags: '' },
+      { ...MAM_ROWS[1], id: 2003, title: 'Iron Flame', description: '', tags: 'Unabridged | Fantasy' },
+      { ...MAM_ROWS[1], id: 2004, title: 'Iron Flame (Unabridged)', description: 'Not the abridged one.', tags: '' },
+    ];
+    const releases = await plugin.search(query('audiobook'), config, host({ data: rows }), new AbortController().signal);
+
+    expect(releases.map((release) => release.abridged)).toEqual([true, undefined, false, false]);
+  });
+
+  it('records an audiobook under its audio format, keeping every file type in the list', async () => {
+    const plugin = await loadPlugin('myanonamouse');
+    const [audio] = await plugin.search(
+      query('audiobook'),
+      config,
+      host({ data: [{ ...MAM_ROWS[1], filetype: 'm4b pdf' }] }),
+      new AbortController().signal,
+    );
+    const [ebook] = await plugin.search(
+      query('ebook'),
+      config,
+      host({ data: [{ ...MAM_ROWS[1], filetype: 'pdf m4b epub' }] }),
+      new AbortController().signal,
+    );
+
+    expect(audio.format).toBe('m4b pdf');
+    expect(audio.title).toContain('[m4b]');
+    expect(ebook.format).toBe('epub pdf m4b');
   });
 
   it('names no readers on an ebook', async () => {

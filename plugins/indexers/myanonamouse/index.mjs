@@ -4,7 +4,10 @@ const AUDIOBOOKS = 13;
 const SEED_TIME_MINUTES = 72 * 60;
 const SIZE_UNITS = { B: 1, KIB: 1024, MIB: 1024 ** 2, GIB: 1024 ** 3, KB: 1000, MB: 1000 ** 2, GB: 1000 ** 3 };
 const LANGUAGES = { ENG: 'en', FRE: 'fr', GER: 'de', SPA: 'es', ITA: 'it', DUT: 'nl', POR: 'pt', RUS: 'ru', JPN: 'ja', SWE: 'sv' };
-const PREFERRED_FORMATS = ['epub', 'azw3', 'mobi', 'pdf', 'm4b', 'mp3', 'flac', 'm4a', 'cbz', 'cbr'];
+const PREFERRED_FORMATS = {
+  ebook: ['epub', 'azw3', 'mobi', 'pdf', 'cbz', 'cbr'],
+  audiobook: ['m4b', 'mp3', 'flac', 'm4a', 'ogg', 'opus', 'aac'],
+};
 
 function trimSlash(url) {
   return String(url || '').replace(/\/+$/, '');
@@ -33,19 +36,37 @@ function fileTypes(filetype) {
   return [...new Set(String(filetype || '').toLowerCase().split(/[\s,]+/).filter(Boolean))];
 }
 
-function pickFormat(types) {
-  return PREFERRED_FORMATS.find((format) => types.includes(format)) ?? types[0];
+// The format the release is recorded under is one of the requested medium's: an audiobook shipped
+// with a PDF booklet is an M4B release, not a PDF one. The other types still travel in the list.
+function pickFormat(types, mediaKind) {
+  return PREFERRED_FORMATS[mediaKind].find((format) => types.includes(format)) ?? types[0];
 }
 
 function tagList(tags) {
   return [...new Set(String(tags || '').split(/\s*[|,;]\s*/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 30);
 }
 
+const ABRIDGED = /\babridged\b/i;
+const UNABRIDGED = /\bunabridged\b/i;
+
+// What the release says about abridgement. The title is the release's own name, so "(Abridged)"
+// there wins over anything else; tags and description that say both settle nothing.
+function abridgement(row) {
+  const title = typeof row.title === 'string' ? row.title : '';
+  if (ABRIDGED.test(title)) return true;
+  if (UNABRIDGED.test(title)) return false;
+  const rest = [row.tags, row.description].filter((value) => typeof value === 'string').join(' ');
+  const saysAbridged = ABRIDGED.test(rest);
+  const saysUnabridged = UNABRIDGED.test(rest);
+  if (saysAbridged === saysUnabridged) return undefined;
+  return saysAbridged;
+}
+
 function edition(row) {
   const text = [row.tags, row.title, row.description].filter((value) => typeof value === 'string').join(' ');
   const graphicAudio = /graphic\s*audio/i.test(text);
   const dramatized = graphicAudio || /\b(?:dramati[sz](?:ed|ation)|full[\s-]+cast|audio\s+drama|radio\s+drama)\b/i.test(text);
-  const abridged = /\bunabridged\b/i.test(text) ? false : /\babridged\b/i.test(text) ? true : undefined;
+  const abridged = abridgement(row);
   const publisher = typeof row.publisher === 'string' && row.publisher.trim() ? row.publisher.trim() : graphicAudio ? 'GraphicAudio' : undefined;
   return { dramatized, abridged, publisher };
 }
@@ -61,7 +82,7 @@ function toCandidate(row, mediaKind, config) {
   const authors = names(row.author_info);
   const narrators = names(row.narrator_info);
   const types = fileTypes(row.filetype);
-  const format = pickFormat(types);
+  const format = pickFormat(types, mediaKind);
   const facts = edition(row);
   const sourceTags = tagList(row.tags);
   const free = freeleechKind(row, config);
@@ -131,7 +152,7 @@ async function searchMam(text, mediaKind, config, host) {
 
 export default {
   apiVersion: 1,
-  version: '1.1.0',
+  version: '1.1.1',
   type: 'myanonamouse',
   label: 'MyAnonamouse',
   requiresCredential: true,
