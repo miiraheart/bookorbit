@@ -749,6 +749,21 @@ export class MetadataService {
   }
 
   /**
+   * Stores one file's bitrate and nothing else, keeping its `updated_at`: a file whose bytes did not
+   * change must not read as changed to anything that syncs on that timestamp. Null when no reader
+   * reported a bitrate.
+   */
+  async measureAudioBitrate(fileId: number, absolutePath: string): Promise<number | null> {
+    const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
+    if (probe?.bitrateKbps == null) return null;
+    await this.db
+      .update(schema.bookFiles)
+      .set({ bitrateKbps: probe.bitrateKbps, updatedAt: sql`${schema.bookFiles.updatedAt}` })
+      .where(eq(schema.bookFiles.id, fileId));
+    return probe.bitrateKbps;
+  }
+
+  /**
    * Measures the audio files of a book that have no duration yet, then re-totals the book. The
    * audiobook player measures progress only once every file has a duration; a book left with a gap
    * only gets an estimate, which never finishes it. A file that cannot be measured leaves the total

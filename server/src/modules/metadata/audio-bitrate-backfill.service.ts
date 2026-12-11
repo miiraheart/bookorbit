@@ -86,8 +86,7 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
           return;
         }
         try {
-          const probe = await this.metadata.measureAudioFile(file.bookId, file.absolutePath);
-          if (probe?.bitrateKbps != null) totals.measured++;
+          if ((await this.metadata.measureAudioBitrate(file.id, file.absolutePath)) !== null) totals.measured++;
           else totals.unmeasured++;
         } catch (error) {
           totals.failed++;
@@ -103,10 +102,10 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
     return totals;
   }
 
-  private nextBatch(afterId: number): Promise<Array<{ id: number; bookId: number; absolutePath: string }>> {
+  private nextBatch(afterId: number): Promise<Array<{ id: number; absolutePath: string }>> {
     const files = schema.bookFiles;
     return this.db
-      .select({ id: files.id, bookId: files.bookId, absolutePath: files.absolutePath })
+      .select({ id: files.id, absolutePath: files.absolutePath })
       .from(files)
       .where(and(gt(files.id, afterId), eq(files.role, 'content'), inArray(files.format, [...METADATA_AUDIO_FORMATS]), isNull(files.bitrateKbps)))
       .orderBy(asc(files.id))
