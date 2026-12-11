@@ -122,6 +122,10 @@ const envSchema = z.object({
     .optional(),
   CLIENT_URL: z.string().url().optional(),
   APP_URL: z.string().url().default(DEV_CLIENT_ORIGIN),
+  PUSH_VAPID_SUBJECT: z
+    .string()
+    .transform((val) => val.trim())
+    .optional(),
   TRUST_PROXY: trustProxyEnv(),
   EMAIL_ENCRYPTION_KEY: z.string().optional(),
   MIGRATION_ENCRYPTION_KEY: z.string().optional(),

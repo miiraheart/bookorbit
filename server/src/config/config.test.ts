@@ -9,6 +9,7 @@ function resetEnv(): void {
   delete process.env.NODE_ENV;
   delete process.env.HOST;
   delete process.env.APP_URL;
+  delete process.env.PUSH_VAPID_SUBJECT;
   delete process.env.APP_VERSION;
   delete process.env.OIDC_ALLOW_LOCAL_ISSUERS;
   delete process.env.SWAGGER_ENABLED;
@@ -59,6 +60,7 @@ describe('config', () => {
       swaggerEnabled: false,
       koboCloudscraperPython: undefined,
       koreaderPluginSourcePath: undefined,
+      pushVapidSubject: undefined,
     });
   });
 
@@ -75,6 +77,7 @@ describe('config', () => {
     process.env.GITHUB_RELEASES_TOKEN = 'ghp_example';
     process.env.NATIVE_REDIRECT_URI = 'myfork://oauth2-callback';
     process.env.METADATA_PROVIDER_DIRECTORY_URL = ' OFF ';
+    process.env.PUSH_VAPID_SUBJECT = ' https://push.example.net ';
 
     expect(appConfig()).toEqual({
       nodeEnv: 'production',
@@ -89,6 +92,7 @@ describe('config', () => {
       swaggerEnabled: true,
       koboCloudscraperPython: '/opt/bookorbit-python/bin/python',
       koreaderPluginSourcePath: '/opt/koreader/bookorbit.koplugin',
+      pushVapidSubject: 'https://push.example.net',
     });
   });
 

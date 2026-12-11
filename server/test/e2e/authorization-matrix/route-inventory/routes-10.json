@@ -2116,5 +2116,57 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/push/push.controller.ts",
+    "className": "PushController",
+    "methodName": "getVapidPublicKey",
+    "httpMethod": "GET",
+    "path": "/push/vapid-public-key",
+    "permissions": ["Permission.NotificationAccess", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/push/push.controller.ts",
+    "className": "PushController",
+    "methodName": "subscribe",
+    "httpMethod": "POST",
+    "path": "/push/subscriptions",
+    "permissions": ["Permission.NotificationAccess", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/push/push.controller.ts",
+    "className": "PushController",
+    "methodName": "unsubscribe",
+    "httpMethod": "DELETE",
+    "path": "/push/subscriptions",
+    "permissions": ["Permission.NotificationAccess", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/push/push.controller.ts",
+    "className": "PushController",
+    "methodName": "sendTest",
+    "httpMethod": "POST",
+    "path": "/push/test",
+    "permissions": ["Permission.NotificationAccess", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

@@ -1990,6 +1990,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "push-repository": {
+    id: "push-repository",
+    name: "Push Queries",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Push subscription SQL on Postgres: the endpoint upsert that moves a browser to the user who registers it last, the 20-per-user cap, owner-scoped deletes, delivery bookkeeping, the target filter (active, notification access or superuser), and the single VAPID row",
+    vitestTarget: "test/push-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/push-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/push/**",
+      "server/test/push-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",

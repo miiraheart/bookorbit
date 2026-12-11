@@ -77,6 +77,7 @@ export const NOTIFICATION_CATEGORY_IDS = [
   "readAloud",
   "storyGuides",
   "bulkActions",
+  "watches",
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORY_IDS)[number];

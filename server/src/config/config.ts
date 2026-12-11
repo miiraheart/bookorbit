@@ -18,6 +18,8 @@ export const appConfig = registerAs('app', () => ({
   swaggerEnabled: parseBooleanFlag(process.env.SWAGGER_ENABLED, false),
   koboCloudscraperPython: process.env.KOBO_CLOUDSCRAPER_PYTHON?.trim() || undefined,
   koreaderPluginSourcePath: process.env.KOREADER_PLUGIN_PATH?.trim() || undefined,
+  /** Identifies this instance to browser push services; unset falls back to `appUrl` when it is https. */
+  pushVapidSubject: process.env.PUSH_VAPID_SUBJECT?.trim() || undefined,
 }));
 
 export const dbConfig = registerAs('db', () => ({

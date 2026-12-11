@@ -18,6 +18,7 @@ describe('isImmutableStaticAsset', () => {
     join(publicRoot, 'index.html'),
     join(publicRoot, 'sw.js'),
     join(publicRoot, 'registerSW.js'),
+    join(publicRoot, 'push-sw.js'),
     join(publicRoot, 'manifest.webmanifest'),
     join(publicRoot, 'assets', 'foliate', 'view.js'),
     join(publicRoot, 'assets', 'foliate', 'vendor', 'zip.js'),

@@ -15779,7 +15779,40 @@
         "bookRequests": {
           "label": "Book requests",
           "description": "When a book request is submitted, decided, or the book becomes available."
+        },
+        "watches": {
+          "label": "Followed authors and books",
+          "description": "When an author you follow or a book you watch has news."
         }
+      },
+      "push": {
+        "groupLabel": "Push notifications",
+        "deviceToggle": "Push notifications on this device",
+        "deviceToggleHint": "Alerts reach this device even when BookOrbit is closed. Turn it on separately on each phone or computer.",
+        "blocked": "Notifications are blocked for this site. Allow them in your browser or system settings, then try again.",
+        "unsupported": "This browser cannot receive push notifications.",
+        "insecure": "Push notifications need BookOrbit to be opened over https.",
+        "noWorker": "The app's background worker is not running yet. Reload the page and try again.",
+        "enabled": "Push notifications are on for this device.",
+        "disabled": "Push notifications are off for this device.",
+        "enableFailed": "Could not turn on push notifications on this device.",
+        "disableFailed": "Could not turn off push notifications on this device.",
+        "iosTitle": "Add BookOrbit to your Home Screen first",
+        "iosIntro": "On iPhone and iPad, push notifications only work in the app opened from the Home Screen.",
+        "iosStepSafari": "Open this page in Safari.",
+        "iosStepShare": "Tap the Share button.",
+        "iosStepAdd": "Choose Add to Home Screen, then tap Add.",
+        "iosStepOpen": "Open BookOrbit from the new Home Screen icon and come back to this page to turn on notifications.",
+        "categorySwitch": "Push",
+        "categorySwitchLabel": "Also push {category} to my devices",
+        "testButton": "Send test notification",
+        "testSending": "Sending...",
+        "testTitle": "BookOrbit",
+        "testBody": "Push notifications work on this device.",
+        "testResult": "Devices: {devices}. Sent: {sent}. Failed: {failed}. Expired and removed: {expired}.",
+        "testNoDevices": "No device is registered for this account yet. Turn on push notifications on a device first.",
+        "testDisabled": "Sending push notifications is turned off on this server. Its public https address needs to be configured.",
+        "testFailed": "Could not send the test notification."
       }
     },
     "storyGuides": {

@@ -7,6 +7,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useCommandPalette } from '@/features/command-palette/composables/useCommandPalette'
 import { useLibraryUploadEvents } from '@/features/library/composables/useLibraryUploadEvents'
 import { useNotifications } from '@/features/notifications/composables/useNotifications'
+import { resyncPushSubscription } from '@/features/notifications/lib/push-device'
 
 /**
  * Work the global header used to own. It lives with the layout, not the sidebar dock, because the
@@ -48,7 +49,10 @@ export function useShellServices() {
 
   onMounted(() => {
     window.addEventListener('keydown', handleGlobalKeydown)
-    if (hasPermission(Permission.NotificationAccess) && !isDemoRestrictedAccount.value) subscribeNotifications()
+    if (hasPermission(Permission.NotificationAccess) && !isDemoRestrictedAccount.value) {
+      subscribeNotifications()
+      void resyncPushSubscription()
+    }
   })
 
   onUnmounted(() => {

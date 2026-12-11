@@ -1,7 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NOTIFICATION_TYPE_META, NotificationType, Permission, isNotificationAllowed, resolveNotificationLevel } from '@bookorbit/types';
-import type { NotificationItem, NotificationPreferences } from '@bookorbit/types';
+import {
+  NOTIFICATION_TYPE_META,
+  NotificationType,
+  Permission,
+  isNotificationAllowed,
+  isPushEnabledForType,
+  resolveNotificationLevel,
+} from '@bookorbit/types';
+import type { NotificationItem, NotificationPreferences, NotificationPushPreferences } from '@bookorbit/types';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { buildPushMessage } from '../push/lib/push-message';
+import { PushService } from '../push/push.service';
 
 import { NotificationGateway } from './notification.gateway';
 import { NotificationRepository } from './notification.repository';
@@ -46,6 +55,7 @@ export class NotificationService {
   constructor(
     private readonly repo: NotificationRepository,
     private readonly gateway: NotificationGateway,
+    private readonly push: PushService,
   ) {}
 
   async notify(payload: NotifyPayload): Promise<void> {
@@ -96,6 +106,7 @@ export class NotificationService {
           this.gateway.emitUpdated(notification.userId, this.toItem(notification));
         }
       }
+      this.pushToDevices(payload.type, persisted, settingsMap);
 
       this.logger.log(
         `[${event}] [end] type=${payload.type} targetUsers=${targetUserIds.length} eligible=${eligibleUserIds.length} inserted=${insertedCount} collapsed=${collapsedCount} durationMs=${Date.now() - startedAt} - notification dispatch completed`,
@@ -205,6 +216,31 @@ export class NotificationService {
       case 'all':
         return `${payload.type}:all`;
     }
+  }
+
+  /**
+   * Push follows the bell: only rows that passed the level filter, and only for users whose push
+   * switch is on for this type. Collapsed rows push again under the same tag, which replaces the
+   * earlier alert on the device. Not awaited, so a slow push service never delays the caller.
+   */
+  private pushToDevices(
+    type: NotificationType,
+    persisted: Array<{ id: number; userId: number; title: string; message: string | null; actionUrl: string | null }>,
+    settingsMap: Map<number, Record<string, unknown>>,
+  ): void {
+    const messages = persisted
+      .filter((row) =>
+        isPushEnabledForType(settingsMap.get(row.userId)?.notificationPushPreferences as NotificationPushPreferences | undefined, type),
+      )
+      .map((row) => ({
+        userId: row.userId,
+        message: buildPushMessage({ title: row.title, body: row.message, actionUrl: row.actionUrl, tag: `notification-${row.id}` }),
+      }));
+    if (messages.length === 0) return;
+    void this.push.sendToUsers(messages).catch((err: unknown) => {
+      const errorClass = err instanceof Error ? err.name : 'Error';
+      this.logger.warn(`[notification.push] [fail] type=${type} errorClass=${errorClass} - push dispatch failed`);
+    });
   }
 
   private isEnabled(settings: Record<string, unknown> | undefined, type: NotificationType): boolean {
