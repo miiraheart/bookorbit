@@ -32,12 +32,18 @@ function handleOpen(item: DiscoverItem) {
 
 <template>
   <div class="flex flex-col gap-3">
-    <div v-if="shelf.prizes.length > 1" class="flex flex-wrap gap-1.5" role="group" :aria-label="dt('prizesLabel')" data-testid="discover-prize-chips">
+    <div
+      v-if="shelf.prizes.length > 1"
+      class="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-sm:-me-(--shell-gap) sm:[mask-image:linear-gradient(to_right,#000_calc(100%_-_2rem),transparent)] sm:pe-8 [&::-webkit-scrollbar]:hidden"
+      role="group"
+      :aria-label="dt('prizesLabel')"
+      data-testid="discover-prize-chips"
+    >
       <button
         v-for="chip in [{ key: null, name: dt('prizesAll') }, ...shelf.prizes]"
         :key="chip.key ?? 'all'"
         type="button"
-        class="h-7 rounded-full border px-2.5 text-xs transition-colors"
+        class="h-7 shrink-0 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors"
         :class="prize === chip.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'"
         :aria-pressed="prize === chip.key"
         @click="handlePrize(chip.key)"

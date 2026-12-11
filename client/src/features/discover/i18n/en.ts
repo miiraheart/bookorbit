@@ -120,6 +120,7 @@ export const EN = {
     shown: 'Show {name}',
     save: 'Save',
     reset: 'Default order',
+    eachGenre: 'each genre',
     saved: 'Shelves saved',
     failed: 'Could not save the shelves',
   },

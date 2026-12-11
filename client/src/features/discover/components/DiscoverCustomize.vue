@@ -34,7 +34,7 @@ watch(open, (next) => {
 })
 
 function name(key: DiscoverShelfKey): string {
-  return dt(`shelves.${key}`, { title: '…', genre: '…' })
+  return dt(`shelves.${key}`, { title: '…', genre: dt('customize.eachGenre') })
 }
 
 function move(index: number, by: -1 | 1) {

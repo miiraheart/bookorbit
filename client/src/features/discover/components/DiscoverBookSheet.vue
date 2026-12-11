@@ -112,7 +112,7 @@ function handleReload() {
               </DropdownMenu>
             </section>
           </div>
-          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" hide-added />
+          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" hide-added hide-empty />
         </div>
       </div>
     </SheetContent>

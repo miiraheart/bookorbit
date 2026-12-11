@@ -121,6 +121,7 @@ export const FR: DiscoverMessages = {
     shown: 'Afficher {name}',
     save: 'Enregistrer',
     reset: 'Ordre par défaut',
+    eachGenre: 'chaque genre',
     saved: 'Étagères enregistrées',
     failed: 'Impossible d’enregistrer les étagères',
   },
