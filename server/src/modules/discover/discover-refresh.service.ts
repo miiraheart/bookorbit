@@ -5,6 +5,8 @@ import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discov
 import { ALL_PRIZES } from './discover-french.config';
 import { DiscoverFrenchPass } from './discover-french-pass';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
+import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-sources';
+import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
 import { DiscoverFrenchRepository } from './discover-french.repository';
@@ -82,6 +84,8 @@ export class DiscoverRefreshService {
   /** Swapped in tests so nothing really waits or leaves the box. */
   fetchDeps: DiscoverFetchDeps = defaultFetchDeps;
   politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
+  /** The admin's source settings for the run going on: a source turned off is not read. */
+  private rules: SourceRules = ALL_SOURCES_ON;
 
   constructor(
     private readonly repo: DiscoverRepository,
@@ -91,6 +95,7 @@ export class DiscoverRefreshService {
     private readonly cache: DiscoverPageCache,
     private readonly french: DiscoverFrenchRepository,
     private readonly holdings: DiscoverHoldingsRepository,
+    private readonly sources: DiscoverSourcesRepository,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -129,6 +134,7 @@ export class DiscoverRefreshService {
     try {
       try {
         if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
+        this.rules = sourceRules(await this.sources.settings());
         const feeds = await this.repo.listFeeds();
         const plan = planNight(feeds, startedAt, full);
         const french = new DiscoverFrenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => deps.now()), this.french, (key, load, date) =>
@@ -155,7 +161,7 @@ export class DiscoverRefreshService {
         }
         await french.readerLists(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
         await this.topLists(fetcher);
-        if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
+        if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0))) await this.choice(fetcher, new Date(deps.now()).getFullYear());
         for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
@@ -198,6 +204,7 @@ export class DiscoverRefreshService {
   private async periodic(fetcher: DiscoverFetcher): Promise<void> {
     for (const source of GENRE_SOURCES) {
       const key = listCatalogueKey(source.tab);
+      if (!this.rules.enabled(key)) continue;
       try {
         const lists = await fetchListCatalogue(fetcher, source.slug);
         if (lists.length < DISCOVER_POLITENESS.minRowsPerFeed) throw new Error(`only ${lists.length} lists parsed`);
@@ -271,6 +278,7 @@ export class DiscoverRefreshService {
 
   /** One feed: stored when it parsed enough rows, otherwise yesterday's rows stay and the error is noted. */
   private async feed(fetcher: DiscoverFetcher, feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string): Promise<boolean> {
+    if (!this.rules.enabled(feedKey)) return false;
     try {
       const result = await load();
       const books = new Set(result.entries.map((entry) => entry.book.goodreadsId)).size;

@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api-json'
 import { fetchDiscoverList, loadMoreDiscoverList } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCard from '../components/DiscoverCard.vue'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverRequest } from '../composables/useDiscoverRequest'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
@@ -81,6 +82,7 @@ function handleCloseSheet() {
 
 const goodreadsUrl = computed(() => `https://www.goodreads.com/list/show/${encodeURIComponent(id.value)}`)
 watch(id, () => void load(), { immediate: true })
+watch(useDiscoverHidden().version, () => void load(true))
 </script>
 
 <template>

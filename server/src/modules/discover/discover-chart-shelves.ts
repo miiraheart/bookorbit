@@ -59,13 +59,13 @@ export function historyNeeds(tab: DiscoverTabKey, today: string): HistoryNeed[] 
   return needs;
 }
 
-/** Ranked ids to picks: books in the language, with their place and arrow, as many as the grid shows. */
+/** Ranked ids to picks: books in the language (hidden ones are already gone), numbered again in order, with their arrow. */
 export function toPicks(input: ShelfInput, ranking: Ranking, genre: DiscoverGenreTab | null = null): ShelfPick[] {
   const picks: ShelfPick[] = [];
   for (const ranked of ranking.ids) {
     const item = input.items.get(ranked.itemId);
     if (!item || !speaks(item, input.lang) || (genre && !item.genreTabs.includes(genre))) continue;
-    picks.push({ ...pick(item, null, ranked.rank), movement: ranked.movement });
+    picks.push({ ...pick(item, null, picks.length + 1), movement: ranked.movement });
   }
   return picks;
 }

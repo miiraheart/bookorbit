@@ -128,8 +128,9 @@ export function tabPage(overrides: Partial<DiscoverTabPage> = {}): DiscoverTabPa
         total: 30,
       }),
     ],
-    preferences: { order: [...DISCOVER_SHELF_KEYS], hidden: [] },
+    preferences: { order: [...DISCOVER_SHELF_KEYS], hidden: [], hiddenBooks: [], hiddenAuthors: [] },
     cards: [],
+    disabledSources: [],
     ...overrides,
   }
 }

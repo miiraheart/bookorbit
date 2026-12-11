@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   fetchTab: vi.fn<(tab: string, lang: string) => Promise<unknown>>(),
   fetchBook: vi.fn<(id: string) => Promise<unknown>>(),
   savePreferences: vi.fn<(preferences: unknown) => Promise<unknown>>(),
+  fetchPreferences: vi.fn<() => Promise<unknown>>(),
+  saveHidden: vi.fn<(part: Record<string, { key: string }[]>) => Promise<unknown>>(),
   request: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>(), warning: vi.fn<(...args: unknown[]) => void>() },
 }))
@@ -18,6 +20,8 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverTab: mocks.fetchTab,
   fetchDiscoverBook: mocks.fetchBook,
   saveDiscoverPreferences: mocks.savePreferences,
+  fetchDiscoverPreferences: mocks.fetchPreferences,
+  saveDiscoverHidden: mocks.saveHidden,
   startDiscoverRefresh: vi.fn<() => Promise<unknown>>(),
   fetchDiscoverRefreshStatus: vi.fn<() => Promise<unknown>>(),
 }))
@@ -326,5 +330,37 @@ describe('DiscoverView', () => {
     expect(wrapper.findAll('[data-testid="discover-card"]')[4].attributes('title')).toBe('Matching your editions')
     expect(wrapper.findAll('[data-testid="discover-card"]')[3].attributes('title')).toBeUndefined()
     expect(wrapper.text()).not.toMatch(/maybe|may already/i)
+  })
+
+  it('hides a book or its author from the card menu, reloads the page, and undoes it from the toast', async () => {
+    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [] }
+    mocks.fetchPreferences.mockResolvedValue(stored)
+    mocks.saveHidden.mockImplementation((part) => Promise.resolve({ ...stored, ...part }))
+    const { wrapper } = await render()
+    const loads = mocks.fetchTab.mock.calls.length
+    const card = wrapper.findAll('[data-testid="discover-card"]')[0]
+    await card.find('[data-testid="discover-hide-book"]').trigger('click')
+    await flushPromises()
+    const saved = mocks.saveHidden.mock.calls[0][0].hiddenBooks
+    expect(saved).toEqual([expect.objectContaining({ key: 'r1', label: 'Book r1' })])
+    expect(mocks.fetchTab.mock.calls.length).toBeGreaterThan(loads)
+    const [message, options] = mocks.toast.success.mock.calls.at(-1) as [string, { action: { label: string; onClick: () => void } }]
+    expect(message).toBe('Hidden from Discover: Book r1')
+    expect(options.action.label).toBe('Undo')
+    mocks.fetchPreferences.mockResolvedValue({ ...stored, hiddenBooks: saved })
+    options.action.onClick()
+    await flushPromises()
+    expect(mocks.saveHidden.mock.calls[1][0]).toEqual({ hiddenBooks: [] })
+    await card.find('[data-testid="discover-hide-author"]').trigger('click')
+    await flushPromises()
+    expect(mocks.saveHidden.mock.calls[2][0].hiddenAuthors).toEqual([expect.objectContaining({ key: 'An Author', label: 'An Author' })])
+  })
+
+  it('says which sources an admin turned off, with a link to the settings', async () => {
+    mocks.fetchTab.mockResolvedValue(tabPage({ disabledSources: ['apple-fr', 'paris'] }))
+    const { wrapper } = await render()
+    const line = wrapper.find('[data-testid="discover-sources-off"]')
+    expect(line.text()).toBe('Turned off in Settings, Discover: Apple Books France best sellers, Paris libraries')
+    expect(line.attributes('href')).toBe('/settings/account/discover')
   })
 })

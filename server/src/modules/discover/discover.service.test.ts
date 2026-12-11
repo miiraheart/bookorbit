@@ -7,6 +7,8 @@ import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverItemsService } from './discover-items.service';
+import { normalizeSources } from './discover-sources';
+import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import type { DiscoverListsRepository } from './discover-lists.repository';
 import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
@@ -28,7 +30,13 @@ function feed(feedKey: string, shelf: StoredDiscoverEntry['shelf'], tab: string,
 }
 
 function setup(
-  options: { entries?: StoredDiscoverEntry[]; preferences?: Record<string, unknown> | null; held?: Record<string, number[]>; read?: number[] } = {},
+  options: {
+    entries?: StoredDiscoverEntry[];
+    preferences?: Record<string, unknown> | null;
+    held?: Record<string, number[]>;
+    read?: number[];
+    sources?: Record<string, unknown>;
+  } = {},
 ) {
   const entries = options.entries ?? [];
   const repo = {
@@ -84,6 +92,7 @@ function setup(
     { findSnapshot: () => Promise.resolve(null) } as unknown as GoodreadsRepository,
     items as unknown as DiscoverItemsService,
     cache,
+    { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
   );
   pages.now = () => new Date(2026, 11, 10, 12).getTime();
   const discover = new DiscoverService(repo as unknown as DiscoverRepository, users as unknown as DiscoverUserRepository, pages, {
@@ -176,7 +185,16 @@ describe('DiscoverService', () => {
     const { discover, users } = setup();
     const saved = await discover.savePreferences(user, { order: ['hidden-gems'], hidden: ['top-year'] });
     expect(saved.order[0]).toBe('hidden-gems');
-    expect(users.savePreferences).toHaveBeenCalledWith(1, { order: saved.order, hidden: ['top-year'] });
+    expect(users.savePreferences).toHaveBeenCalledWith(1, { order: saved.order, hidden: ['top-year'], hiddenBooks: [], hiddenAuthors: [] });
     await expect(discover.savePreferences(user, { order: ['x'], hidden: [] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('leaves out what a turned-off source brought, and says which sources are off', async () => {
+    const entries = [...feed('gr:chart:all:week', 'chart', 'all', [1, 2, 3, 4]), ...feed('pa:reserved', 'list', 'all', [5, 6, 7, 8])];
+    const { pages, items } = setup({ entries, sources: { disabled: ['goodreads-charts'] } });
+    const page = await pages.page(user, 'all', 'all');
+    expect(page.disabledSources).toEqual(['goodreads-charts']);
+    const prepared = (items.prepare.mock.calls[0] as unknown as [unknown, { id: number }[]])[1].map((item) => item.id);
+    expect(prepared).not.toContain(1);
   });
 });

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { ListPlus, Loader2, Star } from '@lucide/vue'
+import { EyeOff, ListPlus, Loader2, Star } from '@lucide/vue'
 import type { BookRequestMediaKind } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -13,6 +13,8 @@ import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
+import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heldBookId } from '../lib/discoverItem'
 import { appearanceLine } from '../lib/discoverLabels'
@@ -37,6 +39,7 @@ const book = useDiscoverBook(
 )
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
+const { version: hiddenVersion } = useDiscoverHidden()
 const why = computed(() => {
   const current = item.value
   if (!current) return []
@@ -48,6 +51,10 @@ const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
   return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' ? dt('sheet.unavailable') : null
+})
+
+watch(hiddenVersion, () => {
+  if (open.value) emit('close')
 })
 
 function handleOpenChange(next: boolean) {
@@ -107,6 +114,16 @@ function handleReload() {
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <button type="button" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted" data-testid="discover-sheet-hide">
+                    <EyeOff class="size-4" aria-hidden="true" />{{ dt('hidden.menu') }}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" :collision-padding="8">
+                  <DiscoverHideMenuItems :item="item" />
+                </DropdownMenuContent>
+              </DropdownMenu>
             </section>
             <section v-if="cards.length" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-library">
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>

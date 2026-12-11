@@ -9,6 +9,7 @@ import { fetchDiscoverShelf } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCard from '../components/DiscoverCard.vue'
 import DiscoverListCards from '../components/DiscoverListCards.vue'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { queryLang, queryTab } from '../composables/useDiscover'
 import { useDiscoverRequest } from '../composables/useDiscoverRequest'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
@@ -77,6 +78,7 @@ function handleCloseSheet() {
 }
 
 watch([id, tab, lang, sort], () => void load(), { immediate: true })
+watch(useDiscoverHidden().version, () => void load(true))
 </script>
 
 <template>

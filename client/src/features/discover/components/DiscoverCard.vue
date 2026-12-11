@@ -8,6 +8,7 @@ import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemote
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { searchFor } from '../composables/useDiscoverSheet'
 import { heldBookId } from '../lib/discoverItem'
 import { alsoNote, awardYearRole, holdingsLabel, itemBadge } from '../lib/discoverLabels'
@@ -56,9 +57,12 @@ function handleRequest(kind: BookRequestMediaKind) {
       @open="handleOpen"
       @request="handleRequest"
     >
-      <template v-if="nextUpBookId !== null" #menu>
-        <DropdownMenuSeparator />
-        <NextUpMenuItems :book-id="nextUpBookId" />
+      <template #menu>
+        <template v-if="nextUpBookId !== null">
+          <DropdownMenuSeparator />
+          <NextUpMenuItems :book-id="nextUpBookId" />
+        </template>
+        <DiscoverHideMenuItems :item="item" />
       </template>
     </GoodreadsRemoteCard>
     <span

@@ -23,7 +23,7 @@ const saving = ref(false)
 const order = ref<DiscoverShelfKey[]>([])
 const hidden = ref<Set<DiscoverShelfKey>>(new Set())
 
-function reset(from: DiscoverShelfPreferences) {
+function reset(from: Pick<DiscoverShelfPreferences, 'order' | 'hidden'>) {
   order.value = [...from.order]
   hidden.value = new Set(from.hidden)
 }

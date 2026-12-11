@@ -31,6 +31,14 @@ export interface ShelfInput {
   history: ChartHistory;
   lists: StoredDiscoverList[];
   taste: Taste;
+  /** A feed's source priority (0 first), for shelves that merge sources; every source equal when absent. */
+  sourceRank?: (feedKey: string) => number;
+}
+
+/** Entries of a merged shelf with the higher-priority source first, each source's own order kept. */
+export function bySource(input: ShelfInput, entries: readonly StoredDiscoverEntry[]): StoredDiscoverEntry[] {
+  const rank = input.sourceRank;
+  return rank ? [...entries].sort((a, b) => rank(a.feedKey) - rank(b.feedKey)) : [...entries];
 }
 
 export interface ShelfPick {
@@ -94,14 +102,14 @@ export function pick(item: StoredDiscoverItem, entry: StoredDiscoverEntry | null
   return { item, entry, rank, movement: null };
 }
 
-/** Entries in their stored order, each book once, in the chosen language. */
+/** Entries in their stored order, each book once, in the chosen language; a ranked shelf numbers what is left. */
 export function uniquePicks(entries: readonly StoredDiscoverEntry[], lang: DiscoverLanguageFilter, ranked = false): ShelfPick[] {
   const seen = new Set<number>();
   const picks: ShelfPick[] = [];
   for (const entry of entries) {
     if (seen.has(entry.item.id) || !speaks(entry.item, lang)) continue;
     seen.add(entry.item.id);
-    picks.push(pick(entry.item, entry, ranked ? entry.rank : null));
+    picks.push(pick(entry.item, entry, ranked ? picks.length + 1 : null));
   }
   return picks;
 }

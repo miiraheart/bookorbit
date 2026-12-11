@@ -49,6 +49,7 @@ export async function renderAt(view: Component, path: string, setOpenMobile?: (v
       { path: '/books/:bookId', name: 'book-detail', component: Empty },
       { path: '/authors/:id', name: 'author-detail', component: Empty },
       { path: '/requests', name: 'book-requests', component: Empty },
+      { path: '/settings/account/discover', name: 'settings-account-discover', component: Empty },
       { path: '/requests/:id', name: 'book-request-detail', component: Empty },
     ],
   })

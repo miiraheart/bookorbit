@@ -3,7 +3,7 @@ import { Permission, type DiscoverOverview, type DiscoverShelfPreferences } from
 
 import type { RequestUser } from '../../common/types/request-user';
 import { orderTabs } from './discover-genres';
-import { normalizePreferences, validatePreferences } from './discover-limits';
+import { normalizePreferences, validatePreferences, type PreferencesBody } from './discover-limits';
 import { DiscoverPageService } from './discover-page.service';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { DiscoverUserRepository } from './discover-user.repository';
@@ -45,9 +45,9 @@ export class DiscoverService {
     return normalizePreferences(await this.users.preferences(user.id));
   }
 
-  async savePreferences(user: RequestUser, body: { order?: unknown; hidden?: unknown }): Promise<DiscoverShelfPreferences> {
-    const preferences = validatePreferences(body);
-    await this.users.savePreferences(user.id, { order: preferences.order, hidden: preferences.hidden });
+  async savePreferences(user: RequestUser, body: PreferencesBody): Promise<DiscoverShelfPreferences> {
+    const preferences = validatePreferences(body, normalizePreferences(await this.users.preferences(user.id)));
+    await this.users.savePreferences(user.id, { ...preferences });
     return preferences;
   }
 }

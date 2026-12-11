@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { DiscoverItemsService } from './discover-items.service';
+import type { DiscoverUserRepository } from './discover-user.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverOnDemandService, DiscoverUserLimitError } from './discover-on-demand.service';
@@ -18,6 +19,7 @@ function setup(
   given: StoredDiscoverList | StoredDiscoverList[],
   answer: (path: string) => { status: number; body: string } = () => ({ status: 200, body: fixture('list-show-best-books.html') }),
   pace = new DiscoverPace(),
+  preferences: Record<string, unknown> | null = null,
 ) {
   let clock = NOW;
   const paths: string[] = [];
@@ -62,6 +64,7 @@ function setup(
     onDemand,
     items as unknown as DiscoverItemsService,
     new DiscoverPageCache(),
+    { preferences: () => Promise.resolve(preferences) } as unknown as DiscoverUserRepository,
   );
   service.now = () => clock;
   return {

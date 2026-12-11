@@ -2,13 +2,16 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { DiscoverListPage } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { hiddenBy } from './discover-hidden';
 import { DiscoverItemsService } from './discover-items.service';
+import { normalizePreferences } from './discover-limits';
 import { DiscoverListsRepository, type StoredDiscoverList } from './discover-lists.repository';
 import { DiscoverOnDemandService } from './discover-on-demand.service';
 import { DiscoverPageCache } from './discover-page-cache';
 import { listCard } from './discover-shelves';
 import { fetchListPage, listFeedKey } from './discover-source-feeds';
 import { DISCOVER_LISTS } from './discover-sources.config';
+import { DiscoverUserRepository } from './discover-user.repository';
 import { DiscoverRepository } from './discover.repository';
 
 const LIST_ID_RE = /^\d{1,12}$/;
@@ -26,6 +29,7 @@ export class DiscoverListsService {
     private readonly onDemand: DiscoverOnDemandService,
     private readonly items: DiscoverItemsService,
     private readonly cache: DiscoverPageCache,
+    private readonly users: DiscoverUserRepository,
   ) {}
 
   /** Only lists a genre catalogue showed can be opened: a request never names a Goodreads page. */
@@ -67,7 +71,8 @@ export class DiscoverListsService {
 
   private async view(user: RequestUser, id: string, french: boolean): Promise<DiscoverListPage> {
     const list = await this.known(id);
-    const entries = await this.repo.entries({ feedKeys: [listFeedKey(id)] });
+    const hidden = hiddenBy(normalizePreferences(await this.users.preferences(user.id)));
+    const entries = (await this.repo.entries({ feedKeys: [listFeedKey(id)] })).filter((entry) => !hidden(entry.item));
     const decorated = await this.items.prepare(
       user,
       entries.map((entry) => entry.item),
@@ -76,7 +81,7 @@ export class DiscoverListsService {
     );
     return {
       list: { ...listCard(list), fetchedAt: list.fetchedAt?.toISOString() ?? null },
-      items: entries.map((entry) => decorated.toItem({ item: entry.item, entry, rank: entry.rank, movement: null })),
+      items: entries.map((entry, index) => decorated.toItem({ item: entry.item, entry, rank: index + 1, movement: null })),
       hasMore: list.hasMore && list.pages < DISCOVER_LISTS.maxPages,
       pages: list.pages,
       cards: decorated.cards,

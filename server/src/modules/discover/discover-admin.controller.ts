@@ -1,8 +1,10 @@
-import { Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
 import { Permission } from '@bookorbit/types';
 
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { DiscoverSourcesDto } from './dto/discover-tab-query.dto';
 import { DiscoverRefreshService } from './discover-refresh.service';
+import { DiscoverSourcesService } from './discover-sources.service';
 
 /** The nightly refresh on demand, awards included. It answers at once; the run goes on in the background. */
 @Controller('admin/discover/refresh')
@@ -19,5 +21,22 @@ export class DiscoverAdminController {
   @HttpCode(HttpStatus.ACCEPTED)
   start() {
     return this.refresh.start(true);
+  }
+}
+
+/** Discover's sources: which are on, and in what order they are read and shown. */
+@Controller('admin/discover/sources')
+@RequirePermission(Permission.ManageMetadataConfig)
+export class DiscoverSourcesController {
+  constructor(private readonly sources: DiscoverSourcesService) {}
+
+  @Get()
+  status() {
+    return this.sources.status();
+  }
+
+  @Put()
+  save(@Body() body: DiscoverSourcesDto) {
+    return this.sources.save(body);
   }
 }

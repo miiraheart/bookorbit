@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-import type { DiscoverGenreTab } from '@bookorbit/types';
+import type { DiscoverGenreTab, DiscoverSourceSettings } from '@bookorbit/types';
 
 import { TRENDING_GENRES } from './discover.config';
 import { APPLE_ORIGIN, LIVRADDICT_ORIGIN, NOOSFERE_ORIGIN, PARIS_ORIGIN } from './discover.config';
@@ -17,6 +17,8 @@ import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import type { DiscoverFrenchRepository } from './discover-french.repository';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
+import { normalizeSources } from './discover-sources';
+import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
@@ -108,6 +110,7 @@ export function setup(
     lists?: StoredDiscoverList[];
     pace?: DiscoverPace;
     pairs?: OwnershipPair[];
+    sources?: Partial<DiscoverSourceSettings>;
     override?: (path: string, call: number) => { status: number; body: string; bytes?: Buffer } | Error | null;
   } = {},
 ) {
@@ -191,6 +194,7 @@ export function setup(
       uncheckedPrizeEditions: () => Promise.resolve([]),
       saveEditionLanguage: () => Promise.resolve(),
     } as unknown as DiscoverHoldingsRepository,
+    { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
   );
   service.fetchDeps = {
     now: () => clock,

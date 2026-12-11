@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { DISCOVER_SOURCE_KEYS, type DiscoverSourceStatus } from '@bookorbit/types'
+import { renderAt } from './discoverHarness'
+
+const mocks = vi.hoisted(() => ({
+  permissions: new Set<string>(),
+  fetchPreferences: vi.fn<() => Promise<unknown>>(),
+  saveHidden: vi.fn<(part: unknown) => Promise<unknown>>(),
+  fetchSources: vi.fn<() => Promise<unknown>>(),
+  saveSources: vi.fn<(settings: { order: string[]; disabled: string[] }) => Promise<unknown>>(),
+  toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>() },
+}))
+
+vi.mock('../api/discover.api', () => ({
+  fetchDiscoverPreferences: mocks.fetchPreferences,
+  saveDiscoverHidden: mocks.saveHidden,
+  fetchDiscoverSources: mocks.fetchSources,
+  saveDiscoverSources: mocks.saveSources,
+}))
+vi.mock('@/features/auth/composables/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
+}))
+vi.mock('vue-sonner', () => ({ toast: mocks.toast }))
+
+import DiscoverSettings from '../views/DiscoverSettings.vue'
+
+const AT = '2026-12-11T17:00:00.000Z'
+
+function sources(disabled: string[] = []): DiscoverSourceStatus[] {
+  return DISCOVER_SOURCE_KEYS.map((key, index) => ({
+    key,
+    enabled: !disabled.includes(key),
+    priority: index + 1,
+    lastSuccessAt: key === 'apple-fr' ? AT : null,
+    lastError: key === 'paris' ? 'HTTP 503' : null,
+    items: key === 'apple-fr' ? 150 : 0,
+    feeds: key === 'apple-fr' ? 10 : 0,
+    requestsPerNight: key === 'apple-fr' ? 10 : 1,
+    available: key !== 'hardcover',
+  }))
+}
+
+describe('Discover settings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.permissions.clear()
+    mocks.fetchPreferences.mockResolvedValue({
+      order: [],
+      hidden: [],
+      hiddenBooks: [{ key: '1001', label: 'Fourth Wing', hiddenAt: AT }],
+      hiddenAuthors: [{ key: 'colleen hoover', label: 'Colleen Hoover', hiddenAt: AT }],
+    })
+    mocks.fetchSources.mockResolvedValue(sources())
+    mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled)))
+    mocks.saveHidden.mockImplementation((part) => Promise.resolve(part))
+  })
+
+  it('lists her hidden authors and books with their dates, and shows one again', async () => {
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="discover-sources"]').exists()).toBe(false)
+    const entries = wrapper.findAll('[data-testid="discover-hidden-entry"]')
+    expect(entries.map((entry) => entry.find('p').text())).toEqual(['Colleen Hoover', 'Fourth Wing'])
+    await entries[0].find('[data-testid="discover-unhide"]').trigger('click')
+    await flushPromises()
+    expect(mocks.saveHidden).toHaveBeenCalledWith({ hiddenAuthors: [] })
+  })
+
+  it('lets an admin turn sources off and reorder them, with how each fared and the private use note', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    const apple = wrapper.find('[data-testid="discover-source-apple-fr"]')
+    expect(apple.text()).toContain('150 books in 10 lists')
+    expect(apple.text()).toContain('up to 10 requests a night')
+    expect(apple.find('[data-testid="discover-source-private"]').text()).toContain('never shared')
+    expect(wrapper.find('[data-testid="discover-source-paris"] [data-testid="discover-source-error"]').text()).toBe('Last error: HTTP 503')
+    expect(wrapper.find('[data-testid="discover-source-hardcover"]').text()).toContain('Not connected yet')
+    await apple.find('[role="switch"]').trigger('click')
+    await flushPromises()
+    expect(mocks.saveSources).toHaveBeenLastCalledWith({ order: [...DISCOVER_SOURCE_KEYS], disabled: ['apple-fr'] })
+    await wrapper.find('[data-testid="discover-source-paris"]').find('[aria-label="Move up"]').trigger('click')
+    await flushPromises()
+    const order = mocks.saveSources.mock.calls.at(-1)![0].order
+    expect(order.indexOf('paris')).toBe(DISCOVER_SOURCE_KEYS.indexOf('paris') - 1)
+  })
+})

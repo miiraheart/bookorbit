@@ -230,10 +230,23 @@ export interface DiscoverHeroPick {
   item: DiscoverItem;
 }
 
+/** A book or an author the user does not want to see in Discover, with when it was hidden. */
+export interface DiscoverHiddenEntry {
+  /** A book's Goodreads id (or its title-only key); an author's name, folded (no case, accents or punctuation). */
+  key: string;
+  /** What the settings list shows: the title, or the author's name. */
+  label: string;
+  hiddenAt: string;
+}
+
 export interface DiscoverShelfPreferences {
   /** Every shelf key once, in the order the user wants them. */
   order: DiscoverShelfKey[];
   hidden: DiscoverShelfKey[];
+  /** "Not interested in this book": never shown anywhere in Discover. */
+  hiddenBooks: DiscoverHiddenEntry[];
+  /** "Hide author": none of their books shown anywhere in Discover. */
+  hiddenAuthors: DiscoverHiddenEntry[];
 }
 
 export interface DiscoverTabPage {
@@ -244,8 +257,10 @@ export interface DiscoverTabPage {
   /** Shelves with at least four books, in the user's order, hidden ones left out. */
   shelves: DiscoverShelfData[];
   preferences: DiscoverShelfPreferences;
-  /** Library cards for the owned and possibly owned copies on the page, each book once. */
+  /** Library cards for the owned copies on the page, each book once. */
   cards: BookCard[];
+  /** Sources an admin turned off: nothing of theirs is fetched or shown, and the page says so. */
+  disabledSources: DiscoverSourceKey[];
 }
 
 export const DISCOVER_GRID_SORTS = ["rank", "rating", "ratings", "newest"] as const;
@@ -299,3 +314,42 @@ export interface DiscoverRefreshStatus {
   feedsFailed: number;
   stopReason: string | null;
 }
+
+/** Where Discover's books come from; an admin turns each on or off and orders them. */
+export const DISCOVER_SOURCE_KEYS = [
+  "goodreads-charts",
+  "goodreads-genres",
+  "goodreads-lists",
+  "goodreads-prizes",
+  "wikipedia-prizes",
+  "apple-fr",
+  "noosfere",
+  "livraddict",
+  "paris",
+  "hardcover",
+] as const;
+
+export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
+
+/** The admin's choice: every source once, highest priority first, and the ones turned off. */
+export interface DiscoverSourceSettings {
+  order: DiscoverSourceKey[];
+  disabled: DiscoverSourceKey[];
+}
+
+/** A source as the settings page shows it. */
+export interface DiscoverSourceStatus {
+  key: DiscoverSourceKey;
+  enabled: boolean;
+  /** 1 is read first and wins ties. */
+  priority: number;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  items: number;
+  feeds: number;
+  /** Requests a night at most, from the source's limits. */
+  requestsPerNight: number;
+  /** A source not wired in this version (Hardcover needs its probe first). */
+  available: boolean;
+}
+

@@ -6,6 +6,7 @@ import { franceShelf, topShelf } from './discover-chart-shelves';
 import { CORE_SHELVES, withFallback } from './discover-fallbacks';
 import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
 import {
+  bySource,
   draft,
   interleave,
   isFrench,
@@ -42,7 +43,10 @@ function inTab(input: ShelfInput, entry: StoredDiscoverEntry): boolean {
 function newReleases(input: ShelfInput): ShelfDraft {
   const of = (tab: string) =>
     uniquePicks(
-      input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+      bySource(
+        input,
+        input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+      ),
       input.lang,
     );
   if (isGenreTab(input.tab)) return draft('new-releases', 'row', { key: 'newReleases', params: {} }, of(input.tab));
@@ -61,7 +65,13 @@ function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
     .filter(
       (entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && FRENCH_PRIZE_FEEDS.has(entry.feedKey)),
     )
-    .sort((a, b) => (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.rank - b.rank || a.feedKey.localeCompare(b.feedKey));
+    .sort(
+      (a, b) =>
+        (b.awardYear ?? 0) - (a.awardYear ?? 0) ||
+        (input.sourceRank?.(a.feedKey) ?? 0) - (input.sourceRank?.(b.feedKey) ?? 0) ||
+        a.rank - b.rank ||
+        a.feedKey.localeCompare(b.feedKey),
+    );
   const picks = uniquePicks(entries, input.lang);
   const prizes = [
     ...new Map(picks.map((p) => [awardKeyOf(p.entry!.feedKey), { key: awardKeyOf(p.entry!.feedKey), name: p.entry!.awardName ?? '' }])).values(),

@@ -20,6 +20,7 @@ import { normalizeIntegrationTab, type IntegrationTab } from '@/features/setting
 import { i18n } from '@/i18n'
 import { registerAuthGuard } from './guards/auth.guard'
 import { registerRouteTitleHook } from './title-resolver'
+import { DISCOVER_SETTINGS_TITLE_KEY } from '@/features/discover/i18n'
 
 const t = i18n.global.t
 
@@ -196,6 +197,12 @@ export const routes: RouteRecordRaw[] = [
             name: 'settings-account-restrictions',
             component: () => import('@/features/settings/ContentRestrictionsSettings.vue'),
             meta: { title: () => t('titles.account.restrictions') },
+          },
+          {
+            path: 'account/discover',
+            name: 'settings-account-discover',
+            component: () => import('@/features/discover/views/DiscoverSettings.vue'),
+            meta: { maxWidth: 'max-w-3xl', title: () => t(DISCOVER_SETTINGS_TITLE_KEY) },
           },
           {
             path: 'account/api-keys',
