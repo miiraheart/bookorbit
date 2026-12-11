@@ -30,7 +30,8 @@ export function matchKey(winner: Pick<WikiWinner, 'title' | 'author'>): string {
 export function sameBook(winner: Pick<WikiWinner, 'title' | 'author'>, hit: AutocompleteBook): boolean {
   const want = fold(winner.title);
   const got = fold(hit.bareTitle);
-  const titleOk = want === got || (Math.min(want.length, got.length) >= 6 && (got.startsWith(want) || want.startsWith(got)));
+  const [shorter, longer] = want.length <= got.length ? [want, got] : [got, want];
+  const titleOk = want === got || (shorter.length >= 6 && shorter.length >= 0.6 * longer.length && longer.startsWith(shorter));
   const names = new Set(
     fold(winner.author)
       .split(' ')

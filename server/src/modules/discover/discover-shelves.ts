@@ -36,9 +36,9 @@ function newReleases(input: ShelfInput): ShelfDraft {
   return draft('new-releases', 'row', { key: 'newReleasesMix', params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
 }
 
-/** French prize winners get their own shelf on the All tab; on a genre tab they are among that genre's award winners. */
+/** French prize winners get their own shelf on the All tab in every language; in French, and on a genre tab, they are the award winners. */
 function frenchPrizesShown(input: ShelfInput): boolean {
-  return input.lang !== 'en' && input.tab === 'all';
+  return input.lang === 'all' && input.tab === 'all';
 }
 
 function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {

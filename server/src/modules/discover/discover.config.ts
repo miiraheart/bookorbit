@@ -11,11 +11,11 @@ export const DISCOVER_OPTIONS = {
 
 /**
  * One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass.
- * The cap sits above the largest planned pass (a full admin pass, about 135 requests) and stops a runaway one.
+ * The cap sits above the largest planned pass (a full admin pass with the French sources, under 180 requests) and stops a runaway one.
  */
 export const DISCOVER_POLITENESS = {
   spacingMs: 6_000,
-  maxRequestsPerRun: 160,
+  maxRequestsPerRun: 200,
   retryWaitsMs: [30_000, 60_000] as readonly number[],
   maxRetryAfterMs: 120_000,
   maxPageBytes: 5 * 1024 * 1024,

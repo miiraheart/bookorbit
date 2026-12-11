@@ -102,7 +102,9 @@ describe('DiscoverPageService', () => {
   it('shows shelves of four books or more in her order, leaves hidden ones out, and asks about ownership once', async () => {
     const { pages, items } = setup({ entries, preferences: { order: ['new-releases', 'top-week'], hidden: ['for-you'] } });
     const page = await pages.page(user, 'fantasy', 'all');
-    expect(page.shelves.map((shelf) => shelf.id)).toEqual(['new-releases', 'top-week']);
+    expect(page.shelves.map((shelf) => shelf.id).slice(0, 2)).toEqual(['new-releases', 'top-week']);
+    expect(page.shelves.map((shelf) => shelf.id)).not.toContain('for-you');
+    expect(page.shelves.slice(2).every((shelf) => shelf.notice !== null)).toBe(true);
     expect(page.shelves[1]).toMatchObject({ shape: 'ranking', total: 5, basis: { key: 'goodreadsGenreWeek' } });
     expect(page.preferences.hidden).toEqual(['for-you']);
     expect(items.prepare).toHaveBeenCalledTimes(1);

@@ -14,6 +14,12 @@ function size(shelf: ShelfDraft): number {
   return shelf.shape === 'lists' ? shelf.lists.length : shelf.picks.length;
 }
 
+/** A row keeps the few books of its own first, then the next best source's, each book once. */
+function after(own: readonly ShelfPick[], more: readonly ShelfPick[]): ShelfPick[] {
+  const seen = new Set(own.map((p) => p.item.id));
+  return [...own, ...more.filter((p) => !seen.has(p.item.id))];
+}
+
 /** French prize winners, newest first: the genre's when it has some, else every genre's. */
 export function frenchWinners(input: ShelfInput, genre: DiscoverGenreTab | null): ShelfPick[] {
   const winners = input.entries
@@ -51,10 +57,20 @@ export function withFallback(input: ShelfInput, shelf: ShelfDraft): ShelfDraft {
   if (shelf.key === 'award-winners') {
     if (input.lang !== 'fr') return { ...shelf, notice: { key: 'noPrize', params } };
     const fallback = winnersFallback(input, null);
-    return { ...shelf, notice: { key: 'noGenrePrize', params }, ...fallback };
+    return {
+      ...shelf,
+      notice: { key: 'noGenrePrize', params },
+      picks: after(shelf.picks, fallback.picks),
+      basis: shelf.picks.length ? shelf.basis : fallback.basis,
+    };
   }
   if (input.lang !== 'fr') return { ...shelf, notice: { key: shelf.key === 'public-lists' ? 'noLists' : 'noNew', params } };
   const fallback = winnersFallback(input, genre);
   if (shelf.key === 'public-lists') return { ...shelf, shape: 'row', lists: [], notice: { key: 'noFrenchLists', params }, ...fallback };
-  return { ...shelf, notice: { key: 'noFrenchNew', params }, ...fallback };
+  return {
+    ...shelf,
+    notice: { key: 'noFrenchNew', params },
+    picks: after(shelf.picks, fallback.picks),
+    basis: shelf.picks.length ? shelf.basis : fallback.basis,
+  };
 }

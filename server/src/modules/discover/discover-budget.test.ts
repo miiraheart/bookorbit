@@ -4,6 +4,11 @@ import { DISCOVER_POLITENESS } from './discover.config';
 import { awardPass, DAY, nightlyPaths, NOW, periodicPass, setup, storedList } from './discover-refresh.test-helpers';
 import { GENRE_SOURCES } from './discover-sources.config';
 
+/** Four Wikipedia prize pages and at most 25 winners matched by autocomplete, on the twice-weekly nights. */
+const FRENCH_WIKI = 4 + 25;
+/** The French genre prizes' Goodreads pages in this harness (paged ones up to their page cap, the others answer 404 once). */
+const FRENCH_AWARDS = 11;
+
 /** Five lists per genre, none shared: the most list pages a night can read. */
 const fullCatalogues = GENRE_SOURCES.flatMap((source, tabIndex) =>
   [1, 2, 3, 4, 5].map((place) => storedList(`${tabIndex + 1}0${place}`, { [source.tab]: place })),
@@ -19,7 +24,7 @@ async function requestsFor(feeds: Parameters<typeof setup>[0]['feeds'], full = f
 
 describe('Discover request budget', () => {
   it('raises the cap on purpose, above the largest planned pass and no higher than needed', () => {
-    expect(DISCOVER_POLITENESS.maxRequestsPerRun).toBe(160);
+    expect(DISCOVER_POLITENESS.maxRequestsPerRun).toBe(200);
     expect(DISCOVER_POLITENESS.spacingMs).toBe(6_000);
   });
 
@@ -31,9 +36,9 @@ describe('Discover request budget', () => {
     const admin = await requestsFor([], true);
     expect({ plain, twiceWeekly, awards, admin }).toEqual({
       plain: nightlyPaths.length + 45,
-      twiceWeekly: nightlyPaths.length + 27 + 45,
-      awards: nightlyPaths.length + 45 + 46,
-      admin: nightlyPaths.length + 27 + 45 + 46,
+      twiceWeekly: nightlyPaths.length + 27 + FRENCH_WIKI + 45,
+      awards: nightlyPaths.length + 45 + 46 + FRENCH_AWARDS,
+      admin: nightlyPaths.length + 27 + FRENCH_WIKI + 45 + 46 + FRENCH_AWARDS,
     });
     expect(Math.max(plain, twiceWeekly, awards)).toBeLessThan(150);
     expect(admin).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);

@@ -3,7 +3,8 @@ import { join } from 'path';
 
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
-import { JURIED_PRIZES, TRENDING_GENRES } from './discover.config';
+import { TRENDING_GENRES } from './discover.config';
+import { ALL_PRIZES } from './discover-french.config';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
@@ -29,6 +30,16 @@ export const PAGES: Record<string, string> = {
   '/award/show/34922-international-booker-prize': fixture('award-international-booker.html'),
   '/award/show/862-prix-femina': fixture('award-femina.html'),
   '/award/show/2988-prix-renaudot': fixture('award-renaudot.html'),
+  '/award/show/3349-grand-prix-de-l-imaginaire': fixture('award-grand-prix-imaginaire.html'),
+  '/award/show/10218-prix-masterton': fixture('award-masterton.html'),
+  '/award/show/25151-prix-elbakin-net': fixture('award-elbakin.html'),
+};
+
+const WIKI_PAGES: Record<string, string> = {
+  '/wiki/Prix_Utopiales': 'wiki-utopiales.html',
+  '/wiki/Prix_Imaginales': 'wiki-imaginales.html',
+  '/wiki/Quais_du_polar': 'wiki-quais-du-polar.html',
+  '/wiki/Prix_des_Incorruptibles': 'wiki-incorruptibles.html',
 };
 
 /** Each genre's catalogue gets its own list ids, so no list is shared: the worst case for the request budget. */
@@ -38,6 +49,11 @@ function catalogueFor(slug: string): string {
 }
 
 export function pageFor(path: string): { status: number; body: string } {
+  if (path.startsWith('https://fr.wikipedia.org/')) {
+    const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
+    return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
+  }
+  if (path.startsWith('/book/auto_complete')) return { status: 200, body: fixture('autocomplete-festin.json') };
   if (path.startsWith('/genres/most_read/')) return { status: 200, body: fixture('genre-most-read-fiction.html') };
   if (path.startsWith('/genres/new_releases/')) return { status: 200, body: fixture('new-releases-fantasy.html') };
   if (path.startsWith('/shelf/show/')) return { status: 200, body: fixture('popular-shelf-fantasy.html') };
@@ -170,7 +186,7 @@ export function awardPass(passAt: number, failing: readonly string[] = []): Part
   const at = new Date(passAt + 60_000);
   return [
     { feedKey: 'gr:choice:2026', lastAttemptAt: new Date(passAt), lastSuccessAt: new Date(passAt) },
-    ...JURIED_PRIZES.map((prize) =>
+    ...ALL_PRIZES.map((prize) =>
       failing.includes(prize.key)
         ? { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: null, lastError: 'HTTP 410 on /award' }
         : { feedKey: `gr:award:${prize.key}`, lastAttemptAt: at, lastSuccessAt: at },
