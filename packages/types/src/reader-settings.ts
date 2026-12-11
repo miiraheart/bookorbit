@@ -1,9 +1,10 @@
 import type { FontStyle } from "./font";
+import { EPUB_COMFORT_DEFAULTS, type EpubComfortSettings } from "./reader-comfort";
 
 export type ReaderFormatGroup = "epub" | "pdf" | "cbx" | "audio";
 
 export const EPUB_FONT_SIZE_MIN = 6;
-export const EPUB_FONT_SIZE_MAX = 32;
+export const EPUB_FONT_SIZE_MAX = 72;
 export const EPUB_PARAGRAPH_SPACING_MIN = 0;
 export const EPUB_PARAGRAPH_SPACING_MAX = 2;
 export const EPUB_LETTER_SPACING_MIN = 0;
@@ -84,7 +85,7 @@ export function getOpenableFormatsForGroup(group: ReaderFormatGroup): string[] {
     .map(([format]) => format);
 }
 
-export interface EpubReaderSettings {
+export interface EpubReaderSettings extends EpubComfortSettings {
   themeName: string; // matches one of the reader's built-in theme names
   isDark: boolean;
   fontFamily: string | null; // null = use the book's embedded font
@@ -178,6 +179,7 @@ export const EPUB_READER_DEFAULTS: EpubReaderSettings = {
   overrideBookFormatting: true,
   footerDisplayMode: 0,
   fixedLayoutSpread: "auto",
+  ...EPUB_COMFORT_DEFAULTS,
 };
 
 export const PDF_READER_DEFAULTS: PdfReaderSettings = {

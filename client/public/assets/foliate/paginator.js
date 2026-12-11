@@ -807,6 +807,19 @@ export class Paginator extends HTMLElement {
   get pages() {
     return Math.round(this.viewSize / this.size)
   }
+  // BookOrbit: read-along holds the narrated sentence at a chosen height of a scrolled view.
+  scrollToOffset(offset, smooth = false) {
+    if (!this.#view || !this.scrolled || this.#vertical) return false
+    const max = Math.max(0, this.viewSize - this.size)
+    const target = Math.max(0, Math.min(max, offset))
+    const element = this.#container
+    if (smooth && typeof element.scrollTo === 'function') element.scrollTo({ top: target, behavior: 'smooth' })
+    else {
+      element.scrollTop = target
+      this.#afterScroll('follow')
+    }
+    return true
+  }
   scrollBy(dx, dy) {
     const delta = this.#vertical ? dy : dx
     const element = this.#container

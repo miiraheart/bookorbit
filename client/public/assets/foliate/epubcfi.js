@@ -269,8 +269,18 @@ const partsToNode = (node, parts, filter) => {
   }
 }
 
+// BookOrbit: elements the reader wraps around text for display (`data-bo-inert`) are not part of
+// the book, so locations are computed as if the wrapped text sat directly in its parent.
+export const READER_INERT_ATTRIBUTE = 'data-bo-inert'
+const skipReaderInert = (node) =>
+  isElementNode(node) && node.hasAttribute(READER_INERT_ATTRIBUTE) ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT
+
 const nodeToParts = (node, offset, filter) => {
-  const { parentNode, id } = node
+  const { id } = node
+  let { parentNode } = node
+  while (filter && parentNode !== node.ownerDocument.documentElement && filter(parentNode) === NodeFilter.FILTER_SKIP) {
+    parentNode = parentNode.parentNode
+  }
   const indexed = indexChildNodes(parentNode, filter)
   const index = indexed.findIndex((x) => (Array.isArray(x) ? x.some((x) => x === node) : x === node))
   // adjust offset as if merging the text nodes in the chunk
@@ -293,7 +303,7 @@ const nodeToParts = (node, offset, filter) => {
   )
 }
 
-export const fromRange = (range, filter) => {
+export const fromRange = (range, filter = skipReaderInert) => {
   const { startContainer, startOffset, endContainer, endOffset } = range
   const start = nodeToParts(startContainer, startOffset, filter)
   if (range.collapsed) return toString([start])
@@ -301,7 +311,7 @@ export const fromRange = (range, filter) => {
   return buildRange([start], [end])
 }
 
-export const toRange = (doc, parts, filter) => {
+export const toRange = (doc, parts, filter = skipReaderInert) => {
   const startParts = collapse(parts)
   const endParts = collapse(parts, true)
 

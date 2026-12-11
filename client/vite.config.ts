@@ -104,8 +104,9 @@ export default defineConfig({
         importScripts: [`push-sw.js?v=${pushWorkerVersion}`],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         // Lucide icon files and non-English catalogs are fetched on demand and cached at runtime
-        // below; precaching them would download every icon and every language on install.
-        globIgnores: ['**/assets/foliate/**', '**/assets/lucide/**', '**/assets/locale-catalog-*.js', 'push-sw.js'],
+        // below; precaching them would download every icon and every language on install. Reading-comfort
+        // fonts load only when a reader picks one.
+        globIgnores: ['**/fonts/comfort/**', '**/assets/foliate/**', '**/assets/lucide/**', '**/assets/locale-catalog-*.js', 'push-sw.js'],
         // Keep the offline shell at a separate path. Workbox maps '/' and its query variants to
         // precached index.html before the NetworkFirst route can contact the auth proxy.
         manifestTransforms: [

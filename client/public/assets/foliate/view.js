@@ -400,17 +400,26 @@ export class View extends HTMLElement {
         const resolved = this.resolveNavigation(e.detail.text)
         const mark = () => {
           const content = this.renderer.getContents().find((x) => x.index === resolved.index)
-          if (!content) return
+          if (!content) return null
           const el = resolved.anchor(content.doc)
-          if (!el) return
+          if (!el) return null
           el.classList.add(activeClass)
           if (playbackActiveClass) el.ownerDocument.documentElement.classList.add(playbackActiveClass)
           lastActive = new WeakRef(el)
+          return el
         }
         // BookOrbit: following the voice relocates the page, and every relocation collapses the selection,
         // so a reader selecting text keeps it; the sentence is still marked wherever it is laid out.
+        // A follower set by the reader may keep the sentence in view itself (centred, or held still
+        // while the reader scrolls away), instead of the page jumping to it.
+        const follower = this.mediaOverlayFollower
         if (holdsTextSelection(this.renderer)) mark()
-        else this.renderer.goTo(resolved).then(mark)
+        else if (follower?.keepsPlace(resolved.index)) follower.follow(mark(), false)
+        else
+          this.renderer.goTo(resolved).then(() => {
+            const el = mark()
+            follower?.follow(el, true)
+          })
       })
       this.mediaOverlay.addEventListener('unhighlight', () => {
         const el = lastActive?.deref()

@@ -17,7 +17,7 @@ describe('useReaderState', () => {
     state.setMaxInlineSize(200)
     state.setMaxBlockSize(8000)
 
-    expect(state.fontSize.value).toBe(32)
+    expect(state.fontSize.value).toBe(72)
     expect(state.lineHeight.value).toBe(0.8)
     expect(state.paragraphSpacing.value).toBe(2)
     expect(state.letterSpacing.value).toBe(0.2)

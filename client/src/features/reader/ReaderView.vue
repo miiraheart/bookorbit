@@ -50,12 +50,17 @@ import TranslationPopover from './epub/components/TranslationPopover.vue'
 import TranslationSheet from './epub/components/TranslationSheet.vue'
 import KeyboardShortcutsModal from './epub/components/KeyboardShortcutsModal.vue'
 import CbzReaderView from './cbz/CbzReaderView.vue'
+import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
+import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
+import { useReaderComfort } from './comfort/composables/useReaderComfort'
+import { fragmentId, lyricsLines, type LyricsLine } from './comfort/lib/lyrics'
+import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
 import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
 import { findMatchingCfiRange } from './epub/utils'
-import { getFormatGroup } from '@bookorbit/types'
+import { getFormatGroup, isCustomFontCssFamily } from '@bookorbit/types'
 import { resolveReaderResumeTarget } from '@/lib/reading-checkpoint'
 import { api } from '@/lib/api'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -398,6 +403,7 @@ function showResumeNarrationHighlight(doc: Document) {
 function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
   currentChapterDoc = doc
   setFoliateSource(doc, viewEl)
+  readerComfort.onChapterLoad(doc)
   if (getMediaOverlay()) {
     injectMediaOverlayHighlightCss(doc, getMediaActiveClass())
     showResumeNarrationHighlight(doc)
@@ -643,6 +649,7 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
   clearResumeNarrationHighlight()
 
   relocationSource = 'narration'
+  readerComfort.beforeNarration()
 
   await mediaOverlay.start(
     mo,
@@ -782,6 +789,7 @@ function onRelocateHandler(detail: RelocateDetail) {
   onActivity()
   bookmarks.setCfi(detail?.cfi ?? null)
   toc.setActiveHref(detail?.tocItem?.href ?? '')
+  readerComfort.onRelocate(detail?.range)
   const renderer = getRenderer()
   if (renderer) {
     updateHeadsFeet(renderer, activeMode.value)
@@ -789,9 +797,28 @@ function onRelocateHandler(detail: RelocateDetail) {
 }
 
 function onApplyStylesHandler(renderer: FoliateRenderer) {
+  layOutRenderer(renderer)
+}
+
+// Read-along may show a paginated book scrolled, and large text may need fewer columns. Both are
+// layout only: the saved settings stay as they are. A book shown with its own styles still gets
+// the scrolled view, since that is what keeps the narrated line in place.
+function layOutRenderer(renderer: FoliateRenderer) {
+  const options = readerComfort.rendererOptions()
   if (shouldApplyStyles.value) {
-    applyToRenderer(renderer, isFixedLayout.value ? { flow: 'paginated' } : undefined)
+    applyToRenderer(renderer, options)
+    return
   }
+  const flow = options.flow ?? 'paginated'
+  if (flow !== 'scrolled' && renderer.getAttribute?.('flow') !== 'scrolled') return
+  if (flow === 'paginated') renderer.setAttribute('margin', '40px')
+  else renderer.removeAttribute('margin')
+  renderer.setAttribute('flow', flow)
+}
+
+function reapplyRenderer() {
+  const renderer = getRenderer()
+  if (renderer) layOutRenderer(renderer)
 }
 
 // A reader left open while another device reads on would save its old page over the newer one at
@@ -925,7 +952,46 @@ const {
   hasMediaOverlay,
   getMediaOverlay,
   getMediaActiveClass,
+  redrawAnnotations,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
+
+const readerComfort = useReaderComfort({
+  bookSettings,
+  readerState,
+  mediaOverlay,
+  shouldApplyStyles,
+  isFixedLayout,
+  containerRef,
+  foliateView,
+  getRenderer,
+  getMediaActiveClass,
+  redrawAnnotations,
+  applyLook: (partial) => void applyUpdate(partial),
+  reapplyRenderer,
+  goTo: (target) => goTo(target),
+})
+
+const lyricsFontFamily = computed(() => {
+  const family = state.value.fontFamily
+  return family && isCustomFontCssFamily(family) ? `'${family}', sans-serif` : family
+})
+
+async function loadLyricsLines(section: number): Promise<LyricsLine[]> {
+  const playlist = await loadMediaOverlayPlaylist()
+  const contents = getRenderer()?.getContents?.() ?? []
+  const doc = contents.find((content) => content.index === section)?.doc ?? null
+  const fragments = (playlist?.items ?? [])
+    .filter((item) => item.sectionIndex === section && item.textFragment)
+    .map((item) => `${item.textHref}#${item.textFragment}`)
+  return lyricsLines(doc, fragments)
+}
+
+function jumpToLyricsLine(fragment: string) {
+  const section = mediaOverlay.currentSectionIndex.value
+  const id = fragmentId(fragment)
+  if (section === null || !id) return
+  void beginNarration(section, (item) => fragmentId(item.text) === id)
+}
 
 const {
   isSaving: isSavingAnnotation,
@@ -1083,7 +1149,7 @@ function seedState(partial: Partial<ReaderState>) {
     epubSetters[key]?.(value)
   }
   const renderer = getRenderer()
-  if (renderer) applyToRenderer(renderer, isFixedLayout.value ? { flow: 'paginated' } : undefined)
+  if (renderer) layOutRenderer(renderer)
 }
 
 async function reopenEpubAtCurrentLocation() {
@@ -1160,9 +1226,9 @@ watch(
 // CSS have to be refreshed whenever either the selection or the font list changes.
 async function refreshFontFaces() {
   await customFonts.ensureCssFamilyLoaded(state.value.fontFamily)
-  setFontFaceCSS(customFonts.generateFontFaceCSS())
+  setFontFaceCSS(customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.value.fontFamily))
   const renderer = getRenderer()
-  if (renderer && shouldApplyStyles.value) applyToRenderer(renderer, isFixedLayout.value ? { flow: 'paginated' } : undefined)
+  if (renderer && shouldApplyStyles.value) layOutRenderer(renderer)
 }
 
 watch(() => [customFonts.fonts.value, customFonts.serverFonts.value], refreshFontFaces)
@@ -1400,6 +1466,10 @@ onUnmounted(() => {
             :can-reset="bookSettings.isCustomized.value"
             :toolbar-pinned-by-default="toolbarPinnedByDefault"
             :toolbar-pinned="isPinned"
+            :comfort="readerComfort.comfort.value"
+            :has-read-along="isMediaOverlayAvailable"
+            @update-comfort="readerComfort.updateComfort"
+            @preset="readerComfort.applyPreset"
             @update="applyUpdate"
             @reset="resetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"
@@ -1434,8 +1504,28 @@ onUnmounted(() => {
           </div>
         </Transition>
       </div>
+      <ReaderComfortOverlays
+        :band="readerComfort.rulerBand.value"
+        :page-bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
+        :show-back-to-narration="readerComfort.showBackToNarration.value"
+        @back-to-narration="readerComfort.resumeFollow"
+      />
+      <ReadAlongLyrics
+        v-if="readerComfort.lyricsActive.value"
+        :current-fragment="mediaOverlay.currentFragment.value"
+        :section-index="mediaOverlay.currentSectionIndex.value"
+        :load-lines="loadLyricsLines"
+        :font-family="lyricsFontFamily"
+        :font-size="state.fontSize"
+        :scale="readerComfort.comfort.value.readAlongLyricsScale"
+        :line-height="state.lineHeight"
+        :fg="shouldApplyStyles ? activeMode.fg : '#000000'"
+        :bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
+        :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
+        @jump="jumpToLyricsLine"
+      />
       <div
-        v-if="isNavigationLocked"
+        v-if="isNavigationLocked && !readerComfort.followsInScroll.value"
         class="absolute inset-0 z-[40] touch-none"
         @pointerdown.stop.prevent="handleBlockedPageInteraction"
         @touchstart.stop.prevent="handleBlockedPageInteraction"

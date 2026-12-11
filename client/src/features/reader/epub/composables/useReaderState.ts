@@ -11,10 +11,12 @@ import {
   EPUB_TEXT_INDENT_MIN,
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
+  type CustomReaderTheme,
   type EpubReaderSettings,
   type FontStyle,
 } from '@bookorbit/types'
 import { themes } from '../constants/themes'
+import { resolveTheme } from '../../comfort/lib/custom-themes'
 import type { Theme, ThemeMode } from '../constants/themes'
 import { MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE } from '../../media-overlay/lib/media-overlay-highlight'
 import { readerFontScaleDeclarations } from '../lib/publisher-font-sizes'
@@ -45,6 +47,10 @@ export interface ReaderState {
 
 export interface ApplyReaderStateOptions {
   flow?: ReaderState['flow']
+  /** Columns that still fit at the current size; never more than the setting. */
+  maxColumnCount?: number
+  /** A page width floor, so very large text still gets a readable line length. */
+  minInlineSize?: number
 }
 
 const defaults: ReaderState = {
@@ -91,6 +97,7 @@ export function useReaderState() {
   const fixedLayoutSpread = ref<EpubReaderSettings['fixedLayoutSpread']>(defaults.fixedLayoutSpread)
 
   const fontFaceCSS = ref('')
+  const customThemes = ref<CustomReaderTheme[]>([])
 
   const state = computed<ReaderState>(() => ({
     fontSize: fontSize.value,
@@ -114,7 +121,7 @@ export function useReaderState() {
     fixedLayoutSpread: fixedLayoutSpread.value,
   }))
 
-  const currentTheme = computed<Theme>(() => themes.find((t) => t.name === themeName.value) ?? themes[0]!)
+  const currentTheme = computed<Theme>(() => resolveTheme(themeName.value, customThemes.value))
 
   const activeMode = computed<ThemeMode>(() => {
     const theme = currentTheme.value
@@ -293,9 +300,9 @@ export function useReaderState() {
     if (!renderer) return
     const s = state.value
     const rendererFlow = options.flow ?? s.flow
-    renderer.setAttribute('max-column-count', String(s.maxColumnCount))
+    renderer.setAttribute('max-column-count', String(Math.min(s.maxColumnCount, options.maxColumnCount ?? s.maxColumnCount)))
     renderer.setAttribute('gap', `${s.gap * 100}%`)
-    renderer.setAttribute('max-inline-size', `${s.maxInlineSize}px`)
+    renderer.setAttribute('max-inline-size', `${Math.max(s.maxInlineSize, options.minInlineSize ?? 0)}px`)
     renderer.setAttribute('max-block-size', `${s.maxBlockSize}px`)
     if (rendererFlow === 'paginated') {
       renderer.setAttribute('margin', '40px')
@@ -369,6 +376,9 @@ export function useReaderState() {
   function setFontFaceCSS(css: string) {
     fontFaceCSS.value = css
   }
+  function setCustomThemes(v: CustomReaderTheme[]) {
+    customThemes.value = v
+  }
 
   return {
     state,
@@ -416,6 +426,8 @@ export function useReaderState() {
     setFlow,
     setFixedLayoutSpread,
     setFontFaceCSS,
+    customThemes,
+    setCustomThemes,
   }
 }
 

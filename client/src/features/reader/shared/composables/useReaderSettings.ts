@@ -28,6 +28,7 @@ import {
   getFormatGroup,
   isCssFontWeight,
 } from '@bookorbit/types'
+import { sanitizeEpubComfortSettings } from '../lib/sanitize-epub-comfort'
 
 // -- Shared localStorage helpers --
 
@@ -140,7 +141,7 @@ function sanitizeEpubPartialSettings(settings: unknown): Partial<EpubReaderSetti
     out.fixedLayoutSpread = settings.fixedLayoutSpread
   }
 
-  return out
+  return { ...out, ...sanitizeEpubComfortSettings(settings) }
 }
 
 function sanitizeCbxPartialSettings(settings: unknown): Partial<CbxReaderSettings> | null {
@@ -383,6 +384,16 @@ export function useReaderSettings(bookFileId: number, format: string) {
     }
   }
 
+  // Read-along and focus aids follow the reader from book to book, so a change made in the reader
+  // becomes the account default. A book that already pins the key keeps showing the new value too.
+  function updateAccountSettings(patch: Partial<ReaderSettings>) {
+    updateDefaultSettings(patch)
+    const delta = bookDelta.value
+    if (!delta) return
+    const pinned = Object.fromEntries(Object.entries(patch).filter(([key]) => Object.hasOwn(delta, key))) as Partial<ReaderSettings>
+    if (Object.keys(pinned).length > 0) updateBookSettings(pinned)
+  }
+
   function resetDefaultSettings() {
     defaultSettings.value = null
     removeLs(lsDefaultKey(group))
@@ -400,6 +411,7 @@ export function useReaderSettings(bookFileId: number, format: string) {
     updateBookSettings,
     resetBookSettings,
     updateDefaultSettings,
+    updateAccountSettings,
     resetDefaultSettings,
   }
 }

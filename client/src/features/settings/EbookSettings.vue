@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  EPUB_FONT_SIZE_MAX,
   EPUB_LETTER_SPACING_MAX,
   EPUB_LETTER_SPACING_MIN,
   EPUB_PARAGRAPH_SPACING_MAX,
@@ -11,12 +12,20 @@ import {
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
   isCustomFontCssFamily,
+  type EpubComfortSettings,
   type EpubReaderSettings,
   type FontNamedInstance,
 } from '@bookorbit/types'
 import { useReaderDefaultSettings } from '@/features/reader/shared/composables/useReaderSettings'
 import { useCustomFonts } from '@/features/reader/epub/composables/useCustomFonts'
-import { themes } from '@/features/reader/epub/constants/themes'
+import { allBuiltInThemes, type Theme } from '@/features/reader/epub/constants/themes'
+import { customThemeToTheme } from '@/features/reader/comfort/lib/custom-themes'
+import { comfortPreset, type ComfortPresetId } from '@/features/reader/comfort/lib/presets'
+import { pickComfort } from '@/features/reader/comfort/lib/pick-comfort'
+import { useComfortI18n } from '@/features/reader/comfort/i18n'
+import ComfortAidsSettings from '@/features/reader/comfort/components/ComfortAidsSettings.vue'
+import CustomThemeEditor from '@/features/reader/comfort/components/CustomThemeEditor.vue'
+import ReadAlongSettings from '@/features/reader/comfort/components/ReadAlongSettings.vue'
 import { BUILTIN_READER_FONT_OPTIONS } from '@/features/reader/shared/constants/font-options'
 import { formatFontFamilyLabel } from '@/features/reader/shared/lib/font-display'
 import { formatNumber } from '@/i18n/formatters'
@@ -55,6 +64,23 @@ const textIndentInputId = `ebook-text-indent-${useId()}`
 const { effective, load, update, reset } = useReaderDefaultSettings<EpubReaderSettings>('epub')
 
 const customFonts = useCustomFonts()
+const { ct } = useComfortI18n()
+
+const comfort = computed(() => pickComfort(effective.value))
+const themes = computed<Theme[]>(() => [...allBuiltInThemes, ...comfort.value.customThemes.map(customThemeToTheme)])
+
+function selectTheme(theme: Theme) {
+  update(theme.forceDark ? { themeName: theme.name, isDark: true } : { themeName: theme.name })
+}
+
+function updateComfort(patch: Partial<EpubComfortSettings>) {
+  update(patch)
+}
+
+function applyPreset(id: ComfortPresetId) {
+  const preset = comfortPreset(id, effective.value)
+  update({ ...preset.look, ...preset.comfort })
+}
 
 const customFontOptions = computed(() =>
   customFonts.families.value.map((f) => ({
@@ -418,7 +444,7 @@ function setFixedLayoutSpreadNone() {
             v-for="theme in themes"
             :key="theme.name"
             class="flex flex-col items-center gap-1.5 group"
-            @click="update({ themeName: theme.name })"
+            @click="selectTheme(theme)"
           >
             <div
               class="relative w-full aspect-[4/3] rounded-lg overflow-hidden transition-all ring-2 ring-offset-2 ring-offset-card"
@@ -490,10 +516,33 @@ function setFixedLayoutSpreadNone() {
               class="text-xs font-medium transition-colors leading-none text-center"
               :class="effective.themeName === theme.name ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'"
             >
-              {{ t(theme.labelKey) }}
+              {{ theme.label ?? t(theme.labelKey) }}
             </span>
           </button>
         </div>
+        <CustomThemeEditor
+          class="mt-4"
+          :custom-themes="comfort.customThemes"
+          :theme-name="effective.themeName"
+          @save="updateComfort({ customThemes: $event })"
+          @select="update({ themeName: $event })"
+        />
+      </div>
+    </div>
+
+    <!-- Reading comfort -->
+    <div class="mb-6">
+      <p class="settings-group-label">{{ ct('aids.title') }}</p>
+      <div class="border border-border rounded-lg overflow-hidden bg-card px-4 py-3.5 md:px-5 md:py-4" data-testid="ebook-comfort-settings">
+        <ComfortAidsSettings :comfort="comfort" :look="effective" @update-comfort="updateComfort" @update-look="update" @preset="applyPreset" />
+      </div>
+    </div>
+
+    <!-- Read-along -->
+    <div class="mb-6">
+      <p class="settings-group-label">{{ ct('readAlong.title') }}</p>
+      <div class="border border-border rounded-lg overflow-hidden bg-card px-4 py-3.5 md:px-5 md:py-4" data-testid="ebook-read-along-settings">
+        <ReadAlongSettings :comfort="comfort" @update="updateComfort" />
       </div>
     </div>
 
@@ -570,7 +619,7 @@ function setFixedLayoutSpreadNone() {
           <input
             type="range"
             min="10"
-            max="32"
+            :max="EPUB_FONT_SIZE_MAX"
             step="1"
             class="w-full accent-primary cursor-pointer"
             :value="effective.fontSize"
