@@ -136,3 +136,4 @@ export * from "./discover";
 export * from "./release-edition";
 export * from "./release-profile-settings";
 export * from "./release-tier-edition";
+export * from "./playlist";

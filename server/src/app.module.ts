@@ -51,6 +51,7 @@ import { CoverModule } from './modules/cover/cover.module';
 import { KoboModule } from './modules/kobo/kobo.module';
 import { LibraryModule } from './modules/library/library.module';
 import { SmartScopeModule } from './modules/smart-scope/smart-scope.module';
+import { PlaylistsModule } from './modules/playlists/playlists.module';
 import { OpdsModule } from './modules/opds/opds.module';
 import { PathModule } from './modules/path/path.module';
 import { MetadataFetchModule } from './modules/metadata-fetch/metadata-fetch.module';
@@ -189,6 +190,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     CoverModule,
     CollectionModule,
     SmartScopeModule,
+    PlaylistsModule,
     ScannerModule,
     MetadataModule,
     NarratorModule,
