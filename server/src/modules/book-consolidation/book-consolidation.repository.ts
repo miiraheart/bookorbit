@@ -489,6 +489,25 @@ export class BookConsolidationRepository {
       update collection_books c set book_id = ${k}
       where c.book_id = ${s} and not exists (select 1 from collection_books t where t.book_id = ${k} and t.collection_id = c.collection_id)
     `);
+
+    // Every playlist holding the source; one already holding the kept book keeps that row, its own notes intact.
+    await tx.execute(sql`
+      update playlist_items p set book_id = ${k}
+      where p.book_id = ${s} and not exists (select 1 from playlist_items t where t.book_id = ${k} and t.playlist_id = p.playlist_id)
+    `);
+    await tx.execute(sql`
+      with dropped as (delete from playlist_items where book_id = ${s} returning playlist_id),
+      ranked as (
+        select i.id, row_number() over (partition by i.playlist_id order by i.position, i.id) - 1 as position
+        from playlist_items i where i.playlist_id in (select playlist_id from dropped)
+      )
+      update playlist_items i set position = ranked.position from ranked where ranked.id = i.id
+    `);
+    await tx.execute(sql`update playlist_import_remaps set book_id = ${k} where book_id = ${s}`);
+    await tx.execute(sql`
+      update up_next_history h set book_id = ${k}
+      where h.book_id = ${s} and not exists (select 1 from up_next_history t where t.book_id = ${k} and t.user_id = h.user_id)
+    `);
   }
 
   /** Both non-empty and different: joined when it fits the 10,000-character limit, else the source's goes to the journal. */
@@ -619,6 +638,7 @@ export class BookConsolidationRepository {
           or exists (select 1 from user_book_notes where book_id = ${bookId})
           or exists (select 1 from user_book_ratings where book_id = ${bookId})
           or exists (select 1 from collection_books where book_id = ${bookId})
+          or exists (select 1 from playlist_items where book_id = ${bookId})
           or exists (select 1 from audiobook_progress where book_id = ${bookId})
           or exists (select 1 from kobo_book_entitlements where book_id = ${bookId})
           or exists (select 1 from hardcover_book_state where book_id = ${bookId})

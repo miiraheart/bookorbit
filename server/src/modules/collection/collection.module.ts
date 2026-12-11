@@ -16,5 +16,6 @@ import { NextUpService } from './next-up.service';
   imports: [BookModule, LibraryModule, AchievementModule, ReadingAttemptEventsModule],
   controllers: [CollectionController, NextUpController],
   providers: [CollectionService, CollectionRepository, NextUpService, NextUpRepository, NextUpListener],
+  exports: [NextUpService],
 })
 export class CollectionModule {}

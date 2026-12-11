@@ -49,6 +49,9 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'story_edits.book_id': 'reconcile',
   'user_book_read_aloud_sync_settings.book_id': 'fill',
   'collection_books.book_id': 'repoint',
+  'playlist_items.book_id': 'repoint',
+  'playlist_import_remaps.book_id': 'repoint',
+  'up_next_history.book_id': 'repoint',
 
   'kobo_book_entitlements.book_id': 'follow-entitlement',
   'kobo_reading_states.book_id': 'follow-entitlement',
@@ -105,4 +108,5 @@ export const BOOK_MERGE_SET_NULL_COLUMNS = [
   'book_link_groups.lead_book_id',
   'book_completions.ebook_book_id',
   'book_completions.audiobook_book_id',
+  'playlist_items.book_id',
 ] as const;

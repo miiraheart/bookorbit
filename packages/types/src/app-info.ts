@@ -16,6 +16,8 @@ export const SERVER_FEATURES = [
   "bookmark-edit",
   "notebook-hub",
   "book-request-pairs",
+  /** `/playlists` routes: ordered per-user playlists, `POST /playlists/:id/items` adds book ids in the order given. */
+  "playlists",
   /** Metadata searches (book and author) accept `cache=refresh` and mark candidates answered from the cache. */
   "metadata-search-cache",
   "read-aloud-delivery",

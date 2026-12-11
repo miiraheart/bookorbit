@@ -145,16 +145,23 @@ export class NextUpRepository {
   /** Removes every edition of the books' works from the user's queue. One statement, safe to run per status change. */
   async removeWorksForUser(userId: number, bookIds: number[]): Promise<number> {
     if (bookIds.length === 0) return 0;
+    // The books that leave are kept in up_next_history, so the queue page can show and undo them.
     const result = await this.db.execute(sql`
-      DELETE FROM collection_books cb
-      USING collections c, users u
-      WHERE u.id = ${userId}
-        AND c.id::text = u.settings ->> 'nextUpCollectionId'
-        AND c.user_id = u.id
-        AND cb.collection_id = c.id
-        AND ${workKeySql(sql`cb.book_id`)} IN (
-          SELECT ${workKeySql(sql`finished.book_id`)} FROM unnest(${sql.param(bookIds)}::int[]) AS finished(book_id)
-        )
+      WITH removed AS (
+        DELETE FROM collection_books cb
+        USING collections c, users u
+        WHERE u.id = ${userId}
+          AND c.id::text = u.settings ->> 'nextUpCollectionId'
+          AND c.user_id = u.id
+          AND cb.collection_id = c.id
+          AND ${workKeySql(sql`cb.book_id`)} IN (
+            SELECT ${workKeySql(sql`finished.book_id`)} FROM unnest(${sql.param(bookIds)}::int[]) AS finished(book_id)
+          )
+        RETURNING cb.book_id
+      )
+      INSERT INTO up_next_history (user_id, book_id, finished_at)
+      SELECT ${userId}, book_id, now() FROM removed
+      ON CONFLICT (user_id, book_id) DO UPDATE SET finished_at = excluded.finished_at
     `);
     return result.rowCount ?? 0;
   }
