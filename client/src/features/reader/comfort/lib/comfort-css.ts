@@ -15,6 +15,11 @@ export interface ComfortCssInput {
   themeHighlight: string | null
   /** Text and page colours, when the reader styles the page; null keeps the book's own. */
   page: { fg: string; bg: string; isDark: boolean } | null
+  /**
+   * Room added above and below a chapter while read-along follows in a scrolled view, so its first
+   * and last sentences can reach the middle of the screen too. Null when not following.
+   */
+  followRoom?: number | null
 }
 
 function highlightColor({ comfort, themeHighlight, page }: ComfortCssInput): string {
@@ -47,10 +52,13 @@ export function comfortCss(input: ComfortCssInput): string {
   const active = `.${CSS.escape(input.activeClass.trim() || '-epub-media-overlay-active')}`
   const rules = [
     highlightRule(input, active),
-    `b.${BIONIC_CLASS}[${INERT_ATTRIBUTE}] { font-weight: bolder !important; font-style: inherit; color: inherit; }`,
+    `b.${BIONIC_CLASS}[${INERT_ATTRIBUTE}] { font-weight: bolder !important; font-style: inherit; color: inherit; background-color: transparent !important; }`,
   ]
   if (comfort.plainAlignment) {
     rules.push(readerTextAlignRule(false), 'p, li, blockquote, dd { hyphens: manual !important; -webkit-hyphens: manual !important; }')
+  }
+  if (input.followRoom) {
+    rules.push(`body { padding-block: ${Math.round(input.followRoom)}px !important; }`)
   }
   if (comfort.maxLineChars !== null) {
     rules.push(`body { max-inline-size: ${comfort.maxLineChars}ch !important; margin-inline: auto !important; }`)
@@ -75,6 +83,18 @@ export function applyComfortStyle(doc: Document, css: string): void {
   }
   if (style.textContent !== css) style.textContent = css
   if (style !== doc.head.lastElementChild) doc.head.appendChild(style)
+}
+
+/** The first block the visible range reaches into, for the line focus after a page turn. */
+export function firstBlockIn(range: Range): Element | null {
+  const start = focusBlockOf(range.startContainer)
+  if (start) return start
+  const root = range.commonAncestorContainer
+  const doc = root.nodeType === 9 ? (root as Document) : root.ownerDocument
+  for (const el of Array.from(doc?.body?.querySelectorAll(FOCUS_BLOCKS) ?? [])) {
+    if (range.intersectsNode(el)) return el
+  }
+  return null
 }
 
 /** The block the line focus keeps bright: the nearest block element around a node. */

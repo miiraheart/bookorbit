@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
 import { useReadAlongFollow, type FollowRenderer, type FollowView } from '../composables/useReadAlongFollow'
-import { comfortCss, LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
+import { comfortCss, firstBlockIn, LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
 
 function sentenceAt(top: number, height = 40): Element {
   const el = document.createElement('span')
@@ -52,6 +52,10 @@ describe('read-along following', () => {
     await follow.resume()
     expect(follow.paused.value).toBe(false)
     expect(scrollToOffset).toHaveBeenLastCalledWith(7000 + 20 - 360, false)
+
+    scrollToOffset.mockClear()
+    follow.recentre()
+    expect(scrollToOffset).toHaveBeenCalledWith(7000 + 20 - 360, false)
   })
 
   it('reopens the narrated chapter when the reader scrolled out of it', async () => {
@@ -84,6 +88,23 @@ describe('comfort rules', () => {
     expect(underline).toContain('text-decoration: underline #22aa88')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' } })).toContain('font-weight: 700 !important')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'outline' } })).toContain('outline: 0.12em solid')
+  })
+
+  it('adds room around the chapter only while following, so its edges can reach the middle', () => {
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, followRoom: 410 })).toContain('padding-block: 410px !important')
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, followRoom: null })).not.toContain('padding-block')
+  })
+
+  it('keeps the narration highlight showing through bold word starts', () => {
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toMatch(/b\.bo-bionic\[data-bo-inert\] \{[^}]*background-color: transparent !important/)
+  })
+
+  it('finds the first paragraph a page shows, even when the page starts between paragraphs', () => {
+    document.body.innerHTML = '<section id="sec"><p id="a">One</p><p id="b">Two</p></section>'
+    const range = document.createRange()
+    range.setStart(document.getElementById('sec')!, 1)
+    range.setEnd(document.getElementById('b')!.firstChild!, 2)
+    expect(firstBlockIn(range)?.id).toBe('b')
   })
 
   it('uses a custom theme highlight when none is chosen', () => {

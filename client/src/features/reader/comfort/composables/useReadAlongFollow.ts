@@ -99,10 +99,16 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     }
   }
 
+  /** Centres the last narrated sentence again, after the layout around it changed. */
+  function recentre() {
+    if (paused.value || !options.active() || !lastSentence?.isConnected) return
+    centre(lastSentence, false)
+  }
+
   function reset() {
     paused.value = false
     lastSentence = null
   }
 
-  return { paused, follower, install, listen, resume, reset, handleUserScroll }
+  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll }
 }

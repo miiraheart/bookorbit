@@ -9,7 +9,7 @@ import type { useMediaOverlay } from '../../media-overlay/composables/useMediaOv
 import { MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from '../../media-overlay/lib/media-overlay-highlight'
 import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
-import { columnsThatFit } from '../lib/follow'
+import { columnsThatFit, minColumnWidth } from '../lib/follow'
 import { fragmentId } from '../lib/lyrics'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
@@ -54,11 +54,11 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   })
   const following = () => mediaOverlay.isActive.value && rendererFlow.value === 'scrolled' && !options.isFixedLayout.value
 
-  const { width } = useElementSize(options.containerRef)
+  const { width, height } = useElementSize(options.containerRef)
   const columnCap = computed(() => columnsThatFit(width.value, readerState.state.value.fontSize, readerState.state.value.maxColumnCount))
 
   function rendererOptions(): ApplyReaderStateOptions {
-    return { flow: rendererFlow.value, maxColumnCount: columnCap.value }
+    return { flow: rendererFlow.value, maxColumnCount: columnCap.value, minInlineSize: minColumnWidth(readerState.state.value.fontSize) }
   }
 
   watch([rendererFlow, columnCap], () => options.reapplyRenderer())
@@ -74,6 +74,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       activeClass: options.getMediaActiveClass() ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
       page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, isDark: readerState.isDark.value } : null,
+      followRoom: following() ? height.value * 0.5 : null,
     })
   })
 
@@ -109,7 +110,10 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   })
 
   watch(options.foliateView, (view) => follow.install((view as FollowView | null) ?? null), { immediate: true })
-  watch([css, comfort], () => aids.refresh())
+  watch([css, comfort], () => {
+    aids.refresh()
+    requestAnimationFrame(() => follow.recentre())
+  })
   watch(
     () => comfort.value.customThemes,
     (themes) => readerState.setCustomThemes(themes),
