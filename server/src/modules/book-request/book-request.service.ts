@@ -68,6 +68,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { principalCacheKey, type RequestUser } from '../../common/types/request-user';
 import type { BookRequestRow, NewBookRequestRow } from '../../db/schema';
 import { LibraryService } from '../library/library.service';
+import { libraryLanguagePrior } from '../read-aloud-pairs/read-aloud-match-keys';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { workVisibilityFor } from '../work-match/work-match.service';
 import { BookRequestAttributionService } from './book-request-attribution.service';
@@ -294,17 +295,40 @@ export class BookRequestService {
   /**
    * The language a new request matches releases against. A value that names no language ("und",
    * "xxx", or junk such as "eee" carried by a book's metadata) is not a filter: it would refuse
-   * every release. It gives way to the requester's own default language instead. Nothing sent stays
+   * every release. It gives way to the requester's own default language; `junk` says one was sent,
+   * so the destination library can be asked next (`settleUnknownLanguage`). Nothing sent stays
    * nothing, which is how the form asks for any language.
    */
-  private async requestLanguageFor(sent: string | null | undefined, userId: number): Promise<string | null> {
+  private async requestLanguageFor(sent: string | null | undefined, userId: number): Promise<{ language: string | null; junk: boolean }> {
     const language = toRequestLanguage(sent);
-    if (language !== null || !sent?.trim()) return language;
+    if (language !== null || !sent?.trim()) return { language, junk: false };
     const { defaultLanguage } = await this.preferences.getBookRequestPreferences(userId);
+    const fallback = toRequestLanguage(defaultLanguage);
     this.logger.log(
-      `[book_request.language] [end] userId=${userId} sent="${sanitizeLogValue(sent)}" used=${toRequestLanguage(defaultLanguage) ?? 'any'} - an unknown language gave way to the requester default`,
+      `[book_request.language] [end] userId=${userId} sent="${sanitizeLogValue(sent)}" used=${fallback ?? 'none'} - an unknown language gave way to the requester default`,
     );
-    return toRequestLanguage(defaultLanguage);
+    return { language: fallback, junk: true };
+  }
+
+  /**
+   * The last steps for a language that was sent as junk and that the requester's default did not
+   * settle: the destination library's language, the one its books state most often, else read from
+   * its name the way read-along pairing reads it ("Audiobooks - French"), and otherwise unknown. An unknown language is never "any language":
+   * the request is marked so automation leaves the release to a person.
+   */
+  private async settleUnknownLanguage(
+    language: string | null,
+    junk: boolean,
+    targetLibraryId: number | null,
+  ): Promise<{ language: string | null; languageUnknown: boolean }> {
+    if (!junk || language !== null) return { language, languageUnknown: false };
+    if (targetLibraryId !== null) {
+      const stated = (await this.repo.findLibraryBookLanguages(targetLibraryId)).map(toRequestLanguage).find((code) => code !== null);
+      const name = stated ? null : (await this.repo.findLibraryNames([targetLibraryId])).get(targetLibraryId);
+      const fromLibrary = stated ?? toRequestLanguage(libraryLanguagePrior(name));
+      if (fromLibrary) return { language: fromLibrary, languageUnknown: false };
+    }
+    return { language: null, languageUnknown: true };
   }
 
   canManageAll(user: RequestUser): boolean {
@@ -570,7 +594,7 @@ export class BookRequestService {
     selfServe: boolean,
   ): Promise<SubmitPlan> {
     const metadataSources = normalizeMetadataSources(dto.metadataSources);
-    const language = await this.requestLanguageFor(dto.language, subject.id);
+    const { language, junk: languageJunk } = await this.requestLanguageFor(dto.language, subject.id);
     const work: WorkIdentity = {
       title: dto.title.trim(),
       subtitle: dto.subtitle ?? null,
@@ -683,6 +707,8 @@ export class BookRequestService {
       throw submitRefusal('SUBMIT_DESTINATION_REQUIRED', 'Pick a destination library: your own requests are approved without a second pair of eyes');
     }
 
+    const settledLanguage = await this.settleUnknownLanguage(work.language ?? null, languageJunk, targetLibraryId);
+
     const insert: NewBookRequestRow = {
       userId: subject.id,
       createdByUserId: this.attribution.createdByUserIdFor(actor, subject),
@@ -700,7 +726,8 @@ export class BookRequestService {
       // Normalised on the way in, because providers state it every which way: "spa", "English",
       // or nothing at all. The matcher compares codes, so anything else is a filter that either
       // rejects everything or agrees by accident.
-      language: work.language,
+      language: settledLanguage.language,
+      languageUnknown: settledLanguage.languageUnknown,
       coverUrl: half.coverUrl,
       providerKey: dto.providerKey ?? null,
       providerId: dto.providerId ?? null,
@@ -1254,7 +1281,7 @@ export class BookRequestService {
       throw new BadRequestException(`"${language}" is not a language releases can be matched against`);
     }
 
-    const updated = await this.repo.updateIf(id, LANGUAGE_EDITABLE_STATUSES, { language: normalized });
+    const updated = await this.repo.updateIf(id, LANGUAGE_EDITABLE_STATUSES, { language: normalized, languageUnknown: false });
     if (!updated) throw await this.staleTransition(id, () => 'A request that has already been filed can no longer change language');
 
     this.logger.log(

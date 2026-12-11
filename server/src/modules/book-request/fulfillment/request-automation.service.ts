@@ -250,6 +250,16 @@ export class RequestAutomationService implements OnModuleInit {
       return;
     }
 
+    // An unknown language is not "any language": grabbed unattended, this would take whatever
+    // language the search found first.
+    if (request.languageUnknown) {
+      await this.decline(requestId, trigger, observed, {
+        code: 'LANGUAGE_UNKNOWN',
+        reason: 'The book states no language that could be read, so this one needs a release picked by hand',
+      });
+      return;
+    }
+
     const spent = await this.downloads.countAutomatedForRequest(requestId);
     if (spent >= settings.maxAutoGrabAttempts) {
       this.logger.log(

@@ -137,6 +137,7 @@ function makeService(
     bookExists: vi.fn().mockResolvedValue(true),
     findBookLibraryId: vi.fn().mockResolvedValue(3),
     findLibraryNames: vi.fn().mockResolvedValue(new Map([[7, 'Audiobooks']])),
+    findLibraryBookLanguages: vi.fn().mockResolvedValue([]),
     bookDockFileExists: vi.fn().mockResolvedValue(true),
     folderBelongsToLibrary: vi.fn().mockResolvedValue(true),
     createPair: vi.fn().mockResolvedValue([]),
@@ -920,6 +921,12 @@ describe('BookRequestService.submit language', () => {
     ['français', 'fr'],
     ['bel', 'be'],
     ['kaz', 'kk'],
+    ['English (US)', 'en'],
+    ['Belarusian', 'be'],
+    ['fil', 'fil'],
+    ['tgl', 'fil'],
+    ['yue', 'yue'],
+    ['haw', 'haw'],
   ])('stores %s as %s without asking for the requester default', async (given, stored) => {
     const { service, repo, preferences } = makeService({ defaultLanguage: 'de' });
     await service.submit({ title: 'Dune', mediaKind: 'ebook', language: given } as never, user());
@@ -937,10 +944,53 @@ describe('BookRequestService.submit language', () => {
     },
   );
 
-  it('asks for any language when a junk code meets no requester default', async () => {
-    const { service, repo } = makeService({ defaultLanguage: null });
-    await service.submit({ title: 'Dune', mediaKind: 'ebook', language: 'eee' } as never, user());
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: null }), expect.any(Array));
+  describe('a junk code and no requester default', () => {
+    const intoLibrary = (repo: Record<string, unknown>) =>
+      makeService({
+        defaultLanguage: null,
+        repo,
+        automationSettings: { resolveDestinationFor: vi.fn().mockResolvedValue({ libraryId: 3, folderId: 5 }) },
+      });
+
+    it('takes the language the destination library books state most often', async () => {
+      const { service, repo } = intoLibrary({
+        findLibraryBookLanguages: vi.fn().mockResolvedValue(['UND', 'French', 'en']),
+        findLibraryNames: vi.fn().mockResolvedValue(new Map([[3, 'Audiobooks - English']])),
+      });
+      await service.submit({ title: 'Dune', mediaKind: 'ebook', language: 'eee' } as never, user());
+      expect(repo.findLibraryBookLanguages).toHaveBeenCalledWith(3);
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: 'fr', languageUnknown: false }), expect.any(Array));
+    });
+
+    it('reads the language from the library name when its books state none', async () => {
+      const { service, repo } = intoLibrary({
+        findLibraryBookLanguages: vi.fn().mockResolvedValue(['und']),
+        findLibraryNames: vi.fn().mockResolvedValue(new Map([[3, 'Audiobooks - French']])),
+      });
+      await service.submit({ title: 'Dune', mediaKind: 'ebook', language: 'eee' } as never, user());
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: 'fr', languageUnknown: false }), expect.any(Array));
+    });
+
+    it('marks the language unknown, never any language, when the library says nothing either', async () => {
+      const { service, repo } = intoLibrary({
+        findLibraryBookLanguages: vi.fn().mockResolvedValue([]),
+        findLibraryNames: vi.fn().mockResolvedValue(new Map([[3, 'Shelfmark Downloads']])),
+      });
+      await service.submit({ title: 'Dune', mediaKind: 'ebook', language: 'eee' } as never, user());
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: null, languageUnknown: true }), expect.any(Array));
+    });
+
+    it('marks it unknown with no destination to ask', async () => {
+      const { service, repo } = makeService({ defaultLanguage: null });
+      await service.submit({ title: 'Dune', mediaKind: 'ebook', language: 'eee' } as never, user());
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: null, languageUnknown: true }), expect.any(Array));
+    });
+  });
+
+  it('keeps an empty language as any language, unmarked', async () => {
+    const { service, repo } = makeService({ defaultLanguage: 'fr' });
+    await service.submit({ title: 'Dune', mediaKind: 'ebook', language: '' } as never, user());
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ language: null, languageUnknown: false }), expect.any(Array));
   });
 });
 
@@ -1122,7 +1172,7 @@ describe('BookRequestService.setLanguage', () => {
   it('lets the owner change what language the request asks for', async () => {
     const { service, repo } = makeService();
     await service.setLanguage(10, 'en', user());
-    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: 'en' });
+    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: 'en', languageUnknown: false });
   });
 
   /**
@@ -1138,13 +1188,13 @@ describe('BookRequestService.setLanguage', () => {
   ])('normalises %s to %s', async (given, stored) => {
     const { service, repo } = makeService();
     await service.setLanguage(10, given, user());
-    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: stored });
+    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: stored, languageUnknown: false });
   });
 
   it('clears the language so any edition matches again', async () => {
     const { service, repo } = makeService();
     await service.setLanguage(10, null, user());
-    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: null });
+    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: null, languageUnknown: false });
   });
 
   it('refuses a language nothing could ever be matched against', async () => {
@@ -1166,7 +1216,7 @@ describe('BookRequestService.setLanguage', () => {
   it('lets an approver correct someone else request', async () => {
     const { service, repo } = makeService({ repo: { findById: vi.fn().mockResolvedValue(joined({ userId: 2 })) } });
     await service.setLanguage(10, 'en', moderator());
-    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: 'en' });
+    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: 'en', languageUnknown: false });
   });
 
   it('refuses once the book has been filed', async () => {
@@ -1178,7 +1228,7 @@ describe('BookRequestService.setLanguage', () => {
   it.each(['pending', 'approved', 'searching', 'failed', 'needs_review'])('can still be changed while %s', async (status) => {
     const { service, repo } = makeService({ repo: { findById: vi.fn().mockResolvedValue(joined({ status })) } });
     await service.setLanguage(10, 'en', user());
-    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: 'en' });
+    expect(repo.updateIf).toHaveBeenCalledWith(10, expect.anything(), { language: 'en', languageUnknown: false });
   });
 
   it('reports a missing request as not found', async () => {
