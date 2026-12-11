@@ -20,6 +20,8 @@ export interface ComfortCssInput {
    * and last sentences can reach the middle of the screen too. Null when not following.
    */
   followRoom?: number | null
+  /** At very large sizes a justified line of a few words opens wide gaps, so text sets ragged instead. */
+  largeText?: boolean
 }
 
 function highlightColor({ comfort, themeHighlight, page }: ComfortCssInput): string {
@@ -56,6 +58,8 @@ export function comfortCss(input: ComfortCssInput): string {
   ]
   if (comfort.plainAlignment) {
     rules.push(readerTextAlignRule(false), 'p, li, blockquote, dd { hyphens: manual !important; -webkit-hyphens: manual !important; }')
+  } else if (input.largeText) {
+    rules.push(readerTextAlignRule(false))
   }
   if (input.followRoom) {
     rules.push(`body { padding-block: ${Math.round(input.followRoom)}px !important; }`)

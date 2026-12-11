@@ -107,6 +107,11 @@ describe('comfort rules', () => {
     expect(firstBlockIn(range)?.id).toBe('b')
   })
 
+  it('sets very large text ragged instead of justified', () => {
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, largeText: true })).toContain('text-align: start !important')
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, largeText: false })).not.toContain('text-align: start')
+  })
+
   it('uses a custom theme highlight when none is chosen', () => {
     expect(comfortCss({ ...base, themeHighlight: '#ffd54f', comfort: EPUB_COMFORT_DEFAULTS })).toContain('#ffd54f')
   })

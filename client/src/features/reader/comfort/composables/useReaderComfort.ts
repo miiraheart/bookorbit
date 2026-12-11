@@ -36,6 +36,8 @@ export interface ReaderComfortOptions {
   goTo: (target: string) => Promise<unknown> | undefined
 }
 
+const LARGE_TEXT_PX = 40
+
 /** Read-along and reading-comfort wiring for the EPUB reader. */
 export function useReaderComfort(options: ReaderComfortOptions) {
   const { readerState, mediaOverlay } = options
@@ -75,6 +77,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
       page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, isDark: readerState.isDark.value } : null,
       followRoom: following() ? height.value * 0.5 : null,
+      largeText: readerState.state.value.fontSize >= LARGE_TEXT_PX,
     })
   })
 
