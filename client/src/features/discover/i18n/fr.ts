@@ -34,6 +34,7 @@ export const FR: DiscoverMessages = {
     'next-in-series': 'La suite de vos séries',
     france: 'En ce moment en France',
     'france-prizes': 'Prix littéraires français',
+    'paris-reads': 'Ce que lit Paris',
     'popular-all-time': 'Les plus populaires en {genre}',
     'published-month': 'Parus ce mois-ci',
     'published-year': 'Parus cette année',
@@ -76,6 +77,8 @@ export const FR: DiscoverMessages = {
     series: 'Le tome suivant des séries commencées',
     frenchPrizes: 'Goncourt, Renaudot, Femina, Médicis, Goncourt des lycéens',
     popularShelf: 'Les plus rangés sur Goodreads, depuis toujours',
+    livraddict: 'Les mieux notés par les lecteurs de Livraddict, depuis toujours',
+    parisReserved: 'Les plus réservés dans les bibliothèques de Paris cette semaine',
   },
   hero: {
     label: 'À la une',

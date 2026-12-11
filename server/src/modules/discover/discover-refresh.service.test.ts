@@ -13,6 +13,7 @@ import {
   PAGES,
   periodicPass,
   quietNight,
+  readerPass,
   setup,
   storedList,
 } from './discover-refresh.test-helpers';
@@ -121,7 +122,9 @@ describe('DiscoverRefreshService', () => {
     ['16:00 manual', 3, -11.5 * HOUR, false],
     ['01:30 manual', 0, -2 * HOUR, false],
   ])('after a %s pass and %i more days, retries only the prize that keeps failing, three nights at most', async (_, days, offset, retried) => {
-    const { service, paths } = setup({ feeds: [...awardPass(NOW - days * DAY + offset, ['pulitzer']), ...periodicPass(NOW - DAY)] });
+    const { service, paths } = setup({
+      feeds: [...awardPass(NOW - days * DAY + offset, ['pulitzer']), ...periodicPass(NOW - DAY), ...readerPass(NOW - DAY)],
+    });
     await service.run(false);
     expect(paths).toEqual([...nightlyPaths, ...(retried ? ['/award/show/16-pulitzer-prize'] : [])]);
   });
@@ -262,4 +265,18 @@ describe('DiscoverRefreshService', () => {
     await vi.waitFor(() => expect(service.status().running).toBe(false));
     expect(paths).toHaveLength(nightlyPaths.length);
   });
+
+  it('reads French reader lists only when old: three Livraddict tops a night and the Paris list weekly, all of them on a full pass', async () => {
+    const stale = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY), ...readerPass(NOW - 30 * DAY)];
+    const night = setup({ feeds: stale });
+    await night.service.run(false);
+    expect(night.paths.filter((path) => path.includes('livraddict.com'))).toHaveLength(3);
+    expect(night.paths.filter((path) => path.includes('opendata.paris.fr'))).toHaveLength(1);
+    const fresh = setup({ feeds: quietNight });
+    await fresh.service.run(false);
+    expect(fresh.paths.some((path) => path.includes('livraddict.com') || path.includes('opendata.paris.fr'))).toBe(false);
+    const full = setup({ feeds: quietNight });
+    await full.service.run(true);
+    expect(full.paths.filter((path) => path.includes('livraddict.com'))).toHaveLength(10);
+  }, 60_000);
 });

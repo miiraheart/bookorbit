@@ -21,6 +21,9 @@ import { DISCOVER_QUALITY, DISCOVER_SHELF_LIMITS } from './discover-sources.conf
 import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds';
 import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
 import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
+import { livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
+
+const READER_ROW_MIN = 4;
 
 /** A "Because you read" row needs this many books really linked to the book; otherwise it is labelled by genre. */
 const MIN_LINKED = 4;
@@ -138,9 +141,29 @@ export function isFrenchList(list: StoredDiscoverList, entries: readonly StoredD
   return books.length >= 10 && books.filter(isFrench).length * 2 >= books.length;
 }
 
+/** Public Goodreads lists of the tab. In French, its French lists; with too few, Livraddict readers' best rated for the tab. */
 function publicLists(input: ShelfInput): ShelfDraft {
   const lists = tabLists(input).filter((list) => input.lang !== 'fr' || isFrenchList(list, input.entries));
+  if (input.lang === 'fr' && lists.length < READER_ROW_MIN) {
+    const readers = uniquePicks(
+      input.entries.filter((entry) => entry.feedKey === livraddictFeedKey(input.tab)),
+      'fr',
+      true,
+    );
+    if (readers.length >= READER_ROW_MIN) return draft('public-lists', 'row', { key: 'livraddict', params: {} }, readers);
+  }
   return draft('public-lists', 'lists', { key: 'lists', params: {} }, [], { lists: lists.map(listCard) });
+}
+
+/** What Paris library members reserve most now, on the All tab outside the English filter. */
+function parisReads(input: ShelfInput): ShelfDraft | null {
+  if (input.tab !== 'all' || input.lang === 'en') return null;
+  const picks = uniquePicks(
+    input.entries.filter((entry) => entry.feedKey === PARIS_FEED_KEY),
+    input.lang,
+    true,
+  );
+  return draft('paris-reads', 'row', { key: 'parisReserved', params: {} }, picks);
 }
 
 /** Rated 4.2 or more by a middling crowd, from the genre's lists and popular shelf, and on no current chart. */
@@ -225,6 +248,7 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
   put(publicLists(input));
   put(franceShelf(input));
   put(frenchPrizes(input));
+  put(parisReads(input));
   put(popularAllTime(input));
   put(published(input, 'month'));
   put(published(input, 'year'));

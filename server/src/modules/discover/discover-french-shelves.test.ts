@@ -105,6 +105,21 @@ describe('Discover shelves in French', () => {
     expect(shelf(buildShelves(input(prizes, { lists: many })), 'public-lists')).toMatchObject({ shape: 'lists', notice: null });
   });
 
+  it("shows Livraddict readers' best rated for the tab as the French public lists when Goodreads has too few", () => {
+    const readers = entries('la:top:fantasy', 'list', 'fantasy', [fr(11), fr(12), fr(13), fr(14), en(15)]);
+    const lists = shelf(buildShelves(input(readers)), 'public-lists');
+    expect(lists).toMatchObject({ shape: 'row', basis: { key: 'livraddict', params: {} }, notice: null });
+    expect(ids(lists.picks)).toEqual([11, 12, 13, 14]);
+  });
+
+  it('shows what Paris reserves on the All tab, in French and in every language, never in English or on a genre tab', () => {
+    const paris = entries('pa:reserved', 'list', 'all', [fr(21), fr(22), fr(23), fr(24)]);
+    expect(ids(shelf(buildShelves(input(paris, { tab: 'all' })), 'paris-reads').picks)).toEqual([21, 22, 23, 24]);
+    expect(shelf(buildShelves(input(paris, { tab: 'all', lang: 'all' })), 'paris-reads').basis).toEqual({ key: 'parisReserved', params: {} });
+    expect(shelf(buildShelves(input(paris, { tab: 'all', lang: 'en' })), 'paris-reads')).toBeUndefined();
+    expect(shelf(buildShelves(input(paris)), 'paris-reads')).toBeUndefined();
+  });
+
   it('says there is no French new-release source rather than showing English books', () => {
     const list = [
       ...entries('gr:new:fantasy', 'new', 'fantasy', [en(1), en(2), en(3), en(4)]),

@@ -124,7 +124,8 @@ export class DiscoverRefreshService {
     try {
       try {
         if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
-        const plan = planNight(await this.repo.listFeeds(), startedAt, full);
+        const feeds = await this.repo.listFeeds();
+        const plan = planNight(feeds, startedAt, full);
         const french = new DiscoverFrenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => deps.now()), this.french, (key, load, date) =>
           this.feed(fetcher, key, load, date),
         );
@@ -147,6 +148,7 @@ export class DiscoverRefreshService {
           await french.wikiPrizes(fromYear);
           await french.noosfere(new Date(deps.now()));
         }
+        await french.readerLists(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
         await this.topLists(fetcher);
         if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
         for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)

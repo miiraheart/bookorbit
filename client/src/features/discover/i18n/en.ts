@@ -33,6 +33,7 @@ export const EN = {
     'next-in-series': 'Next in your series',
     france: 'In France now',
     'france-prizes': 'French prize winners',
+    'paris-reads': 'Paris reads now',
     'popular-all-time': 'Popular all-time in {genre}',
     'published-month': 'Published this month',
     'published-year': 'Published this year',
@@ -75,6 +76,8 @@ export const EN = {
     series: 'The next volume of series you started',
     frenchPrizes: 'Goncourt, Renaudot, Femina, Médicis, Goncourt des lycéens',
     popularShelf: 'Most shelved on Goodreads, all time',
+    livraddict: 'Best rated by Livraddict readers, all time',
+    parisReserved: 'Most reserved in the Paris public libraries this week',
   },
   hero: {
     label: 'Featured picks',

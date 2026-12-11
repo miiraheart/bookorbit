@@ -100,7 +100,7 @@ export class TitleMatcher {
     return this.lookups;
   }
 
-  async resolve(winners: readonly WikiWinner[]): Promise<ParsedBook[]> {
+  async resolve(winners: readonly Pick<WikiWinner, 'title' | 'author'>[]): Promise<ParsedBook[]> {
     const known = await this.store.matches(winners.map(matchKey));
     const books: ParsedBook[] = [];
     for (const winner of winners) books.push(await this.one(winner, known.get(matchKey(winner))));
@@ -127,7 +127,7 @@ export class TitleMatcher {
     return unmatchedBook({ title, author });
   }
 
-  private async one(winner: WikiWinner, known: StoredMatch | undefined): Promise<ParsedBook> {
+  private async one(winner: Pick<WikiWinner, 'title' | 'author'>, known: StoredMatch | undefined): Promise<ParsedBook> {
     const found = await this.lookup(matchKey(winner), known, `${winner.title} ${winner.author}`, (hit) => sameBook(winner, hit));
     return found ? { ...unmatchedBook(winner), ...found, source: 'goodreads' } : unmatchedBook(winner);
   }

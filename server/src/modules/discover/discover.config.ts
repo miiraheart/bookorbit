@@ -50,6 +50,10 @@ export const WIKIPEDIA_FR_ORIGIN: DiscoverOrigin = { base: 'https://fr.wikipedia
 export const APPLE_ORIGIN: DiscoverOrigin = { base: 'https://itunes.apple.com', hosts: ['itunes.apple.com'] };
 /** nooSFere, the French SF, fantasy and horror bibliography; its robots allow everything. */
 export const NOOSFERE_ORIGIN: DiscoverOrigin = { base: 'https://www.noosfere.org', hosts: ['www.noosfere.org'], encoding: 'windows-1252' };
+/** Livraddict, a French readers' site whose genre tops are public pages. */
+export const LIVRADDICT_ORIGIN: DiscoverOrigin = { base: 'https://www.livraddict.com', hosts: ['www.livraddict.com'] };
+/** Paris open data (Opendatasoft API, ODbL licence). */
+export const PARIS_ORIGIN: DiscoverOrigin = { base: 'https://opendata.paris.fr', hosts: ['opendata.paris.fr'] };
 
 export const DISCOVER_HEADERS: HeadersInit = {
   'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',

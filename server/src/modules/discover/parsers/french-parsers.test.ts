@@ -8,6 +8,7 @@ import { prizeSection, selectPrizeRows } from '../discover-feeds';
 import { parseAwardPage } from './goodreads-award.parser';
 import { parseAutocomplete } from './goodreads-autocomplete.parser';
 import { parseNoosfereBook, parseNoosfereMonth } from './noosfere.parser';
+import { parseLivraddictTop, parseParisReserved } from './reader-lists.parser';
 import { parseWikiPrize } from './wikipedia-prize.parser';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '..', 'test-fixtures', name), 'utf8');
@@ -139,5 +140,25 @@ describe('nooSFere', () => {
       tags: ['science-fiction', 'origine : royaume-uni'],
     });
     expect(parseNoosfereBook(page('noosfere-book-2146645865.html'))).toMatchObject({ reissue: true, tags: ['fantastique', 'origine : france'] });
+  });
+});
+
+describe('French reader lists', () => {
+  it('reads a Livraddict genre top in rank order, each book with its first author', () => {
+    const books = parseLivraddictTop(fixture('livraddict-fantasy.html'));
+    expect(books).toHaveLength(100);
+    expect(books[0]).toEqual({ title: 'Le Pacte des Marchombres, tome 3 : Ellana : La prophétie', author: 'Pierre Bottero' });
+    expect(books[5]).toEqual({ title: 'Le Seigneur des Anneaux, intégrale', author: 'J. R. R. Tolkien' });
+  });
+
+  it("reads Paris' most reserved books, most reserved first, names in usual order", () => {
+    const books = parseParisReserved(fixture('paris-reserved.json'));
+    expect(books).toHaveLength(30);
+    expect(books.slice(0, 3)).toEqual([
+      { title: 'Mon vrai nom est Elisabeth', author: 'Adèle Yon' },
+      { title: 'Un avenir radieux', author: 'Pierre Lemaitre' },
+      { title: 'La femme de ménage voit tout', author: 'Freida McFadden' },
+    ]);
+    expect(parseParisReserved('<html>')).toEqual([]);
   });
 });

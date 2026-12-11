@@ -7,6 +7,8 @@ import { fetchWikiPrizeFeed } from './discover-french-feeds';
 import { isOtherSiteStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import { NOOSFERE_FEED_KEY } from './discover-noosfere.config';
+import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY, READER_LISTS } from './discover-reader-lists.config';
+import { fetchLivraddictFeed, fetchParisFeed } from './discover-reader-feeds';
 import { fetchNoosfereFeed, type SourceCache } from './discover-noosfere-feeds';
 import type { TitleMatcher } from './discover-title-matcher';
 
@@ -49,6 +51,24 @@ export class DiscoverFrenchPass {
   noosfere(now: Date): Promise<void> {
     return this.source('noosfere', async () => {
       await this.feed(NOOSFERE_FEED_KEY, () => fetchNoosfereFeed(this.fetcher, this.cache, this.matcher, now));
+    });
+  }
+
+  /**
+   * French reader lists whose copy is old: Livraddict's genre tops (three a night, all on a full pass)
+   * and the Paris libraries' most reserved books.
+   */
+  async readerLists(lastSuccess: ReadonlyMap<string, Date | null>, now: number, full: boolean): Promise<void> {
+    const stale = (key: string, maxAgeMs: number) => full || now - (lastSuccess.get(key)?.getTime() ?? 0) >= maxAgeMs;
+    const tops = LIVRADDICT_TOPS.filter((top) => stale(livraddictFeedKey(top.tab), READER_LISTS.livraddictMaxAgeMs));
+    await this.source('livraddict', async () => {
+      for (const top of full ? tops : tops.slice(0, READER_LISTS.livraddictPerNight)) {
+        await this.feed(livraddictFeedKey(top.tab), () => fetchLivraddictFeed(this.fetcher, top, this.matcher));
+      }
+    });
+    if (!stale(PARIS_FEED_KEY, READER_LISTS.parisMaxAgeMs)) return;
+    await this.source('paris', async () => {
+      await this.feed(PARIS_FEED_KEY, () => fetchParisFeed(this.fetcher, this.matcher));
     });
   }
 

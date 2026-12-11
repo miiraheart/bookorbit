@@ -4,7 +4,8 @@ import { join } from 'path';
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
 import { TRENDING_GENRES } from './discover.config';
-import { APPLE_ORIGIN, NOOSFERE_ORIGIN } from './discover.config';
+import { APPLE_ORIGIN, LIVRADDICT_ORIGIN, NOOSFERE_ORIGIN, PARIS_ORIGIN } from './discover.config';
+import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
 import { APPLE_CHARTS, appleChartPath } from './discover-apple.config';
 import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
 import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
@@ -63,6 +64,8 @@ export function pageFor(path: string): { status: number; body: string; bytes?: B
     const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
     return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
   }
+  if (path.startsWith(LIVRADDICT_ORIGIN.base)) return { status: 200, body: fixture('livraddict-fantasy.html') };
+  if (path.startsWith(PARIS_ORIGIN.base)) return { status: 200, body: fixture('paris-reserved.json') };
   if (path.startsWith('https://itunes.apple.com/'))
     return { status: 200, body: fixture(path.includes('genre=10048') ? 'apple-fr-horror.json' : 'apple-fr-fantasy.json') };
   if (/^\/book\/auto_complete\?format=json&q=97[89]\d{10}$/.test(path)) return { status: 200, body: '[]' };
@@ -248,4 +251,13 @@ export const appleLookups = apple.lookups;
 export const nightlyPaths = [...chartPaths, ...apple.paths, ...trendingPaths, ...datedPaths];
 /** The feeds every night stores (the lookups are not feeds). */
 export const nightlyFeeds = nightlyPaths.length - appleLookups;
-export const quietNight = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)];
+/** The French reader lists as last read at `at`. */
+export function readerPass(at: number): Partial<StoredDiscoverFeed>[] {
+  return [...LIVRADDICT_TOPS.map((top) => livraddictFeedKey(top.tab)), PARIS_FEED_KEY].map((feedKey) => ({
+    feedKey,
+    lastAttemptAt: new Date(at),
+    lastSuccessAt: new Date(at),
+  }));
+}
+
+export const quietNight = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY), ...readerPass(NOW - DAY)];

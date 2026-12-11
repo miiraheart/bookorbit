@@ -1,0 +1,305 @@
+{
+ "total_count": 428,
+ "results": [
+  {
+   "rang": 1,
+   "type_de_document": "Livre adulte",
+   "reservations": 1158.0,
+   "titre": "Mon vrai nom est Elisabeth",
+   "auteur": "Yon, Adèle",
+   "nombre_de_localisations": 51.0,
+   "nombre_de_pret_total": 987.0,
+   "nombre_d_exemplaires": 65.0
+  },
+  {
+   "rang": 2,
+   "type_de_document": "Livre adulte",
+   "reservations": 918.0,
+   "titre": "Un avenir radieux",
+   "auteur": "Lemaitre, Pierre",
+   "nombre_de_localisations": 43.0,
+   "nombre_de_pret_total": 994.0,
+   "nombre_d_exemplaires": 49.0
+  },
+  {
+   "rang": 3,
+   "type_de_document": "Livre adulte",
+   "reservations": 827.0,
+   "titre": "La femme de ménage voit tout",
+   "auteur": "McFadden, Freida",
+   "nombre_de_localisations": 36.0,
+   "nombre_de_pret_total": 666.0,
+   "nombre_d_exemplaires": 38.0
+  },
+  {
+   "rang": 4,
+   "type_de_document": "Livre adulte",
+   "reservations": 824.0,
+   "titre": "J'emporterai le feu",
+   "auteur": "Slimani, Leïla",
+   "nombre_de_localisations": 54.0,
+   "nombre_de_pret_total": 1174.0,
+   "nombre_d_exemplaires": 61.0
+  },
+  {
+   "rang": 5,
+   "type_de_document": "Livre adulte",
+   "reservations": 799.0,
+   "titre": "La femme de ménage",
+   "auteur": "McFadden, Freida",
+   "nombre_de_localisations": 46.0,
+   "nombre_de_pret_total": 907.0,
+   "nombre_d_exemplaires": 67.0
+  },
+  {
+   "rang": 6,
+   "type_de_document": "Livre adulte",
+   "reservations": 793.0,
+   "titre": "Kolkhoze",
+   "auteur": "Carrère, Emmanuel",
+   "nombre_de_localisations": 54.0,
+   "nombre_de_pret_total": 1042.0,
+   "nombre_d_exemplaires": 78.0
+  },
+  {
+   "rang": 7,
+   "type_de_document": "Livre adulte",
+   "reservations": 756.0,
+   "titre": "Intérieur nuit",
+   "auteur": "Demorand, Nicolas",
+   "nombre_de_localisations": 37.0,
+   "nombre_de_pret_total": 779.0,
+   "nombre_d_exemplaires": 38.0
+  },
+  {
+   "rang": 8,
+   "type_de_document": "Livre adulte",
+   "reservations": 705.0,
+   "titre": "Les guerriers de l'hiver",
+   "auteur": "Norek, Olivier",
+   "nombre_de_localisations": 54.0,
+   "nombre_de_pret_total": 1520.0,
+   "nombre_d_exemplaires": 63.0
+  },
+  {
+   "rang": 9,
+   "type_de_document": "Livre adulte",
+   "reservations": 694.0,
+   "titre": "La maison vide",
+   "auteur": "Mauvignier, Laurent",
+   "nombre_de_localisations": 55.0,
+   "nombre_de_pret_total": 1031.0,
+   "nombre_d_exemplaires": 97.0
+  },
+  {
+   "rang": 10,
+   "type_de_document": "Livre adulte",
+   "reservations": 667.0,
+   "titre": "La psy",
+   "auteur": "McFadden, Freida",
+   "nombre_de_localisations": 30.0,
+   "nombre_de_pret_total": 857.0,
+   "nombre_d_exemplaires": 33.0
+  },
+  {
+   "rang": 11,
+   "type_de_document": "Livre adulte",
+   "reservations": 629.0,
+   "titre": "Le barman du Ritz",
+   "auteur": "Collin, Philippe",
+   "nombre_de_localisations": 46.0,
+   "nombre_de_pret_total": 1385.0,
+   "nombre_d_exemplaires": 54.0
+  },
+  {
+   "rang": 13,
+   "type_de_document": "Livre adulte",
+   "reservations": 599.0,
+   "titre": "La nuit au cœur",
+   "auteur": "Appanah, Nathacha",
+   "nombre_de_localisations": 54.0,
+   "nombre_de_pret_total": 1090.0,
+   "nombre_d_exemplaires": 72.0
+  },
+  {
+   "rang": 14,
+   "type_de_document": "Livre adulte",
+   "reservations": 581.0,
+   "titre": "Les secrets de la femme de ménage",
+   "auteur": "McFadden, Freida",
+   "nombre_de_localisations": 39.0,
+   "nombre_de_pret_total": 848.0,
+   "nombre_d_exemplaires": 55.0
+  },
+  {
+   "rang": 15,
+   "type_de_document": "Livre adulte",
+   "reservations": 578.0,
+   "titre": "Ta promesse",
+   "auteur": "Laurens, Camille",
+   "nombre_de_localisations": 46.0,
+   "nombre_de_pret_total": 855.0,
+   "nombre_d_exemplaires": 47.0
+  },
+  {
+   "rang": 16,
+   "type_de_document": "Livre adulte",
+   "reservations": 569.0,
+   "titre": "La prof",
+   "auteur": "McFadden, Freida",
+   "nombre_de_localisations": 41.0,
+   "nombre_de_pret_total": 805.0,
+   "nombre_d_exemplaires": 45.0
+  },
+  {
+   "rang": 17,
+   "type_de_document": "Livre adulte",
+   "reservations": 529.0,
+   "titre": "Madelaine avant l'aube",
+   "auteur": "Collette, Sandrine",
+   "nombre_de_localisations": 54.0,
+   "nombre_de_pret_total": 1625.0,
+   "nombre_d_exemplaires": 61.0
+  },
+  {
+   "rang": 18,
+   "type_de_document": "Livre adulte",
+   "reservations": 513.0,
+   "titre": "La très catastrophique visite du zoo",
+   "auteur": "Dicker, Joël",
+   "nombre_de_localisations": 51.0,
+   "nombre_de_pret_total": 1122.0,
+   "nombre_d_exemplaires": 55.0
+  },
+  {
+   "rang": 19,
+   "type_de_document": "Livre adulte",
+   "reservations": 512.0,
+   "titre": "Jacaranda",
+   "auteur": "Faye, Gaël",
+   "nombre_de_localisations": 52.0,
+   "nombre_de_pret_total": 1738.0,
+   "nombre_d_exemplaires": 69.0
+  },
+  {
+   "rang": 20,
+   "type_de_document": "Livre adulte",
+   "reservations": 507.0,
+   "titre": "Houris",
+   "auteur": "Daoud, Kamel",
+   "nombre_de_localisations": 51.0,
+   "nombre_de_pret_total": 1556.0,
+   "nombre_d_exemplaires": 75.0
+  },
+  {
+   "rang": 21,
+   "type_de_document": "Livre adulte",
+   "reservations": 498.0,
+   "titre": "Tata",
+   "auteur": "Perrin, Valérie",
+   "nombre_de_localisations": 44.0,
+   "nombre_de_pret_total": 1159.0,
+   "nombre_d_exemplaires": 51.0
+  },
+  {
+   "rang": 22,
+   "type_de_document": "Livre adulte",
+   "reservations": 481.0,
+   "titre": "Patronyme",
+   "auteur": "Springora, Vanessa",
+   "nombre_de_localisations": 49.0,
+   "nombre_de_pret_total": 969.0,
+   "nombre_d_exemplaires": 54.0
+  },
+  {
+   "rang": 23,
+   "type_de_document": "Livre adulte",
+   "reservations": 462.0,
+   "titre": "Bien-être",
+   "auteur": "Hill, Nathan",
+   "nombre_de_localisations": 43.0,
+   "nombre_de_pret_total": 961.0,
+   "nombre_d_exemplaires": 50.0
+  },
+  {
+   "rang": 24,
+   "type_de_document": "Livre adulte",
+   "reservations": 459.0,
+   "titre": "La petite bonne",
+   "auteur": "Pichat, Bérénice",
+   "nombre_de_localisations": 39.0,
+   "nombre_de_pret_total": 968.0,
+   "nombre_d_exemplaires": 41.0
+  },
+  {
+   "rang": 25,
+   "type_de_document": "Livre adulte",
+   "reservations": 449.0,
+   "titre": "La guerre par d'autres moyens",
+   "auteur": "Tuil, Karine",
+   "nombre_de_localisations": 51.0,
+   "nombre_de_pret_total": 956.0,
+   "nombre_d_exemplaires": 54.0
+  },
+  {
+   "rang": 26,
+   "type_de_document": "Livre adulte",
+   "reservations": 445.0,
+   "titre": "Finistère",
+   "auteur": "Berest, Anne",
+   "nombre_de_localisations": 53.0,
+   "nombre_de_pret_total": 876.0,
+   "nombre_d_exemplaires": 61.0
+  },
+  {
+   "rang": 27,
+   "type_de_document": "Livre adulte",
+   "reservations": 441.0,
+   "titre": "Tant mieux",
+   "auteur": "Nothomb, Amélie",
+   "nombre_de_localisations": 42.0,
+   "nombre_de_pret_total": 942.0,
+   "nombre_d_exemplaires": 48.0
+  },
+  {
+   "rang": 28,
+   "type_de_document": "Livre adulte",
+   "reservations": 438.0,
+   "titre": "Triste tigre",
+   "auteur": "Sinno, Neige",
+   "nombre_de_localisations": 48.0,
+   "nombre_de_pret_total": 168.0,
+   "nombre_d_exemplaires": 62.0
+  },
+  {
+   "rang": 29,
+   "type_de_document": "Livre adulte",
+   "reservations": 414.0,
+   "titre": "A retardement",
+   "auteur": "Thilliez, Franck",
+   "nombre_de_localisations": 45.0,
+   "nombre_de_pret_total": 793.0,
+   "nombre_d_exemplaires": 47.0
+  },
+  {
+   "rang": 30,
+   "type_de_document": "Livre adulte",
+   "reservations": 413.0,
+   "titre": "Les yeux de Mona",
+   "auteur": "Schlesser, Thomas",
+   "nombre_de_localisations": 48.0,
+   "nombre_de_pret_total": 1118.0,
+   "nombre_d_exemplaires": 61.0
+  },
+  {
+   "rang": 31,
+   "type_de_document": "Livre adulte",
+   "reservations": 412.0,
+   "titre": "L'heure des prédateurs",
+   "auteur": "Da Empoli, Giuliano",
+   "nombre_de_localisations": 50.0,
+   "nombre_de_pret_total": 915.0,
+   "nombre_d_exemplaires": 56.0
+  }
+ ]
+}
