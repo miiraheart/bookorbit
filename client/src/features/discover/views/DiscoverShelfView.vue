@@ -123,7 +123,7 @@ watch([id, tab, lang, sort], () => void load(), { immediate: true })
 
     <p v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('grid.loading') }}</p>
     <p v-else-if="failed" class="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">{{ dt('grid.failed') }}</p>
-    <DiscoverListCards v-else-if="grid && grid.lists.length" :lists="grid.lists" grid />
+    <DiscoverListCards v-else-if="grid && grid.lists.length" :lists="grid.lists" :lang="lang" grid />
     <p v-else-if="grid && grid.items.length === 0" class="text-sm text-muted-foreground">{{ dt('grid.empty') }}</p>
     <ol v-else-if="grid" class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-6">
       <li v-for="item in grid.items" :key="item.key" class="flex flex-col gap-1" data-testid="discover-grid-item">

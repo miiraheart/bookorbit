@@ -30,17 +30,18 @@ export function fetchDiscoverShelf(id: string, tab: DiscoverTabKey, lang: Discov
   return apiJson<DiscoverShelfGrid>(`${BASE}/shelves/${encodeURIComponent(id)}?${query}`, undefined, 'discover.grid.failed')
 }
 
-export function fetchDiscoverList(id: string): Promise<DiscoverListPage> {
-  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}`, undefined, 'discover.list.failed')
+export function fetchDiscoverList(id: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverListPage> {
+  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}?${new URLSearchParams({ lang })}`, undefined, 'discover.list.failed')
 }
 
 /** The list's next 100 books, read from Goodreads on demand within the user's allowance. */
-export function loadMoreDiscoverList(id: string): Promise<DiscoverListPage> {
-  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}/more`, { method: 'POST' }, 'discover.list.failed')
+export function loadMoreDiscoverList(id: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverListPage> {
+  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}/more?${new URLSearchParams({ lang })}`, { method: 'POST' }, 'discover.list.failed')
 }
 
-export function fetchDiscoverBook(goodreadsId: string): Promise<DiscoverBookDetail> {
-  return apiJson<DiscoverBookDetail>(`${BASE}/books/${encodeURIComponent(goodreadsId)}`, undefined, 'discover.sheet.failed')
+/** `lang` 'fr' shows the book's French edition (title, cover, ISBN) when one is known. */
+export function fetchDiscoverBook(goodreadsId: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverBookDetail> {
+  return apiJson<DiscoverBookDetail>(`${BASE}/books/${encodeURIComponent(goodreadsId)}?${new URLSearchParams({ lang })}`, undefined, 'discover.sheet.failed')
 }
 
 export function saveDiscoverPreferences(preferences: DiscoverShelfPreferences): Promise<DiscoverShelfPreferences> {

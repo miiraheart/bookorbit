@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { ListPlus, Loader2, Star } from '@lucide/vue'
 import type { BookRequestMediaKind } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -10,6 +11,7 @@ import GoodreadsDetailMain from '@/features/goodreads/components/detail/Goodread
 import GoodreadsDetailRail from '@/features/goodreads/components/detail/GoodreadsDetailRail.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
+import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heldBookId } from '../lib/discoverItem'
@@ -28,7 +30,11 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
 
-const book = useDiscoverBook(() => props.goodreadsId)
+const route = useRoute()
+const book = useDiscoverBook(
+  () => props.goodreadsId,
+  () => queryLang(route.query.lang),
+)
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
 const why = computed(() => {

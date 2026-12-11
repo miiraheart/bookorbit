@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Award, Library, Star, Trophy } from '@lucide/vue'
+import { Award, Library, Search, Star, Trophy } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import { searchFor } from '../composables/useDiscoverSheet'
 import { heldBookId } from '../lib/discoverItem'
 import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
 
@@ -51,7 +52,7 @@ function handleRequest(kind: BookRequestMediaKind) {
       plain
       show-label
       :row="item"
-      :can-request="canRequest && !owned"
+      :can-request="canRequest && !owned && item.matched"
       :busy="busy"
       :pill-label="maybeOwned ? dt('maybeInLibrary') : undefined"
       @open="handleOpen"
@@ -85,7 +86,19 @@ function handleRequest(kind: BookRequestMediaKind) {
         <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
       </template>
     </p>
+    <p v-if="item.originalTitle" class="truncate text-[10px] leading-4 text-muted-foreground" :title="item.originalTitle" data-testid="discover-original-title">
+      {{ dt('originalTitle', { title: item.originalTitle }) }}
+    </p>
     <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
+    <RouterLink
+      v-if="!item.matched"
+      :to="searchFor(item)"
+      class="inline-flex w-fit max-w-full items-start gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10px] leading-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      data-testid="discover-search-in-app"
+    >
+      <Search :size="12" class="shrink-0" aria-hidden="true" />
+      <span>{{ dt('searchInApp') }}</span>
+    </RouterLink>
     <RouterLink
       v-if="maybeOwned"
       :to="{ name: 'book-detail', params: { bookId: item.possiblyOwnedBookId } }"

@@ -39,6 +39,8 @@ export function discoverItem(key: string, overrides: Partial<DiscoverItem> = {})
     appearances: [],
     possiblyOwnedBookId: null,
     possiblyOwnedTitle: null,
+    originalTitle: null,
+    matched: true,
     ...overrides,
   }
 }
@@ -70,6 +72,7 @@ export function shelf(key: DiscoverShelfData['key'], overrides: Partial<Discover
     prizes: [],
     total: 0,
     comparedWith: null,
+    notice: null,
     ...overrides,
   }
 }

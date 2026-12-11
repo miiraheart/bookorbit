@@ -105,7 +105,7 @@ describe('DiscoverView', () => {
     await wrapper.find('[data-testid="discover-shelf-new-releases"]').findAll('[data-testid="goodreads-open"]')[0].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.book).toBe('1001')
-    expect(mocks.fetchBook).toHaveBeenCalledWith('1001')
+    expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'all')
     expect(wrapper.find('[data-testid="discover-book-sheet"]').text()).toContain('Iron Flame')
     await wrapper.find('[data-testid="discover-hero-open"]').trigger('click')
     await flushPromises()
@@ -183,7 +183,7 @@ describe('DiscoverView', () => {
 
   it('opens the sheet straight from a shared link, with why the book is on Discover and its author in the library', async () => {
     const { wrapper } = await render('/discover?book=1001')
-    expect(mocks.fetchBook).toHaveBeenCalledWith('1001')
+    expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'all')
     const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
     expect(sheet.find('[data-testid="goodreads-detail-title"]').text()).toBe('Iron Flame')
     expect(sheet.find('[data-testid="discover-sheet-why"]').text()).toContain('#3 most read this week')
@@ -256,5 +256,45 @@ describe('DiscoverView', () => {
     mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'rate-limited', item: discoverItem('1009') }))
     const { wrapper } = await render('/discover?book=1009')
     expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('too many books opened')
+  })
+
+  it('says what a shelf lacks in French and what it shows instead, and keeps the language in list links', async () => {
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        tab: 'horror',
+        lang: 'fr',
+        shelves: [
+          { ...tabPage().shelves[0], notice: { key: 'noGenreChart', params: { lang: 'fr', genre: 'horror', period: 'week' } }, basis: { key: 'goodreadsChart', params: { period: 'week', country: 'fr' } } },
+          { ...tabPage().shelves[2] },
+        ],
+      }),
+    )
+    const { wrapper } = await render('/discover?tab=horror&lang=fr')
+    const top = wrapper.find('[data-testid="discover-shelf-top-week"]')
+    expect(top.find('[data-testid="discover-shelf-notice"]').text()).toBe('No French horror chart yet: here is what France reads in every genre.')
+    expect(top.find('[data-testid="discover-shelf-basis"]').text()).toBe('Most read in France this week')
+    expect(wrapper.find('[data-testid="discover-list-card"] a').attributes('href')).toBe('/discover/lists/1?lang=fr')
+  })
+
+  it('shows a prize winner known by title only with a search in BookOrbit, never a book page or Goodreads', async () => {
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const winner = discoverItem('t:abc', { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'] })
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [winner, discoverItem('1001'), discoverItem('1003'), discoverItem('1004')] }] }))
+    const { wrapper, router } = await render()
+    const card = wrapper.findAll('[data-testid="discover-card"]')[0]
+    expect(card.find('[data-testid="discover-search-in-app"]').attributes('href')).toBe('/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti')
+    await card.find('[data-testid="goodreads-open"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toMatchObject({ tab: 'search', findTitle: 'Un printemps de sang', findAuthor: 'Fabien Cerutti' })
+    expect(mocks.fetchBook).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+    expect(card.text()).not.toContain('Request ebook')
+  })
+
+  it('shows the French edition with the title Goodreads lists under it, and asks the sheet in the page language', async () => {
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [discoverItem('1001', { title: 'Quatrième aile', originalTitle: 'Fourth Wing' }), discoverItem('1002'), discoverItem('1003'), discoverItem('1004')] }] }))
+    const { wrapper } = await render('/discover?lang=fr&book=1001')
+    expect(wrapper.find('[data-testid="discover-original-title"]').text()).toBe('Listed as Fourth Wing')
+    expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'fr')
   })
 })
