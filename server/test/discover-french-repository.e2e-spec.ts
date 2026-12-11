@@ -134,4 +134,23 @@ describe('Discover v3 French storage (e2e)', { timeout: 60_000 }, () => {
     expect((await french.sources([key])).get(key)).toEqual({ isbn13: null, reissue: true, tags: [] });
     await db.delete(schema.discoverSourceCache).where(like(schema.discoverSourceCache.key, `noosfere:${run}%`));
   });
+
+  it('keeps the title and cover of the highest-priority source that listed a book, whatever order the feeds come in', async () => {
+    const order = ['apple-fr', 'goodreads-charts'];
+    const id = gid(9);
+    const write = (name: string, source: string, title: string, coverUrl: string | null, sourceOrder = order) =>
+      repo.replaceFeed(feed(name, [book(id, { title, coverUrl })]), new Date(), { titleSource: source, sourceOrder });
+    await write('gr', 'goodreads-charts', 'The English Title', 'https://i.gr-assets.com/en.jpg');
+    expect(await itemRow('goodreads', id)).toMatchObject({ title: 'The English Title', titleSource: 'goodreads-charts' });
+    await write('ap', 'apple-fr', 'Le titre français', 'https://is1-ssl.mzstatic.com/fr.jpg');
+    expect(await itemRow('goodreads', id)).toMatchObject({
+      title: 'Le titre français',
+      coverUrl: 'https://is1-ssl.mzstatic.com/fr.jpg',
+      titleSource: 'apple-fr',
+    });
+    await write('gr', 'goodreads-charts', 'The English Title', 'https://i.gr-assets.com/en.jpg');
+    expect(await itemRow('goodreads', id)).toMatchObject({ title: 'Le titre français', coverUrl: 'https://is1-ssl.mzstatic.com/fr.jpg' });
+    await write('gr', 'goodreads-charts', 'The English Title', 'https://i.gr-assets.com/en.jpg', ['goodreads-charts', 'apple-fr']);
+    expect(await itemRow('goodreads', id)).toMatchObject({ title: 'The English Title', titleSource: 'goodreads-charts' });
+  });
 });

@@ -154,6 +154,8 @@ export const wikiFeedKey = (prize: Pick<WikiPrize, 'key'>) => `wp:award:${prize.
 /** Matching winners to Goodreads books: lookups per run, and how long a miss waits before it is tried again. */
 export const DISCOVER_MATCHING = {
   lookupsPerRun: 25,
+  /** On a nightly pass (not a full one), more lookups: Apple's top 10s go first, so their ratings come soon. */
+  lookupsPerNight: 40,
   retryMissAfterMs: 30 * 24 * 60 * 60 * 1000,
 } as const;
 

@@ -2,14 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
-import { ALL_PRIZES } from './discover-french.config';
+import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
 import { readChoiceAwards } from './discover-choice-pass';
 import { DiscoverFrenchPass } from './discover-french-pass';
+import { appleFeedKey } from './discover-apple.config';
 import { googleBooksFeedKey } from './discover-google-books.config';
 import { NOOSFERE_FEED_KEY, SLOW_SOURCES } from './discover-noosfere.config';
 import { livraddictFeedKey } from './discover-reader-lists.config';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
-import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-sources';
+import { ALL_SOURCES_ON, sourceOf, sourceRules, type SourceRules } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
@@ -121,7 +122,7 @@ export class DiscoverRefreshService {
         this.rules = sourceRules(await this.sources.settings());
         const feeds = await this.repo.listFeeds();
         const plan = planNight(feeds, startedAt, full);
-        const french = this.frenchPass(fetcher);
+        const french = this.frenchPass(fetcher, full ? DISCOVER_MATCHING.lookupsPerRun : DISCOVER_MATCHING.lookupsPerNight);
         for (const chart of CHART_FEEDS) {
           await this.feed(
             fetcher,
@@ -130,7 +131,7 @@ export class DiscoverRefreshService {
             snapshotDate,
           );
         }
-        await french.apple(snapshotDate);
+        if (this.rules.enabled(appleFeedKey('all'))) await french.apple(snapshotDate);
         const googleKey = await this.sources.googleBooksKey();
         if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
         for (const genre of TRENDING_GENRES)
@@ -274,7 +275,11 @@ export class DiscoverRefreshService {
         await this.fail(feedKey, new Error(`only ${books} books parsed`));
         return false;
       }
-      await this.repo.replaceFeed(result, new Date(this.fetchDeps.now()), { snapshotDate });
+      await this.repo.replaceFeed(result, new Date(this.fetchDeps.now()), {
+        snapshotDate,
+        titleSource: sourceOf(feedKey) ?? undefined,
+        sourceOrder: this.rules.order,
+      });
       this.state.feedsOk += 1;
       return true;
     } catch (err) {

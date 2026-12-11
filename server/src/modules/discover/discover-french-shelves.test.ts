@@ -107,14 +107,15 @@ describe('Discover shelves in French', () => {
     expect(ids(winners.picks)).toEqual([1, 2, 3, 4]);
   });
 
-  it('keeps only public lists with a French name in French; with fewer than four it says so and shows French prize winners', () => {
+  it('keeps only public lists with a French name in French; with fewer than four it says so, without repeating the prize winners', () => {
     const lists = [storedList('1', { fantasy: 1 }), { ...storedList('2', { fantasy: 2 }), title: 'Les meilleurs romans de fantasy' }];
     const prizes = entries('wp:award:imaginales', 'award', 'fantasy', [fr(1), fr(2), fr(3), fr(4)], won('Prix Imaginales', 2026));
-    const kept = shelf(buildShelves(input(prizes, { lists })), 'public-lists');
+    const shelves = buildShelves(input(prizes, { lists }));
+    const kept = shelf(shelves, 'public-lists');
     expect(kept.lists).toEqual([]);
     expect(kept.notice).toEqual({ key: 'noFrenchLists', params: { lang: 'fr', genre: 'fantasy' } });
-    expect(kept.shape).toBe('row');
-    expect(ids(kept.picks)).toEqual([1, 2, 3, 4]);
+    expect(kept.picks).toEqual([]);
+    expect(ids(shelf(shelves, 'award-winners').picks)).toEqual([1, 2, 3, 4]);
     const many = [...Array(4)].map((_, index) => ({
       ...storedList(String(10 + index), { fantasy: index + 1 }),
       title: `Les meilleurs livres ${index}`,
@@ -137,15 +138,22 @@ describe('Discover shelves in French', () => {
     expect(shelf(buildShelves(input(paris)), 'paris-reads')).toBeUndefined();
   });
 
-  it('says there is no French new-release source rather than showing English books', () => {
+  it('says there is no French new-release source rather than showing English books or repeating the prize winners', () => {
     const list = [
       ...entries('gr:new:fantasy', 'new', 'fantasy', [en(1), en(2), en(3), en(4)]),
       ...entries('gr:award:elbakin', 'award', 'fantasy', [fr(5), fr(6), fr(7), fr(8)], won('Prix Elbakin.net', 2020)),
     ];
     const releases = shelf(buildShelves(input(list)), 'new-releases');
     expect(releases.notice).toEqual({ key: 'noFrenchNew', params: { lang: 'fr', genre: 'fantasy' } });
-    expect(ids(releases.picks)).toEqual([5, 6, 7, 8]);
-    expect(releases.basis).toEqual({ key: 'frenchPrizes', params: {} });
+    expect(releases.picks).toEqual([]);
+  });
+
+  it("leaves a fallback row's books out when another row already shows them", () => {
+    const list = entries('ap:chart:fr:all', 'chart', 'all', [fr(1), fr(2), fr(3), fr(4)]);
+    const shelves = buildShelves(input(list, { tab: 'horror' }));
+    expect(ids(shelf(shelves, 'top-week').picks)).toEqual([1, 2, 3, 4]);
+    expect(shelf(shelves, 'top-month').picks).toEqual([]);
+    expect(shelf(shelves, 'top-month').notice).toMatchObject({ key: 'noGenreChart' });
   });
 
   it('leaves out English editions France reads on Goodreads, unless their French edition is known', () => {
