@@ -141,6 +141,7 @@ function handleStop() {
           </button>
           <button
             class="p-1.5 rounded-md hover:bg-accent text-muted-foreground"
+            :class="controller ? 'max-sm:hidden' : undefined"
             :aria-label="showPanel ? t('reader.narration.hideControls') : t('reader.narration.showControls')"
             @click="togglePanel"
           >
