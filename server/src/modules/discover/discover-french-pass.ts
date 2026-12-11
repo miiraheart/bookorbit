@@ -6,6 +6,8 @@ import { WIKI_PRIZES, wikiFeedKey } from './discover-french.config';
 import { fetchWikiPrizeFeed } from './discover-french-feeds';
 import { isOtherSiteStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
+import { NOOSFERE_FEED_KEY } from './discover-noosfere.config';
+import { fetchNoosfereFeed, type SourceCache } from './discover-noosfere-feeds';
 import type { TitleMatcher } from './discover-title-matcher';
 
 type LoadFeed = (feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string) => Promise<boolean>;
@@ -21,6 +23,7 @@ export class DiscoverFrenchPass {
   constructor(
     private readonly fetcher: DiscoverFetcher,
     private readonly matcher: TitleMatcher,
+    private readonly cache: SourceCache,
     private readonly feed: LoadFeed,
   ) {}
 
@@ -39,6 +42,13 @@ export class DiscoverFrenchPass {
       for (const prize of WIKI_PRIZES) {
         await this.feed(wikiFeedKey(prize), () => fetchWikiPrizeFeed(this.fetcher, prize, fromYear, this.matcher));
       }
+    });
+  }
+
+  /** Twice a week: French SF, fantasy and horror releases from nooSFere. */
+  noosfere(now: Date): Promise<void> {
+    return this.source('noosfere', async () => {
+      await this.feed(NOOSFERE_FEED_KEY, () => fetchNoosfereFeed(this.fetcher, this.cache, this.matcher, now));
     });
   }
 

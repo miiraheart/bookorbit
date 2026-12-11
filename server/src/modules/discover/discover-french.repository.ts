@@ -4,8 +4,9 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { discoverItems, discoverTitleMatches } from '../../db/schema';
+import { discoverItems, discoverSourceCache, discoverTitleMatches } from '../../db/schema';
 import { DISCOVER_SOURCE_GOODREADS } from './discover.repository';
+import type { SourceCache } from './discover-noosfere-feeds';
 import type { MatchStore, StoredMatch } from './discover-title-matcher';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -19,7 +20,7 @@ export interface FrenchEdition {
 
 /** French-side data: winners matched by title, and the French edition of books shown with the Français filter. */
 @Injectable()
-export class DiscoverFrenchRepository implements MatchStore {
+export class DiscoverFrenchRepository implements MatchStore, SourceCache {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async matches(keys: readonly string[]): Promise<Map<string, StoredMatch>> {
@@ -31,11 +32,27 @@ export class DiscoverFrenchRepository implements MatchStore {
     return new Map(rows.map((row) => [row.key, { goodreadsId: row.goodreadsId, checkedAt: row.checkedAt }]));
   }
 
-  async saveMatch(key: string, goodreadsId: string | null, now: Date): Promise<void> {
+  async saveMatch(key: string, goodreadsId: string | null, now: Date, workId: string | null = null): Promise<void> {
     await this.db
       .insert(discoverTitleMatches)
-      .values({ key, goodreadsId, checkedAt: now })
-      .onConflictDoUpdate({ target: discoverTitleMatches.key, set: { goodreadsId, checkedAt: now } });
+      .values({ key, goodreadsId, workId, checkedAt: now })
+      .onConflictDoUpdate({ target: discoverTitleMatches.key, set: { goodreadsId, workId, checkedAt: now } });
+  }
+
+  async sources(keys: readonly string[]): Promise<Map<string, unknown>> {
+    if (keys.length === 0) return new Map();
+    const rows = await this.db
+      .select()
+      .from(discoverSourceCache)
+      .where(inArray(discoverSourceCache.key, [...new Set(keys)]));
+    return new Map(rows.map((row) => [row.key, row.data]));
+  }
+
+  async saveSource(key: string, data: unknown, now: Date): Promise<void> {
+    await this.db
+      .insert(discoverSourceCache)
+      .values({ key, data, checkedAt: now })
+      .onConflictDoUpdate({ target: discoverSourceCache.key, set: { data, checkedAt: now } });
   }
 
   /** Goodreads books in the French filter whose French edition was never looked for, or not for `olderThan`; newest first. */

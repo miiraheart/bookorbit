@@ -78,7 +78,7 @@ export interface StoredMatch {
 
 export interface MatchStore {
   matches(keys: readonly string[]): Promise<Map<string, StoredMatch>>;
-  saveMatch(key: string, goodreadsId: string | null, now: Date): Promise<void>;
+  saveMatch(key: string, goodreadsId: string | null, now: Date, workId?: string | null): Promise<void>;
 }
 
 /**
@@ -122,6 +122,11 @@ export class TitleMatcher {
     return resolved;
   }
 
+  /** A book a source names by title and author only. */
+  titleOnly(title: string, author: string): ParsedBook {
+    return unmatchedBook({ title, author });
+  }
+
   private async one(winner: WikiWinner, known: StoredMatch | undefined): Promise<ParsedBook> {
     const found = await this.lookup(matchKey(winner), known, `${winner.title} ${winner.author}`, (hit) => sameBook(winner, hit));
     return found ? { ...unmatchedBook(winner), ...found, source: 'goodreads' } : unmatchedBook(winner);
@@ -143,7 +148,7 @@ export class TitleMatcher {
     const hits = body === null ? [] : parseAutocomplete(body);
     if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
     const hit = hits.find(accept) ?? null;
-    await this.store.saveMatch(key, hit?.goodreadsId ?? null, new Date(this.now()));
+    await this.store.saveMatch(key, hit?.goodreadsId ?? null, new Date(this.now()), hit?.workId ?? null);
     return hit;
   }
 }

@@ -31671,6 +31671,38 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.discover_source_cache": {
+      "name": "discover_source_cache",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "varchar(300)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.discover_title_matches": {
       "name": "discover_title_matches",
       "schema": "",
@@ -31684,6 +31716,12 @@
         "goodreads_id": {
           "name": "goodreads_id",
           "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "varchar(32)",
           "primaryKey": false,
           "notNull": false
         },

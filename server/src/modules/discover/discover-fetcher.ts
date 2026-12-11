@@ -1,7 +1,7 @@
 import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
-import { readBoundedText } from '../../common/utils/bounded-response';
+import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-response';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace } from './discover-pace';
 
@@ -145,7 +145,9 @@ export class DiscoverFetcher {
       }
       return {
         status: res.status,
-        body: await readBoundedText(res, this.limits.maxPageBytes),
+        body: origin.encoding
+          ? new TextDecoder(origin.encoding).decode(await readBoundedBytes(res, this.limits.maxPageBytes))
+          : await readBoundedText(res, this.limits.maxPageBytes),
         retryAfterSeconds: parseRetryAfterSeconds(res.headers.get('retry-after')),
       };
     } catch (err) {

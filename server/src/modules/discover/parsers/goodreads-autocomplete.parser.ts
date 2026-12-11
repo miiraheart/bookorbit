@@ -5,6 +5,7 @@ interface AutocompleteHit {
   bookId?: unknown;
   title?: unknown;
   bookTitleBare?: unknown;
+  workId?: unknown;
   author?: { name?: unknown };
   imageUrl?: unknown;
   avgRating?: unknown;
@@ -14,6 +15,8 @@ interface AutocompleteHit {
 export interface AutocompleteBook extends ParsedBook {
   /** The title without the series in brackets, for matching. */
   bareTitle: string;
+  /** The Goodreads work this edition belongs to. */
+  workId: string | null;
 }
 
 function num(value: unknown): number | null {
@@ -40,6 +43,7 @@ export function parseAutocomplete(body: string): AutocompleteBook[] {
         goodreadsId: id,
         title,
         bareTitle: typeof hit.bookTitleBare === 'string' ? squash(hit.bookTitleBare) : title,
+        workId: typeof hit.workId === 'string' || typeof hit.workId === 'number' ? String(hit.workId) : null,
         authors: name ? [name] : [],
         coverUrl:
           typeof hit.imageUrl === 'string' && !/nophoto/i.test(hit.imageUrl)

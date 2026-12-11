@@ -1,10 +1,10 @@
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
 import { TRENDING_GENRES } from './discover.config';
-import { APPLE_ORIGIN } from './discover.config';
+import { APPLE_ORIGIN, NOOSFERE_ORIGIN } from './discover.config';
 import { APPLE_CHARTS, appleChartPath } from './discover-apple.config';
 import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
 import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
@@ -51,7 +51,14 @@ function catalogueFor(slug: string): string {
   return fixture('list-tag-fantasy.html').replace(/\/list\/show\/(\d+)/g, (_, id: string) => `/list/show/${prefix}0${id}`);
 }
 
-export function pageFor(path: string): { status: number; body: string } {
+export function pageFor(path: string): { status: number; body: string; bytes?: Buffer } {
+  if (path.startsWith(NOOSFERE_ORIGIN.base)) {
+    const book = /numlivre=(\d+)$/.exec(path)?.[1];
+    const name = book ? `noosfere-book-${book}.html` : /mois=12&annee=2026$/.test(path) ? 'noosfere-month.html' : null;
+    if (!name || !existsSync(join(__dirname, 'test-fixtures', name))) return { status: 404, body: '' };
+    const bytes = readFileSync(join(__dirname, 'test-fixtures', name));
+    return { status: 200, body: bytes.toString('latin1'), bytes };
+  }
   if (path.startsWith('https://fr.wikipedia.org/')) {
     const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
     return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
@@ -96,7 +103,7 @@ export function setup(
     feeds?: Partial<StoredDiscoverFeed>[];
     lists?: StoredDiscoverList[];
     pace?: DiscoverPace;
-    override?: (path: string, call: number) => { status: number; body: string } | Error | null;
+    override?: (path: string, call: number) => { status: number; body: string; bytes?: Buffer } | Error | null;
   } = {},
 ) {
   let clock = NOW;
@@ -144,11 +151,18 @@ export function setup(
     markFetched: () => Promise.resolve(),
   };
   const matches = new Map<string, { goodreadsId: string | null; checkedAt: Date }>();
+  const sources = new Map<string, unknown>();
   const french = {
     matches: (keys: readonly string[]) =>
       Promise.resolve(new Map(keys.flatMap((key) => (matches.has(key) ? [[key, matches.get(key)!] as const] : [])))),
     saveMatch: (key: string, goodreadsId: string | null, now: Date) => {
       matches.set(key, { goodreadsId, checkedAt: now });
+      return Promise.resolve();
+    },
+    sources: (keys: readonly string[]) =>
+      Promise.resolve(new Map(keys.flatMap((key) => (sources.has(key) ? [[key, sources.get(key)] as const] : [])))),
+    saveSource: (key: string, data: unknown) => {
+      sources.set(key, data);
       return Promise.resolve();
     },
   };
@@ -179,7 +193,7 @@ export function setup(
       paths.push(path);
       const answer = options.override?.(path, paths.length) ?? pageFor(path);
       if (answer instanceof Error) return Promise.reject(answer);
-      const res = new Response(answer.body, { status: answer.status });
+      const res = new Response(answer.bytes ? new Uint8Array(answer.bytes) : answer.body, { status: answer.status });
       Object.defineProperty(res, 'url', { value: url });
       return Promise.resolve(res);
     },

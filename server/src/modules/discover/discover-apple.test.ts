@@ -12,6 +12,7 @@ import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'test-fixtures', name), 'utf8');
 const NOW = Date.parse('2026-12-11T03:30:00Z');
+const NO_CACHE = { sources: () => Promise.resolve(new Map()), saveSource: () => Promise.resolve() };
 const fantasy = APPLE_CHARTS.find((chart) => chart.tab === 'fantasy')!;
 
 function setup(answer: (path: string) => string | null | Error) {
@@ -88,10 +89,10 @@ describe('Apple Books France charts', () => {
       return stored.push(key) > 0;
     };
     const apple = setup((path) => (path.startsWith('/fr/rss/') ? new DiscoverChallengeError(path, 'itunes.apple.com') : null));
-    await expect(new DiscoverFrenchPass(apple.fetcher, apple.matcher, feed).apple('2026-12-10')).resolves.toBeUndefined();
+    await expect(new DiscoverFrenchPass(apple.fetcher, apple.matcher, NO_CACHE, feed).apple('2026-12-10')).resolves.toBeUndefined();
     expect(apple.paths).toHaveLength(1);
     const goodreads = setup((path) => (path.startsWith('/fr/rss/') ? fixture('apple-fr-fantasy.json') : new DiscoverChallengeError(path)));
-    await expect(new DiscoverFrenchPass(goodreads.fetcher, goodreads.matcher, feed).apple('2026-12-10')).rejects.toBeInstanceOf(
+    await expect(new DiscoverFrenchPass(goodreads.fetcher, goodreads.matcher, NO_CACHE, feed).apple('2026-12-10')).rejects.toBeInstanceOf(
       DiscoverChallengeError,
     );
     expect(stored).toEqual([]);

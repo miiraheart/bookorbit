@@ -111,5 +111,14 @@ export const discoverBookDetails = pgTable('discover_book_details', {
 export const discoverTitleMatches = pgTable('discover_title_matches', {
   key: varchar('key', { length: 300 }).primaryKey(),
   goodreadsId: varchar('goodreads_id', { length: 64 }),
+  /** The Goodreads work the matched edition belongs to, when the answer gave it. */
+  workId: varchar('work_id', { length: 32 }),
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What a French source said about one of its books (a nooSFere book page), read once and kept. */
+export const discoverSourceCache = pgTable('discover_source_cache', {
+  key: varchar('key', { length: 300 }).primaryKey(),
+  data: jsonb('data').notNull(),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
 });
