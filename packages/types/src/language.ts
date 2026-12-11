@@ -95,10 +95,15 @@ const SELF_TRUNCATING_CODES = ["en", "fr", "af", "ga", "gl", "la", "nn", "sw", "
 /** The two-letter codes offered when choosing a language. */
 export const REQUEST_LANGUAGE_CODES: readonly string[] = [...new Set([...Object.values(ISO_639_2_TO_1), ...SELF_TRUNCATING_CODES])].sort();
 
-/** Compares only the language subtag, so "en" and "eng" and "en-GB" all agree. */
+/**
+ * Compares only the language subtag, so "en" and "eng" and "en-GB" all agree. A three-letter code
+ * with no two-letter form ("fil", "yue") is compared as it is: cut to two letters it would name
+ * another language ("fi", Finnish).
+ */
 export function normalizeLanguage(value: string): string {
   const subtag = value.toLowerCase().split(/[-_]/)[0];
-  return ISO_639_2_TO_1[subtag] ?? subtag.slice(0, 2);
+  if (subtag.length !== 3) return subtag.slice(0, 2);
+  return ISO_639_2_TO_1[subtag] ?? (THREE_LETTER_TRUNCATING.has(subtag) ? subtag.slice(0, 2) : (twoLetterAlias(subtag) ?? subtag));
 }
 
 /** Whether a release's stated language is one the request can accept. */
@@ -115,9 +120,10 @@ export function languagesAgree(requested: string, released: string): boolean {
  * dropdown happens not to list, turning a filter the matcher handled perfectly well into no filter
  * at all. Any real ISO 639-1 language is kept, and the matcher compares it the same way it always did.
  *
- * Accepts a tag ("en-US"), a three-letter code ("eng", "fra") or a name in English or in the language
- * itself ("English", "français"). Anything else is no language: a placeholder ("und", "xxx") or
- * junk ("eee") must not become a filter that every release fails.
+ * Accepts a tag ("en-US"), a three-letter code ("eng", "fra"; one with no two-letter form such as
+ * "fil", "yue" or "haw" stays three letters) or a name in English or in the language itself
+ * ("English", "English (US)", "Belarusian", "français"). Anything else is no language: a placeholder
+ * ("und", "xxx") or junk ("eee") must not become a filter that every release fails.
  */
 export function toRequestLanguage(value: string | null | undefined): string | null {
   const lowered = value?.trim().toLowerCase();
@@ -125,8 +131,58 @@ export function toRequestLanguage(value: string | null | undefined): string | nu
   const subtag = lowered.split(/[-_]/)[0];
   if (/^[a-z]{2}$/.test(subtag)) return isKnownTwoLetterCode(subtag) ? subtag : null;
   // Never truncated: "eee" is junk, and cutting it to "ee" would name Ewe.
-  if (/^[a-z]{3}$/.test(subtag)) return ISO_639_2_TO_1[subtag] ?? (THREE_LETTER_TRUNCATING.has(subtag) ? subtag.slice(0, 2) : twoLetterAlias(subtag));
-  return REQUEST_LANGUAGE_CODES.find((code) => languageNamesOf(code).includes(lowered)) ?? null;
+  if (/^[a-z]{3}$/.test(subtag)) {
+    return ISO_639_2_TO_1[subtag] ?? (THREE_LETTER_TRUNCATING.has(subtag) ? subtag.slice(0, 2) : (twoLetterAlias(subtag) ?? threeLetterLanguage(subtag)));
+  }
+  // A name, with any region after it left out: "English (US)" is English.
+  const name = lowered.replace(/\s*[(\[].*$/, "").trim();
+  return allTwoLetterCodes().find((code) => languageNamesOf(code).includes(name)) ?? null;
+}
+
+/**
+ * Whether a string is a well-formed language tag naming a real language ("en", "en-US", "pt-BR",
+ * "fil", "yue-HK"), as opposed to a name or junk. What a file states as such is kept as it is.
+ */
+export function isLanguageTag(value: string | null | undefined): boolean {
+  const trimmed = value?.trim();
+  if (!trimmed || !/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$/.test(trimmed)) return false;
+  try {
+    Intl.getCanonicalLocales(trimmed.replace(/_/g, "-"));
+  } catch {
+    return false;
+  }
+  const subtag = trimmed.toLowerCase().split(/[-_]/)[0];
+  return subtag.length === 2 ? isKnownTwoLetterCode(subtag) : toRequestLanguage(subtag) !== null;
+}
+
+/** A three-letter code with no two-letter form, in its canonical spelling ("tgl" is "fil"), or null. */
+function threeLetterLanguage(code: string): string | null {
+  let canonical = code;
+  try {
+    canonical = Intl.getCanonicalLocales(code)[0] ?? code;
+  } catch {
+    return null;
+  }
+  if (!/^[a-z]{3}$/.test(canonical) || NO_LANGUAGE_SUBTAGS.has(canonical)) return null;
+  englishCodeNames ??= new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+  try {
+    const name = englishCodeNames.of(canonical);
+    return name && name.toLowerCase() !== canonical ? canonical : null;
+  } catch {
+    return null;
+  }
+}
+
+let twoLetterCodes: string[] | null = null;
+
+/** Every ISO 639-1 code the locale data knows, offered ones first. */
+function allTwoLetterCodes(): string[] {
+  if (twoLetterCodes) return twoLetterCodes;
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  const all: string[] = [];
+  for (const first of letters) for (const second of letters) all.push(first + second);
+  twoLetterCodes = [...REQUEST_LANGUAGE_CODES, ...all.filter((code) => !REQUEST_LANGUAGE_CODES.includes(code) && isKnownTwoLetterCode(code))];
+  return twoLetterCodes;
 }
 
 /** Three-letter codes whose two-letter form is their first two letters. */
