@@ -200,6 +200,36 @@ describe('Dashboard shelves fold linked editions (e2e)', { timeout: 60_000 }, ()
     await db.delete(schema.tags).where(inArray(schema.tags.id, [tag.id]));
   });
 
+  it('falls back to the other edition on the random shelf when the lowest one fails the shelf itself', async () => {
+    const user = await reader();
+    const isolated = await library('fold-random-eligible');
+    const abandonedEbook = await book(isolated, 'epub', 'Status Work', 1);
+    const audio = await book(isolated, 'm4b', 'Status Work', 2);
+    await link(abandonedEbook.id, audio.id);
+    await db.insert(schema.userBookStatus).values({ userId: user, bookId: abandonedEbook.id, status: 'abandoned' });
+
+    const [series] = await db
+      .insert(schema.bookSeries)
+      .values({ name: `Saga ${run}`, normalizedName: `saga ${run} ${randomUUID()}` })
+      .returning({ id: schema.bookSeries.id });
+    const volumeOne = await book(isolated, 'epub', 'Saga One', 5);
+    const volumeTwoEbook = await book(isolated, 'epub', 'Saga Two', 3);
+    const volumeTwoAudio = await book(isolated, 'm4b', 'Saga Two', 4);
+    await db
+      .update(schema.bookMetadata)
+      .set({ seriesId: series.id, seriesName: `Saga ${run}`, seriesIndex: '1' })
+      .where(inArray(schema.bookMetadata.bookId, [volumeOne.id]));
+    await db
+      .update(schema.bookMetadata)
+      .set({ seriesId: series.id, seriesName: `Saga ${run}`, seriesIndex: '2' })
+      .where(inArray(schema.bookMetadata.bookId, [volumeTwoEbook.id]));
+    await link(volumeTwoEbook.id, volumeTwoAudio.id);
+
+    const ids = await repo.findRandomBookIds([isolated.libraryId], user, 10);
+
+    expect(ids.sort((x, y) => x - y)).toEqual([audio.id, volumeOne.id, volumeTwoAudio.id].sort((x, y) => x - y));
+  });
+
   it('lists unlinked books on Recently Added exactly as before', async () => {
     const user = await reader();
     const isolated = await library('fold-plain');
