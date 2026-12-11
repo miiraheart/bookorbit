@@ -53,7 +53,7 @@ describe('Reverso parsing (saved real replies)', () => {
     const conjugation = parseConjugation(fixture('conjugation-rendit.html'));
     expect(conjugation.infinitive).toBe('rendre');
     expect(verbFormsOf(conjugation, 'Rendit')).toContainEqual({ mood: 'Indicatif', tense: 'Passé simple', person: 'il/elle' });
-    expect(verbFormsOf(conjugation, 'rendre')[0]).toEqual({ mood: 'Infinitif', tense: 'Présent', person: null });
+    expect(verbFormsOf(conjugation, 'rendre')).toEqual([{ mood: 'Infinitif', tense: 'Présent', person: null }]);
   });
 
   it('ignores the nearest verb the conjugator shows for a noun', () => {

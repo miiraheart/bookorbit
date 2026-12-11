@@ -154,15 +154,16 @@ export function conjugatedForms(conjugation: WordConjugation): string[] {
  */
 export function verbFormsOf(conjugation: WordConjugation, word: string): WordVerbForm[] {
   const target = normalizeWord(word);
-  const found: WordVerbForm[] = [];
-  if (target === normalizeWord(conjugation.infinitive)) found.push({ mood: 'Infinitif', tense: 'Présent', person: null });
+  const found = new Map<string, WordVerbForm>();
+  const add = (form: WordVerbForm) => found.set(`${form.mood}|${form.tense}|${form.person ?? ''}`, form);
+  if (target === normalizeWord(conjugation.infinitive)) add({ mood: 'Infinitif', tense: 'Présent', person: null });
   for (const tense of conjugation.tenses) {
     for (const entry of tense.forms) {
       const { person, form } = splitForm(entry);
-      if (form === target) found.push({ mood: tense.mood, tense: tense.tense, person });
+      if (form === target) add({ mood: tense.mood, tense: tense.tense, person });
     }
   }
-  return found;
+  return [...found.values()];
 }
 
 /** The part of speech Reverso's dictionary gives, from its first translation that has one. */
