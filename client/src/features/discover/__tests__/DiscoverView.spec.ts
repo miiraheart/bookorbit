@@ -330,9 +330,9 @@ describe('DiscoverView', () => {
       ['checking', 'Matching your editions'],
     ])
     const cards = wrapper.findAll('[data-testid="discover-card"]')
-    expect(cards[0].findAll('[data-testid="discover-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB+1'])
-    expect(cards[2].findAll('[data-testid="discover-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB', 'M4B'])
-    expect(cards[3].findAll('[data-testid="discover-format-chip"]')).toHaveLength(0)
+    expect(cards[0].findAll('[data-testid="card-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB+1'])
+    expect(cards[2].findAll('[data-testid="card-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB', 'M4B'])
+    expect(cards[3].findAll('[data-testid="card-format-chip"]')).toHaveLength(0)
     expect(wrapper.findAll('[data-testid="goodreads-remote-pill"]')).toHaveLength(0)
     expect(cards[3].find('[data-testid="discover-quick-hide"]').attributes('aria-label')).toBe('Not interested in this book')
     expect(wrapper.text()).not.toMatch(/maybe|may already/i)

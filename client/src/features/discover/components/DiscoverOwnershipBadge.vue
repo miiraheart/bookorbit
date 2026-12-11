@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen, Check, Circle, CircleDashed, Contrast, Headphones } from '@lucide/vue'
+import { Check, Circle, CircleDashed, Contrast } from '@lucide/vue'
 import type { DiscoverItem } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatKeyCode } from '@/features/book/lib/book-formats'
-import { formatChipStyle } from '@/features/book/lib/format-colors'
+import BookCardFormatsRow from '@/features/book/components/BookCardFormatsRow.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { holdingsLabel } from '../lib/discoverLabels'
 
@@ -21,8 +20,6 @@ const props = defineProps<{ item: Pick<DiscoverItem, 'bookIds' | 'holdings' | 'c
 const { t } = useI18n()
 const dt = (key: string, params: Record<string, unknown> = {}) => t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 
-const AUDIO = new Set(['M4B', 'MP3', 'M4A', 'FLAC', 'OGG', 'OPUS', 'AAC'])
-
 const state = computed<State>(() => {
   if (props.item.bookIds.length > 0) return props.item.holdings && !(props.item.holdings.ebook && props.item.holdings.audiobook) ? 'partial' : 'owned'
   return props.item.checking ? 'checking' : 'absent'
@@ -34,15 +31,7 @@ const label = computed(() => {
   return holdingsLabel(dt, props.item.holdings) ?? dt('holdings.owned')
 })
 
-const chips = computed(() => {
-  const formats = props.item.bookIds.length > 0 ? (props.item.holdings?.formats ?? []) : []
-  const ebook = formats.filter((format) => !AUDIO.has(format))
-  const audio = formats.filter((format) => AUDIO.has(format))
-  return [
-    ...(ebook.length ? [{ kind: 'ebook' as const, lead: ebook[0]!, extra: ebook.length - 1 }] : []),
-    ...(audio.length ? [{ kind: 'audiobook' as const, lead: audio[0]!, extra: audio.length - 1 }] : []),
-  ]
-})
+const ownKeys = computed(() => (props.item.bookIds.length > 0 ? (props.item.holdings?.formats ?? []).map((format) => format.toLowerCase()) : []))
 
 const ICON = { owned: Check, partial: Contrast, absent: Circle, checking: CircleDashed }
 const TONE: Record<State, string> = {
@@ -70,18 +59,6 @@ const TONE: Record<State, string> = {
       </TooltipTrigger>
       <TooltipContent>{{ label }}</TooltipContent>
     </Tooltip>
-    <span v-if="chips.length" class="absolute right-1.5 bottom-1.5 flex flex-wrap items-center justify-end gap-0.5" data-testid="discover-format-chips">
-      <span
-        v-for="chip in chips"
-        :key="chip.kind"
-        class="inline-flex h-4 items-center gap-0.5 rounded-xs px-1 text-[8px] leading-none font-semibold tracking-wider text-white shadow-sm"
-        :style="formatChipStyle(chip.lead.toLowerCase(), 'solid')"
-        data-testid="discover-format-chip"
-      >
-        <component :is="chip.kind === 'ebook' ? BookOpen : Headphones" class="size-2.5 shrink-0" :stroke-width="2.5" aria-hidden="true" />
-        <span>{{ formatKeyCode(chip.lead.toLowerCase()) }}</span>
-        <span v-if="chip.extra > 0" class="opacity-90">+{{ chip.extra }}</span>
-      </span>
-    </span>
+    <BookCardFormatsRow v-if="ownKeys.length" :own-keys="ownKeys" />
   </span>
 </template>
