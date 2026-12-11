@@ -1,17 +1,11 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { stat } from 'fs/promises';
 
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { DB } from '../../db';
-import * as schema from '../../db/schema';
 import { AppSettingsService } from '../app-settings/app-settings.service';
-import { METADATA_AUDIO_FORMATS } from './metadata-extraction.service';
+import { AudioBitrateBackfillRepository } from './audio-bitrate-backfill.repository';
 import { MetadataService } from './metadata.service';
-
-type Db = NodePgDatabase<typeof schema>;
 
 const SETTING_KEY = 'audio_bitrate_backfill';
 const VERSION = 1;
@@ -44,7 +38,7 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
   private running: Promise<AudioBitrateBackfillTotals> | null = null;
 
   constructor(
-    @Inject(DB) private readonly db: Db,
+    private readonly repository: AudioBitrateBackfillRepository,
     private readonly appSettings: AppSettingsService,
     private readonly metadata: MetadataService,
   ) {}
@@ -103,13 +97,7 @@ export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnMo
   }
 
   private nextBatch(afterId: number): Promise<Array<{ id: number; absolutePath: string }>> {
-    const files = schema.bookFiles;
-    return this.db
-      .select({ id: files.id, absolutePath: files.absolutePath })
-      .from(files)
-      .where(and(gt(files.id, afterId), eq(files.role, 'content'), inArray(files.format, [...METADATA_AUDIO_FORMATS]), isNull(files.bitrateKbps)))
-      .orderBy(asc(files.id))
-      .limit(BATCH_SIZE);
+    return this.repository.audioFilesWithoutBitrate(afterId, BATCH_SIZE);
   }
 
   private logFailure(error: unknown, startedAt: number, fileId?: number): void {

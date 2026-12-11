@@ -9,6 +9,7 @@ import { BookCoverStoreModule } from '../book-cover-store/book-cover-store.modul
 import { EmbeddingModule } from '../embedding/embedding.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
 import { NarratorModule } from '../narrator/narrator.module';
+import { AudioBitrateBackfillRepository } from './audio-bitrate-backfill.repository';
 import { AudioBitrateBackfillService } from './audio-bitrate-backfill.service';
 import { ComicMetadataRepository } from './comic-metadata.repository';
 import { CoverSlotReconciler } from './cover-slot-reconciler.service';
@@ -35,6 +36,7 @@ import { MetadataService } from './metadata.service';
     ComicMetadataRepository,
     CoverSlotReconciler,
     AudioBitrateBackfillService,
+    AudioBitrateBackfillRepository,
   ],
   exports: [RegexMetadataService, MetadataService, MetadataExtractionService, MetadataEventsService, ComicMetadataRepository, CoverSlotReconciler],
 })
