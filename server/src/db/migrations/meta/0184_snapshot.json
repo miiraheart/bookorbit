@@ -1,6 +1,6 @@
 {
-  "id": "2355f843-937f-4f84-b3b5-2536f23fd004",
-  "prevId": "ecced31d-d7e2-4cd1-acff-75ac9d410341",
+  "id": "ecced31d-d7e2-4cd1-acff-75ac9d410341",
+  "prevId": "84efeb56-b582-48ef-951e-7bdbf4c7fe4f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -31162,12 +31162,6 @@
           "type": "varchar(10)",
           "primaryKey": false,
           "notNull": false
-        },
-        "votes": {
-          "name": "votes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -31364,20 +31358,6 @@
           "type": "varchar(10)",
           "primaryKey": false,
           "notNull": false
-        },
-        "languages": {
-          "name": "languages",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "genre_tabs": {
-          "name": "genre_tabs",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "first_seen_at": {
           "name": "first_seen_at",
@@ -31580,222 +31560,6 @@
           "value": "\"push_vapid_keys\".\"id\" = 1"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.discover_book_details": {
-      "name": "discover_book_details",
-      "schema": "",
-      "columns": {
-        "source_id": {
-          "name": "source_id",
-          "type": "varchar(64)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "candidate": {
-          "name": "candidate",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.discover_chart_snapshots": {
-      "name": "discover_chart_snapshots",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "feed_key": {
-          "name": "feed_key",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chart_date": {
-          "name": "chart_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rank": {
-          "name": "rank",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "discover_chart_snapshots_feed_date_item_idx": {
-          "name": "discover_chart_snapshots_feed_date_item_idx",
-          "columns": [
-            {
-              "expression": "feed_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "chart_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "discover_chart_snapshots_item_id_idx": {
-          "name": "discover_chart_snapshots_item_id_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "discover_chart_snapshots_item_id_discover_items_id_fk": {
-          "name": "discover_chart_snapshots_item_id_discover_items_id_fk",
-          "tableFrom": "discover_chart_snapshots",
-          "tableTo": "discover_items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.discover_lists": {
-      "name": "discover_lists",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(20)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "book_count": {
-          "name": "book_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "voters": {
-          "name": "voters",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "covers": {
-          "name": "covers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "tag_ranks": {
-          "name": "tag_ranks",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "catalogue_seen_at": {
-          "name": "catalogue_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pages": {
-          "name": "pages",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "has_more": {
-          "name": "has_more",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
