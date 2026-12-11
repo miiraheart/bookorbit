@@ -2,7 +2,7 @@ import { BadRequestException, Logger, ServiceUnavailableException } from '@nestj
 import * as webPush from 'web-push';
 
 import type { PushTarget } from './push.repository';
-import { MAX_PUSH_SUBSCRIPTIONS_PER_USER, PUSH_SEND_CONCURRENCY, PUSH_TTL_SECONDS, PushService } from './push.service';
+import { MAX_PUSH_SUBSCRIPTIONS_PER_USER, PUSH_FAILURE_PRUNE_POLICY, PUSH_SEND_CONCURRENCY, PUSH_TTL_SECONDS, PushService } from './push.service';
 
 vi.mock('web-push', () => ({ sendNotification: vi.fn(), generateVAPIDKeys: vi.fn() }));
 
@@ -52,7 +52,7 @@ describe('PushService', () => {
       pruneUserSubscriptions: vi.fn().mockResolvedValue(0),
       deleteSubscription: vi.fn().mockResolvedValue(true),
       findTargets: vi.fn().mockResolvedValue([]),
-      recordOutcomes: vi.fn().mockResolvedValue(undefined),
+      recordOutcomes: vi.fn().mockResolvedValue({ pruned: 0 }),
     };
     sendNotification.mockResolvedValue({ statusCode: 201, body: '', headers: {} });
     service = new PushService(repo as never, { appUrl: 'https://books.example.org' } as never);
@@ -132,7 +132,7 @@ describe('PushService', () => {
         }),
       );
       expect(PUSH_TTL_SECONDS).toBe(86_400);
-      expect(repo.recordOutcomes).toHaveBeenCalledWith({ succeeded: [1], failed: [], expired: [] });
+      expect(repo.recordOutcomes).toHaveBeenCalledWith({ succeeded: [1], failed: [], expired: [] }, PUSH_FAILURE_PRUNE_POLICY);
     });
 
     it('uses the explicit VAPID subject setting when present', async () => {
@@ -181,7 +181,7 @@ describe('PushService', () => {
       const result = await service.sendToUsers([{ userId: 1, message }]);
 
       expect(result).toEqual({ devices: 4, sent: 1, failed: 1, expired: 2 });
-      expect(repo.recordOutcomes).toHaveBeenCalledWith({ succeeded: [1], failed: [4], expired: [2, 3] });
+      expect(repo.recordOutcomes).toHaveBeenCalledWith({ succeeded: [1], failed: [4], expired: [2, 3] }, PUSH_FAILURE_PRUNE_POLICY);
     });
 
     it('sends each user only their own message', async () => {

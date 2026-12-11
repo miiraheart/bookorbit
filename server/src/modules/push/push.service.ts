@@ -8,13 +8,15 @@ import { appConfig } from '../../config/config';
 import { ConcurrencyGate, GateQueueFullError } from './lib/concurrency-gate';
 import { buildPushMessage, isAllowedPushEndpoint, pushEndpointHost } from './lib/push-message';
 import { resolveVapidSubject, VAPID_SUBJECT_SETTING } from './lib/vapid-subject';
-import { PushRepository, type PushTarget } from './push.repository';
+import { PushRepository, type PushPrunePolicy, type PushTarget } from './push.repository';
 
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 20;
 export const PUSH_SEND_CONCURRENCY = 8;
 export const PUSH_MAX_WAITING_SENDS = 500;
 export const PUSH_TTL_SECONDS = 24 * 60 * 60;
 const PUSH_SEND_TIMEOUT_MS = 10_000;
+/** A device that keeps failing is dropped once it has not received anything for a week. */
+export const PUSH_FAILURE_PRUNE_POLICY: PushPrunePolicy = { minFailures: 10, quietDays: 7 };
 const TEST_TITLE = 'BookOrbit';
 const TEST_BODY = 'Push notifications work on this device.';
 
@@ -138,9 +140,9 @@ export class PushService {
           `[push.deliver] [warn] dropped=${dropped} devices=${result.devices} queueCap=${PUSH_MAX_WAITING_SENDS} - push queue full, oldest sends dropped`,
         );
       }
-      await this.repo.recordOutcomes(ids);
+      const { pruned } = await this.repo.recordOutcomes(ids, PUSH_FAILURE_PRUNE_POLICY);
       this.logger.log(
-        `[push.deliver] [end] users=${byUser.size} devices=${result.devices} sent=${result.sent} failed=${result.failed} expired=${result.expired} dropped=${dropped} durationMs=${Date.now() - startedAt} - push delivery completed`,
+        `[push.deliver] [end] users=${byUser.size} devices=${result.devices} sent=${result.sent} failed=${result.failed} expired=${result.expired} dropped=${dropped} pruned=${pruned} durationMs=${Date.now() - startedAt} - push delivery completed`,
       );
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';

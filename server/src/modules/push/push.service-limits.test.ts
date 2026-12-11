@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import * as webPush from 'web-push';
 
 import type { PushTarget } from './push.repository';
-import { PUSH_MAX_WAITING_SENDS, PUSH_SEND_CONCURRENCY, PushService } from './push.service';
+import { PUSH_FAILURE_PRUNE_POLICY, PUSH_MAX_WAITING_SENDS, PUSH_SEND_CONCURRENCY, PushService } from './push.service';
 
 vi.mock('web-push', () => ({ sendNotification: vi.fn(), generateVAPIDKeys: vi.fn() }));
 
@@ -28,6 +28,7 @@ describe('PushService queue limits', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
   let service: PushService;
   let warnings: string[];
+  let infos: string[];
   let sentTo: number[];
   let releases: Array<() => void>;
 
@@ -40,11 +41,14 @@ describe('PushService queue limits', () => {
     repo = {
       findVapidKeys: vi.fn().mockResolvedValue({ id: 1, publicKey: 'BPublicKey', privateKey: 'private-secret', createdAt: new Date() }),
       findTargets: vi.fn(),
-      recordOutcomes: vi.fn().mockResolvedValue(undefined),
+      recordOutcomes: vi.fn().mockResolvedValue({ pruned: 0 }),
     };
     service = new PushService(repo as never, { appUrl: 'https://books.example.org' } as never);
     warnings = [];
-    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    infos = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((msg: unknown) => {
+      infos.push(String(msg));
+    });
     vi.spyOn(Logger.prototype, 'warn').mockImplementation((msg: unknown) => {
       warnings.push(String(msg));
     });
@@ -107,5 +111,18 @@ describe('PushService queue limits', () => {
     await drain();
     expect(await test).toEqual({ devices: 1, sent: 1, failed: 0, expired: 0 });
     await Promise.all([background, more]);
+  });
+
+  it('asks the repository to prune devices after 10 failures and a quiet week, and logs the count', async () => {
+    repo.findTargets.mockResolvedValue([target(1, 1), target(2, 1)]);
+    repo.recordOutcomes.mockResolvedValue({ pruned: 1 });
+    sendNotification.mockRejectedValue(Object.assign(new Error('Received unexpected response code'), { name: 'WebPushError', statusCode: 500 }));
+
+    const result = await service.sendToUsers([{ userId: 1, message }]);
+
+    expect(PUSH_FAILURE_PRUNE_POLICY).toEqual({ minFailures: 10, quietDays: 7 });
+    expect(result).toEqual({ devices: 2, sent: 0, failed: 2, expired: 0 });
+    expect(repo.recordOutcomes).toHaveBeenCalledWith({ succeeded: [], failed: [1, 2], expired: [] }, PUSH_FAILURE_PRUNE_POLICY);
+    expect(infos.find((line) => line.includes('[push.deliver] [end]'))).toContain('pruned=1');
   });
 });
