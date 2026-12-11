@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { lyricsWindow, type LyricsLine } from '../lib/lyrics'
+import { fragmentId, lyricsWindow, type LyricsLine } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 
 const props = defineProps<{
@@ -49,6 +49,8 @@ watch(
 )
 onUnmounted(() => style.remove())
 
+const currentId = computed(() => fragmentId(props.currentFragment))
+
 const family = computed(() => props.fontFamily ?? 'serif')
 const currentSize = computed(() => `min(${Math.round(props.fontSize * props.scale)}px, 12vw)`)
 const sideSize = computed(() => `min(${Math.round(props.fontSize * Math.max(1, props.scale * 0.62))}px, 7vw)`)
@@ -73,7 +75,12 @@ const sideSize = computed(() => `min(${Math.round(props.fontSize * Math.max(1, p
       >
         {{ line.text }}
       </button>
-      <p v-if="view.current" class="font-semibold" :style="{ fontSize: currentSize }" data-testid="lyrics-current">{{ view.current.text }}</p>
+      <p v-if="view.current" class="font-semibold" :style="{ fontSize: currentSize }" data-testid="lyrics-current">
+        <template v-for="(part, index) in view.current.parts" :key="part.fragment">
+          <span v-if="index > 0"> </span>
+          <span :class="view.current.parts.length > 1 && fragmentId(part.fragment) === currentId ? 'lyrics-now' : undefined">{{ part.text }}</span>
+        </template>
+      </p>
       <p v-else class="text-base opacity-60">{{ ct('readAlong.lyricsLoading') }}</p>
       <button
         v-for="line in view.next"
@@ -103,6 +110,11 @@ const sideSize = computed(() => `min(${Math.round(props.fontSize * Math.max(1, p
   background: transparent;
   transition: opacity 0.2s ease;
   overflow-wrap: anywhere;
+}
+.lyrics-now {
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
 }
 .lyrics-line:focus-visible {
   outline: 2px solid currentColor;
