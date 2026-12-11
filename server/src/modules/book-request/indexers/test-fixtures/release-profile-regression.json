@@ -1,0 +1,509 @@
+{
+  "note": "Live release profiles read 2026-12-10 and the tier, score and rejection d829a95e produced for each candidate before the edition conditions existed.",
+  "profiles": {
+    "ebook": [
+      {
+        "id": "de50159b-5be0-4023-b480-c09d6effa478",
+        "name": "EPUB",
+        "conditions": {
+          "formats": [
+            "epub"
+          ]
+        }
+      }
+    ],
+    "audiobook": [
+      {
+        "id": "37e650ca-c995-454a-88c2-7f0f34c7a475",
+        "name": "M4B",
+        "conditions": {
+          "formats": [
+            "m4b"
+          ]
+        }
+      },
+      {
+        "id": "fac2d7c5-c337-479b-ab54-36d52bc5278d",
+        "name": "MP3 / M4A",
+        "conditions": {
+          "formats": [
+            "mp3",
+            "m4a"
+          ]
+        }
+      }
+    ]
+  },
+  "requests": {
+    "audiobook": {
+      "title": "The Fellowship of the Ring",
+      "authors": [
+        "J. R. R. Tolkien"
+      ],
+      "seriesName": "The Lord of the Rings",
+      "seriesIndex": 1,
+      "isbn13": null,
+      "isbn10": null,
+      "isbns": [],
+      "mediaKind": "audiobook",
+      "preferredFormats": [
+        "m4b"
+      ],
+      "language": "en"
+    },
+    "ebook": {
+      "title": "The Fellowship of the Ring",
+      "authors": [
+        "J. R. R. Tolkien"
+      ],
+      "seriesName": "The Lord of the Rings",
+      "seriesIndex": 1,
+      "isbn13": "9780547928210",
+      "isbn10": null,
+      "isbns": [
+        "9780547928210"
+      ],
+      "mediaKind": "ebook",
+      "preferredFormats": [
+        "epub"
+      ],
+      "language": "en"
+    }
+  },
+  "cases": [
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-1",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring (read by Andy Serkis) [m4b] [FL]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "m4b",
+        "language": "en",
+        "sizeBytes": 1200000000,
+        "seeders": 140,
+        "leechers": 2,
+        "grabs": 900,
+        "freeleech": true,
+        "alreadyGrabbed": false,
+        "fileCount": 4
+      },
+      "expected": {
+        "rejected": null,
+        "score": 100,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-2",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring (read by Rob Inglis) [mp3]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "mp3",
+        "language": "en",
+        "sizeBytes": 600000000,
+        "seeders": 35,
+        "leechers": 0,
+        "grabs": 300,
+        "freeleech": false,
+        "fileCount": 40
+      },
+      "expected": {
+        "rejected": null,
+        "score": 82,
+        "tier": 1,
+        "tierName": "MP3 / M4A",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-3",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring [m4a]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "m4a mp3",
+        "language": "en",
+        "sizeBytes": 500000000,
+        "seeders": 5,
+        "leechers": 0,
+        "freeleech": false,
+        "fileCount": 22
+      },
+      "expected": {
+        "rejected": null,
+        "score": 77,
+        "tier": 1,
+        "tierName": "MP3 / M4A",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-4",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring (Dramatized Adaptation) [m4b]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "m4b",
+        "language": "en",
+        "sizeBytes": 800000000,
+        "seeders": 12,
+        "leechers": 1,
+        "freeleech": false,
+        "fileCount": 3
+      },
+      "expected": {
+        "rejected": null,
+        "score": 90,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-5",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring (Abridged) [mp3]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "mp3",
+        "language": "en",
+        "sizeBytes": 150000000,
+        "seeders": 8,
+        "leechers": 0,
+        "freeleech": false
+      },
+      "expected": {
+        "rejected": null,
+        "score": 58,
+        "tier": 1,
+        "tierName": "MP3 / M4A",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-6",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring [m4b] [VIP FL]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "m4b",
+        "language": "en",
+        "sizeBytes": 1000000000,
+        "seeders": 60,
+        "leechers": 0,
+        "freeleech": true,
+        "vipOnly": true,
+        "narrators": [
+          "Phil Dragash"
+        ],
+        "dramatized": true,
+        "abridged": false
+      },
+      "expected": {
+        "rejected": null,
+        "score": 100,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 34,
+        "guid": "https://abb.example/abss/fellowship/",
+        "title": "The Fellowship of the Ring - J.R.R. Tolkien [mp3 64 Kbps]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J.R.R. Tolkien",
+        "format": "mp3",
+        "language": "en",
+        "sizeBytes": 480000000,
+        "seeders": null,
+        "leechers": null
+      },
+      "expected": {
+        "rejected": null,
+        "score": 77,
+        "tier": 1,
+        "tierName": "MP3 / M4A",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 34,
+        "guid": "https://abb.example/abss/fellowship-ga/",
+        "title": "The Fellowship of the Ring (GraphicAudio) - J.R.R. Tolkien [m4b 128 Kbps]",
+        "bookTitle": "The Fellowship of the Ring (GraphicAudio)",
+        "author": "J.R.R. Tolkien",
+        "format": "m4b",
+        "sizeBytes": 900000000,
+        "seeders": null,
+        "leechers": null
+      },
+      "expected": {
+        "rejected": null,
+        "score": 69,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 7,
+        "guid": "7:abc",
+        "title": "The Fellowship of the Ring by J.R.R. Tolkien [ENG / M4B]",
+        "sizeBytes": 1100000000,
+        "seeders": 22,
+        "leechers": 3,
+        "freeleech": false,
+        "grabs": 50
+      },
+      "expected": {
+        "rejected": null,
+        "score": 83,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 7,
+        "guid": "7:def",
+        "title": "J.R.R. Tolkien - The Fellowship of the Ring Narrated by Rob Inglis Unabridged MP3",
+        "sizeBytes": 700000000,
+        "seeders": 3,
+        "leechers": 1,
+        "freeleech": false
+      },
+      "expected": {
+        "rejected": null,
+        "score": 55,
+        "tier": 1,
+        "tierName": "MP3 / M4A",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 7,
+        "guid": "7:ghi",
+        "title": "The Two Towers by J.R.R. Tolkien [ENG / M4B]",
+        "sizeBytes": 1100000000,
+        "seeders": 30,
+        "leechers": 0,
+        "freeleech": false
+      },
+      "expected": {
+        "rejected": null,
+        "score": 50,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 7,
+        "guid": "7:jkl",
+        "title": "Tolkien - Fellowship of the Ring sample [FLAC]",
+        "sizeBytes": 30000000,
+        "seeders": 1,
+        "leechers": 0,
+        "freeleech": false
+      },
+      "expected": {
+        "rejected": null,
+        "score": 65,
+        "tier": null,
+        "tierName": null,
+        "mismatchTier": 0
+      }
+    },
+    {
+      "medium": "audiobook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-7",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring [m4b]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "m4b",
+        "language": "en",
+        "sizeBytes": 2000000000,
+        "seeders": 9,
+        "leechers": 0,
+        "freeleech": false,
+        "audio": {
+          "bitrateKbps": 64,
+          "bitrateMode": "CBR",
+          "channels": 1,
+          "samplingRateHz": 44100,
+          "durationSeconds": null,
+          "chapterCount": 22
+        }
+      },
+      "expected": {
+        "rejected": null,
+        "score": 90,
+        "tier": 0,
+        "tierName": "M4B",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "ebook",
+      "candidate": {
+        "indexerId": 2,
+        "guid": "d41d8cd98f00b204e9800998ecf8427e",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring [epub]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "epub",
+        "language": "en",
+        "sizeBytes": 2500000,
+        "seeders": null,
+        "leechers": null,
+        "grabs": 1200,
+        "publishedAt": "2012-01-01T00:00:00Z",
+        "publishedPrecision": "year"
+      },
+      "expected": {
+        "rejected": null,
+        "score": 93,
+        "tier": 0,
+        "tierName": "EPUB",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "ebook",
+      "candidate": {
+        "indexerId": 2,
+        "guid": "0cc175b9c0f1b6a831c399e269772661",
+        "title": "Tolkien, J. R. R. - The Fellowship of the Ring [pdf]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "Tolkien, J. R. R.",
+        "format": "pdf",
+        "language": "en",
+        "sizeBytes": 9000000,
+        "seeders": null,
+        "leechers": null,
+        "grabs": 30
+      },
+      "expected": {
+        "rejected": null,
+        "score": 82,
+        "tier": null,
+        "tierName": null,
+        "mismatchTier": 0
+      }
+    },
+    {
+      "medium": "ebook",
+      "candidate": {
+        "indexerId": 1,
+        "guid": "mam-20",
+        "title": "J. R. R. Tolkien - The Fellowship of the Ring [epub] [FL]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J. R. R. Tolkien",
+        "format": "azw3 epub mobi",
+        "language": "en",
+        "sizeBytes": 4000000,
+        "seeders": 80,
+        "leechers": 0,
+        "freeleech": true,
+        "fileCount": 5,
+        "isbn": "9780547928210"
+      },
+      "expected": {
+        "rejected": null,
+        "score": 100,
+        "tier": 0,
+        "tierName": "EPUB",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "ebook",
+      "candidate": {
+        "indexerId": 9,
+        "guid": "irc-1",
+        "title": "J.R.R. Tolkien - The Fellowship of the Ring [epub]",
+        "bookTitle": "The Fellowship of the Ring",
+        "author": "J.R.R. Tolkien",
+        "format": "epub",
+        "sizeBytes": 1800000,
+        "seeders": null,
+        "leechers": null
+      },
+      "expected": {
+        "rejected": null,
+        "score": 83,
+        "tier": 0,
+        "tierName": "EPUB",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "ebook",
+      "candidate": {
+        "indexerId": 7,
+        "guid": "7:xyz",
+        "title": "The Fellowship of the Ring Study Guide by SparkNotes [EPUB]",
+        "sizeBytes": 800000,
+        "seeders": 4,
+        "leechers": 0,
+        "freeleech": false
+      },
+      "expected": {
+        "rejected": null,
+        "score": 44,
+        "tier": 0,
+        "tierName": "EPUB",
+        "mismatchTier": null
+      }
+    },
+    {
+      "medium": "ebook",
+      "candidate": {
+        "indexerId": 7,
+        "guid": "7:fr",
+        "title": "La Communaut\u00e9 de l'Anneau - J.R.R. Tolkien [FRE / EPUB]",
+        "sizeBytes": 3000000,
+        "seeders": 10,
+        "leechers": 0,
+        "freeleech": false
+      },
+      "expected": {
+        "rejected": "in FRE, not en",
+        "score": 47,
+        "tier": 0,
+        "tierName": "EPUB",
+        "mismatchTier": null
+      }
+    }
+  ]
+}

@@ -14,7 +14,7 @@ import { useGoodreadsShelves } from './useGoodreadsShelves'
 import { useGoodreadsSync } from './useGoodreadsSync'
 import { GOODREADS_MESSAGE_ROOT, goodreadsShelfLabel } from '../i18n'
 import { cancelSummary, cancellableRequestIds, requestRows, requestableRows, type HeldRequest } from '../lib/bulk'
-import { announceGoodreadsRequest, announceHeldRequest, settledOnShelf } from '../lib/requestToast'
+import { announceGoodreadsRequest, announceHeldRequest, joinedRequestId, settledOnShelf } from '../lib/requestToast'
 
 export type GoodreadsViewMode = 'grid' | 'list'
 
@@ -152,7 +152,8 @@ export function useGoodreadsPage() {
         settled: settledOnShelf(outcome),
         message: gt('requested', { title: row.title }),
         again: requestAnyway ? null : () => void handleRequest(row, kind, true),
-      })
+        joinedRequestId: joinedRequestId(outcome),
+      }, router)
       return true
     } catch (reason) {
       if (announceHeldRequest(t, router, reason, requestAnyway ? null : () => void handleRequest(row, kind, true))) return false

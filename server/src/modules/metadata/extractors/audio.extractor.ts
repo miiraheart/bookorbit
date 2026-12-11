@@ -42,6 +42,8 @@ export interface AudioChapterProbe {
 export interface AudioFileProbe extends AudioChapterProbe {
   /** Whole seconds, the precision every stored per-file length uses. */
   durationSeconds: number | null;
+  /** The file's average bitrate in whole kbit/s, where the reader reported one. */
+  bitrateKbps: number | null;
 }
 
 interface FfprobeStream {
@@ -59,6 +61,7 @@ interface FfprobeOutput {
   format?: {
     format_name?: string;
     duration?: string;
+    bit_rate?: string;
     tags?: Record<string, string>;
   };
   streams?: FfprobeStream[];
@@ -243,7 +246,7 @@ async function probeAudioFileInProcess(absolutePath: string): Promise<AudioFileP
       mapped.push({ title, startMs });
     }
 
-    return { chapters: mapped, durationMs: Math.round(seconds * 1000), durationSeconds: Math.round(seconds) };
+    return { chapters: mapped, durationMs: Math.round(seconds * 1000), durationSeconds: Math.round(seconds), bitrateKbps: toKbps(format.bitrate) };
   } catch {
     return null;
   }
@@ -261,10 +264,18 @@ async function probeAudioFileWithFfprobe(absolutePath: string): Promise<AudioFil
       chapters: mapChapters(data.chapters ?? []),
       durationMs: parseDurationMs(data.format?.duration),
       durationSeconds: parseDurationSeconds(data.format?.duration),
+      bitrateKbps: toKbps(Number(data.format?.bit_rate)),
     };
   } catch {
     return null;
   }
+}
+
+/** Bits per second as whole kbit/s, or null for a missing or implausible figure. */
+function toKbps(bitsPerSecond: number | undefined): number | null {
+  if (bitsPerSecond === undefined || !Number.isFinite(bitsPerSecond) || bitsPerSecond <= 0) return null;
+  const kbps = Math.round(bitsPerSecond / 1000);
+  return kbps >= 1 && kbps <= 10_000 ? kbps : null;
 }
 
 export async function probeAudioChapters(absolutePath: string, reader: AudioProbeReader = 'ffprobe'): Promise<AudioChapterProbe> {

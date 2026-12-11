@@ -13,6 +13,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-data.module';
 import { UploadModule } from '../upload/upload.module';
 import { UserModule } from '../user/user.module';
+import { UserPreferencesModule } from '../user-preferences/user-preferences.module';
 import { WorkMatchModule } from '../work-match/work-match.module';
 import { BookRequestAdminController } from './book-request-admin.controller';
 import { BookRequestAutomationController } from './book-request-automation.controller';
@@ -103,6 +104,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     WorkMatchModule,
     BookLinkModule,
     ReadAloudPairsDataModule,
+    UserPreferencesModule,
     forwardRef(() => NotificationModule),
   ],
   controllers: [

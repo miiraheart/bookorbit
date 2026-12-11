@@ -899,6 +899,30 @@ describe('RequestSearchPanel free-text fallback', () => {
       expect(state.submitFreeText).not.toHaveBeenCalled()
     })
 
+    it('offers to open the request when the typed title is one this person already asked for', async () => {
+      state.checkFreeText.mockResolvedValue({ ownedBookId: null, existingRequestId: 151, alreadySubscribed: true })
+
+      const wrapper = await typeTitle(await render())
+      await settleHint(wrapper)
+
+      const link = wrapper.get('[data-test="free-text-open-request"]')
+      expect(link.text()).toBe('Open request')
+      expect(wrapper.findAllComponents(RouterLinkStub).find((item) => item.attributes('data-test') === 'free-text-open-request')?.props('to')).toEqual({
+        name: 'book-request-detail',
+        params: { id: 151 },
+        query: { tab: 'mine' },
+      })
+    })
+
+    it('does not link a request somebody else made', async () => {
+      state.checkFreeText.mockResolvedValue({ ownedBookId: null, existingRequestId: 5, alreadySubscribed: false })
+
+      const wrapper = await typeTitle(await render())
+      await settleHint(wrapper)
+
+      expect(wrapper.find('[data-test="free-text-open-request"]').exists()).toBe(false)
+    })
+
     it('sends it with the note to the approver and stays on the search', async () => {
       state.submitFreeText.mockResolvedValue({ request: { id: 32, userId: 7, status: 'pending' }, subscribed: false })
 

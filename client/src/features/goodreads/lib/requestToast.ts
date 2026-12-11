@@ -9,14 +9,32 @@ export function settledOnShelf(outcome: { request: { status: string }; subscribe
   return !!outcome && !outcome.subscribed && outcome.request.status === 'available'
 }
 
+/** The request a submission joined rather than created, or null. */
+export function joinedRequestId(outcome: { request: { id: number }; subscribed: boolean } | null): number | null {
+  return outcome?.subscribed ? outcome.request.id : null
+}
+
+export function requestDetailRoute(id: number) {
+  return { name: 'book-request-detail', params: { id }, query: { tab: 'mine' } }
+}
+
 /**
  * What a request from Goodreads says once it is filed, the way the request form says it. One the
- * server settled on a copy it is sure of says so, with "Request anyway" while `again` is given.
+ * server settled on a copy it is sure of says so, with "Request anyway" while `again` is given. One
+ * that joined a request somebody already made says so, with "Open request" on that request.
  */
 export function announceGoodreadsRequest(
   t: Translate,
-  answer: { settled: boolean; message: string; again: (() => void) | null },
+  answer: { settled: boolean; message: string; again: (() => void) | null; joinedRequestId?: number | null },
+  router?: Pick<Router, 'push'>,
 ): void {
+  const joined = answer.joinedRequestId ?? null
+  if (joined !== null && router) {
+    toast.success(t('bookRequests.search.joinedExisting'), {
+      action: { label: t('bookRequests.rowMenu.open'), onClick: () => void router.push(requestDetailRoute(joined)) },
+    })
+    return
+  }
   if (answer.settled && answer.again) {
     toast.success(t('bookRequests.search.alreadyInLibrary'), {
       action: { label: t('bookRequests.search.requestAnywayAction'), onClick: answer.again },

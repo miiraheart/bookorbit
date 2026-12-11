@@ -135,6 +135,16 @@ export interface PluginReleaseCandidate {
   /** A full-cast or dramatized production rather than a reading. Shown and filtered on, never scored. */
   dramatized?: boolean;
   /**
+   * The edition's publisher, where the source states one ("GraphicAudio", "Tantor Audio"). Matched
+   * by a profile's publisher condition, never scored. Ignored by hosts older than the field.
+   */
+  publisher?: string;
+  /**
+   * The source's own tags or labels for the release, matched by a profile's word conditions and
+   * never scored. Ignored by hosts older than the field.
+   */
+  tags?: string[];
+  /**
    * How many downloads of the release completed, where the source counts them. Shown, and breaks a
    * tie between equal scores and seeders. Ignored by hosts older than the field.
    */

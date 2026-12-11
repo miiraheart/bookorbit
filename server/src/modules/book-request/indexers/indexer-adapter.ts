@@ -119,6 +119,10 @@ export interface ReleaseCandidate {
   abridged?: boolean;
   /** A full-cast or dramatized production rather than a reading. */
   dramatized?: boolean;
+  /** The edition's publisher, where the indexer states one. Tiered on, never scored. */
+  publisher?: string;
+  /** The indexer's own tags for the release, matched by a tier's word conditions. */
+  tags?: string[];
   /** Completed downloads, where the indexer counts them. Breaks ties after seeders, never scored. */
   grabs?: number | null;
   /**

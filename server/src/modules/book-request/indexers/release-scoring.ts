@@ -18,6 +18,7 @@ import {
 } from '../../../common/text-match/series-position-match';
 import { normalizeTitleText, significantTokens, symmetricTitleSimilarity, tokenizeTitleText } from '../../../common/text-match/title-match';
 import type { ReleaseCandidate } from './indexer-adapter';
+import { readReleaseEdition } from './release-edition';
 import { grabsShare, seederShare } from './release-popularity';
 
 /**
@@ -141,6 +142,8 @@ export interface ScoringRequest {
    * release comes back untiered, which is what keeps the score the only axis it ever was.
    */
   tiers: readonly ReleaseTier[];
+  /** Words that keep a release out of every tier. Absent or empty blocks nothing. */
+  blockedWords?: readonly string[];
 }
 
 /**
@@ -201,6 +204,8 @@ export function toReleaseItem(scored: ScoredRelease, indexerName: string, reques
   const { candidate } = scored;
   const formats = orderByPreference(resolveFormats(candidate), request.preferredFormats);
   const fileCount = candidate.primaryFileCount ?? candidate.fileCount ?? null;
+  const edition = readReleaseEdition(candidate);
+  const blockedWords = request.blockedWords ?? [];
   const base = {
     indexerId: candidate.indexerId,
     indexerName,
@@ -213,10 +218,13 @@ export function toReleaseItem(scored: ScoredRelease, indexerName: string, reques
     format: formats[0] ?? null,
     formats,
     language: resolveLanguage(candidate),
-    narrators: candidate.narrators ?? [],
+    narrators: edition.narrators,
     series: (candidate.series ?? []).map((entry) => ({ name: entry.name, position: entry.position ?? null })),
     abridged: releaseIsAbridged(candidate),
-    dramatized: candidate.dramatized ?? false,
+    dramatized: edition.dramatized,
+    publisher: edition.publisher,
+    production: edition.production,
+    tags: edition.tags,
     grabs: candidate.grabs ?? null,
     hasCover: candidate.coverUrl !== undefined,
     fileCount,
@@ -225,18 +233,18 @@ export function toReleaseItem(scored: ScoredRelease, indexerName: string, reques
     alreadyGrabbed: candidate.alreadyGrabbed ?? false,
     publishedAt: candidate.publishedAt ?? null,
     publishedPrecision: candidate.publishedPrecision ?? null,
-    audio: candidate.audio ?? null,
+    audio: edition.audio,
   };
 
   // Matched on the shape the picker will show rather than on the raw candidate, so the tier an
   // approver reads on a row is the one the automation used to choose it.
-  const tier = matchReleaseTier(base, request.tiers);
+  const tier = matchReleaseTier(base, request.tiers, blockedWords);
   return {
     ...base,
     score: scored.score,
     tier,
     tierName: tier === null ? null : (request.tiers[tier]?.name ?? null),
-    profileMismatch: tier === null ? explainReleaseProfileMismatch(base, request.tiers) : null,
+    profileMismatch: tier === null ? explainReleaseProfileMismatch(base, request.tiers, blockedWords) : null,
     reasons: scored.reasons,
   };
 }

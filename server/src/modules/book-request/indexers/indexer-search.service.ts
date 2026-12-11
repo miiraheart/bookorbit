@@ -90,9 +90,9 @@ export class IndexerSearchService {
     // say whether anything was ever going to be searched, and "no source configured" and "every
     // source switched off" need opposite fixes.
     const [configs, sources] = await Promise.all([this.indexers.resolveEnabledConfigs(), this.indexers.countSources()]);
-    const { profiles } = await this.automationSettings.get();
+    const { profiles, blockedWords } = await this.automationSettings.get();
     const tiers = profiles[mediaKind] ?? [];
-    const { scoringRequest, availableIsbns } = prepareScoringRequest({ ...request, mediaKind }, tiers, options.overrides);
+    const { scoringRequest, availableIsbns } = prepareScoringRequest({ ...request, mediaKind }, tiers, options.overrides, blockedWords);
     const query = toQuery(scoringRequest);
 
     // A source that does not carry the requested medium is left out of the search rather than
@@ -500,6 +500,7 @@ function prepareScoringRequest(
   request: BookRequestRow & { mediaKind: BookRequestMediaKind },
   tiers: readonly ReleaseTier[],
   overrides?: ReleaseSearchOverrides,
+  blockedWords: readonly string[] = [],
 ): { scoringRequest: ScoringRequest; availableIsbns: string[] } {
   const requestIdentifiers = bookRequestSearchIsbns(request);
   const activeIsbn = overrides?.isbn !== undefined ? overrides.isbn : (requestIdentifiers[0] ?? null);
@@ -518,6 +519,7 @@ function prepareScoringRequest(
       preferredFormats: overrides?.preferredFormats ?? request.preferredFormats ?? [],
       language: overrides?.language !== undefined ? overrides.language : request.language,
       tiers,
+      blockedWords,
     },
     availableIsbns: availableIsbns.slice(0, MAX_BOOK_REQUEST_SEARCH_ISBNS),
   };

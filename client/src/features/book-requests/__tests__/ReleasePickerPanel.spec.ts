@@ -97,6 +97,9 @@ function release(overrides: Partial<ReleaseCandidateItem> = {}): ReleaseCandidat
     series: [],
     abridged: null,
     dramatized: false,
+    publisher: null,
+    production: null,
+    tags: [],
     grabs: null,
     hasCover: false,
     fileCount: null,
@@ -1222,6 +1225,21 @@ describe('ReleasePickerPanel', () => {
       expect(row(wrapper, 'Dune').find('[data-dramatized]').exists()).toBe(false)
     })
 
+    it('names a GraphicAudio production and another publisher on their rows', async () => {
+      const wrapper = await render({
+        ...EDITIONS,
+        releases: [
+          release({ guid: 'ga', title: 'Dune (GraphicAudio)', dramatized: true, publisher: 'GraphicAudio', production: 'dramatized' }),
+          release({ guid: 'tantor', title: 'Dune (Tantor)', publisher: 'Tantor Audio', narrators: ['Scott Brick'], production: 'single' }),
+        ],
+      })
+
+      expect(row(wrapper, 'Dune (GraphicAudio)').get('[data-graphic-audio]').text()).toBe('GraphicAudio')
+      expect(row(wrapper, 'Dune (GraphicAudio)').find('[data-dramatized]').exists()).toBe(false)
+      expect(row(wrapper, 'Dune (Tantor)').get('[data-publisher]').text()).toBe('Tantor Audio')
+      expect(row(wrapper, 'Dune (Tantor)').find('[data-graphic-audio]').exists()).toBe(false)
+    })
+
     it('hides abridged and dramatized releases on request', async () => {
       const wrapper = await render(EDITIONS)
       await wrapper
@@ -1393,6 +1411,31 @@ describe('ReleasePickerPanel', () => {
         query: { tab: 'automation' },
         hash: '#release-profile-ebook',
       })
+    })
+
+    it('explains a narrator and a blocked word the profile asked about', async () => {
+      const wrapper = await render({
+        ...MIXED,
+        profileActive: true,
+        releases: [
+          release({
+            narrators: ['Scott Brick'],
+            profileMismatch: {
+              tier: 0,
+              tierName: 'Kate Reading',
+              failures: [
+                { code: 'narrator', expected: ['Kate Reading'], actual: ['Scott Brick'] },
+                { code: 'blockedWord', actual: 'summary' },
+              ],
+            },
+          }),
+        ],
+      })
+
+      expect(releaseRows(wrapper)[0]!.text()).toContain('Not read by Kate Reading (+1 more)')
+      await releaseRows(wrapper)[0]!.get('button[aria-expanded]').trigger('click')
+      expect(wrapper.text()).toContain('Read by Scott Brick, not Kate Reading.')
+      expect(wrapper.text()).toContain('Its title or tags hold the blocked word “summary”.')
     })
 
     it('keeps the exact mismatch visible without linking a viewer who cannot manage profiles', async () => {

@@ -91,6 +91,8 @@ export const bookFiles = pgTable(
     role: varchar('role', { length: 20 }).notNull().default('content'),
     sortOrder: integer('sort_order'),
     durationSeconds: integer('duration_seconds'),
+    // Average audio bitrate in kbit/s, measured at scan. Null for non-audio files and until measured.
+    bitrateKbps: integer('bitrate_kbps'),
     chapterWriteProvenance: jsonb('chapter_write_provenance').$type<{
       mtimeMs: number;
       sizeBytes: number;

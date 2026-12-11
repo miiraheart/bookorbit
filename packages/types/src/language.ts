@@ -113,13 +113,47 @@ export function languagesAgree(requested: string, released: string): boolean {
  * and it is curated; this is what a *provider* may already have stated. Narrowing here to the
  * offered list would silently drop the language from any request for a book in something the
  * dropdown happens not to list, turning a filter the matcher handled perfectly well into no filter
- * at all. Anything that normalises to a plausible subtag is kept, and the matcher compares it the
- * same way it always did.
+ * at all. Any real ISO 639-1 language is kept, and the matcher compares it the same way it always did.
+ *
+ * Accepts a tag ("en-US"), a three-letter code ("eng", "fra") or a name in English or in the language
+ * itself ("English", "français"). Anything else is no language: a placeholder ("und", "xxx") or
+ * junk ("eee") must not become a filter that every release fails.
  */
 export function toRequestLanguage(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const code = normalizeLanguage(value.trim());
-  return /^[a-z]{2}$/.test(code) ? code : null;
+  const lowered = value?.trim().toLowerCase();
+  if (!lowered) return null;
+  const subtag = lowered.split(/[-_]/)[0];
+  if (/^[a-z]{2}$/.test(subtag)) return isKnownTwoLetterCode(subtag) ? subtag : null;
+  // Never truncated: "eee" is junk, and cutting it to "ee" would name Ewe.
+  if (/^[a-z]{3}$/.test(subtag)) return ISO_639_2_TO_1[subtag] ?? (THREE_LETTER_TRUNCATING.has(subtag) ? subtag.slice(0, 2) : twoLetterAlias(subtag));
+  return REQUEST_LANGUAGE_CODES.find((code) => languageNamesOf(code).includes(lowered)) ?? null;
+}
+
+/** Three-letter codes whose two-letter form is their first two letters. */
+const THREE_LETTER_TRUNCATING = new Set(["eng", "fre", "fra", "afr", "gle", "glg", "lat", "nno", "nob", "swa", "tam", "tel", "urd", "bos", "epo", "ltz", "mlt"]);
+
+/** The ISO 639-1 code a three-letter code stands for ("bel" is "be"), from the locale data itself. */
+function twoLetterAlias(code: string): string | null {
+  try {
+    const canonical = Intl.getCanonicalLocales(code)[0] ?? "";
+    return /^[a-z]{2}$/.test(canonical) && isKnownTwoLetterCode(canonical) ? canonical : null;
+  } catch {
+    return null;
+  }
+}
+
+let englishCodeNames: Intl.DisplayNames | null = null;
+
+/** Whether a two-letter code is an ISO 639-1 language, not merely two letters. */
+function isKnownTwoLetterCode(code: string): boolean {
+  if (REQUEST_LANGUAGE_CODES.includes(code)) return true;
+  englishCodeNames ??= new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+  try {
+    const name = englishCodeNames.of(code);
+    return !!name && name.toLowerCase() !== code;
+  } catch {
+    return false;
+  }
 }
 
 /** Codes that say there is no single language, which no language-specific model can use. */

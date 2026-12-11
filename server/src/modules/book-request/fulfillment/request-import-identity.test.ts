@@ -388,9 +388,18 @@ describe('requestImportIdentity', () => {
     expect(filedAs(request, HARPMAN_TAGS, null, ebook)?.language).toBe('en');
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null, ebook)?.language).toBe('en');
     expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fr' } as BookDockMetadata, null, ebook)?.language).toBe('fr');
-    expect(filedAs(request, HARPMAN_TAGS, { ...agreeing, language: 'en-GB' } as BookDockMetadata, ebook)?.language).toBe('en-GB');
+    expect(filedAs(request, HARPMAN_TAGS, { ...agreeing, language: 'en-GB' } as BookDockMetadata, ebook)?.language).toBe('en');
     expect(filedAs(request, HARPMAN_TAGS, null)?.language ?? null).toBeNull();
-    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null)?.language).toBe('und');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'und' } as BookDockMetadata, null)?.language ?? null).toBeNull();
+  });
+
+  it('files a language stated as a name or a long code as its two-letter code, and never a junk code', () => {
+    const request = { ...HARPMAN_REQUEST, language: 'en' };
+    const ebook = { isbn13: '9781473570801', isbn10: null, authors: ['Jacqueline Harpman'], language: 'fr' };
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'English' } as BookDockMetadata, null)?.language).toBe('en');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'fra' } as BookDockMetadata, null)?.language).toBe('fr');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'eee' } as BookDockMetadata, null, ebook)?.language).toBe('fr');
+    expect(filedAs(request, { ...HARPMAN_TAGS, language: 'XXX' } as BookDockMetadata, null)?.language ?? null).toBeNull();
   });
 
   describe('a French book asked for from an English interface, with no book to be made from', () => {
@@ -416,7 +425,7 @@ describe('requestImportIdentity', () => {
 
     it('keeps the French record the lookup found for an untagged file: its language, ISBN, cover and blurb', () => {
       expect(filedAs(request, { durationSeconds: 5 } as BookDockMetadata, french)).toMatchObject({
-        language: 'French',
+        language: 'fr',
         isbn13: '9782070448951',
         publisher: 'Gallimard',
         description: 'Port-Louis, Troumaron.',

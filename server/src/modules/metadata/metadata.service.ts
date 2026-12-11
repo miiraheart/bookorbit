@@ -735,17 +735,32 @@ export class MetadataService {
   }
 
   /**
-   * Saves one audio file's length and returns everything its probe read, chapters included, so a
-   * chapter merge in the same pass can reuse it. Null when the file could not be read.
+   * Saves one audio file's length and bitrate and returns everything its probe read, chapters
+   * included, so a chapter merge in the same pass can reuse it. Null when the file could not be read.
    */
   async measureAudioFile(bookId: number, absolutePath: string): Promise<AudioFileProbe | null> {
     const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
     if (probe?.durationSeconds == null) return probe;
     await this.db
       .update(schema.bookFiles)
-      .set({ durationSeconds: probe.durationSeconds })
+      .set({ durationSeconds: probe.durationSeconds, ...(probe.bitrateKbps != null ? { bitrateKbps: probe.bitrateKbps } : {}) })
       .where(and(eq(schema.bookFiles.bookId, bookId), eq(schema.bookFiles.absolutePath, absolutePath)));
     return probe;
+  }
+
+  /**
+   * Stores one file's bitrate and nothing else, keeping its `updated_at`: a file whose bytes did not
+   * change must not read as changed to anything that syncs on that timestamp. Null when no reader
+   * reported a bitrate.
+   */
+  async measureAudioBitrate(fileId: number, absolutePath: string): Promise<number | null> {
+    const probe = await probeAudioFile(absolutePath, this.audioTools.scanReader);
+    if (probe?.bitrateKbps == null) return null;
+    await this.db
+      .update(schema.bookFiles)
+      .set({ bitrateKbps: probe.bitrateKbps, updatedAt: sql`${schema.bookFiles.updatedAt}` })
+      .where(eq(schema.bookFiles.id, fileId));
+    return probe.bitrateKbps;
   }
 
   /**

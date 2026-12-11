@@ -3,8 +3,12 @@ import {
   BOOK_REQUEST_AUTOMATION_SETTING_KEYS,
   bookRequestDefaultFolderKey,
   bookRequestDefaultLibraryKey,
+  BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY,
   bookRequestReleaseProfileKey,
+  bookRequestReleaseProfileSettingsKey,
   DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS,
+  defaultReleaseProfileSettings,
+  defaultReleaseProfileSettingsByMedium,
   emptyReleaseProfiles,
 } from '@bookorbit/types';
 
@@ -63,6 +67,8 @@ describe('RequestAutomationSettingsService.get', () => {
       importFormats: 'preferred',
       destinations: NO_DESTINATIONS,
       profiles: emptyReleaseProfiles(),
+      profileSettings: defaultReleaseProfileSettingsByMedium(),
+      blockedWords: [],
     });
     expect(appSettings.getValues).toHaveBeenCalledTimes(1);
   });
@@ -290,6 +296,94 @@ describe('RequestAutomationSettingsService.resolveDestinationFor', () => {
       const { service } = makeService({ [bookRequestReleaseProfileKey('ebook')]: '{"formats":["epub"]}' });
 
       await expect(service.get()).resolves.toMatchObject({ profiles: emptyReleaseProfiles() });
+    });
+
+    it('keeps the tier row a bare list, so a build without watches reads it as before', async () => {
+      const { service, appSettings } = makeService();
+      const wish = tier({ conditions: { production: 'dramatized' as const, narrators: [' Kate Reading ', 'kate reading'], unabridgedOnly: true } });
+
+      await service.update({ profiles: { audiobook: [wish] } });
+
+      const written = JSON.parse(appSettings.setValue.mock.calls[0][1] as string) as unknown[];
+      expect(Array.isArray(written)).toBe(true);
+      expect(written).toEqual([{ ...wish, conditions: { production: 'dramatized', narrators: ['Kate Reading'], unabridgedOnly: true } }]);
+    });
+
+    it('drops an edition condition a hand-edited row made unreadable, and keeps the rest of the tier', async () => {
+      const stored = [{ id: 't1', name: 'x', conditions: { formats: ['m4b'], production: 'opera', narrators: [], mustNotContain: [3, 'sample'] } }];
+      const { service } = makeService({ [bookRequestReleaseProfileKey('audiobook')]: JSON.stringify(stored) });
+
+      const { profiles } = await service.get();
+      expect(profiles.audiobook[0].conditions).toEqual({ formats: ['m4b'], mustNotContain: ['sample'] });
+    });
+  });
+
+  describe('watch settings of a profile', () => {
+    const tiers = JSON.stringify([
+      { id: 'a', name: 'GraphicAudio', conditions: { production: 'dramatized' } },
+      { id: 'b', name: 'M4B', conditions: { formats: ['m4b'] } },
+    ]);
+    const settings = {
+      cutoffRank: 2,
+      alertMode: 'atOrAbove' as const,
+      alertMinRank: 2,
+      lowerRank: 'tell' as const,
+      patienceDays: 90,
+      foundAction: 'alert' as const,
+    };
+
+    it('reads each medium with the defaults until something is stored', async () => {
+      const { service } = makeService();
+
+      const read = await service.get();
+      expect(read.profileSettings).toEqual({ ebook: defaultReleaseProfileSettings(), audiobook: defaultReleaseProfileSettings() });
+      expect(read.blockedWords).toEqual([]);
+    });
+
+    it('stores one medium in its own row beside the tier list, checked against that list', async () => {
+      const { service, appSettings } = makeService({ [bookRequestReleaseProfileKey('audiobook')]: tiers });
+
+      await service.update({ profileSettings: { audiobook: settings } });
+
+      expect(appSettings.setValue).toHaveBeenCalledWith(bookRequestReleaseProfileSettingsKey('audiobook'), JSON.stringify(settings));
+      expect(appSettings.setValue).not.toHaveBeenCalledWith(bookRequestReleaseProfileKey('audiobook'), expect.anything());
+    });
+
+    it('checks the cutoff against the tiers sent alongside it', async () => {
+      const { service } = makeService();
+      const one = { id: 't1', name: 'M4B', conditions: { formats: ['m4b'] } };
+      const twoTiers = [one, { ...one, id: 't2' }];
+
+      await expect(service.update({ profiles: { audiobook: twoTiers }, profileSettings: { audiobook: settings } })).resolves.toBeDefined();
+      await expect(service.update({ profiles: { audiobook: [one] }, profileSettings: { audiobook: settings } })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('refuses a cutoff past the last tier rather than storing a rank the profile does not have', async () => {
+      const { service, appSettings } = makeService({ [bookRequestReleaseProfileKey('audiobook')]: tiers });
+
+      await expect(service.update({ profileSettings: { audiobook: { ...settings, cutoffRank: 3 } } })).rejects.toBeInstanceOf(BadRequestException);
+      expect(appSettings.setValue).not.toHaveBeenCalled();
+    });
+
+    it('reads a stored cutoff past a shortened profile back as its last tier, and junk fields as defaults', async () => {
+      const stored = { ...settings, cutoffRank: 5, alertMode: 'loud', patienceDays: -4 };
+      const { service } = makeService({
+        [bookRequestReleaseProfileKey('audiobook')]: tiers,
+        [bookRequestReleaseProfileSettingsKey('audiobook')]: JSON.stringify(stored),
+      });
+
+      const { profileSettings } = await service.get();
+      expect(profileSettings.audiobook).toEqual({ ...settings, cutoffRank: 2, alertMode: 'cutoff', patienceDays: null });
+    });
+
+    it('stores blocked words trimmed and once each', async () => {
+      const { service, appSettings } = makeService();
+
+      await service.update({ blockedWords: [' summary ', 'Summary', 'study  guide', ''] });
+
+      expect(appSettings.setValue).toHaveBeenCalledWith(BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY, JSON.stringify(['summary', 'study guide']));
     });
   });
 });

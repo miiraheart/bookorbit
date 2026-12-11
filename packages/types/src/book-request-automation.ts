@@ -1,6 +1,7 @@
 import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind } from "./book-request";
 import { emptyRequestDestinationDefaults, type RequestDestinationDefaults } from "./book-request-destination";
 import { emptyReleaseProfiles, type ReleaseProfiles } from "./book-request-profile";
+import { defaultReleaseProfileSettingsByMedium, type ReleaseProfileSettings, type ReleaseProfileSettingsByMedium } from "./release-profile-settings";
 
 /**
  * Instance-level automation for book requests: whether BookOrbit may grab a release without an
@@ -54,7 +55,23 @@ export function bookRequestReleaseProfileKey(mediaKind: BookRequestMediaKind): s
   return `book_request_release_profile_${mediaKind}`;
 }
 
-export const BOOK_REQUEST_PROFILE_SETTING_KEYS: string[] = BOOK_REQUEST_MEDIA_KINDS.map(bookRequestReleaseProfileKey);
+/**
+ * The watch behaviour of one medium's profile (cutoff, alerts, patience), in its own row beside the
+ * tier list rather than inside it: the tier row stays the bare list older builds read, so a build
+ * that knows nothing of watches never sees a shape it would discard.
+ */
+export function bookRequestReleaseProfileSettingsKey(mediaKind: BookRequestMediaKind): string {
+  return `book_request_release_profile_settings_${mediaKind}`;
+}
+
+/** Words that keep a release out of every tier of every profile, such as "summary" or "sample". */
+export const BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY = "book_request_release_blocked_words";
+
+export const BOOK_REQUEST_PROFILE_SETTING_KEYS: string[] = [
+  ...BOOK_REQUEST_MEDIA_KINDS.map(bookRequestReleaseProfileKey),
+  ...BOOK_REQUEST_MEDIA_KINDS.map(bookRequestReleaseProfileSettingsKey),
+  BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY,
+];
 
 export const BOOK_REQUEST_IMPORT_FORMATS = ["all", "preferred"] as const;
 export type BookRequestImportFormats = (typeof BOOK_REQUEST_IMPORT_FORMATS)[number];
@@ -132,6 +149,10 @@ export interface BookRequestAutomationSettings {
    * decided by score alone, exactly as it was before profiles existed.
    */
   profiles: ReleaseProfiles;
+  /** How each medium's profile behaves for a watched book. Requests do not read it. */
+  profileSettings: ReleaseProfileSettingsByMedium;
+  /** Keeps a release out of every tier. Empty by default, so nothing changes until words are set. */
+  blockedWords: string[];
 }
 
 export const DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS: BookRequestAutomationSettings = {
@@ -155,6 +176,8 @@ export const DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS: BookRequestAutomationSett
   // Empty, so switching to a build that has profiles changes nothing about what gets grabbed.
   // A profile only starts constraining once an operator has written one.
   profiles: emptyReleaseProfiles(),
+  profileSettings: defaultReleaseProfileSettingsByMedium(),
+  blockedWords: [],
 };
 
 /**
@@ -185,7 +208,11 @@ export const MAX_AUTO_SEARCH_BACKOFF_FACTOR = 8;
  * Destinations are partial a second time over: one medium can be changed without resending the
  * other two, matching how every scalar knob above is sent on its own.
  */
-export type UpdateBookRequestAutomationSettingsPayload = Partial<Omit<BookRequestAutomationSettings, "destinations" | "profiles">> & {
+export type UpdateBookRequestAutomationSettingsPayload = Partial<
+  Omit<BookRequestAutomationSettings, "destinations" | "profiles" | "profileSettings">
+> & {
+  /** Partial per medium, like the tier lists. */
+  profileSettings?: Partial<Record<BookRequestMediaKind, ReleaseProfileSettings>>;
   destinations?: Partial<RequestDestinationDefaults>;
   /** Partial for the same reason destinations are: one medium's list can be saved on its own. */
   profiles?: Partial<ReleaseProfiles>;

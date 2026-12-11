@@ -97,7 +97,14 @@ async function handleRequest(requestAnyway = false) {
     })
     return
   }
-  toast.success(t(result.subscribed ? 'bookRequests.search.joinedExisting' : 'bookRequests.search.submitted'))
+  if (result.subscribed) {
+    const id = result.request.id
+    toast.success(t('bookRequests.search.joinedExisting'), {
+      action: { label: t('bookRequests.rowMenu.open'), onClick: () => void router.push({ name: 'book-request-detail', params: { id }, query: { tab: 'mine' } }) },
+    })
+    return
+  }
+  toast.success(t('bookRequests.search.submitted'))
 }
 </script>
 

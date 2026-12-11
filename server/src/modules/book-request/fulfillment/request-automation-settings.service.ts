@@ -5,27 +5,25 @@ import {
   BOOK_REQUEST_IMPORT_FORMATS,
   BOOK_REQUEST_MEDIA_KINDS,
   BOOK_REQUEST_PROFILE_SETTING_KEYS,
+  BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY,
   bookRequestDefaultFolderKey,
   bookRequestDefaultLibraryKey,
   bookRequestReleaseProfileKey,
+  bookRequestReleaseProfileSettingsKey,
   DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS,
-  emptyReleaseProfiles,
   emptyRequestDestinationDefaults,
   MAX_AUTO_GRAB_ATTEMPTS_LIMIT,
   MAX_AUTO_SEARCH_INTERVAL_HOURS,
   MAX_AUTO_SEARCH_MAX_AGE_DAYS,
-  MAX_RELEASE_TIER_NAME_LENGTH,
-  MAX_RELEASE_TIERS,
   MIN_AUTO_GRAB_SCORE_FLOOR,
   MIN_AUTO_SEARCH_INTERVAL_HOURS,
   MIN_AUTO_SEARCH_MAX_AGE_DAYS,
+  normalizeReleaseWords,
 } from '@bookorbit/types';
 import type {
   BookRequestAutomationSettings,
   BookRequestImportFormats,
   BookRequestMediaKind,
-  ReleaseProfiles,
-  ReleaseTier,
   RequestDestination,
   RequestDestinationDefaults,
   UpdateBookRequestAutomationSettingsPayload,
@@ -33,6 +31,7 @@ import type {
 
 import { AppSettingsService } from '../../app-settings/app-settings.service';
 import { BookRequestRepository } from '../book-request.repository';
+import { checkProfileSettings, checkTiers, parseProfileFields } from './release-profile-store';
 
 const KEYS = BOOK_REQUEST_AUTOMATION_SETTING_KEYS;
 
@@ -80,7 +79,7 @@ export class RequestAutomationSettingsService {
       verificationThreshold: parseInteger(values.get(KEYS.VERIFICATION_THRESHOLD), defaults.verificationThreshold, 0, 100),
       importFormats: parseImportFormats(values.get(KEYS.IMPORT_FORMATS), defaults.importFormats),
       destinations: parseDestinations(values),
-      profiles: parseProfiles(values),
+      ...parseProfileFields(values),
     };
   }
 
@@ -164,6 +163,23 @@ export class RequestAutomationSettingsService {
         writes.push(this.appSettings.setValue(bookRequestReleaseProfileKey(mediaKind), JSON.stringify(checkTiers(mediaKind, tiers))));
       }
     }
+    if (payload.profileSettings !== undefined) {
+      const stored = payload.profiles && BOOK_REQUEST_MEDIA_KINDS.every((kind) => payload.profiles![kind]) ? null : (await this.get()).profiles;
+      for (const mediaKind of BOOK_REQUEST_MEDIA_KINDS) {
+        const settings = payload.profileSettings[mediaKind];
+        if (settings === undefined) continue;
+        const tierCount = (payload.profiles?.[mediaKind] ?? stored?.[mediaKind] ?? []).length;
+        writes.push(
+          this.appSettings.setValue(
+            bookRequestReleaseProfileSettingsKey(mediaKind),
+            JSON.stringify(checkProfileSettings(mediaKind, settings, tierCount)),
+          ),
+        );
+      }
+    }
+    if (payload.blockedWords !== undefined) {
+      writes.push(this.appSettings.setValue(BOOK_REQUEST_RELEASE_BLOCKED_WORDS_KEY, JSON.stringify(normalizeReleaseWords(payload.blockedWords))));
+    }
 
     await Promise.all(writes);
     return this.get();
@@ -208,45 +224,6 @@ function parseDestinations(values: Map<string, string>): RequestDestinationDefau
  * then disengages and the instance grabs on score alone, which is a working instance; refusing to
  * read the settings at all would take the whole automation down over one malformed row.
  */
-function parseProfiles(values: Map<string, string>): ReleaseProfiles {
-  const profiles = emptyReleaseProfiles();
-  for (const mediaKind of BOOK_REQUEST_MEDIA_KINDS) {
-    const raw = values.get(bookRequestReleaseProfileKey(mediaKind));
-    if (!raw) continue;
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) profiles[mediaKind] = checkTiers(mediaKind, parsed as ReleaseTier[]);
-    } catch {
-      // Left empty on purpose; see above.
-    }
-  }
-  return profiles;
-}
-
-/**
- * Refused at the form rather than stored: a tier with no id cannot survive a reorder, and two
- * tiers sharing one id make "which tier matched" unanswerable on the release row.
- */
-function checkTiers(mediaKind: BookRequestMediaKind, tiers: readonly ReleaseTier[]): ReleaseTier[] {
-  if (!Array.isArray(tiers)) throw new BadRequestException(`The ${mediaKind} profile must be a list of tiers`);
-  if (tiers.length > MAX_RELEASE_TIERS) {
-    throw new BadRequestException(`A profile may hold at most ${MAX_RELEASE_TIERS} tiers`);
-  }
-
-  const seen = new Set<string>();
-  return tiers.map((tier) => {
-    const id = typeof tier?.id === 'string' ? tier.id.trim() : '';
-    const name = typeof tier?.name === 'string' ? tier.name.trim() : '';
-    if (!id) throw new BadRequestException('Every tier needs an id');
-    if (seen.has(id)) throw new BadRequestException('Two tiers share the same id');
-    seen.add(id);
-    if (!name) throw new BadRequestException('Every tier needs a name');
-    if (name.length > MAX_RELEASE_TIER_NAME_LENGTH) {
-      throw new BadRequestException(`A tier name may be at most ${MAX_RELEASE_TIER_NAME_LENGTH} characters`);
-    }
-    return { id, name, conditions: tier.conditions ?? {} };
-  });
-}
 
 function parseId(raw: string | undefined): number | null {
   if (!raw) return null;

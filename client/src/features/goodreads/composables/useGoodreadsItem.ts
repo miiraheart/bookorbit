@@ -9,7 +9,7 @@ import { ApiError, errorMessage } from '@/lib/api-json'
 import { fetchGoodreadsItem, requestGoodreadsBook } from '../api/goodreads.api'
 import { GOODREADS_MESSAGE_ROOT } from '../i18n'
 import { isLiveRequest } from '../lib/bulk'
-import { announceGoodreadsRequest, announceHeldRequest, settledOnShelf } from '../lib/requestToast'
+import { announceGoodreadsRequest, announceHeldRequest, joinedRequestId, settledOnShelf } from '../lib/requestToast'
 import { ownedFormats, rowCards } from '../lib/copies'
 import { shownCopy } from '../lib/related'
 
@@ -74,7 +74,8 @@ export function useGoodreadsItem(source: () => string, key: () => string) {
         settled: settledOnShelf(outcome),
         message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: current.title }),
         again: requestAnyway ? null : () => void request(kind, true),
-      })
+        joinedRequestId: joinedRequestId(outcome),
+      }, router)
       await load()
     } catch (reason) {
       if (!announceHeldRequest(t, router, reason, requestAnyway ? null : () => void request(kind, true))) {
