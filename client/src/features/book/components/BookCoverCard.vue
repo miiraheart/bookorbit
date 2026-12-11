@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } from '@bookorbit/types'
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS, READ_STATUSES } from '@bookorbit/types'
-import BookCardFormatBadges from './BookCardFormatBadges.vue'
+import BookCardFormatsRow from './BookCardFormatsRow.vue'
+import CardBadgeTip from './CardBadgeTip.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
-import BookMediaMarks from './BookMediaMarks.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView, listCoverMedium, workBookFace } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
 import { readStatusLabel } from '../lib/read-status-label'
+import { hasBuiltInReadAlong } from '../lib/card-formats'
+import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
 import { computed, inject, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
@@ -192,7 +194,7 @@ function openSendDialog() {
   showSendDialog.value = true
 }
 
-const { cardOverlays, formatBadgeStyle, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
+const { cardOverlays, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const effectiveCoverAspectRatio = computed<CoverAspectRatio>(() => props.coverAspectRatio ?? injectedCoverAspectRatio.value)
 const showSendDialog = ref(false)
@@ -518,12 +520,17 @@ watch(
 const showReadBadge = computed(
   () => cardOverlays.value.includes('read-status') && localReadStatus.value != null && localReadStatus.value !== 'unread' && !props.selectionMode,
 )
-/** The media marks stop short of the top-right badges and wrap below their own row instead. */
-const mediaMarksEdgeClass = computed(() => {
-  const start = showReadBadge.value && !isMissing.value ? 'left-7' : 'left-1.5'
-  const topRightTaken = showLockStatusPill.value || showSeriesPositionBadge.value || showEditionsPill.value || isMissing.value
-  return [start, topRightTaken ? 'right-10' : 'right-1.5']
+const { stateOf: readAlongStateOf } = useReadAlongBookStates()
+const readAlongReady = computed(() => readAlongStateOf(props.book.id) === 'ready' || hasBuiltInReadAlong(ownFormatKeys.value))
+const seriesPositionTooltip = computed(() => {
+  const name = props.book.seriesName?.trim()
+  return name ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex) : seriesPositionLabel.value
 })
+const ratingTooltip = computed(() =>
+  props.book.rating != null
+    ? t('book.card.badges.ownRating', { value: formatNumber(props.book.ratingExact ?? props.book.rating) })
+    : t('book.card.badges.publicRating', { value: publicRatingScore.value ?? '' }),
+)
 
 async function handleSetStatus(status: ReadStatus) {
   const prev = localReadStatus.value
@@ -661,16 +668,10 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute top-1.5 left-1.5 z-10 flex items-center justify-center rounded-full bg-black/60 p-1 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
-            <component :is="STATUS_ICONS[localReadStatus!]" :size="12" :class="STATUS_COLORS[localReadStatus!]" />
+            <CardBadgeTip :label="readStatusLabel(localReadStatus!) ?? ''">
+              <component :is="STATUS_ICONS[localReadStatus!]" :size="12" :class="STATUS_COLORS[localReadStatus!]" />
+            </CardBadgeTip>
           </div>
-
-          <BookMediaMarks
-            v-if="!selectionMode"
-            :book="book"
-            variant="cover"
-            class="absolute top-1.5 z-30"
-            :class="mediaMarksEdgeClass"
-          />
 
           <!-- Top-right overlay container: lock status (above) + series position (below) -->
           <div class="absolute top-1.5 right-1.5 z-10 flex flex-col items-end gap-1 pointer-events-none">
@@ -688,7 +689,9 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               class="flex items-center bg-black/60 rounded-full px-1.5 py-0.5 transition-opacity duration-150"
               :class="restFadeClass"
             >
-              <span class="text-[9px] font-bold text-white leading-none">{{ seriesPositionLabel }}</span>
+              <CardBadgeTip :label="seriesPositionTooltip">
+                <span class="text-[9px] font-bold text-white leading-none">{{ seriesPositionLabel }}</span>
+              </CardBadgeTip>
             </div>
 
             <div
@@ -696,11 +699,11 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               data-testid="card-editions-pill"
               class="flex items-center gap-[3px] bg-black/60 rounded-full px-1.5 py-0.5 transition-opacity duration-150"
               :class="restFadeClass"
-              role="img"
-              :aria-label="t('book.editions.card.count', { count: editionCount })"
             >
-              <Layers class="size-[9px] text-white" aria-hidden="true" />
-              <span class="text-[9px] font-bold text-white leading-none" aria-hidden="true">{{ formatNumber(editionCount) }}</span>
+              <CardBadgeTip :label="t('book.editions.card.count', { count: editionCount })" class="flex items-center gap-[3px]">
+                <Layers class="size-[9px] text-white" aria-hidden="true" />
+                <span class="text-[9px] font-bold text-white leading-none" aria-hidden="true">{{ formatNumber(editionCount) }}</span>
+              </CardBadgeTip>
             </div>
           </div>
 
@@ -710,6 +713,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 bg-black/60 rounded-full px-1.5 py-0.5 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
+            <CardBadgeTip :label="ratingTooltip" class="flex items-center gap-0.5">
             <template v-if="book.rating != null">
               <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
               <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
@@ -718,6 +722,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               <Star class="size-3 text-white/80" />
               <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
             </template>
+            </CardBadgeTip>
           </div>
 
           <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->
@@ -726,7 +731,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute inset-0 z-10 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
-            <BookCardFormatBadges :own-keys="ownFormatKeys" :linked="book.linked" :badge-style="formatBadgeStyle" />
+            <BookCardFormatsRow :own-keys="ownFormatKeys" :linked="book.linked" :read-along-ready="readAlongReady" />
           </div>
 
           <!-- Reading progress bar - bottom edge -->

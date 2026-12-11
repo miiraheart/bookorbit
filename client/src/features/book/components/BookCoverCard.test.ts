@@ -762,7 +762,7 @@ describe('BookCoverCard', () => {
 
       expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, 'audio')
       expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
-      expect(wrapper.getComponent({ name: 'BookFormatChip' }).props('formatKey')).toBe('m4b')
+      expect(wrapper.findAll('[data-testid="card-format-chip"]').map((chip) => chip.attributes('data-kind'))).toEqual(['ebook', 'audiobook'])
       expect(wrapper.getComponent({ name: 'BookCoverArtwork' }).props('isAudio')).toBe(true)
 
       await wrapper.get('[data-testid="grid-card-primary-action"]').trigger('click')
@@ -775,7 +775,7 @@ describe('BookCoverCard', () => {
 
       expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, 'ebook')
       expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
-      expect(wrapper.getComponent({ name: 'BookFormatChip' }).props('formatKey')).toBe('epub')
+      expect(wrapper.findAll('[data-testid="card-format-chip"]').map((chip) => chip.attributes('data-kind'))).toEqual(['ebook', 'audiobook'])
       expect(wrapper.getComponent({ name: 'BookCoverArtwork' }).props('isAudio')).toBe(false)
 
       await wrapper.get('[data-testid="grid-card-primary-action"]').trigger('click')
@@ -795,7 +795,7 @@ describe('BookCoverCard', () => {
 
       expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, undefined)
       expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
-      expect(wrapper.getComponent({ name: 'BookFormatChip' }).props('formatKey')).toBe('epub')
+      expect(wrapper.findAll('[data-testid="card-format-chip"]').map((chip) => chip.attributes('data-kind'))).toEqual(['ebook'])
     })
 
     it('dresses a linked audiobook as the book of its work: ebook cover, portrait frame, spine, its format chips kept', async () => {
@@ -817,9 +817,7 @@ describe('BookCoverCard', () => {
       const artwork = wrapper.getComponent({ name: 'BookCoverArtwork' })
       expect(artwork.props('isAudio')).toBe(false)
       expect(artwork.props('spine')).toBe(true)
-      const badges = wrapper.getComponent({ name: 'BookCardFormatBadges' })
-      expect(badges.props('ownKeys')).toEqual(['m4b'])
-      expect(badges.props('linked')).toEqual(book.linked)
+      expect(wrapper.findAll('[data-testid="card-format-chip"]').map((chip) => chip.attributes('data-kind'))).toEqual(['ebook', 'audiobook'])
 
       await wrapper.get('[data-testid="grid-card-primary-action"]').trigger('click')
       expect(mockRouterPush).not.toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ bookId: 77 }) }))
@@ -934,24 +932,20 @@ describe('BookCoverCard', () => {
       expect(wrapper.text()).toContain('#3')
     })
 
-    it('leaves the pointer to the cover, with no tooltip of its own', () => {
+    it('names the series in the tooltip of the number', () => {
       mockCardOverlays.value = ['series-position']
       const wrapper = mountCard({ book: makeBook({ seriesIndex: '3', seriesName: 'Dune' }) })
-      const badge = wrapper.get('[data-testid="card-series-position"]')
-      expect(badge.classes()).not.toContain('pointer-events-auto')
-      expect(wrapper.text()).not.toContain('Dune #3')
+      const badge = wrapper.get('[data-testid="card-series-position"] [data-testid="card-badge"]')
+      expect(badge.attributes('aria-label')).toBe('Dune #3')
+      expect(badge.text()).toBe('#3')
     })
 
-    it('keeps the media marks short of the series badge, so they wrap instead of running under it', () => {
+    it('keeps the formats in their own row at the bottom, never beside the series badge', () => {
       const files = [makeFile({ id: 20, format: 'epub', role: 'content' }), makeFile({ id: 21, format: 'm4b', role: 'content' })]
-      mockCardOverlays.value = ['series-position']
-      const beside = mountCard({ book: makeBook({ seriesIndex: '5', seriesName: 'Court', files }) }).get('[data-testid="book-media-marks"]')
-      expect(beside.classes()).toEqual(expect.arrayContaining(['left-1.5', 'right-10', 'flex-wrap']))
-
-      mockCardOverlays.value = []
-      const alone = mountCard({ book: makeBook({ seriesIndex: '5', seriesName: 'Court', files }) }).get('[data-testid="book-media-marks"]')
-      expect(alone.classes()).toContain('right-1.5')
-      expect(alone.classes()).not.toContain('right-10')
+      mockCardOverlays.value = ['series-position', 'format']
+      const wrapper = mountCard({ book: makeBook({ seriesIndex: '5', seriesName: 'Court', files }) })
+      expect(wrapper.find('[data-testid="book-media-marks"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="card-formats-row"]').classes()).toEqual(expect.arrayContaining(['bottom-1.5', 'right-1.5']))
     })
 
     it('shows #1.5 badge when seriesIndex is 1.5', () => {
@@ -987,7 +981,7 @@ describe('BookCoverCard', () => {
     it('shows the number when seriesName is null', () => {
       mockCardOverlays.value = ['series-position']
       const wrapper = mountCard({ book: makeBook({ seriesIndex: '3', seriesName: null }) })
-      expect(wrapper.get('[data-testid="card-series-position"]').text()).toBe('#3')
+      expect(wrapper.get('[data-testid="card-series-position"] [data-testid="card-badge"]').text()).toBe('#3')
     })
 
     it('names the unit of a classified position', () => {
@@ -1002,7 +996,7 @@ describe('BookCoverCard', () => {
       mockCardOverlays.value = ['series-position']
       const wrapper = mountCard({ book: makeBook({ seriesIndex: '3', seriesName: 'Sprawl', seriesUnit: null }) })
 
-      expect(wrapper.get('[data-testid="card-series-position"]').text()).toBe('#3')
+      expect(wrapper.get('[data-testid="card-series-position"] [data-testid="card-badge"]').text()).toBe('#3')
       expect(wrapper.text()).not.toContain('Vol.')
     })
 

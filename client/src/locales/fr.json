@@ -7207,6 +7207,12 @@
     "card": {
       "missing": "Manquant",
       "publicRating": "Note du public {rating} sur {provider}",
+      "badges": {
+        "kind": "{kind} : {formats}",
+        "more": "+{count}",
+        "ownRating": "Votre note : {value}",
+        "publicRating": "Note publique : {value}"
+      },
       "moreActions": "Plus d'actions pour {title}",
       "dock": {
         "continue": "Continuer",

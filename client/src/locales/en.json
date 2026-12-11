@@ -7360,6 +7360,12 @@
     "card": {
       "missing": "Missing",
       "selectBook": "Select {title}",
+      "badges": {
+        "kind": "{kind}: {formats}",
+        "more": "+{count}",
+        "ownRating": "Your rating: {value}",
+        "publicRating": "Public rating: {value}"
+      },
       "moreActions": "More actions for {title}",
       "publicRating": "Public rating {rating} on {provider}",
       "dock": {

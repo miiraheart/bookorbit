@@ -246,37 +246,27 @@ describe('BookCoverCard - present state', () => {
     ],
   }
 
-  it('shows only the primary format pill in the primary style, even for a multi-format book', () => {
-    cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'primary'
-    const wrapper = mountCard(multiFormatBook)
-
-    const badges = wrapper.findAll('[data-testid="card-format-badge"]')
-    expect(badges.map((badge) => badge.text())).toEqual([expect.stringContaining('EPUB')])
-  })
-
-  it('keeps the primary pill and underlines the other formats in the underline style', () => {
+  it('shows one chip per kind the book owns whatever the stored badge style, the extra type counted', () => {
     cardOverlays.value = ['format']
     formatBadgeStyle.value = 'underline'
     const wrapper = mountCard(multiFormatBook)
 
-    expect(wrapper.findAll('[data-testid="card-format-badge"]').map((badge) => badge.text())).toEqual([expect.stringContaining('EPUB')])
-    expect(wrapper.findAll('[data-testid="card-format-segment"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="card-format-stripe"]')).toHaveLength(2)
+    const chips = wrapper.findAll('[data-testid="card-format-chip"]')
+    expect(chips.map((chip) => chip.attributes('data-kind'))).toEqual(['ebook'])
+    expect(chips[0]!.text()).toContain('EPUB')
+    expect(chips[0]!.get('[data-testid="card-format-more"]').text()).toBe('+1')
   })
 
-  it('folds every format into one badge in the dots style, a linked book format marked as linked (G1)', () => {
+  it('draws a linked edition as a solid chip of what the work owns (G1)', () => {
     cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'dots'
     const wrapper = mountCard({
       ...presentBook,
       linked: { groupId: 1, memberCount: 2, books: [{ bookId: 50, libraryId: 4, formats: ['m4b'], mediaKind: 'audiobook' }] },
     })
 
-    const dots = wrapper.findAll('[data-testid="card-format-dot"]')
-    expect(dots).toHaveLength(2)
-    expect(dots[0]!.attributes('data-linked')).toBeUndefined()
-    expect(dots[1]!.attributes('data-linked')).toBe('true')
+    const chips = wrapper.findAll('[data-testid="card-format-chip"]')
+    expect(chips.map((chip) => chip.attributes('data-kind'))).toEqual(['ebook', 'audiobook'])
+    expect(wrapper.html()).not.toContain('dashed')
   })
 
   it('marks a card standing for several editions with the editions pill', () => {
@@ -292,7 +282,7 @@ describe('BookCoverCard - present state', () => {
       },
     })
 
-    const pill = wrapper.get('[data-testid="card-editions-pill"]')
+    const pill = wrapper.get('[data-testid="card-editions-pill"] [data-testid="card-badge"]')
     expect(pill.text()).toBe('3')
     expect(pill.attributes('aria-label')).toBe('3 editions')
   })
@@ -319,14 +309,6 @@ describe('BookCoverCard - present state', () => {
 
     const stripes = wrapper.findAll('[data-testid="card-format-stripe"]')
     expect(stripes.map((stripe) => stripe.text())).toEqual(['EPUB', 'PDF'])
-  })
-
-  it('draws the plain pill for a single-format book whatever the style', () => {
-    cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'seal'
-    const wrapper = mountCard(presentBook)
-
-    expect(wrapper.get('[data-testid="card-format-badges"]').attributes('data-badge-style')).toBe('primary')
   })
 
   it('opens book details on a card click', async () => {
@@ -644,11 +626,12 @@ describe('BookCoverCard — series position overlay', () => {
     expect(wrapper.text()).toContain('#1.5')
   })
 
-  it('shows the number without a tooltip naming the series', () => {
+  it('shows the number, with a tooltip naming the series', () => {
     cardOverlays.value = ['series-position']
     const wrapper = mountCard(bookWithSeries)
-    expect(wrapper.get('[data-testid="card-series-position"]').text()).toBe('#3')
-    expect(wrapper.text()).not.toContain('The Expanse #3')
+    const badge = wrapper.get('[data-testid="card-series-position"] [data-testid="card-badge"]')
+    expect(badge.text()).toBe('#3')
+    expect(badge.attributes('aria-label')).toBe('The Expanse #3')
   })
 
   it('lock and series badges coexist in the top-right container', () => {
