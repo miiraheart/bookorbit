@@ -9,6 +9,7 @@ import { inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
+import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
 import { DashboardRepository } from '../src/modules/dashboard/dashboard.repository';
@@ -179,6 +180,24 @@ describe('Dashboard shelves fold linked editions (e2e)', { timeout: 60_000 }, ()
     const ids = await repo.findRandomBookIds([isolated.libraryId], user, 10);
 
     expect(ids.sort((x, y) => x - y)).toEqual([ebook.id, plain.id].sort((x, y) => x - y));
+  });
+
+  it('draws the lowest visible edition on the random shelf when the lowest one is hidden from this reader', async () => {
+    const user = await reader();
+    const isolated = await library('fold-random-filtered');
+    const hiddenEbook = await book(isolated, 'epub', 'Filtered Work', 1);
+    const audio = await book(isolated, 'm4b', 'Filtered Work', 2);
+    await link(hiddenEbook.id, audio.id);
+    const [tag] = await db
+      .insert(schema.tags)
+      .values({ name: `hidden-${run}` })
+      .returning({ id: schema.tags.id });
+    await db.insert(schema.bookTags).values({ bookId: hiddenEbook.id, tagId: tag.id });
+    const filters = { ...EMPTY_CONTENT_FILTER_RULES, excludeTagIds: [tag.id] };
+
+    await expect(repo.findRandomBookIds([isolated.libraryId], user, 10, filters)).resolves.toEqual([audio.id]);
+    await expect(repo.findRandomBookIds([isolated.libraryId], user, 10)).resolves.toEqual([hiddenEbook.id]);
+    await db.delete(schema.tags).where(inArray(schema.tags.id, [tag.id]));
   });
 
   it('lists unlinked books on Recently Added exactly as before', async () => {
