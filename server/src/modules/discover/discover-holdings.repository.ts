@@ -11,6 +11,8 @@ type Db = NodePgDatabase<typeof schema>;
 export interface OwnershipPair {
   itemKey: string;
   libraryKey: string;
+  /** The shared title, lower case, series left out: what a work check asks Goodreads' autocomplete for. */
+  title: string;
 }
 
 const list = (values: readonly (string | number)[]): SQL =>
@@ -43,7 +45,7 @@ function pairsOf(shownWhere: SQL): SQL {
       where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
     ),
     pairs as (
-      select s.best, 'gr:' || s.gid as item_key,
+      select s.best, s.t, 'gr:' || s.gid as item_key,
         case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
       from shown s join copies c on c.t = s.t
       where c.gid is distinct from s.gid and ${shownWhere}
@@ -68,7 +70,7 @@ export class DiscoverHoldingsRepository {
         known as (
           select key from discover_title_matches where work_id is not null or checked_at > ${checkedSince}
         )
-        select item_key as "itemKey", library_key as "libraryKey" from pairs
+        select item_key as "itemKey", library_key as "libraryKey", min(t) as title from pairs
         where item_key not in (select key from known) or library_key not in (select key from known)
         group by item_key, library_key
         order by min(best), item_key, library_key

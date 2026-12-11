@@ -73,23 +73,23 @@ describe('Settling ownership by Goodreads work', () => {
     return { run: (budget = 30) => settleOwnership(fetcher, holdings, store, NOW, budget), paths, saved, holdings };
   }
 
-  it('reads both sides of a pair: a book page for a Goodreads id, an ISBN lookup for an ISBN, and keeps each work', async () => {
+  it('reads both sides of a pair from autocomplete, never a book page: one title lookup settles every edition it lists', async () => {
     const pages: Record<string, string> = {
-      '/book/show/2767052': fixture('book-work-2767052.html'),
-      '/book/show/18626858': fixture('book-work-18626858.html'),
+      '/book/auto_complete?format=json&q=the%20hunger%20games':
+        '[{"bookId":"2767052","workId":"2792775","title":"The Hunger Games","author":{"name":"Suzanne Collins"}},{"bookId":"18626858","workId":"2792775","title":"The Hunger Games","author":{"name":"Suzanne Collins"}}]',
       '/book/auto_complete?format=json&q=9782226517692':
         '[{"bookId":"256201142","workId":"300004695","title":"Morsures","author":{"name":"Maxime Chattam"}}]',
     };
     const { run, paths, saved } = setup(
       [
-        { itemKey: 'gr:2767052', libraryKey: 'gr:18626858' },
-        { itemKey: 'gr:256201142', libraryKey: 'isbn:9782226517692' },
+        { itemKey: 'gr:2767052', libraryKey: 'gr:18626858', title: 'the hunger games' },
+        { itemKey: 'gr:256201142', libraryKey: 'isbn:9782226517692', title: 'morsures' },
       ],
       { 'gr:256201142': { goodreadsId: '256201142', checkedAt: new Date(NOW - 1000), workId: '300004695' } },
       (path) => pages[path] ?? null,
     );
-    expect(await run()).toBe(3);
-    expect(paths).toEqual(['/book/show/2767052', '/book/show/18626858', '/book/auto_complete?format=json&q=9782226517692']);
+    expect(await run()).toBe(2);
+    expect(paths).toEqual(['/book/auto_complete?format=json&q=the%20hunger%20games', '/book/auto_complete?format=json&q=9782226517692']);
     expect(saved).toEqual([
       ['gr:2767052', '2767052', 'now', '2792775'],
       ['gr:18626858', '18626858', 'now', '2792775'],
@@ -97,15 +97,29 @@ describe('Settling ownership by Goodreads work', () => {
     ]);
   });
 
+  it('keeps a Goodreads id the title lookup does not list as a miss', async () => {
+    const { run, saved } = setup(
+      [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'dune' }],
+      {},
+      () => '[{"bookId":"2","workId":"77","title":"Dune","author":{"name":"Frank Herbert"}}]',
+    );
+    expect(await run()).toBe(1);
+    expect(saved).toEqual([
+      ['gr:2', '2', 'now', '77'],
+      ['gr:1', '1', 'now', null],
+    ]);
+  });
+
   it('gives ownership at least 25 of the 40 checks and prize editions at most 15, either taking what the other leaves', async () => {
-    const pairs = [...Array(40).keys()].map((n) => ({ itemKey: `gr:${1000 + n}`, libraryKey: `gr:${2000 + n}` }));
+    const pairs = [...Array(40).keys()].map((n) => ({ itemKey: `gr:${1000 + n}`, libraryKey: `gr:${2000 + n}`, title: `book ${n}` }));
     const editions = [...Array(30).keys()].map((n) => String(3000 + n));
     const edition = (path: string) => /\/book\/show\/3\d{3}$/.test(path);
     const busy = setup(pairs, {}, () => null, editions);
     expect(await busy.run(40)).toBe(40);
     expect(busy.paths.filter((path) => !edition(path))).toHaveLength(25);
     expect(busy.paths.filter(edition)).toHaveLength(15);
-    expect(busy.paths[0]).toBe('/book/show/1000');
+    expect(busy.paths[0]).toBe('/book/auto_complete?format=json&q=book%200');
+    expect(busy.paths.some((path) => path.startsWith('/book/show/1') || path.startsWith('/book/show/2'))).toBe(false);
     const fewPairs = setup(pairs.slice(0, 2), {}, () => null, editions);
     expect(await fewPairs.run(40)).toBe(34);
     expect(fewPairs.paths.filter(edition)).toHaveLength(30);
@@ -121,13 +135,13 @@ describe('Settling ownership by Goodreads work', () => {
     expect(saved[0]).toEqual(['gr:111', '111', 'now', '2792775']);
   });
 
-  it('asks nothing for a recent miss, and stops the pass on a challenge', async () => {
-    const quiet = setup([{ itemKey: 'gr:1', libraryKey: 'gr:2' }], {
+  it('asks nothing for a recent miss, and stops the checks on a challenge', async () => {
+    const quiet = setup([{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'x' }], {
       'gr:1': { goodreadsId: '1', checkedAt: new Date(NOW - 1000), workId: null },
       'gr:2': { goodreadsId: '2', checkedAt: new Date(NOW - 1000), workId: '9' },
     });
     expect(await quiet.run()).toBe(0);
-    const blocked = setup([{ itemKey: 'gr:1', libraryKey: 'gr:2' }], {}, () => '<html><div id="challenge-container"></div></html>');
+    const blocked = setup([{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'x' }], {}, () => '<html><div id="challenge-container"></div></html>');
     await expect(blocked.run()).rejects.toBeInstanceOf(DiscoverChallengeError);
   });
 });

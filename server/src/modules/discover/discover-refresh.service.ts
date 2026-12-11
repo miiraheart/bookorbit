@@ -14,6 +14,7 @@ import { ALL_SOURCES_ON, sourceOf, sourceRules, type SourceRules } from './disco
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
+import { CHECKS_STOP, sourceStop, stopSource } from './discover-source-stops';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
 import {
@@ -159,7 +160,7 @@ export class DiscoverRefreshService {
         this.state.stopReason = err.message;
         this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
-      if (!this.state.stopReason) checks = await this.checkBooks();
+      if (full && !this.state.stopReason) checks = await this.checkPass();
       await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
@@ -208,17 +209,33 @@ export class DiscoverRefreshService {
     }
   }
 
-  /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
-  private async checkBooks(): Promise<number> {
+  /**
+   * The book checks of `settleOwnership` in their own slot (and after a full pass), on their own allowance and
+   * spacing. A challenge or throttle stops only the checks, for a day: the feeds and their pace are left alone.
+   * Returns the requests spent.
+   */
+  async checkPass(): Promise<number> {
+    const now = this.fetchDeps.now();
+    const stopped = await sourceStop(this.french, CHECKS_STOP, now);
+    if (stopped) {
+      this.logger.log(`[discover.checks] [skip] stopped until ${stopped.until} - ${stopped.reason}`);
+      return 0;
+    }
     const budget = DISCOVER_OWNERSHIP.checksPerNight;
-    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, maxRequestsPerRun: budget }, this.pace);
+    const fetcher = new DiscoverFetcher(
+      this.fetchDeps,
+      { ...this.politeness, spacingMs: DISCOVER_OWNERSHIP.spacingMs, maxRequestsPerRun: budget },
+      this.pace,
+    );
     try {
-      await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);
+      await settleOwnership(fetcher, this.holdings, this.french, now, budget);
     } catch (err) {
       if (!isStop(err)) throw err;
-      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
-      this.state.stopReason = err.message;
-      this.logger.warn(`[discover.refresh] [stop] checks=${fetcher.requests} - ${err.message}`);
+      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError)
+        await stopSource(this.french, CHECKS_STOP, this.fetchDeps.now(), err.message);
+      this.logger.warn(`[discover.checks] [stop] checks=${fetcher.requests} - ${err.message}`);
+    } finally {
+      this.cache.clear();
     }
     return fetcher.requests;
   }

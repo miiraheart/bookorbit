@@ -2,8 +2,12 @@ import type { DiscoverHoldings } from '@bookorbit/types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Book checks after each pass, full ones included (Goodreads book pages and ISBN lookups), on their own allowance beside the pass's cap. A miss waits. */
-export const DISCOVER_OWNERSHIP = { checksPerNight: 40, editionChecksPerNight: 15, retryMissAfterMs: 30 * DAY } as const;
+/**
+ * Book checks, in their own nightly slot (and after a full pass), on their own allowance: autocomplete lookups for
+ * ownership, Goodreads book pages only for the edition language of French prize books. Spaced wider than the pass;
+ * a challenge stops only the checks, for a day. A miss waits.
+ */
+export const DISCOVER_OWNERSHIP = { checksPerNight: 40, editionChecksPerNight: 15, retryMissAfterMs: 30 * DAY, spacingMs: 20_000 } as const;
 
 const EBOOK = ['epub', 'pdf', 'mobi', 'azw3', 'azw', 'fb2', 'cbz', 'cbr', 'djvu'];
 const AUDIO = ['m4b', 'mp3', 'm4a', 'flac', 'ogg', 'opus', 'aac'];

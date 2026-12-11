@@ -106,8 +106,10 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
   });
 
   it('pairs a Discover book with present copies of its title that carry a Goodreads id or an ISBN, until both works are known', async () => {
-    const mine = (pairs: { itemKey: string; libraryKey: string }[]) => pairs.filter((pair) => pair.itemKey.includes(run));
+    const mine = (pairs: { itemKey: string; libraryKey: string; title: string }[]) =>
+      pairs.filter((pair) => pair.itemKey.includes(run)).map((pair) => ({ itemKey: pair.itemKey, libraryKey: pair.libraryKey }));
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    expect((await holdings.unsettledPairs(since, 1000)).find((pair) => pair.itemKey === `gr:${gid(1)}`)?.title).toBe('the hunger games');
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([
       { itemKey: `gr:${gid(1)}`, libraryKey: `gr:${gid(11)}` },
       { itemKey: `gr:${gid(2)}`, libraryKey: `isbn:978${run}001` },

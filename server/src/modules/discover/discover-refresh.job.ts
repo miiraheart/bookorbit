@@ -18,6 +18,16 @@ export class DiscoverRefreshJob {
     }
   }
 
+  /** Book checks (ownership and French edition language) on their own, after the nightly pass. */
+  @SystemCron('50 4 * * *')
+  async runChecks() {
+    try {
+      await this.refresh.checkPass();
+    } catch (err) {
+      this.logger.error(`[discover.checks] [fail] - ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   /** French sites that refused the nightly burst, read gently at another hour. */
   @SystemCron('10 14 * * *')
   async runSlow() {

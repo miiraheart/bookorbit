@@ -10,7 +10,12 @@ export interface SourceStop {
   reason: string;
 }
 
-export const sourceStopKey = (source: DiscoverSourceKey) => `stop:${source}`;
+/** The book checks stop on their own, apart from every source. */
+export const CHECKS_STOP = 'checks';
+
+type Stoppable = DiscoverSourceKey | typeof CHECKS_STOP;
+
+export const sourceStopKey = (source: Stoppable) => `stop:${source}`;
 
 function isStop(value: unknown): value is SourceStop {
   const stop = value as Partial<SourceStop> | null;
@@ -18,12 +23,12 @@ function isStop(value: unknown): value is SourceStop {
 }
 
 /** The stop still running for a source, if any. */
-export async function sourceStop(cache: SourceCache, source: DiscoverSourceKey, now: number): Promise<SourceStop | null> {
+export async function sourceStop(cache: SourceCache, source: Stoppable, now: number): Promise<SourceStop | null> {
   const stop = (await cache.sources([sourceStopKey(source)])).get(sourceStopKey(source));
   return isStop(stop) && Date.parse(stop.until) > now ? stop : null;
 }
 
 /** Stops a source for a day after its site served a challenge or kept throttling. */
-export async function stopSource(cache: SourceCache, source: DiscoverSourceKey, now: number, reason: string): Promise<void> {
+export async function stopSource(cache: SourceCache, source: Stoppable, now: number, reason: string): Promise<void> {
   await cache.saveSource(sourceStopKey(source), { until: new Date(now + DAY).toISOString(), reason }, new Date(now));
 }

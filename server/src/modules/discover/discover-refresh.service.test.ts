@@ -309,4 +309,18 @@ describe('DiscoverRefreshService', () => {
     await first.service.slowPass();
     expect(first.paths.some((path) => path.includes('noosfere.org'))).toBe(false);
   }, 60_000);
+
+  it('runs the book checks in their own slot: none in a nightly pass, and a challenge there stops only the checks, for a day', async () => {
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'dune' }];
+    const nightly = setup({ feeds: quietNight, pairs });
+    await nightly.service.run(false);
+    expect(nightly.paths.filter((path) => path.includes('q=dune'))).toEqual([]);
+    const blocked = setup({ pairs, override: (path) => (path.includes('q=dune') ? { status: 202, body: '' } : null) });
+    expect(await blocked.service.checkPass()).toBe(1);
+    expect(blocked.pace.pausedUntil).toBe(0);
+    expect(blocked.stored.get('stop:checks')).toMatchObject({ reason: expect.stringContaining('dune') });
+    const before = blocked.paths.length;
+    expect(await blocked.service.checkPass()).toBe(0);
+    expect(blocked.paths).toHaveLength(before);
+  });
 });

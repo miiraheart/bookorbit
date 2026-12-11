@@ -15,7 +15,7 @@ const WIKI_PAGES = 4;
 /** The Paris list when due; nooSFere and Livraddict are read in their own slow slot, not in a pass. */
 const READERS = 1;
 const READERS_FULL = 1;
-/** Book checks after every pass, full ones included, on their own allowance. */
+/** Book checks after a full pass, on their own allowance; nightly they run in their own slot. */
 const CHECKS = DISCOVER_OWNERSHIP.checksPerNight;
 /** The French genre prizes' Goodreads pages in this harness (paged ones up to their page cap, the others answer 404 once). */
 const FRENCH_AWARDS = 11;
@@ -26,7 +26,7 @@ const fullCatalogues = GENRE_SOURCES.flatMap((source, tabIndex) =>
 );
 
 /** More library copies titled like Discover books than any allowance, so every night spends its whole book-check allowance. */
-const PAIRS = [...Array(400).keys()].map((n) => ({ itemKey: `gr:${900_000 + n}`, libraryKey: `gr:${800_000 + n}` }));
+const PAIRS = [...Array(400).keys()].map((n) => ({ itemKey: `gr:${900_000 + n}`, libraryKey: `gr:${800_000 + n}`, title: `book ${n}` }));
 
 async function requestsFor(feeds: Parameters<typeof setup>[0]['feeds'], full = false): Promise<number> {
   const { service, paths } = setup({ feeds, lists: fullCatalogues, pairs: PAIRS });
@@ -43,20 +43,20 @@ describe('Discover request budget', () => {
   });
 
   /** 46 award pages here: two Choice indexes and their 26 categories, then one page per prize (Goodreads needs a second for some). */
-  it('keeps every kind of night under 220 requests (22 minutes) with its book checks, and every pass under the cap', async () => {
+  it('keeps every kind of night under 220 requests (22 minutes), the full pass with its book checks, and every pass under the cap', async () => {
     const plain = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)]);
     const twiceWeekly = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - 3 * DAY)]);
     const awards = await requestsFor([...awardPass(NOW - 7 * DAY), ...periodicPass(NOW - 3 * DAY)]);
     const admin = await requestsFor([], true);
     expect({ plain, twiceWeekly, awards, admin }).toEqual({
-      plain: nightlyPaths.length + EXTRA_LOOKUPS + READERS + 45 + CHECKS,
-      twiceWeekly: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + READERS + 45 + CHECKS,
-      awards: nightlyPaths.length + 45 + 46 + FRENCH_AWARDS + EXTRA_LOOKUPS + READERS + CHECKS,
+      plain: nightlyPaths.length + EXTRA_LOOKUPS + READERS + 45,
+      twiceWeekly: nightlyPaths.length + 27 + WIKI_PAGES + EXTRA_LOOKUPS + READERS + 45,
+      awards: nightlyPaths.length + 45 + 46 + FRENCH_AWARDS + EXTRA_LOOKUPS + READERS,
       admin: FULL_BASE + 27 + WIKI_PAGES + FULL_EXTRA + READERS_FULL + 45 + 46 + FRENCH_AWARDS + CHECKS,
     });
     const nights = Math.max(plain, twiceWeekly, awards);
     expect(nights).toBeLessThan(220);
     expect((nights * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(22);
-    expect(Math.max(nights - CHECKS, admin - CHECKS)).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
+    expect(Math.max(nights, admin - CHECKS)).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
   }, 60_000);
 });
