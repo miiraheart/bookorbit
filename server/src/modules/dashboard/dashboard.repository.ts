@@ -641,31 +641,27 @@ export class DashboardRepository {
         and earlier_book.status = 'present'
       offset 0
     )`;
-    // One card per work: of linked editions, only the lowest id this reader can see is drawn. The
-    // inner `books` shadows the outer one, so the content filters judge the other edition.
-    const isWorkLead = sql`not exists (
-      select 1
-      from ${bookLinks} own_link
-      inner join ${bookLinks} other_link on other_link.group_id = own_link.group_id and other_link.book_id < own_link.book_id
-      where own_link.book_id = ${books.id}
-        and exists (
-          select 1
-          from ${books}
-          where ${books.id} = other_link.book_id
-            and ${and(eq(books.status, 'present'), inArray(books.libraryId, accessibleLibraryIds), ...cfClauses)}
-        )
-      offset 0
-    )`;
-    const eligibility = and(
+    const shelfEligibility = and(
       inArray(books.libraryId, accessibleLibraryIds),
       eq(books.status, 'present'),
       hasNoProgress,
-      isWorkLead,
       hasNoExcludedReadStatus,
       isSeriesOpener,
       ...cfClauses,
       ...selectionClauses(options),
     )!;
+    // One card per work: of linked editions, only the lowest id that could itself be on this shelf
+    // is drawn, so a work is offered whenever any edition qualifies. The inner `books` shadows the
+    // outer one, so every clause of the shelf judges the other edition.
+    const isWorkLead = sql`not exists (
+      select 1
+      from ${bookLinks} own_link
+      inner join ${bookLinks} other_link on other_link.group_id = own_link.group_id and other_link.book_id < own_link.book_id
+      where own_link.book_id = ${books.id}
+        and exists (select 1 from ${books} where ${books.id} = other_link.book_id and ${shelfEligibility})
+      offset 0
+    )`;
+    const eligibility = and(shelfEligibility, isWorkLead)!;
 
     // Independent indexed pivots distribute membership across the id range without
     // paying for a full ORDER BY random() or returning one scan-order neighborhood.

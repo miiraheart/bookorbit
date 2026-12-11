@@ -281,7 +281,7 @@ describe('DashboardRepository', () => {
     expect(queryText).toMatch(
       /not exists \( select 1 from "user_book_status" where "user_book_status"\."book_id" = "books"\."id" and .*? offset 0 \)/,
     );
-    expect(queryText.match(/offset 0/g)).toHaveLength(8);
+    expect(queryText.match(/offset 0/g)).toHaveLength(14);
     expect(queryText).toContain(
       'inner join "book_links" other_link on other_link.group_id = own_link.group_id and other_link.book_id < own_link.book_id',
     );
