@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
 import { mkdir, rename, stat, unlink, writeFile } from 'fs/promises';
 import { join } from 'path';
 import sharp from 'sharp';
 
 export const MAX_USER_WALLPAPER_BYTES = 10 * 1024 * 1024;
 export const WALLPAPER_MAX_EDGE_PX = 3840;
-const WALLPAPER_MAX_INPUT_PIXELS = 120_000_000;
+export const WALLPAPER_MAX_INPUT_PIXELS = 40_000_000;
 const WALLPAPER_QUALITY = 82;
 const DECODABLE_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif', 'tiff']);
 
@@ -31,10 +32,15 @@ export class UserWallpaperService {
 
     const encoded = await this.normalize(bytes);
     const path = this.wallpaperPath(userId);
-    const partial = `${path}.partial`;
+    const partial = `${path}.${randomUUID()}.partial`;
     await mkdir(this.userDir(userId), { recursive: true });
-    await writeFile(partial, encoded);
-    await rename(partial, path);
+    try {
+      await writeFile(partial, encoded);
+      await rename(partial, path);
+    } catch (error) {
+      await unlink(partial).catch(() => undefined);
+      throw error;
+    }
 
     const stored = await this.find(userId);
     if (!stored) throw new BadRequestException('Wallpaper could not be stored');

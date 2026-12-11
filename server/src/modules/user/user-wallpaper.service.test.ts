@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { mkdtemp, readFile, rm } from 'fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
@@ -55,6 +55,26 @@ describe('UserWallpaperService', () => {
     expect(meta.exif).toBeUndefined();
     expect(meta.orientation).toBeUndefined();
     expect(meta).toMatchObject({ width: 200, height: 400 });
+  });
+
+  it('refuses a small file that would decode past 40 megapixels', async () => {
+    const huge = await sharp({ create: { width: 7000, height: 6000, channels: 3, background: { r: 0, g: 0, b: 0 } } })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    expect(huge.length).toBeLessThan(MAX_USER_WALLPAPER_BYTES);
+
+    await expect(service.upload(8, huge)).rejects.toBeInstanceOf(BadRequestException);
+    expect(await service.find(8)).toBeNull();
+  });
+
+  it('keeps concurrent uploads from sharing a temp file, and leaves none behind', async () => {
+    const [first, second] = await Promise.all([picture(200, 100).png().toBuffer(), picture(100, 200).png().toBuffer()]);
+
+    await Promise.all([service.upload(9, first), service.upload(9, second)]);
+
+    expect(await readdir(join(appData, 'users', '9'))).toEqual(['wallpaper.webp']);
+    const meta = await sharp(await readFile((await service.find(9))!.path)).metadata();
+    expect([200, 100]).toContain(meta.width);
   });
 
   it('refuses an SVG even though it is an image', async () => {
