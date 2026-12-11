@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 import { BookOpen, Check, CircleAlert, Headphones, Library, Loader2, Users } from '@lucide/vue'
 import { Permission, type BookDetail } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useBookRequestProgress } from '../composables/useBookRequestProgress'
 import { useBookRequestVisibility } from '../composables/useBookRequestVisibility'
 import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
@@ -34,6 +35,12 @@ const { missing, state, requestId, requestStatus, ownedBookId, possiblyOwnedBook
   useMissingFormatRequest(toRef(props, 'book'), enabled)
 
 const visible = computed(() => enabled.value && missing.value !== null)
+const { progressByRequest } = useBookRequestProgress()
+/** A followed request's download, ticking live from the requests socket. */
+const downloadPercent = computed(() => {
+  const tick = requestId.value !== null ? progressByRequest.value[requestId.value] : undefined
+  return tick?.status === 'downloading' ? tick.progressPercent : null
+})
 const completePayload = computed(() => libraryBookPayload(props.book))
 const audio = computed(() => missing.value === 'audiobook')
 const icon = computed(() => (audio.value ? Headphones : BookOpen))
@@ -57,7 +64,10 @@ const statusText = computed(() => {
     return ownedLibraryName.value ? t('bookRequests.missingFormat.ownedIn', { kind, library: ownedLibraryName.value }) : kind
   }
   if ((state.value === 'following' || state.value === 'failed') && requestStatus.value) {
-    const status = t(`bookRequests.status.${requestStatus.value}`)
+    const status =
+      state.value === 'following' && downloadPercent.value !== null
+        ? t('bulkRequest.live.downloading', { percent: downloadPercent.value })
+        : t(`bookRequests.status.${requestStatus.value}`)
     return audio.value ? t('bookRequests.missingFormat.audiobookStatus', { status }) : t('bookRequests.missingFormat.ebookStatus', { status })
   }
   if (state.value === 'following') return t('bookRequests.missingFormat.requested')
@@ -184,12 +194,13 @@ async function handleRequest(requestAnyway = false) {
         <span class="relative z-10">{{ actionLabel }}</span>
       </button>
 
+      <div v-if="canAct" class="mt-2" data-test="missing-format-complete">
+        <GetCompleteButton :payload="completePayload" variant="suggested" />
+      </div>
+
       <p v-if="destinationText" class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="missing-format-destination">
         {{ destinationText }}
       </p>
-      <div class="mt-2">
-        <GetCompleteButton :payload="completePayload" />
-      </div>
     </template>
   </div>
 </template>

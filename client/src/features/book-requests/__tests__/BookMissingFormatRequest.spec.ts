@@ -22,10 +22,16 @@ const state = vi.hoisted(() => ({
   defaults: {} as Record<string, { libraryId: number | null; libraryName: string | null; folderId: number | null }>,
 }))
 
+const progressHolder = vi.hoisted(() => ({ ref: null as unknown as { value: Record<number, { status: string; progressPercent: number }> } }))
 vi.mock('@/lib/api', () => ({ api: state.api }))
 vi.mock('vue-sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError, warning: state.toastWarning } }))
 vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRouter: () => ({ push: state.push }) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: state.hasPermission }) }))
+vi.mock('../composables/useBookRequestProgress', async () => {
+  const { ref } = await import('vue')
+  progressHolder.ref = ref({})
+  return { useBookRequestProgress: () => ({ progressByRequest: progressHolder.ref, onRequestsChanged: () => undefined }) }
+})
 vi.mock('../composables/useBookRequestVisibility', () => ({
   useBookRequestVisibility: () => ({ showBookRequests: computed(() => state.showBookRequests) }),
 }))
@@ -123,6 +129,7 @@ describe('BookMissingFormatRequest', () => {
     const wrapper = await render(['epub'])
 
     expect(wrapper.get('[data-test="missing-format-action"]').text()).toBe('Get audiobook')
+    expect(wrapper.get('[data-test="missing-format-complete"]').text()).toContain('Get complete')
     const [[, init]] = callsTo('/api/v1/book-requests/availability')
     expect(JSON.parse(init!.body as string).items[0]).toMatchObject({
       title: 'Dune',
@@ -204,6 +211,12 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Pending')
     expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Joins this book in Fiction')
     expect(wrapper.find('[data-test="missing-format-action"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="missing-format-complete"]').exists()).toBe(false)
+
+    progressHolder.ref.value = { 77: { status: 'downloading', progressPercent: 42 } }
+    await flushPromises()
+    expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Downloading 42%')
+    progressHolder.ref.value = {}
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'book-request-detail', params: { id: 77 } })
   })
 
@@ -323,6 +336,7 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook in your library, in Audiobooks')
     expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-detail', params: { bookId: 7 } })
     expect(wrapper.find('[data-test="missing-format-action"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="missing-format-complete"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="missing-format-hint"]').exists()).toBe(false)
   })
 
