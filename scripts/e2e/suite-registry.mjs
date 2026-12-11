@@ -689,6 +689,24 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "book-complete": {
+    id: "book-complete",
+    name: "Bulk Requests and Complete Books",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Bulk requests and complete books on Postgres: batch queue order and stop, resume after a restart, link, EPUB and job lookups, and one complete book carried from its requests to a ready read-along across restarts",
+    vitestTarget: "test/book-complete.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/book-complete-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/book-complete/**",
+      "server/src/modules/read-aloud-pairs/read-aloud-pairs.repository.ts",
+      "server/test/book-complete.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-requests": {
     id: "book-requests",
     name: "Book Requests",
