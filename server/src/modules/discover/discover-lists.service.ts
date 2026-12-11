@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { DiscoverItemsService } from './discover-items.service';
 import { DiscoverListsRepository, type StoredDiscoverList } from './discover-lists.repository';
 import { DiscoverOnDemandService } from './discover-on-demand.service';
+import { DiscoverPageCache } from './discover-page-cache';
 import { listCard } from './discover-shelves';
 import { fetchListPage, listFeedKey } from './discover-source-feeds';
 import { DISCOVER_LISTS } from './discover-sources.config';
@@ -24,6 +25,7 @@ export class DiscoverListsService {
     private readonly lists: DiscoverListsRepository,
     private readonly onDemand: DiscoverOnDemandService,
     private readonly items: DiscoverItemsService,
+    private readonly cache: DiscoverPageCache,
   ) {}
 
   /** Only lists a genre catalogue showed can be opened: a request never names a Goodreads page. */
@@ -60,6 +62,7 @@ export class DiscoverListsService {
     const now = new Date(this.now());
     await this.repo.replaceFeed(result.feed, now, page === 1 ? {} : { fromRank: (page - 1) * DISCOVER_LISTS.booksPerPage + 1 });
     await this.lists.markFetched(list.id, page, result.hasMore, result.header, now);
+    this.cache.clear();
   }
 
   private async view(user: RequestUser, id: string): Promise<DiscoverListPage> {

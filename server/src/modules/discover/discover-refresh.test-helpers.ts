@@ -9,6 +9,7 @@ import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
 import { periodicFeedKeys } from './discover-night-plan';
 import { DiscoverPace } from './discover-pace';
+import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
@@ -71,6 +72,7 @@ export function setup(
   options: {
     feeds?: Partial<StoredDiscoverFeed>[];
     lists?: StoredDiscoverList[];
+    pace?: DiscoverPace;
     override?: (path: string, call: number) => { status: number; body: string } | Error | null;
   } = {},
 ) {
@@ -124,11 +126,14 @@ export function setup(
       return Promise.resolve(0);
     },
   };
+  const pace = options.pace ?? new DiscoverPace();
+  const cache = new DiscoverPageCache();
   const service = new DiscoverRefreshService(
     repo as unknown as DiscoverRepository,
     listsRepo as unknown as DiscoverListsRepository,
     history as unknown as DiscoverHistoryRepository,
-    new DiscoverPace(),
+    pace,
+    cache,
   );
   service.fetchDeps = {
     now: () => clock,
@@ -146,7 +151,7 @@ export function setup(
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, clock: () => clock };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */

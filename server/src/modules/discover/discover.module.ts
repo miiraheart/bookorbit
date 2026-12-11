@@ -12,6 +12,7 @@ import { DiscoverListsRepository } from './discover-lists.repository';
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverOnDemandService } from './discover-on-demand.service';
 import { DiscoverPace } from './discover-pace';
+import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
 import { DiscoverRefreshJob } from './discover-refresh.job';
 import { DiscoverRefreshService } from './discover-refresh.service';
@@ -29,6 +30,7 @@ import { DiscoverService } from './discover.service';
     DiscoverListsRepository,
     DiscoverUserRepository,
     DiscoverPace,
+    DiscoverPageCache,
     DiscoverRefreshService,
     DiscoverRefreshJob,
     DiscoverOnDemandService,

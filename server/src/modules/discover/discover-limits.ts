@@ -18,6 +18,11 @@ export class UserRateLimiter {
     return kept;
   }
 
+  /** Whether a use would be allowed now, without taking it. */
+  canTake(userId: number): boolean {
+    return this.recent(userId).length < this.limit;
+  }
+
   tryTake(userId: number): boolean {
     const recent = this.recent(userId);
     if (recent.length >= this.limit) return false;

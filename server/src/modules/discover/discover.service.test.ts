@@ -8,7 +8,9 @@ import { discoverEntry } from './discover.fixtures';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverItemsService } from './discover-items.service';
 import type { DiscoverListsRepository } from './discover-lists.repository';
+import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
+import { EMPTY_HISTORY, type ChartHistory } from './discover-rankings';
 import type { DiscoverRefreshService } from './discover-refresh.service';
 import type { ShelfPick } from './discover-shelf-input';
 import type { DiscoverUserRepository } from './discover-user.repository';
@@ -72,19 +74,22 @@ function setup(
       appearances: [],
     }) as unknown as DiscoverItem;
   const items = { prepare: vi.fn(() => Promise.resolve({ toItem, cards: [] })) };
+  const history = { load: vi.fn<(needs: unknown[], limit: number) => Promise<ChartHistory>>(() => Promise.resolve(EMPTY_HISTORY)) };
+  const cache = new DiscoverPageCache();
   const pages = new DiscoverPageService(
     repo as unknown as DiscoverRepository,
-    { snapshots: () => Promise.resolve([]) } as unknown as DiscoverHistoryRepository,
+    history as unknown as DiscoverHistoryRepository,
     { all: () => Promise.resolve([]) } as unknown as DiscoverListsRepository,
     users as unknown as DiscoverUserRepository,
     { findSnapshot: () => Promise.resolve(null) } as unknown as GoodreadsRepository,
     items as unknown as DiscoverItemsService,
+    cache,
   );
   pages.now = () => new Date(2026, 11, 10, 12).getTime();
   const discover = new DiscoverService(repo as unknown as DiscoverRepository, users as unknown as DiscoverUserRepository, pages, {
     status: () => ({ running: false }),
   } as unknown as DiscoverRefreshService);
-  return { pages, discover, items, users };
+  return { pages, discover, items, users, repo, history, cache };
 }
 
 describe('DiscoverPageService', () => {
@@ -128,6 +133,22 @@ describe('DiscoverPageService', () => {
     expect(forYou.items.map((item) => item.key)).not.toContain('1001');
     expect(forYou.items.map((item) => item.key)).toContain('1002');
     expect(page.shelves.find((shelf) => shelf.key === 'top-week')!.items.map((item) => item.key)).toContain('1001');
+  });
+
+  it('reads the shared part of a tab once a day, her own part on every request, and again after the cache is dropped', async () => {
+    const { pages, repo, users, history, cache } = setup({ entries });
+    await pages.page(user, 'fantasy', 'all');
+    await pages.page(user, 'fantasy', 'fr');
+    await pages.grid(user, 'top-week', 'fantasy', 'all', 'rank');
+    expect(repo.entries).toHaveBeenCalledTimes(2);
+    expect(history.load).toHaveBeenCalledTimes(1);
+    expect(history.load.mock.calls[0][0]).toHaveLength(11);
+    expect(users.readBooks).toHaveBeenCalledTimes(3);
+    await pages.page(user, 'all', 'all');
+    expect(history.load).toHaveBeenCalledTimes(2);
+    cache.clear();
+    await pages.page(user, 'fantasy', 'all');
+    expect(history.load).toHaveBeenCalledTimes(3);
   });
 
   it('opens a full shelf in the order asked for, and refuses an unknown shelf or tab', async () => {

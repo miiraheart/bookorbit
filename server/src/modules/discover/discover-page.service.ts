@@ -14,8 +14,6 @@ import {
 
 import type { RequestUser } from '../../common/types/request-user';
 import { GoodreadsRepository } from '../goodreads/goodreads.repository';
-import { TRENDING_GENRES } from './discover.config';
-import { trendingFeedKey } from './discover-feeds';
 import { scoreTabs } from './discover-genres';
 import { pickHero } from './discover-hero';
 import { DiscoverHistoryRepository } from './discover-history.repository';
@@ -24,11 +22,12 @@ import { normalizePreferences } from './discover-limits';
 import { DiscoverListsRepository } from './discover-lists.repository';
 import { localDate } from './discover-night-plan';
 import { readSnapshot } from './discover-ownership';
-import { shiftDate } from './discover-rankings';
+import { historyNeeds } from './discover-chart-shelves';
+import { DiscoverPageCache, type SharedTabInput } from './discover-page-cache';
 import type { ShelfDraft, ShelfInput, ShelfPick } from './discover-shelf-input';
 import { buildShelves, tabLists } from './discover-shelves';
-import { chartFeedKey, listFeedKey } from './discover-source-feeds';
-import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_SHELF_LIMITS } from './discover-sources.config';
+import { listFeedKey } from './discover-source-feeds';
+import { DISCOVER_SHELF_LIMITS } from './discover-sources.config';
 import { buildTaste, isRead } from './discover-taste';
 import { DiscoverUserRepository } from './discover-user.repository';
 import { DiscoverRepository } from './discover.repository';
@@ -81,6 +80,7 @@ export class DiscoverPageService {
     private readonly users: DiscoverUserRepository,
     private readonly goodreads: GoodreadsRepository,
     private readonly items: DiscoverItemsService,
+    private readonly cache: DiscoverPageCache,
   ) {}
 
   /** Her genre tabs by books read, most first, and their scores. */
@@ -89,36 +89,41 @@ export class DiscoverPageService {
     return scoreTabs(await this.users.readGenres(userId, readBookIds));
   }
 
+  /** The part of a tab that is the same for everyone, read once per local date (and genre mix on All) and cached. */
+  private shared(tab: DiscoverTabKey, today: string, topTabs: DiscoverGenreTab[]): Promise<SharedTabInput> {
+    const mix = tab === 'all' ? topTabs.slice(0, 3).join(',') : '';
+    return this.cache.get(`${tab}|${today}|${mix}`, async () => {
+      const lists = await this.lists.all();
+      const listKeys = tabLists({ tab, topTabs, lists })
+        .filter((list) => list.pages > 0)
+        .slice(0, DISCOVER_SHELF_LIMITS.lists)
+        .map((list) => listFeedKey(list.id));
+      const [base, listed, history] = await Promise.all([
+        this.repo.entries({ shelves: NON_LIST_SHELVES, ...(tab === 'all' ? {} : { tabs: [tab, 'all'] }) }),
+        this.repo.entries({ feedKeys: listKeys }),
+        this.history.load(historyNeeds(tab, today), DISCOVER_SHELF_LIMITS.grid),
+      ]);
+      const entries = [...base, ...listed];
+      const items = new Map(entries.map((entry) => [entry.item.id, entry.item]));
+      const ranked = [...history.previous.values(), ...history.standings.values()].flatMap((answer) => answer.ids);
+      for (const item of await this.repo.itemsByIds([...new Set(ranked)].filter((id) => !items.has(id)))) items.set(item.id, item);
+      return { entries, items, history, lists };
+    });
+  }
+
   private async input(user: RequestUser, tab: DiscoverTabKey, lang: DiscoverLanguageFilter): Promise<ShelfInput> {
     const today = localDate(this.now());
-    const [scores, snapshot, library, lists] = await Promise.all([
+    const [scores, snapshot, library] = await Promise.all([
       this.tabScores(user.id),
       this.goodreads.findSnapshot(user.id),
       this.users.readBooks(user.id),
-      this.lists.all(),
     ]);
     const topTabs = [...scores]
       .filter(([, score]) => score > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([key]) => key);
-    const listKeys = tabLists({ tab, topTabs, lists })
-      .filter((list) => list.pages > 0)
-      .slice(0, DISCOVER_SHELF_LIMITS.lists)
-      .map((list) => listFeedKey(list.id));
-    const chartKeys = [
-      ...CHART_FEEDS.map((chart) => chartFeedKey(chart.country, chart.period)),
-      ...TRENDING_GENRES.filter((genre) => tab === 'all' || genre.tab === tab).map((genre) => trendingFeedKey(genre.slug)),
-    ];
-    const [base, listed, history] = await Promise.all([
-      this.repo.entries({ shelves: NON_LIST_SHELVES, ...(tab === 'all' ? {} : { tabs: [tab, 'all'] }) }),
-      this.repo.entries({ feedKeys: listKeys }),
-      this.history.snapshots(chartKeys, shiftDate(today, -(DISCOVER_HISTORY.yearDays + DISCOVER_HISTORY.monthDays))),
-    ]);
-    const entries = [...base, ...listed];
-    const items = new Map(entries.map((entry) => [entry.item.id, entry.item]));
-    const missing = [...new Set(history.map((row) => row.itemId))].filter((id) => !items.has(id));
-    for (const item of await this.repo.itemsByIds(missing)) items.set(item.id, item);
-    return { tab, lang, today, topTabs, entries, items, history, lists, taste: buildTaste(snapshot, library, scores) };
+    const shared = await this.shared(tab, today, topTabs);
+    return { tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores) };
   }
 
   async page(user: RequestUser, tab: string, lang: DiscoverLanguageFilter): Promise<DiscoverTabPage> {

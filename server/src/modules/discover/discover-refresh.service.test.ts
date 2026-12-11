@@ -186,6 +186,27 @@ describe('DiscoverRefreshService', () => {
     expect(calls.replaceFeed).toBe(0);
   });
 
+  it('pauses all of Goodreads for six hours after a challenge, and a paused night sends nothing', async () => {
+    const { service, pace } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
+    await service.run(false);
+    expect(pace.pausedUntil).toBe(NOW + 6_000 + 6 * HOUR);
+    const next = setup({ feeds: quietNight, pace });
+    const status = await next.service.run(true);
+    expect(next.paths).toEqual([]);
+    expect(status).toMatchObject({ requests: 0, stopReason: expect.stringContaining('paused') });
+    expect(next.failed).toEqual([]);
+  });
+
+  it('drops the cached tab pages when a run ends', async () => {
+    const { service, cache } = setup({ feeds: quietNight });
+    await cache.get('all|x|', () =>
+      Promise.resolve({ entries: [], items: new Map(), history: { previous: new Map(), standings: new Map() }, lists: [] }),
+    );
+    expect(cache.size).toBe(1);
+    await service.run(false);
+    expect(cache.size).toBe(0);
+  });
+
   it('stops at the request cap', async () => {
     const { service, paths, calls } = setup();
     service.politeness = { ...DISCOVER_POLITENESS, maxRequestsPerRun: 4 };

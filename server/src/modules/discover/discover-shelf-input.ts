@@ -11,7 +11,7 @@ import type {
   DiscoverTabKey,
 } from '@bookorbit/types';
 
-import type { ChartSnapshotRow } from './discover-history.repository';
+import type { ChartHistory } from './discover-rankings';
 import type { StoredDiscoverList } from './discover-lists.repository';
 import type { Taste } from './discover-taste';
 import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
@@ -27,7 +27,8 @@ export interface ShelfInput {
   entries: StoredDiscoverEntry[];
   /** Every stored book the page may need, including books only the chart history still ranks. */
   items: ReadonlyMap<number, StoredDiscoverItem>;
-  history: ChartSnapshotRow[];
+  /** The kept nights' answers this tab needs (see `historyNeeds`). */
+  history: ChartHistory;
   lists: StoredDiscoverList[];
   taste: Taste;
 }

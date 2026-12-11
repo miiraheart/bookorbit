@@ -26,10 +26,23 @@ export function bookIdFromHref(href: string | undefined): string | null {
   return href ? (BOOK_ID_RE.exec(href)?.[1] ?? null) : null;
 }
 
-/** The large cover Goodreads serves for the same image, as `goodreads_sync.py` does. A placeholder is no cover. */
+/** Covers are only taken from Goodreads' own image hosts, over https; anything else is no cover. */
+const COVER_HOST_RE = /(^|\.)gr-assets\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com)$/;
+
+export function safeCover(src: string | undefined | null): string | null {
+  if (!src) return null;
+  try {
+    const url = new URL(src);
+    return url.protocol === 'https:' && COVER_HOST_RE.test(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The large cover Goodreads serves for the same image, as `goodreads_sync.py` does. A placeholder or a foreign host is no cover. */
 export function largeCover(src: string | undefined): string | null {
   if (!src || /nophoto/i.test(src)) return null;
-  return src.replace(COVER_SIZE_RE, '._SY475_');
+  return safeCover(src.replace(COVER_SIZE_RE, '._SY475_'));
 }
 
 export function parseRating(text: string): { avgRating: number | null; ratingsCount: number | null } {

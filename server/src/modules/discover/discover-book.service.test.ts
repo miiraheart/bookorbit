@@ -3,23 +3,35 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MetadataCandidate } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import type { MetadataFetchService } from '../metadata-fetch/metadata-fetch.service';
 import { discoverItem } from './discover.fixtures';
 import { DiscoverBookService } from './discover-book.service';
 import type { DiscoverItemsService } from './discover-items.service';
+import { DiscoverPace } from './discover-pace';
 import type { DiscoverUserRepository, StoredBookDetail } from './discover-user.repository';
 import type { DiscoverRepository, StoredDiscoverItem } from './discover.repository';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 const user = (id = 1) => ({ id }) as RequestUser;
 const candidate = { provider: 'goodreads', providerId: '1001', title: 'Book 1', description: '<p>Blurb</p>', pageCount: 320 } as MetadataCandidate;
 
 function setup(
-  options: { stored?: StoredDiscoverItem[]; cached?: StoredBookDetail | null; lookup?: () => Promise<{ candidate: MetadataCandidate } | null> } = {},
+  options: {
+    stored?: StoredDiscoverItem[];
+    shelf?: Record<string, unknown>[];
+    cached?: StoredBookDetail | null;
+    lookup?: () => Promise<{ candidate: MetadataCandidate } | null>;
+    pace?: DiscoverPace;
+  } = {},
 ) {
+  let clock = NOW;
   const saved: string[] = [];
-  const repo = { itemsByGoodreadsIds: vi.fn(() => Promise.resolve(options.stored ?? [discoverItem({ id: 1, authors: ['Ann Author'] })])) };
+  const lookedUpAt: number[] = [];
+  const stored = options.stored ?? [discoverItem({ id: 1, authors: ['Ann Author'] })];
+  const repo = { itemsByGoodreadsIds: vi.fn((ids: string[]) => Promise.resolve(stored.filter((item) => ids.includes(item.goodreadsId)))) };
   const users = {
     bookDetail: vi.fn(() => Promise.resolve(options.cached ?? null)),
     saveBookDetail: vi.fn((id: string) => {
@@ -33,16 +45,33 @@ function setup(
       Promise.resolve({ toItem: () => ({ key: list[0].goodreadsId, title: list[0].title }), cards: [] }),
     ),
   };
-  const metadata = { lookupById: vi.fn(options.lookup ?? (() => Promise.resolve({ candidate }))) };
+  const metadata = {
+    lookupById: vi.fn(() => {
+      lookedUpAt.push(clock);
+      return options.lookup ? options.lookup() : Promise.resolve({ candidate });
+    }),
+  };
+  const goodreads = { findSnapshot: vi.fn(() => Promise.resolve(options.shelf ? { items: options.shelf } : null)) };
+  const pace = options.pace ?? new DiscoverPace();
   const service = new DiscoverBookService(
     repo as unknown as DiscoverRepository,
     users as unknown as DiscoverUserRepository,
     items as unknown as DiscoverItemsService,
     metadata as unknown as MetadataFetchService,
+    goodreads as unknown as GoodreadsRepository,
+    pace,
   );
-  service.now = () => NOW;
-  return { service, metadata, saved, items };
+  service.clock = {
+    now: () => clock,
+    sleep: (ms) => {
+      clock += ms;
+      return Promise.resolve();
+    },
+  };
+  return { service, metadata, saved, items, lookedUpAt, pace, advance: (ms: number) => (clock += ms) };
 }
+
+const unavailable = () => Promise.resolve(null);
 
 describe('DiscoverBookService', () => {
   it('looks a book up through the Goodreads metadata lookup once, keeps it, and links its library author', async () => {
@@ -61,30 +90,54 @@ describe('DiscoverBookService', () => {
     expect((await old.service.book(user(), '1001')).detailStatus).toBe('fetched');
   });
 
-  it('keeps nothing when the lookup finds nothing, and still shows the stored book', async () => {
-    const { service, saved } = setup({ lookup: () => Promise.resolve(null) });
+  it('remembers a failed lookup for six hours instead of asking again, and still shows the stored book', async () => {
+    const { service, metadata, saved, advance } = setup({ lookup: unavailable });
     expect(await service.book(user(), '1001')).toMatchObject({ detailStatus: 'unavailable', candidate: null, item: { key: '1001' } });
+    await service.book(user(2), '1001');
+    expect(metadata.lookupById).toHaveBeenCalledTimes(1);
+    advance(6 * HOUR + 1);
+    await service.book(user(), '1001');
+    expect(metadata.lookupById).toHaveBeenCalledTimes(2);
     expect(saved).toEqual([]);
   });
 
-  it('stops looking up after 20 books in ten minutes for one user, still showing what is stored', async () => {
-    const { service, metadata } = setup({ lookup: () => Promise.resolve(null) });
-    for (let n = 0; n < 20; n += 1) await service.book(user(1), '1001');
-    expect((await service.book(user(1), '1001')).detailStatus).toBe('rate-limited');
-    expect(metadata.lookupById).toHaveBeenCalledTimes(20);
-    expect((await service.book(user(2), '1001')).detailStatus).toBe('unavailable');
-  });
-
-  it('opens a shared link to a book no feed lists any more from the lookup alone', async () => {
-    const { service, items } = setup({ stored: [] });
+  it('spaces lookups like every other Goodreads request', async () => {
+    const stored = [discoverItem({ id: 1 }), discoverItem({ id: 2 })];
+    const { service, lookedUpAt } = setup({ stored });
     await service.book(user(), '1001');
-    expect(items.prepare.mock.calls[0][1][0]).toMatchObject({ id: 0, goodreadsId: '1001', title: 'Book 1', description: null });
+    await service.book(user(), '1002');
+    expect(lookedUpAt[1] - lookedUpAt[0]).toBeGreaterThanOrEqual(6_000);
   });
 
-  it('refuses an id that is not a Goodreads book id, and a book nothing knows', async () => {
+  it('sends nothing while Goodreads is paused', async () => {
+    const pace = new DiscoverPace();
+    pace.pause(NOW + HOUR);
+    const { service, metadata } = setup({ pace });
+    expect((await service.book(user(), '1001')).detailStatus).toBe('unavailable');
+    expect(metadata.lookupById).not.toHaveBeenCalled();
+  });
+
+  it('stops looking up after 20 books in ten minutes for one user, and after 60 an hour for everyone', async () => {
+    const stored = Array.from({ length: 70 }, (_, n) => discoverItem({ id: n + 1 }));
+    const { service, metadata } = setup({ stored, lookup: unavailable });
+    for (let n = 1; n <= 20; n += 1) await service.book(user(1), String(1000 + n));
+    expect((await service.book(user(1), '1021')).detailStatus).toBe('rate-limited');
+    for (let n = 21; n <= 60; n += 1) await service.book(user(2 + Math.floor((n - 21) / 20)), String(1000 + n));
+    expect(metadata.lookupById).toHaveBeenCalledTimes(60);
+    expect((await service.book(user(9), '1061')).detailStatus).toBe('rate-limited');
+    expect(metadata.lookupById).toHaveBeenCalledTimes(60);
+  });
+
+  it('opens a book from her own Goodreads shelves that no feed lists, and nothing else', async () => {
+    const { service, items, metadata } = setup({ stored: [], shelf: [{ goodreadsId: '555', title: 'Her Book', authors: ['Ann Author'] }] });
+    await service.book(user(), '555');
+    expect(items.prepare.mock.calls[0][1][0]).toMatchObject({ id: 0, goodreadsId: '555', title: 'Her Book' });
+    await expect(service.book(user(), '999')).rejects.toBeInstanceOf(NotFoundException);
+    expect(metadata.lookupById).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses an id that is not a Goodreads book id', async () => {
     const { service } = setup();
     await expect(service.book(user(), '../1')).rejects.toBeInstanceOf(BadRequestException);
-    const nothing = setup({ stored: [], lookup: () => Promise.resolve(null) });
-    await expect(nothing.service.book(user(), '1001')).rejects.toBeInstanceOf(NotFoundException);
   });
 });

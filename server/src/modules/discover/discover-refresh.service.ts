@@ -25,7 +25,8 @@ import {
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverListsRepository, topListsOf } from './discover-lists.repository';
 import { localDate, planNight } from './discover-night-plan';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace, DiscoverPausedError } from './discover-pace';
+import { DiscoverPageCache } from './discover-page-cache';
 import {
   chartFeedKey,
   datedFeedKey,
@@ -41,12 +42,17 @@ import {
   popularFeedKey,
   type ListPageResult,
 } from './discover-source-feeds';
-import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, GENRE_SOURCES } from './discover-sources.config';
+import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
 
 /** Ends the whole pass: the feeds not reached keep yesterday's rows. */
-function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError {
-  return err instanceof DiscoverChallengeError || err instanceof DiscoverRequestCapError || err instanceof DiscoverThrottledError;
+function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError | DiscoverPausedError {
+  return (
+    err instanceof DiscoverChallengeError ||
+    err instanceof DiscoverRequestCapError ||
+    err instanceof DiscoverThrottledError ||
+    err instanceof DiscoverPausedError
+  );
 }
 
 function message(err: unknown): string {
@@ -75,6 +81,7 @@ export class DiscoverRefreshService {
     private readonly lists: DiscoverListsRepository,
     private readonly history: DiscoverHistoryRepository,
     private readonly pace: DiscoverPace,
+    private readonly cache: DiscoverPageCache,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -111,6 +118,7 @@ export class DiscoverRefreshService {
     const snapshotDate = localDate(startedAt);
     try {
       try {
+        if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
         const plan = planNight(await this.repo.listFeeds(), startedAt, full);
         for (const chart of CHART_FEEDS) {
           await this.feed(
@@ -132,6 +140,7 @@ export class DiscoverRefreshService {
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
       } catch (err) {
         if (!isStop(err)) throw err;
+        if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
         this.state.stopReason = err.message;
         this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
@@ -144,6 +153,7 @@ export class DiscoverRefreshService {
       this.state.requests = fetcher.requests;
       this.state.finishedAt = new Date(deps.now()).toISOString();
       this.state.running = false;
+      this.cache.clear();
     }
     return this.status();
   }

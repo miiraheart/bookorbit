@@ -41,21 +41,26 @@ export const DISCOVER_LISTS = {
   booksPerPage: 100,
 } as const;
 
+/** After a bot challenge or a lasting throttle, nothing at all is sent to Goodreads for this long: nightly, on demand or lookups. */
+export const DISCOVER_PAUSE_MS = 6 * 60 * 60 * 1000;
+
 /** Pages read while someone is looking, on top of the nightly pass, through the same paced session. */
 export const DISCOVER_ON_DEMAND = {
   perUserLimit: 6,
   perUserWindowMs: 10 * 60 * 1000,
-  /** Requests per hour for everyone together. */
-  perHourCap: 40,
-  /** After a bot challenge, nothing is read on demand for this long. */
-  challengeCooldownMs: 6 * 60 * 60 * 1000,
+  /** Page reads in any 60 minutes for everyone together, counted in a sliding window. */
+  perHourReads: 40,
+  /** Requests one page read may spend, retries included. */
+  requestsPerRead: 3,
 } as const;
 
-/** Book details for the in-app sheet: kept 30 days, and a user may cause this many lookups per window. */
+/** Book details for the in-app sheet: kept 30 days, a failure remembered 6 hours, and lookups limited per user and for everyone. */
 export const DISCOVER_DETAIL = {
   maxAgeMs: 30 * DAY_MS,
+  failureTtlMs: 6 * 60 * 60 * 1000,
   perUserLimit: 20,
   perUserWindowMs: 10 * 60 * 1000,
+  perHourLookups: 60,
 } as const;
 
 /** Nightly chart history: how long it is kept, and how many nights a month or year standing needs before it replaces the seed. */

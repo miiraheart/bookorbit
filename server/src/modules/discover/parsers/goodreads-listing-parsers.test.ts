@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePopularByDate } from './goodreads-dated.parser';
 import { parseGenreMostRead } from './goodreads-genre.parser';
 import { parseListTag } from './goodreads-list-tag.parser';
-import { parseCount, parseRating, parseVotes } from './goodreads-page-utils';
+import { largeCover, parseCount, parseRating, parseVotes, safeCover } from './goodreads-page-utils';
 import { parseShelfPage } from './goodreads-shelf.parser';
 import { parseListHeader, parseRankedTable } from './goodreads-table.parser';
 
@@ -15,6 +15,20 @@ const fixture = (name: string) => readFileSync(join(__dirname, '..', 'test-fixtu
 describe('Goodreads listing helpers', () => {
   it('reads a rating line that prints the label first, as shelf pages do', () => {
     expect(parseRating('avg rating 4.47 - 11,949,548 ratings - published 1997')).toEqual({ avgRating: 4.47, ratingsCount: 11949548 });
+  });
+
+  it('keeps covers only from the Goodreads image hosts over https', () => {
+    expect(largeCover('https://i.gr-assets.com/images/S/books/1i/2._SX98_.jpg')).toBe('https://i.gr-assets.com/images/S/books/1i/2._SY475_.jpg');
+    expect(safeCover('https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1i/2.jpg')).not.toBeNull();
+    expect(largeCover('http://i.gr-assets.com/x._SX98_.jpg')).toBeNull();
+    expect(largeCover('https://evil.example/x._SX98_.jpg')).toBeNull();
+    expect(safeCover('https://gr-assets.com.evil.example/x.jpg')).toBeNull();
+    expect(safeCover('javascript:alert(1)')).toBeNull();
+    expect(
+      parseListTag(
+        '<div class="listRowsFull"><div class="cell"><div class="listImgs"><img src="https://evil.example/a.jpg"></div><a class="listTitle" href="/list/show/3.X">X</a></div></div>',
+      )[0].covers,
+    ).toEqual([]);
   });
 
   it('reads list votes and chart readers', () => {

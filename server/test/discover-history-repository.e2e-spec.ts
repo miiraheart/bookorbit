@@ -36,7 +36,16 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   const userIds: number[] = [];
 
   function book(n: number): ParsedBook {
-    return { goodreadsId: gid(n), title: `Book ${n}`, authors: ['Ann Author'], coverUrl: null, description: null, avgRating: null, ratingsCount: null, publishedYear: null };
+    return {
+      goodreadsId: gid(n),
+      title: `Book ${n}`,
+      authors: ['Ann Author'],
+      coverUrl: null,
+      description: null,
+      avgRating: null,
+      ratingsCount: null,
+      publishedYear: null,
+    };
   }
 
   function entry(n: number, tab: FeedEntry['tab'], rank: number): FeedEntry {
@@ -48,7 +57,10 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   }
 
   async function itemRow(n: number) {
-    const [row] = await db.select().from(schema.discoverItems).where(eq(schema.discoverItems.sourceId, gid(n)));
+    const [row] = await db
+      .select()
+      .from(schema.discoverItems)
+      .where(eq(schema.discoverItems.sourceId, gid(n)));
     return row;
   }
 
@@ -90,20 +102,62 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   });
 
   it("keeps one ranking per chart and night, a second pass replacing the night's first", async () => {
-    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(6, 'fantasy', 2)], { snapshot: true }), new Date(), { snapshotDate: '2026-12-09' });
-    await repo.replaceFeed(feed('weekly', [entry(6, 'fantasy', 1), entry(5, 'fantasy', 2)], { snapshot: true }), new Date(), { snapshotDate: '2026-12-10' });
-    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(7, 'fantasy', 2)], { snapshot: true }), new Date(), { snapshotDate: '2026-12-10' });
-    const rows = await history.snapshots([key('weekly')], '2026-12-01');
-    const ids = new Map([5, 6, 7].map((n) => [n, n]));
-    const byItem = new Map<number, number>();
-    for (const n of ids.keys()) byItem.set((await itemRow(n)).id, n);
-    expect(rows.map((row) => [row.chartDate, byItem.get(row.itemId), row.rank])).toEqual([
-      ['2026-12-09', 5, 1],
-      ['2026-12-09', 6, 2],
-      ['2026-12-10', 5, 1],
-      ['2026-12-10', 7, 2],
-    ]);
-    expect(await history.snapshots([key('weekly')], '2026-12-10')).toHaveLength(2);
+    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(6, 'fantasy', 2)], { snapshot: true }), new Date(), {
+      snapshotDate: '2026-12-09',
+    });
+    await repo.replaceFeed(feed('weekly', [entry(6, 'fantasy', 1), entry(5, 'fantasy', 2)], { snapshot: true }), new Date(), {
+      snapshotDate: '2026-12-10',
+    });
+    await repo.replaceFeed(feed('weekly', [entry(5, 'fantasy', 1), entry(7, 'fantasy', 2)], { snapshot: true }), new Date(), {
+      snapshotDate: '2026-12-10',
+    });
+    const n = async (num: number) => (await itemRow(num)).id;
+    expect(await history.previousNight([key('weekly')], '2026-12-09')).toEqual({ night: '2026-12-09', ids: [await n(5), await n(6)] });
+    expect(await history.previousNight([key('weekly')], '2026-12-31')).toEqual({ night: '2026-12-10', ids: [await n(5), await n(7)] });
+    expect(await history.previousNight([key('weekly')], '2026-12-01')).toEqual({ night: null, ids: [] });
+    const standing = await history.standing([key('weekly')], '2026-12-01', '2026-12-31', 10);
+    expect(standing).toEqual({ ids: [await n(5), await n(6), await n(7)], nights: 2, firstNight: '2026-12-09' });
+  });
+
+  it('answers a year of nightly charts with a bounded read: the top of the standing and one night', async () => {
+    const books = Array.from({ length: 50 }, (_, index) => 1000 + index);
+    await repo.replaceFeed(
+      feed(
+        'year',
+        books.map((num, index) => entry(num, 'fantasy', index + 1)),
+      ),
+    );
+    const ids = (
+      await db
+        .select({ id: schema.discoverItems.id, sourceId: schema.discoverItems.sourceId })
+        .from(schema.discoverItems)
+        .where(inArray(schema.discoverItems.sourceId, books.map(gid)))
+    )
+      .sort((x, y) => x.sourceId.localeCompare(y.sourceId))
+      .map((row) => row.id);
+    const day = (offset: number) => new Date(Date.UTC(2026, 11, 10) - offset * 86_400_000).toISOString().slice(0, 10);
+    const rows = Array.from({ length: 365 }, (_, night) =>
+      ids.map((itemId, index) => ({ feedKey: key('year'), chartDate: day(night), itemId, rank: ((index + night) % 50) + 1 })),
+    ).flat();
+    for (let start = 0; start < rows.length; start += 5000) await db.insert(schema.discoverChartSnapshots).values(rows.slice(start, start + 5000));
+    expect(rows).toHaveLength(18_250);
+    const year = await history.standing([key('year')], day(364), day(0), 20);
+    expect(year.ids).toHaveLength(20);
+    expect(year.nights).toBe(365);
+    expect(year.firstNight).toBe(day(364));
+    const night = await history.previousNight([key('year')], day(7));
+    expect(night.night).toBe(day(7));
+    expect(night.ids).toHaveLength(50);
+    const answers = await history.load(
+      [
+        { kind: 'previous', feedKeys: [key('year')], onOrBefore: day(30) },
+        { kind: 'standing', feedKeys: [key('year')], from: day(29), to: day(0) },
+      ],
+      100,
+    );
+    expect([...answers.previous.values(), ...answers.standings.values()].reduce((sum, answer) => sum + answer.ids.length, 0)).toBeLessThanOrEqual(
+      100,
+    );
   });
 
   it('keeps a book only the chart history still ranks, until that night is pruned', async () => {
@@ -121,14 +175,24 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
     await repo.replaceFeed(feed('list', page(1, 3), { shelf: 'list' }));
     await repo.replaceFeed(feed('list', page(101, 2), { shelf: 'list' }), new Date(), { fromRank: 101 });
     expect((await repo.entries({ feedKeys: [key('list')] })).map((row) => row.rank)).toEqual([1, 2, 3, 101, 102]);
-    const [feedRow] = await db.select().from(schema.discoverFeeds).where(eq(schema.discoverFeeds.feedKey, key('list')));
+    const [feedRow] = await db
+      .select()
+      .from(schema.discoverFeeds)
+      .where(eq(schema.discoverFeeds.feedKey, key('list')));
     expect(feedRow.itemCount).toBe(3);
     await repo.replaceFeed(feed('list', page(1, 2), { shelf: 'list' }));
     expect((await repo.entries({ feedKeys: [key('list')] })).map((row) => row.rank)).toEqual([1, 2]);
   });
 
   it('keeps each genre catalogue apart: a list in two genres has both places, and leaves a genre that no longer shows it', async () => {
-    const card = (n: number) => ({ id: listId(n), path: `/list/show/${listId(n)}.L`, title: `${run} list ${n}`, bookCount: 10 * n, voters: n, covers: [`https://c/${n}.jpg`] });
+    const card = (n: number) => ({
+      id: listId(n),
+      path: `/list/show/${listId(n)}.L`,
+      title: `${run} list ${n}`,
+      bookCount: 10 * n,
+      voters: n,
+      covers: [`https://c/${n}.jpg`],
+    });
     await lists.replaceCatalogue('fantasy', [card(1), card(2)]);
     await lists.replaceCatalogue('romance', [card(2)]);
     await lists.replaceCatalogue('fantasy', [card(1)]);
@@ -142,7 +206,10 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
   });
 
   it('keeps shelf choices per user, and book details per book', async () => {
-    const [user] = await db.insert(schema.users).values({ username: `disc2-${run}`, name: 'Discover', passwordHash: 'x' }).returning({ id: schema.users.id });
+    const [user] = await db
+      .insert(schema.users)
+      .values({ username: `disc2-${run}`, name: 'Discover', passwordHash: 'x' })
+      .returning({ id: schema.users.id });
     userIds.push(user.id);
     expect(await users.preferences(user.id)).toBeNull();
     await users.savePreferences(user.id, { order: ['for-you'], hidden: [] });
