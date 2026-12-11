@@ -1,0 +1,71 @@
+{
+ "kind": "books#volumes",
+ "totalItems": 5,
+ "items": [
+  {
+   "kind": "books#volume",
+   "id": "gbRecentFr1",
+   "volumeInfo": {
+    "title": "La Cour de l'Hiver",
+    "subtitle": "Tome 2",
+    "authors": ["Céline Badaroux", "Krista Street"],
+    "publisher": "Exemple Éditions",
+    "publishedDate": "2026-11-20",
+    "industryIdentifiers": [
+     { "type": "ISBN_10", "identifier": "2380000001" },
+     { "type": "ISBN_13", "identifier": "9791038139428" }
+    ],
+    "categories": ["Fiction / Fantasy / Romantic"],
+    "language": "fr",
+    "imageLinks": {
+     "smallThumbnail": "http://books.google.com/books/content?id=gbRecentFr1&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+     "thumbnail": "http://books.google.com/books/content?id=gbRecentFr1&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    }
+   }
+  },
+  {
+   "kind": "books#volume",
+   "id": "gbMonthOnly",
+   "volumeInfo": {
+    "title": "Les Gardiens de Ji",
+    "authors": ["Pierre Grimbert"],
+    "publishedDate": "2026-10",
+    "industryIdentifiers": [{ "type": "ISBN_13", "identifier": "9782382020708" }],
+    "language": "fr"
+   }
+  },
+  {
+   "kind": "books#volume",
+   "id": "gbOldFr",
+   "volumeInfo": {
+    "title": "Un vieux roman",
+    "authors": ["Ancien Auteur"],
+    "publishedDate": "2024-03-02",
+    "industryIdentifiers": [{ "type": "ISBN_13", "identifier": "9782070000001" }],
+    "language": "fr"
+   }
+  },
+  {
+   "kind": "books#volume",
+   "id": "gbEnglishIsbn",
+   "volumeInfo": {
+    "title": "Fourth Wing",
+    "authors": ["Rebecca Yarros"],
+    "publishedDate": "2026-11-01",
+    "industryIdentifiers": [{ "type": "ISBN_13", "identifier": "9781649374042" }],
+    "language": "fr"
+   }
+  },
+  {
+   "kind": "books#volume",
+   "id": "gbYearOnly",
+   "volumeInfo": {
+    "title": "Sans date précise",
+    "authors": ["Quelqu'un"],
+    "publishedDate": "2026",
+    "industryIdentifiers": [{ "type": "ISBN_13", "identifier": "9782070000002" }],
+    "language": "fr"
+   }
+  }
+ ]
+}

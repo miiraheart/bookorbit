@@ -43,6 +43,8 @@ export interface DiscoverOrigin {
   encoding?: 'windows-1252';
   /** The Accept-Language an ordinary French reader's browser sends; Goodreads keeps English, its parsers read the English page. */
   acceptLanguage?: string;
+  /** Extra headers, such as an API key that must stay out of the URL. */
+  headers?: Record<string, string>;
 }
 
 const FRENCH_READER = 'fr-FR,fr;q=0.9,en;q=0.8';

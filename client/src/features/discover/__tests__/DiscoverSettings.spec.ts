@@ -41,6 +41,7 @@ function sources(disabled: string[] = []): DiscoverSourceStatus[] {
     slow: key === 'noosfere' || key === 'livraddict',
     stoppedUntil: key === 'livraddict' ? AT : null,
     stopReason: key === 'livraddict' ? 'bot challenge on www.livraddict.com/biblio/toplivres.php?g=Fantasy' : null,
+    needsKey: key === 'google-books',
   }))
 }
 
@@ -90,5 +91,20 @@ describe('Discover settings', () => {
     await flushPromises()
     const order = mocks.saveSources.mock.calls.at(-1)![0].order
     expect(order.indexOf('paris')).toBe(DISCOVER_SOURCE_KEYS.indexOf('paris') - 1)
+  })
+
+  it('takes the Google Books key once, sends it only on save, and never shows it again', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled).map((source) => ({ ...source, needsKey: false }))))
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    const google = wrapper.find('[data-testid="discover-source-google-books"]')
+    expect(google.text()).toContain('Needs a Google Books API key')
+    await google.find('input[type="password"]').setValue('AIza-test')
+    await google.find('form').trigger('submit')
+    await flushPromises()
+    expect(mocks.saveSources).toHaveBeenLastCalledWith(expect.objectContaining({ googleBooksKey: 'AIza-test' }))
+    expect(wrapper.find('[data-testid="discover-google-key-set"]').text()).toContain('API key saved.')
+    expect(wrapper.html()).not.toContain('AIza-test')
   })
 })

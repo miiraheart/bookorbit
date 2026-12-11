@@ -69,6 +69,7 @@ export function pageFor(path: string): { status: number; body: string; bytes?: B
   }
   if (path.startsWith(LIVRADDICT_ORIGIN.base)) return { status: 200, body: fixture('livraddict-fantasy.html') };
   if (path.startsWith(PARIS_ORIGIN.base)) return { status: 200, body: fixture('paris-reserved.json') };
+  if (path.startsWith('https://www.googleapis.com/')) return { status: 200, body: fixture('google-books-fantasy-fr.json') };
   if (path.startsWith('https://itunes.apple.com/'))
     return { status: 200, body: fixture(path.includes('genre=10048') ? 'apple-fr-horror.json' : 'apple-fr-fantasy.json') };
   if (/^\/book\/auto_complete\?format=json&q=97[89]\d{10}$/.test(path)) return { status: 200, body: '[]' };
@@ -111,6 +112,7 @@ export function setup(
     pace?: DiscoverPace;
     pairs?: OwnershipPair[];
     sources?: Partial<DiscoverSourceSettings>;
+    googleBooksKey?: string;
     override?: (path: string, call: number) => { status: number; body: string; bytes?: Buffer } | Error | null;
   } = {},
 ) {
@@ -194,7 +196,10 @@ export function setup(
       uncheckedPrizeEditions: () => Promise.resolve([]),
       saveEditionLanguage: () => Promise.resolve(),
     } as unknown as DiscoverHoldingsRepository,
-    { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
+    {
+      settings: () => Promise.resolve(normalizeSources(options.sources ?? null)),
+      googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
+    } as unknown as DiscoverSourcesRepository,
   );
   service.fetchDeps = {
     now: () => clock,

@@ -7,6 +7,8 @@ import { WIKI_PRIZES, wikiFeedKey } from './discover-french.config';
 import { fetchWikiPrizeFeed } from './discover-french-feeds';
 import { isOtherSiteStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
+import { GOOGLE_BOOKS_QUERIES, googleBooksFeedKey } from './discover-google-books.config';
+import { fetchGoogleBooksFeed } from './discover-google-books-feeds';
 import { NOOSFERE_FEED_KEY } from './discover-noosfere.config';
 import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY, READER_LISTS } from './discover-reader-lists.config';
 import { fetchLivraddictFeed, fetchParisFeed } from './discover-reader-feeds';
@@ -46,6 +48,15 @@ export class DiscoverFrenchPass {
     return this.source('wikipedia-prizes', async () => {
       for (const prize of WIKI_PRIZES) {
         await this.feed(wikiFeedKey(prize), () => fetchWikiPrizeFeed(this.fetcher, prize, fromYear, this.matcher));
+      }
+    });
+  }
+
+  /** Every night, with a key: French new releases per genre from Google Books. */
+  googleBooks(key: string, now: number): Promise<void> {
+    return this.source('google-books', async () => {
+      for (const query of GOOGLE_BOOKS_QUERIES) {
+        await this.feed(googleBooksFeedKey(query.tab), () => fetchGoogleBooksFeed(this.fetcher, key, query, this.matcher, now));
       }
     });
   }

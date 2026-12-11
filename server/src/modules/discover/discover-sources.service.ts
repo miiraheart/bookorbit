@@ -21,10 +21,11 @@ export class DiscoverSourcesService {
   ) {}
 
   async status(): Promise<DiscoverSourceStatus[]> {
-    const [settings, feeds, stops] = await Promise.all([
+    const [settings, feeds, stops, googleKey] = await Promise.all([
       this.sources.settings(),
       this.repo.listFeeds(),
       Promise.all(DISCOVER_SOURCE_KEYS.map(async (key) => [key, await sourceStop(this.stops, key, Date.now())] as const)),
+      this.sources.googleBooksKey(),
     ]);
     const stopped = new Map(stops);
     return settings.order.map((key, index) => {
@@ -47,12 +48,13 @@ export class DiscoverSourcesService {
         slow: SLOW_SOURCE_KEYS.has(key),
         stoppedUntil: stopped.get(key)?.until ?? null,
         stopReason: stopped.get(key)?.reason ?? null,
+        needsKey: key === 'google-books' && googleKey === null,
       };
     });
   }
 
   /** Every source once in `order`, and `disabled` naming known sources; anything else is refused. */
-  async save(body: { order?: unknown; disabled?: unknown }): Promise<DiscoverSourceStatus[]> {
+  async save(body: { order?: unknown; disabled?: unknown; googleBooksKey?: unknown }): Promise<DiscoverSourceStatus[]> {
     const keys = (value: unknown, field: string, whole: boolean): DiscoverSourceKey[] => {
       const ok =
         Array.isArray(value) &&
@@ -66,6 +68,11 @@ export class DiscoverSourcesService {
       return value as DiscoverSourceKey[];
     };
     const settings: DiscoverSourceSettings = { order: keys(body.order, 'order', true), disabled: keys(body.disabled, 'disabled', false) };
+    if (body.googleBooksKey !== undefined) {
+      if (typeof body.googleBooksKey !== 'string' || body.googleBooksKey.length > 200)
+        throw new BadRequestException('googleBooksKey must be a key of at most 200 characters');
+      await this.sources.saveGoogleBooksKey(body.googleBooksKey);
+    }
     await this.sources.save(settings);
     this.cache.clear();
     return this.status();

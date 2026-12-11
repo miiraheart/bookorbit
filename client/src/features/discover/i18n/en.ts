@@ -192,11 +192,18 @@ export const EN = {
     description: 'Sources, hidden books and hidden authors',
   },
   sources: {
+    needsKey: 'Needs a Google Books API key: paste it below',
+    keyLabel: 'Google Books API key',
+    keyPlaceholder: 'Paste the API key',
+    keySave: 'Save key',
+    keySet: 'API key saved.',
+    keyRemove: 'Remove it',
     slow: 'Read gently in the afternoon, a few pages 30 s apart, never in the nightly pass.',
     stopped: 'Stopped until {date}: {reason}',
     title: 'Sources',
     hint: 'What Discover reads. A source turned off is not read and its books leave every shelf. Higher sources come first on the shelves and inside shelves that mix sources.',
     names: {
+      'google-books': 'Google Books French new releases',
       'goodreads-charts': 'Goodreads charts (most read, France, by date)',
       'goodreads-genres': 'Goodreads genres (weekly, new releases, popular)',
       'goodreads-lists': 'Goodreads public lists',

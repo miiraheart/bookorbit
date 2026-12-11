@@ -7,6 +7,7 @@ import {
 } from '@bookorbit/types';
 
 import { APPLE_CHARTS } from './discover-apple.config';
+import { GOOGLE_BOOKS_QUERIES } from './discover-google-books.config';
 import { DISCOVER_MATCHING } from './discover-french.config';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { NOOSFERE_LIMITS } from './discover-noosfere.config';
@@ -20,6 +21,7 @@ const PREFIXES: Record<DiscoverSourceKey, readonly string[]> = {
   'goodreads-prizes': ['gr:award:', 'gr:choice:'],
   'wikipedia-prizes': ['wp:'],
   'apple-fr': ['ap:'],
+  'google-books': ['gb:'],
   noosfere: ['ns:'],
   livraddict: ['la:'],
   paris: ['pa:'],
@@ -34,6 +36,7 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
   'goodreads-prizes': 57,
   'wikipedia-prizes': 4,
   'apple-fr': APPLE_CHARTS.length,
+  'google-books': GOOGLE_BOOKS_QUERIES.length,
   noosfere: NOOSFERE_LIMITS.months + NOOSFERE_LIMITS.bookPagesPerRun,
   livraddict: READER_LISTS.livraddictPerNight,
   paris: 1,
@@ -97,7 +100,7 @@ const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey
   'top-week': ['goodreads-charts', 'apple-fr'],
   'top-month': ['goodreads-charts', 'apple-fr'],
   'top-year': ['goodreads-charts', 'apple-fr'],
-  'new-releases': ['goodreads-genres', 'noosfere'],
+  'new-releases': ['goodreads-genres', 'google-books', 'noosfere'],
   'award-winners': ['goodreads-prizes', 'wikipedia-prizes'],
   'award-nominees': ['goodreads-prizes'],
   'worth-the-hype': ['goodreads-charts', 'goodreads-genres'],

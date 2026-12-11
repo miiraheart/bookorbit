@@ -3,7 +3,7 @@ import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-response';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
 /** A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on; another site stops only its own source. */
 export class DiscoverChallengeError extends Error {
@@ -134,7 +134,7 @@ export class DiscoverFetcher {
     this.sent += 1;
     try {
       const res = await this.deps.fetch(`${origin.base}${path}`, {
-        headers: origin.acceptLanguage ? { ...DISCOVER_HEADERS, 'accept-language': origin.acceptLanguage } : DISCOVER_HEADERS,
+        headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
         redirect: 'follow',
         signal: AbortSignal.timeout(this.limits.timeoutMs),
       });
@@ -155,4 +155,14 @@ export class DiscoverFetcher {
       throw err;
     }
   }
+}
+
+/** Ends the whole pass: the feeds not reached keep yesterday's rows. */
+export function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError | DiscoverPausedError {
+  return (
+    err instanceof DiscoverChallengeError ||
+    err instanceof DiscoverRequestCapError ||
+    err instanceof DiscoverThrottledError ||
+    err instanceof DiscoverPausedError
+  );
 }
