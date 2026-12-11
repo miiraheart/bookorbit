@@ -651,6 +651,25 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "dashboard-link-fold": {
+    id: "dashboard-link-fold",
+    name: "Dashboard Link Fold",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Dashboard shelves on linked editions: one card per work on Recently Added, Continue Reading and the random shelf, the edition read last standing for the work, works counted this month, and unlinked books unchanged",
+    vitestTarget: "test/dashboard-link-fold.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/dashboard-link-fold-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/dashboard/**",
+      "server/src/db/link-collapse-sql.ts",
+      "server/src/db/book-work-key.ts",
+      "server/test/dashboard-link-fold.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-requests": {
     id: "book-requests",
     name: "Book Requests",
