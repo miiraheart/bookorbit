@@ -502,7 +502,6 @@ html[data-glow='off'] .shell-glow {
   ────────────────────────────────────────────────────────────── */
   .shell-backdrop {
     backdrop-filter: var(--shell-backdrop);
-    -webkit-backdrop-filter: var(--shell-backdrop);
   }
   .sidebar-section-label {
     font-size: var(--sidebar-heading-size);
