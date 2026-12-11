@@ -13,6 +13,7 @@ import {
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
   isCustomFontCssFamily,
+  type EpubComfortSettings,
   type FontNamedInstance,
   type FontVariant,
 } from '@bookorbit/types'
@@ -33,7 +34,12 @@ import {
 } from '@lucide/vue'
 import type { ReaderState } from '../composables/useReaderState'
 import type { FontFamily, useCustomFonts } from '../composables/useCustomFonts'
-import { themes } from '../constants/themes'
+import ReaderThemeGrid from '../../comfort/components/ReaderThemeGrid.vue'
+import CustomThemeEditor from '../../comfort/components/CustomThemeEditor.vue'
+import ComfortAidsSettings from '../../comfort/components/ComfortAidsSettings.vue'
+import ReadAlongSettings from '../../comfort/components/ReadAlongSettings.vue'
+import { nextFontSize, type ComfortPresetId } from '../../comfort/lib/presets'
+import { useComfortI18n } from '../../comfort/i18n'
 import { BUILTIN_READER_FONT_OPTIONS, type ReaderBuiltInFontOption } from '@/features/reader/shared/constants/font-options'
 import { formatFontFamilyLabel } from '@/features/reader/shared/lib/font-display'
 import { formatNumber } from '@/i18n/formatters'
@@ -43,6 +49,7 @@ import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSe
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 
 const { t } = useI18n()
+const { ct } = useComfortI18n()
 
 const props = defineProps<{
   state: ReaderState
@@ -51,6 +58,9 @@ const props = defineProps<{
   canReset?: boolean
   toolbarPinnedByDefault: boolean
   toolbarPinned: boolean
+  comfort?: EpubComfortSettings
+  /** Only books with narration show the read-along section. */
+  hasReadAlong?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -58,6 +68,8 @@ const emit = defineEmits<{
   reset: []
   'update:toolbarPinnedByDefault': [pinned: boolean]
   toggleToolbarPin: []
+  updateComfort: [patch: Partial<EpubComfortSettings>]
+  preset: [id: ComfortPresetId]
 }>()
 
 const COLUMN_MIN = 1
@@ -152,20 +164,20 @@ function setMode(value: string) {
   emit('update', { isDark: value === 'dark' })
 }
 
-function selectTheme(themeName: string) {
-  emit('update', { themeName })
+function selectTheme(patch: Partial<ReaderState>) {
+  emit('update', patch)
 }
 
 function decreaseTextSize() {
-  emit('update', {
-    fontSize: Math.max(EPUB_FONT_SIZE_MIN, props.state.fontSize - 1),
-  })
+  emit('update', { fontSize: nextFontSize(props.state.fontSize, -1, EPUB_FONT_SIZE_MIN, EPUB_FONT_SIZE_MAX) })
 }
 
 function increaseTextSize() {
-  emit('update', {
-    fontSize: Math.min(EPUB_FONT_SIZE_MAX, props.state.fontSize + 1),
-  })
+  emit('update', { fontSize: nextFontSize(props.state.fontSize, 1, EPUB_FONT_SIZE_MIN, EPUB_FONT_SIZE_MAX) })
+}
+
+function setTextSize(value: number) {
+  emit('update', { fontSize: Math.round(value) })
 }
 
 function selectBuiltInFont(font: ReaderBuiltInFontOption) {
@@ -389,8 +401,6 @@ function variantLabel(variant: FontNamedInstance): string {
 const groupLabelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 const stepperButtonClass =
   'flex h-10 flex-1 items-center justify-center rounded-lg border border-border font-serif text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent'
-const cardBaseClass =
-  'group rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 focus-visible:ring-offset-1 focus-visible:ring-offset-card'
 </script>
 
 <template>
@@ -469,45 +479,29 @@ const cardBaseClass =
             A
           </button>
         </div>
+        <ReaderRangeField
+          class="mt-3"
+          :model-value="state.fontSize"
+          :min="EPUB_FONT_SIZE_MIN"
+          :max="EPUB_FONT_SIZE_MAX"
+          :step="1"
+          :label="ct('textSizeSlider')"
+          :display-value="t('reader.settings.pixels', { value: state.fontSize })"
+          @update:model-value="setTextSize"
+        />
       </div>
 
       <div class="border-b border-border px-4 py-3.5">
         <p :class="groupLabelClass">{{ t('reader.settings.pageColor') }}</p>
-        <div class="grid grid-cols-4 gap-x-2 gap-y-1.5">
-          <button
-            v-for="theme in themes"
-            :key="theme.name"
-            type="button"
-            :class="cardBaseClass"
-            :aria-pressed="state.themeName === theme.name"
-            :aria-label="t(theme.labelKey)"
-            @click="selectTheme(theme.name)"
-          >
-            <span
-              aria-hidden="true"
-              class="relative flex h-9 w-full items-center justify-center overflow-hidden rounded-md font-serif text-[13px] ring-2 ring-offset-2 ring-offset-card transition-all"
-              :class="state.themeName === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
-              :style="{
-                background: state.isDark ? theme.dark.bg : theme.light.bg,
-                color: state.isDark ? theme.dark.fg : theme.light.fg,
-              }"
-            >
-              <span
-                class="absolute inset-x-0 top-0 h-[3px]"
-                :style="{
-                  background: state.isDark ? theme.dark.link : theme.light.link,
-                }"
-              />
-              Aa
-            </span>
-            <span
-              class="mt-0.5 block truncate text-center text-[10px] leading-tight"
-              :class="state.themeName === theme.name ? 'text-foreground' : 'text-muted-foreground'"
-            >
-              {{ t(theme.labelKey) }}
-            </span>
-          </button>
-        </div>
+        <ReaderThemeGrid :theme-name="state.themeName" :is-dark="state.isDark" :custom-themes="comfort?.customThemes ?? []" @select="selectTheme" />
+        <CustomThemeEditor
+          v-if="comfort"
+          class="mt-3"
+          :custom-themes="comfort.customThemes"
+          :theme-name="state.themeName"
+          @save="emit('updateComfort', { customThemes: $event })"
+          @select="emit('update', { themeName: $event })"
+        />
       </div>
 
       <template v-if="!isFixedLayout">
@@ -638,6 +632,21 @@ const cardBaseClass =
             :aria-label="t('reader.settings.readingFlow')"
             @update:model-value="setFlow"
           />
+        </div>
+
+        <div v-if="comfort" class="border-b border-border px-4 py-3.5" data-testid="reader-comfort-settings">
+          <ComfortAidsSettings
+            :comfort="comfort"
+            :look="state"
+            @update-comfort="emit('updateComfort', $event)"
+            @update-look="emit('update', $event as Partial<ReaderState>)"
+            @preset="emit('preset', $event)"
+          />
+        </div>
+
+        <div v-if="comfort && hasReadAlong" class="border-b border-border px-4 py-3.5" data-testid="read-along-settings">
+          <p :class="groupLabelClass">{{ ct('readAlong.title') }}</p>
+          <ReadAlongSettings :comfort="comfort" @update="emit('updateComfort', $event)" />
         </div>
 
         <details class="group/adv">

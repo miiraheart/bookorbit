@@ -162,7 +162,7 @@ describe('ReaderSettingsPanel', () => {
     expect(buttonByAriaLabel(atMin, 'Smaller text').attributes('disabled')).toBeDefined()
     expect(buttonByAriaLabel(atMin, 'Larger text').attributes('disabled')).toBeUndefined()
 
-    const atMax = mountPanel({ state: makeState({ fontSize: 32 }) })
+    const atMax = mountPanel({ state: makeState({ fontSize: 72 }) })
     expect(buttonByAriaLabel(atMax, 'Larger text').attributes('disabled')).toBeDefined()
   })
 

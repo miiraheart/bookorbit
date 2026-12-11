@@ -1,18 +1,48 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronDown, ChevronUp, Headphones, Pause, Play, SkipBack, SkipForward, X } from '@lucide/vue'
+import { ChevronDown, ChevronUp, Headphones, MicVocal, Pause, Play, SkipBack, SkipForward, SlidersHorizontal, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useMediaOverlay } from '../composables/useMediaOverlay'
 import { useTtsMiniPlayerUi } from '@/features/tts/composables/useTtsMiniPlayerUi'
 import TtsSpeedControl from '@/features/tts/components/TtsSpeedControl.vue'
 import TtsSleepTimerPicker from '@/features/tts/components/TtsSleepTimerPicker.vue'
 import CoverFill from '@/features/book/components/CoverFill.vue'
+import ReadAlongDisplayPanel from '../../comfort/components/ReadAlongDisplayPanel.vue'
+import { useReaderDisplayBridge } from '../../comfort/composables/useReaderDisplayBridge'
+import { useComfortI18n } from '../../comfort/i18n'
 
 const { t } = useI18n()
 const { isActive, isPlaying, rate, currentBook, error, sleepTimer, toggle, nextSentence, prevSentence, setRate, stop } = useMediaOverlay()
 const { isReaderFooterVisible } = useTtsMiniPlayerUi()
+const { controller } = useReaderDisplayBridge()
+const { ct } = useComfortI18n()
 
 const showPanel = ref(false)
+const showDisplay = ref(false)
+
+const lyricsOn = computed(() => controller.value?.comfort.value.readAlongLyrics ?? false)
+
+/** Picking a timer here also makes it the one each read-along starts with. */
+const savingSleepTimer = computed(() => ({
+  ...sleepTimer,
+  startTimer: (minutes: number) => {
+    sleepTimer.startTimer(minutes)
+    controller.value?.updateComfort({ readAlongSleepMinutes: minutes })
+  },
+  cancelTimer: () => {
+    sleepTimer.cancelTimer()
+    controller.value?.updateComfort({ readAlongSleepMinutes: 0 })
+  },
+}))
+
+function toggleLyrics() {
+  controller.value?.updateComfort({ readAlongLyrics: !lyricsOn.value })
+}
+
+function toggleDisplay() {
+  showDisplay.value = !showDisplay.value
+  if (showDisplay.value) showPanel.value = false
+}
 
 const containerPositionClass = computed(() =>
   isReaderFooterVisible.value ? 'bottom-[calc(1rem+2.5rem)] sm:bottom-[calc(1rem+2.75rem)]' : 'bottom-4',
@@ -24,10 +54,12 @@ function handleSetRate(value: number) {
 
 function togglePanel() {
   showPanel.value = !showPanel.value
+  if (showPanel.value) showDisplay.value = false
 }
 
 function handleStop() {
   showPanel.value = false
+  showDisplay.value = false
   stop()
 }
 </script>
@@ -42,8 +74,9 @@ function handleStop() {
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
         <div v-if="showPanel" class="px-3 pt-3 pb-1 space-y-3">
           <TtsSpeedControl :speed="rate" @update:speed="handleSetRate" />
-          <TtsSleepTimerPicker :sleepTimer="sleepTimer" />
+          <TtsSleepTimerPicker :sleepTimer="savingSleepTimer" />
         </div>
+        <ReadAlongDisplayPanel v-if="showDisplay && controller" :controller="controller" />
 
         <div class="flex items-center gap-2 px-3 py-2.5">
           <button
@@ -84,6 +117,28 @@ function handleStop() {
             <SkipForward class="w-4 h-4" />
           </button>
 
+          <button
+            v-if="controller"
+            class="p-1.5 rounded-md hover:bg-accent"
+            :class="lyricsOn ? 'text-primary' : 'text-muted-foreground'"
+            :aria-label="ct('readAlong.lyrics')"
+            :aria-pressed="lyricsOn"
+            data-testid="mini-player-lyrics"
+            @click="toggleLyrics"
+          >
+            <MicVocal class="w-4 h-4" />
+          </button>
+          <button
+            v-if="controller"
+            class="p-1.5 rounded-md hover:bg-accent"
+            :class="showDisplay ? 'text-primary' : 'text-muted-foreground'"
+            :aria-label="showDisplay ? ct('readAlong.closeDisplay') : ct('readAlong.display')"
+            :aria-expanded="showDisplay"
+            data-testid="mini-player-display"
+            @click="toggleDisplay"
+          >
+            <SlidersHorizontal class="w-4 h-4" />
+          </button>
           <button
             class="p-1.5 rounded-md hover:bg-accent text-muted-foreground"
             :aria-label="showPanel ? t('reader.narration.hideControls') : t('reader.narration.showControls')"
