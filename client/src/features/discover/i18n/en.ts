@@ -105,11 +105,12 @@ export const EN = {
     noGenrePrize: { genre: 'No French {genre} prize yet: here are the newest French prize winners.', all: 'No French prize winners yet.' },
     noPrize: { genre: 'No prize winners in {genre} yet.', all: 'No prize winners yet.' },
     noFrenchNew: {
-      genre: 'No French new-release source for {genre}: here are recent French prize winners instead.',
-      all: 'No French new-release source: here are recent French prize winners instead.',
+      genre: 'No French new releases for {genre} yet.',
+      all: 'No French new releases yet.',
     },
     noNew: { genre: 'No new releases in {genre} yet.', all: 'No new releases yet.' },
-    noFrenchLists: { genre: 'No French public lists for {genre}: here are French prize winners instead.', all: 'No French public lists: here are French prize winners instead.' },
+    noFrenchLists: { genre: 'No French public lists for {genre} yet.', all: 'No French public lists yet.' },
+    addGoogleKey: 'Add a Google Books key in Settings',
     noLists: { genre: 'No public lists for {genre} yet.', all: 'No public lists yet.' },
   },
   originalTitle: 'Listed as {title}',
@@ -192,6 +193,7 @@ export const EN = {
     description: 'Sources, hidden books and hidden authors',
   },
   sources: {
+    drag: 'Drag to change the priority',
     needsKey: 'Needs a Google Books API key: paste it below',
     keyLabel: 'Google Books API key',
     keyPlaceholder: 'Paste the API key',
@@ -251,6 +253,7 @@ export const EN = {
     full: 'Discover already hides {limit} of these. Show some again in Settings, Discover, then try again.',
   },
   holdings: {
+    noCover: 'No cover found',
     absent: 'Not in library',
     owned: 'In library',
     both: 'In library: {formats}',
