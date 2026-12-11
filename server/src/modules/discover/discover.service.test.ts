@@ -7,6 +7,7 @@ import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverItemsService } from './discover-items.service';
+import type { DiscoverLevelsService } from './discover-levels.service';
 import { storedList } from './discover-refresh.test-helpers';
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
@@ -84,6 +85,9 @@ function setup(
       appearances: [],
     }) as unknown as DiscoverItem;
   const items = { prepare: vi.fn(() => Promise.resolve({ toItem, cards: [] })) };
+  const levels = {
+    rows: vi.fn(() => Promise.resolve({ atLevel: [], stepUp: [], settings: { min: 'B1', max: 'B2', maxUnknownPerPage: null }, empty: true })),
+  };
   const history = { load: vi.fn<(needs: unknown[], limit: number) => Promise<ChartHistory>>(() => Promise.resolve(EMPTY_HISTORY)) };
   const cache = new DiscoverPageCache();
   const pages = new DiscoverPageService(
@@ -95,12 +99,13 @@ function setup(
     items as unknown as DiscoverItemsService,
     cache,
     { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
+    levels as unknown as DiscoverLevelsService,
   );
   pages.now = () => new Date(2026, 11, 10, 12).getTime();
   const discover = new DiscoverService(repo as unknown as DiscoverRepository, users as unknown as DiscoverUserRepository, pages, {
     status: () => ({ running: false }),
   } as unknown as DiscoverRefreshService);
-  return { pages, discover, items, users, repo, history, cache };
+  return { pages, discover, items, users, repo, history, cache, levels };
 }
 
 describe('DiscoverPageService', () => {
@@ -193,6 +198,7 @@ describe('DiscoverService', () => {
       hiddenBooks: [],
       hiddenAuthors: [],
       hiddenLists: [],
+      levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
     });
     await expect(discover.savePreferences(user, { order: ['x'], hidden: [] })).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -214,5 +220,13 @@ describe('DiscoverService', () => {
     };
     expect(await shown(null)).toEqual(['1', '2', '3', '4', '5']);
     expect(await shown({ hiddenLists: [{ key: '1', label: 'List 1', hiddenAt: '2026-12-11T17:00:00.000Z' }] })).toEqual(['2', '3', '4', '5']);
+  });
+
+  it('adds the level rows to a French page only, with her level settings', async () => {
+    const { pages, levels } = setup({ preferences: { levels: { min: 'A2', max: 'B1', maxUnknownPerPage: 12 } } });
+    expect((await pages.page(user, 'fantasy', 'all')).levels).toBeNull();
+    const french = await pages.page(user, 'fantasy', 'fr');
+    expect(french.levels).toMatchObject({ empty: true });
+    expect(levels.rows).toHaveBeenCalledWith(user, 'fantasy', { min: 'A2', max: 'B1', maxUnknownPerPage: 12 });
   });
 });

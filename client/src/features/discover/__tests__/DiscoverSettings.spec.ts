@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   saveHidden: vi.fn<(part: unknown) => Promise<unknown>>(),
   fetchSources: vi.fn<() => Promise<unknown>>(),
   saveSources: vi.fn<(settings: { order: string[]; disabled: string[] }) => Promise<unknown>>(),
+  saveLevels: vi.fn<(levels: unknown) => Promise<unknown>>(),
+  importLevels: vi.fn<(file: unknown) => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>() },
 }))
 
@@ -17,6 +19,8 @@ vi.mock('../api/discover.api', () => ({
   saveDiscoverHidden: mocks.saveHidden,
   fetchDiscoverSources: mocks.fetchSources,
   saveDiscoverSources: mocks.saveSources,
+  saveDiscoverLevels: mocks.saveLevels,
+  importDiscoverLevels: mocks.importLevels,
 }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
@@ -55,6 +59,7 @@ describe('Discover settings', () => {
       hiddenBooks: [{ key: '1001', label: 'Fourth Wing', hiddenAt: AT }],
       hiddenAuthors: [{ key: 'colleen hoover', label: 'Colleen Hoover', hiddenAt: AT }],
       hiddenLists: [],
+      levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
     })
     mocks.fetchSources.mockResolvedValue(sources())
     mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled)))
@@ -117,4 +122,31 @@ describe('Discover settings', () => {
     await flushPromises()
     expect(mocks.saveSources.mock.calls.at(-1)![0].order[0]).toBe('paris')
   })
-})
+  it('saves her level range and unknown words a page, and lets an admin import the levels file', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    mocks.saveLevels.mockResolvedValue({})
+    mocks.importLevels.mockResolvedValue({ received: 4, skipped: 1, matchedByPath: 1, matchedByTitle: 1, unmatched: 1, unmatchedTitles: ['Le Polar (Jean Dupont)'] })
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    await wrapper.find('[data-testid="discover-levels-min"]').setValue('A2')
+    await wrapper.find('[data-testid="discover-levels-unknown"]').setValue('10')
+    await wrapper.find('[data-testid="discover-levels-save"]').trigger('click')
+    await flushPromises()
+    expect(mocks.saveLevels).toHaveBeenCalledWith({ min: 'A2', max: 'B2', maxUnknownPerPage: 10 })
+    const input = wrapper.find('[data-testid="discover-levels-file"]')
+    const file = new File([JSON.stringify({ '/a.epub': { title: 'A', cefr: 'B1' } })], 'book-levels.json', { type: 'application/json' })
+    Object.defineProperty(input.element, 'files', { value: [file] })
+    await input.trigger('change')
+    await flushPromises()
+    await flushPromises()
+    expect(mocks.importLevels).toHaveBeenCalledWith({ '/a.epub': { title: 'A', cefr: 'B1' } })
+    expect(wrapper.find('[data-testid="discover-levels-result"]').text()).toContain('2 of 4 books matched (1 by path, 1 by title); 1 not found, 1 without a level: Le Polar (Jean Dupont)')
+  })
+
+  it('hides the levels import from a reader who is not an admin', async () => {
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="discover-levels-settings"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="discover-levels-import"]').exists()).toBe(false)
+  })
+});

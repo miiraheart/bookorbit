@@ -7,6 +7,7 @@ import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCustomize from '../components/DiscoverCustomize.vue'
 import DiscoverHero from '../components/DiscoverHero.vue'
+import DiscoverLevelRows from '../components/DiscoverLevelRows.vue'
 import DiscoverRefreshBar from '../components/DiscoverRefreshBar.vue'
 import DiscoverShelf from '../components/DiscoverShelf.vue'
 import DiscoverToolbar from '../components/DiscoverToolbar.vue'
@@ -121,6 +122,7 @@ function handleBulkSent() {
 
     <template v-else>
       <DiscoverHero :picks="hero" :can-request="discover.canRequest" :requesting-key="discover.requestingKey" @open="handleOpen" @request="handleRequest" />
+      <DiscoverLevelRows v-if="discover.page?.levels" :levels="discover.page.levels" />
       <DiscoverShelf
         v-for="shelf in shelves"
         :key="shelf.id"

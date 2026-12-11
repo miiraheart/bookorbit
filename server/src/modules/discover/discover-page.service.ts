@@ -19,6 +19,7 @@ import { scoreTabs } from './discover-genres';
 import { hiddenBy, withoutHidden } from './discover-hidden';
 import { defaultShelfOrder, sourceRules, type SourceRules } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
+import { DiscoverLevelsService } from './discover-levels.service';
 import { pickHero } from './discover-hero';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverItemsService } from './discover-items.service';
@@ -86,6 +87,7 @@ export class DiscoverPageService {
     private readonly items: DiscoverItemsService,
     private readonly cache: DiscoverPageCache,
     private readonly sources: DiscoverSourcesRepository,
+    private readonly levels: DiscoverLevelsService,
   ) {}
 
   /**
@@ -182,7 +184,8 @@ export class DiscoverPageService {
           (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
       );
     const hero = pickHero(shelves, input.today);
-    return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards, disabledSources: choices.rules.disabled };
+    const levels = lang === 'fr' ? await this.levels.rows(user, tab, preferences.levels) : null;
+    return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards, disabledSources: choices.rules.disabled, levels };
   }
 
   /** Personal shelves leave out books she already holds and has read: the library knows those, the feeds do not. */

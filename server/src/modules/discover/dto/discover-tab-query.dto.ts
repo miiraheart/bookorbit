@@ -1,4 +1,4 @@
-import { IsArray, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsIn, IsObject, IsOptional, IsString } from 'class-validator';
 import { DISCOVER_GRID_SORTS, type DiscoverGridSort, type DiscoverLanguageFilter } from '@bookorbit/types';
 
 export const DISCOVER_LANGUAGE_FILTERS: readonly DiscoverLanguageFilter[] = ['all', 'en', 'fr'];
@@ -42,6 +42,10 @@ export class DiscoverPreferencesDto {
   @IsOptional()
   @IsArray()
   hiddenLists?: unknown[];
+
+  @IsOptional()
+  @IsObject()
+  levels?: Record<string, unknown>;
 }
 
 /** Every source in order and the ones turned off; the service checks the keys. */

@@ -1,6 +1,8 @@
 import { boolean, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
 
+import { books } from './books';
+
 /** One outside book shown on the Discover page, shared by every feed that lists it. Ownership is never stored: it depends on the viewer. */
 export const discoverItems = pgTable(
   'discover_items',
@@ -125,4 +127,21 @@ export const discoverSourceCache = pgTable('discover_source_cache', {
   key: varchar('key', { length: 300 }).primaryKey(),
   data: jsonb('data').notNull(),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * How hard a library book reads in French, as measured outside the app and imported: its CEFR level,
+ * unknown words per page, 95 % coverage frequency rank, estimated pages and genres. One row per book.
+ */
+export const discoverBookLevels = pgTable('discover_book_levels', {
+  bookId: integer('book_id')
+    .primaryKey()
+    .references(() => books.id, { onDelete: 'cascade' }),
+  cefr: varchar('cefr', { length: 4 }).notNull(),
+  unknownPerPage: real('unknown_per_page'),
+  n95: integer('n95'),
+  pagesEst: integer('pages_est'),
+  genres: jsonb('genres').$type<string[]>().notNull().default([]),
+  measuredAt: timestamp('measured_at', { withTimezone: true }),
+  importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
 });

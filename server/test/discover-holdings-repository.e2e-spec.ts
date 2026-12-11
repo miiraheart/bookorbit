@@ -10,6 +10,7 @@ import { eq, like } from 'drizzle-orm';
 import * as schema from '../src/db/schema';
 import { DiscoverFrenchRepository } from '../src/modules/discover/discover-french.repository';
 import { DiscoverHoldingsRepository } from '../src/modules/discover/discover-holdings.repository';
+import { DiscoverLevelsRepository } from '../src/modules/discover/discover-levels.repository';
 import { DiscoverRepository } from '../src/modules/discover/discover.repository';
 import type { ParsedBook } from '../src/modules/discover/parsers/goodreads-page-utils';
 import {
@@ -168,5 +169,45 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
       .from(schema.discoverItems)
       .where(eq(schema.discoverItems.sourceId, gid(5)));
     expect(row.editionLanguage).toBe('english');
+  });
+
+  it('finds books for measured reading levels by file path or by title and author, stores them and lists them easiest first', async () => {
+    const levels = new DiscoverLevelsRepository(ctx.db as never);
+    const [file] = await ctx.db
+      .select({ path: schema.bookFiles.absolutePath })
+      .from(schema.bookFiles)
+      .where(eq(schema.bookFiles.bookId, ids.hungerEbook));
+    expect(await levels.booksByPath([file!.path, '/nowhere.epub'])).toEqual(new Map([[file!.path, ids.hungerEbook]]));
+    const byTitle = await levels.booksByTitle([
+      { title: 'catching fire', author: '' },
+      { title: 'The Hunger Games', author: 'Nobody Known' },
+    ]);
+    expect(byTitle.get('catching fire|')).toBe(ids.catchingFire);
+    expect(byTitle.has('the hunger games|nobody known')).toBe(false);
+    const level = (bookId: number, cefr: 'B1+' | 'B2' | 'C1', unknownPerPage: number) => ({
+      bookId,
+      path: null,
+      title: 'x',
+      author: '',
+      cefr,
+      unknownPerPage,
+      n95: 3000,
+      pagesEst: 300,
+      genres: ['fantasy_epique'],
+      measuredAt: null,
+    });
+    await levels.save([level(ids.hungerEbook, 'B2', 4), level(ids.catchingFire, 'B1+', 9), level(ids.noIds, 'C1', 2)], new Date());
+    await levels.save([level(ids.catchingFire, 'B1+', 7)], new Date());
+    const mine = (rows: { bookId: number }[]) => rows.map((row) => row.bookId).filter((id) => Object.values(ids).includes(id));
+    expect(mine(await levels.atLevels(['B1', 'B1+', 'B2'], null))).toEqual([ids.catchingFire, ids.hungerEbook]);
+    expect(mine(await levels.atLevels(['B1', 'B1+', 'B2'], 5))).toEqual([ids.hungerEbook]);
+    expect((await levels.atLevels(['B1+'], null)).find((row) => row.bookId === ids.catchingFire)).toMatchObject({
+      cefr: 'B1+',
+      unknownPerPage: 7,
+      genres: ['fantasy_epique'],
+    });
+    expect(await levels.any()).toBe(true);
+    expect(await levels.folderPaths()).toContain(library.folderPath);
+    expect(await levels.libraryIdsOf([ids.hungerEbook])).toEqual([library.libraryId]);
   });
 });

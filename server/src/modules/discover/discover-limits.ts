@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 import { authorKey } from './discover-hidden';
+import { isCefr, levelIndex, normalizeLevels } from './discover-levels';
 import { DISCOVER_SHELF_KEYS, type DiscoverHiddenEntry, type DiscoverShelfKey, type DiscoverShelfPreferences } from '@bookorbit/types';
 
 /** At most `limit` uses per user in any `windowMs`. Only uses that are taken count, so a refused one costs nothing. */
@@ -64,6 +65,18 @@ function hiddenEntries(value: unknown): DiscoverHiddenEntry[] {
   return [...byKey.values()].slice(-HIDDEN_LIMIT);
 }
 
+function checkLevels(value: unknown): unknown {
+  const levels = (value ?? {}) as Record<string, unknown>;
+  const unknown = levels.maxUnknownPerPage;
+  const ok =
+    isCefr(levels.min) &&
+    isCefr(levels.max) &&
+    levelIndex(levels.min) <= levelIndex(levels.max) &&
+    (unknown === null || (typeof unknown === 'number' && Number.isFinite(unknown) && unknown >= 0 && unknown <= 500));
+  if (!ok) throw new BadRequestException('levels must give a CEFR min and max in order, and at most 500 unknown words a page or none');
+  return value;
+}
+
 /** Stored choices made whole: unknown keys dropped, every known shelf present once, new shelves in their default place at the end. */
 export function normalizePreferences(data: Record<string, unknown> | null): DiscoverShelfPreferences {
   const stored = Array.isArray(data?.order) ? (data.order as unknown[]) : [];
@@ -76,6 +89,7 @@ export function normalizePreferences(data: Record<string, unknown> | null): Disc
     hiddenBooks: hiddenEntries(data?.hiddenBooks),
     hiddenAuthors: hiddenEntries(data?.hiddenAuthors).map((entry) => ({ ...entry, key: authorKey(entry.key) })),
     hiddenLists: hiddenEntries(data?.hiddenLists),
+    levels: normalizeLevels(data?.levels),
   };
 }
 
@@ -85,6 +99,7 @@ export interface PreferencesBody {
   hiddenBooks?: unknown;
   hiddenAuthors?: unknown;
   hiddenLists?: unknown;
+  levels?: unknown;
 }
 
 /**
@@ -111,5 +126,6 @@ export function validatePreferences(body: PreferencesBody, stored: DiscoverShelf
     hiddenBooks: entries(body.hiddenBooks, 'hiddenBooks'),
     hiddenAuthors: entries(body.hiddenAuthors, 'hiddenAuthors'),
     hiddenLists: entries(body.hiddenLists, 'hiddenLists'),
+    levels: body.levels === undefined ? stored.levels : checkLevels(body.levels),
   });
 }

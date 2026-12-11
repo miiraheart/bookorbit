@@ -43,7 +43,14 @@ describe('DiscoverPace', () => {
 
 describe('Discover shelf preferences', () => {
   it('fills in every shelf in the default order when nothing is stored', () => {
-    expect(normalizePreferences(null)).toEqual({ order: [...DISCOVER_SHELF_KEYS], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] });
+    expect(normalizePreferences(null)).toEqual({
+      order: [...DISCOVER_SHELF_KEYS],
+      hidden: [],
+      hiddenBooks: [],
+      hiddenAuthors: [],
+      hiddenLists: [],
+      levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
+    });
   });
 
   it('keeps her order, drops unknown keys, and puts shelves added later at the end', () => {

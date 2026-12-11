@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
 import { Permission } from '@bookorbit/types';
 
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { DiscoverSourcesDto } from './dto/discover-tab-query.dto';
+import { DiscoverLevelsService } from './discover-levels.service';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { DiscoverSourcesService } from './discover-sources.service';
 
@@ -38,5 +40,18 @@ export class DiscoverSourcesController {
   @Put()
   save(@Body() body: DiscoverSourcesDto) {
     return this.sources.save(body);
+  }
+}
+
+/** Measured French reading levels, pushed from the measuring script's file (up to 8 MB of JSON). */
+@Controller('admin/discover/levels')
+@RequirePermission(Permission.ManageMetadataConfig)
+export class DiscoverLevelsController {
+  constructor(private readonly levels: DiscoverLevelsService) {}
+
+  @Post()
+  @RouteConfig({ bodyLimit: 8 * 1024 * 1024 })
+  import(@Body() body: unknown) {
+    return this.levels.import(body);
   }
 }
