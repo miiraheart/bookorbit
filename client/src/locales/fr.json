@@ -1748,7 +1748,8 @@
           "connection-test": "Tests des fournisseurs",
           "try-it": "Essai",
           "vision-scan": "Analyse de photos",
-          "reading-help": "Aide à la lecture"
+          "reading-help": "Aide à la lecture",
+          "words": "Mots"
         },
         "status": {
           "label": "État de l'IA",
@@ -1963,6 +1964,10 @@
             "reading-help": {
               "privacyBody": "Les passages précédant la position de chaque lecteur, et les mots sur lesquels il pose une question, sont envoyés au fournisseur choisi. Les livres entiers, les comptes des lecteurs, les positions de lecture et les remarques ne le sont pas.",
               "privacyConfirmed": "Envoi des passages confirmé par {name}, {time}"
+            },
+            "words": {
+              "privacyBody": "Quand un lecteur touche Définir en français ou Expliquer dans cette phrase, ce mot et la phrase qui le contient sont envoyés au fournisseur choisi. Les livres, les comptes des lecteurs, leurs positions de lecture et leurs notes ne le sont pas.",
+              "privacyConfirmed": "Envoi des mots confirmé par {name}, {time}"
             }
           },
           "turnOn": "Activer",
@@ -2026,12 +2031,14 @@
           "shortNames": {
             "story-guides": "Guides du récit",
             "vision-scan": "Analyse de photos",
-            "reading-help": "Aide à la lecture"
+            "reading-help": "Aide à la lecture",
+            "words": "Mots"
           },
           "sends": {
             "story-guides": "envoie le texte intégral des livres",
             "vision-scan": "envoie des photos",
-            "reading-help": "envoie des passages"
+            "reading-help": "envoie des passages",
+            "words": "envoie un mot et sa phrase"
           },
           "stateOn": "Activée",
           "stateOff": "Désactivée",
@@ -19187,7 +19194,8 @@
       "features": {
         "story-guides": "Guides du récit",
         "vision-scan": "Analyse de photos",
-        "reading-help": "Aide à la lecture"
+        "reading-help": "Aide à la lecture",
+        "words": "Mots"
       },
       "slots": {
         "fast": "Rapide",

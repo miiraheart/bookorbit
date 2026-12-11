@@ -17,6 +17,7 @@ import {
   Trophy,
   Users,
   Wrench,
+  Languages,
 } from '@lucide/vue'
 import { JOBS_VIEW_PERMISSIONS, Permission, type BrowseCounts, type SidebarSectionId } from '@bookorbit/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -30,9 +31,11 @@ import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { formatList } from '@/i18n/formatters'
 import { GOODREADS_TITLE_KEY, installGoodreadsMessages } from '@/features/goodreads/i18n'
 import { DISCOVER_TITLE_KEY, installDiscoverMessages } from '@/features/discover/i18n'
+import { WORDS_TITLE_KEY, installWordsMessages } from '@/features/words/i18n'
 
 installGoodreadsMessages()
 installDiscoverMessages()
+installWordsMessages()
 
 /** `primary` is pinned on top; useSidebarLayout places the others among the list sections in the user's order. */
 export const SIDEBAR_ZONE_IDS = ['primary', 'browse', 'reading'] as const
@@ -176,6 +179,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'discover' },
     isActive: (route) => route.name === 'discover',
+  },
+  {
+    id: 'words',
+    labelKey: WORDS_TITLE_KEY,
+    icon: Languages,
+    zone: 'reading',
+    to: { name: 'words' },
+    isActive: (route) => route.name === 'words' || route.name === 'words-lesson-sheet',
   },
   {
     id: 'statistics',

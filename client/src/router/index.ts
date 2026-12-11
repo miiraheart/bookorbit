@@ -1,5 +1,6 @@
 import { GOODREADS_TITLE_KEY } from '@/features/goodreads/i18n'
 import { DISCOVER_TITLE_KEY } from '@/features/discover/i18n'
+import { WORDS_ANKI_TITLE_KEY, WORDS_TITLE_KEY } from '@/features/words/i18n'
 import {
   createRouter,
   createWebHistory,
@@ -294,6 +295,12 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/features/settings/AudioSettings.vue'),
             props: { embedded: true },
             meta: { title: () => t('titles.reader.audio') },
+          },
+          {
+            path: 'reader/words',
+            name: 'settings-reader-words',
+            component: () => import('@/features/words/views/WordsAnkiSettings.vue'),
+            meta: { title: () => t(WORDS_ANKI_TITLE_KEY) },
           },
           {
             path: 'reader/fonts',
@@ -678,6 +685,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t('titles.nextUp') },
       },
       {
+        path: '/words',
+        name: 'words',
+        component: () => import('@/features/words/views/WordsView.vue'),
+        meta: { titleRow: true, title: () => t(WORDS_TITLE_KEY) },
+      },
+      {
         path: '/discover',
         name: 'discover',
         component: () => import('@/features/discover/views/DiscoverView.vue'),
@@ -908,6 +921,12 @@ export const routes: RouteRecordRaw[] = [
       remountOnParamChange: true,
       title: (to) => `${t('titles.readPrefix')} · ${fallbackById('titles.book', numericParam(to, 'bookId'))}`,
     },
+  },
+  {
+    path: '/words/lessons/:id/sheet',
+    name: 'words-lesson-sheet',
+    component: () => import('@/features/words/views/WordsLessonSheet.vue'),
+    meta: { title: () => t(WORDS_TITLE_KEY) },
   },
   {
     path: '/login',
