@@ -8,6 +8,7 @@ import { bumpKoreaderHashRevisions, deleteBookFilesWithHashInvalidation, deleteB
 import * as schema from '../../db/schema';
 import type { BookMergeSnapshot } from '../../db/schema';
 import { selectMovedPrimary } from '../../common/utils/primary-file-selection.utils';
+import { mergeBookCompletionRows } from './book-completion-merge';
 import type { BookFacts } from './field-picks';
 import type { AttemptUpdate, MergeAttempt, MergeStatusRow } from './reading-history-merge';
 
@@ -715,6 +716,7 @@ export class BookConsolidationRepository {
         and (case when book_id_a = ${s} then ${k} else book_id_a end) <> (case when book_id_b = ${s} then ${k} else book_id_b end)
       on conflict do nothing
     `);
+    await mergeBookCompletionRows(tx, k, s);
   }
 
   /**

@@ -72,6 +72,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_requests.matched_book_id': 'repoint',
   'book_requests.target_book_id': 'repoint',
   'book_requests.source_book_id': 'repoint',
+  'book_completions.ebook_book_id': 'reconcile',
+  'book_completions.audiobook_book_id': 'reconcile',
   'upload_sessions.target_book_id': 'repoint',
   'upload_sessions.result_book_id': 'repoint',
   'book_dock_kept_files.book_id': 'repoint',
@@ -101,4 +103,6 @@ export const BOOK_MERGE_SET_NULL_COLUMNS = [
   'story_guide_imports.book_id',
   'reading_attempts.book_id',
   'book_link_groups.lead_book_id',
+  'book_completions.ebook_book_id',
+  'book_completions.audiobook_book_id',
 ] as const;

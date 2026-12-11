@@ -5,13 +5,14 @@
  */
 import { randomUUID } from 'crypto';
 
-import { eq, inArray, ne } from 'drizzle-orm';
+import { eq, inArray, ne, or } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
 import { BookCompletionRepository } from '../src/modules/book-complete/book-completion.repository';
+import { mergeBookCompletionRows } from '../src/modules/book-consolidation/book-completion-merge';
 import { BookCompletionService } from '../src/modules/book-complete/book-completion.service';
 import { BookRequestBulkRepository } from '../src/modules/book-complete/book-request-bulk.repository';
 import { BookRequestBulkService } from '../src/modules/book-complete/book-request-bulk.service';
@@ -302,6 +303,106 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
 
     await pairs.update((store) => {
       delete store.pairs[String(audio.bookId)];
+    });
+  });
+
+  describe('on a book merge', () => {
+    async function completion(userId: number, ebookBookId: number | null, audiobookBookId: number | null, state: string) {
+      const [row] = await db
+        .insert(schema.bookCompletions)
+        .values({ userId, title: `Circe ${run}`, ebookBookId, audiobookBookId, state: state as never })
+        .returning({ id: schema.bookCompletions.id });
+      return row!.id;
+    }
+
+    async function bulkItem(userId: number, completionId: number | null, bookId: number) {
+      const [batch] = await db
+        .insert(schema.bookRequestBulkBatches)
+        .values({ userId, action: 'complete' })
+        .returning({ id: schema.bookRequestBulkBatches.id });
+      const [item] = await db
+        .insert(schema.bookRequestBulkItems)
+        .values({
+          batchId: batch!.id,
+          position: 0,
+          payload: { key: 'k', title: 'Circe', targetBookId: bookId },
+          halves: [{ mediaKind: 'ebook', outcome: 'skipped', reason: 'owned', requestId: null, requestVisible: false, bookId }],
+          completionId,
+        })
+        .returning({ id: schema.bookRequestBulkItems.id });
+      return item!.id;
+    }
+
+    const merge = (keptId: number, sourceId: number) => db.transaction((tx) => mergeBookCompletionRows(tx as never, keptId, sourceId));
+    const rowsOf = (ids: number[]) => db.select().from(schema.bookCompletions).where(inArray(schema.bookCompletions.id, ids));
+
+    it('moves both halves and the bulk items to the kept book, leaving nothing on the merged-away one', async () => {
+      const owner = await user('merge-a');
+      const where = await library();
+      const kept = await book(where, [{ format: 'epub' }]);
+      const source = await book(where, [{ format: 'epub' }]);
+      const audio = await book(where, [{ format: 'm4b' }]);
+      const id = await completion(owner, source.bookId, audio.bookId, 'linking');
+      const itemId = await bulkItem(owner, id, source.bookId);
+
+      await merge(kept.bookId, source.bookId);
+
+      const [row] = await rowsOf([id]);
+      expect(row).toMatchObject({ ebookBookId: kept.bookId, audiobookBookId: audio.bookId, state: 'linking' });
+      const [item] = await db.select().from(schema.bookRequestBulkItems).where(eq(schema.bookRequestBulkItems.id, itemId));
+      expect(item!.payload.targetBookId).toBe(kept.bookId);
+      expect(item!.halves[0]!.bookId).toBe(kept.bookId);
+      const left = await db
+        .select({ id: schema.bookCompletions.id })
+        .from(schema.bookCompletions)
+        .where(or(eq(schema.bookCompletions.ebookBookId, source.bookId), eq(schema.bookCompletions.audiobookBookId, source.bookId)));
+      expect(left).toEqual([]);
+    });
+
+    it('keeps the more advanced of two rows that now track the same pair, and moves its bulk items over', async () => {
+      const owner = await user('merge-b');
+      const other = await user('merge-b2');
+      const where = await library();
+      const kept = await book(where, [{ format: 'epub' }]);
+      const source = await book(where, [{ format: 'epub' }]);
+      const audio = await book(where, [{ format: 'm4b' }]);
+      const behind = await completion(owner, source.bookId, audio.bookId, 'waiting');
+      const ahead = await completion(owner, kept.bookId, audio.bookId, 'building');
+      const someoneElse = await completion(other, source.bookId, audio.bookId, 'waiting');
+      const itemId = await bulkItem(owner, behind, kept.bookId);
+
+      await merge(kept.bookId, source.bookId);
+
+      const rows = await rowsOf([behind, ahead, someoneElse]);
+      expect(rows.map((row) => row.id).sort((a, b) => a - b)).toEqual([ahead, someoneElse].sort((a, b) => a - b));
+      expect(rows.find((row) => row.id === someoneElse)).toMatchObject({ ebookBookId: kept.bookId, audiobookBookId: audio.bookId });
+      const [item] = await db.select().from(schema.bookRequestBulkItems).where(eq(schema.bookRequestBulkItems.id, itemId));
+      expect(item!.completionId).toBe(ahead);
+    });
+
+    it('asks a person when the ebook and audiobook became one book, or gives way to a row further along', async () => {
+      const owner = await user('merge-c');
+      const where = await library();
+      const kept = await book(where, [{ format: 'm4b' }]);
+      const source = await book(where, [{ format: 'epub' }]);
+      const alone = await completion(owner, source.bookId, kept.bookId, 'pairing');
+
+      const second = await user('merge-c2');
+      const otherEbook = await book(where, [{ format: 'epub' }]);
+      const collapsing = await completion(second, source.bookId, kept.bookId, 'waiting');
+      const further = await completion(second, otherEbook.bookId, kept.bookId, 'ready');
+
+      await merge(kept.bookId, source.bookId);
+
+      const rows = await rowsOf([alone, collapsing, further]);
+      expect(rows.find((row) => row.id === alone)).toMatchObject({
+        ebookBookId: kept.bookId,
+        audiobookBookId: kept.bookId,
+        state: 'attention',
+        reason: 'EDITIONS_MERGED',
+      });
+      expect(rows.some((row) => row.id === collapsing)).toBe(false);
+      expect(rows.find((row) => row.id === further)).toMatchObject({ state: 'ready', ebookBookId: otherEbook.bookId });
     });
   });
 });

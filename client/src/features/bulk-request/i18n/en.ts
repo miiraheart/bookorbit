@@ -80,6 +80,7 @@ export const EN = {
       REQUEST_CANCELLED: 'A request was cancelled.',
       REQUEST_REJECTED: 'A request was rejected.',
       NOT_LINKED: 'The two editions were not linked as the same work. Link them on the book page.',
+      EDITIONS_MERGED: 'The ebook and the audiobook were merged into one book, so there is nothing left to link or pair.',
       NOT_LINKED_LANGUAGE: 'Not linked: the editions are in different languages.',
       NOT_LINKED_EDITION: 'Not linked: the editions differ (volume or abridgement).',
       NOT_LINKED_TITLE: 'Not linked: the titles differ.',
