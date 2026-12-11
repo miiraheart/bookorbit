@@ -1,7 +1,7 @@
 {
   "totalRoutes": 845,
   "byPermission": {
-    "(none)": 305,
+    "(none)": 326,
     "Permission.ManageMetadataConfig": 54,
     "Permission.EmailSend": 34,
     "Permission.LibraryEditMetadata": 69,
@@ -12,7 +12,7 @@
     "Permission.ManageEmail": 8,
     "Permission.KoboSync": 13,
     "Permission.NotificationAccess": 10,
-    "Permission.DemoRestricted": 43,
+    "Permission.DemoRestricted": 22,
     "Permission.KoreaderSync": 11,
     "Permission.OpdsAccess": 4,
     "Permission.ViewAuditLog": 4,
