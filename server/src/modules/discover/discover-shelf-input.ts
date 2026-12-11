@@ -82,9 +82,13 @@ export function speaks(item: StoredDiscoverItem, lang: DiscoverLanguageFilter): 
   return lang === 'all' || item.languages.includes(lang);
 }
 
-export function isFrench(item: Pick<StoredDiscoverItem, 'language' | 'frTitle'>): boolean {
-  return item.language === 'fr' || item.frTitle !== null;
+/** A French prize can list a translation's edition (English, say): that book counts as French only through a known French edition. */
+export function isFrench(item: Pick<StoredDiscoverItem, 'language' | 'frTitle' | 'editionLanguage'>): boolean {
+  if (item.frTitle !== null) return true;
+  return item.language === 'fr' && (!item.editionLanguage || FRENCH_NAMES.has(item.editionLanguage));
 }
+
+const FRENCH_NAMES = new Set(['french', 'français', 'francais']);
 
 export function pick(item: StoredDiscoverItem, entry: StoredDiscoverEntry | null = null, rank: number | null = null): ShelfPick {
   return { item, entry, rank, movement: null };

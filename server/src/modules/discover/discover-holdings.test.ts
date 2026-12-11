@@ -17,7 +17,7 @@ import type { DiscoverListsRepository } from './discover-lists.repository';
 import { settleOwnership } from './discover-ownership-pass';
 import type { StoredMatch } from './discover-title-matcher';
 import type { DiscoverRepository } from './discover.repository';
-import { parseWorkId } from './parsers/goodreads-work.parser';
+import { parseEditionFacts, parseWorkId } from './parsers/goodreads-work.parser';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'test-fixtures', name), 'utf8');
 const NOW = Date.parse('2026-12-11T03:30:00Z');
@@ -35,10 +35,16 @@ describe('Settling ownership by Goodreads work', () => {
   it('reads the one work of a Goodreads book page: two editions of The Hunger Games share it', () => {
     expect(parseWorkId(fixture('book-work-18626858.html'))).toBe('2792775');
     expect(parseWorkId(fixture('book-work-2767052.html'))).toBe('2792775');
+    expect(parseEditionFacts(fixture('book-work-18626858.html'))).toEqual({ workId: '2792775', language: 'english' });
     expect(parseWorkId('<html></html>')).toBeNull();
   });
 
-  function setup(pairs: OwnershipPair[], known: Record<string, StoredMatch> = {}, answer: (path: string) => string | null = () => null) {
+  function setup(
+    pairs: OwnershipPair[],
+    known: Record<string, StoredMatch> = {},
+    answer: (path: string) => string | null = () => null,
+    prizeEditions: string[] = [],
+  ) {
     const paths: string[] = [];
     const saved: unknown[][] = [];
     const fetcher = {
@@ -47,7 +53,16 @@ describe('Settling ownership by Goodreads work', () => {
         return Promise.resolve(answer(path));
       },
     } as unknown as DiscoverFetcher;
-    const holdings = { unsettledPairs: vi.fn(() => Promise.resolve(pairs)) } as unknown as DiscoverHoldingsRepository;
+    const languages: [string, string][] = [];
+    const holdings = {
+      unsettledPairs: vi.fn(() => Promise.resolve(pairs)),
+      uncheckedPrizeEditions: vi.fn(() => Promise.resolve(prizeEditions)),
+      saveEditionLanguage: (id: string, language: string) => {
+        languages.push([id, language]);
+        return Promise.resolve();
+      },
+      languages,
+    } as unknown as DiscoverHoldingsRepository & { languages: [string, string][] };
     const store = {
       matches: (keys: readonly string[]) => Promise.resolve(new Map(keys.filter((key) => known[key]).map((key) => [key, known[key]]))),
       saveMatch: (...args: unknown[]) => {
@@ -55,7 +70,7 @@ describe('Settling ownership by Goodreads work', () => {
         return Promise.resolve();
       },
     };
-    return { run: () => settleOwnership(fetcher, holdings, store, NOW), paths, saved };
+    return { run: (budget = 30) => settleOwnership(fetcher, holdings, store, NOW, budget), paths, saved, holdings };
   }
 
   it('reads both sides of a pair: a book page for a Goodreads id, an ISBN lookup for an ISBN, and keeps each work', async () => {
@@ -80,6 +95,22 @@ describe('Settling ownership by Goodreads work', () => {
       ['gr:18626858', '18626858', 'now', '2792775'],
       ['isbn:9782226517692', '256201142', 'now', '300004695'],
     ]);
+  });
+
+  it("checks first the edition language of books a French prize lists, then the pairs, within the allowance", async () => {
+    const { run, paths, saved, holdings } = setup(
+      [{ itemKey: 'gr:2767052', libraryKey: 'gr:18626858' }],
+      {},
+      (path) => (path === '/book/show/111' ? fixture('book-work-2767052.html') : null),
+      ['111', '222'],
+    );
+    expect(await run(3)).toBe(3);
+    expect(paths).toEqual(['/book/show/111', '/book/show/222', '/book/show/2767052']);
+    expect((holdings as unknown as { languages: [string, string][] }).languages).toEqual([
+      ['111', 'english'],
+      ['222', ''],
+    ]);
+    expect(saved[0]).toEqual(['gr:111', '111', 'now', '2792775']);
   });
 
   it('asks nothing for a recent miss, and stops the pass on a challenge', async () => {

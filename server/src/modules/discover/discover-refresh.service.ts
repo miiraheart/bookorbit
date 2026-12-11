@@ -5,6 +5,7 @@ import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discov
 import { ALL_PRIZES } from './discover-french.config';
 import { DiscoverFrenchPass } from './discover-french-pass';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
+import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
@@ -123,6 +124,7 @@ export class DiscoverRefreshService {
       stopReason: null,
     };
     const startedAt = deps.now();
+    let checks = 0;
     const snapshotDate = localDate(startedAt);
     try {
       try {
@@ -156,26 +158,40 @@ export class DiscoverRefreshService {
         if (plan.awards === 'full') await this.choice(fetcher, new Date(deps.now()).getFullYear());
         for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
           await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
-        if (!plan.periodic && plan.awards !== 'full' && plan.awards.length === 0)
-          await settleOwnership(fetcher, this.holdings, this.french, deps.now());
       } catch (err) {
         if (!isStop(err)) throw err;
         if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
         this.state.stopReason = err.message;
         this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
+      if (!this.state.stopReason) checks = await this.checkBooks(full);
       await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
-        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
+        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
       );
     } finally {
-      this.state.requests = fetcher.requests;
+      this.state.requests = fetcher.requests + checks;
       this.state.finishedAt = new Date(deps.now()).toISOString();
       this.state.running = false;
       this.cache.clear();
     }
     return this.status();
+  }
+
+  /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
+  private async checkBooks(full: boolean): Promise<number> {
+    const budget = full ? DISCOVER_OWNERSHIP.checksPerFullPass : DISCOVER_OWNERSHIP.checksPerNight;
+    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, maxRequestsPerRun: budget }, this.pace);
+    try {
+      await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);
+    } catch (err) {
+      if (!isStop(err)) throw err;
+      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
+      this.state.stopReason = err.message;
+      this.logger.warn(`[discover.refresh] [stop] checks=${fetcher.requests} - ${err.message}`);
+    }
+    return fetcher.requests;
   }
 
   /** Each genre's list catalogue first, so tonight's top lists come from it, then its new releases and popular shelf. */

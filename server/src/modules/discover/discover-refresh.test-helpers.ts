@@ -186,7 +186,11 @@ export function setup(
     pace,
     cache,
     french as unknown as DiscoverFrenchRepository,
-    { unsettledPairs: () => Promise.resolve(options.pairs ?? []) } as unknown as DiscoverHoldingsRepository,
+    {
+      unsettledPairs: (_since: Date, limit: number) => Promise.resolve((options.pairs ?? []).slice(0, limit)),
+      uncheckedPrizeEditions: () => Promise.resolve([]),
+      saveEditionLanguage: () => Promise.resolve(),
+    } as unknown as DiscoverHoldingsRepository,
   );
   service.fetchDeps = {
     now: () => clock,

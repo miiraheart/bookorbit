@@ -24,6 +24,8 @@ export const discoverItems = pgTable(
     frIsbn13: varchar('fr_isbn13', { length: 13 }),
     /** When the French edition was last looked for, found or not. */
     frCheckedAt: timestamp('fr_checked_at', { withTimezone: true }),
+    /** The language of the edition Goodreads lists, from its book page (lower case, e.g. `french`); empty when the page names none. */
+    editionLanguage: varchar('edition_language', { length: 32 }),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

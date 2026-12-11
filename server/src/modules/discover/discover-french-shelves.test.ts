@@ -83,6 +83,11 @@ describe('Discover shelves in French', () => {
     expect(winners.prizes.map((prize) => prize.key)).toEqual(['grand-prix-imaginaire']);
   });
 
+  it("leaves out a French prize winner Goodreads lists in its English translation, unless the French edition is known", () => {
+    const list = entries('gr:award:goncourt', 'award', 'literary-fiction', [fr(1), fr(2, { editionLanguage: 'english' }), fr(3, { editionLanguage: 'french' }), fr(4, { editionLanguage: 'english', frTitle: 'Le titre' }), fr(5)], won('Prix Goncourt', 2026));
+    expect(ids(shelf(buildShelves(input(list, { tab: 'literary-fiction' })), 'award-winners').picks)).toEqual([1, 3, 4, 5]);
+  });
+
   it('says when a genre has no French prize, and shows the newest French prize winners of every genre', () => {
     const list = entries('gr:award:goncourt', 'award', 'literary-fiction', [fr(1), fr(2), fr(3), fr(4)], won('Prix Goncourt', 2026));
     const winners = shelf(buildShelves(input(list, { tab: 'horror' })), 'award-winners');

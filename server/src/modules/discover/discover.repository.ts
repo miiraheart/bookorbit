@@ -33,6 +33,8 @@ export interface StoredDiscoverItem {
   frTitle: string | null;
   frCoverUrl: string | null;
   frIsbn13: string | null;
+  /** The listed edition's language as its Goodreads page names it, once checked (French prize winners). */
+  editionLanguage: string | null;
   firstSeenAt: Date;
 }
 
@@ -97,6 +99,7 @@ const entryColumns = {
     frTitle: discoverItems.frTitle,
     frCoverUrl: discoverItems.frCoverUrl,
     frIsbn13: discoverItems.frIsbn13,
+    editionLanguage: discoverItems.editionLanguage,
   },
 };
 

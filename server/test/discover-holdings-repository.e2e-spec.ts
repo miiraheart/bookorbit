@@ -144,4 +144,29 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await ctx.db.update(schema.books).set({ status: 'missing' }).where(eq(schema.books.id, ids.hungerLinked));
     expect((await holdings.withLinked([ids.hungerEbook])).get(ids.hungerEbook)).toEqual([ids.hungerEbook]);
   });
+
+  it('lists the French prize winners whose edition language is unchecked, until it is saved', async () => {
+    await new DiscoverRepository(ctx.db as never).replaceFeed({
+      feedKey: `e2e:${run}:prize`,
+      shelf: 'award',
+      language: 'fr',
+      entries: [
+        {
+          book: discoverBook(gid(5), 'Not Everybody Lives the Same Way'),
+          tab: 'literary-fiction',
+          rank: 1,
+          award: { name: 'Prix Goncourt', year: 2025, role: 'winner' },
+        },
+      ],
+    });
+    expect(await holdings.uncheckedPrizeEditions(10_000)).toContain(gid(5));
+    expect(await holdings.uncheckedPrizeEditions(10_000)).not.toContain(gid(1));
+    await holdings.saveEditionLanguage(gid(5), 'english');
+    expect(await holdings.uncheckedPrizeEditions(10_000)).not.toContain(gid(5));
+    const [row] = await ctx.db
+      .select()
+      .from(schema.discoverItems)
+      .where(eq(schema.discoverItems.sourceId, gid(5)));
+    expect(row.editionLanguage).toBe('english');
+  });
 });

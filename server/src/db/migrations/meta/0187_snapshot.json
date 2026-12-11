@@ -31542,6 +31542,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "edition_language": {
+          "name": "edition_language",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "first_seen_at": {
           "name": "first_seen_at",
           "type": "timestamp with time zone",

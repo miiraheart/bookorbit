@@ -43,9 +43,10 @@ export class DiscoverHoldingsRepository {
       this.db,
       sql`
         with shown as (
-          select distinct i.source_id as gid, lower(regexp_replace(i.title, '\\s*\\([^()]*\\)\\s*$', '')) as t
+          select i.source_id as gid, lower(regexp_replace(i.title, '\\s*\\([^()]*\\)\\s*$', '')) as t, min(e.rank) as best
           from discover_items i join discover_entries e on e.item_id = i.id
           where i.source = 'goodreads'
+          group by i.source_id, i.title
         ),
         copies as (
           select distinct m.goodreads_id as gid, m.isbn13, lower(m.title) as t
@@ -53,7 +54,7 @@ export class DiscoverHoldingsRepository {
           where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
         ),
         pairs as (
-          select 'gr:' || s.gid as item_key,
+          select s.best, 'gr:' || s.gid as item_key,
             case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
           from shown s join copies c on c.t = s.t
           where c.gid is distinct from s.gid
@@ -61,12 +62,32 @@ export class DiscoverHoldingsRepository {
         known as (
           select key from discover_title_matches where work_id is not null or checked_at > ${checkedSince}
         )
-        select distinct item_key as "itemKey", library_key as "libraryKey" from pairs
+        select item_key as "itemKey", library_key as "libraryKey" from pairs
         where item_key not in (select key from known) or library_key not in (select key from known)
-        order by 1, 2
+        group by item_key, library_key
+        order by min(best), item_key, library_key
         limit ${limit}
       `,
     );
+  }
+
+  /** Goodreads books listed by a French prize whose edition language is not checked yet: Goodreads may list a translation. */
+  async uncheckedPrizeEditions(limit: number): Promise<string[]> {
+    const found = await rows<{ gid: string }>(
+      this.db,
+      sql`
+        select i.source_id as gid from discover_items i
+        where i.source = 'goodreads' and i.language = 'fr' and i.edition_language is null
+          and exists (select 1 from discover_entries e where e.item_id = i.id and e.shelf = 'award')
+        order by i.id
+        limit ${limit}
+      `,
+    );
+    return found.map((row) => row.gid);
+  }
+
+  async saveEditionLanguage(goodreadsId: string, language: string): Promise<void> {
+    await this.db.execute(sql`update discover_items set edition_language = ${language} where source = 'goodreads' and source_id = ${goodreadsId}`);
   }
 
   /** For each Discover book, the present library copies of its Goodreads work, by edition id or ISBN. */
