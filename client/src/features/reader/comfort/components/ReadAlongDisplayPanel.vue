@@ -76,7 +76,7 @@ function look(patch: Partial<ReaderState>) {
 
     <div>
       <p :class="labelClass">{{ ct('readAlong.title') }}</p>
-      <ReadAlongSettings :comfort="comfort" :show-speed="false" @update="controller.updateComfort" />
+      <ReadAlongSettings :comfort="comfort" @update="controller.updateComfort" />
     </div>
 
     <ComfortAidsSettings

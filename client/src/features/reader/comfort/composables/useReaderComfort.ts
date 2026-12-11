@@ -37,6 +37,7 @@ export interface ReaderComfortOptions {
 }
 
 const LARGE_TEXT_PX = 40
+const RATE_SAVE_DELAY_MS = 800
 
 /** Read-along and reading-comfort wiring for the EPUB reader. */
 export function useReaderComfort(options: ReaderComfortOptions) {
@@ -45,8 +46,16 @@ export function useReaderComfort(options: ReaderComfortOptions) {
 
   const comfort = computed(() => pickComfort(options.bookSettings.effective.value as EpubReaderSettings))
 
+  /** Saves for the account and, while read-along plays, applies speed and sleep timer at once. */
   function updateComfort(patch: Partial<EpubComfortSettings>) {
     options.bookSettings.updateAccountSettings(patch)
+    if (!mediaOverlay.isActive.value) return
+    if (patch.readAlongRate !== undefined) mediaOverlay.setRate(patch.readAlongRate)
+    const minutes = patch.readAlongSleepMinutes
+    if (minutes !== undefined) {
+      if (minutes > 0) mediaOverlay.sleepTimer.startTimer(minutes)
+      else mediaOverlay.sleepTimer.cancelTimer()
+    }
   }
 
   const rendererFlow = computed<ReaderState['flow']>(() => {
@@ -136,8 +145,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     }
   })
 
+  // Speed keys and the slider move in quick steps; only where the reader settles is saved.
+  let rateSave: ReturnType<typeof setTimeout> | undefined
   watch(mediaOverlay.rate, (rate) => {
-    if (mediaOverlay.isActive.value && rate !== comfort.value.readAlongRate) updateComfort({ readAlongRate: rate })
+    clearTimeout(rateSave)
+    if (!mediaOverlay.isActive.value || rate === comfort.value.readAlongRate) return
+    rateSave = setTimeout(() => {
+      if (mediaOverlay.rate.value !== comfort.value.readAlongRate) options.bookSettings.updateAccountSettings({ readAlongRate: mediaOverlay.rate.value })
+    }, RATE_SAVE_DELAY_MS)
   })
 
   /** Read-along starts at the saved speed. */
@@ -189,6 +204,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
   onUnmounted(() => {
+    clearTimeout(rateSave)
     unregister?.()
     cancelAnimationFrame(measureFrame)
     follow.install(null)
