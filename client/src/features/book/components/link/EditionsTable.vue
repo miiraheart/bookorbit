@@ -9,6 +9,7 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { formatKeyCode } from '@/features/book/lib/book-formats'
 import type { EditionEntry } from '@/features/book/lib/book-editions'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import PlaylistMenuItem from '@/features/playlists/components/PlaylistMenuItem.vue'
 import { formatConjunctionList, formatDate, formatList, formatPercent } from '@/i18n/formatters'
 
 const props = withDefaults(
@@ -276,6 +277,7 @@ function handleRemove(row: Row): void {
                   </RouterLink>
                 </DropdownMenuItem>
                 <NextUpMenuItems v-if="row.canOpen" :book-id="row.bookId" />
+                <PlaylistMenuItem v-if="row.canOpen" :book-id="row.bookId" />
                 <DropdownMenuItem v-if="row.canMakeMain" :disabled="pending" data-testid="edition-row-make-main" @select="handleMakeMain(row)">
                   <Crown aria-hidden="true" />
                   {{ t('book.editions.table.makeMain') }}

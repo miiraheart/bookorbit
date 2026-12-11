@@ -6,25 +6,30 @@ import type { BookCardLinkInfo, ConcreteBookMediaKind } from '@bookorbit/types'
 import { formatList, formatNumber } from '@/i18n/formatters'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import ReadAlongIcon from '@/features/read-along-pairs/components/ReadAlongIcon.vue'
+import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import { readAlongMarkKey } from '@/features/read-along-pairs/i18n'
 import CardBadgeTip from './CardBadgeTip.vue'
 import { formatKeyCode, formatKeyName } from '../lib/book-formats'
 import { cardFormatKinds, type CardFormatKind } from '../lib/card-formats'
 import { linkedMediumLabel } from '../lib/book-link'
 import { formatChipStyle } from '../lib/format-colors'
+import { usePlaylistText } from '@/features/playlists/i18n'
 
 const props = withDefaults(
   defineProps<{
     ownKeys: string[]
     linked?: BookCardLinkInfo | null
     readAlongReady?: boolean
+    /** Names of the reader's playlists holding this book; any shows the playlist mark. */
+    playlists?: string[]
   }>(),
-  { linked: null, readAlongReady: false },
+  { linked: null, readAlongReady: false, playlists: () => [] },
 )
 
 const KIND_ICONS: Record<ConcreteBookMediaKind, unknown> = { ebook: BookOpen, comic: BookImage, audiobook: Headphones }
 
 const { t } = useI18n()
+const pt = usePlaylistText()
 const { libraries } = useLibraries()
 
 const kinds = computed(() => cardFormatKinds(props.ownKeys, props.linked))
@@ -42,10 +47,15 @@ function kindTooltip(entry: CardFormatKind): string {
 
 <template>
   <span
-    v-if="kinds.length > 0 || readAlongReady"
+    v-if="kinds.length > 0 || readAlongReady || playlists.length > 0"
     class="pointer-events-none absolute right-1.5 bottom-1.5 flex max-w-[calc(100%-0.75rem)] flex-wrap items-center justify-end gap-0.5"
     data-testid="card-formats-row"
   >
+    <CardBadgeTip v-if="playlists.length > 0" :label="pt('badge', { names: formatList(playlists) })">
+      <span class="flex h-4 items-center justify-center rounded-xs bg-violet-600 px-1 text-white shadow-sm" data-testid="card-in-playlist">
+        <PlaylistIcon :size="13" />
+      </span>
+    </CardBadgeTip>
     <CardBadgeTip v-if="readAlongReady" :label="t(readAlongMarkKey('ready'))">
       <span class="flex h-4 items-center justify-center rounded-xs bg-emerald-600 px-1 text-white shadow-sm" data-testid="card-read-along">
         <ReadAlongIcon :size="13" />

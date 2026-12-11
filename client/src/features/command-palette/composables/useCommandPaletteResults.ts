@@ -14,6 +14,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useGlobalSearch } from '@/features/book/composables/useGlobalSearch'
 import { useCollections } from '@/features/collection/composables/useCollections'
+import { usePlaylists } from '@/features/playlists/composables/usePlaylists'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { fetchSeries } from '@/features/series/api/series'
 import { searchSettingsNav, visibleSettingsNav } from '@/features/settings/lib/settings-nav'
@@ -60,6 +61,7 @@ const ENTITY_KIND_LABEL_KEYS: Record<SidebarListKind, string> = {
   library: 'commandPalette.kinds.library',
   smartScope: 'commandPalette.kinds.smartScope',
   collection: 'commandPalette.kinds.collection',
+  playlist: 'playlists.kind',
 }
 
 interface PaletteActionHandlers {
@@ -84,6 +86,8 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   const { libraries } = useLibraries()
   const { smartScopes } = useSmartScopes()
   const { collections } = useCollections()
+  const { playlists: playlistRows } = usePlaylists()
+  const playlistEntities = computed(() => playlistRows.value.map((playlist) => ({ id: playlist.id, name: playlist.name, icon: null, bookCount: playlist.itemCount })))
   const themeStore = useThemeStore()
   const { startCustomizing } = useSidebarCustomizeMode()
 
@@ -176,6 +180,7 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
       library: libraries.value,
       smartScope: smartScopes.value,
       collection: collections.value,
+      playlist: playlistEntities.value,
     }
     const entities = SIDEBAR_SECTIONS.flatMap((definition) =>
       lists[definition.kind].map((entity) => {

@@ -10,6 +10,7 @@ import MoveToLibrarySheet from '@/features/book/components/MoveToLibrarySheet.vu
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import { useNextUp } from '@/features/next-up/composables/useNextUp'
+import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
 import type { BookListPage } from '@/features/book/composables/useBookListPage'
 
 const BookGenerationDialog = defineAsyncComponent(() => import('@/features/book-generation/components/BookGenerationDialog.vue'))
@@ -33,6 +34,7 @@ function handleRemoveFromCollection() {
 }
 
 const nextUp = useNextUp()
+const playlistPicker = useAddToPlaylist()
 
 function handleAddToNextUp() {
   void nextUp.add({ bookIds: [...props.page.selectedIds] })
@@ -66,6 +68,8 @@ function handleAddToNextUp() {
     @export-metadata="page.openMetadataExport"
     @export-story-guides="page.openStoryGuideExport"
     offer-next-up
+    offer-playlist
+    @add-to-playlist="playlistPicker.openPicker([...page.selectedIds], page.exitSelectionMode)"
     @add-to-collection="page.openAddToCollection"
     @add-to-next-up="handleAddToNextUp"
     @remove-from-collection="handleRemoveFromCollection"

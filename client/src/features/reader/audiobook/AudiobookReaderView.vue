@@ -35,16 +35,24 @@ import { bookCoverPalette } from '@/features/book/lib/book-cover'
 import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwork'
 import { useAudioProgress } from './composables/useAudioProgress'
 import { useAudioQueue } from './composables/useAudioQueue'
+import { usePlaylistPlayback } from '@/features/playlists/composables/usePlaylistPlayback'
+import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
+import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
+import PlaylistSessionHint from '@/features/playlists/components/PlaylistSessionHint.vue'
 import { useAudioSettings } from './composables/useAudioSettings'
 import { useAudioBookmarks, type AudioBookmark } from './composables/useAudioBookmarks'
 import { useReadingSession } from '../shared/composables/useReadingSession'
 import { useFullscreen } from '../shared/composables/useFullscreen'
+import { usePlaylistText } from '@/features/playlists/i18n'
 
 const { t } = useI18n()
+const pt = usePlaylistText()
 
 const props = defineProps<{ bookId: number; fileId: number; peekMode?: boolean }>()
 const route = useRoute()
 const router = useRouter()
+const playlistPlayback = usePlaylistPlayback()
+const { openPicker: openPlaylistPicker } = useAddToPlaylist()
 const { coverUrl } = useCoverVersions()
 const trackingEnabled = computed(() => !props.peekMode)
 
@@ -115,6 +123,7 @@ function onFileEnd(assetId: string) {
     session.onActivity()
   } else {
     isPlaying.value = false
+    if (!props.peekMode) void playlistPlayback.onBookEnded(router, props.bookId)
   }
 }
 
@@ -881,6 +890,7 @@ onMounted(async () => {
             <p v-if="manifest?.book.narrators.length" class="text-xs text-white/55 truncate">
               {{ manifest.book.narrators.join(', ') }}
             </p>
+            <PlaylistSessionHint :book-id="props.bookId" class="text-white" />
           </div>
           <div v-if="props.peekMode" class="flex h-8 items-center gap-1 rounded-md border border-white/20 bg-white/10 px-1.5 text-white">
             <span class="hidden text-[11px] font-medium sm:inline">{{ t('reader.peek.badge') }}</span>
@@ -905,6 +915,15 @@ onMounted(async () => {
           >
             <Minimize v-if="isFullscreen" class="w-5 h-5" />
             <Maximize v-else class="w-5 h-5" />
+          </button>
+          <button
+            class="p-2 rounded-full hover:bg-white/10 transition-colors text-white/65"
+            :aria-label="pt('addTo')"
+            :title="pt('addTo')"
+            data-testid="player-add-to-playlist"
+            @click="openPlaylistPicker([props.bookId])"
+          >
+            <PlaylistIcon :size="20" />
           </button>
           <button class="p-2 rounded-full hover:bg-white/10 transition-colors text-white/65" @click="showSettings = !showSettings">
             <Settings class="w-5 h-5" />

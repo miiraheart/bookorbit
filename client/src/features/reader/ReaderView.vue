@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, 
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
+import { usePlaylistPlayback } from '@/features/playlists/composables/usePlaylistPlayback'
 import { toast } from 'vue-sonner'
 import { useFoliate, type RelocateDetail } from './epub/composables/useFoliate'
 import { getSelectionAnchor, type SelectionDetail } from './epub/composables/useFoliateSelection'
@@ -152,6 +153,12 @@ const progress = useReaderProgress(bookId, fileId, elapsedMinutes, 0, {
   onNarrationMovedBack: handleNarrationMovedBack,
 })
 const { cfi, chapterTitle, sectionIndex, totalSections, fraction, locationTotal, footerMode, cycleFooterMode, updateHeadsFeet } = progress
+
+const playlistPlayback = usePlaylistPlayback()
+// Reaching the last page offers what comes next. A resume that lands at the end starts from 0 and is not a finish.
+watch(progress.percentage, (now, before) => {
+  if (!isPeekMode.value && before > 0 && before < 99.5 && now >= 99.5) void playlistPlayback.onBookEnded(router, bookId)
+})
 
 const { user } = useAuth()
 const toolbarPinnedByDefault = useLocalStorage(
@@ -1432,6 +1439,7 @@ onUnmounted(() => {
   >
     <div class="relative isolate flex min-w-0 flex-1 flex-col">
       <ReaderHeader
+        :book-id="bookId"
         :chapterTitle="chapterTitle"
         :isBookmarked="bookmarks.isCurrentCfiBookmarked.value"
         :settings-open="showSettings"

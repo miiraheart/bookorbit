@@ -41,6 +41,7 @@ function defaultSections(): Record<SidebarSectionId, SidebarSectionState> {
     libraries: { open: true, cap: SIDEBAR_DEFAULT_CAP },
     smartScopes: { open: true, cap: SIDEBAR_DEFAULT_CAP },
     collections: { open: true, cap: SIDEBAR_DEFAULT_CAP },
+    playlists: { open: true, cap: SIDEBAR_DEFAULT_CAP },
   }
 }
 

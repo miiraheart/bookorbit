@@ -13,6 +13,8 @@ import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
+import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
 import { formatNumber } from '@/i18n/formatters'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
@@ -21,6 +23,7 @@ import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heldBookId } from '../lib/discoverItem'
 import { appearanceLine } from '../lib/discoverLabels'
+import { usePlaylistText } from '@/features/playlists/i18n'
 
 /**
  * A book that is not on the shelf, inside BookOrbit: the Goodreads book page's cover, synopsis and
@@ -31,6 +34,7 @@ const props = defineProps<{ goodreadsId: string | null }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
+const pt = usePlaylistText()
 function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
@@ -54,6 +58,14 @@ const why = computed(() => {
 })
 const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-detail', params: { id: book.detail.value.authorId } } : null))
 const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
+const playlistPicker = useAddToPlaylist()
+
+function addToPlaylist() {
+  const current = item.value
+  if (!current) return
+  if (nextUpId.value !== null) playlistPicker.openPicker([nextUpId.value])
+  else playlistPicker.openPickerForWanted({ title: current.title, author: current.authors[0] ?? null, isbn: current.isbn13 ?? null })
+}
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
   return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' ? dt('sheet.unavailable') : null
@@ -157,6 +169,14 @@ function handleReload() {
               </DropdownMenu>
             </section>
           </div>
+          <button
+            type="button"
+            class="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted"
+            data-testid="discover-sheet-add-to-playlist"
+            @click="addToPlaylist"
+          >
+            <PlaylistIcon :size="16" />{{ pt('addTo') }}
+          </button>
           <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" hide-added hide-empty />
         </div>
       </div>

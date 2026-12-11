@@ -27,6 +27,7 @@ import { detachPushDevice } from '@/features/notifications/lib/push-device'
 import { resetSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import { resetCollections } from '@/features/collection/composables/useCollections'
 import { resetNextUp } from '@/features/next-up/composables/useNextUp'
+import { resetPlaylists } from '@/features/playlists/composables/usePlaylists'
 import { resetBrowseCounts } from '@/composables/useBrowseCounts'
 import { resetBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { clearReleaseSearchCache } from '@/features/book-requests/composables/useReleasePicker'
@@ -80,6 +81,7 @@ function clearAuth() {
   resetSmartScopes()
   resetCollections()
   resetNextUp()
+  resetPlaylists()
   resetBrowseCounts()
   resetBookRequestSummary()
   clearReleaseSearchCache()

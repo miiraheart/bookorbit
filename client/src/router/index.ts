@@ -1,5 +1,6 @@
 import { GOODREADS_TITLE_KEY } from '@/features/goodreads/i18n'
 import { DISCOVER_TITLE_KEY } from '@/features/discover/i18n'
+import { PLAYLISTS_TITLE_KEY } from '@/features/playlists/i18n'
 import {
   createRouter,
   createWebHistory,
@@ -674,8 +675,7 @@ export const routes: RouteRecordRaw[] = [
       {
         path: '/next-up',
         name: 'next-up',
-        component: () => import('@/features/next-up/views/NextUpView.vue'),
-        meta: { titleRow: true, title: () => t('titles.nextUp') },
+        redirect: { name: 'playlists-up-next' },
       },
       {
         path: '/discover',
@@ -694,6 +694,24 @@ export const routes: RouteRecordRaw[] = [
         name: 'discover-shelf',
         component: () => import('@/features/discover/views/DiscoverShelfView.vue'),
         meta: { titleRow: true, title: () => t(DISCOVER_TITLE_KEY) },
+      },
+      {
+        path: '/playlists',
+        name: 'playlists',
+        component: () => import('@/features/playlists/views/PlaylistsView.vue'),
+        meta: { titleRow: true, title: () => t(PLAYLISTS_TITLE_KEY) },
+      },
+      {
+        path: '/playlists/up-next',
+        name: 'playlists-up-next',
+        component: () => import('@/features/playlists/views/PlaylistDetailView.vue'),
+        meta: { titleRow: true, title: () => t('titles.nextUp') },
+      },
+      {
+        path: '/playlists/:id(\\d+)',
+        name: 'playlist',
+        component: () => import('@/features/playlists/views/PlaylistDetailView.vue'),
+        meta: { titleRow: true, title: () => t(PLAYLISTS_TITLE_KEY) },
       },
       {
         path: '/collections',

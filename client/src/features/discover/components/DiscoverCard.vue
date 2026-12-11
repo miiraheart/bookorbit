@@ -6,6 +6,7 @@ import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
+import PlaylistMenuItem from '@/features/playlists/components/PlaylistMenuItem.vue'
 import { formatNumber } from '@/i18n/formatters'
 import BulkSelectable from '@/features/bulk-request/components/BulkSelectable.vue'
 import { useDiscoverBulk } from '../composables/useDiscoverBulk'
@@ -85,6 +86,7 @@ function handleToggle() {
           <template v-if="nextUpBookId !== null">
             <DropdownMenuSeparator />
             <NextUpMenuItems :book-id="nextUpBookId" />
+            <PlaylistMenuItem :book-id="nextUpBookId" />
           </template>
           <DiscoverHideMenuItems :item="item" />
         </template>
