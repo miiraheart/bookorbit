@@ -97,7 +97,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     await pool.end();
   });
 
-  it('works a running item first, then queued ones by batch and position, and never a stopped batch', async () => {
+  it('works a running item first, then queued ones by position then batch, and never a stopped batch', async () => {
     const owner = await user('queue');
     const first = await bulk.createBatch(owner, 'ebook', [
       { key: 'a', title: 'A' },
