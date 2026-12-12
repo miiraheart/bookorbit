@@ -5,10 +5,13 @@ import {
   BNF_HOME_PATH,
   BNF_LIMITS,
   BNF_ORIGIN,
+  BNF_PARUTION,
   BNF_PUBLISHERS,
   bnfCacheKey,
+  bnfFilterPath,
   bnfPagePath,
   bnfSearchPath,
+  bnfSortPath,
   type BnfPublisher,
 } from './discover-bnf.config';
 import type { DiscoverFetcher } from './discover-fetcher';
@@ -60,14 +63,34 @@ export async function readBnfPublisher(fetcher: DiscoverFetcher, session: string
   return books;
 }
 
-/** Reads the stalest publishers (a few a run, one session for all) and keeps what each gave. Nothing is sent when all are fresh. */
+/** The first page of one publisher under the filters already set in the session. */
+export async function readBnfComing(fetcher: DiscoverFetcher, session: string, publisher: BnfPublisher): Promise<BnfRelease[]> {
+  const page = parseBnfResults(await required(fetcher, bnfSearchPath(session, publisher)));
+  if (!page) throw new Error(`no BnF results page for ${publisher.name}`);
+  return page.books;
+}
+
+async function setFilter(fetcher: DiscoverFetcher, path: string): Promise<void> {
+  if (!parseBnfResults(await required(fetcher, path))) throw new Error('no BnF results page after a filter');
+}
+
+/**
+ * Reads the stalest publishers (a few a run, one session for all) and keeps what each gave: under "Paru", latest
+ * day first, what came out recently; under "A paraitre" sorted soonest first, what comes next, so a house with many
+ * far announcements still shows both. Nothing is sent when all are fresh.
+ */
 export async function refreshBnfPublishers(fetcher: DiscoverFetcher, cache: SourceCache, now: Date): Promise<void> {
   const keys = await stalestKeys(cache, BNF_PUBLISHERS.map(bnfCacheKey), BNF_LIMITS.publishersPerRun, now.getTime(), BNF_LIMITS.freshDays);
   const due = BNF_PUBLISHERS.filter((entry) => keys.includes(bnfCacheKey(entry)));
   if (due.length === 0) return;
   const session = await openBnfSession(fetcher);
-  for (const publisher of due) {
-    const books = await readBnfPublisher(fetcher, session, publisher, now.getTime());
+  await setFilter(fetcher, bnfFilterPath(session, 'PARUTION', BNF_PARUTION.out));
+  const read = new Map<BnfPublisher, BnfRelease[]>();
+  for (const publisher of due) read.set(publisher, await readBnfPublisher(fetcher, session, publisher, now.getTime()));
+  await setFilter(fetcher, bnfFilterPath(session, 'PARUTION', BNF_PARUTION.coming));
+  await setFilter(fetcher, bnfSortPath(session, 0));
+  for (const publisher of due) read.get(publisher)!.push(...(await readBnfComing(fetcher, session, publisher)));
+  for (const [publisher, books] of read) {
     const kept: CachedReleases = {
       fetchedAt: now.toISOString(),
       books: books.flatMap((book) => {

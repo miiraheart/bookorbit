@@ -90,13 +90,18 @@ export const BNF_PUBLISHERS: readonly BnfPublisher[] = [
 ];
 
 /**
- * Its own slow slot: one session page, then four publishers a run, each at most two result pages, 30 s
- * apart, plus the slow slot's few Goodreads lookups. A publisher read in the last three and a half days waits.
+ * Its own slow slot, one session a run: the "Paru" filter, latest day first, for three publishers, at most two
+ * pages each while still inside the 60 days; then the "A paraitre" filter sorted soonest first, one page each.
+ * 30 s apart, plus the slow slot's few Goodreads lookups. A publisher read in the last three and a half days waits.
  */
-const PUBLISHERS_PER_RUN = 4;
+const PUBLISHERS_PER_RUN = 3;
 const PAGES_PER_PUBLISHER = 2;
 
-export const BNF_REQUESTS_PER_RUN = 1 + PUBLISHERS_PER_RUN * PAGES_PER_PUBLISHER;
+/** The session page, the "Paru" filter, each publisher's pages, the "A paraitre" filter and its sort, one page each. */
+export const BNF_REQUESTS_PER_RUN = 1 + 1 + PUBLISHERS_PER_RUN * PAGES_PER_PUBLISHER + 2 + PUBLISHERS_PER_RUN;
+
+/** The site's publication filter values: out already, or still to come. */
+export const BNF_PARUTION = { out: 'Paru', coming: 'À paraître' } as const;
 
 export const BNF_LIMITS = {
   publishersPerRun: PUBLISHERS_PER_RUN,
@@ -112,8 +117,14 @@ export const bnfCacheKey = (publisher: Pick<BnfPublisher, 'id'>) => `bnf:pub:${p
 /** The home page opens a session; its links carry the session id. */
 export const BNF_HOME_PATH = '/accueil';
 
-export const bnfSearchPath = (session: string, publisher: Pick<BnfPublisher, 'id'>) =>
-  `/accueil;jsessionid=${session}?${new URLSearchParams({ action: 'ADD_FILTER', category: 'EDITEUR', refineValue: publisher.id, modeAffichage: 'gridMode', onRebondBySearch: 'true' })}`;
+export const bnfFilterPath = (session: string, category: 'EDITEUR' | 'PARUTION', value: string) =>
+  `/accueil;jsessionid=${session}?${new URLSearchParams({ action: 'ADD_FILTER', category, refineValue: value, modeAffichage: 'gridMode', onRebondBySearch: 'true' })}`;
+
+/** 0 sorts by publication day soonest first, 1 latest first (the site's default). */
+export const bnfSortPath = (session: string, sortIndex: 0 | 1) =>
+  `/accueil;jsessionid=${session}?${new URLSearchParams({ action: 'SORT_SUBMIT', sortIndex: String(sortIndex), modeAffichage: 'gridMode', onRebondBySearch: 'true' })}`;
+
+export const bnfSearchPath = (session: string, publisher: Pick<BnfPublisher, 'id'>) => bnfFilterPath(session, 'EDITEUR', publisher.id);
 
 export const bnfPagePath = (session: string, page: number) =>
   `/accueil;jsessionid=${session}?${new URLSearchParams({ action: 'CHG_PAGE', page: String(page), modeAffichage: 'gridMode' })}`;
