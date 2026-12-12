@@ -150,15 +150,21 @@ describe('Foliate MediaOverlay concurrency', () => {
     expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 
-  it('ignores a late canplaythrough event after playback stops', async () => {
+  it('ignores late audio events after playback stops', async () => {
     const overlay = makeOverlay(async () => new Blob(['audio']))
+    const highlights: unknown[] = []
+    overlay.addEventListener('highlight', (event: Event) => highlights.push((event as CustomEvent).detail))
 
     await overlay.start(0)
     const audio = FakeAudio.instances[0]!
+    const playCalls = audio.playCalls
     overlay.stop()
+    highlights.length = 0
     audio.emitCanPlayThrough()
+    for (const type of ['loadedmetadata', 'playing', 'timeupdate', 'ended']) audio.dispatchEvent(new Event(type))
 
-    expect(audio.playCalls).toBe(0)
+    expect(audio.playCalls).toBe(playCalls)
     expect(audio.paused).toBe(true)
+    expect(highlights).toEqual([])
   })
 })
