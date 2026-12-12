@@ -62,6 +62,8 @@ export function useWordPopup(options: WordPopupOptions) {
     return (result.value?.phrase ? word : (result.value?.lemma ?? word)).toLowerCase()
   })
   const aiEnabled = computed(() => info.value?.aiEnabled ?? false)
+  /** Without Reverso's answer the word has no dictionary form yet, so saving waits for it. */
+  const canSave = computed(() => !!result.value && result.value.provider.state === 'ok')
   const canPlay = computed(() => options.hasNarration() && !!target.value?.fragment)
 
   function reset() {
@@ -132,7 +134,7 @@ export function useWordPopup(options: WordPopupOptions) {
 
   async function save(): Promise<void> {
     const t = target.value
-    if (!t || saving.value || saved.value) return
+    if (!t || saving.value || saved.value || !canSave.value) return
     saving.value = true
     try {
       const translations = (result.value?.translations ?? []).slice(0, 3).map((tr) => tr.text)
@@ -190,7 +192,7 @@ export function useWordPopup(options: WordPopupOptions) {
     await audio.play().catch(() => toast.error(wt('playFailed')))
   }
 
-  return { open, target, result, loading, error, ai, saved, saving, lemma, aiEnabled, canPlay, openFor, retry, close, askAi, save, setStatus, play }
+  return { open, target, result, loading, error, ai, saved, saving, lemma, aiEnabled, canSave, canPlay, openFor, retry, close, askAi, save, setStatus, play }
 }
 
 export type WordPopupController = ReturnType<typeof useWordPopup>

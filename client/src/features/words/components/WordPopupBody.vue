@@ -101,7 +101,8 @@ const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text
         v-if="!p.saved.value"
         type="button"
         :class="[chip, 'border-primary bg-primary text-primary-foreground hover:bg-primary/90']"
-        :disabled="p.saving.value || p.loading.value"
+        :disabled="p.saving.value || p.loading.value || !p.canSave.value"
+        :title="p.result.value && !p.canSave.value ? wt('saveNeedsReverso') : undefined"
         data-testid="word-save"
         @click="p.save()"
       >
@@ -161,7 +162,7 @@ const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text
 
     <footer class="border-t border-border pt-2 text-[11px] text-muted-foreground">
       <div v-if="provider?.state === 'unavailable'" role="status" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-destructive">
-        <span>{{ wt('unavailable', { time: retryTime(provider.retryAt) }) }}</span>
+        <span>{{ wt('unavailable', { time: retryTime(provider.retryAt) }) }} {{ wt('saveNeedsReverso') }}</span>
         <button
           type="button"
           class="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"

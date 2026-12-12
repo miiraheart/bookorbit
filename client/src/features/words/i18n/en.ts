@@ -39,6 +39,7 @@ export const EN = {
   playFailed: 'No narration for this sentence',
   source: 'Translations and examples from Reverso',
   unavailable: 'Reverso is not answering. Next try at {time}.',
+  saveNeedsReverso: 'Saving waits for Reverso, so the word gets its dictionary form.',
   tryNow: 'Try again now',
   lesson: {
     menu: 'Words',

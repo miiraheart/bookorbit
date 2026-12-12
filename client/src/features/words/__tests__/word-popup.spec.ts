@@ -155,6 +155,8 @@ describe('word popup', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Reverso is not answering')
     expect(wrapper.text()).toContain('Reverso has no translation for this.')
+    expect(wrapper.get('[data-testid="word-save"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Saving waits for Reverso')
 
     down = false
     await wrapper.get('[data-testid="word-retry"]').trigger('click')
@@ -163,6 +165,7 @@ describe('word popup', () => {
     expect(JSON.parse(String(lookups.at(-1)![1]!.body))).toEqual({ word: 'chuchotait', sentence: 'Elle chuchotait des mots.', wordPos: 5, retryNow: true })
     expect(wrapper.find('[data-testid="word-retry"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="word-translations"]').text()).toContain('whispered')
+    expect(wrapper.get('[data-testid="word-save"]').attributes('disabled')).toBeUndefined()
   })
 
   it('says plainly when Define and Explain are off, with a link to turn them on for an admin', async () => {
