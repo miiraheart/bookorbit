@@ -38,6 +38,7 @@ describe('useSidebarPrefs', () => {
         libraries: { open: true, cap: 8 },
         smartScopes: { open: true, cap: 8 },
         collections: { open: true, cap: 8 },
+        playlists: { open: true, cap: 8 },
       })
     })
 
@@ -80,7 +81,7 @@ describe('useSidebarPrefs', () => {
         },
       })
 
-      expect(Object.keys(parsed)).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections'])
+      expect(Object.keys(parsed)).toEqual(['reading', 'browse', 'libraries', 'smartScopes', 'collections', 'playlists'])
       expect(parsed.libraries).toEqual({ open: false, cap: 12 })
     })
   })
@@ -214,6 +215,7 @@ describe('useSidebarPrefs', () => {
                   libraries: { open: true, cap: 8 },
                   smartScopes: { open: true, cap: 8 },
                   collections: { open: false, cap: 20 },
+                  playlists: { open: true, cap: 8 },
                 },
               },
               sidebarLayout: { hidden: [], groupOrder: [], rowOrder: {}, primaryStyle: 'list', groupStyles: {} },

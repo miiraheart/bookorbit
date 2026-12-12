@@ -18,7 +18,7 @@ const loadList = createCoalescedFetch(async (): Promise<void> => {
   const generation = listGeneration.current()
   const next = await playlistsApi.list()
   if (!listGeneration.isCurrent(generation)) return
-  playlists.value = next
+  playlists.value = Array.isArray(next) ? next : []
   loaded.value = true
 })
 
@@ -26,7 +26,7 @@ const loadIndex = createCoalescedFetch(async (): Promise<void> => {
   const generation = indexGeneration.current()
   const next = await playlistsApi.bookIndex()
   if (!indexGeneration.isCurrent(generation)) return
-  bookIndex.value = next
+  bookIndex.value = { playlists: next?.playlists ?? [], books: next?.books ?? {} }
   indexLoaded.value = true
 })
 
