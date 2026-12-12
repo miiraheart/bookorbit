@@ -210,7 +210,7 @@ onMounted(() => {
 <template>
   <div
     v-if="canView && isAnyVisible"
-    class="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] end-3 z-50 flex flex-col items-end gap-2 sm:bottom-6 sm:end-6"
+    class="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] end-3 z-50 flex flex-col items-end gap-2 sm:bottom-24 sm:end-6"
   >
     <!-- Book metadata expanded panel -->
     <div v-if="expanded" class="rounded-lg border border-border bg-popover shadow-xl">
