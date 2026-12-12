@@ -12,7 +12,7 @@ While working, run the smallest check that covers what you touched:
 - Server: `pnpm --filter server exec eslint <files>`, `pnpm --filter server exec vitest run <test or folder>`, `pnpm --filter server type-check`.
 - Client: `node client/scripts/validate-locales.mjs`, `node client/scripts/validate-styles.mjs`, `pnpm --filter client exec vitest run <spec or folder>`, `pnpm --filter client type-check`.
 
-Before a pull request, the gate, from the repository root: `bash scripts/fork/gate.sh`. It runs eleven checks and ends with `GATE PASS` or `GATE FAIL`. The same script runs on every pull request and again on the server before an image is built.
+Before a pull request, the gate, from the repository root: `bash scripts/fork/gate.sh`. It runs twelve checks and ends with `GATE PASS` or `GATE FAIL`. The same script runs on every pull request and again on the server before an image is built.
 
 A check that was not run is reported as not run. A cached or earlier pass does not count for a later commit.
 
