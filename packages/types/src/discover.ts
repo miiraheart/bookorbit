@@ -59,6 +59,7 @@ export const DISCOVER_SHELF_KEYS = [
   "france",
   "france-prizes",
   "paris-reads",
+  "book-club",
   "popular-all-time",
   "published-month",
   "published-year",

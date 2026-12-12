@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
+import { DiscoverPace } from './discover-pace';
 import { APPLE_CHARTS, appleFeedKey } from './discover-apple.config';
 import {
   awardPass,
@@ -162,11 +163,11 @@ describe('DiscoverRefreshService', () => {
     expect(failed).toEqual([['gr:most_read:horror', 'only 1 books parsed']]);
   });
 
-  it('stops the whole pass on a challenge served as a 200 page that parses to nothing', async () => {
+  it('stops the Goodreads part of the pass on a challenge served as a 200 page that parses to nothing', async () => {
     const { service, paths, failed } = setup({ override: () => ({ status: 200, body: '<html><form id="captcha-form"></form></html>' }) });
     const status = await service.run(true);
-    expect(paths).toHaveLength(1);
-    expect(failed).toEqual([[firstChart, `bot challenge on ${chartPaths[0]}`]]);
+    expect(paths.filter((path) => path.startsWith('/'))).toHaveLength(1);
+    expect(failed).toContainEqual([firstChart, `bot challenge on ${chartPaths[0]}`]);
     expect(status.stopReason).toContain('bot challenge');
   });
 
@@ -183,35 +184,50 @@ describe('DiscoverRefreshService', () => {
     expect(feed.entries.map((entry) => entry.award?.year)).toEqual([2024, 2023, 2022, 2021, 2020, 2019, 2018]);
   });
 
-  it('stops the whole pass on a bot challenge, without retrying or touching the feeds after it', async () => {
+  it('stops Goodreads on a bot challenge, without retrying or touching its feeds after it, while other sources go on', async () => {
     const { service, paths, failed, calls } = setup({ override: (_, call) => (call === 3 ? { status: 202, body: '' } : null) });
     const status = await service.run(true);
-    expect(paths).toHaveLength(3);
+    expect(paths.filter((path) => path.startsWith('/') && !path.startsWith('/book/auto_complete'))).toHaveLength(3);
     expect(failed).toEqual([['gr:chart:all:year', `bot challenge on ${chartPaths[2]}`]]);
     expect(status.stopReason).toContain('bot challenge');
-    expect(calls.replaceFeed).toBe(2);
+    expect(paths.some((path) => path.startsWith('https://itunes.apple.com/'))).toBe(true);
+    expect(calls.replaceFeed).toBeGreaterThan(2);
     expect(calls.deleteOrphanItems).toBe(1);
     expect(calls.prune).toBe(1);
   });
 
-  it('stops the whole pass when Goodreads keeps throttling through the retries', async () => {
-    const { service, paths, failed, calls } = setup({ override: () => new ProviderThrottleError(30) });
+  it('stops Goodreads when it keeps throttling through the retries', async () => {
+    const { service, paths, failed, calls } = setup({ override: (path) => (path.startsWith('/') ? new ProviderThrottleError(30) : null) });
     const status = await service.run(true);
-    expect(paths).toEqual(Array(3).fill(chartPaths[0]));
-    expect(failed).toEqual([[firstChart, `throttled on ${chartPaths[0]} (HTTP 429)`]]);
-    expect(status).toMatchObject({ requests: 3, feedsOk: 0, feedsFailed: 1, stopReason: expect.stringContaining('throttled') });
-    expect(calls.replaceFeed).toBe(0);
+    expect(paths.filter((path) => path.startsWith('/'))).toEqual(Array(3).fill(chartPaths[0]));
+    expect(failed).toContainEqual([firstChart, `throttled on ${chartPaths[0]} (HTTP 429)`]);
+    expect(status.stopReason).toContain('throttled');
+    expect(calls.replaceFeed).toBeGreaterThan(0);
   });
 
-  it('pauses all of Goodreads for six hours after a challenge, and a paused night sends nothing', async () => {
+  it('pauses Goodreads for six hours after a challenge, and a paused night still reads every other source', async () => {
     const { service, pace } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
     await service.run(false);
-    expect(pace.pausedUntil).toBe(NOW + 6_000 + 6 * HOUR);
-    const next = setup({ feeds: quietNight, pace });
+    expect(pace.pausedUntil).toBeGreaterThanOrEqual(NOW + 6 * HOUR);
+    const next = setup({ feeds: quietNight, pace, googleBooksKey: 'AIza-key' });
     const status = await next.service.run(true);
-    expect(next.paths).toEqual([]);
-    expect(status).toMatchObject({ requests: 0, stopReason: expect.stringContaining('paused') });
+    expect(next.paths.filter((path) => path.startsWith('/'))).toEqual([]);
+    expect(next.paths.some((path) => path.startsWith('https://itunes.apple.com/'))).toBe(true);
+    expect(next.paths.some((path) => path.startsWith('https://www.googleapis.com/'))).toBe(true);
+    expect(status.stopReason).toContain('paused');
+    expect(status.feedsOk).toBeGreaterThan(0);
     expect(next.failed).toEqual([]);
+  });
+
+  it('refreshes Google Books alone while Goodreads is paused, keeping its books unmatched for a later run', async () => {
+    const pace = new DiscoverPace();
+    pace.pause(NOW + HOUR);
+    const { service, paths, replaced } = setup({ pace, googleBooksKey: 'AIza-key' });
+    const status = await service.run(true, 'google-books');
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => path.startsWith('https://www.googleapis.com/'))).toBe(true);
+    expect(status.feedsOk).toBeGreaterThan(0);
+    expect(replaced.flatMap((feed) => feed.entries).every((entry) => entry.book.source === 'title')).toBe(true);
   });
 
   it('drops the cached tab pages when a run ends', async () => {
@@ -290,8 +306,18 @@ describe('DiscoverRefreshService', () => {
     expect(sites.filter((path) => path.includes('livraddict.com'))).toEqual([
       'https://www.livraddict.com/biblio/toplivres.php?g=Fantasy',
       'https://www.livraddict.com/biblio/toplivres.php?g=Science-Fiction',
+      `https://www.livraddict.com/prix-livraddict/${new Date(NOW).getFullYear()}/`,
+      'https://www.livraddict.com/bookclub/',
     ]);
-    expect(on.clock() - start).toBeGreaterThanOrEqual((on.paths.length - 1) * 30_000);
+    const prize = on.replaced.find((feed) => feed.feedKey.startsWith('la:prix:'))!;
+    expect(prize).toMatchObject({ shelf: 'award', language: 'fr' });
+    expect(prize.entries.find((entry) => entry.award?.role === 'winner' && entry.tab === 'young-adult')).toMatchObject({
+      award: { name: 'Prix Livraddict (Young Adult)', role: 'winner' },
+    });
+    const club = on.replaced.find((feed) => feed.feedKey === 'la:bookclub')!;
+    expect(club.entries.slice(0, 2).map((entry) => entry.book.title)).toEqual(['Le cottage de Noël', 'Blizzard']);
+    expect(club.entries).toHaveLength(20);
+    expect(on.clock() - start).toBeGreaterThanOrEqual((sites.length - 1) * 30_000);
   }, 60_000);
 
   it('stops a French site for a day after a challenge, says so, and skips it until then', async () => {

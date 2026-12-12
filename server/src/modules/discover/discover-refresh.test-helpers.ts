@@ -68,6 +68,8 @@ export function pageFor(path: string): { status: number; body: string; bytes?: B
     const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
     return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
   }
+  if (path.startsWith(`${LIVRADDICT_ORIGIN.base}/prix-livraddict/`)) return { status: 200, body: fixture('livraddict-prix-2025.html') };
+  if (path.startsWith(`${LIVRADDICT_ORIGIN.base}/bookclub/`)) return { status: 200, body: fixture('livraddict-bookclub.html') };
   if (path.startsWith(LIVRADDICT_ORIGIN.base)) return { status: 200, body: fixture('livraddict-fantasy.html') };
   if (path.startsWith(PARIS_ORIGIN.base)) return { status: 200, body: fixture('paris-reserved.json') };
   if (path.startsWith('https://www.googleapis.com/')) return { status: 200, body: fixture('google-books-fantasy-fr.json') };

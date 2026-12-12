@@ -23,14 +23,15 @@ import { DISCOVER_QUALITY, DISCOVER_SHELF_LIMITS } from './discover-sources.conf
 import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds';
 import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
 import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
-import { livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
+import { LIVRADDICT_BOOKCLUB_FEED_KEY, livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
 
 const READER_ROW_MIN = 4;
 
 /** A "Because you read" row needs this many books really linked to the book; otherwise it is labelled by genre. */
 const MIN_LINKED = 4;
 
-const FRENCH_PRIZE_FEEDS = FRENCH_PRIZE_FEED_KEYS;
+/** French prize feeds: the fixed ones, and every Prix Livraddict year. */
+const isFrenchPrize = (feedKey: string) => FRENCH_PRIZE_FEED_KEYS.has(feedKey) || feedKey.startsWith('la:prix:');
 
 /** The All tab mixes her three most read genres; with no reading yet, the first three. */
 function mixTabs(input: Pick<ShelfInput, 'topTabs'>): DiscoverGenreTab[] {
@@ -63,9 +64,7 @@ function frenchPrizesShown(input: ShelfInput): boolean {
 function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
   const skipFrench = role === 'winner' && frenchPrizesShown(input);
   const entries = input.entries
-    .filter(
-      (entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && FRENCH_PRIZE_FEEDS.has(entry.feedKey)),
-    )
+    .filter((entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && isFrenchPrize(entry.feedKey)))
     .sort(
       (a, b) =>
         (b.awardYear ?? 0) - (a.awardYear ?? 0) ||
@@ -85,7 +84,7 @@ function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
 function frenchPrizes(input: ShelfInput): ShelfDraft | null {
   if (!frenchPrizesShown(input)) return null;
   const entries = input.entries
-    .filter((entry) => FRENCH_PRIZE_FEEDS.has(entry.feedKey) && entry.awardRole === 'winner' && inTab(input, entry))
+    .filter((entry) => isFrenchPrize(entry.feedKey) && entry.awardRole === 'winner' && inTab(input, entry))
     .sort((a, b) => (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.feedKey.localeCompare(b.feedKey));
   const picks = uniquePicks(entries, 'all');
   const prizes = [
@@ -175,6 +174,17 @@ function parisReads(input: ShelfInput): ShelfDraft | null {
     true,
   );
   return draft('paris-reads', 'row', { key: 'parisReserved', params: {} }, picks);
+}
+
+/** The Livraddict book club's coming and latest reads, on the All tab in French and in every language. */
+function bookClub(input: ShelfInput): ShelfDraft | null {
+  if (input.tab !== 'all' || input.lang === 'en') return null;
+  const picks = uniquePicks(
+    input.entries.filter((entry) => entry.feedKey === LIVRADDICT_BOOKCLUB_FEED_KEY),
+    input.lang,
+    true,
+  );
+  return draft('book-club', 'row', { key: 'livraddictBookclub', params: {} }, picks);
 }
 
 /** Rated 4.2 or more by a middling crowd, from the genre's lists and popular shelf, and on no current chart. */
@@ -277,6 +287,7 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
   put(franceShelf(input));
   put(frenchPrizes(input));
   put(parisReads(input));
+  put(bookClub(input));
   put(popularAllTime(input));
   put(published(input, 'month'));
   put(published(input, 'year'));

@@ -82,7 +82,7 @@ describe('Apple Books France charts', () => {
     expect(feed.entries.some((entry) => entry.book.title === 'Katabasis' || entry.book.title === 'House of Sky and Breath')).toBe(false);
   });
 
-  it('stops only the Apple charts when Apple serves a challenge, and the whole pass on a Goodreads one', async () => {
+  it('stops only the Apple charts when Apple serves a challenge, and keeps its books unmatched when Goodreads refuses the matching', async () => {
     const stored: string[] = [];
     const feed = async (key: string, load: () => Promise<unknown>) => {
       await load();
@@ -92,9 +92,8 @@ describe('Apple Books France charts', () => {
     await expect(new DiscoverFrenchPass(apple.fetcher, apple.matcher, NO_CACHE, feed).apple('2026-12-10')).resolves.toBeUndefined();
     expect(apple.paths).toHaveLength(1);
     const goodreads = setup((path) => (path.startsWith('/fr/rss/') ? fixture('apple-fr-fantasy.json') : new DiscoverChallengeError(path)));
-    await expect(new DiscoverFrenchPass(goodreads.fetcher, goodreads.matcher, NO_CACHE, feed).apple('2026-12-10')).rejects.toBeInstanceOf(
-      DiscoverChallengeError,
-    );
-    expect(stored).toEqual([]);
+    await new DiscoverFrenchPass(goodreads.fetcher, goodreads.matcher, NO_CACHE, feed).apple('2026-12-10');
+    expect(stored.length).toBeGreaterThan(0);
+    expect(goodreads.matcher.stoppedBy).toBeInstanceOf(DiscoverChallengeError);
   });
 });

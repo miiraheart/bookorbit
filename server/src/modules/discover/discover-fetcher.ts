@@ -136,9 +136,29 @@ export class DiscoverFetcher {
     }
   }
 
+  /**
+   * Goodreads requests take their turn in the app-wide Goodreads pace, and stop while it is paused. Any other
+   * site is only spaced within this session: a Goodreads pause never holds back Apple, Google, Paris or the rest.
+   */
   private send(path: string, origin: DiscoverOrigin): Promise<Answer> {
     if (this.sent >= this.limits.maxRequestsPerRun) return Promise.reject(new DiscoverRequestCapError(this.limits.maxRequestsPerRun));
-    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path, origin));
+    if (hostOf(origin) === GOODREADS_HOST) return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path, origin));
+    return this.spacedHere(() => this.sendNow(path, origin));
+  }
+
+  private lastOwnAt: number | null = null;
+
+  private async spacedHere<T>(work: () => Promise<T>): Promise<T> {
+    if (this.lastOwnAt !== null) {
+      const wait = this.lastOwnAt + this.limits.spacingMs - this.deps.now();
+      if (wait > 0) await this.deps.sleep(wait);
+    }
+    this.lastOwnAt = this.deps.now();
+    try {
+      return await work();
+    } finally {
+      this.lastOwnAt = this.deps.now();
+    }
   }
 
   private async sendNow(path: string, origin: DiscoverOrigin): Promise<Answer> {
@@ -170,6 +190,14 @@ export class DiscoverFetcher {
       throw err;
     }
   }
+}
+
+/** Goodreads paused, or refused this run: only the Goodreads steps stop, every other source goes on. */
+export function isGoodreadsStop(err: unknown): err is DiscoverChallengeError | DiscoverThrottledError | DiscoverPausedError {
+  return (
+    err instanceof DiscoverPausedError ||
+    ((err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && err.host === GOODREADS_HOST)
+  );
 }
 
 /** Ends the whole pass: the feeds not reached keep yesterday's rows. */
