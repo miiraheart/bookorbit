@@ -62,4 +62,10 @@ const shade = computed(() => `color-mix(in srgb, ${props.pageBg} 72%, transparen
 .back-fade-leave-to {
   opacity: 0;
 }
+@media (prefers-reduced-motion: reduce) {
+  .back-fade-enter-active,
+  .back-fade-leave-active {
+    transition: none;
+  }
+}
 </style>
