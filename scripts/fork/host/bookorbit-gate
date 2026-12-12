@@ -7,7 +7,8 @@
 # The verdict line "GATE PASS <commit>" in the gate-logs folder/<commit>.log is what the build and deploy scripts look for.
 # The judged code never sees that folder: the checks run in a container that mounts only the copy and its own
 # step log folder. Only the install mounts the shared package store, and it copies packages out of it, so the
-# checks cannot change what a later gate installs.
+# checks cannot change what a later gate installs. The install itself runs the lifecycle scripts pnpm allows,
+# with the store writable.
 set -u
 ARG="${1:?worktree path or commit}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
@@ -46,7 +47,14 @@ if [ -n "$(echo "$listed" | grep -vE '^#|^$')" ]; then
   fi
 fi
 
+# The copy's .git pointer may have been rewritten by the code it judged: put it back from the repository's own
+# record of the copy before removing it.
 drop_snapshot() {
+  local admin
+  for admin in "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)"/worktrees/*; do
+    [ "$(cat "$admin/gitdir" 2>/dev/null)" = "$SNAP/.git" ] || continue
+    [ -d "$SNAP/.git" ] || printf 'gitdir: %s\n' "$(cd "$admin" && pwd)" > "$SNAP/.git" 2>/dev/null
+  done
   git -C "$REPO" worktree remove --force "$SNAP" > /dev/null 2>&1
   git -C "$REPO" worktree prune
 }
