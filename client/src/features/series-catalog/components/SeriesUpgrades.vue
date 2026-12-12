@@ -4,11 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Sparkles } from '@lucide/vue'
-import type { WatchUpgrade } from '@bookorbit/types'
+import type { WatchUpgrade, WatchUpgradeOffer } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
-import { fetchUpgrades, keepBothCopies, removeOldCopy } from '../api/watches.api'
+import { fetchUpgradeOffers, fetchUpgrades, keepBothCopies, removeOldCopy, requestBetterEdition } from '../api/watches.api'
 import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '../i18n'
 
 installSeriesCatalogMessages()
@@ -21,14 +21,27 @@ function st(key: string, params: Record<string, unknown> = {}): string {
 }
 const { hasPermission } = usePermissions()
 const upgrades = ref<WatchUpgrade[]>([])
+const offers = ref<WatchUpgradeOffer[]>([])
+const asking = ref<number | null>(null)
 const confirming = ref<number | null>(null)
 const busy = ref<number | null>(null)
 
 async function load() {
+  const [landed, found] = await Promise.allSettled([fetchUpgrades(), fetchUpgradeOffers()])
+  upgrades.value = landed.status === 'fulfilled' ? landed.value : []
+  offers.value = found.status === 'fulfilled' ? found.value : []
+}
+
+async function handleGetBetter(offer: WatchUpgradeOffer) {
+  asking.value = offer.trackId
   try {
-    upgrades.value = await fetchUpgrades()
-  } catch {
-    upgrades.value = []
+    await requestBetterEdition(offer.trackId)
+    offers.value = offers.value.filter((entry) => entry.trackId !== offer.trackId)
+    toast.success(st('upgrades.requested'))
+  } catch (reason) {
+    toast.error(errorMessage(reason, `${SERIES_CATALOG_MESSAGE_ROOT}.saveFailed`))
+  } finally {
+    asking.value = null
   }
 }
 
@@ -59,7 +72,15 @@ onMounted(() => void load())
 </script>
 
 <template>
-  <div v-if="upgrades.length" class="space-y-2" data-testid="series-upgrades">
+  <div v-if="upgrades.length || offers.length" class="space-y-2" data-testid="series-upgrades">
+    <article v-for="offer in offers" :key="`offer-${offer.trackId}`" class="flex flex-wrap items-start gap-3 rounded-xl border border-border bg-card p-3 text-sm" data-testid="series-upgrade-offer">
+      <Sparkles class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+      <div class="min-w-0 flex-1">
+        <p class="font-medium">{{ st('upgrades.offerTitle', { title: `${offer.title} (${st(`formats.${offer.mediaKind}`)})` }) }}</p>
+        <p class="text-muted-foreground">{{ offer.releaseTitle ? st('upgrades.offerBody', { release: offer.releaseTitle }) : st('upgrades.offerBodyPlain') }}</p>
+      </div>
+      <Button size="sm" :disabled="asking === offer.trackId" data-testid="series-upgrade-get" @click="handleGetBetter(offer)">{{ st('upgrades.getBetter') }}</Button>
+    </article>
     <article v-for="upgrade in upgrades" :key="upgrade.id" class="flex flex-wrap items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="series-upgrade">
       <Sparkles class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
       <div class="min-w-0 flex-1">

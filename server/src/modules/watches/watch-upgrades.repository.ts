@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { isAudioFormat, type BookRequestMediaKind, type OwnedCopyFacts } from '@bookorbit/types';
+import { isAudioFormat, type BookRequestMediaKind, type OwnedCopyFacts, type WatchUpgradeOffer } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -71,6 +71,36 @@ export class WatchUpgradesRepository {
       .innerJoin(schema.authors, eq(schema.authors.id, schema.bookAuthors.authorId))
       .innerJoin(schema.bookMetadata, eq(schema.bookMetadata.bookId, schema.bookAuthors.bookId))
       .where(sql`lower(${schema.authors.name}) = lower(${name.trim()})`);
+  }
+
+  /** Tracks of hers where a release better than the copy on the shelf was announced, with the best one seen. */
+  async offers(userId: number): Promise<WatchUpgradeOffer[]> {
+    const result = await this.db.execute<{
+      track_id: number;
+      watch_id: number;
+      title: string;
+      media_kind: BookRequestMediaKind;
+      book_id: number | null;
+      release_title: string | null;
+      series_id: number | null;
+    }>(sql`
+      select t.id as track_id, w.id as watch_id, w.title, t.media_kind, t.upgrade_from_book_id as book_id, w.series_id,
+        (select r.title from watch_seen_releases r where r.track_id = t.id order by r.tier asc nulls last, r.first_seen_at desc limit 1) as release_title
+      from watch_tracks t
+      join watches w on w.id = t.watch_id
+      where w.user_id = ${userId} and w.stopped_at is null and t.state = 'owned_below' and t.request_id is null
+        and exists (select 1 from watch_events e where e.track_id = t.id and e.kind = 'watch_upgrade_available')
+      order by w.title
+    `);
+    return result.rows.map((row) => ({
+      trackId: Number(row.track_id),
+      watchId: Number(row.watch_id),
+      title: row.title,
+      mediaKind: row.media_kind,
+      bookId: row.book_id === null ? null : Number(row.book_id),
+      releaseTitle: row.release_title,
+      seriesId: row.series_id === null ? null : Number(row.series_id),
+    }));
   }
 
   /** The plain EPUB file of a book, for read-along pairing. */

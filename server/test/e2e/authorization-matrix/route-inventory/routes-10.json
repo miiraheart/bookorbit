@@ -2807,5 +2807,33 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "upgradeOffers",
+    "httpMethod": "GET",
+    "path": "/watches/upgrade-offers",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/watches/watches.controller.ts",
+    "className": "WatchesController",
+    "methodName": "requestBetterEdition",
+    "httpMethod": "POST",
+    "path": "/watches/tracks/:trackId/better-edition",
+    "permissions": [
+      "Permission.BookRequestAccess"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

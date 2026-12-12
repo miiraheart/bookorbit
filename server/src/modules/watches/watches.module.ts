@@ -19,6 +19,7 @@ import { WatchFollowService } from './watch-follow.service';
 import { WatchAuthorService } from './watch-author.service';
 import { WatchDownloadService } from './watch-download.service';
 import { WatchPassService } from './watch-pass.service';
+import { WatchUpgradeRequestService } from './watch-upgrade-request.service';
 import { WatchUpgradeService } from './watch-upgrade.service';
 import { WatchUpgradesRepository } from './watch-upgrades.repository';
 import { CalendarFeedController, WatchesController } from './watches.controller';
@@ -49,6 +50,7 @@ import { WatchesRepository } from './watches.repository';
     WatchDownloadService,
     WatchFollowService,
     WatchPassService,
+    WatchUpgradeRequestService,
     WatchUpgradeService,
     WatchUpgradesRepository,
     WatchesRepository,

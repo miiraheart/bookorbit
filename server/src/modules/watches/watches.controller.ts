@@ -12,6 +12,7 @@ import { SeriesNudgesService } from './series-nudges.service';
 import { WatchAuthorService } from './watch-author.service';
 import { WatchCalendarService } from './watch-calendar.service';
 import { WatchFollowService } from './watch-follow.service';
+import { WatchUpgradeRequestService } from './watch-upgrade-request.service';
 import { WatchUpgradeService } from './watch-upgrade.service';
 
 /** Follow and Monitor: series follows, volume watches, the upcoming calendar and follow prompts. */
@@ -23,6 +24,7 @@ export class WatchesController {
     private readonly nudges: SeriesNudgesService,
     private readonly upgrades: WatchUpgradeService,
     private readonly authors: WatchAuthorService,
+    private readonly upgradeRequests: WatchUpgradeRequestService,
   ) {}
 
   @Get()
@@ -53,6 +55,18 @@ export class WatchesController {
   @Post('authors')
   async followAuthor(@Body() dto: FollowAuthorDto, @CurrentUser() user: RequestUser) {
     return this.follow.get(await this.authors.follow(dto, user), user);
+  }
+
+  @Get('upgrade-offers')
+  upgradeOffers(@CurrentUser() user: RequestUser) {
+    return this.upgradeRequests.offers(user);
+  }
+
+  /** Her tap on "Get the better edition" for one book: the only request a follow files past the library check. */
+  @Post('tracks/:trackId/better-edition')
+  @RequirePermission(Permission.BookRequestAccess)
+  requestBetterEdition(@Param('trackId', ParseIntPipe) trackId: number, @CurrentUser() user: RequestUser) {
+    return this.upgradeRequests.requestBetterEdition(trackId, user);
   }
 
   @Get('upgrades')

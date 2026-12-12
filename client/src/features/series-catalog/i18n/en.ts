@@ -37,6 +37,11 @@ export const EN = {
     },
   },
   upgrades: {
+    offerTitle: 'Better edition found: {title}',
+    offerBody: 'At your sources: {release}. Your copy stays until you choose.',
+    offerBodyPlain: 'A better release is at your sources. Your copy stays until you choose.',
+    getBetter: 'Get the better edition',
+    requested: 'Better edition requested',
     title: 'Better edition of {title}',
     body: 'It is in your library now. Moved to it: {moved}.',
     bodyNothing: 'It is in your library now.',
@@ -88,6 +93,9 @@ export const EN = {
       summary: '{matched} shelved books found in the library, {unmatched} not in the library, {unchanged} already marked.',
       done: '{count, plural, one {# book marked} other {# books marked}}.',
       to: { read: 'read', reading: 'reading' },
+      confirm: 'This marks {count, plural, one {# book} other {# books}} in your library as listed above. Statuses you set yourself stay as they are.',
+      confirmApply: 'Yes, mark them',
+      cancel: 'Cancel',
     },
     followPrompt: {
       title: 'Follow {series}?',

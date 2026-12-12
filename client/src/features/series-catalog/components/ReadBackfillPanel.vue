@@ -19,6 +19,7 @@ function st(key: string, params: Record<string, unknown> = {}): string {
 const open = ref(false)
 const busy = ref(false)
 const report = ref<ReadBackfillReport | null>(null)
+const confirming = ref(false)
 
 async function run(dryRun: boolean) {
   busy.value = true
@@ -29,6 +30,7 @@ async function run(dryRun: boolean) {
       toast.success(st('mySeries.backfill.done', { count: result.changes.length }))
       open.value = false
       report.value = null
+      confirming.value = false
       emit('applied')
     }
   } catch (reason) {
@@ -40,6 +42,7 @@ async function run(dryRun: boolean) {
 
 function handleOpen() {
   open.value = true
+  confirming.value = false
   void run(true)
 }
 </script>
@@ -63,9 +66,19 @@ function handleOpen() {
               <span class="shrink-0 text-xs text-muted-foreground">{{ st(`mySeries.backfill.to.${change.to}`) }}</span>
             </li>
           </ul>
-          <Button v-if="report.changes.length" :disabled="busy" data-testid="read-backfill-apply" @click="run(false)">
+          <Button v-if="report.changes.length && !confirming" :disabled="busy" data-testid="read-backfill-apply" @click="confirming = true">
             {{ st('mySeries.backfill.apply', { count: report.changes.length }) }}
           </Button>
+          <div v-if="confirming" class="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3" data-testid="read-backfill-confirm">
+            <p>{{ st('mySeries.backfill.confirm', { count: report.changes.length }) }}</p>
+            <div class="flex gap-2">
+              <Button :disabled="busy" data-testid="read-backfill-confirm-apply" @click="run(false)">
+                <Loader2 v-if="busy" class="size-4 animate-spin" aria-hidden="true" />
+                {{ st('mySeries.backfill.confirmApply') }}
+              </Button>
+              <Button variant="ghost" :disabled="busy" @click="confirming = false">{{ st('mySeries.backfill.cancel') }}</Button>
+            </div>
+          </div>
         </template>
       </div>
     </SheetContent>

@@ -1,4 +1,4 @@
-import type { AuthorHit, CalendarFeed, FollowAuthorPayload, FollowSeriesPayload, MonitorVolumePayload, SeriesFollowPromptItem, UpcomingCalendar, UpdateWatchPayload, Watch, WatchUpgrade } from '@bookorbit/types'
+import type { AuthorHit, CalendarFeed, FollowAuthorPayload, FollowSeriesPayload, MonitorVolumePayload, SeriesFollowPromptItem, UpcomingCalendar, UpdateWatchPayload, Watch, WatchUpgrade, WatchUpgradeOffer } from '@bookorbit/types'
 import { apiJson, apiSend, jsonBody } from '@/lib/api-json'
 
 const BASE = '/api/v1/watches'
@@ -60,4 +60,12 @@ export function searchAuthors(query: string): Promise<AuthorHit[]> {
 
 export function followAuthor(payload: FollowAuthorPayload): Promise<Watch> {
   return apiJson<Watch>(`${BASE}/authors`, jsonBody('POST', payload), 'seriesCatalog.followFailed')
+}
+
+export function fetchUpgradeOffers(): Promise<WatchUpgradeOffer[]> {
+  return apiJson<WatchUpgradeOffer[]>(`${BASE}/upgrade-offers`, undefined, 'seriesCatalog.loadFailed')
+}
+
+export function requestBetterEdition(trackId: number): Promise<{ requestId: number }> {
+  return apiJson<{ requestId: number }>(`${BASE}/tracks/${trackId}/better-edition`, jsonBody('POST', {}), 'seriesCatalog.saveFailed')
 }

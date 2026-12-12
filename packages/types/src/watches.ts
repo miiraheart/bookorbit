@@ -162,3 +162,16 @@ export interface FollowAuthorPayload {
   patienceDays?: number | null;
   language?: string | null;
 }
+
+/** A better edition found at her sources for a copy she owns: she can ask for it with one tap. */
+export interface WatchUpgradeOffer {
+  trackId: number;
+  watchId: number;
+  title: string;
+  mediaKind: BookRequestMediaKind;
+  /** The copy on the shelf the better edition would replace. */
+  bookId: number | null;
+  /** The best release seen, as the source named it. */
+  releaseTitle: string | null;
+  seriesId: number | null;
+}

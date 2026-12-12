@@ -5,6 +5,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookRequestService } from '../book-request/book-request.service';
 import { SeriesCatalogRepository } from '../series-catalog/series-catalog.repository';
 import { AlertBatch } from './watch-alerts';
+import { WatchUpgradeService } from './watch-upgrade.service';
 import { WatchesRepository, type TrackRow, type WatchRow } from './watches.repository';
 
 const DAY = 24 * 60 * 60_000;
@@ -21,6 +22,7 @@ export class WatchDownloadService {
     private readonly repository: WatchesRepository,
     private readonly catalogRepository: SeriesCatalogRepository,
     private readonly requests: BookRequestService,
+    private readonly upgrades: WatchUpgradeService,
   ) {}
 
   /**
@@ -87,7 +89,15 @@ export class WatchDownloadService {
     for (const { watch, track } of rows) {
       const request = statuses.get(track.requestId!);
       if (!request) continue;
-      if (request.status === 'available') {
+      if (request.status === 'available' && track.upgradeFromBookId !== null && request.matchedBookId !== null) {
+        await this.upgrades.landed(watch, track, track.upgradeFromBookId, request.matchedBookId, batch);
+        await this.repository.updateTrack(track.id, {
+          state: 'owned',
+          satisfiedBookId: request.matchedBookId,
+          upgradeFromBookId: null,
+          requestId: null,
+        });
+      } else if (request.status === 'available') {
         await this.repository.updateTrack(track.id, { state: 'owned', satisfiedBookId: request.matchedBookId });
         batch.add({
           userId: watch.userId,
@@ -102,8 +112,9 @@ export class WatchDownloadService {
           meta: { watchId: watch.id, mediaKind: track.mediaKind as BookRequestMediaKind },
         });
       } else if (['failed', 'cancelled', 'rejected'].includes(request.status)) {
-        await this.repository.updateTrack(track.id, { state: 'released', requestId: null });
+        await this.repository.updateTrack(track.id, { state: track.upgradeFromBookId !== null ? 'owned_below' : 'released', requestId: null });
         await this.repository.forgetEvent(`download:${track.id}`);
+        if (track.upgradeFromBookId !== null) await this.repository.forgetEvent(`upgrade-request:${track.id}:${track.upgradeFromBookId}`);
       }
     }
   }

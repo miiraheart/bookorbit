@@ -38,6 +38,11 @@ export const FR: typeof EN = {
     },
   },
   upgrades: {
+    offerTitle: 'Meilleure édition trouvée : {title}',
+    offerBody: 'Dans vos sources : {release}. Votre copie reste tant que vous n’avez pas choisi.',
+    offerBodyPlain: 'Une meilleure version est dans vos sources. Votre copie reste tant que vous n’avez pas choisi.',
+    getBetter: 'Obtenir la meilleure édition',
+    requested: 'Meilleure édition demandée',
     title: 'Meilleure édition de {title}',
     body: 'Elle est maintenant dans votre bibliothèque. Transféré vers elle : {moved}.',
     bodyNothing: 'Elle est maintenant dans votre bibliothèque.',
@@ -89,6 +94,9 @@ export const FR: typeof EN = {
       summary: '{matched} livres trouvés dans la bibliothèque, {unmatched} absents de la bibliothèque, {unchanged} déjà marqués.',
       done: '{count, plural, one {# livre marqué} other {# livres marqués}}.',
       to: { read: 'lu', reading: 'en cours' },
+      confirm: 'Cela marque {count, plural, one {# livre} other {# livres}} de votre bibliothèque comme indiqué ci-dessus. Les statuts que vous avez choisis vous-même ne changent pas.',
+      confirmApply: 'Oui, les marquer',
+      cancel: 'Annuler',
     },
     followPrompt: {
       title: 'Suivre {series} ?',

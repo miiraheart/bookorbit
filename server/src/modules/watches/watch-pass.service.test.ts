@@ -146,7 +146,7 @@ function setup(
     { lookup: vi.fn(() => Promise.resolve(null)) } as never,
     alerts,
     { findActingUser: vi.fn(() => Promise.resolve(USER)) } as never,
-    new WatchDownloadService(repository as never, catalogRepository as never, requests as never),
+    new WatchDownloadService(repository as never, catalogRepository as never, requests as never, upgrades),
     search as never,
     automation as never,
     upgrades,
