@@ -64,6 +64,15 @@ describe('Hardcover series mapper', () => {
     ]);
   });
 
+  it('takes the kind from a label written in words, as Maigret\'s "short story"', () => {
+    const draft = mapSeries(record([row(0, 'short story', 5), row(2, 'Companion guide', 6), row(3, 'Book 3', 7)]));
+    expect(draft.volumes.map((volume) => [volume.hardcoverBookId, volume.kind])).toEqual([
+      [5, 'novella'],
+      [6, 'companion'],
+      [7, 'main'],
+    ]);
+  });
+
   it('lists a book once even when it is both in the main list and a compilation row', () => {
     expect(mapSeries(record([row(1, '1', 1)], [row(1, '1-1', 1)])).volumes).toHaveLength(1);
   });

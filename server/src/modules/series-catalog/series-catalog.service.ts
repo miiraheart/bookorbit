@@ -72,7 +72,7 @@ export class SeriesCatalogService {
         results.set(row.id, this.empty(row.id, 'not_fetched'));
         continue;
       }
-      results.set(row.id, await this.apply(row, record));
+      results.set(row.id, await this.apply(row, record, apiKey));
     }
     return series.map((row) => results.get(row.id) ?? this.empty(row.id, 'not_fetched'));
   }
@@ -101,7 +101,30 @@ export class SeriesCatalogService {
     return { matched, queued };
   }
 
-  private async apply(row: SeriesRow, record: HardcoverSeriesRecord): Promise<SeriesRefreshResult> {
+  /**
+   * Hardcover's own word on where her copies sit: each library book's edition (by ISBN or Hardcover
+   * slug) placed in this series. Her copies are often editions in another language than the one
+   * Hardcover shows for a position, so this ties them where titles cannot.
+   */
+  private async positionsOnHardcover(seriesId: number, hardcoverSeriesId: number, apiKey: string): Promise<Map<number, number>> {
+    const members = await this.repository.findMembers(seriesId);
+    const isbns = [...new Set(members.map((member) => member.isbn13).filter((value): value is string => !!value))].slice(0, 300);
+    const slugs = [...new Set(members.map((member) => member.hardcoverSlug).filter((value): value is string => !!value))].slice(0, 100);
+    const positions = new Map<number, number>();
+    if (isbns.length === 0 && slugs.length === 0) return positions;
+    const answer = await this.client.memberships(isbns, slugs, apiKey);
+    if (!answer.ok) return positions;
+    for (const membership of answer.value) {
+      if (membership.seriesId !== hardcoverSeriesId || membership.position === null) continue;
+      for (const member of members) {
+        const same = (membership.isbn13 && member.isbn13 === membership.isbn13) || (membership.slug && member.hardcoverSlug === membership.slug);
+        if (same && !positions.has(member.bookId)) positions.set(member.bookId, membership.position);
+      }
+    }
+    return positions;
+  }
+
+  private async apply(row: SeriesRow, record: HardcoverSeriesRecord, apiKey: string): Promise<SeriesRefreshResult> {
     const draft = mapSeries(record);
     const added = await this.repository.applyDrafts(row.id, draft.volumes);
     await this.repository.updateSeries(row.id, {
@@ -109,7 +132,7 @@ export class SeriesCatalogService {
       catalogCheckedAt: new Date(),
       ...(row.completedPinned ? {} : { isCompleted: draft.isCompleted }),
     });
-    const { matched, queued } = await this.rematch(row.id);
+    const { matched, queued } = await this.rematch(row.id, await this.positionsOnHardcover(row.id, draft.hardcoverSeriesId, apiKey));
     this.logger.log(
       `[series_catalog.refresh] [end] seriesId=${row.id} hardcoverSeriesId=${draft.hardcoverSeriesId} volumes=${draft.volumes.length} added=${added} matched=${matched} queued=${queued} - series catalogue refreshed`,
     );

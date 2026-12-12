@@ -59,6 +59,13 @@ function kindOf(position: number | null): SeriesVolumeKind {
   return Number.isInteger(position) ? 'main' : 'novella';
 }
 
+/** A position Hardcover labels with words ("short story", "novella") rather than a number. */
+function kindOfLabel(details: string | null): SeriesVolumeKind | null {
+  const label = details?.trim();
+  if (!label || /\d/.test(label)) return null;
+  return /novella|short|story|stories|bonus|extra/i.test(label) ? 'novella' : 'companion';
+}
+
 function draft(row: HardcoverBookSeriesRow, omnibus: boolean): VolumeDraft | null {
   const book = row.book;
   if (!book?.id) return null;
@@ -74,7 +81,7 @@ function draft(row: HardcoverBookSeriesRow, omnibus: boolean): VolumeDraft | nul
     hardcoverSlug: book.slug?.trim() || null,
     position,
     label: row.details?.trim().slice(0, 20) || (position !== null ? String(position) : null),
-    kind: omnibus ? 'omnibus' : kindOf(position),
+    kind: omnibus ? 'omnibus' : (kindOfLabel(row.details) ?? kindOf(position)),
     coversFrom: range.from,
     coversTo: range.to,
     title: (book.title ?? '').trim().slice(0, 500) || `#${book.id}`,

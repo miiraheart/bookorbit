@@ -161,8 +161,10 @@ export class SeriesCatalogRepository {
     return rows.map((row) => row.bookId);
   }
 
+  /** A linked book no longer waits in the confirm queue: its open questions go. */
   async link(volumeId: number, bookId: number, origin: 'auto' | 'manual', matchedBy: string): Promise<void> {
     await this.db.insert(seriesVolumeBooks).values({ volumeId, bookId, origin, matchedBy }).onConflictDoNothing();
+    await this.db.delete(seriesMatchQueue).where(and(eq(seriesMatchQueue.bookId, bookId), eq(seriesMatchQueue.status, 'pending')));
   }
 
   async unlink(volumeId: number, bookId: number): Promise<void> {
