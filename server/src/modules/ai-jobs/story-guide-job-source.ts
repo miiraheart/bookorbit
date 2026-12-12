@@ -30,9 +30,10 @@ export interface StoryGuideJobRow extends SourceRow {
   job: AiJobPageRow;
 }
 
-function extraOf(providerMessage: string | undefined, quota: JobExtra['quota']): JobExtra | null {
-  if (!providerMessage && !quota) return null;
-  return { ...(providerMessage ? { providerMessage } : {}), ...(quota ? { quota } : {}) };
+function extraOf(providerMessage: string | undefined, quota: JobExtra['quota'], models: AiJobModels | null): JobExtra | null {
+  const aiModels = [...new Set(Object.values(models ?? {}).map((slot) => slot.model))];
+  if (!providerMessage && !quota && aiModels.length === 0) return null;
+  return { ...(providerMessage ? { providerMessage } : {}), ...(quota ? { quota } : {}), ...(aiModels.length ? { aiModels } : {}) };
 }
 
 /** A job waiting on, or stopped by, a used-up quota; a paused one says when it tries again. */
@@ -126,7 +127,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         startedAt: job.startedAt?.toISOString() ?? null,
         pausedAt: job.pausedAt?.toISOString() ?? null,
         finishedAt: job.finishedAt?.toISOString() ?? null,
-        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds)),
+        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds), job.models),
       },
     }));
   }

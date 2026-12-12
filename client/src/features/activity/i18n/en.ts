@@ -10,6 +10,10 @@ export const EN = {
   failed: '{count, plural, one {# job failed} other {# jobs failed}}',
   openJobs: 'Open Jobs',
   close: 'Close',
+  ai: 'AI',
+  aiLanguage: 'Uses a language model',
+  aiLanguageNamed: 'Uses a language model: {names}',
+  aiSpeech: 'Uses a speech recognition model on this server',
 }
 
 export type ActivityMessages = typeof EN

@@ -145,11 +145,20 @@ describe('StoryGuideJobSource', () => {
     const rows = await source.list(query, viewerOf(builder));
     expect(rows.map((row) => row.item.reason)).toEqual(['quota', 'quota', 'provider-down']);
     expect(rows.map((row) => row.item.extra)).toEqual([
-      { quota: { until: '2026-12-01T18:00:00.000Z', known: true } },
-      { quota: { until: '2026-12-01T18:00:00.000Z', known: true } },
-      null,
+      { quota: { until: '2026-12-01T18:00:00.000Z', known: true }, aiModels: ['f'] },
+      { quota: { until: '2026-12-01T18:00:00.000Z', known: true }, aiModels: ['f'] },
+      { aiModels: ['f'] },
     ]);
     expect(quota).toHaveBeenCalledTimes(1);
+  });
+
+  it('names each model a build was given once', async () => {
+    const { source, jobs } = makeSource();
+    const models = { fast: { connectionId: 1, model: 'gemma3:4b' }, careful: { connectionId: 2, model: 'gemma3:4b' } };
+    jobs.pageForJobs.mockResolvedValue([page({ status: 'running', models })]);
+    const query = { view: 'queue' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
+    const rows = await source.list(query, viewerOf(builder));
+    expect(rows[0]!.item.extra).toEqual({ aiModels: ['gemma3:4b'] });
   });
 
   it('marks a quota with no time once its wait is over, and on a build that gave up', async () => {

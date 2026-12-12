@@ -12,4 +12,8 @@ export const FR: ActivityMessages = {
   failed: '{count, plural, one {# tâche en échec} many {# tâches en échec} other {# tâches en échec}}',
   openJobs: 'Ouvrir Tâches',
   close: 'Fermer',
+  ai: 'IA',
+  aiLanguage: 'Utilise un modèle de langage',
+  aiLanguageNamed: 'Utilise un modèle de langage : {names}',
+  aiSpeech: 'Utilise un modèle de reconnaissance vocale sur ce serveur',
 }
