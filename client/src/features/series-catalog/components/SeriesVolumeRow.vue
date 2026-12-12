@@ -8,6 +8,7 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { formatDate } from '@/i18n/formatters'
 import { SERIES_CATALOG_MESSAGE_ROOT } from '../i18n'
 import { asDay, chipTone, isGraphicAudio, omnibusRange } from '../lib/timeline'
+import SeriesCover from './SeriesCover.vue'
 
 /**
  * One volume of the timeline: cover, place, title, date, read state, and one chip per format, with
@@ -76,7 +77,7 @@ const chips = computed(() =>
       @change="emit('toggle')"
     />
     <div class="h-[72px] w-12 shrink-0 overflow-hidden rounded-sm bg-muted" :class="owned ? '' : 'grayscale'">
-      <img v-if="cover" :src="cover" alt="" class="size-full object-cover" loading="lazy" />
+      <SeriesCover :src="cover ?? null" />
     </div>
     <div class="min-w-0 flex-1 space-y-1">
       <p class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

@@ -107,7 +107,7 @@ export class WatchDownloadService {
           dedupeKey: `landed:${track.id}`,
           watchId: watch.id,
           trackId: track.id,
-          actionUrl: request.matchedBookId ? `/books/${request.matchedBookId}` : '/watching',
+          actionUrl: request.matchedBookId ? `/book/${request.matchedBookId}` : '/following',
           title: (count) => (count === 1 ? 'Now in your library' : `${count} books now in your library`),
           meta: { watchId: watch.id, mediaKind: track.mediaKind as BookRequestMediaKind },
         });

@@ -18,6 +18,7 @@ import SeriesFollowPrompts from '../components/SeriesFollowPrompts.vue'
 import SeriesUpgrades from '../components/SeriesUpgrades.vue'
 import SeriesSettingsPanel from '../components/SeriesSettingsPanel.vue'
 import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '../i18n'
+import SeriesCover from '../components/SeriesCover.vue'
 
 installSeriesCatalogMessages()
 
@@ -126,7 +127,7 @@ onMounted(() => {
         <ul v-if="!collapsed.has(group.bucket)" class="divide-y divide-border rounded-lg border border-border bg-card">
           <li v-for="row in group.rows" :key="row.seriesId" class="flex items-center gap-3 p-2.5" data-testid="my-series-row">
             <div class="h-14 w-10 shrink-0 overflow-hidden rounded-sm bg-muted">
-              <img v-if="cover(row)" :src="cover(row)!" alt="" class="size-full object-cover" loading="lazy" />
+              <SeriesCover :src="cover(row)" />
             </div>
             <div class="min-w-0 flex-1">
               <RouterLink :to="{ name: 'series-detail', params: { seriesId: row.seriesId } }" class="font-medium hover:underline">{{ row.name }}</RouterLink>

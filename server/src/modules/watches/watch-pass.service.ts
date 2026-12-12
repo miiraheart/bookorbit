@@ -201,7 +201,7 @@ export class WatchPassService {
       }
       const date = track.mediaKind === 'audiobook' ? (volume.audioReleaseDate ?? volume.releaseDate) : volume.releaseDate;
       const group = watch.seriesId !== null ? `series:${watch.seriesId}` : `watch:${watch.id}`;
-      const actionUrl = watch.seriesId !== null ? `/series/${watch.seriesId}` : '/watching';
+      const actionUrl = watch.seriesId !== null ? `/series/${watch.seriesId}` : '/following';
       const line = `${volume.label ? `#${volume.label} ` : ''}${volume.title} (${track.mediaKind})`;
       if (dateChanged(track.releaseDate, date) && date && date > today) {
         batch.add({
@@ -388,7 +388,7 @@ export class WatchPassService {
       score: release.score,
     }));
     const group = watch.seriesId !== null ? `series:${watch.seriesId}` : `watch:${watch.id}`;
-    const actionUrl = watch.seriesId !== null ? `/series/${watch.seriesId}` : '/watching';
+    const actionUrl = watch.seriesId !== null ? `/series/${watch.seriesId}` : '/following';
     if (track.state === 'owned_below') {
       await this.upgrades.offerUpgrade(watch, track, found, settings.profiles[track.mediaKind] ?? [], settings.autoGrabMinScore, batch, actionUrl);
       return;

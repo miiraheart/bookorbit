@@ -89,7 +89,7 @@ onMounted(() => void load())
       </div>
       <div class="flex flex-wrap gap-2">
         <Button size="sm" variant="ghost" as-child>
-          <RouterLink :to="`/books/${upgrade.newBookId}`">{{ st('upgrades.open') }}</RouterLink>
+          <RouterLink :to="{ name: 'book-detail', params: { bookId: upgrade.newBookId } }">{{ st('upgrades.open') }}</RouterLink>
         </Button>
         <template v-if="hasPermission('library_delete_books')">
           <Button

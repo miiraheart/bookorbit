@@ -7,6 +7,7 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { fetchMySeries } from '../api/seriesCatalog.api'
 import { SERIES_CATALOG_MESSAGE_ROOT, installSeriesCatalogMessages } from '../i18n'
+import SeriesCover from './SeriesCover.vue'
 
 installSeriesCatalogMessages()
 
@@ -59,7 +60,7 @@ onMounted(async () => {
           class="block aspect-[2/3] overflow-hidden rounded-sm bg-muted"
           :class="row.bucket === 'upNextMissing' ? 'opacity-70 grayscale' : ''"
         >
-          <img v-if="cover(row)" :src="cover(row)!" alt="" class="size-full object-cover" loading="lazy" />
+          <SeriesCover :src="cover(row)" />
         </RouterLink>
         <p class="truncate text-xs font-medium" :title="row.next?.title">{{ row.next?.label ? `#${row.next.label} ` : '' }}{{ row.next?.title }}</p>
         <RouterLink :to="{ name: 'series-detail', params: { seriesId: row.seriesId } }" class="block truncate text-[11px] text-muted-foreground hover:underline">{{ row.name }}</RouterLink>
