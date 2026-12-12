@@ -22,7 +22,7 @@ const { t } = useI18n()
       :aria-checked="selected"
       :aria-label="t(`${BULK_REQUEST_MESSAGE_ROOT}.selectBook`, { title })"
       class="absolute inset-0 z-10 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      :class="selected ? 'bg-primary/10 ring-2 ring-primary' : 'hover:bg-foreground/5'"
+      :class="selected ? 'bg-primary/10 ring-2 ring-primary' : 'hover:bg-muted/50'"
       data-testid="bulk-selectable"
       @click.stop.prevent="emit('toggle')"
     >
