@@ -64,7 +64,8 @@ export const FR: typeof EN = {
     scrolledView: 'Défilement continu pendant la lecture accompagnée',
     scrolledViewHint: 'Garde la ligne lue en place. Votre mise en page revient quand la lecture accompagnée s’arrête.',
     lyrics: 'Mode paroles',
-    lyricsHint: 'Affiche la phrase en cours en grand, avec la précédente et les deux suivantes',
+    lyricsHint:
+      'Affiche le chapitre phrase par phrase, en grand, et garde la phrase lue en vue. Touchez une phrase ou un mot pour lire à partir de là.',
     lyricsSize: 'Taille des paroles',
     lyricsSizeValue: '{value}x',
     backToNarration: 'Revenir à la narration',
@@ -72,6 +73,8 @@ export const FR: typeof EN = {
     closeDisplay: 'Fermer les réglages d’affichage',
     jumpTo: 'Lire à partir de : {text}',
     lyricsLoading: 'En attente de la narration',
+    lyricsEmpty: 'Aucun texte à afficher pour ce passage',
+    lyricsEmptyHint: 'La narration continue. Touchez ici pour afficher les commandes du lecteur.',
     pageLayout: 'Mise en page',
     onePage: 'Une page',
     twoPages: 'Deux pages',

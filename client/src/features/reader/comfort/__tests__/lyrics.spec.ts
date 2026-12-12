@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest'
+import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
+import { allBuiltInThemes } from '../../epub/constants/themes'
+import { contrastRatio } from '../lib/contrast'
+import {
+  buildLyricsChapter,
+  currentLineIndex,
+  fragmentId,
+  LYRICS_WORD_CLASS,
+  lyricsHighlightCss,
+  mutedLyricsColor,
+  type NarratedItem,
+} from '../lib/lyrics'
+
+const HREF = 'OPS/ch.xhtml'
+
+function chapterDoc(body: string): Document {
+  return new DOMParser().parseFromString(
+    `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>c</title></head><body>${body}</body></html>`,
+    'application/xhtml+xml',
+  )
+}
+
+function word(sentence: string, index: number, text: string): string {
+  return `<span id="${sentence}-w${index}" epub:type="storyteller:word-span">${text}</span>`
+}
+
+// The markup Storyteller writes: punctuation and spaces sit outside the word spans, inside the sentence span.
+const STORYTELLER = chapterDoc(
+  `<p><span id="CH-s3" epub:type="storyteller:sentence-span">${word('CH-s3', 0, 'You')} ${word('CH-s3', 1, 'barely')}, ${word('CH-s3', 2, 'she')} ${word('CH-s3', 3, 'said')}. </span>` +
+    `<span id="CH-s4" epub:type="storyteller:sentence-span">“${word('CH-s4', 0, 'Why')}?” ${word('CH-s4', 1, 'he')} ${word('CH-s4', 2, 'asked')} - ${word('CH-s4', 3, 'twice')}!</span></p>` +
+    `<p><span id="CH-s5" epub:type="storyteller:sentence-span">${word('CH-s5', 0, 'New')} ${word('CH-s5', 1, 'day')}.</span></p>`,
+)
+
+function wordItems(sentence: string, count: number): NarratedItem[] {
+  return Array.from({ length: count }, (_, w) => ({ text: `${HREF}#${sentence}-w${w}`, sentence: `${HREF}#${sentence}` }))
+}
+
+const STORYTELLER_ITEMS = [...wordItems('CH-s3', 4), ...wordItems('CH-s4', 4), ...wordItems('CH-s5', 2)]
+
+describe('lyrics lines from a book narrated word by word', () => {
+  const chapter = buildLyricsChapter(7, HREF, STORYTELLER, STORYTELLER_ITEMS)
+
+  it('makes one line per sentence of the book, with its punctuation exactly as printed', () => {
+    expect(chapter.lines.map((line) => line.text)).toEqual(['You barely, she said.', '“Why?” he asked - twice!', 'New day.'])
+    expect(chapter.sectionIndex).toBe(7)
+  })
+
+  it('starts a line where its first word is narrated', () => {
+    expect(chapter.lines.map((line) => line.fragment)).toEqual([`${HREF}#CH-s3-w0`, `${HREF}#CH-s4-w0`, `${HREF}#CH-s5-w0`])
+  })
+
+  it('keeps each word as its own run, and the text between words as runs of no word', () => {
+    const tokens = chapter.lines[0]!.tokens.map((token) => [token.text, token.id])
+    expect(tokens).toEqual([
+      ['You', 'CH-s3-w0'],
+      [' ', null],
+      ['barely', 'CH-s3-w1'],
+      [', ', null],
+      ['she', 'CH-s3-w2'],
+      [' ', null],
+      ['said', 'CH-s3-w3'],
+      ['.', null],
+    ])
+    expect(chapter.lines.every((line) => line.wordLevel)).toBe(true)
+  })
+
+  it('marks where a paragraph starts', () => {
+    expect(chapter.lines.map((line) => line.paragraphStart)).toEqual([true, false, true])
+  })
+
+  it('finds the line of a word or of its sentence by lookup, without reading the lines', () => {
+    const lookupOnly = { ...chapter, lines: [] }
+    expect(currentLineIndex(lookupOnly, `${HREF}#CH-s4-w2`, `${HREF}#CH-s4`)).toBe(1)
+    expect(currentLineIndex(lookupOnly, `${HREF}#unknown`, `${HREF}#CH-s5`)).toBe(2)
+    expect(currentLineIndex(lookupOnly, `${HREF}#unknown`, null)).toBeNull()
+    expect(currentLineIndex(null, `${HREF}#CH-s4-w2`, null)).toBeNull()
+  })
+
+  it('skips the items of another document of the same overlay', () => {
+    const other = buildLyricsChapter(7, HREF, STORYTELLER, [
+      { text: 'OPS/other.xhtml#CH-s3-w0', sentence: 'OPS/other.xhtml#CH-s3' },
+      ...wordItems('CH-s5', 2),
+    ])
+    expect(other.lines.map((line) => line.text)).toEqual(['New day.'])
+  })
+
+  it('builds a 3000 sentence chapter in one pass', () => {
+    const sentences = Array.from(
+      { length: 3000 },
+      (_, s) => `<span id="L-s${s}">${word(`L-s${s}`, 0, 'Line')} ${word(`L-s${s}`, 1, String(s))}.</span> `,
+    )
+    const doc = chapterDoc(`<p>${sentences.join('')}</p>`)
+    const big = buildLyricsChapter(0, HREF, doc, Array.from({ length: 3000 }, (_, s) => wordItems(`L-s${s}`, 2)).flat())
+    expect(big.lines).toHaveLength(3000)
+    expect(big.lines[2999]!.text).toBe('Line 2999.')
+    expect(currentLineIndex(big, `${HREF}#L-s2999-w1`, null)).toBe(2999)
+  })
+})
+
+describe('lyrics lines from a book narrated sentence by sentence', () => {
+  const doc = chapterDoc('<p><span id="s1">Hello, “world”.</span> <span id="s2">Next  one\n here!</span></p><p><span id="s3">Last.</span></p>')
+  const items = ['s1', 's2', 's3'].map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+  const chapter = buildLyricsChapter(1, HREF, doc, items)
+
+  it('makes each narrated sentence a line, as printed', () => {
+    expect(chapter.lines.map((line) => line.text)).toEqual(['Hello, “world”.', 'Next one here!', 'Last.'])
+    expect(chapter.lines.map((line) => line.paragraphStart)).toEqual([true, false, true])
+  })
+
+  it('does not mark single words, since the whole sentence is the narrated item', () => {
+    expect(chapter.lines.every((line) => !line.wordLevel)).toBe(true)
+    expect(currentLineIndex(chapter, `${HREF}#s2`, `${HREF}#s2`)).toBe(1)
+  })
+})
+
+describe('lyrics lines with inline formatting', () => {
+  const doc = chapterDoc(
+    `<p><span id="E-s0"><em>${word('E-s0', 0, 'Never')}</em> ${word('E-s0', 1, 'un<em>believ</em>able')}, <strong>${word('E-s0', 2, 'really')}</strong>.</span></p>`,
+  )
+  const chapter = buildLyricsChapter(0, HREF, doc, wordItems('E-s0', 3))
+
+  it('keeps the words, the punctuation and the italics and bold', () => {
+    const line = chapter.lines[0]!
+    expect(line.text).toBe('Never unbelievable, really.')
+    expect(line.tokens.find((token) => token.text === 'Never')).toMatchObject({ italic: true, id: 'E-s0-w0' })
+    expect(line.tokens.filter((token) => token.id === 'E-s0-w1').map((token) => [token.text, token.italic])).toEqual([
+      ['un', false],
+      ['believ', true],
+      ['able', false],
+    ])
+    expect(line.tokens.find((token) => token.text === 'really')).toMatchObject({ bold: true, id: 'E-s0-w2' })
+  })
+})
+
+describe('fragment ids', () => {
+  it('decodes the id of a text reference', () => {
+    expect(fragmentId('chap.xhtml#s%C3%A9')).toBe('sé')
+    expect(fragmentId('chap.xhtml')).toBeNull()
+    expect(fragmentId(null)).toBeNull()
+  })
+})
+
+describe('lyrics colours', () => {
+  it('keeps the lines not being read at 3 to 1 or more against the page, in every theme, light and dark', () => {
+    for (const theme of allBuiltInThemes) {
+      for (const mode of [theme.light, theme.dark]) {
+        const muted = mutedLyricsColor(mode.fg, mode.bg)
+        expect(contrastRatio(muted, mode.bg), `${theme.name} ${mode.bg}`).toBeGreaterThanOrEqual(3)
+        expect(muted).not.toBe(mode.fg)
+      }
+    }
+  })
+
+  it('marks the spoken word with the page highlight settings', () => {
+    const page = { fg: '#e0e0e0', bg: '#222222', isDark: true }
+    const underline = lyricsHighlightCss({
+      comfort: { readAlongHighlightColor: '#ff8800', readAlongHighlightStyle: 'underline', readAlongHighlightOpacity: 0.5 },
+      themeHighlight: null,
+      page,
+    })
+    expect(underline).toContain(`.${LYRICS_WORD_CLASS}`)
+    expect(underline).toContain('text-decoration: underline #ff8800')
+    const filled = lyricsHighlightCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: '#ff8800' }, themeHighlight: null, page })
+    expect(filled).toContain('color-mix(in srgb, #ff8800 35%, transparent)')
+  })
+
+  it('uses the page default tint when nothing was chosen, and touches nothing outside the lyrics', () => {
+    const css = lyricsHighlightCss({ comfort: EPUB_COMFORT_DEFAULTS, themeHighlight: null, page: { fg: '#000000', bg: '#ffffff', isDark: false } })
+    expect(css).toBe(
+      `.${LYRICS_WORD_CLASS} { background-color: color-mix(in hsl, #000000, #ffffff 85%); border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+    )
+    const styled = lyricsHighlightCss({
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' },
+      themeHighlight: null,
+      page: { fg: '#000000', bg: '#ffffff', isDark: false },
+    })
+    for (const rule of styled.split('\n')) expect(rule.startsWith(`.${LYRICS_WORD_CLASS}`)).toBe(true)
+  })
+})

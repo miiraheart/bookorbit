@@ -169,7 +169,7 @@ function handleStop() {
           </button>
 
           <button
-            v-if="controller"
+            v-if="controller && !controller.isFixedLayout.value"
             class="p-1.5 rounded-md hover:bg-accent"
             :class="lyricsOn ? 'text-primary' : 'text-muted-foreground'"
             :aria-label="ct('readAlong.lyrics')"
