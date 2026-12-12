@@ -1,4 +1,5 @@
 import type { AiJobQuotaWait } from "./ai-jobs";
+import type { BookCompletion } from "./book-complete";
 import { Permission } from "./permissions";
 
 /**
@@ -23,6 +24,8 @@ export const JOB_TYPES = [
   "author-enrichment",
   "bulk-run",
   "story-guide-import",
+  "book-complete",
+  "discover-refresh",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -71,6 +74,7 @@ export const JOBS_VIEW_PERMISSIONS: readonly [Permission, Permission, ...Permiss
   Permission.LibraryEditMetadata,
   Permission.LibraryDeleteBooks,
   Permission.BookRequestSelfFulfill,
+  Permission.BookRequestAccess,
   Permission.ManageBookRequests,
   Permission.ManageLibraries,
   Permission.ManageMetadataConfig,
@@ -99,6 +103,8 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** The language models an AI job was given, by name. */
   aiModels?: string[];
+  /** A "complete" book's halves and steps as its own page shows them. */
+  completion?: BookCompletion;
 }
 
 export interface JobListItem {

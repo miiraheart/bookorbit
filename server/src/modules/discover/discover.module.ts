@@ -23,10 +23,12 @@ import { DiscoverRefreshService } from './discover-refresh.service';
 import { DiscoverUserRepository } from './discover-user.repository';
 import { DiscoverController } from './discover.controller';
 import { DiscoverRepository } from './discover.repository';
+import { DiscoverRefreshJobSource } from './discover-refresh-job-source';
+import { JobsModule } from '../jobs/jobs.module';
 import { DiscoverService } from './discover.service';
 
 @Module({
-  imports: [BookModule, BookRequestModule, GoodreadsModule, MetadataFetchModule],
+  imports: [BookModule, BookRequestModule, GoodreadsModule, JobsModule, MetadataFetchModule],
   controllers: [DiscoverController, DiscoverAdminController, DiscoverSourcesController],
   providers: [
     DiscoverRepository,
@@ -41,6 +43,7 @@ import { DiscoverService } from './discover.service';
     DiscoverPageCache,
     DiscoverRefreshService,
     DiscoverRefreshJob,
+    DiscoverRefreshJobSource,
     DiscoverOnDemandService,
     DiscoverItemsService,
     DiscoverPageService,

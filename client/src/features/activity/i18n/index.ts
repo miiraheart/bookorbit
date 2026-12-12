@@ -5,11 +5,13 @@ import { i18n, type MessageSchema } from '@/i18n'
 import { compileIcuCatalog } from '@/i18n/icu'
 import { EN } from './en'
 import { FR } from './fr'
+import { JOB_TYPES_EN, JOB_TYPES_FR } from './job-types'
 
 export const ACTIVITY_MESSAGE_ROOT = 'activityOrb'
 
 function catalogFor(locale: string) {
-  return { [ACTIVITY_MESSAGE_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }
+  const french = locale.toLowerCase().startsWith('fr')
+  return { [ACTIVITY_MESSAGE_ROOT]: french ? FR : EN, jobsArea: { types: french ? JOB_TYPES_FR : JOB_TYPES_EN } }
 }
 
 export function mergeActivityMessages(locale: Locale): void {

@@ -7,8 +7,6 @@ export const FR: ActivityMessages = {
     '{count, plural, one {Activité en arrière-plan, # tâche en échec} many {Activité en arrière-plan, # tâches en échec} other {Activité en arrière-plan, # tâches en échec}}',
   empty: 'Rien n’est en cours pour le moment.',
   getComplete: 'Version complète',
-  discover: 'Remplissage de Découvrir',
-  discoverLists: '{count, plural, one {# liste lue} many {# listes lues} other {# listes lues}}',
   failed: '{count, plural, one {# tâche en échec} many {# tâches en échec} other {# tâches en échec}}',
   openJobs: 'Ouvrir Tâches',
   close: 'Fermer',

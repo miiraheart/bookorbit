@@ -15,6 +15,7 @@ const SPEECH: JobAiUse = { model: 'speech', names: [] }
 export function jobAiUse(item: Pick<JobListItem, 'type' | 'kind' | 'extra'>): JobAiUse | null {
   if (item.type === 'story-guide') return { model: 'language', names: item.extra?.aiModels ?? [] }
   if (item.type === 'read-along') return SPEECH
+  if (item.type === 'book-complete' && item.extra?.completion) return completionAiUse(item.extra.completion)
   if (item.type === 'bulk-run' && item.kind === 'book-story-guide') return { model: 'language', names: [] }
   if (item.type === 'bulk-run' && item.kind === 'book-read-aloud') return SPEECH
   return null

@@ -40,14 +40,9 @@ function download(): JobListItem {
   }
 }
 
-function serve(items: JobListItem[], discoverRunning = false) {
+function serve(items: JobListItem[]) {
   api.mockImplementation((input: string) => {
-    const path = String(input)
-    const body = path.startsWith('/api/v1/jobs')
-      ? { items, next: null }
-      : path.includes('book-completions')
-        ? []
-        : { running: discoverRunning, startedAt: null, finishedAt: null, requests: 0, feedsOk: 2, feedsFailed: 0, stopReason: null }
+    const body = String(input).startsWith('/api/v1/jobs') ? { items, next: null } : {}
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)
   })
 }
@@ -64,14 +59,15 @@ describe('ActivityOrb', () => {
   })
 
   it('counts what runs and lists each job with its progress', async () => {
-    serve([download()], true)
+    serve([download(), { ...download(), id: 'discover-refresh:1', type: 'discover-refresh', kind: null, phase: null, percent: null, subject: { label: null, byline: null, url: '/discover', image: null }, requester: null }])
     const wrapper = mount(ActivityOrb, { global: { stubs: STUBS } })
     await flushPromises()
     expect(wrapper.get('[data-testid="activity-orb-badge"]').text()).toBe('2')
     const rows = wrapper.findAll('[data-testid="activity-row"]')
-    expect(rows.map((row) => row.attributes('data-entry-id'))).toEqual(['discover', 'request-download:11'])
-    expect(rows[0]!.text()).toContain('Filling Discover')
-    expect(rows[1]!.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('42')
+    expect(rows.map((row) => row.attributes('data-entry-id'))).toEqual(['request-download:11', 'discover-refresh:1'])
+    expect(rows[1]!.text()).toContain('Discover')
+    expect(rows[1]!.text()).toContain('Reading lists')
+    expect(rows[0]!.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('42')
     wrapper.unmount()
   })
 })

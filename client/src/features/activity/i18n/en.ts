@@ -5,8 +5,6 @@ export const EN = {
   orbFailed: '{count, plural, one {Background activity, # job failed} other {Background activity, # jobs failed}}',
   empty: 'Nothing is running right now.',
   getComplete: 'Get complete',
-  discover: 'Filling Discover',
-  discoverLists: '{count, plural, one {# list read} other {# lists read}}',
   failed: '{count, plural, one {# job failed} other {# jobs failed}}',
   openJobs: 'Open Jobs',
   close: 'Close',

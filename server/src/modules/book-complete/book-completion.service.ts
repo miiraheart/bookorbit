@@ -15,6 +15,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookLinkService } from '../book-link/book-link.service';
+import { JobChangesService } from '../jobs/job-changes.service';
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
@@ -52,6 +53,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     private readonly pairStore: ReadAloudPairsRepository,
     private readonly builds: ReadAlongPairBuildService,
     private readonly links: BookLinkService,
+    private readonly jobChanges: JobChangesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -80,6 +82,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookBookId: start.audiobook.bookId,
     });
     this.logger.log(`[book_completion.start] [end] completionId=${id} userId=${start.userId} - book completion tracked`);
+    this.jobChanges.notify({ type: 'book-complete', ownerId: start.userId, state: true });
     const row = await this.repository.findById(id);
     if (row) await this.advance(row);
     return id;
@@ -233,6 +236,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       });
     if (!changed) return;
     await this.repository.update(row.id, patch);
+    this.jobChanges.notify({ type: 'book-complete', ownerId: row.userId, state: patch.state !== undefined && patch.state !== row.state });
     if (patch.state && patch.state !== row.state) {
       this.logger.log(
         `[book_completion.state] [end] completionId=${row.id} from=${row.state} to=${patch.state} reason=${patch.reason ?? 'none'} - book completion moved`,
@@ -250,7 +254,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     return code;
   }
 
-  private async present(rows: CompletionRow[]): Promise<BookCompletion[]> {
+  async present(rows: CompletionRow[]): Promise<BookCompletion[]> {
     const requestIds = rows.flatMap((row) => [row.ebookRequestId, row.audiobookRequestId]).filter((id): id is number => id !== null);
     const jobIds = rows.map((row) => row.readAlongJobId).filter((id): id is string => id !== null);
     const [requests, jobs, store, downloads] = await Promise.all([

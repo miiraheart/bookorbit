@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { BookCheck, Compass } from '@lucide/vue'
 
 import CompletionLiveLines from '@/features/bulk-request/components/CompletionLiveLines.vue'
 import { installBulkRequestMessages } from '@/features/bulk-request/i18n'
@@ -20,26 +19,17 @@ installBulkRequestMessages()
 
 const NO_TICKS = {}
 
-const job = computed(() => (props.entry.kind === 'job' ? props.entry.job : null))
-const icon = computed(() => {
-  if (props.entry.kind === 'completion') return BookCheck
-  if (props.entry.kind === 'discover') return Compass
-  return jobTypeIcon(props.entry.job.type)
-})
-const title = computed(() => {
-  if (props.entry.kind === 'completion') return props.entry.completion.title
-  if (props.entry.kind === 'discover') return at('discover')
-  return jobSubjectLabel(props.entry.job)
-})
-const aiUse = computed(() => (job.value ? jobAiUse(job.value) : null))
-const link = computed(() => job.value?.subject.url ?? null)
+const job = computed(() => props.entry.job)
+const completion = computed(() => (props.entry.kind === 'completion' ? props.entry.completion : null))
+const icon = computed(() => jobTypeIcon(job.value.type))
+const title = computed(() => jobSubjectLabel(job.value))
+const aiUse = computed(() => (completion.value ? null : jobAiUse(job.value)))
+const link = computed(() => job.value.subject.url)
 const percent = computed(() => {
-  const fraction = job.value ? jobProgress(job.value) : null
+  const fraction = completion.value ? null : jobProgress(job.value)
   return fraction === null ? null : Math.round(fraction * 100)
 })
 const detail = computed(() => {
-  if (props.entry.kind === 'discover') return at('discoverLists', { count: props.entry.status.feedsOk })
-  if (!job.value) return null
   const phase = jobPhaseText(job.value)
   if (phase && percent.value !== null) return `${phase}, ${formatNumber(percent.value)}%`
   return phase
@@ -61,15 +51,15 @@ const detail = computed(() => {
         </RouterLink>
         <span v-else class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{{ title }}</span>
         <AiBadge v-if="aiUse" :use="aiUse" />
-        <JobStatusBadge v-if="job" :status="job.status" />
+        <JobStatusBadge v-if="!completion" :status="job.status" />
         <span
-          v-else-if="entry.kind === 'completion'"
+          v-else
           class="inline-flex h-[22px] shrink-0 items-center rounded-full border border-primary/40 bg-primary/10 px-2 text-xs font-medium text-primary"
         >
           {{ at('getComplete') }}
         </span>
       </div>
-      <CompletionLiveLines v-if="entry.kind === 'completion'" :completion="entry.completion" :ticks="NO_TICKS" />
+      <CompletionLiveLines v-if="completion" :completion="completion" :ticks="NO_TICKS" />
       <p v-else-if="detail" class="truncate text-xs text-muted-foreground">{{ detail }}</p>
       <div
         v-if="percent !== null"

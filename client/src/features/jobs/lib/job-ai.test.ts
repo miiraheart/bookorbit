@@ -13,6 +13,11 @@ describe('jobAiUse', () => {
     expect(jobAiUse({ type: 'bulk-run', kind: 'book-story-guide', extra: null })?.model).toBe('language')
   })
 
+  it('marks a complete on the Jobs page while it builds its read-along', () => {
+    const completion = { state: 'building', readAlong: 'building' } as never
+    expect(jobAiUse({ type: 'book-complete', kind: null, extra: { completion } })?.model).toBe('speech')
+  })
+
   it('leaves every other job unmarked', () => {
     expect(jobAiUse({ type: 'request-download', kind: 'ebook', extra: null })).toBeNull()
     expect(jobAiUse({ type: 'bulk-run', kind: 'book-move', extra: null })).toBeNull()

@@ -57,9 +57,18 @@ function setup(
   const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
   const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
   const links = { linkSameWork: vi.fn(() => 'linked') };
-  const service = new BookCompletionService(repository as never, auth as never, pairs as never, pairStore as never, builds as never, links as never);
+  const jobChanges = { notify: vi.fn() };
+  const service = new BookCompletionService(
+    repository as never,
+    auth as never,
+    pairs as never,
+    pairStore as never,
+    builds as never,
+    links as never,
+    jobChanges as never,
+  );
   service.now = () => NOW;
-  return { service, repository, pairs, builds, links, rows };
+  return { service, repository, pairs, builds, links, rows, jobChanges };
 }
 
 const available = {
@@ -81,6 +90,13 @@ describe('BookCompletionService', () => {
     expect(id).toBe(42);
     expect(repository.findOpenMatching).toHaveBeenCalledWith(7, { requestIds: [11], bookIds: [5] });
     expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('tells the Jobs area when a complete moves to another step', async () => {
+    const { service, rows, jobChanges } = setup({ requests: available, linked: true });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(jobChanges.notify).toHaveBeenCalledWith({ type: 'book-complete', ownerId: rows.get(1)!.userId, state: true });
   });
 
   it('pairs linked editions through the pair service with the plain EPUB', async () => {

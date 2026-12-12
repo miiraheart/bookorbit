@@ -70,6 +70,8 @@ export class DiscoverRefreshService {
   politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
   /** The admin's source settings for the run going on: a source turned off is not read. */
   private rules: SourceRules = ALL_SOURCES_ON;
+  /** Told when a run starts and when it ends, so the Jobs area can follow it. */
+  onRunChange: (() => void) | null = null;
 
   constructor(
     private readonly repo: DiscoverRepository,
@@ -112,6 +114,7 @@ export class DiscoverRefreshService {
       feedsFailed: 0,
       stopReason: null,
     };
+    this.onRunChange?.();
     const startedAt = deps.now();
     let checks = 0;
     const snapshotDate = localDate(startedAt);
@@ -169,6 +172,7 @@ export class DiscoverRefreshService {
       this.state.finishedAt = new Date(deps.now()).toISOString();
       this.state.running = false;
       this.cache.clear();
+      this.onRunChange?.();
     }
     return this.status();
   }

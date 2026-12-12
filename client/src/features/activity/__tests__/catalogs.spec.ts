@@ -3,6 +3,7 @@ import { i18n } from '@/i18n'
 import { EN as ACTIVITY_EN } from '../i18n/en'
 import { FR as ACTIVITY_FR } from '../i18n/fr'
 import { ACTIVITY_MESSAGE_ROOT, mergeActivityMessages } from '../i18n'
+import { JOB_TYPES_EN, JOB_TYPES_FR } from '../i18n/job-types'
 import { EN as ROUTE_EN } from '@/features/book-requests/i18n/en'
 import { FR as ROUTE_FR } from '@/features/book-requests/i18n/fr'
 import { RELEASE_ROUTE_MESSAGE_ROOT, mergeReleaseRouteMessages } from '@/features/book-requests/i18n'
@@ -24,6 +25,7 @@ describe('fork catalogs for activity and release routes', () => {
   it('carry the same keys in English and French', () => {
     expect(Object.keys(ACTIVITY_FR).sort()).toEqual(Object.keys(ACTIVITY_EN).sort())
     expect(Object.keys(ROUTE_FR).sort()).toEqual(Object.keys(ROUTE_EN).sort())
+    expect(JSON.stringify(Object.keys(JOB_TYPES_FR['book-complete'].phases))).toBe(JSON.stringify(Object.keys(JOB_TYPES_EN['book-complete'].phases)))
   })
 
   it('compile and read in French, plurals included', () => {
@@ -31,7 +33,7 @@ describe('fork catalogs for activity and release routes', () => {
     mergeReleaseRouteMessages('fr')
     inFrench(() => {
       expect(t(`${ACTIVITY_MESSAGE_ROOT}.failed`, { count: 2 })).toBe('2 tâches en échec')
-      expect(t(`${ACTIVITY_MESSAGE_ROOT}.discoverLists`, { count: 1 })).toBe('1 liste lue')
+      expect(t('jobsArea.types.discover-refresh.completedFailed', { count: 1 })).toBe('Découvrir rempli, 1 liste n’a pas pu être lue.')
       expect(t(`${RELEASE_ROUTE_MESSAGE_ROOT}.sendToClient`, { client: 'qBittorrent', source: 'C411' })).toBe('Envoyer à qBittorrent depuis C411')
     })
   })
