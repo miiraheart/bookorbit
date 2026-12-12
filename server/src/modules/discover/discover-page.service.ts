@@ -34,6 +34,7 @@ import { listFeedKey } from './discover-source-feeds';
 import { DISCOVER_SHELF_LIMITS } from './discover-sources.config';
 import { buildTaste, isRead } from './discover-taste';
 import { DiscoverUserRepository } from './discover-user.repository';
+import { SeriesViewService } from '../series-catalog/series-view.service';
 import { DiscoverRepository } from './discover.repository';
 
 const PAGE_LIMIT: Record<DiscoverShelfShape, number> = {
@@ -86,6 +87,7 @@ export class DiscoverPageService {
     private readonly items: DiscoverItemsService,
     private readonly cache: DiscoverPageCache,
     private readonly sources: DiscoverSourcesRepository,
+    private readonly seriesView: SeriesViewService,
   ) {}
 
   /**
@@ -126,6 +128,24 @@ export class DiscoverPageService {
     });
   }
 
+  /** Her series' next volumes from the series catalogue; an empty list leaves "next in series" to the title numbers. */
+  private async catalogueNext(user: RequestUser) {
+    try {
+      const { rows } = await this.seriesView.mySeries(user);
+      return rows
+        .filter((row) => row.next !== null)
+        .map((row) => ({
+          seriesName: row.name,
+          seriesId: row.seriesId,
+          position: row.next!.position,
+          title: row.next!.title,
+          isbn13: row.next!.isbn13,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
   /** The tab's shared books as this user sees them: her hidden books and authors left out before any shelf is built. */
   private async input(
     user: RequestUser,
@@ -134,17 +154,21 @@ export class DiscoverPageService {
     { preferences, rules }: { preferences: DiscoverShelfPreferences; rules: SourceRules },
   ): Promise<ShelfInput> {
     const today = localDate(this.now());
-    const [scores, snapshot, library] = await Promise.all([
+    const [scores, snapshot, library, catalogueNext] = await Promise.all([
       this.tabScores(user.id),
       this.goodreads.findSnapshot(user.id),
       this.users.readBooks(user.id),
+      this.catalogueNext(user),
     ]);
     const topTabs = [...scores]
       .filter(([, score]) => score > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([key]) => key);
     const shared = await this.shared(tab, today, topTabs);
-    const input = withoutHidden({ tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores) }, hiddenBy(preferences));
+    const input = withoutHidden(
+      { tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores, catalogueNext) },
+      hiddenBy(preferences),
+    );
     const hiddenLists = new Set(preferences.hiddenLists.map((entry) => entry.key));
     return {
       ...input,

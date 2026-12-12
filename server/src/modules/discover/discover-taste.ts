@@ -42,6 +42,20 @@ export interface Taste {
   tabWeights: Map<DiscoverGenreTab, number>;
   /** Her most recent reads rated 4 or 5 on Goodreads, newest first. */
   anchors: TasteAnchor[];
+  /**
+   * The next volume of each series she has started, from the series catalogue (series ids and
+   * Hardcover volumes, novellas and prequels already placed), by folded series name. When it knows a
+   * series, it decides "next" for that series instead of the numbers in Goodreads titles.
+   */
+  seriesNext: Map<string, SeriesNextVolume>;
+}
+
+/** The catalogue's next volume of one of her series. */
+export interface SeriesNextVolume {
+  seriesId: number;
+  position: number | null;
+  title: string;
+  isbn13: string | null;
 }
 
 type ShelfItem = Partial<GoodreadsShelfItem & { source: string }>;
@@ -59,6 +73,7 @@ export function buildTaste(
   snapshot: Record<string, unknown> | null,
   library: readonly LibraryRead[],
   tabScores: ReadonlyMap<DiscoverGenreTab, number>,
+  catalogueNext: readonly ({ seriesName: string } & SeriesNextVolume)[] = [],
 ): Taste {
   const items = (Array.isArray(snapshot?.items) ? snapshot.items : []) as ShelfItem[];
   const authorWeights = new Map<string, number>();
@@ -91,6 +106,7 @@ export function buildTaste(
     readBookIds,
     tabWeights,
     anchors: anchors.map((anchor) => ({ goodreadsId: anchor.goodreadsId, title: anchor.title, authors: anchor.authors, series: anchor.series })),
+    seriesNext: new Map(catalogueNext.map(({ seriesName, ...next }) => [foldName(seriesName), next])),
   };
 }
 
@@ -102,10 +118,20 @@ function authorWeight(taste: Taste, item: StoredDiscoverItem): number {
   return Math.max(0, ...item.authors.map((author) => taste.authorWeights.get(foldName(author)) ?? 0));
 }
 
-/** The volume after the last one she read, or the first one past a gap. */
+/** The title without its "(Series, #n)" tag, folded. */
+function bareTitle(title: string): string {
+  return foldName(title.replace(SERIES_RE, ''));
+}
+
+/**
+ * The next volume of a series she started: the catalogue's next volume when it knows the series
+ * (same position, or same title), else the volume after the last one she read by the title numbers.
+ */
 function isNextVolume(taste: Taste, item: StoredDiscoverItem): boolean {
   const series = seriesOf(item.title);
   if (!series) return false;
+  const next = taste.seriesNext.get(series.name);
+  if (next) return (next.position !== null && next.position === series.index) || bareTitle(item.title) === bareTitle(next.title);
   const read = taste.seriesRead.get(series.name);
   return read !== undefined && series.index > read && series.index <= Math.floor(read) + 1;
 }
