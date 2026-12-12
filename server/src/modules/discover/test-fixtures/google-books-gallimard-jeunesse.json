@@ -1,0 +1,1890 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 224,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "_kEnEgAAQBAJ",
+      "etag": "r3lyHOZQw4c",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/_kEnEgAAQBAJ",
+      "volumeInfo": {
+        "title": "1984 (version abrégée)",
+        "authors": [
+          "George Orwell"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-11-12T00:00:00+01:00",
+        "description": "Le chef-d’œuvre visionnaire de George Orwell en version abrégée. sans réécriture, pour rendre accessibles ce grand classique, avec des notes et un carnet de lecture. Sous la dictature de Big Brother, le Parti exerce un contrôle absolu sur les actes et les pensées de la population. Employé au ministère de la Vérité, Winston Smith rêve secrètement de liberté. Alors qu’il noue une liaison interdite avec une collègue, Julia, il découvre l’existence d’un mystérieux groupe de résistance...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075245760"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075245762"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 224,
+        "printType": "BOOK",
+        "categories": [
+          "Young Adult Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=_kEnEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=_kEnEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=_kEnEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=1&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=_kEnEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=_kEnEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 7.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 7.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=_kEnEgAAQBAJ&rdid=book-_kEnEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 7490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 7490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/1984_version_abr%C3%A9g%C3%A9e-sample-epub.acsm?id=_kEnEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/1984_version_abr%C3%A9g%C3%A9e-sample-pdf.acsm?id=_kEnEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=_kEnEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Le chef-d’œuvre visionnaire de George Orwell en version abrégée. sans réécriture, pour rendre accessibles ce grand classique, avec des notes et un carnet de lecture."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "OzwnEgAAQBAJ",
+      "etag": "87WIS37EFDw",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/OzwnEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Spicy décembre",
+        "authors": [
+          "Claire Castillon"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-11-05T00:00:00+01:00",
+        "description": "Malène a 14 ans et son quotidien a visiblement décidé de tester ses nerfs. Évangeline, l'agente artistique de sa mère, s'incruste dans sa chambre comme dans les tensions familiales. Au collège, la situation empire: à peine en couple avec Liam, celui-ci l'évite sans explication. Quant à Ombrelane, sa pire ennemie, elle a crushé sur son frère! Au Mas solaire des Oliviers marins, on dirait que décembre pique un peu !",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075226158"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075226156"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 114,
+        "printType": "BOOK",
+        "categories": [
+          "Young Adult Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=OzwnEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=OzwnEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=OzwnEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=2&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=OzwnEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=OzwnEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=OzwnEgAAQBAJ&rdid=book-OzwnEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Spicy_d%C3%A9cembre-sample-epub.acsm?id=OzwnEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Spicy_d%C3%A9cembre-sample-pdf.acsm?id=OzwnEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=OzwnEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Malène a 14 ans et son quotidien a visiblement décidé de tester ses nerfs. Évangeline, l&#39;agente artistique de sa mère, s&#39;incruste dans sa chambre comme dans les tensions familiales."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Il8gEgAAQBAJ",
+      "etag": "OINEyWoKvy4",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Il8gEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Les Enfants des Embruns",
+        "authors": [
+          "Jaclyn Moriarty"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-10-22T00:00:00+02:00",
+        "description": "Amitiés improbables, pensionnats rivaux et magie ténébreuse, un bijou de drôlerie et d'inventivité ! Chaque année, un tournoi sportif opposant le très chic pensionnat Fierabras au modeste orphelinat local tient en haleine la ville des Embruns. Mais lorsqu'éclatent les Guerres Chuchotantes avec leur cortège de malheurs et de disparitions d'enfants, fini de jouer! Luciolina, Finlay et les autres vont devoir surmonter leur rivalité légendaire pour braver des forces occultes. Cette troupe improbable sera-t-elle de taille à vaincre les terribles Chuchoteurs? Et qui sont ces deux mystérieux personnages qui veillent dans l'ombre? Une aventure digne de celles de Harry Potter et des orphelins Baudelaire !",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075243964"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075243964"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 380,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=Il8gEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=Il8gEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=Il8gEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=3&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=Il8gEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=Il8gEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=Il8gEgAAQBAJ&rdid=book-Il8gEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Les_Enfants_des_Embruns-sample-epub.acsm?id=Il8gEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Les_Enfants_des_Embruns-sample-pdf.acsm?id=Il8gEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Il8gEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Amitiés improbables, pensionnats rivaux et magie ténébreuse, un bijou de drôlerie et d&#39;inventivité !"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "1iQVEgAAQBAJ",
+      "etag": "rSoTKzS8ItQ",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/1iQVEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Un chant de Noël",
+        "authors": [
+          "Charles Dickens"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-10-22T00:00:00+02:00",
+        "description": "\"Le brouillard et le froid continuaient de croître. Un froid vif, pénétrant, cuisant. [...] Le possesseur d'un jeune et maigre nez, grignoté et mâchonné par le froid comme les os sont rongés par les chiens, se baissa devant le trou de serrure de Scrooge pour le régaler d'un chant de Noël...\" \"J'ai tenté, à travers ce petit livre plein de fantômes, de donner forme à une Idée qui ne doit en aucun cas fâcher mes lecteurs, ni les monter les uns contre les autres, ou contre la saison, ou contre moi-même. Qu'elle hante agréablement leurs maisons, et que personne ne souhaite jamais la faire disparaître.\" Charles Dickens.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075235884"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075235880"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 112,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.2.2.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=1iQVEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=1iQVEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=1iQVEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=4&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=1iQVEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=1iQVEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 5.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 5.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=1iQVEgAAQBAJ&rdid=book-1iQVEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 5990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 5990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Un_chant_de_No%C3%ABl-sample-epub.acsm?id=1iQVEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Un_chant_de_No%C3%ABl-sample-pdf.acsm?id=1iQVEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=1iQVEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Scrooge, un vieil avare vivant à Londres, déteste Noël."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Z_sPEgAAQBAJ",
+      "etag": "IzROwWa1sxE",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Z_sPEgAAQBAJ",
+      "volumeInfo": {
+        "title": "La vie selon Céla",
+        "authors": [
+          "Sara Pennypacker"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-10-15T00:00:00+02:00",
+        "description": "Questions existentielles, amitiés réconfortantes et rebondissements loufoques, par l’autrice de Pax et le petit soldat. À quoi servent les gens ? Telle est la question que se pose Céla Ella Fleurdépine. À devenir célèbre, selon sa mère, Mme la maire de Valfoly. À gagner de l’argent, selon son père, trésorier municipal. Accompagnée d’un blaireau caractériel, d’un garçon qui ne quitte pas sa combinaison de protection et de bibliothécaires inspirants, Céla part en quête de la meilleure réponse possible, déclenchant une folle réaction en chaîne qui mettra la ville sens dessus dessous.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075248051"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075248052"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 284,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=Z_sPEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=Z_sPEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=Z_sPEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=5&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=Z_sPEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=Z_sPEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 7.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 7.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=Z_sPEgAAQBAJ&rdid=book-Z_sPEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 7490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 7490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_vie_selon_C%C3%A9la-sample-epub.acsm?id=Z_sPEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_vie_selon_C%C3%A9la-sample-pdf.acsm?id=Z_sPEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Z_sPEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Questions existentielles, amitiés réconfortantes et rebondissements loufoques, par l’autrice de Pax et le petit soldat. À quoi servent les gens ?"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "H_8PEgAAQBAJ",
+      "etag": "2784PIQUOvo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/H_8PEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Donjons et chatons - (Tome 1) la sentence du Roi",
+        "authors": [
+          "Karim Friha"
+        ],
+        "publisher": "Éditions Gallimard BD",
+        "publishedDate": "2026-10-14T00:00:00+02:00",
+        "description": "Chouchou, chaton trouillard couvé par ses parents, mène une existence paisible au Royaume des chats. Le bon Roi Walter y protège ses sujets des chiens, à l’extérieur, et les étals y sont toujours bien achalandés en croquettes. Jusqu’au jour où Chouchou, injustement accusé de félonie, est banni du royaume aux côtés de Ficelle, chatte errante farouche, et Roquette, intrépide chatvalière en devenir. Les trois chatons ne seront réhabilités qu’à condition de mettre la patte sur un fabuleux trésor. Encore faut-il échapper aux chiens de la forêt, au dragon du mystérieux Miagicien, et surtout, réussir à s’entendre !",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075228145"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075228140"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 101,
+        "printType": "BOOK",
+        "categories": [
+          "Comics & Graphic Novels"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.0.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=H_8PEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=H_8PEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=H_8PEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=6&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=H_8PEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=H_8PEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 11.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 11.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=H_8PEgAAQBAJ&rdid=book-H_8PEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 11990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 11990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Donjons_et_chatons_Tome_1_la_sentence_du-sample-epub.acsm?id=H_8PEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Donjons_et_chatons_Tome_1_la_sentence_du-sample-pdf.acsm?id=H_8PEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=H_8PEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "La sentence du roi des chats est sans appel."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "TrMGEgAAQBAJ",
+      "etag": "IIJYMv7I1E0",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/TrMGEgAAQBAJ",
+      "volumeInfo": {
+        "title": "La trilogie de la Poussière (Tome 3) - Le champ de roses",
+        "authors": [
+          "Philip Pullman"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-09-24T00:00:00+02:00",
+        "description": "Lyra, séparée de son daemon Pan et de son fidèle allié Malcolm, s’est jetée à corps perdu sur les routes de l’Orient, vers ce lieu secret où naît l’imagination et le mystère de la Poussière. Sur terre, sur mer ou dans les airs, son périple est semé de mille dangers, venus d’un Magisterium plus déterminé que jamais à régner sans partage. À qui se fier parmi les espions et les voleurs, les griffons et les sorcières, les vieux amis et les ennemis de toujours ? Au bout de cette quête dans un monde à feu et à sang, une ultime menace attend la jeune femme. Son destin en sera à jamais changé. Trente ans après Les Royaumes du Nord, Philip Pullman mène à son final l’épopée de Lyra Belacqua, 'une des héroïnes les plus marquantes de la littérature de fantasy' (The New York Times Magazine). En 'conteur étincelant' (Télérama), l’auteur britannique déploie sous nos yeux un univers de fiction d’une ampleur inouïe, une véritable saga culte.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075141062"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075141061"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 644,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=TrMGEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=TrMGEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=TrMGEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=7&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=TrMGEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=TrMGEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=TrMGEgAAQBAJ&rdid=book-TrMGEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_trilogie_de_la_Poussi%C3%A8re_Tome_3_Le_c-sample-epub.acsm?id=TrMGEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_trilogie_de_la_Poussi%C3%A8re_Tome_3_Le_c-sample-pdf.acsm?id=TrMGEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=TrMGEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Trente ans après Les Royaumes du Nord, Philip Pullman mène à son final l’épopée de Lyra Belacqua, &#39;une des héroïnes les plus marquantes de la littérature de fantasy&#39; (The New York Times Magazine)."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "mq8NEgAAQBAJ",
+      "etag": "o45I8bchB4E",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/mq8NEgAAQBAJ",
+      "volumeInfo": {
+        "title": "A comme Association - Intégrale 2",
+        "authors": [
+          "Erik L'Homme",
+          "Pierre Bottero"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-09-16T00:00:00+02:00",
+        "description": "Lors d’une mission éprouvante, Ombe sauve la vie d’un loup-garou et en tombe amoureuse. Si son corps est incassable, son coeur, lui, ne l’est pas. Les risques s’aggravent encore quand elle apprend qu’une guerre des clans se prépare... Quant à Jasper, bien décidé à se venger après la terrible attaque dont Ombe et lui ont été victimes, il se lance seul à la poursuite des agresseurs. Lâché par l’Association, il ne peut compter que sur l’aide d’un vampire peureux et d’une goule revêche.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075246118"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075246114"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 417,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=mq8NEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=mq8NEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=mq8NEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=8&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=mq8NEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=mq8NEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=mq8NEgAAQBAJ&rdid=book-mq8NEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/A_comme_Association_Int%C3%A9grale_2-sample-epub.acsm?id=mq8NEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/A_comme_Association_Int%C3%A9grale_2-sample-pdf.acsm?id=mq8NEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=mq8NEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Lâché par l’Association, il ne peut compter que sur l’aide d’un vampire peureux et d’une goule revêche. Une série culte par Erik L’Homme et Pierre Bottero, deux grands maîtres de l’imaginaire."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Z2IGEgAAQBAJ",
+      "etag": "lUn+9DQsc9E",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Z2IGEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Le monde de Lucrèce (Tome 11)",
+        "authors": [
+          "Catel",
+          "Anne Goscinny"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-09-10T00:00:00+02:00",
+        "description": "Un nouveau livre, une soirée à l'Opéra, de belles rencontres... voilà Lucrèce bien occupée. Sans compter qu'entre Boubé qui disparaît et Georges qui oublie le muguet du 1er mai, les adultes n'en ratent pas une. Heureusement, un texto aux Lines, et on en rigole!",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075239721"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "207523972X"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 207,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=Z2IGEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=Z2IGEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=Z2IGEgAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=9&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=Z2IGEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=Z2IGEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=Z2IGEgAAQBAJ&rdid=book-Z2IGEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_monde_de_Lucr%C3%A8ce_Tome_11-sample-epub.acsm?id=Z2IGEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_monde_de_Lucr%C3%A8ce_Tome_11-sample-pdf.acsm?id=Z2IGEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Z2IGEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Un nouveau livre, une soirée à l&#39;Opéra, de belles rencontres... voilà Lucrèce bien occupée."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "NZfYEQAAQBAJ",
+      "etag": "AI64VrGqtAs",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/NZfYEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Lightfall (Tome 4) - L’Entre-deux-Mondes",
+        "authors": [
+          "Tim Probert"
+        ],
+        "publisher": "Éditions Gallimard BD",
+        "publishedDate": "2026-06-10T00:00:00+02:00",
+        "description": "Après avoir survécu à un naufrage, Cad échoue sur les côtes de Pellydir, où il fait la rencontre des Esprits d’Irpa. Quand l’un d'eux le conduit dans l’Entre-deux-Mondes, étrange royaume séparant les vivants des morts, Cad n’a d’autre choix que d’accepter un pacte terrifiant... Pendant ce temps, Béa est retenue prisonnière dans la capitale de l’île, alors que la Fange gagne du terrain et menace de tout détruire. «Une aventure qui rappelle Le Seigneur des Anneaux avec de magnifiques dessins!» (Okapi). «Une saga fantasy de toute beauté!» (Télérama). «Les illustrations sont magnifiques, et l’intrigue palpitante de bout en bout! À dévorer!» (J’aime Lire). «Une aventure pleine de suspense. 250 pages de bonheur» (Mickey Parade Géant). «Une quête haletante et un trait simple mâtiné de couleurs éblouissantes!» (Le Monde des ados). «Voilà un roman graphique fantastique, dans tous les sens du terme!» (France Inter). «Un ouvrage à la hauteur du Seigneur des Anneaux» «C’est de la BD jeunesse et adulte, chacun y trouvera son histoire» (Laetitia GAYET, France Inter). «Une grande saga de fantasy romanesque, servie par des décors oniriques, des dessins ronds et des couleurs chaudes» (LIRE - Le magazine littéraire). «Les illustrations sont magnifiques, et l’intrigue palpitante de bout en bout ! À dévorer !» (J’aime Lire). «Des héros attachants, des bestioles étonnantes, des combats épiques et de l’humour : tous les ingrédients d’une grande et belle série !» (Page des Libraires). C'est aussi accrocheur que “Le Hobbit”, mais encore plus rythmé ! (Le Journal de Mickey). «Une histoire émouvante, drôle et intelligente de Tim Probert, portée par un dessin sublime» (ComixTrip).",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075194617"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075194610"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 262,
+        "printType": "BOOK",
+        "categories": [
+          "Comics & Graphic Novels"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": true,
+          "containsImageBubbles": true,
+          "epubBubbleVersion": "bd6ecd504770863f_A",
+          "imageBubbleVersion": "bd6ecd504770863f_A"
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=NZfYEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=NZfYEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=NZfYEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=10&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=NZfYEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=NZfYEQAAQBAJ",
+        "seriesInfo": {
+          "kind": "books#volume_series_info",
+          "bookDisplayNumber": "4",
+          "volumeSeries": [
+            {
+              "seriesId": "qkQuGwAAABCFXM",
+              "seriesBookType": "COLLECTED_EDITION",
+              "orderNumber": 4
+            }
+          ]
+        }
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=NZfYEQAAQBAJ&rdid=book-NZfYEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Lightfall_Tome_4_L_Entre_deux_Mondes-sample-epub.acsm?id=NZfYEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Lightfall_Tome_4_L_Entre_deux_Mondes-sample-pdf.acsm?id=NZfYEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=NZfYEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Après avoir survécu à un naufrage, Cad échoue sur les côtes de Pellydir, où il fait la rencontre des Esprits d’Irpa."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "he3QEQAAQBAJ",
+      "etag": "cq4DN7oP7jo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/he3QEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Jane Eyre (version abrégée)",
+        "authors": [
+          "Charlotte Brontë"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-05-07T00:00:00+02:00",
+        "description": "Version abrégée",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075244039"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075244030"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 270,
+        "printType": "BOOK",
+        "categories": [
+          "Young Adult Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.3.3.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=he3QEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=he3QEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=he3QEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=11&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=he3QEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=he3QEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 4.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 4.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=he3QEQAAQBAJ&rdid=book-he3QEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 4490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 4490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Jane_Eyre_version_abr%C3%A9g%C3%A9e-sample-epub.acsm?id=he3QEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Jane_Eyre_version_abr%C3%A9g%C3%A9e-sample-pdf.acsm?id=he3QEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=he3QEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Version abrégée"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "zVfJEQAAQBAJ",
+      "etag": "BBPmVOlf/dQ",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/zVfJEQAAQBAJ",
+      "volumeInfo": {
+        "title": "So this is ever after (édition française)",
+        "authors": [
+          "F.T. Lukens"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-04-02T00:00:00+02:00",
+        "description": "\"– Et si je refuse de me marier ? Est-ce que je risque de déclencher une famine ? Une épidémie ? Une sécheresse abominable ? – C’est possible. Je présume également que vous mourrez.\" Arek, l'élu, a enfin accompli la prophétie et vaincu l'Infâme mais, à vrai dire, il n'avait pas trop réfléchi à la suite. Manque de chance, ce n'est qu'une fois à la tête du royaume qu'il découvre la condition qui va avec son titre : se marier avant ses dix-huit ans ou mourir ! Arek a donc trois mois pour trouver le véritable amour... Rien de plus facile, quoi ! Aidé de Matt, son ami de toujours, mage ténébreux et sexy, le jeune roi se lance alors dans cette nouvelle quête qui pourrait bien sérieusement déraper.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075241502"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075241503"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 262,
+        "printType": "BOOK",
+        "categories": [
+          "Young Adult Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.2.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=zVfJEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=zVfJEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=zVfJEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=12&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=zVfJEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=zVfJEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 7.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 7.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=zVfJEQAAQBAJ&rdid=book-zVfJEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 7990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 7990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/So_this_is_ever_after_%C3%A9dition_fran%C3%A7ais-sample-epub.acsm?id=zVfJEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/So_this_is_ever_after_%C3%A9dition_fran%C3%A7ais-sample-pdf.acsm?id=zVfJEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=zVfJEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "&quot;– Et si je refuse de me marier ?"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ffnFEQAAQBAJ",
+      "etag": "C01a/T7RXv8",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ffnFEQAAQBAJ",
+      "volumeInfo": {
+        "title": "L'histoire de Clara",
+        "authors": [
+          "Vincent Cuvellier"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2026-04-02T00:00:00+02:00",
+        "description": "Le récit tendre et bouleversant d’une chaîne humaine pour sauver une vie dans le contexte de la Shoah. « Des bottes montent ! Le bébé ouvre les yeux ! Il se réveille ! Il ne faut pas qu’il pleure ! J’attrape le couffin, je cours, je rentre chez moi, la clé, c’est dans quel sens déjà, je ferme la porte... ouf... les bottes s’arrêtent au troisième étage. Le bébé a toujours les yeux ouverts et me regarde. »",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075242264"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075242267"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 92,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=ffnFEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=ffnFEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=ffnFEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=13&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=ffnFEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=ffnFEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 4.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 4.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=ffnFEQAAQBAJ&rdid=book-ffnFEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 4990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 4990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/L_histoire_de_Clara-sample-epub.acsm?id=ffnFEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/L_histoire_de_Clara-sample-pdf.acsm?id=ffnFEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ffnFEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Le récit tendre et bouleversant d’une chaîne humaine pour sauver une vie dans le contexte de la Shoah. « Des bottes montent !"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "_zWhEQAAQBAJ",
+      "etag": "PECKwGTDf7M",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/_zWhEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Le Journal de Mobu (Tome 2) - Prendre son envol",
+        "authors": [
+          "Kathy Lam"
+        ],
+        "publisher": "Éditions Gallimard BD",
+        "publishedDate": "2026-02-04T00:00:00+01:00",
+        "description": "Une vie de chat... au boulot ! Mobu est dorénavant une fidèle salariée du Chat-chat café ! La chatte, si anxieuse de nature, pensait enfin être tranquille... mais de nouveaux défis se mettent en travers de ses pattes. D’abord enquêtrice à la recherche d’un mystérieux voleur de pain de mie, puis livreuse au beau milieu d’un festival de musique, elle finira même par faire une apparition inattendue sur scène ! À sa façon, mignonne et maladroite, Mobu apprend, grandit et prend son envol.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075233668"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075233667"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 164,
+        "printType": "BOOK",
+        "categories": [
+          "Pets"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": true,
+          "containsImageBubbles": true,
+          "epubBubbleVersion": "66b86fcf8783bec9_A",
+          "imageBubbleVersion": "66b86fcf8783bec9_A"
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=_zWhEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=_zWhEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=_zWhEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=14&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=_zWhEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=_zWhEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 9.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 9.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=_zWhEQAAQBAJ&rdid=book-_zWhEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 9490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 9490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_Journal_de_Mobu_Tome_2_Prendre_son_en-sample-epub.acsm?id=_zWhEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_Journal_de_Mobu_Tome_2_Prendre_son_en-sample-pdf.acsm?id=_zWhEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=_zWhEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Mobu est dorénavant une fidèle salariée du Chat-chat café !"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "VNazEQAAQBAJ",
+      "etag": "hSjbQMiswGk",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/VNazEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Astéroïde",
+        "authors": [
+          "Paul Rey"
+        ],
+        "publisher": "Éditions Gallimard BD",
+        "publishedDate": "2026-01-14T00:00:00+01:00",
+        "description": "La vie sur un astéroïde, quel ennui! Arthur et Gabi ne rêvent que de sécher les cours de Lithium, leur robot-prof, pour aller découvrir les confins de l'univers. Quand un pirate de l'espace sans foi ni loi débarque sur leur caillou, c'est une occasion inespérée... L'aventure interstellaire est à portée de main!",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075218375"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075218374"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 113,
+        "printType": "BOOK",
+        "categories": [
+          "Comics & Graphic Novels"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": true,
+          "containsImageBubbles": true,
+          "epubBubbleVersion": "705ab91154345141_A",
+          "imageBubbleVersion": "705ab91154345141_A"
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=VNazEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=VNazEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=VNazEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=15&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=VNazEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=VNazEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=VNazEQAAQBAJ&rdid=book-VNazEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Ast%C3%A9ro%C3%AFde-sample-epub.acsm?id=VNazEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Ast%C3%A9ro%C3%AFde-sample-pdf.acsm?id=VNazEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=VNazEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "La vie sur un astéroïde, quel ennui!"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "KbpzEQAAQBAJ",
+      "etag": "VzUTD/WBiNM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/KbpzEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Le secret de Golden Island - Prix Jeunesse Quais du Polar 2026",
+        "authors": [
+          "Natasha Farrant"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2025-08-28T00:00:00+02:00",
+        "description": "Roman récompensé par le Prix Jeunesse Quais du Polar / Ville de Lyon 2026. Céleste est inconsolable depuis l’accident de son grand-père adoré. Iakov, lui, a débarqué en Angleterre d’un pays en guerre et sa mère et sa sœur lui manquent terriblement. Leur rencontre marque le début d’une amitié sincère. Le jour où un incroyable concours est organisé, ils se lancent à l’aventure. Le trophée : Golden Island, l’île fabuleuse et secrète que le grand-père de Céleste allait explorer enfant. Mais pourront-ils la gagner, surtout contre des adultes ?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075222457"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075222452"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 220,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=KbpzEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=KbpzEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=KbpzEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=16&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=KbpzEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=KbpzEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 11.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 11.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=KbpzEQAAQBAJ&rdid=book-KbpzEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 11990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 11990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_secret_de_Golden_Island_Prix_Jeunesse-sample-epub.acsm?id=KbpzEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_secret_de_Golden_Island_Prix_Jeunesse-sample-pdf.acsm?id=KbpzEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=KbpzEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Roman récompensé par le Prix Jeunesse Quais du Polar / Ville de Lyon 2026."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "2PhZEQAAQBAJ",
+      "etag": "szU3+igWsKI",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/2PhZEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Enquête au collège ,tome",
+        "authors": [
+          "Jean-Philippe Arrou-Vignod",
+          "Joël Legars"
+        ],
+        "publisher": "Éditions Gallimard BD",
+        "publishedDate": "2025-06-04T00:00:00+02:00",
+        "description": "Un séjour à Venise! C'est le prix du concours que viennent de remporter Rémi Pharamon, Mathilde Blondin et Pierre-Paul de Culbert, surnommé P.P. Cul-Vert. Accompagnés de leur professeur, les trois collégiens prennent le train de nuit pour l'Italie. Mais, au matin, le professeur a mystérieusement disparu... Livrés à eux-mêmes en plein carnaval vénitien, le trio se lance à la poursuite des ravisseurs.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075208284"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "207520828X"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 89,
+        "printType": "BOOK",
+        "categories": [
+          "Comics & Graphic Novels"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": true,
+          "containsImageBubbles": true,
+          "epubBubbleVersion": "efe870362b07942e_A",
+          "imageBubbleVersion": "efe870362b07942e_A"
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=2PhZEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=2PhZEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=2PhZEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=17&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=2PhZEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=2PhZEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 11.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 11.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=2PhZEQAAQBAJ&rdid=book-2PhZEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 11990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 11990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Enqu%C3%AAte_au_coll%C3%A8ge_tome-sample-epub.acsm?id=2PhZEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Enqu%C3%AAte_au_coll%C3%A8ge_tome-sample-pdf.acsm?id=2PhZEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=2PhZEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Un séjour à Venise!"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "PjheEQAAQBAJ",
+      "etag": "059yq12RUe0",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/PjheEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Le livre des étoiles (Tome 5) - La magie des korrigans",
+        "authors": [
+          "Jimmy Blin"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2025-05-29T00:00:00+02:00",
+        "description": "Tout a changé pour Guillemot de Troil. Après deux ans de captivité chez les Korrigans, dont il n’a aucun souvenir, il doit apprendre à vivre avec une nouvelle famille et surtout... sans le pouvoir des Graphèmes. Et voilà que Maître Oadehar est enlevé ! Avec ou sans magie, Guillemot n’hésite pas à partir à sa recherche. Entre une armée d’Orks et des prêtres sanguinaires, le jeune garçon et ses amis vont affronter un Monde Incertain plus menaçant que jamais... Une nouvelle aventure du Livre des Étoiles, imaginée par Jimmy Blin, d’après l’œuvre d’Erik L’Homme.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075218665"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075218668"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 223,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=PjheEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=PjheEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=PjheEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=18&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=PjheEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=PjheEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 9.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 9.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=PjheEQAAQBAJ&rdid=book-PjheEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 9490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 9490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_livre_des_%C3%A9toiles_Tome_5_La_magie_de-sample-epub.acsm?id=PjheEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_livre_des_%C3%A9toiles_Tome_5_La_magie_de-sample-pdf.acsm?id=PjheEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=PjheEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Une nouvelle aventure du Livre des Étoiles, imaginée par Jimmy Blin, d’après l’œuvre d’Erik L’Homme."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "q6kyEQAAQBAJ",
+      "etag": "gdf6SX43sP0",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/q6kyEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Au nom de Chris - Prix Vendredi",
+        "authors": [
+          "Claudine Desmarteau"
+        ],
+        "publisher": "Gallimard Jeunesse",
+        "publishedDate": "2025-02-13T00:00:00+01:00",
+        "description": "Prix Vendredi 2023. Adrien vit avec une mère célibataire qui le surprotège. Solitaire et angoissé, il est victime de harcèlement au collège. Une nuit dans la forêt, Adrien rencontre Chris, un personnage énigmatique. Impressionné par son esprit fort et marginal, Adrien lui accorde toute sa confiance. L'emprise s'installe. Qui est vraiment Chris ? Jusqu'où Adrien le suivra-t-il ?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782075219440"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2075219443"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 267,
+        "printType": "BOOK",
+        "categories": [
+          "Young Adult Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=q6kyEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=q6kyEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=q6kyEQAAQBAJ&printsec=frontcover&dq=inpublisher:Gallimard+inpublisher:Jeunesse&hl=&as_pt=BOOKS&cd=19&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=q6kyEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=q6kyEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 6.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 6.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=q6kyEQAAQBAJ&rdid=book-q6kyEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 6490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 6490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Au_nom_de_Chris_Prix_Vendredi-sample-epub.acsm?id=q6kyEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Au_nom_de_Chris_Prix_Vendredi-sample-pdf.acsm?id=q6kyEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=q6kyEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Prix Vendredi 2023."
+      }
+    }
+  ]
+}

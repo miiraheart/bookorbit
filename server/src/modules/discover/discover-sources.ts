@@ -7,7 +7,8 @@ import {
 } from '@bookorbit/types';
 
 import { APPLE_CHARTS } from './discover-apple.config';
-import { GOOGLE_BOOKS_QUERIES } from './discover-google-books.config';
+import { BNF_REQUESTS_PER_RUN } from './discover-bnf.config';
+import { GOOGLE_BOOKS_LIMITS } from './discover-google-books.config';
 import { DISCOVER_MATCHING } from './discover-french.config';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { NOOSFERE_LIMITS } from './discover-noosfere.config';
@@ -27,6 +28,7 @@ const PREFIXES: Record<DiscoverSourceKey, readonly string[]> = {
   livraddict: ['la:'],
   paris: ['pa:'],
   hardcover: [],
+  'bnf-nouveautes': ['bn:'],
 };
 
 /** At most this many requests a night per source (lookups and book checks are counted with Goodreads). */
@@ -37,18 +39,19 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
   'goodreads-prizes': 57,
   'wikipedia-prizes': 4,
   'apple-fr': APPLE_CHARTS.length,
-  'google-books': GOOGLE_BOOKS_QUERIES.length,
+  'google-books': GOOGLE_BOOKS_LIMITS.queriesPerNight,
   noosfere: NOOSFERE_LIMITS.months + NOOSFERE_LIMITS.bookPagesPerRun,
   livraddict: READER_LISTS.livraddictPerNight,
   paris: 1,
   hardcover: 0,
+  'bnf-nouveautes': BNF_REQUESTS_PER_RUN,
 };
 
 /** Goodreads lookups and book checks a night, shared by every source that matches books to Goodreads. */
 export const MATCHING_REQUESTS = DISCOVER_MATCHING.lookupsPerRun + DISCOVER_OWNERSHIP.checksPerNight;
 
 /** Read in the slow afternoon slot instead of the nightly pass. */
-export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict']);
+export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict', 'bnf-nouveautes']);
 
 export const AVAILABLE_SOURCES: ReadonlySet<DiscoverSourceKey> = new Set(DISCOVER_SOURCE_KEYS.filter((key) => key !== 'hardcover'));
 
@@ -113,7 +116,8 @@ const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey
   'top-week': ['goodreads-charts', 'apple-fr'],
   'top-month': ['goodreads-charts', 'apple-fr'],
   'top-year': ['goodreads-charts', 'apple-fr'],
-  'new-releases': ['goodreads-genres', 'google-books', 'noosfere'],
+  'new-releases': ['goodreads-genres', 'google-books', 'noosfere', 'bnf-nouveautes'],
+  'coming-soon': ['bnf-nouveautes', 'google-books'],
   'award-winners': ['goodreads-prizes', 'wikipedia-prizes'],
   'award-nominees': ['goodreads-prizes'],
   'worth-the-hype': ['goodreads-charts', 'goodreads-genres'],

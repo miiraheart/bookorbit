@@ -30,10 +30,10 @@ export const DISCOVER_ITEM_SOURCE = "discover";
 
 /**
  * What kind of page a stored entry came from: a genre's weekly most read (`trending`), an award page,
- * the site-wide most read charts (`chart`), new releases, a genre's all-time popular shelf, a public
- * list, or the popular-by-publication-date pages (`dated`).
+ * the site-wide most read charts (`chart`), new releases, books announced and not out yet (`soon`), a
+ * genre's all-time popular shelf, a public list, or the popular-by-publication-date pages (`dated`).
  */
-export type DiscoverShelf = "trending" | "award" | "chart" | "new" | "popular" | "list" | "dated";
+export type DiscoverShelf = "trending" | "award" | "chart" | "new" | "soon" | "popular" | "list" | "dated";
 
 export type DiscoverAwardRole = "winner" | "nominee";
 
@@ -48,6 +48,7 @@ export const DISCOVER_SHELF_KEYS = [
   "top-month",
   "top-year",
   "new-releases",
+  "coming-soon",
   "award-winners",
   "award-nominees",
   "worth-the-hype",
@@ -386,6 +387,7 @@ export const DISCOVER_SOURCE_KEYS = [
   "livraddict",
   "paris",
   "hardcover",
+  "bnf-nouveautes",
 ] as const;
 
 export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];

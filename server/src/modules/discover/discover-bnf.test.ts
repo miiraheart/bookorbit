@@ -1,0 +1,171 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { describe, expect, it } from 'vitest';
+
+import { BNF_FEED_KEYS, BNF_PUBLISHERS, BNF_REQUESTS_PER_RUN, bnfCacheKey, bnfPagePath, bnfSearchPath } from './discover-bnf.config';
+import { bnfFeeds, bnfTab, readBnfPublisher, refreshBnfPublishers } from './discover-bnf-feeds';
+import type { DiscoverFetcher } from './discover-fetcher';
+import { DiscoverFrenchPass } from './discover-french-pass';
+import { sourceStopKey } from './discover-source-stops';
+import { TitleMatcher, type StoredMatch } from './discover-title-matcher';
+import { bnfCoverUrl, parseBnfResults, parseBnfSessionId } from './parsers/bnf.parser';
+
+const NOW = new Date('2026-12-12T03:30:00Z');
+const page = (name: string) => readFileSync(join(__dirname, 'test-fixtures', name), 'utf8');
+const SESSION = '831970E8CCBC9742945333DD4FAE2BD8';
+const EMPTY = `<a href="/accueil;jsessionid=${SESSION}">x</a>\n<script>\n var session = {"NouveautesEditeursUserSession":{"lastSearch":{"livresToDetail":{"livreModel":[],"numFound":0}}}};\n</script>\n`;
+const publisher = (id: string) => BNF_PUBLISHERS.find((entry) => entry.id === id)!;
+
+/** Gallimard answers its two fixture pages, Albin Michel its own, every other house nothing. */
+function site(path: string, last: { id: string }): string | null {
+  if (path.startsWith('/book/auto_complete')) return '[]';
+  if (path === '/accueil') return page('bnf-gallimard-p1.html');
+  const id = new URLSearchParams(path.split('?')[1]).get('refineValue');
+  if (id) last.id = id;
+  const second = path.includes('action=CHG_PAGE');
+  if (last.id === '33748') return page(second ? 'bnf-gallimard-p2.html' : 'bnf-gallimard-p1.html');
+  if (last.id === '7858' && !second) return page('bnf-albin-michel.html');
+  return EMPTY;
+}
+
+function setup(serve?: (path: string) => string | null | Error) {
+  const last = { id: '' };
+  const answerFor = serve ?? ((path: string) => site(path, last));
+  const paths: string[] = [];
+  const sources = new Map<string, unknown>();
+  const known = new Map<string, StoredMatch>();
+  const fetcher = {
+    requests: 0,
+    page: (path: string) => {
+      paths.push(path);
+      const answer = answerFor(path);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+  } as unknown as DiscoverFetcher;
+  const cache = {
+    sources: (keys: readonly string[]) => Promise.resolve(new Map(keys.filter((key) => sources.has(key)).map((key) => [key, sources.get(key)]))),
+    saveSource: (key: string, data: unknown) => {
+      sources.set(key, data);
+      return Promise.resolve();
+    },
+  };
+  const store = {
+    matches: () => Promise.resolve(known),
+    saveMatch: (key: string, goodreadsId: string | null, now: Date) => {
+      known.set(key, { goodreadsId, checkedAt: now });
+      return Promise.resolve();
+    },
+  };
+  return { fetcher, cache, sources, paths, matcher: new TitleMatcher(fetcher, store, () => NOW.getTime(), 4) };
+}
+
+describe('BnF Nouveautes Editeurs', () => {
+  it('reads the session id and the announcements the page embeds, with ISBN, day, publisher, collection and cover', () => {
+    expect(parseBnfSessionId(page('bnf-gallimard-p1.html'))).toBe(SESSION);
+    expect(parseBnfSessionId('<html></html>')).toBeNull();
+    const results = parseBnfResults(page('bnf-gallimard-p1.html'))!;
+    expect(results.total).toBe(276);
+    expect(results.books).toHaveLength(20);
+    expect(results.books[0]).toEqual({
+      isbn13: '9782073063601',
+      title: 'Three Shattered Souls',
+      author: 'Mai Corland',
+      publisher: 'Éditions Gallimard',
+      coverUrl: bnfCoverUrl('1350723'),
+      publishedDate: '2027-01-21',
+      collection: 'OLYMPE',
+      youth: false,
+      reissue: false,
+    });
+    expect(results.books[0].coverUrl).toBe(
+      'https://nouveautes-editeurs.bnf.fr/image.html?app=NE&idImage=1350723&maxlargeur=200&maxhauteur=360&couverture=1&type=thumbnaildetail&typeDoc=4',
+    );
+    expect(parseBnfResults('<html><body>Erreur</body></html>')).toBeNull();
+  });
+
+  it("keeps adult titles in the publisher's tab, and for Gallimard only its fiction collections", () => {
+    const albin = parseBnfResults(page('bnf-albin-michel.html'))!.books;
+    const vampires = albin.find((book) => book.title === 'Les Vampires')!;
+    expect(vampires.youth).toBe(true);
+    expect(bnfTab(publisher('7858'), vampires)).toBeNull();
+    expect(bnfTab(publisher('7858'), albin[0])).toBe('literary-fiction');
+    expect(
+      bnfTab(
+        publisher('7858'),
+        albin.find((book) => book.collection === 'Koda')!,
+      ),
+    ).toBeNull();
+    const gallimard = parseBnfResults(page('bnf-gallimard-p1.html'))!.books;
+    expect(gallimard.slice(0, 6).map((book) => bnfTab(publisher('33748'), book))).toEqual([
+      null,
+      'literary-fiction',
+      'literary-fiction',
+      null,
+      'literary-fiction',
+      'literary-fiction',
+    ]);
+  });
+
+  it('opens a session, filters by publisher, and reads page 2 only while page 1 stays inside the 60 days', async () => {
+    const { fetcher, paths } = setup();
+    const books = await readBnfPublisher(fetcher, publisher('33748'), NOW.getTime());
+    expect(paths).toEqual(['/accueil', bnfSearchPath(SESSION, publisher('33748')), bnfPagePath(SESSION, 2)]);
+    expect(paths[1]).toBe(
+      `/accueil;jsessionid=${SESSION}?action=ADD_FILTER&category=EDITEUR&refineValue=33748&modeAffichage=gridMode&onRebondBySearch=true`,
+    );
+    expect(books).toHaveLength(40);
+    const later = setup();
+    await readBnfPublisher(later.fetcher, publisher('33748'), Date.parse('2027-01-20T00:00:00Z'));
+    expect(later.paths).toHaveLength(2);
+  });
+
+  it('refuses a home page with no session and a results page with no embedded list', async () => {
+    const noSession = setup(() => '<html></html>');
+    await expect(readBnfPublisher(noSession.fetcher, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF session id');
+    const broken = setup((path) => (path === '/accueil' ? page('bnf-gallimard-p1.html') : '<html>Erreur</html>'));
+    await expect(readBnfPublisher(broken.fetcher, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF results page for Gallimard');
+  });
+
+  it('reads three stale publishers a run within its budget, then the next three, and builds new and coming soon shelves', async () => {
+    const { fetcher, cache, sources, paths, matcher } = setup();
+    await refreshBnfPublishers(fetcher, cache, NOW);
+    expect(paths.length).toBeLessThanOrEqual(BNF_REQUESTS_PER_RUN);
+    expect([...sources.keys()]).toEqual(['33748', '7858', '13300'].map((id) => bnfCacheKey({ id })));
+    paths.length = 0;
+    await refreshBnfPublishers(fetcher, cache, NOW);
+    expect(paths.filter((path) => path.includes('refineValue')).map((path) => new URLSearchParams(path.split('?')[1]).get('refineValue'))).toEqual([
+      '29655',
+      '831',
+      '14037',
+    ]);
+    const { recent, soon } = await bnfFeeds(cache, matcher, NOW);
+    expect(soon).toMatchObject({ feedKey: BNF_FEED_KEYS.soon, shelf: 'soon', language: 'fr', minBooks: 0 });
+    expect(soon.entries.map((entry) => [entry.book.title, entry.tab, entry.rank])).toEqual([
+      ['Les filles du Citron', 'literary-fiction', 1],
+      ["Au loin s'en vont les braves", 'literary-fiction', 2],
+    ]);
+    expect(recent).toMatchObject({ feedKey: BNF_FEED_KEYS.recent, shelf: 'new', language: 'fr' });
+    const titles = recent.entries.map((entry) => entry.book.title);
+    expect(titles.slice(0, 2)).toEqual(['Correspondance', "Le Christ s'est arrêté à Eboli"]);
+    expect(titles).not.toContain('Les Vampires');
+    expect(titles).not.toContain('Le Neveu de Steve Jobs');
+    expect(titles).toContain('Le Journal spirituel du pape François');
+  });
+
+  it('stops itself for a day on any error from the site, then sends nothing', async () => {
+    const { fetcher, cache, sources, paths, matcher } = setup(() => new Error('socket hang up'));
+    const pass = new DiscoverFrenchPass(
+      fetcher,
+      matcher,
+      cache,
+      () => Promise.resolve(true),
+      () => NOW.getTime(),
+    );
+    await pass.bnf(NOW);
+    expect(sources.get(sourceStopKey('bnf-nouveautes'))).toMatchObject({ reason: 'socket hang up' });
+    paths.length = 0;
+    await pass.bnf(NOW);
+    expect(paths).toEqual([]);
+  });
+});
