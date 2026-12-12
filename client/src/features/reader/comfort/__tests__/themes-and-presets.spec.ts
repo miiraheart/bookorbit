@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { COMFORT_FONTS, EPUB_FONT_SIZE_MAX, EPUB_FONT_SIZE_MIN, findComfortFont } from '@bookorbit/types'
+import { COMFORT_FONTS, EPUB_FONT_SIZE_MAX, EPUB_FONT_SIZE_MIN, EPUB_READER_DEFAULTS, findComfortFont } from '@bookorbit/types'
 import { comfortThemes } from '../../epub/constants/themes'
 import { contrastRatio, meetsTextContrast } from '../lib/contrast'
 import { customThemeToTheme, newCustomThemeId, resolveTheme } from '../lib/custom-themes'
@@ -57,20 +57,27 @@ describe('custom themes', () => {
 })
 
 describe('presets and sizes', () => {
-  it('sets the dyslexia values: OpenDyslexic, larger text, spacing, left aligned, cream', () => {
+  it('sets the dyslexia values: OpenDyslexic, larger text, spacing, left aligned', () => {
     const preset = comfortPreset('dyslexia', { fontSize: 16 })
     expect(findComfortFont(preset.look.fontFamily)?.id).toBe('opendyslexic')
-    expect(preset.look).toMatchObject({ fontSize: 20, justify: false, hyphenate: false, themeName: 'cream', letterSpacing: 0.05, wordSpacing: 0.2 })
+    expect(preset.look).toMatchObject({ fontSize: 20, justify: false, hyphenate: false, letterSpacing: 0.05, wordSpacing: 0.2 })
     expect(preset.comfort).toMatchObject({ plainAlignment: true })
     expect(comfortPreset('dyslexia', { fontSize: 40 }).look.fontSize).toBe(40)
   })
 
-  it('sets the ADHD values: Atkinson, line focus, bold word starts, calm page', () => {
+  it('sets the ADHD values: Atkinson, line focus, bold word starts', () => {
     const preset = comfortPreset('adhd', { fontSize: 18 })
     expect(findComfortFont(preset.look.fontFamily)?.id).toBe('atkinson-next')
-    expect(preset.look.themeName).toBe('pale-blue')
     expect(preset.comfort).toMatchObject({ lineFocus: true, bionicReading: true })
     expect(preset.look).not.toHaveProperty('fontSize')
+  })
+
+  it.each(['dyslexia', 'adhd'] as const)('keeps the page colour and dark mode a reader chose when the %s preset is applied', (id) => {
+    const reading = { ...EPUB_READER_DEFAULTS, themeName: 'sepia', isDark: true }
+    const preset = comfortPreset(id, reading)
+    expect(preset.look).not.toHaveProperty('isDark')
+    expect(preset.look).not.toHaveProperty('themeName')
+    expect({ ...reading, ...preset.look }).toMatchObject({ themeName: 'sepia', isDark: true })
   })
 
   it('reaches 72 in growing steps and clamps there', () => {
