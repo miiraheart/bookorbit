@@ -9,7 +9,6 @@ import {
   type WordLookupRequest,
   type WordLookupResult,
   type WordProviderStatus,
-  type WordVerbForm,
 } from '@bookorbit/types';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
@@ -17,6 +16,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ReversoClient } from './reverso/reverso.client';
 import { ReversoUnavailableError } from './reverso/reverso.pacer';
 import { normalizeWord, verbFormsOf, type ParsedTranslation } from './reverso/reverso.parse';
+import { needsSentence, readWord, sentenceReadsAsOther, type VerbMatch } from './reverso/word-reading';
 import { WordsCacheRepository } from './words-cache.repository';
 
 const DIRECTION: WordDirection = 'fr-en';
@@ -52,12 +52,6 @@ interface VerbAnswer {
   table: WordConjugation | null;
 }
 
-interface VerbInfo {
-  lemma: string;
-  verbForms: WordVerbForm[];
-  conjugation: WordConjugation | null;
-}
-
 @Injectable()
 export class WordsLookupService {
   private readonly logger = new Logger(WordsLookupService.name);
@@ -89,20 +83,15 @@ export class WordsLookupService {
           ? await this.reverso.translateSegment(word, sentence || word, wordPos, DIRECTION)
           : await this.reverso.translateWord(word, sentence || word, wordPos, DIRECTION));
       if (!fromCache) await this.cache.put(kind, key, parsed);
-      const verb = phrase ? { info: null, cached: true } : await this.verbOf(word).catch(unavailableAsNoVerb);
-      const { translations, examples, pos } = parsed;
-      return {
-        word,
-        lemma: verb.info?.lemma ?? word,
-        pos: pos ?? (verb.info ? 'v' : null),
-        verbForms: verb.info?.verbForms ?? [],
-        conjugation: verb.info?.conjugation ?? null,
-        translations,
-        examples,
-        phrase,
-        provider: this.reverso.status(),
-        cached: !!fromCache && verb.cached,
-      };
+      const base = { word, examples: parsed.examples, phrase, provider: this.reverso.status() };
+      if (phrase) {
+        const plain = { lemma: word, pos: null, verbForms: [], conjugation: null, alsoVerb: null };
+        return { ...base, ...plain, translations: parsed.translations, cached: !!fromCache };
+      }
+      const verb = await this.verbOf(word).catch(unavailableAsNoVerb);
+      const sentenceCheck = needsSentence(parsed, verb.match) ? await this.sentenceSaysOther(parsed, word, sentence, wordPos) : null;
+      const reading = readWord(word, parsed, verb.match, sentenceCheck?.other ?? false);
+      return { ...base, ...reading, provider: this.reverso.status(), cached: !!fromCache && verb.cached && (sentenceCheck?.cached ?? true) };
     } catch (error) {
       if (!(error instanceof ReversoUnavailableError)) throw error;
       return { ...emptyLookup(word, phrase), provider: error.status, cached: false };
@@ -113,15 +102,29 @@ export class WordsLookupService {
    * Asks Reverso's conjugator about the written word. Its answer counts only when the word is one
    * of the table's forms: for a noun it shows the nearest verb (`maison` gives `mailler`).
    */
-  private async verbOf(word: string): Promise<{ info: VerbInfo | null; cached: boolean }> {
+  private async verbOf(word: string): Promise<{ match: VerbMatch | null; cached: boolean }> {
     const key = verbKey(word);
     const cached = await this.cache.take<VerbAnswer>('verb', key);
     const table = cached ? cached.table : await this.reverso.conjugation(normalizeWord(word));
     if (!cached) await this.cache.put('verb', key, { table } satisfies VerbAnswer);
     const verbForms = table ? verbFormsOf(table, word) : [];
-    if (!table || verbForms.length === 0) return { info: null, cached: !!cached };
+    if (!table || verbForms.length === 0) return { match: null, cached: !!cached };
     if (!cached) await this.cache.put('conjugation', conjugationKey(table.infinitive), table, true);
-    return { info: { lemma: table.infinitive, verbForms, conjugation: table }, cached: !!cached };
+    return { match: { table, verbForms }, cached: !!cached };
+  }
+
+  /** Reverso's translation of the words around this one, asked only when the reading is ambiguous. */
+  private async sentenceSaysOther(
+    parsed: ParsedTranslation,
+    word: string,
+    sentence: string,
+    wordPos: number,
+  ): Promise<{ other: boolean; cached: boolean }> {
+    const key = lookupKey(word, sentence || word);
+    const cached = await this.cache.take<ParsedTranslation>('segment', key);
+    const segment = cached ?? (await this.reverso.translateSegment(word, sentence || word, wordPos, DIRECTION).catch(unavailableAsNull));
+    if (!cached && segment) await this.cache.put('segment', key, segment);
+    return { other: sentenceReadsAsOther(parsed, segment), cached: !!cached };
   }
 
   /** The table a saved verb belongs to, only if a lookup already brought it: no Reverso request. */
@@ -133,6 +136,7 @@ export class WordsLookupService {
   async keepLookup(word: string, sentence: string): Promise<void> {
     await this.cache.keep(isPhrase(word) ? 'segment' : 'translate', lookupKey(word, sentence || word));
     if (!isPhrase(word)) await this.cache.keep('verb', verbKey(word));
+    if (!isPhrase(word)) await this.cache.keep('segment', lookupKey(word, sentence || word));
   }
 
   @SystemCron(CronExpression.EVERY_DAY_AT_4AM)
@@ -148,11 +152,16 @@ export class WordsLookupService {
 }
 
 function emptyLookup(word: string, phrase: boolean): Omit<WordLookupResult, 'provider' | 'cached'> {
-  return { word, lemma: word, pos: null, verbForms: [], conjugation: null, translations: [], examples: [], phrase };
+  return { word, lemma: word, pos: null, verbForms: [], conjugation: null, alsoVerb: null, translations: [], examples: [], phrase };
 }
 
 /** Translations still show when only the conjugator failed. */
-function unavailableAsNoVerb(error: unknown): { info: null; cached: false } {
-  if (error instanceof ReversoUnavailableError) return { info: null, cached: false };
+function unavailableAsNoVerb(error: unknown): { match: null; cached: false } {
+  if (error instanceof ReversoUnavailableError) return { match: null, cached: false };
+  throw error;
+}
+
+function unavailableAsNull(error: unknown): null {
+  if (error instanceof ReversoUnavailableError) return null;
   throw error;
 }

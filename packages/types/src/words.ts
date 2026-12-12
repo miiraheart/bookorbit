@@ -75,8 +75,10 @@ export interface WordLookupResult {
   examples: WordExample[];
   /** True when the selection had several words and Reverso translated it as a phrase. */
   phrase: boolean;
-  /** Reverso's conjugation table, when the word is a verb form. */
+  /** Reverso's conjugation table, when the word is read as a verb form. */
   conjugation: WordConjugation | null;
+  /** A verb reading Reverso's conjugator also knows when the word is read as a noun here (étoiles: tu étoiles, from étoiler). */
+  alsoVerb: { infinitive: string; verbForms: WordVerbForm[] } | null;
   provider: WordProviderStatus;
   cached: boolean;
 }

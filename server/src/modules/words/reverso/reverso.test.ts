@@ -17,7 +17,11 @@ describe('Reverso parsing (saved real replies)', () => {
   it('reads a verb: translations by frequency, examples with only the em marks kept', () => {
     const parsed = parseTranslation(JSON.parse(fixture('translate-word-chuchotait.json')));
     expect(parsed.translations[0]).toEqual({ text: 'whispered', count: 227, pos: null });
-    expect(parsed.pos).toBe('v');
+    expect(parsed.pos).toBeNull();
+    expect(parsed.entries?.map((e) => [e.headword, e.isBaseForm, e.pos])).toEqual([
+      ['chuchotait', false, null],
+      ['chuchoter', true, 'v'],
+    ]);
     expect(parsed.translations.map((t) => t.text)).not.toContain('...');
     expect(parsed.examples.length).toBeGreaterThan(0);
     expect(parsed.examples[0]!.source).toContain('<em>chuchotait</em>');

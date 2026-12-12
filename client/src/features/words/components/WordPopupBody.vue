@@ -32,6 +32,13 @@ const reading = computed(() => {
   }
 })
 
+/** The verb reading set aside, e.g. "Also a verb form: Indicatif Présent, tu, of étoiler". */
+const alsoVerb = computed(() => {
+  const also = p.result.value?.alsoVerb
+  const form = also?.verbForms[0]
+  return also && form ? wt('alsoVerb', { form: verbFormLine(form), infinitive: also.infinitive }) : null
+})
+
 function retryTime(iso: string | null): string {
   return iso ? d(new Date(iso), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''
 }
@@ -49,6 +56,7 @@ const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text
         <span v-if="reading.detail">{{ reading.detail }}</span>
       </p>
       <p v-else-if="p.result.value?.phrase" class="text-xs text-muted-foreground">{{ wt('phrase') }}</p>
+      <p v-if="alsoVerb" class="mt-0.5 text-[11px] text-muted-foreground" data-testid="word-also-verb">{{ alsoVerb }}</p>
     </header>
 
     <div v-if="p.loading.value" class="flex items-center gap-2 text-muted-foreground"><Loader2 :size="14" class="animate-spin" />{{ wt('loading') }}</div>

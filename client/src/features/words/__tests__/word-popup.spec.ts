@@ -25,6 +25,7 @@ const LOOKUP: WordLookupResult = {
   examples: [{ source: 'Elle <em>chuchotait</em> à son fils.', target: 'She <em>whispered</em> to her son.' }],
   phrase: false,
   conjugation: { infinitive: 'chuchoter', tenses: [{ mood: 'Indicatif', tense: 'Imparfait', forms: ['il/elle chuchotait'] }] },
+  alsoVerb: null,
   provider: { state: 'ok', retryAt: null },
   cached: false,
 }
@@ -101,6 +102,26 @@ describe('word popup', () => {
     expect(wrapper.get('[data-testid="word-translations"]').text()).toContain('whispered')
     expect(wrapper.find('mark').text()).toBe('chuchotait')
     expect(wrapper.text()).toContain('Translations and examples from Reverso')
+  })
+
+  it('reads a plural noun with its headword, and names the verb reading only as an aside', async () => {
+    const etoiles: WordLookupResult = {
+      ...LOOKUP,
+      word: 'étoiles',
+      lemma: 'étoile',
+      pos: 'npl',
+      verbForms: [],
+      conjugation: null,
+      alsoVerb: { infinitive: 'étoiler', verbForms: [{ mood: 'Indicatif', tense: 'Présent', person: 'tu' }] },
+    }
+    apiMock.mockImplementation((path, init) => (path.endsWith('/words/lookup') ? respond(etoiles) : route(path, init)))
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), null, { x: 0, top: 0, bottom: 0 })
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="word-reading"]').text()).toBe('étoile, plural noun')
+    expect(wrapper.get('[data-testid="word-also-verb"]').text()).toBe('Also a verb form: Indicatif Présent, tu, of étoiler')
+    expect(wrapper.text()).not.toContain('Conjugation')
   })
 
   it('saves the word with a purple highlight and the narration fragment, then offers the status', async () => {

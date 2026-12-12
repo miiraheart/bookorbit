@@ -8,6 +8,7 @@ export const FR: typeof EN = {
   category: {
     verb: 'verbe',
     noun: 'nom',
+    pluralNoun: 'nom pluriel',
     adjective: 'adjectif',
     adverb: 'adverbe',
     preposition: 'préposition',
@@ -16,6 +17,7 @@ export const FR: typeof EN = {
     article: 'article',
     interjection: 'interjection',
   },
+  alsoVerb: 'Aussi une forme du verbe {infinitive} : {form}',
   translations: 'Anglais',
   noTranslation: "Reverso n'a pas de traduction pour ce mot.",
   examples: 'En contexte',

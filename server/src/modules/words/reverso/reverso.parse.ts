@@ -41,10 +41,21 @@ interface RawTranslation {
   contexts?: unknown;
 }
 
+/** One dictionary block of a reply: the form as written, or one of its base forms (headwords). */
+export interface ParsedEntry {
+  headword: string;
+  isBaseForm: boolean;
+  /** The first part of speech Reverso gives in the block, e.g. `npl`, `n`, `v`. */
+  pos: string | null;
+  translations: WordTranslation[];
+}
+
 export interface ParsedTranslation {
   translations: WordTranslation[];
   examples: WordExample[];
+  /** Part of speech of the form as written (the first block), not of its base forms. */
   pos: string | null;
+  entries?: ParsedEntry[];
 }
 
 /** Keeps only Reverso's own `<em>` marks; every other tag in an example is dropped as text. */
@@ -73,7 +84,8 @@ export function parseTranslation(json: unknown): ParsedTranslation {
   const translations: WordTranslation[] = [];
   const examples: WordExample[] = [];
   const seen = new Set<string>();
-  for (const source of reply.sources as { translations?: unknown }[]) {
+  const entries: ParsedEntry[] = [];
+  for (const source of reply.sources as { translations?: unknown; source?: unknown; isBaseForm?: unknown }[]) {
     if (!Array.isArray(source?.translations)) continue;
     const fromSource: WordTranslation[] = [];
     for (const raw of source.translations as RawTranslation[]) {
@@ -96,9 +108,17 @@ export function parseTranslation(json: unknown): ParsedTranslation {
       });
     }
     // The first source is the form as written; later ones (its base form) come after it.
-    translations.push(...fromSource.sort((a, b) => b.count - a.count));
+    fromSource.sort((a, b) => b.count - a.count);
+    translations.push(...fromSource);
+    const rawPos = (source.translations as RawTranslation[]).map((t) => (typeof t.pos === 'string' ? t.pos.trim() : '')).find(Boolean);
+    entries.push({
+      headword: typeof source.source === 'string' ? source.source.trim() : '',
+      isBaseForm: source.isBaseForm === true,
+      pos: rawPos || null,
+      translations: fromSource,
+    });
   }
-  return { translations: translations.slice(0, MAX_TRANSLATIONS), examples, pos: dictionaryPos(json) };
+  return { translations: translations.slice(0, MAX_TRANSLATIONS), examples, pos: entries[0]?.pos ?? null, entries };
 }
 
 /**
@@ -164,11 +184,4 @@ export function verbFormsOf(conjugation: WordConjugation, word: string): WordVer
     }
   }
   return [...found.values()];
-}
-
-/** The part of speech Reverso's dictionary gives, from its first translation that has one. */
-export function dictionaryPos(json: unknown): string | null {
-  const sources = (json as { sources?: { translations?: { pos?: unknown }[] }[] } | null)?.sources ?? [];
-  for (const source of sources) for (const t of source.translations ?? []) if (typeof t.pos === 'string' && t.pos.trim()) return t.pos.trim();
-  return null;
 }

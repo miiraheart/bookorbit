@@ -7,6 +7,7 @@ export const EN = {
   category: {
     verb: 'verb',
     noun: 'noun',
+    pluralNoun: 'plural noun',
     adjective: 'adjective',
     adverb: 'adverb',
     preposition: 'preposition',
@@ -15,6 +16,7 @@ export const EN = {
     article: 'article',
     interjection: 'interjection',
   },
+  alsoVerb: 'Also a verb form: {form}, of {infinitive}',
   translations: 'English',
   noTranslation: 'Reverso has no translation for this.',
   examples: 'In context',
