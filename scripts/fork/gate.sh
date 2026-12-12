@@ -2,6 +2,7 @@
 # The fork's gate: every check, on the tree as it stands. Nothing goes live unless this passed on that commit.
 # Run inside a Node 24 environment with dependencies installed, as an ordinary user, with name resolution:
 # some tests check file permissions and resolve host names. FORK_GATE_OUT names the folder for the step logs.
+# FORK_GATE_WAIVABLE is set by the server runner only (bookorbit-gate); see the server tests step.
 # Usage: scripts/fork/gate.sh [max test workers, default 4]
 set -u
 cd "$(dirname "$0")/../.."
@@ -28,19 +29,18 @@ step "server lint"             server node ./node_modules/eslint/bin/eslint.js "
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
 step "server tests"            server npx vitest run --maxWorkers="$WORKERS" --exclude test/scanner-scenarios.e2e-spec.ts --exclude test/scanner-file-operations.e2e-spec.ts
-if [ "$verdict" = FAIL ]; then
-  # A failure only in an unchanged upstream test named in known-upstream-failures.txt does not fail the gate:
-  # it is printed, every time. Any other failing file stands, and so does a listed file the fork has changed.
+if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
+  # Only the server runner sets FORK_GATE_WAIVABLE: the files of known-upstream-failures.txt that its host checked
+  # are byte for byte the upstream file in the judged commit. A failure only in those files does not fail the gate
+  # there: it is printed, every time. Everywhere else, the pull request runner included, nothing is waived.
   bad=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ FAIL ' | sed -E 's/^ FAIL +([^ ]+).*/\1/' | sort -u)
-  known=$(grep -vE '^#|^$' scripts/fork/known-upstream-failures.txt | awk '{print $1}')
-  base=$(grep -E '^# upstream:' scripts/fork/known-upstream-failures.txt | awk '{print $3}')
   unknown=$(for f in $bad; do
-    if echo "$known" | grep -qxF "$f" && git diff --quiet "$base" -- "server/$f" 2>/dev/null; then :; else echo "$f"; fi
+    case " $FORK_GATE_WAIVABLE " in *" $f "*) ;; *) echo "$f" ;; esac
   done)
   # Errors thrown outside any test fail the run without naming a file: they are never excused.
   loose=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -cE 'Unhandled (Errors?|Rejection)|^ +Errors +[0-9]+ errors?')
   if [ -n "$bad" ] && [ -z "$unknown" ] && [ "$loose" = 0 ]; then
-    echo "[LISTED] failing here, unchanged since $base, checked on the pull request runner instead: $(echo $bad)"
+    echo "[LISTED] failing on this runner, unchanged upstream tests, checked on the pull request runner instead: $(echo $bad)"
     failed=$prior_failed
   fi
 fi

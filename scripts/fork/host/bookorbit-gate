@@ -5,11 +5,15 @@
 # dependencies from the lockfile there and runs every check on that copy, so nothing edited meanwhile, nothing
 # uncommitted, nothing untracked and no older shared dependency folder can change the verdict.
 # The verdict line "GATE PASS <commit>" in the gate-logs folder/<commit>.log is what the build and deploy scripts look for.
+# The judged code never sees that folder: the checks run in a container that mounts only the copy and its own
+# step log folder. Only the install mounts the shared package store, and it copies packages out of it, so the
+# checks cannot change what a later gate installs.
 set -u
 ARG="${1:?worktree path or commit}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
+STORE="$FORK_HOME/pnpm-store"
 if [ -d "$ARG" ]; then
   W=$(cd "$ARG" && pwd)
   SHA=$(git -C "$W" rev-parse HEAD) || { echo "cannot read the commit of $W"; exit 2; }
@@ -24,7 +28,24 @@ git -C "$REPO" cat-file -e "$SHA:scripts/fork/gate.sh" 2>/dev/null || { echo "co
 SNAP="$FORK_HOME/gate-snap/$SHA"
 OUT="$LOGS/$SHA"
 LOG="$LOGS/$SHA.log"
-mkdir -p "$OUT" "$FORK_HOME/gate-snap" "$FORK_HOME/pnpm-store" "$FORK_HOME/corepack"
+mkdir -p "$OUT" "$FORK_HOME/gate-snap" "$STORE"
+
+# The listed upstream failures this runner may waive: those whose file in the judged commit is the upstream file.
+listed=$(git -C "$REPO" show "$SHA:scripts/fork/known-upstream-failures.txt" 2>/dev/null)
+upstream=$(echo "$listed" | awk '/^# upstream:/{print $3}')
+waivable=""
+waive_note="no upstream failures listed"
+if [ -n "$(echo "$listed" | grep -vE '^#|^$')" ]; then
+  if [ -n "$upstream" ] && git -C "$REPO" rev-parse --verify --quiet "$upstream^{commit}" > /dev/null; then
+    for f in $(echo "$listed" | grep -vE '^#|^$' | awk '{print $1}'); do
+      if git -C "$REPO" diff --quiet "$upstream" "$SHA" -- "server/$f"; then waivable="$waivable $f"; fi
+    done
+    waive_note="may be waived here, unchanged since $upstream:${waivable:- none}"
+  else
+    waive_note="upstream ${upstream:-(not named)} is not in $REPO: nothing is waived"
+  fi
+fi
+
 drop_snapshot() {
   git -C "$REPO" worktree remove --force "$SNAP" > /dev/null 2>&1
   git -C "$REPO" worktree prune
@@ -33,20 +54,25 @@ drop_snapshot() {
 [ ! -e "$SNAP" ] || { echo "cannot clear the old copy at $SNAP"; exit 2; }
 git -C "$REPO" worktree add --detach "$SNAP" "$SHA" > /dev/null 2>&1 || { echo "cannot check out $SHA into $SNAP"; exit 2; }
 trap drop_snapshot EXIT
-IN_CONTAINER='
-corepack pnpm install --frozen-lockfile --store-dir "$1" > "$FORK_GATE_OUT/00-install.log" 2>&1 || {
-  tail -30 "$FORK_GATE_OUT/00-install.log"
+
+# Runs in one heavy slot: the install, then the checks. $1 copy, $2 step logs, $3 store, $4 container name,
+# $5 user, $6 waivable files.
+IN_SLOT='
+docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+  -v "$1:$1" -v "$2:$2" -v "$3:$3" -w "$1" node:24 \
+  bash -c "corepack pnpm install --frozen-lockfile --store-dir \"\$0\" --package-import-method copy > \"\$1/00-install.log\" 2>&1" "$3" "$2" || {
+  tail -30 "$2/00-install.log"
   echo "[FAIL] install from the lockfile"
   exit 1
 }
 echo "[PASS] install from the lockfile"
-bash scripts/fork/gate.sh 4
+docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" \
+  -v "$1:$1" -v "$2:$2" -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
-  "$FORK_HOME/heavy.sh" docker run --rm --name "gate-${SHA:0:9}" -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e COREPACK_HOME="$FORK_HOME/corepack" -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 -e FORK_GATE_OUT="$OUT" \
-    -v "$FORK_HOME:$FORK_HOME" -w "$SNAP" node:24 bash -c "$IN_CONTAINER" _ "$FORK_HOME/pnpm-store"
+  echo "note: listed upstream failures $waive_note"
+  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }"
   code=$?
   verdict=FAIL
   if [ "$code" = 0 ]; then
