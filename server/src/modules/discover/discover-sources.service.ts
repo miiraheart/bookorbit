@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { DiscoverRefreshStatus } from '@bookorbit/types';
+import type { DiscoverRefreshStatus, DiscoverSourceTest } from '@bookorbit/types';
 import { DISCOVER_SOURCE_KEYS, type DiscoverSourceKey, type DiscoverSourceSettings, type DiscoverSourceStatus } from '@bookorbit/types';
 
 import { DiscoverPageCache } from './discover-page-cache';
@@ -7,7 +7,16 @@ import { DiscoverFrenchRepository } from './discover-french.repository';
 import { sourceStop } from './discover-source-stops';
 import { AVAILABLE_SOURCES, SLOW_SOURCE_KEYS, SOURCE_REQUESTS, sourceOf } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
+import { readBoundedText } from '../../common/utils/bounded-response';
+import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
+import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN } from './discover.config';
+import { defaultFetchDeps, hasChallengeMarkers, isChallenge, type DiscoverFetchDeps } from './discover-fetcher';
 import { DiscoverRefreshService } from './discover-refresh.service';
+import { canProxy, maskProxy, proxyProblem, PROXY_SOURCES } from './discover-source-proxy';
+
+/** The page a Goodreads source's "Test" asks for: the most read chart, which every pass reads. */
+const GOODREADS_PROBE = '/book/most_read';
+const PROBE_TIMEOUT_MS = 20_000;
 import { DiscoverRepository } from './discover.repository';
 
 const KNOWN = new Set<string>(DISCOVER_SOURCE_KEYS);
@@ -61,12 +70,14 @@ export class DiscoverSourcesService {
         stoppedUntil: stopped.get(key)?.until ?? null,
         stopReason: stopped.get(key)?.reason ?? null,
         needsKey: key === 'google-books' && googleKey === null,
+        proxyable: canProxy(key),
+        proxy: maskProxy(settings.proxies?.[key]),
       };
     });
   }
 
   /** Every source once in `order`, and `disabled` naming known sources; anything else is refused. */
-  async save(body: { order?: unknown; disabled?: unknown; googleBooksKey?: unknown }): Promise<DiscoverSourceStatus[]> {
+  async save(body: { order?: unknown; disabled?: unknown; googleBooksKey?: unknown; proxies?: unknown }): Promise<DiscoverSourceStatus[]> {
     const keys = (value: unknown, field: string, whole: boolean): DiscoverSourceKey[] => {
       const ok =
         Array.isArray(value) &&
@@ -79,7 +90,11 @@ export class DiscoverSourcesService {
         );
       return value as DiscoverSourceKey[];
     };
-    const settings: DiscoverSourceSettings = { order: keys(body.order, 'order', true), disabled: keys(body.disabled, 'disabled', false) };
+    const settings: DiscoverSourceSettings = {
+      order: keys(body.order, 'order', true),
+      disabled: keys(body.disabled, 'disabled', false),
+      ...(await this.proxies(body.proxies)),
+    };
     if (body.googleBooksKey !== undefined) {
       if (typeof body.googleBooksKey !== 'string' || body.googleBooksKey.length > 200)
         throw new BadRequestException('googleBooksKey must be a key of at most 200 characters');
@@ -88,5 +103,67 @@ export class DiscoverSourcesService {
     await this.sources.save(settings);
     this.cache.clear();
     return this.status();
+  }
+
+  /**
+   * The proxies a save keeps: left out, the stored ones stay; given, each source named is set ("" removes it),
+   * after checking it is an http(s) proxy on BookOrbit's own networks.
+   */
+  private async proxies(value: unknown): Promise<Pick<DiscoverSourceSettings, 'proxies'>> {
+    const stored = (await this.sources.settings()).proxies ?? {};
+    if (value === undefined) return Object.keys(stored).length ? { proxies: stored } : {};
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+      throw new BadRequestException('proxies must map sources to proxy addresses');
+    const next: Partial<Record<DiscoverSourceKey, string>> = { ...stored };
+    for (const [key, raw] of Object.entries(value)) {
+      if (!KNOWN.has(key) || !canProxy(key as DiscoverSourceKey)) throw new BadRequestException(`${key} cannot have a proxy`);
+      if (typeof raw !== 'string' || raw.length > 2048) throw new BadRequestException(`the proxy of ${key} must be an address`);
+      const url = raw.trim();
+      if (!url) {
+        delete next[key as DiscoverSourceKey];
+        continue;
+      }
+      const problem = await this.checkProxy(url);
+      if (problem) throw new BadRequestException(`the proxy of ${key} ${problem}`);
+      next[key as DiscoverSourceKey] = url;
+    }
+    return Object.keys(next).length ? { proxies: next } : {};
+  }
+
+  /** Swapped in tests, so no name is resolved. */
+  checkProxy: (url: string) => Promise<string | null> = (url) => proxyProblem(url);
+  fetchDeps: DiscoverFetchDeps = defaultFetchDeps;
+
+  /**
+   * "Test": one request to the source's own page through its configured path (its proxy, or direct), with what
+   * came back. Nothing is stored and no stop is set; the answer is only shown.
+   */
+  async test(key: string): Promise<DiscoverSourceTest> {
+    if (!KNOWN.has(key) || !AVAILABLE_SOURCES.has(key as DiscoverSourceKey)) throw new BadRequestException(`unknown source ${key}`);
+    const source = key as DiscoverSourceKey;
+    const [settings, googleKey] = await Promise.all([this.sources.settings(), this.sources.googleBooksKey()]);
+    const proxied = PROXY_SOURCES[source];
+    const origin = proxied ? proxied.origin(googleKey) : GOODREADS_ORIGIN;
+    const path = proxied ? proxied.probe : GOODREADS_PROBE;
+    const proxyUrl = settings.proxies?.[source];
+    const started = Date.now();
+    try {
+      const res = await this.fetchDeps.fetch(
+        `${origin.base}${path}`,
+        {
+          headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+        },
+        proxyUrl,
+      );
+      const body = await readBoundedText(res, DISCOVER_POLITENESS.maxPageBytes).catch(() => '');
+      const challenge = isChallenge(res.status, body) || (res.ok && hasChallengeMarkers(body) && body.length < 20_000);
+      return { status: res.status, challenge, viaProxy: Boolean(proxyUrl), ms: Date.now() - started, error: null };
+    } catch (err) {
+      const status = err instanceof ProviderThrottleError ? 429 : null;
+      const error = status ? null : err instanceof Error ? err.message.slice(0, 200) : 'request failed';
+      return { status, challenge: false, viaProxy: Boolean(proxyUrl), ms: Date.now() - started, error };
+    }
   }
 }

@@ -12,6 +12,7 @@ import { DISCOVER_MATCHING } from './discover-french.config';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { NOOSFERE_LIMITS } from './discover-noosfere.config';
 import { READER_LISTS } from './discover-reader-lists.config';
+import { canProxy } from './discover-source-proxy';
 
 /** Which feeds each source fills, by feed key prefix. Hardcover fills none yet. */
 const PREFIXES: Record<DiscoverSourceKey, readonly string[]> = {
@@ -68,7 +69,12 @@ export function normalizeSources(data: unknown): DiscoverSourceSettings {
     Array.isArray(value) ? [...new Set(value.filter((key): key is DiscoverSourceKey => typeof key === 'string' && KNOWN.has(key)))] : [];
   const order = known(stored.order);
   for (const key of DISCOVER_SOURCE_KEYS) if (!order.includes(key)) order.push(key);
-  return { order, disabled: known(stored.disabled) };
+  const proxies = Object.fromEntries(
+    Object.entries((stored.proxies ?? {}) as Record<string, unknown>).filter(
+      ([key, url]) => KNOWN.has(key) && canProxy(key as DiscoverSourceKey) && typeof url === 'string' && url.length > 0,
+    ),
+  ) as Partial<Record<DiscoverSourceKey, string>>;
+  return { order, disabled: known(stored.disabled), ...(Object.keys(proxies).length > 0 ? { proxies } : {}) };
 }
 
 /** What the settings say about one feed: whether it may be read and shown, and its source's rank (0 first). */

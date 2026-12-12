@@ -2248,6 +2248,19 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/discover/discover-admin.controller.ts",
+    "className": "DiscoverSourcesController",
+    "methodName": "test",
+    "httpMethod": "POST",
+    "path": "/admin/discover/sources/:key/test",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/push/push.controller.ts",
     "className": "PushController",
     "methodName": "getVapidPublicKey",
