@@ -23,6 +23,8 @@ export const BULK_MIN_GAP_MS = 15_000;
 /** The longest one book's search may hold the queue before the next goes anyway. */
 export const BULK_MAX_WAIT_MS = 180_000;
 const BULK_POLL_MS = 3_000;
+/** How long the queue rests after it stopped on an error (the database away, say) before it starts again by itself. */
+export const BULK_RETRY_MS = 60_000;
 
 interface ItemOutcome {
   halves: BulkRequestHalfResult[];
@@ -95,13 +97,18 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   kick(): Promise<void> | null {
     if (this.stopped) return null;
     this.running ??= this.drain()
-      .catch((error: unknown) => {
-        this.logger.warn(
-          `[book_request.bulk] [fail] error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - bulk queue stopped`,
-        );
-      })
-      .finally(() => {
+      .then(
+        () => false,
+        (error: unknown) => {
+          this.logger.warn(
+            `[book_request.bulk] [fail] errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" retryMs=${BULK_RETRY_MS} - bulk queue stopped, starting again later`,
+          );
+          return true;
+        },
+      )
+      .then((retry) => {
         this.running = null;
+        if (retry) void this.sleep(BULK_RETRY_MS).then(() => this.kick());
       });
     return this.running;
   }
@@ -115,8 +122,29 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
+  /**
+   * One book. Anything it throws closes it as failed with the error's words, so the queue moves on
+   * instead of picking the same item first again forever.
+   */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     await this.repository.markRunning(item.id);
+    try {
+      return await this.processRunning(batch, item);
+    } catch (error) {
+      const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+      this.logger.warn(
+        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - bulk item closed as failed`,
+      );
+      await this.repository.finishItem(
+        item.id,
+        kindsFor(batch.action).map((mediaKind) => half(mediaKind, { outcome: 'failed', message })),
+        null,
+      );
+      return [];
+    }
+  }
+
+  private async processRunning(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const user = await this.auth.findActingUser(batch.userId);
     if (!user) {
       const halves = kindsFor(batch.action).map((mediaKind) =>

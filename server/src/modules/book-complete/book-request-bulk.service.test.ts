@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
 
-import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BookRequestBulkService } from './book-request-bulk.service';
+import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BULK_RETRY_MS, BookRequestBulkService } from './book-request-bulk.service';
 
 const USER = { id: 7 } as never;
 const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
@@ -43,7 +43,8 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     }),
     nextItem: vi.fn(() => {
       const open = items.filter((item) => item.status !== 'done' && !batches.get(item.batchId)!.stoppedReason);
-      const item = open.find((row) => row.status === 'running') ?? open[0];
+      const queued = [...open].sort((a, b) => a.position - b.position || a.batchId - b.batchId);
+      const item = open.find((row) => row.status === 'running') ?? queued[0];
       return item ? { item, batch: batches.get(item.batchId)! } : null;
     }),
     markRunning: vi.fn((id: number) => {
@@ -171,6 +172,45 @@ describe('BookRequestBulkService', () => {
     delete (service as { kick?: unknown }).kick;
     await service.kick();
     expect(searches.map((search) => search.title)).toEqual(['C ebook', 'B ebook']);
+  });
+
+  it('closes a book whose request fails unexpectedly as failed and goes on with the next one', async () => {
+    const { service, requests, items, searches } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new Error('indexer exploded'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(items.map((item) => item.status)).toEqual(['done', 'done']);
+    expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.message])).toEqual([
+      ['ebook', 'failed', 'indexer exploded'],
+      ['audiobook', 'failed', 'indexer exploded'],
+    ]);
+    expect(searches.map((search) => search.title)).toEqual(['B pair', 'B pair audio']);
+  });
+
+  it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {
+    const { service, repository, items, sleeps } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    repository.nextItem.mockImplementationOnce(() => {
+      throw new Error('connection reset');
+    });
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+    expect(sleeps).toContain(BULK_RETRY_MS);
+  });
+
+  it('takes turns between batches, so one long batch does not hold everyone else back', async () => {
+    const { service, searches } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A1'), book('A2'), book('A3')] }, USER);
+    await service.enqueue({ action: 'ebook', items: [book('B1')] }, { id: 8 } as never);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(searches.map((search) => search.title)).toEqual(['A1 ebook', 'B1 ebook', 'A2 ebook', 'A3 ebook']);
   });
 
   it('skips what is owned or requested and asks for the rest, without requestAnyway', async () => {

@@ -24,6 +24,8 @@ import { nextCompletionStep, readAlongProgress, type CompletionSnapshot } from '
 const TICK_MS = 60_000;
 /** How often a pair or read-along that was refused is tried again, in case a person fixed the cause. */
 const RETRY_REFUSED_MS = 6 * 60 * 60_000;
+/** Still under way a month after it was asked for: given up, so the page stops showing it as running. */
+export const COMPLETION_EXPIRED = 'EXPIRED';
 
 export interface CompletionStart {
   userId: number;
@@ -98,6 +100,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   /** One pass over every open "complete". Runs alone: a slow pass is never overlapped by the next tick. */
   advanceAll(): Promise<void> {
     this.running ??= (async () => {
+      const expired = await this.repository.expireStale(COMPLETION_EXPIRED);
+      if (expired.length > 0) {
+        this.logger.log(
+          `[book_completion.expire] [end] count=${expired.length} completionIds=${expired.join(',')} - book completions given up after 30 days`,
+        );
+      }
       for (const row of await this.repository.findOpen()) await this.advance(row);
     })()
       .catch((error: unknown) => this.warn('advance_all', null, error))

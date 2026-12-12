@@ -25,7 +25,8 @@ export const FR: typeof EN = {
       both: 'Demande des ebooks et des livres audio',
       complete: 'Livres en version complète',
     },
-    description: 'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
+    description:
+      'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
     progress: '{done} sur {total} traités',
     finished: 'Tout est traité',
     stopped: 'Arrêt anticipé : trop de téléchargements sont en cours. Terminez-en ou annulez-en quelques-uns, puis recommencez.',
@@ -97,6 +98,7 @@ export const FR: typeof EN = {
       READ_ALONG_REFUSED: 'Impossible de lancer la lecture synchronisée.',
       READ_ALONG_FAILED: 'La lecture synchronisée a échoué.',
       READ_ALONG_CANCELLED: 'La lecture synchronisée a été annulée.',
+      EXPIRED: 'Abandonné : ce n’était toujours pas terminé un mois après la demande. Redemandez pour recommencer.',
     },
     openBook: 'Ouvrir le livre',
   },

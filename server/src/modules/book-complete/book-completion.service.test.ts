@@ -47,6 +47,7 @@ function setup(
     findLatestJob: vi.fn(() => state.job ?? null),
     findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
     findOpen: vi.fn(() => [...rows.values()]),
+    expireStale: vi.fn(() => [] as number[]),
     findRecent: vi.fn(() => [...rows.values()]),
   };
   const auth = { findActingUser: vi.fn(() => USER) };
@@ -208,5 +209,13 @@ describe('BookCompletionService', () => {
     rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
+  });
+
+  it('gives up on a "complete" a month old before each pass, and says so', async () => {
+    const { service, repository } = setup();
+    repository.expireStale.mockResolvedValueOnce([3, 4]);
+    await service.advanceAll();
+    expect(repository.expireStale).toHaveBeenCalledWith('EXPIRED');
+    expect(repository.findOpen).toHaveBeenCalled();
   });
 });
