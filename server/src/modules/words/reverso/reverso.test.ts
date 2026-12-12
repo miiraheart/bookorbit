@@ -174,4 +174,11 @@ describe('Reverso client', () => {
     expect(retryAfterMs('Thu, 01 Jan 1970 00:02:00 GMT', 60_000)).toBe(60_000);
     expect(retryAfterMs(null)).toBeUndefined();
   });
+
+  it('takes an empty sentence answer (success false, error false) as "nothing here", not as Reverso failing', async () => {
+    const empty = { success: false, error: false, sources: [{ source: 'étoiles', translations: [] }] };
+    const { reverso } = client(() => Promise.resolve(jsonResponse(empty)));
+    expect((await reverso.translateSegment('étoiles', 'des étoiles palpitent', 4, 'fr-en')).translations).toEqual([]);
+    expect(reverso.status().state).toBe('ok');
+  });
 });

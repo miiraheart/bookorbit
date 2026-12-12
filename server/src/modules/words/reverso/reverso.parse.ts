@@ -75,10 +75,12 @@ function isUsableTranslation(raw: RawTranslation): boolean {
  * Reads a TranslateWord or TranslateSegment reply. A reply that says it failed, or that has no
  * source block, is an error: the caller treats it as Reverso being unavailable.
  */
-export function parseTranslation(json: unknown): ParsedTranslation {
+export function parseTranslation(json: unknown, options: { emptyIsAnswer?: boolean } = {}): ParsedTranslation {
   if (!json || typeof json !== 'object') throw new ReversoReplyError('Reverso sent no JSON object');
   const reply = json as { success?: unknown; error?: unknown; sources?: unknown };
-  if (reply.success === false || reply.error === true) throw new ReversoReplyError('Reverso reported a failure');
+  // TranslateSegment says success:false, error:false when it simply has nothing for the sentence.
+  const empty = options.emptyIsAnswer && reply.success === false && reply.error === false && Array.isArray(reply.sources);
+  if (!empty && (reply.success === false || reply.error === true)) throw new ReversoReplyError('Reverso reported a failure');
   if (!Array.isArray(reply.sources)) throw new ReversoReplyError('Reverso sent no sources');
 
   const translations: WordTranslation[] = [];
@@ -98,9 +100,7 @@ export function parseTranslation(json: unknown): ParsedTranslation {
       }
       if (!isUsableTranslation(raw)) continue;
       const text = (raw.translation as string).trim();
-      const key = text.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (fromSource.some((t) => t.text.toLowerCase() === text.toLowerCase())) continue;
       fromSource.push({
         text,
         count: typeof raw.count === 'number' && Number.isFinite(raw.count) ? raw.count : 0,
@@ -109,7 +109,12 @@ export function parseTranslation(json: unknown): ParsedTranslation {
     }
     // The first source is the form as written; later ones (its base form) come after it.
     fromSource.sort((a, b) => b.count - a.count);
-    translations.push(...fromSource);
+    // Each block keeps all its translations (a headword's own list); the merged list has each once.
+    for (const t of fromSource) {
+      if (seen.has(t.text.toLowerCase())) continue;
+      seen.add(t.text.toLowerCase());
+      translations.push(t);
+    }
     const rawPos = (source.translations as RawTranslation[]).map((t) => (typeof t.pos === 'string' ? t.pos.trim() : '')).find(Boolean);
     entries.push({
       headword: typeof source.source === 'string' ? source.source.trim() : '',

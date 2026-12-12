@@ -97,7 +97,7 @@ export class ReversoClient {
         headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      return parseTranslation(await readJson(res));
+      return parseTranslation(await readJson(res), { emptyIsAnswer: true });
     });
   }
 

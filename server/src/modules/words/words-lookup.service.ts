@@ -16,7 +16,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ReversoClient } from './reverso/reverso.client';
 import { ReversoUnavailableError } from './reverso/reverso.pacer';
 import { normalizeWord, verbFormsOf, type ParsedTranslation } from './reverso/reverso.parse';
-import { needsSentence, readWord, sentenceReadsAsOther, type VerbMatch } from './reverso/word-reading';
+import { needsSentence, readWord, type VerbMatch } from './reverso/word-reading';
 import { WordsCacheRepository } from './words-cache.repository';
 
 const DIRECTION: WordDirection = 'fr-en';
@@ -89,8 +89,8 @@ export class WordsLookupService {
         return { ...base, ...plain, translations: parsed.translations, cached: !!fromCache };
       }
       const verb = await this.verbOf(word).catch(unavailableAsNoVerb);
-      const sentenceCheck = needsSentence(parsed, verb.match) ? await this.sentenceSaysOther(parsed, word, sentence, wordPos) : null;
-      const reading = readWord(word, parsed, verb.match, sentenceCheck?.other ?? false);
+      const sentenceCheck = needsSentence(parsed, verb.match, word) ? await this.sentenceTranslation(word, sentence, wordPos) : null;
+      const reading = readWord(word, parsed, verb.match, sentenceCheck?.segment ?? null);
       return { ...base, ...reading, provider: this.reverso.status(), cached: !!fromCache && verb.cached && (sentenceCheck?.cached ?? true) };
     } catch (error) {
       if (!(error instanceof ReversoUnavailableError)) throw error;
@@ -113,18 +113,17 @@ export class WordsLookupService {
     return { match: { table, verbForms }, cached: !!cached };
   }
 
-  /** Reverso's translation of the words around this one, asked only when the reading is ambiguous. */
-  private async sentenceSaysOther(
-    parsed: ParsedTranslation,
+  /** Reverso's translation of the words around this one, asked only when the dictionary alone cannot tell. */
+  private async sentenceTranslation(
     word: string,
     sentence: string,
     wordPos: number,
-  ): Promise<{ other: boolean; cached: boolean }> {
+  ): Promise<{ segment: ParsedTranslation | null; cached: boolean }> {
     const key = lookupKey(word, sentence || word);
     const cached = await this.cache.take<ParsedTranslation>('segment', key);
     const segment = cached ?? (await this.reverso.translateSegment(word, sentence || word, wordPos, DIRECTION).catch(unavailableAsNull));
     if (!cached && segment) await this.cache.put('segment', key, segment);
-    return { other: sentenceReadsAsOther(parsed, segment), cached: !!cached };
+    return { segment, cached: !!cached };
   }
 
   /** The table a saved verb belongs to, only if a lookup already brought it: no Reverso request. */
