@@ -37,7 +37,9 @@ if [ "$verdict" = FAIL ]; then
   unknown=$(for f in $bad; do
     if echo "$known" | grep -qxF "$f" && git diff --quiet "$base" -- "server/$f" 2>/dev/null; then :; else echo "$f"; fi
   done)
-  if [ -n "$bad" ] && [ -z "$unknown" ]; then
+  # Errors thrown outside any test fail the run without naming a file: they are never excused.
+  loose=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -cE 'Unhandled (Errors?|Rejection)|^ +Errors +[0-9]+ errors?')
+  if [ -n "$bad" ] && [ -z "$unknown" ] && [ "$loose" = 0 ]; then
     echo "[LISTED] failing here, unchanged since $base, checked on the pull request runner instead: $(echo $bad)"
     failed=$prior_failed
   fi
