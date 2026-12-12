@@ -67,7 +67,7 @@ export class BookCompletionJobsRepository {
     const columns: KeysetColumns = {
       prefix: [
         { kind: 'number', expr: group },
-        { kind: 'number', expr: sql`0` },
+        { kind: 'number', expr: sql`(0)::int` },
       ],
       suffix: [{ kind: 'number', expr: at }],
       id: { kind: 'number', expr: sql`${bookCompletions.id}` },
