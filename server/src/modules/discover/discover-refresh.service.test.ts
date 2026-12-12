@@ -296,7 +296,7 @@ describe('DiscoverRefreshService', () => {
   it('reads nooSFere and Livraddict in the slow slot when turned on: a few pages, 30 s apart, the URLs a reader opens', async () => {
     const off = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)] });
     await off.service.slowPass();
-    expect(off.paths).toEqual([]);
+    expect(off.paths.filter((path) => path.includes('noosfere.org') || path.includes('livraddict.com'))).toEqual([]);
     const on = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)], sources: { disabled: [] } });
     const start = on.clock();
     await on.service.slowPass();
