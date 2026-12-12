@@ -233,10 +233,10 @@ function editFields(wrapper: VueWrapper): DOMWrapper<Element> {
   return wrapper.findAll('button').find((button) => button.text().includes('Edit fields'))!
 }
 
-async function render(search: unknown = MIXED) {
+async function render(search: unknown = MIXED, clients: unknown[] = []) {
   api.mockImplementation((input: string) => {
     if (input.includes('/releases')) return respond(search)
-    if (input.includes('download-clients')) return respond([])
+    if (input.includes('download-clients')) return respond(clients)
     return respond(request())
   })
 
@@ -386,25 +386,58 @@ describe('ReleasePickerPanel', () => {
     expect(spent.text()).toContain('tried, 2 releases')
   })
 
-  it('collapses the sources that have nothing to explain, and expands them on request', async () => {
+  it('lists every source searched, failures included, however many there are', async () => {
     const many = Array.from({ length: 6 }, (_, index) =>
       status({ indexerId: index + 10, indexerName: `Source ${index + 1}`, count: 2, query: { kind: 'isbn', value: '9781234567897' } }),
     )
     const wrapper = await render({ ...MIXED, indexers: [...many, status({ indexerId: 99, indexerName: 'Slow one', ok: false, failure: 'timeout' })] })
 
-    const sources = wrapper.get('ul[aria-label="Sources"]')
-    expect(sources.text()).toContain('6 sources searched')
-    expect(sources.text()).toContain('12 releases')
-    // A failure is never folded into a total: it is the reason the list is worth reading.
-    expect(sources.text()).toContain('Slow one')
-    expect(sources.text()).toContain('timed out')
-    expect(sources.text()).not.toContain('Source 1')
+    const items = wrapper.get('ul[aria-label="Sources"]').findAll('li')
+    expect(items).toHaveLength(7)
+    expect(items[0]!.text()).toContain('Source 1')
+    expect(items[0]!.text()).toContain('2 releases')
+    expect(items[6]!.text()).toContain('Slow one')
+    expect(items[6]!.text()).toContain('timed out')
+    expect(items[6]!.find('[data-source-filter]').exists()).toBe(false)
+  })
 
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'Show each')!
-      .trigger('click')
-    expect(wrapper.get('ul[aria-label="Sources"]').text()).toContain('Source 1')
+  it('narrows the list to one source from its entry in the sources strip, and back', async () => {
+    const wrapper = await render()
+    const libgen = () => wrapper.get('ul[aria-label="Sources"]').findAll('[data-source-filter]')[1]!
+
+    await libgen().trigger('click')
+    expect(libgen().attributes('aria-pressed')).toBe('true')
+    expect(releaseRows(wrapper)).toHaveLength(1)
+    expect(releaseRows(wrapper)[0]!.text()).toContain('Library Genesis')
+
+    await libgen().trigger('click')
+    expect(releaseRows(wrapper)).toHaveLength(2)
+  })
+
+  it('offers no filter on a source that found nothing', async () => {
+    const wrapper = await render({ ...MIXED, indexers: [MIXED.indexers[0], { ...MIXED.indexers[1], count: 0 }] })
+    const [, libgen] = wrapper.get('ul[aria-label="Sources"]').findAll('li')
+    expect(libgen!.find('[data-source-filter]').exists()).toBe(false)
+    expect(libgen!.text()).toContain('no matches')
+  })
+
+  it('names the source first on every row, even when one source returned them all', async () => {
+    const wrapper = await render({ ...MIXED, releases: [release(), release({ guid: 'g2' })], indexers: [status({ count: 2 })] })
+    for (const row of releaseRows(wrapper)) {
+      expect(row.get('[data-release-source]').text()).toBe('MyAnonaMouse')
+    }
+  })
+
+  it('says which client a release goes to and where it comes from', async () => {
+    const wrapper = await render(MIXED, [
+      { id: 3, name: 'qBittorrent', color: null, delivery: 'torrent' },
+      { id: 5, name: 'Deluge', color: null, delivery: 'torrent' },
+    ])
+    const [tracker, libgen] = releaseRows(wrapper)
+
+    expect(tracker!.text()).toContain('Torrent via qBittorrent')
+    expect(tracker!.find('button[aria-label="Send to qBittorrent from MyAnonaMouse"]').exists()).toBe(true)
+    expect(libgen!.find('button[aria-label="Download directly from Library Genesis"]').exists()).toBe(true)
   })
 
   it('lets the user choose ISBNs and override every editable search field', async () => {
