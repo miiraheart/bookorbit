@@ -1804,7 +1804,7 @@ function sendLabel(release: ReleaseCandidateItem): string {
                       class="contents @min-[35rem]:col-start-2 @min-[35rem]:row-start-2 @min-[35rem]:flex @min-[35rem]:h-5 @min-[35rem]:min-w-0 @min-[35rem]:items-center @min-[35rem]:gap-1.5 @min-[35rem]:overflow-hidden"
                     >
                       <div class="col-[2/-1] row-start-2 flex h-5 min-w-0 items-center gap-1.5 overflow-hidden @min-[35rem]:contents">
-                        <span data-release-source :class="[CHIP, indexerChipClass(release)]">{{ release.indexerName }}</span>
+                        <span data-release-source :class="[CHIP, indexerChipClass(release), '@min-[35rem]:order-first']">{{ release.indexerName }}</span>
                         <span :class="[CHIP, protocolChipClass(deliveryFor(release))]" :title="routeText(release)">
                           <Magnet v-if="deliveryFor(release) === 'torrent'" :size="12" class="flex-none" aria-hidden="true" />
                           <Newspaper v-else-if="deliveryFor(release) === 'usenet'" :size="12" class="flex-none" aria-hidden="true" />
