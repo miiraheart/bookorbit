@@ -27,6 +27,7 @@ function setup(options: { visible?: number[] } = {}) {
   const index = { forAll: vi.fn(() => Promise.resolve(view)), onInvalidate: vi.fn(() => () => undefined), invalidate: vi.fn() };
   const files = {
     findReadAlongOutputs: vi.fn(() => Promise.resolve([])),
+    findNarratedBookIds: vi.fn(() => Promise.resolve([] as number[])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map<number, string>())),
     visibleBookIds: vi.fn(() => Promise.resolve(new Set(options.visible ?? ROWS.map((row) => row.id)))),
   };

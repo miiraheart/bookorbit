@@ -94,8 +94,12 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     try {
       await this.pruneGoneAudiobooks();
       const view = await this.index.forAll();
-      const [resolved, evaluated] = await Promise.all([this.pairs.resolvePairs(), evaluateReadAlong(this.pairs, this.files, view, view.audio)]);
-      const snapshot = buildReadAlongBookStates(resolved, evaluated);
+      const [resolved, evaluated, narrated] = await Promise.all([
+        this.pairs.resolvePairs(),
+        evaluateReadAlong(this.pairs, this.files, view, view.audio),
+        this.files.findNarratedBookIds(),
+      ]);
+      const snapshot = buildReadAlongBookStates(resolved, evaluated, narrated);
       await this.store.write(snapshot);
       this.logger.debug(
         `[${event}] [end] durationMs=${Date.now() - startedAt} pairs=${snapshot.pairs.length} suggestions=${snapshot.suggestions.length} built=${snapshot.built.length} - read-along book states refreshed`,
