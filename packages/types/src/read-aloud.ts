@@ -314,6 +314,13 @@ export type PublishReadAloudJobRequest = {
 /** The `errorCode` of a refused publish whose job read an ebook the audiobook is no longer paired with. */
 export const READ_ALOUD_PAIR_CHANGED_ERROR = "pair_changed";
 
+/**
+ * The `errorCode` of a refused read-along whose language is not known: none was chosen, and
+ * neither the audiobook nor the ebook it is paired with states one. Never guessed, since aligning
+ * narration against another language's model fails.
+ */
+export const READ_ALOUD_LANGUAGE_REQUIRED_ERROR = "language_required";
+
 /** A read-along holds the source EPUB and audio plus its overlay markup. */
 export const READ_ALOUD_OUTPUT_ESTIMATE_FACTOR = 1.08;
 

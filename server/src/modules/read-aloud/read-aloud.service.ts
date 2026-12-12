@@ -29,6 +29,7 @@ import {
   Permission,
   READ_ALOUD_ACTIVE_JOB_STATUSES,
   READ_ALOUD_MAX_AUDIO_FILES,
+  READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
   READ_ALOUD_QUARTZNET_LANGUAGES,
 } from '@bookorbit/types';
 
@@ -264,9 +265,14 @@ export class ReadAloudService {
       replaceFileId = dto.replaceFileId;
     }
 
-    const locale = this.parseLocale(
-      dto.language ?? languageSubtagOf(book.language, READ_ALOUD_QUARTZNET_LANGUAGES) ?? fromPair?.pair.language ?? 'en',
-    );
+    const language = dto.language ?? languageSubtagOf(book.language, READ_ALOUD_QUARTZNET_LANGUAGES) ?? fromPair?.pair.language ?? null;
+    if (!language) {
+      throw new BadRequestException({
+        message: "This book has no language set. Set the book's language, or choose one, to make its read-along.",
+        errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
+      });
+    }
+    const locale = this.parseLocale(language);
     if (!QUARTZNET_LANGUAGES.has(locale.language)) {
       throw new BadRequestException(`QuartzNet15x5 does not support language "${locale.language}"`);
     }

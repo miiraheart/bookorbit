@@ -9,7 +9,7 @@ import {
   OnModuleDestroy,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { BookCompletion, BookRequestStatus } from '@bookorbit/types';
+import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -22,6 +22,13 @@ import { BookCompletionRepository, type CompletionRow } from './book-completion.
 import { nextCompletionStep, readAlongProgress, type CompletionSnapshot } from './completion-steps';
 
 const TICK_MS = 60_000;
+
+function errorCodeOf(error: BadRequestException): string | null {
+  const body = error.getResponse();
+  return typeof body === 'object' && body !== null && typeof (body as { errorCode?: unknown }).errorCode === 'string'
+    ? (body as { errorCode: string }).errorCode
+    : null;
+}
 /** How often a pair or read-along that was refused is tried again, in case a person fixed the cause. */
 const RETRY_REFUSED_MS = 6 * 60 * 60_000;
 
@@ -243,6 +250,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   /** A refusal's code, with the service's own sentence after it for the page to show. */
   private refusal(code: string, error: unknown): string {
     if (error instanceof BadRequestException && /does not support language/.test(error.message)) return 'UNSUPPORTED_LANGUAGE';
+    if (error instanceof BadRequestException && errorCodeOf(error) === READ_ALOUD_LANGUAGE_REQUIRED_ERROR) return 'LANGUAGE_REQUIRED';
     if (error instanceof BadRequestException || error instanceof ForbiddenException || error instanceof NotFoundException) {
       return `${code}: ${error.message}`.slice(0, 500);
     }

@@ -25,7 +25,8 @@ export const FR: typeof EN = {
       both: 'Demande des ebooks et des livres audio',
       complete: 'Livres en version complète',
     },
-    description: 'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
+    description:
+      'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
     progress: '{done} sur {total} traités',
     finished: 'Tout est traité',
     stopped: 'Arrêt anticipé : trop de téléchargements sont en cours. Terminez-en ou annulez-en quelques-uns, puis recommencez.',
@@ -91,6 +92,8 @@ export const FR: typeof EN = {
       NOT_LINKED_FAILED: 'Non reliées : la liaison a échoué.',
       NO_PLAIN_EPUB: 'L’ebook n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
+      LANGUAGE_REQUIRED:
+        'Le livre n’a pas de langue indiquée, la lecture synchronisée n’a donc pas été lancée. Indiquez la langue sur la page du livre ; un nouvel essai aura lieu plus tard.',
       WORKER_UNAVAILABLE: 'Le service de lecture synchronisée est arrêté. Nouvel essai plus tard.',
       USER_UNAVAILABLE: 'Votre compte ne peut plus être utilisé pour cela.',
       PAIR_REFUSED: 'Impossible d’associer les deux pour la lecture synchronisée.',

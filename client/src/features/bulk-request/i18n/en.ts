@@ -90,6 +90,8 @@ export const EN = {
       NOT_LINKED_FAILED: 'Not linked: linking failed.',
       NO_PLAIN_EPUB: 'The ebook has no plain EPUB to make a read-along from.',
       UNSUPPORTED_LANGUAGE: 'The read-along cannot be made in this book’s language.',
+      LANGUAGE_REQUIRED:
+        'The book has no language set, so the read-along was not started. Set the language on the book page; it is tried again later.',
       WORKER_UNAVAILABLE: 'The read-along worker is not running. It will be tried again.',
       USER_UNAVAILABLE: 'Your account can no longer be used for this.',
       PAIR_REFUSED: 'The two could not be paired for read-along.',
