@@ -291,7 +291,7 @@ export class DiscoverRefreshService {
         await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
     })().then(
       () => null,
-      (err: unknown) => err,
+      (err: unknown) => (err instanceof Error ? err : new Error(String(err))),
     );
     if (this.rules.enabled(BNF_FEED_KEYS.recent)) {
       const own = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...BNF_LIMITS.politeness }, this.pace).through(proxies);
