@@ -47,6 +47,7 @@ function render(markup: string, page: Page, comfort: Partial<EpubComfortSettings
 }
 
 const bg = (id: string) => getComputedStyle(document.getElementById(id)!).backgroundColor
+const alphaOf = (id: string) => Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(bg(id))?.[1] ?? 1)
 const lit = (id: string) => bg(id) !== CLEAR && bg(id) !== 'rgb(255, 255, 255)' && bg(id) !== 'rgb(255, 255, 0)'
 
 describe('narration highlight', () => {
@@ -164,6 +165,16 @@ describe('narration highlight', () => {
         const alpha = readableAlpha(mode.link, mode.fg, mode.bg, EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity)
         const floor = Math.min(4.5, contrastRatio(mode.fg, mode.bg))
         expect(contrastRatio(mode.fg, blend(mode.link, mode.bg, alpha))).toBeGreaterThanOrEqual(floor)
+      }
+    }
+  })
+
+  it('keeps the spoken word distinct from its sentence in every built-in theme', () => {
+    for (const theme of themes) {
+      for (const mode of [theme.light, theme.dark]) {
+        render(WORD_BOOK, { ...mode, isDark: false })
+        expect(alphaOf('w0')).toBeGreaterThan(0.02)
+        expect(alphaOf('s')).toBeGreaterThan(0.02)
       }
     }
   })

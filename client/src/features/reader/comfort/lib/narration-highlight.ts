@@ -44,7 +44,7 @@ function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tint
   // The derived default never costs the text its contrast, in any theme.
   const color = isHexColor(pageHex.link) ? pageHex.link : pageHex.fg
   const total = readableAlpha(color, pageHex.fg, pageHex.bg, opacity)
-  const soft = Math.min(total, opacity * SOFT_SHARE)
+  const soft = total * SOFT_SHARE
   const strongOnSoft = Math.max(0, 1 - (1 - total) / (1 - soft))
   return { color, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
 }
