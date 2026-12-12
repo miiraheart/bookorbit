@@ -121,7 +121,7 @@ describe('pruneGoneAudiobooks', () => {
         [40, { exists: false, mergedInto: null }],
       ]),
     );
-    expect(result).toEqual({ removed: [20], moved: [] });
+    expect(result).toEqual({ removed: [{ audiobookBookId: 20, ebookBookId: 2700, ebookFileId: 11728 }], moved: [] });
     expect(Object.keys(store.pairs).sort()).toEqual(['10', '30']);
     expect(dismissedFor(store, 20)).toEqual([]);
     expect(dismissedFor(store, 40)).toEqual([]);
@@ -152,7 +152,7 @@ describe('pruneGoneAudiobooks', () => {
         [10, { exists: true, mergedInto: null }],
       ]),
     );
-    expect(result).toEqual({ removed: [20], moved: [] });
+    expect(result).toEqual({ removed: [{ audiobookBookId: 20, ebookBookId: 2700, ebookFileId: 11728 }], moved: [] });
     expect(store.pairs['10']).toMatchObject({ ebookBookId: 2614 });
   });
 });

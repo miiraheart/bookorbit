@@ -156,6 +156,9 @@ export function suggestedFor(store: ReadAlongPairsStore, audiobookBookId: number
   return store.suggested[String(audiobookBookId)] ?? [];
 }
 
+/** A pair taken out with its audiobook record, named in full so the log line can put it back. */
+export type PrunedReadAlongPair = { audiobookBookId: number; ebookBookId: number; ebookFileId: number };
+
 /** What became of an audiobook record a stored key names: there still, merged into another, or gone. */
 export type AudiobookRecordFate = { exists: boolean; mergedInto: number | null };
 
@@ -167,8 +170,8 @@ export type AudiobookRecordFate = { exists: boolean; mergedInto: number | null }
 export function pruneGoneAudiobooks(
   store: ReadAlongPairsStore,
   fates: ReadonlyMap<number, AudiobookRecordFate>,
-): { removed: number[]; moved: [number, number][] } {
-  const removed: number[] = [];
+): { removed: PrunedReadAlongPair[]; moved: [number, number][] } {
+  const removed: PrunedReadAlongPair[] = [];
   const moved: [number, number][] = [];
   const keys = new Set([...Object.keys(store.pairs), ...Object.keys(store.dismissed), ...Object.keys(store.suggested)]);
   for (const key of keys) {
@@ -180,7 +183,7 @@ export function pruneGoneAudiobooks(
       store.pairs[String(target)] = entry;
       moved.push([Number(key), target]);
     } else if (entry) {
-      removed.push(Number(key));
+      removed.push({ audiobookBookId: Number(key), ebookBookId: entry.ebookBookId, ebookFileId: entry.ebookFileId });
     }
     if (target !== null) for (const ebookBookId of store.dismissed[key] ?? []) dismissReadAlongCandidate(store, target, ebookBookId);
     delete store.pairs[key];

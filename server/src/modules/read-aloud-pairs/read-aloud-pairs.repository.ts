@@ -13,6 +13,7 @@ import {
   toReadAlongPair,
   unreadableKeys,
   type AudiobookRecordFate,
+  type PrunedReadAlongPair,
   type ReadAlongPairEntry,
   type ReadAlongPairsStore,
 } from './read-aloud-pairs-store';
@@ -155,7 +156,7 @@ export class ReadAloudPairsRepository {
    * Takes out the entries of audiobook records that were deleted, or moves them to the book a
    * record was merged into. Reads first and writes only when something is gone.
    */
-  async pruneGoneAudiobooks(): Promise<{ removed: number[]; moved: [number, number][] }> {
+  async pruneGoneAudiobooks(): Promise<{ removed: PrunedReadAlongPair[]; moved: [number, number][] }> {
     const store = await this.read();
     const ids = [...new Set([...Object.keys(store.pairs), ...Object.keys(store.dismissed), ...Object.keys(store.suggested)].map(Number))];
     const origins = await this.findOrigins(ids);

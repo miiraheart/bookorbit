@@ -84,7 +84,7 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     if (removed.length === 0 && moved.length === 0) return;
     this.index.invalidate();
     this.logger.log(
-      `[read_aloud.pairs_prune] [end] removed=${removed.length} moved=${moved.length} removedIds=${removed.join(',')} movedIds=${moved.map(([from, to]) => `${from}>${to}`).join(',')} - pairs of deleted or merged audiobooks cleaned up`,
+      `[read_aloud.pairs_prune] [end] removed=${removed.length} moved=${moved.length} removedPairs=${removed.map((pair) => `${pair.audiobookBookId}:${pair.ebookBookId}:${pair.ebookFileId}`).join(',')} movedIds=${moved.map(([from, to]) => `${from}>${to}`).join(',')} - pairs of deleted or merged audiobooks cleaned up`,
     );
   }
 

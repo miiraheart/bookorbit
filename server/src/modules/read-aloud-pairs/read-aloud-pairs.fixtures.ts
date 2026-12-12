@@ -7,6 +7,7 @@ import {
   pruneGoneAudiobooks,
   toReadAlongPair,
   type AudiobookRecordFate,
+  type PrunedReadAlongPair,
   type ReadAlongPairsStore,
 } from './read-aloud-pairs-store';
 
@@ -95,7 +96,7 @@ export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlon
       },
       pruneGoneAudiobooks: () => {
         if (![...state.fates.values()].some((fate) => !fate.exists))
-          return Promise.resolve({ removed: [] as number[], moved: [] as [number, number][] });
+          return Promise.resolve({ removed: [] as PrunedReadAlongPair[], moved: [] as [number, number][] });
         const next = clone();
         const result = pruneGoneAudiobooks(next, state.fates);
         state.store = next;
