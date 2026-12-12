@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, watch, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import type { EpubComfortSettings, EpubReaderSettings } from '@bookorbit/types'
@@ -9,7 +9,8 @@ import type { useMediaOverlay } from '../../media-overlay/composables/useMediaOv
 import { MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from '../../media-overlay/lib/media-overlay-highlight'
 import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
-import { columnsThatFit, minColumnWidth } from '../lib/follow'
+import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
+import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 import { fragmentId } from '../lib/lyrics'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
@@ -45,6 +46,12 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const { ct } = useComfortI18n()
 
   const comfort = computed(() => pickComfort(options.bookSettings.effective.value as EpubReaderSettings))
+  /** A fixed-layout book hides the switches of the aids that reflow text, so none of them applies there. */
+  const activeComfort = computed<EpubComfortSettings>(() =>
+    options.isFixedLayout.value
+      ? { ...comfort.value, plainAlignment: false, maxLineChars: null, lineFocus: false, readingRuler: false, bionicReading: false }
+      : comfort.value,
+  )
 
   /** Saves for the account and, while read-along plays, applies speed and sleep timer at once. */
   function updateComfort(patch: Partial<EpubComfortSettings>) {
@@ -68,11 +75,34 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const { width, height } = useElementSize(options.containerRef)
   const columnCap = computed(() => columnsThatFit(width.value, readerState.state.value.fontSize, readerState.state.value.maxColumnCount))
 
+  /** Width of a line at the chosen character limit, measured in the laid-out chapter's own text. */
+  const lineWidth = ref<number | null>(null)
+  function measureLine() {
+    const chars = activeComfort.value.maxLineChars
+    if (chars === null) {
+      lineWidth.value = null
+      return
+    }
+    const doc = loadedDocs()[0]
+    const measured = (doc ? measureLineWidth(doc, chars) : null) ?? chars * AVERAGE_CHARACTER_EM * readerState.state.value.fontSize
+    if (lineWidth.value === null || Math.abs(measured - lineWidth.value) >= 1) lineWidth.value = measured
+  }
+  const lineCap = computed(() => {
+    if (lineWidth.value === null || activeComfort.value.maxLineChars === null) return undefined
+    const columns = height.value > width.value ? 1 : columnCap.value
+    return inlineSizeForLine({ lineWidth: lineWidth.value, flow: rendererFlow.value, columns, gap: readerState.state.value.gap })
+  })
+
   function rendererOptions(): ApplyReaderStateOptions {
-    return { flow: rendererFlow.value, maxColumnCount: columnCap.value, minInlineSize: minColumnWidth(readerState.state.value.fontSize) }
+    return {
+      flow: rendererFlow.value,
+      maxColumnCount: columnCap.value,
+      minInlineSize: minColumnWidth(readerState.state.value.fontSize),
+      maxInlineSize: lineCap.value,
+    }
   }
 
-  watch([rendererFlow, columnCap], () => options.reapplyRenderer())
+  watch([rendererFlow, columnCap, lineCap], () => options.reapplyRenderer())
 
   function loadedDocs(): Document[] {
     return (options.getRenderer()?.getContents?.() ?? []).flatMap((content) => (content.doc ? [content.doc] : []))
@@ -81,29 +111,31 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const css = computed(() => {
     const mode = readerState.activeMode.value
     return comfortCss({
-      comfort: comfort.value,
+      comfort: activeComfort.value,
       activeClass: options.getMediaActiveClass() ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
-      page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, isDark: readerState.isDark.value } : null,
+      page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, link: mode.link } : null,
       followRoom: following() ? height.value * 0.5 : null,
-      largeText: readerState.state.value.fontSize >= LARGE_TEXT_PX,
+      largeText: !options.isFixedLayout.value && readerState.state.value.fontSize >= LARGE_TEXT_PX,
     })
   })
 
   const aids = useReadingAids({
-    comfort: () => comfort.value,
+    comfort: () => activeComfort.value,
     css: () => css.value,
     docs: loadedDocs,
     host: () => options.containerRef.value,
     allowsBionic: () => !options.isFixedLayout.value,
     narrating: () => mediaOverlay.isActive.value,
+    narrated: (doc) => narratedElement(doc),
+    scrolled: () => rendererFlow.value === 'scrolled',
     onTextChanged: options.redrawAnnotations,
   })
 
-  function narratedElement(): Element | null {
+  function narratedElement(only?: Document): Element | null {
     const id = fragmentId(mediaOverlay.currentFragment.value)
     if (!id) return null
-    for (const doc of loadedDocs()) {
+    for (const doc of only ? [only] : loadedDocs()) {
       const el = doc.getElementById(id)
       if (el) return el
     }
@@ -122,7 +154,9 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   })
 
   watch(options.foliateView, (view) => follow.install((view as FollowView | null) ?? null), { immediate: true })
-  watch([css, comfort], () => {
+  watch(() => readerState.state.value, measureLine, { flush: 'post' })
+  watch([css, activeComfort], () => {
+    measureLine()
     aids.refresh()
     requestAnimationFrame(() => follow.recentre())
   })
@@ -151,7 +185,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     clearTimeout(rateSave)
     if (!mediaOverlay.isActive.value || rate === comfort.value.readAlongRate) return
     rateSave = setTimeout(() => {
-      if (mediaOverlay.rate.value !== comfort.value.readAlongRate) options.bookSettings.updateAccountSettings({ readAlongRate: mediaOverlay.rate.value })
+      if (mediaOverlay.rate.value !== comfort.value.readAlongRate)
+        options.bookSettings.updateAccountSettings({ readAlongRate: mediaOverlay.rate.value })
     }, RATE_SAVE_DELAY_MS)
   })
 
@@ -169,6 +204,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
 
   function onChapterLoad(doc: Document) {
     aids.attach(doc)
+    measureLine()
+    void doc.fonts?.ready.then(measureLine)
     follow.listen(doc)
     const renderer = options.getRenderer() as (FoliateRenderer & EventTarget) | null
     if (renderer && !scrollWatched.has(renderer)) {

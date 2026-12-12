@@ -78,13 +78,16 @@ describe('read-along following', () => {
 })
 
 describe('comfort rules', () => {
-  const base = { activeClass: '-epub-media-overlay-active', themeHighlight: null, page: { fg: '#000000', bg: '#ffffff', isDark: false } }
+  const base = { activeClass: '-epub-media-overlay-active', themeHighlight: null, page: { fg: '#000000', bg: '#ffffff', link: '#0066cc' } }
 
   it('draws the chosen highlight colour, style and strength', () => {
     const filled = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: '#22aa88', readAlongHighlightOpacity: 0.5 } })
     expect(filled).toContain('.-epub-media-overlay-active')
-    expect(filled).toContain('color-mix(in srgb, #22aa88 50%, transparent)')
-    const underline = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'underline', readAlongHighlightColor: '#22aa88' } })
+    expect(filled).toContain('rgba(34, 170, 136, 0.5)')
+    const underline = comfortCss({
+      ...base,
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'underline', readAlongHighlightColor: '#22aa88' },
+    })
     expect(underline).toContain('text-decoration: underline #22aa88')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' } })).toContain('font-weight: 700 !important')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'outline' } })).toContain('outline: 0.12em solid')
@@ -96,7 +99,9 @@ describe('comfort rules', () => {
   })
 
   it('keeps the narration highlight showing through bold word starts', () => {
-    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toMatch(/b\.bo-bionic\[data-bo-inert\] \{[^}]*background-color: transparent !important/)
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toMatch(
+      /b\.bo-bionic\[data-bo-inert\] \{[^}]*background-color: transparent !important/,
+    )
   })
 
   it('finds the first paragraph a page shows, even when the page starts between paragraphs', () => {
@@ -112,23 +117,20 @@ describe('comfort rules', () => {
     expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, largeText: false })).not.toContain('text-align: start')
   })
 
-  it('leaves the long-standing highlight alone while its settings are untouched', () => {
-    const css = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
-    expect(css).not.toContain('.-epub-media-overlay-active')
-    expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightOpacity: 0.5 } })).toContain('.-epub-media-overlay-active')
+  it('owns the narration highlight with untouched settings too, so the sentence and word units always apply', () => {
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toContain('html:root body .-epub-media-overlay-active')
   })
 
   it('uses a custom theme highlight when none is chosen', () => {
-    expect(comfortCss({ ...base, themeHighlight: '#ffd54f', comfort: EPUB_COMFORT_DEFAULTS })).toContain('#ffd54f')
+    expect(comfortCss({ ...base, themeHighlight: '#ffd54f', comfort: EPUB_COMFORT_DEFAULTS })).toContain('rgba(255, 213, 79, 0.35)')
   })
 
-  it('adds alignment, line length and line focus only when switched on', () => {
+  it('adds alignment and line focus only when switched on, and leaves line length to the renderer', () => {
     const off = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
-    expect(off).not.toContain('max-inline-size')
     expect(off).not.toContain(LINE_FOCUS_CURRENT_CLASS)
     expect(off).not.toContain('hyphens: manual')
     const on = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, plainAlignment: true, maxLineChars: 60, lineFocus: true } })
-    expect(on).toContain('max-inline-size: 60ch')
+    expect(on).not.toContain('max-inline-size')
     expect(on).toContain('text-align: start !important')
     expect(on).toContain('hyphens: manual !important')
     expect(on).toContain(`.${LINE_FOCUS_CURRENT_CLASS}`)

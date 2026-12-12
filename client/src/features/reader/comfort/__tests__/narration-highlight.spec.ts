@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { EPUB_COMFORT_DEFAULTS, type EpubComfortSettings, type ReadAlongHighlightUnit } from '@bookorbit/types'
+import { injectMediaOverlayHighlightCss } from '../../media-overlay/lib/media-overlay-highlight'
+import { useReaderState } from '../../epub/composables/useReaderState'
+import { allBuiltInThemes as themes } from '../../epub/constants/themes'
+import { comfortCss, applyComfortStyle } from '../lib/comfort-css'
+import { blend, contrastRatio, readableAlpha } from '../lib/contrast'
+
+const ACTIVE = '-epub-media-overlay-active'
+const CLEAR = 'rgba(0, 0, 0, 0)'
+const units: ReadAlongHighlightUnit[] = ['sentence-word', 'sentence', 'word']
+
+/** Her books: punctuation and spaces sit between the word spans, inside the sentence span. */
+const WORD_BOOK = `<p id="para"><span id="s" class="bo-read-along-sentence"><span id="w0" class="${ACTIVE} bo-read-along-word">You</span> <span id="w1">barely</span>, <span id="w2"><em id="em">knew</em></span>. </span><span id="next">Then</span></p>`
+const SENTENCE_BOOK = `<p><span id="s" class="${ACTIVE} bo-read-along-sentence"><span id="inner">You</span> barely <em id="em">knew</em>.</span></p>`
+const OLD_PLAYER = `<p><span id="s"><span id="w0" class="${ACTIVE}"><em id="em">You</em></span> <span id="w1">barely</span></span></p>`
+
+type Page = { fg: string; bg: string; link: string; isDark: boolean } | null
+
+function pageOf(name: string, dark: boolean): NonNullable<Page> {
+  const theme = themes.find((t) => t.name === name)!
+  const mode = dark ? theme.dark : theme.light
+  return { ...mode, isDark: dark }
+}
+
+function readerCss(page: Page): string {
+  if (!page) return ''
+  const state = useReaderState()
+  const theme = themes.find((t) => [t.light, t.dark].some((m) => m.bg === page.bg))!
+  state.setThemeName(theme.name)
+  state.setIsDark(page.isDark)
+  return state.generateCSS()
+}
+
+function render(markup: string, page: Page, comfort: Partial<EpubComfortSettings> = {}, order: 'comfort-last' | 'comfort-first' = 'comfort-last') {
+  document.head.innerHTML = ''
+  const reader = document.createElement('style')
+  reader.textContent = readerCss(page)
+  const book = document.createElement('style')
+  book.textContent = `span { background-color: #ffffff; } span.${ACTIVE} { background-color: #ffff00 !important; color: #000000; }`
+  document.head.append(book, reader)
+  document.body.innerHTML = markup
+  const css = comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, ...comfort }, activeClass: ACTIVE, themeHighlight: null, page })
+  if (order === 'comfort-first') applyComfortStyle(document, css)
+  injectMediaOverlayHighlightCss(document, ACTIVE)
+  if (order === 'comfort-last') applyComfortStyle(document, css)
+}
+
+const bg = (id: string) => getComputedStyle(document.getElementById(id)!).backgroundColor
+const lit = (id: string) => bg(id) !== CLEAR && bg(id) !== 'rgb(255, 255, 255)' && bg(id) !== 'rgb(255, 255, 0)'
+
+describe('narration highlight', () => {
+  beforeEach(() => {
+    document.head.innerHTML = ''
+    document.body.innerHTML = ''
+  })
+
+  describe.each([
+    ['dark default', pageOf('default', true)],
+    ['cream', pageOf('cream', false)],
+    ['the book keeping its own styles', null],
+  ] as const)('on %s', (_label, page) => {
+    it('never lets a word or its emphasis inside the lit sentence paint over the highlight', () => {
+      render(WORD_BOOK, page)
+      expect(lit('s')).toBe(true)
+      expect(bg('w1')).toBe(CLEAR)
+      expect(bg('em')).toBe(CLEAR)
+      expect(lit('w0')).toBe(true)
+      expect(bg('w0')).not.toBe(bg('s'))
+    })
+
+    it('never lets an italic inside the lit word cover it', () => {
+      render(OLD_PLAYER, page)
+      expect(lit('w0')).toBe(true)
+      expect(bg('em')).toBe(CLEAR)
+    })
+
+    it('lights a sentence-narrated book whole in every unit, and nothing inside it covers it', () => {
+      for (const unit of units) {
+        render(SENTENCE_BOOK, page, { readAlongHighlightUnit: unit })
+        expect(lit('s')).toBe(true)
+        expect(bg('inner')).toBe(CLEAR)
+        expect(bg('em')).toBe(CLEAR)
+      }
+    })
+  })
+
+  it.each([
+    ['dark default', pageOf('default', true)],
+    ['cream', pageOf('cream', false)],
+  ] as const)('keeps everything inside the page transparent on %s, so the reader styles alone never cover a highlight', (_label, page) => {
+    document.head.innerHTML = `<style>${readerCss(page)}</style>`
+    injectMediaOverlayHighlightCss(document, ACTIVE)
+    document.body.innerHTML = SENTENCE_BOOK
+    expect(lit('s')).toBe(true)
+    expect(bg('inner')).toBe(CLEAR)
+    expect(bg('em')).toBe(CLEAR)
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(page.bg.slice(i, i + 2), 16))
+    expect(getComputedStyle(document.documentElement).backgroundColor).toBe(`rgb(${r}, ${g}, ${b})`)
+  })
+
+  it('lights the sentence softly and the spoken word strongly by default', () => {
+    render(WORD_BOOK, pageOf('default', true))
+    expect(EPUB_COMFORT_DEFAULTS.readAlongHighlightUnit).toBe('sentence-word')
+    expect(lit('s')).toBe(true)
+    expect(lit('w0')).toBe(true)
+    expect(bg('next')).toBe(CLEAR)
+  })
+
+  it('lights only the sentence in the sentence unit, never the word on its own', () => {
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightUnit: 'sentence' })
+    expect(lit('s')).toBe(true)
+    expect(bg('w0')).toBe(CLEAR)
+  })
+
+  it('lights only the word in the word unit', () => {
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightUnit: 'word' })
+    expect(lit('w0')).toBe(true)
+    expect(lit('s')).toBe(false)
+  })
+
+  it('still lights the narrated item in every unit while the player only sets the active class', () => {
+    for (const unit of units) {
+      render(OLD_PLAYER, pageOf('default', false), { readAlongHighlightUnit: unit })
+      expect(lit('w0')).toBe(true)
+    }
+  })
+
+  it('keeps the chosen style whichever style element came last (a chapter loaded during narration)', () => {
+    const chosen = { readAlongHighlightColor: '#22aa88', readAlongHighlightOpacity: 0.5 }
+    render(WORD_BOOK, pageOf('default', true), { ...chosen, readAlongHighlightUnit: 'word' }, 'comfort-first')
+    const first = bg('w0')
+    render(WORD_BOOK, pageOf('default', true), { ...chosen, readAlongHighlightUnit: 'word' }, 'comfort-last')
+    expect(first).toBe('rgba(34, 170, 136, 0.5)')
+    expect(bg('w0')).toBe(first)
+
+    render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'word' }, 'comfort-first')
+    expect(bg('w0')).toBe(CLEAR)
+    expect(getComputedStyle(document.getElementById('w0')!).fontWeight).toBe('700')
+  })
+
+  it.each([
+    { unit: 'sentence-word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: true },
+    { unit: 'sentence', strong: 's', otherWordBold: true, wordOutlined: false, sentenceTinted: false },
+    { unit: 'word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: false },
+  ] as const)('draws each style for the $unit unit on the right element', ({ unit, strong, otherWordBold, wordOutlined, sentenceTinted }) => {
+    const style = (id: string) => getComputedStyle(document.getElementById(id)!)
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: unit })
+    expect(style(strong).fontWeight).toBe('700')
+    expect(style('w1').fontWeight === '700').toBe(otherWordBold)
+
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'outline', readAlongHighlightUnit: unit })
+    expect(style(strong).outlineStyle).toBe('solid')
+    expect(style('w0').outlineStyle === 'solid').toBe(wordOutlined)
+
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'underline', readAlongHighlightUnit: unit })
+    expect(style(strong).textDecoration).toContain('underline')
+    expect(lit('s')).toBe(sentenceTinted)
+  })
+
+  it('keeps text on the default highlight readable in every built-in theme', () => {
+    for (const theme of themes) {
+      for (const mode of [theme.light, theme.dark]) {
+        const alpha = readableAlpha(mode.link, mode.fg, mode.bg, EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity)
+        const floor = Math.min(4.5, contrastRatio(mode.fg, mode.bg))
+        expect(contrastRatio(mode.fg, blend(mode.link, mode.bg, alpha))).toBeGreaterThanOrEqual(floor)
+      }
+    }
+  })
+
+  it('makes the default highlight on light pages clearly stronger than before', () => {
+    const cream = themes.find((t) => t.name === 'cream')!.light
+    const alpha = readableAlpha(cream.link, cream.fg, cream.bg, EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity)
+    expect(contrastRatio(cream.bg, blend(cream.link, cream.bg, alpha))).toBeGreaterThan(1.6)
+  })
+})

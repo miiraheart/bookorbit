@@ -17,8 +17,25 @@ const shade = computed(() => `color-mix(in srgb, ${props.pageBg} 72%, transparen
   <div v-if="band" class="pointer-events-none absolute inset-0 z-[35] overflow-hidden" data-testid="reading-ruler" aria-hidden="true">
     <div class="absolute inset-x-0 top-0" :style="{ height: `${Math.max(0, band.top)}px`, background: shade }" />
     <div
-      class="absolute inset-x-0 border-y border-current/20"
-      :style="{ top: `${band.top}px`, height: `${band.height}px`, boxShadow: '0 0 0 1px color-mix(in srgb, currentColor 12%, transparent)' }"
+      class="absolute left-0"
+      data-testid="reading-ruler-before"
+      :style="{ top: `${band.top}px`, height: `${band.height}px`, width: `${Math.max(0, band.left)}px`, background: shade }"
+    />
+    <div
+      class="absolute border-y border-current/20"
+      data-testid="reading-ruler-band"
+      :style="{
+        top: `${band.top}px`,
+        left: `${band.left}px`,
+        width: `${band.width}px`,
+        height: `${band.height}px`,
+        boxShadow: '0 0 0 1px color-mix(in srgb, currentColor 12%, transparent)',
+      }"
+    />
+    <div
+      class="absolute right-0"
+      data-testid="reading-ruler-after"
+      :style="{ top: `${band.top}px`, height: `${band.height}px`, left: `${band.left + band.width}px`, background: shade }"
     />
     <div class="absolute inset-x-0 bottom-0" :style="{ top: `${band.top + band.height}px`, background: shade }" />
   </div>

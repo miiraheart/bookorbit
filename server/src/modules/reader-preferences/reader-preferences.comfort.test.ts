@@ -105,6 +105,11 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     expect(repo.patchDefault.mock.calls[0]?.[3]).toEqual({ readAlongRate: 1.5, readAlongLyrics: true, readAlongHighlightColor: '#22aa88' });
   });
 
+  it.each(['sentence-word', 'sentence', 'word'])('accepts the highlight unit %s', async (readAlongHighlightUnit) => {
+    await service.patchDefault(user.id, 'epub', { readAlongHighlightUnit });
+    expect(repo.patchDefault.mock.calls[0]?.[3]).toEqual({ readAlongHighlightUnit });
+  });
+
   it('accepts the new 72 px maximum and refuses anything above it', async () => {
     await service.patchPreference(user, 5, { fontSize: 72 }, undefined);
     expect(repo.patchPreference).toHaveBeenCalledWith(3, 5, { fontSize: 72 }, []);
@@ -120,6 +125,7 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     ['a colour that is not hex', { readAlongHighlightColor: 'red; background:url(x)' }],
     ['a custom theme colour that could break out of the stylesheet', { customThemes: [{ ...calm, bg: '#fff}body{' }] }],
     ['an unknown highlight style', { readAlongHighlightStyle: 'blink' }],
+    ['an unknown highlight unit', { readAlongHighlightUnit: 'paragraph' }],
     ['a speed past 4x', { readAlongRate: 5 }],
     ['a line length below the minimum', { maxLineChars: 10 }],
     ['an empty custom theme name', { customThemes: [{ ...calm, name: '  ' }] }],

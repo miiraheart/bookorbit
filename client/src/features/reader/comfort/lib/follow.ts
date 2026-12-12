@@ -19,14 +19,15 @@ export interface FollowGeometry {
 
 /** The scroll offset that puts the sentence at the chosen height, clamped to what can scroll. */
 export function followOffset({ top, height, viewport, content }: FollowGeometry, position: ReadAlongFollowPosition): number {
-  const wanted = height > viewport * TALL_SENTENCE_SHARE ? top - viewport * TALL_SENTENCE_TOP_MARGIN : top + height / 2 - viewport * FOLLOW_RATIOS[position]
+  const wanted =
+    height > viewport * TALL_SENTENCE_SHARE ? top - viewport * TALL_SENTENCE_TOP_MARGIN : top + height / 2 - viewport * FOLLOW_RATIOS[position]
   const max = Math.max(0, content - viewport)
   return Math.round(Math.max(0, Math.min(max, wanted)))
 }
 
 /** At large sizes a column narrower than about 25 characters reads badly, so fewer columns are used. */
 export const MIN_COLUMN_CHARACTERS = 25
-const AVERAGE_CHARACTER_EM = 0.5
+export const AVERAGE_CHARACTER_EM = 0.5
 
 /** The narrowest column that still holds about 25 characters at this size. */
 export function minColumnWidth(fontSize: number): number {

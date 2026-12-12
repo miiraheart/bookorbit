@@ -52,6 +52,8 @@ export interface ApplyReaderStateOptions {
   maxColumnCount?: number
   /** A page width floor, so very large text still gets a readable line length. */
   minInlineSize?: number
+  /** A page width ceiling from the reader's line length limit. */
+  maxInlineSize?: number
 }
 
 const defaults: ReaderState = {
@@ -163,12 +165,13 @@ export function useReaderState() {
       fst === defaults.fontStyle ? '' : `font-style: ${fst} !important;`,
     ].filter(Boolean)
 
-    const inheritFamilyRule = ff && isSafeFontFamily(ff)
-      ? `
+    const inheritFamilyRule =
+      ff && isSafeFontFamily(ff)
+        ? `
         body * {
             font-family: inherit !important;
         }`
-      : ''
+        : ''
 
     const bodyFontRule = bodyDeclarations.length
       ? `
@@ -262,13 +265,18 @@ export function useReaderState() {
           ? `
       html, body {
           color: ${mode.fg} !important;
-          background: none !important;
           ${MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE}: color-mix(in hsl, ${mode.fg}, ${mode.bg} ${dark ? '75%' : '85%'});
+      }
+      html {
+          background: ${mode.bg} !important;
+      }
+      body {
+          background: none !important;
       }
       body * {
           color: inherit !important;
           border-color: currentColor !important;
-          background-color: ${mode.bg} !important;
+          background-color: transparent !important;
       }
       a:any-link {
           color: ${mode.link} !important;
@@ -276,7 +284,6 @@ export function useReaderState() {
       svg, img {
           background-color: transparent !important;
           ${!dark ? 'mix-blend-mode: multiply;' : ''}
-      }
       }`
           : ''
       }
@@ -303,7 +310,10 @@ export function useReaderState() {
     const rendererFlow = options.flow ?? s.flow
     renderer.setAttribute('max-column-count', String(Math.min(s.maxColumnCount, options.maxColumnCount ?? s.maxColumnCount)))
     renderer.setAttribute('gap', `${s.gap * 100}%`)
-    renderer.setAttribute('max-inline-size', `${Math.max(s.maxInlineSize, options.minInlineSize ?? 0)}px`)
+    renderer.setAttribute(
+      'max-inline-size',
+      `${Math.max(Math.min(s.maxInlineSize, options.maxInlineSize ?? Infinity), options.minInlineSize ?? 0)}px`,
+    )
     renderer.setAttribute('max-block-size', `${s.maxBlockSize}px`)
     if (rendererFlow === 'paginated') {
       renderer.setAttribute('margin', '40px')

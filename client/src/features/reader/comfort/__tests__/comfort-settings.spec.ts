@@ -74,9 +74,11 @@ describe('read-along settings persistence', () => {
         readAlongRate: 9,
         maxLineChars: 12,
         readAlongHighlightStyle: 'blink',
+        readAlongHighlightUnit: 'paragraph',
         customThemes: [calm, { ...calm }, { ...calm, id: 'x2', bg: 'url(x)' }],
       }),
     ).toEqual({ customThemes: [calm] })
+    expect(sanitizeEpubComfortSettings({ readAlongHighlightUnit: 'word' })).toEqual({ readAlongHighlightUnit: 'word' })
   })
 
   it('walks every epub default through the client sanitizer unchanged', async () => {

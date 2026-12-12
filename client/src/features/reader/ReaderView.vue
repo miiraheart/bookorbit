@@ -809,6 +809,8 @@ function layOutRenderer(renderer: FoliateRenderer) {
     applyToRenderer(renderer, options)
     return
   }
+  if (options.maxInlineSize) renderer.setAttribute('max-inline-size', `${Math.min(state.value.maxInlineSize, options.maxInlineSize)}px`)
+  else renderer.removeAttribute('max-inline-size')
   const flow = options.flow ?? 'paginated'
   if (flow !== 'scrolled' && renderer.getAttribute?.('flow') !== 'scrolled') return
   if (flow === 'paginated') renderer.setAttribute('margin', '40px')
@@ -1503,13 +1505,13 @@ onUnmounted(() => {
             <div class="h-14 w-7 bg-primary" style="clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)" />
           </div>
         </Transition>
+        <ReaderComfortOverlays
+          :band="readerComfort.rulerBand.value"
+          :page-bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
+          :show-back-to-narration="readerComfort.showBackToNarration.value"
+          @back-to-narration="readerComfort.resumeFollow"
+        />
       </div>
-      <ReaderComfortOverlays
-        :band="readerComfort.rulerBand.value"
-        :page-bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
-        :show-back-to-narration="readerComfort.showBackToNarration.value"
-        @back-to-narration="readerComfort.resumeFollow"
-      />
       <ReadAlongLyrics
         v-if="readerComfort.lyricsActive.value"
         :current-fragment="mediaOverlay.currentFragment.value"
