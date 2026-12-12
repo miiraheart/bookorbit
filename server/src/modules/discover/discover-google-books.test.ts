@@ -91,7 +91,7 @@ describe('Google Books French releases by publisher', () => {
     ]);
     expect(feed('gb:new:literary-fiction')?.entries.every((entry) => entry.tab === 'literary-fiction')).toBe(true);
     expect(feed('gb:soon:literary-fiction')).toMatchObject({ shelf: 'soon', entries: [] });
-    expect(feed('gb:new:fantasy')?.entries).toEqual([]);
+    expect(feed('gb:new:young-adult')?.entries).toEqual([]);
     expect(feed('gb:new:horror')?.entries).toEqual([]);
   }, 60_000);
 });

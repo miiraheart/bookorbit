@@ -26,21 +26,26 @@ async function required(fetcher: DiscoverFetcher, path: string): Promise<string>
   return html;
 }
 
-/** The tab an announcement joins, or null for children's books, reissues and collections the publisher entry leaves out. */
+/** The tab an announcement joins, or null for children's books, reissues and collections the publisher leaves out. */
 export function bnfTab(publisher: BnfPublisher, book: BnfRelease): DiscoverGenreTab | null {
+  if (book.youth || book.reissue) return null;
   const collection = (book.collection ?? '').toLowerCase();
-  if (book.youth || book.reissue || publisher.skip?.includes(collection)) return null;
-  if (!publisher.collections) return publisher.tab;
-  return publisher.collections[collection] ?? null;
+  const listed = publisher.collections?.[collection];
+  return listed === undefined ? publisher.tab : listed;
+}
+
+/** The home page opens a session; every publisher of the run is searched inside it. */
+export async function openBnfSession(fetcher: DiscoverFetcher): Promise<string> {
+  const session = parseBnfSessionId(await required(fetcher, BNF_HOME_PATH));
+  if (!session) throw new Error('no BnF session id on the home page');
+  return session;
 }
 
 /**
- * One publisher's announcements, latest planned day first: a fresh session, its filtered first page, and the
- * next page while the list has not yet gone back past the new-release window.
+ * One publisher's announcements, latest planned day first: its filtered first page (a new filter replaces the
+ * last one in the session), and the next page while the list has not yet gone back past the new-release window.
  */
-export async function readBnfPublisher(fetcher: DiscoverFetcher, publisher: BnfPublisher, now: number): Promise<BnfRelease[]> {
-  const session = parseBnfSessionId(await required(fetcher, BNF_HOME_PATH));
-  if (!session) throw new Error('no BnF session id on the home page');
+export async function readBnfPublisher(fetcher: DiscoverFetcher, session: string, publisher: BnfPublisher, now: number): Promise<BnfRelease[]> {
   const first = parseBnfResults(await required(fetcher, bnfSearchPath(session, publisher)));
   if (!first) throw new Error(`no BnF results page for ${publisher.name}`);
   const books = [...first.books];
@@ -55,28 +60,20 @@ export async function readBnfPublisher(fetcher: DiscoverFetcher, publisher: BnfP
   return books;
 }
 
-/** Reads the stalest publishers (a few a run) and keeps what each gave. */
+/** Reads the stalest publishers (a few a run, one session for all) and keeps what each gave. Nothing is sent when all are fresh. */
 export async function refreshBnfPublishers(fetcher: DiscoverFetcher, cache: SourceCache, now: Date): Promise<void> {
   const keys = await stalestKeys(cache, BNF_PUBLISHERS.map(bnfCacheKey), BNF_LIMITS.publishersPerRun, now.getTime(), BNF_LIMITS.freshDays);
-  for (const publisher of BNF_PUBLISHERS.filter((entry) => keys.includes(bnfCacheKey(entry)))) {
-    const books = await readBnfPublisher(fetcher, publisher, now.getTime());
+  const due = BNF_PUBLISHERS.filter((entry) => keys.includes(bnfCacheKey(entry)));
+  if (due.length === 0) return;
+  const session = await openBnfSession(fetcher);
+  for (const publisher of due) {
+    const books = await readBnfPublisher(fetcher, session, publisher, now.getTime());
     const kept: CachedReleases = {
       fetchedAt: now.toISOString(),
       books: books.flatMap((book) => {
         const tab = bnfTab(publisher, book);
-        return tab
-          ? [
-              {
-                isbn13: book.isbn13,
-                title: book.title,
-                author: book.author,
-                publisher: book.publisher,
-                coverUrl: book.coverUrl,
-                publishedDate: book.publishedDate,
-                tab,
-              },
-            ]
-          : [];
+        const { isbn13, title, author, publisher: name, coverUrl, publishedDate } = book;
+        return tab ? [{ isbn13, title, author, publisher: name, coverUrl, publishedDate, tab }] : [];
       }),
     };
     await cache.saveSource(bnfCacheKey(publisher), kept, now);

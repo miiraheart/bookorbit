@@ -4,13 +4,13 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 
 import { BNF_FEED_KEYS, BNF_ORIGIN, BNF_PUBLISHERS, BNF_REQUESTS_PER_RUN, bnfCacheKey, bnfPagePath, bnfSearchPath } from './discover-bnf.config';
-import { bnfFeeds, bnfTab, readBnfPublisher, refreshBnfPublishers } from './discover-bnf-feeds';
+import { bnfFeeds, bnfTab, openBnfSession, readBnfPublisher, refreshBnfPublishers } from './discover-bnf-feeds';
 import type { DiscoverFetcher } from './discover-fetcher';
 import { DiscoverFrenchPass } from './discover-french-pass';
 import { setup as refreshSetup } from './discover-refresh.test-helpers';
 import { sourceStopKey } from './discover-source-stops';
 import { TitleMatcher, type StoredMatch } from './discover-title-matcher';
-import { bnfCoverUrl, parseBnfResults, parseBnfSessionId } from './parsers/bnf.parser';
+import { bnfCoverUrl, parseBnfResults, parseBnfSessionId, type BnfRelease } from './parsers/bnf.parser';
 
 const NOW = new Date('2026-12-12T03:30:00Z');
 const page = (name: string) => readFileSync(join(__dirname, 'test-fixtures', name), 'utf8');
@@ -97,6 +97,14 @@ describe('BnF Nouveautes Editeurs', () => {
         albin.find((book) => book.collection === 'Koda')!,
       ),
     ).toBeNull();
+    const of = (collection: string | null): BnfRelease => ({ ...albin[0], collection });
+    expect(bnfTab(publisher('831'), of('Suspense Crime'))).toBe('mystery-thriller');
+    expect(bnfTab(publisher('831'), of('Littérature Française'))).toBe('literary-fiction');
+    expect(bnfTab(publisher('15693'), of('Les Grands Anciens'))).toBe('horror');
+    expect(bnfTab(publisher('5300'), of('Littérature générale'))).toBeNull();
+    expect(bnfTab(publisher('5300'), of('Aventures et passions'))).toBe('romance');
+    expect(bnfTab(publisher('1272'), of('Rivages Noir'))).toBe('mystery-thriller');
+    expect(bnfTab(publisher('14047'), of(null))).toBe('nonfiction');
     const gallimard = parseBnfResults(page('bnf-gallimard-p1.html'))!.books;
     expect(gallimard.slice(0, 6).map((book) => bnfTab(publisher('33748'), book))).toEqual([
       null,
@@ -110,35 +118,38 @@ describe('BnF Nouveautes Editeurs', () => {
 
   it('opens a session, filters by publisher, and reads page 2 only while page 1 stays inside the 60 days', async () => {
     const { fetcher, paths } = setup();
-    const books = await readBnfPublisher(fetcher, publisher('33748'), NOW.getTime());
+    expect(await openBnfSession(fetcher)).toBe(SESSION);
+    const books = await readBnfPublisher(fetcher, SESSION, publisher('33748'), NOW.getTime());
     expect(paths).toEqual(['/accueil', bnfSearchPath(SESSION, publisher('33748')), bnfPagePath(SESSION, 2)]);
     expect(paths[1]).toBe(
       `/accueil;jsessionid=${SESSION}?action=ADD_FILTER&category=EDITEUR&refineValue=33748&modeAffichage=gridMode&onRebondBySearch=true`,
     );
     expect(books).toHaveLength(40);
     const later = setup();
-    await readBnfPublisher(later.fetcher, publisher('33748'), Date.parse('2027-01-20T00:00:00Z'));
-    expect(later.paths).toHaveLength(2);
+    await readBnfPublisher(later.fetcher, SESSION, publisher('33748'), Date.parse('2027-01-20T00:00:00Z'));
+    expect(later.paths).toHaveLength(1);
   });
 
   it('refuses a home page with no session and a results page with no embedded list', async () => {
     const noSession = setup(() => '<html></html>');
-    await expect(readBnfPublisher(noSession.fetcher, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF session id');
+    await expect(openBnfSession(noSession.fetcher)).rejects.toThrow('no BnF session id');
     const broken = setup((path) => (path === '/accueil' ? page('bnf-gallimard-p1.html') : '<html>Erreur</html>'));
-    await expect(readBnfPublisher(broken.fetcher, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF results page for Gallimard');
+    await expect(readBnfPublisher(broken.fetcher, SESSION, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF results page for Gallimard');
   });
 
-  it('reads three stale publishers a run within its budget, then the next three, and builds new and coming soon shelves', async () => {
+  it('reads four stale publishers a run in one session within its budget, then the next four, and builds new and coming soon shelves', async () => {
     const { fetcher, cache, sources, paths, matcher } = setup();
     await refreshBnfPublishers(fetcher, cache, NOW);
     expect(paths.length).toBeLessThanOrEqual(BNF_REQUESTS_PER_RUN);
-    expect([...sources.keys()]).toEqual(['33748', '7858', '13300'].map((id) => bnfCacheKey({ id })));
+    expect(paths.filter((path) => path === '/accueil')).toHaveLength(1);
+    expect([...sources.keys()]).toEqual(['33748', '7858', '13300', '29655'].map((id) => bnfCacheKey({ id })));
     paths.length = 0;
     await refreshBnfPublishers(fetcher, cache, NOW);
     expect(paths.filter((path) => path.includes('refineValue')).map((path) => new URLSearchParams(path.split('?')[1]).get('refineValue'))).toEqual([
-      '29655',
       '831',
       '14037',
+      '7244',
+      '1272',
     ]);
     const { recent, soon } = await bnfFeeds(cache, matcher, NOW);
     expect(soon).toMatchObject({ feedKey: BNF_FEED_KEYS.soon, shelf: 'soon', language: 'fr', minBooks: 0 });
@@ -152,6 +163,7 @@ describe('BnF Nouveautes Editeurs', () => {
     expect(titles).not.toContain('Les Vampires');
     expect(titles).not.toContain('Le Neveu de Steve Jobs');
     expect(titles).toContain('Le Journal spirituel du pape François');
+    expect(soon.entries[0].book).toMatchObject({ releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' });
   });
 
   it('stops itself for a day on any error from the site, then sends nothing', async () => {

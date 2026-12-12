@@ -8,7 +8,8 @@ export const GOOGLE_BOOKS_KEY_SETTING = 'discover_google_books_key';
 /**
  * French houses per genre tab, searched by publisher: the API ignores `langRestrict` with `orderBy=newest`
  * and finds next to nothing by French subject, while a publisher search gives mostly recent French books.
- * Each name was measured on 2026-12-12; Harlequin gave no French books and is left to the BnF source.
+ * Each name was measured on 2026-12-12. Harlequin gave no French books and is left to the BnF source; no
+ * horror house gave recent French books (Bragelonne's Les Grands Anciens comes from the BnF).
  */
 export const GOOGLE_BOOKS_PUBLISHERS: readonly { tab: DiscoverGenreTab; publisher: string }[] = [
   { tab: 'literary-fiction', publisher: 'Gallimard' },
@@ -22,24 +23,33 @@ export const GOOGLE_BOOKS_PUBLISHERS: readonly { tab: DiscoverGenreTab; publishe
   { tab: 'mystery-thriller', publisher: 'Rivages' },
   { tab: 'fantasy', publisher: 'Bragelonne' },
   { tab: 'fantasy', publisher: 'Mnémos' },
+  { tab: 'fantasy', publisher: 'Critic' },
+  { tab: 'fantasy', publisher: 'Pygmalion' },
   { tab: 'science-fiction', publisher: 'Atalante' },
   { tab: 'science-fiction', publisher: 'Bélial' },
+  { tab: 'science-fiction', publisher: 'ActuSF' },
+  { tab: 'science-fiction', publisher: 'Diable Vauvert' },
   { tab: 'young-adult', publisher: 'Gallimard Jeunesse' },
   { tab: 'historical-fiction', publisher: 'Presses Cité' },
   { tab: 'romance', publisher: 'Hugo' },
   { tab: 'romance', publisher: 'Milady' },
+  { tab: 'nonfiction', publisher: 'Découverte' },
+  { tab: 'nonfiction', publisher: 'Arènes' },
+  { tab: 'nonfiction', publisher: 'Payot' },
+  { tab: 'nonfiction', publisher: 'Odile Jacob' },
+  { tab: 'nonfiction', publisher: 'Tallandier' },
 ];
 
 export type GoogleBooksPublisher = (typeof GOOGLE_BOOKS_PUBLISHERS)[number];
 
 /**
- * Nine publisher searches a night, each kept, so every publisher is read every other night, far under the
+ * Thirteen publisher searches a night, each kept, so every publisher is read every other night, far under the
  * free daily quota (1,000 requests). The API pages by 20. A release counts as new for 120 days; one
  * announced up to six months ahead is coming soon.
  */
 export const GOOGLE_BOOKS_LIMITS = {
   pageSize: 20,
-  queriesPerNight: 9,
+  queriesPerNight: 13,
   freshDays: 0.5,
   maxAgeDays: 120,
   maxAheadDays: 183,
