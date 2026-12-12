@@ -107,6 +107,15 @@ export interface FoliateMediaOverlay extends EventTarget {
   prev: () => void
   setRate: (rate: number) => void
   setVolume: (volume: number) => void
+  narratedChapter: () => FoliateNarratedChapter | null
+}
+
+/** The chapter being narrated: its narrated items in order and a fresh copy of its document. */
+export interface FoliateNarratedChapter {
+  sectionIndex: number
+  href: string
+  items: FoliateMediaOverlayItem[]
+  loadDocument: () => Promise<Document>
 }
 
 export interface FoliateOpenOptions extends EpubOpenOptions {

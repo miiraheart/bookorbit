@@ -17,6 +17,7 @@ function fakeOverlay() {
     setRate: vi.fn<(rate: number) => void>(),
     setVolume: vi.fn<(volume: number) => void>(),
     unlock: vi.fn<() => void>(),
+    narratedChapter: vi.fn<() => null>(() => null),
   }) satisfies FoliateMediaOverlay
 }
 
