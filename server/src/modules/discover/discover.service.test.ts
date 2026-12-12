@@ -126,6 +126,14 @@ describe('DiscoverPageService', () => {
     expect(items.prepare).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a coming soon row of fewer than four books, without a notice', async () => {
+    const { pages } = setup({ entries: [...entries, ...feed('bn:soon', 'soon', 'fantasy', [21, 22])] });
+    const page = await pages.page(user, 'fantasy', 'all');
+    const soon = page.shelves.find((shelf) => shelf.id === 'coming-soon');
+    expect(soon?.items.map((item) => item.title)).toHaveLength(2);
+    expect(soon?.notice).toBeNull();
+  });
+
   it('keeps blurbs off cards that do not draw them, while the hero keeps its own', async () => {
     const withBlurbs = entries.map((entry) => ({ ...entry, item: { ...entry.item, description: `About ${entry.item.title}` } }));
     const { pages } = setup({ entries: withBlurbs });

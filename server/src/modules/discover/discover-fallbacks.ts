@@ -43,6 +43,7 @@ function winnersFallback(input: ShelfInput, genre: DiscoverGenreTab | null): { p
  */
 export function withFallback(input: ShelfInput, shelf: ShelfDraft): ShelfDraft {
   if (size(shelf) >= MIN_BOOKS || shelf.notice?.key === 'rankingStarts') return shelf;
+  if (shelf.key === 'new-releases' && input.lang === 'fr' && size(shelf) > 0) return shelf;
   const genre = isGenreTab(input.tab) ? input.tab : null;
   const params = { lang: input.lang, genre: genre ?? 'all' };
   const period = PERIOD[shelf.key];

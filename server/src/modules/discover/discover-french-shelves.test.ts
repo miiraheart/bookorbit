@@ -149,6 +149,13 @@ describe('Discover shelves in French', () => {
     expect(releases.picks).toEqual([]);
   });
 
+  it('shows a short French new-release row as it is, the notice only when it has no book', () => {
+    const list = entries('bn:new', 'new', 'fantasy', [fr(31), fr(32)]);
+    const releases = shelf(buildShelves(input(list)), 'new-releases');
+    expect(ids(releases.picks)).toEqual([31, 32]);
+    expect(releases.notice).toBeNull();
+  });
+
   it("leaves a fallback row's books out when another row already shows them", () => {
     const list = entries('ap:chart:fr:all', 'chart', 'all', [fr(1), fr(2), fr(3), fr(4)]);
     const shelves = buildShelves(input(list, { tab: 'horror' }));
