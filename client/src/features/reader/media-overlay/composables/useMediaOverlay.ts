@@ -140,10 +140,10 @@ function onError(e: Event) {
 }
 
 function onProgress(e: Event) {
+  sleepTimer.checkExpiry()
   const detail = (e as CustomEvent<MediaOverlayClock | null>).detail
   if (!detail) return
   clock.value = detail
-  sleepTimer.checkExpiry()
   mediaSession.setPositionState({ duration: detail.duration, position: detail.position, playbackRate: rate.value })
 }
 

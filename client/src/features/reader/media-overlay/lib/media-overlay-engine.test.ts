@@ -268,6 +268,56 @@ describe('foliate MediaOverlay engine', () => {
     expect(events.state.at(-1)).toBe('paused')
   })
 
+  it('follows the voice again when the system resumes the audio itself', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [3]) }])
+    await overlay.start(0)
+    audio().loaded()
+    audio().pause()
+
+    audio().paused = false
+    audio().dispatchEvent(new Event('playing'))
+    audio().playTo(1.1)
+
+    expect(events.state.at(-1)).toBe('playing')
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w2')
+  })
+
+  it('retries the file that failed to load when play is pressed, instead of playing the old one', async () => {
+    const { overlay, loadBlob, events } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [1]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [2]) },
+    ])
+    let offline = true
+    loadBlob.mockImplementation(async (src) => {
+      if (offline && src === 'OPS/b.mp4') throw new Error('network')
+      return new Blob([src])
+    })
+    await overlay.start(0)
+    audio().loaded()
+
+    audio().playTo(0.5)
+    await flush()
+    expect(events.error.map((e) => e.code)).toContain('load')
+    expect(events.state.at(-1)).toBe('paused')
+
+    offline = false
+    expect(overlay.resume()).toBe(true)
+    await flush()
+
+    expect(audio().sources.filter((src) => src.startsWith('blob:'))).toHaveLength(2)
+    expect(fragment(events.highlight.at(-1))).toBe('c2-s0-w0')
+    expect(audio().paused).toBe(false)
+  })
+
+  it('ignores previous and next before anything was narrated', () => {
+    const { overlay } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2]) }])
+
+    expect(() => {
+      overlay.next()
+      overlay.prev()
+    }).not.toThrow()
+  })
+
   it('ends the session at the end of the book', async () => {
     const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2]) }])
     await overlay.start(0)

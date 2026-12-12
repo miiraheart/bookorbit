@@ -11,6 +11,9 @@ const SEARCH_PREFIX = 'foliate-search:'
 // Every mark clears the previous ones, a mark that arrives late (after a page turn) for an older
 // item is dropped, and a pause between two words keeps the sentence marked, so nothing is left lit.
 const NS_EPUB = 'http://www.idpf.org/2007/ops'
+// A sentence `<seq>` may also be a chapter or section one in books narrated sentence by sentence:
+// only an inline target is taken as the sentence, so a whole section is never marked as one.
+const INLINE_SENTENCE_ELEMENTS = new Set(['span', 'a', 'em', 'strong', 'i', 'b', 'q', 'cite', 'mark', 'small', 'sub', 'sup', 'u', 's'])
 const sentenceElementOf = (el) => {
   for (let parent = el.parentElement; parent; parent = parent.parentElement) {
     const type = parent.getAttributeNS(NS_EPUB, 'type') ?? parent.getAttribute('epub:type') ?? ''
@@ -34,7 +37,7 @@ export class MediaOverlayMarks {
   mark(generation, el, sentenceEl) {
     if (generation !== this.#generation) return false
     this.#clearWords()
-    const sentence = sentenceEl ?? sentenceElementOf(el)
+    const sentence = INLINE_SENTENCE_ELEMENTS.has(sentenceEl?.localName) ? sentenceEl : sentenceElementOf(el)
     if (sentence !== this.#sentence) {
       this.#clearSentence()
       sentence.classList.add(MediaOverlayMarks.sentenceClass)

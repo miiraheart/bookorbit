@@ -38,6 +38,15 @@ describe('MediaOverlayMarks', () => {
     expect(marked(doc)).toEqual(['s1:bo-read-along-sentence', `s1-w0:${ACTIVE} bo-read-along-word`])
   })
 
+  it('does not take a section the overlay groups items by as the sentence', () => {
+    const doc = chapter()
+    const marks = new MediaOverlayMarks(ACTIVE)
+
+    marks.mark(marks.begin(), doc.getElementById('p2')!, doc.querySelector('p'))
+
+    expect(marked(doc)).toEqual([`p2:bo-read-along-sentence ${ACTIVE}`])
+  })
+
   it('marks a sentence-level item as the sentence itself, without a word class', () => {
     const doc = chapter()
     const marks = new MediaOverlayMarks(ACTIVE)

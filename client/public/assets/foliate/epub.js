@@ -621,6 +621,7 @@ class MediaOverlay extends EventTarget {
   }
   #onPlaying() {
     if (!this.#source) return
+    if (this.#state === 'paused') this.#state = 'playing'
     this.#applySettings()
     this.#report('playing')
     if (!this.#lit) this.#highlight()
@@ -780,8 +781,10 @@ class MediaOverlay extends EventTarget {
     const index = this.book.sections.findIndex((section, i) => i > this.#sectionIndex && section.mediaOverlay)
     if (index < 0) return
     const item = this.book.sections[index].mediaOverlay
+    const playbackId = this.#playbackId
     try {
       const entries = await this.#parseSMIL(item)
+      if (playbackId !== this.#playbackId || this.#state === 'stopped') return
       this.#nextSMIL = { item, entries }
       this.#preloadBlob(entries[0]?.src)
     } catch {
@@ -880,6 +883,12 @@ class MediaOverlay extends EventTarget {
   resume() {
     if (this.#state === 'stopped') return false
     this.#state = 'playing'
+    const entry = this.#activeAudio
+    if (entry && entry.src !== this.#source) {
+      if (this.#busy || this.#advancing) return false
+      this.#play(this.#audioIndex, this.#itemIndex).catch((e) => this.#error('playback', e))
+      return true
+    }
     if (!this.#source) return false
     if (this.#pendingSeek !== null && this.#audio.readyState >= 1) this.#seek(this.#pendingSeek)
     this.#lit = false
@@ -943,6 +952,7 @@ class MediaOverlay extends EventTarget {
     return position
   }
   prev() {
+    if (!this.#activeItem) return
     const [a, i] = this.#sentenceStart(this.#audioIndex, this.#itemIndex)
     const before = i > 0 ? [a, i - 1] : a > 0 ? [a - 1, this.#entries[a - 1].items.length - 1] : null
     if (before) {
@@ -971,6 +981,7 @@ class MediaOverlay extends EventTarget {
     }
   }
   next() {
+    if (!this.#activeItem) return
     const sentence = this.#activeItem?.sentence
     let [a, i] = [this.#audioIndex, this.#itemIndex]
     do {
