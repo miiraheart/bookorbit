@@ -83,12 +83,12 @@ Examples:
 ## Frontend Conventions
 
 - Vue 3 Composition API with `<script setup lang="ts">` in all components. Never use Options API.
-- **All Vue template event handlers must be bare method references: `@click="handleFoo"`.** No inline expressions (`@click="foo()"`) and no inline arrow functions (`@click="() => foo()"`). Always extract a named function. This is enforced by the `vue/v-on-handler-style` ESLint rule and will block commits. The only exception is `v-for` item callbacks where the item must be passed as an argument.
+- **All Vue template event handlers must be bare method references: `@click="handleFoo"`.** No inline expressions (`@click="foo()"`) and no inline arrow functions (`@click="() => foo()"`). Always extract a named function. The `vue/v-on-handler-style` ESLint rule enforces this on the files listed in `client/eslint.config.ts`; follow it everywhere. The only exception is `v-for` item callbacks where the item must be passed as an argument.
 - Props via `defineProps<{ prop: Type }>()`. Emits via `defineEmits<{ ... }>()`.
 - State logic in composables (`features/<name>/composables/use*.ts`). Prefer composables over Pinia stores for feature-local state.
 - HTTP: use the native `fetch` API directly. No axios or other HTTP client.
-- Styling: Tailwind CSS v4 utility classes only. Theme tokens are CSS variables defined in `src/assets/main.css` (OKLch color space). Token names: `--background`, `--foreground`, `--card`, `--primary`, etc. Never hardcode colors.
-- Icons: `lucide-vue-next`. No other icon library.
+- Styling: Tailwind CSS v4 utility classes only. Theme tokens are CSS variables defined in `src/assets/theme/tokens.css` (OKLch color space), with `surfaces.css`, `radius.css` and `bridge.css` beside it. Token names: `--background`, `--foreground`, `--card`, `--primary`, etc. Never hardcode colors.
+- Icons: `@lucide/vue`. No other icon library.
 - Routing: Vue Router 5 in `src/router/index.ts`. Use lazy imports for route-level components.
 - Testing: Vitest + `@vue/test-utils`. Config in `vitest.config.ts`.
 - Responsive design required - support desktop and mobile.
@@ -120,6 +120,50 @@ This is a multi-user app. Every feature must be user-scoped by default:
 - Sensitive or destructive actions must be gated by `@RequirePermission(...)` on the backend. Never rely on frontend-only hiding.
 - Admin UI sections must check specific permissions via `usePermissions()`, not just `isSuperuser`.
 
+## Fork Rules
+
+This repository is a private fork. Where these rules and the rest of this file differ, these come first.
+
+**The whole product first**
+
+- Before building a page, a panel or a row, open two existing pages that show the same kind of thing and use what they use. A book looks and behaves the same wherever it appears.
+- Extend the existing part. Never add a second implementation of something that exists. If the existing part cannot do it, give it a mode or a prop.
+- A new `.vue` file under `client/src/features` is listed in `client/ui-registry.json` in the same change. `src/__tests__/ui-registry.spec.ts` fails otherwise. Listing a file says: nothing in the table below already does this job.
+
+**Shared parts: use these, do not rebuild them**
+
+| Need | Use |
+| --- | --- |
+| Book card in a grid | `features/book/components/BookCoverCard.vue` |
+| Book row in a list | `features/book/components/BookListRow.vue` |
+| Cover picture | `features/book/components/BookCoverArtwork.vue`, `BookCoverPlaceholder.vue`, `BookCoverSkeleton.vue`. Never a raw `<img>` |
+| Page title | `components/page-header/PageTitleRow.vue`. Never a raw `<h1>` |
+| Filter and sort bar | `components/browse-header` |
+| Nothing to show | `components/EmptyState.vue` |
+| Selection actions | `components/SelectionActionBar.vue` |
+| Request status | `features/book-requests` `RequestStatusBadge`; any other status `components/ui/badge` |
+| Sheet, dialog, confirm | `components/ui/sheet`, `components/FormSheet.vue`, `ConfirmDialog` |
+| Loading | `components/ui/skeleton`. A spinner only inside a button |
+| Message after an action | `vue-sonner` toast |
+| Colours, spacing, radius | tokens in `src/assets/theme`. Never a hardcoded colour |
+
+**Book details**
+
+A book's details are shown in four places: `features/book/components/detail` (the book page), `features/book/components/BookQuickView.vue`, `features/goodreads/components/detail` (a Goodreads book) and `features/discover/components/DiscoverBookSheet.vue`, which reuses the Goodreads parts. A fact or an action added to one is added to all four in the same change, from one shared piece of code.
+
+**Background work is a job**
+
+- Anything that runs on its own (a schedule, an interval, a worker loop, a script outside the server that reports in) shows on the Jobs page through a job source (`server/src/modules/jobs/job-source.ts`), with its type in `JOB_TYPES` and its wording in English and French.
+- It reports every state it passes through: queued, running, completed, failed, and paused, needs-you or cancelled where they apply. A crash is failed, never completed.
+- `server/src/modules/architecture/background-work.test.ts` fails when a module schedules work and has no job source.
+
+**Done means A to Z**
+
+- Screen, API, trigger, job row, English and French wording, tests, and a run against a copy of the live data. Nothing left for later, no mock, no stub.
+- Report with evidence: for each check, the command and its summary line; for each page touched, a screenshot at phone and desktop width. Say plainly what was not verified.
+- Nothing goes live unless `scripts/fork/gate.sh` passed on that exact commit.
+- Do not edit `client/ui-registry.json` allowances, the lists in `background-work.test.ts` or `scripts/fork/gate.sh` to make a change pass. A change to them is its own change, with its reason.
+
 ## Feature Checklist
 
 Before marking any feature as done, verify all the following:
@@ -135,6 +179,11 @@ Before marking any feature as done, verify all the following:
 - Every destructive or sensitive action is gated by `@RequirePermission(...)` on the backend - never trust frontend-only hiding.
 - If an action is restricted to superusers only (e.g. managing other superusers), enforce it server-side with a `ForbiddenException`, and hide it in the UI using `usePermissions()`.
 - Non-superuser roles with admin permissions must only see/act on what their permissions cover - never assume `isSuperuser` is the only gate.
+
+**Jobs and shared parts**
+
+- Work that runs on its own has a job source and shows every state on the Jobs page.
+- Every page touched uses the shared parts listed under Fork Rules; a book shows the same facts and actions as on the other book surfaces.
 
 **UI access control**
 
