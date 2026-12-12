@@ -2835,5 +2835,18 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
+    "methodName": "readSync",
+    "httpMethod": "GET",
+    "path": "/series-catalog/read-sync",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
   }
 ]
