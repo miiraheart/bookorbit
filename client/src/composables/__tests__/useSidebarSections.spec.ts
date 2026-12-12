@@ -47,6 +47,10 @@ vi.mock('@/features/smart-scope/composables/useSmartScopes', () => ({
   }),
 }))
 
+vi.mock('@/features/playlists/composables/usePlaylists', () => ({
+  usePlaylists: () => ({ sidebarEntities: { value: [] }, ensureLoaded: () => Promise.resolve() }),
+}))
+
 vi.mock('@/features/collection/composables/useCollections', () => ({
   useCollections: () => ({
     collections,
@@ -78,10 +82,10 @@ describe('useSidebarSections', () => {
     collections.value = []
   })
 
-  it('lists libraries, smart scopes and collections, in that order', () => {
+  it('lists libraries, smart scopes, collections and playlists, in that order', () => {
     const { sections } = useSidebarSections()
 
-    expect(sections.value.map((candidate) => candidate.id)).toEqual(['libraries', 'smartScopes', 'collections'])
+    expect(sections.value.map((candidate) => candidate.id)).toEqual(['libraries', 'smartScopes', 'collections', 'playlists'])
   })
 
   it('lists every library', () => {
@@ -93,7 +97,7 @@ describe('useSidebarSections', () => {
     route.params = { id: '7' }
     const { sections } = useSidebarSections()
 
-    expect(sections.value.map((candidate) => candidate.props.activeId)).toEqual([null, 7, null])
+    expect(sections.value.map((candidate) => candidate.props.activeId)).toEqual([null, 7, null, null])
   })
 
   it('counts every row in the see-all label, not just the visible ones', () => {
@@ -119,13 +123,13 @@ describe('useSidebarSections', () => {
   it('names the dialog its add button opens', () => {
     const { sections } = useSidebarSections()
 
-    expect(sections.value.map(({ kind }) => kind)).toEqual(['library', 'smartScope', 'collection'])
+    expect(sections.value.map(({ kind }) => kind)).toEqual(['library', 'smartScope', 'collection', 'playlist'])
   })
 
   it('offers import in the Smart Scopes add menu only', () => {
     const { sections } = useSidebarSections()
 
-    expect(sections.value.map(({ props }) => props.importLabel)).toEqual([undefined, 'smartScope.transfer.importTitle', undefined])
+    expect(sections.value.map(({ props }) => props.importLabel)).toEqual([undefined, 'smartScope.transfer.importTitle', undefined, undefined])
   })
 
   it('persists only the scopes the user owns', async () => {
