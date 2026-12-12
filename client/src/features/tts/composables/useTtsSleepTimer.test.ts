@@ -86,6 +86,30 @@ describe('useTtsSleepTimer', () => {
     expect(onExpire).toHaveBeenCalledTimes(1)
   })
 
+  it('expires on time when the interval was held back, as on a locked phone', () => {
+    const onExpire = vi.fn<() => void>()
+    const { startTimer, checkExpiry, activeMinutes } = useTtsSleepTimer(onExpire)
+    const start = Date.now()
+
+    startTimer(1)
+    vi.setSystemTime(start + 60_000)
+    checkExpiry()
+
+    expect(onExpire).toHaveBeenCalledTimes(1)
+    expect(activeMinutes.value).toBeNull()
+  })
+
+  it('counts down from the clock, not from how often the interval ran', () => {
+    const { startTimer, checkExpiry, remainingSeconds } = useTtsSleepTimer(vi.fn<() => void>())
+    const start = Date.now()
+
+    startTimer(5)
+    vi.setSystemTime(start + 125_000)
+    checkExpiry()
+
+    expect(remainingSeconds.value).toBe(175)
+  })
+
   it('should expose preset minutes', () => {
     const { presets } = useTtsSleepTimer(vi.fn<() => void>())
     expect(presets).toEqual([5, 10, 15, 30, 60])
