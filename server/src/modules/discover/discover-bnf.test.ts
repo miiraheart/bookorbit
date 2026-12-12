@@ -3,7 +3,16 @@ import { join } from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BNF_FEED_KEYS, BNF_ORIGIN, BNF_PUBLISHERS, BNF_REQUESTS_PER_RUN, bnfCacheKey, bnfPagePath, bnfSearchPath } from './discover-bnf.config';
+import {
+  BNF_FEED_KEYS,
+  BNF_ORIGIN,
+  BNF_PARUTION,
+  BNF_PUBLISHERS,
+  BNF_REQUESTS_PER_RUN,
+  bnfCacheKey,
+  bnfPagePath,
+  bnfSearchPath,
+} from './discover-bnf.config';
 import { bnfFeeds, bnfTab, openBnfSession, readBnfPublisher, refreshBnfPublishers } from './discover-bnf-feeds';
 import type { DiscoverFetcher } from './discover-fetcher';
 import { DiscoverFrenchPass } from './discover-french-pass';
@@ -22,7 +31,9 @@ const publisher = (id: string) => BNF_PUBLISHERS.find((entry) => entry.id === id
 function site(path: string, last: { id: string }): string | null {
   if (path.startsWith('/book/auto_complete')) return '[]';
   if (path === '/accueil') return page('bnf-gallimard-p1.html');
-  const id = new URLSearchParams(path.split('?')[1]).get('refineValue');
+  const query = new URLSearchParams(path.split('?')[1]);
+  if (query.get('category') === 'PARUTION' || query.get('action') === 'SORT_SUBMIT') return EMPTY;
+  const id = query.get('refineValue');
   if (id) last.id = id;
   const second = path.includes('action=CHG_PAGE');
   if (last.id === '33748') return page(second ? 'bnf-gallimard-p2.html' : 'bnf-gallimard-p1.html');
@@ -137,20 +148,26 @@ describe('BnF Nouveautes Editeurs', () => {
     await expect(readBnfPublisher(broken.fetcher, SESSION, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF results page for Gallimard');
   });
 
-  it('reads four stale publishers a run in one session within its budget, then the next four, and builds new and coming soon shelves', async () => {
+  it('reads three stale publishers a run in one session, out then coming, within its budget, then the next three', async () => {
     const { fetcher, cache, sources, paths, matcher } = setup();
     await refreshBnfPublishers(fetcher, cache, NOW);
     expect(paths.length).toBeLessThanOrEqual(BNF_REQUESTS_PER_RUN);
     expect(paths.filter((path) => path === '/accueil')).toHaveLength(1);
-    expect([...sources.keys()]).toEqual(['33748', '7858', '13300', '29655'].map((id) => bnfCacheKey({ id })));
+    const steps = paths.map((path) => {
+      const query = new URLSearchParams(path.split('?')[1]);
+      return query.get('category') === 'PARUTION'
+        ? query.get('refineValue')
+        : query.get('action') === 'SORT_SUBMIT'
+          ? `sort ${query.get('sortIndex')}`
+          : null;
+    });
+    expect(steps.filter(Boolean)).toEqual([BNF_PARUTION.out, BNF_PARUTION.coming, 'sort 0']);
+    expect([...sources.keys()]).toEqual(['33748', '7858', '13300'].map((id) => bnfCacheKey({ id })));
     paths.length = 0;
     await refreshBnfPublishers(fetcher, cache, NOW);
-    expect(paths.filter((path) => path.includes('refineValue')).map((path) => new URLSearchParams(path.split('?')[1]).get('refineValue'))).toEqual([
-      '831',
-      '14037',
-      '7244',
-      '1272',
-    ]);
+    expect(
+      paths.filter((path) => path.includes('category=EDITEUR')).map((path) => new URLSearchParams(path.split('?')[1]).get('refineValue')),
+    ).toEqual(['29655', '831', '14037', '29655', '831', '14037']);
     const { recent, soon } = await bnfFeeds(cache, matcher, NOW);
     expect(soon).toMatchObject({ feedKey: BNF_FEED_KEYS.soon, shelf: 'soon', language: 'fr', minBooks: 0 });
     expect(soon.entries.map((entry) => [entry.book.title, entry.tab, entry.rank])).toEqual([
@@ -164,6 +181,19 @@ describe('BnF Nouveautes Editeurs', () => {
     expect(titles).not.toContain('Le Neveu de Steve Jobs');
     expect(titles).toContain('Le Journal spirituel du pape François');
     expect(soon.entries[0].book).toMatchObject({ releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' });
+  });
+
+  it('reads what came out under the "Paru" filter latest first, and what comes next under "A paraitre" soonest first', () => {
+    const out = parseBnfResults(page('bnf-harlequin-paru.html'))!;
+    expect(out.total).toBe(213);
+    expect(out.books.every((book) => book.publishedDate === '2026-12-01')).toBe(true);
+    expect(out.books.map((book) => bnfTab(publisher('18084'), book))).toEqual(out.books.map(() => 'romance'));
+    const coming = parseBnfResults(page('bnf-flammarion-coming.html'))!;
+    expect(coming.total).toBe(11);
+    const days = coming.books.map((book) => book.publishedDate);
+    expect(days[0]).toBe('2027-01-06');
+    expect(days).toEqual([...days].sort());
+    expect(coming.books.filter((book) => bnfTab(publisher('13300'), book)).length).toBe(9);
   });
 
   it('stops itself for a day on any error from the site, then sends nothing', async () => {
