@@ -312,6 +312,8 @@ export const FR: DiscoverMessages = {
     authorHidden: 'Livres de {label} masqués dans Découvrir',
     undo: 'Annuler',
     failed: 'Impossible de modifier ce que Découvrir masque',
+    notStored: 'Le serveur ne l’a pas gardé : rien n’a été masqué',
+    noAnswer: 'Pas de réponse de BookOrbit : rien n’a été masqué. Réessayez.',
   },
   holdings: {
     noCover: 'Aucune couverture trouvée',

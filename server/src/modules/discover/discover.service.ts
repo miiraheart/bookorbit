@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Permission, type DiscoverOverview, type DiscoverShelfPreferences } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -12,6 +12,8 @@ import { DiscoverRepository } from './discover.repository';
 /** The page frame (tabs, freshness) and the user's shelf choices. No outside call is made here. */
 @Injectable()
 export class DiscoverService {
+  private readonly logger = new Logger(DiscoverService.name);
+
   constructor(
     private readonly repo: DiscoverRepository,
     private readonly users: DiscoverUserRepository,
@@ -48,6 +50,9 @@ export class DiscoverService {
   async savePreferences(user: RequestUser, body: PreferencesBody): Promise<DiscoverShelfPreferences> {
     const preferences = validatePreferences(body, normalizePreferences(await this.users.preferences(user.id)));
     await this.users.savePreferences(user.id, { ...preferences });
+    this.logger.log(
+      `[discover.preferences] [save] user=${user.id} order=${preferences.order.length} hidden=${preferences.hidden.length} hiddenBooks=${preferences.hiddenBooks.length} hiddenAuthors=${preferences.hiddenAuthors.length} hiddenLists=${preferences.hiddenLists.length}`,
+    );
     return preferences;
   }
 }
