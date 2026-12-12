@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AnkiConnectClient, AnkiConnectError, corsConfigLine, explainFetchFailure, isSafari } from '../lib/anki-connect'
-import { sentencesOf, wordContext, wordRangeAt } from '../lib/sentence'
+import { cleanWordRange, sentencesOf, wordBounds, wordContext, wordRangeAt } from '../lib/sentence'
 import { formsToUnderline, savedWordRanges } from '../lib/underline'
 import { exampleParts, posKey, verbFormLine } from '../lib/word-labels'
 
@@ -44,6 +44,67 @@ describe('word context', () => {
     range.setStart(text, 7)
     ;(doc as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => range
     expect(wordRangeAt(doc, 10, 10)?.toString()).toBe('chuchotait')
+  })
+})
+
+describe('picking a word, accents and elisions included', () => {
+  const pick = (text: string, inside: string) => {
+    const bounds = wordBounds(text, text.indexOf(inside) + 1)
+    return bounds ? text.slice(bounds.from, bounds.to) : null
+  }
+
+  it.each([
+    ['des étoiles palpitent.', 'étoiles', 'étoiles'],
+    ['c’est sûrement Mlle Nogard.', 'sûrement', 'sûrement'],
+    ['« Être ou ne pas être »', 'Être', 'Être'],
+    ['une œuvre immense', 'œuvre', 'œuvre'],
+    ['il va à l’école demain', 'école', 'école'],
+    ["il va à l'école demain", 'école', 'école'],
+    ['Aujourd’hui, maman est morte.', 'Aujourd’hui', 'Aujourd’hui'],
+    ['C’est peut-être lui.', 'peut-être', 'peut-être'],
+    ['jusqu’à demain', 'à', 'à'],
+  ])('in "%s" a double tap on %s gives %s', (text, inside, expected) => {
+    expect(pick(text, inside)).toBe(expected)
+  })
+
+  it('cuts a double-click selection to the word, keeping its accented first letter', () => {
+    const doc = chapter('<p id="p">Dans le ciel, des «\u00a0étoiles\u00a0» et l’école.</p>')
+    const text = doc.getElementById('p')!.firstChild!
+    const select = (from: string, to: string) => {
+      const data = text.textContent!
+      const range = doc.createRange()
+      range.setStart(text, data.indexOf(from))
+      range.setEnd(text, data.indexOf(to) + to.length)
+      return cleanWordRange(range)?.toString()
+    }
+    expect(select('«', '»')).toBe('étoiles')
+    expect(select('l’école', 'l’école')).toBe('école')
+    expect(select('étoiles', 'étoiles')).toBe('étoiles')
+  })
+
+  it('finds the accented word under a double tap', () => {
+    const doc = chapter('<p>des étoiles palpitent</p>')
+    const text = doc.querySelector('p')!.firstChild!
+    const range = doc.createRange()
+    range.setStart(text, 4)
+    ;(doc as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => range
+    expect(wordRangeAt(doc, 10, 10)?.toString()).toBe('étoiles')
+  })
+})
+
+describe('the whole sentence', () => {
+  it('keeps a sentence whole across source line breaks and inline elements', () => {
+    const doc = chapter(
+      '<p id="p"><span>—\u00a0Oui. C’est prêt.</span></p><p id="q"><span lang="FR">Les trois frères Salta allèrent en\nchœur chercher une <i>grande</i> boîte de\npolystyrène d’où ils sortirent une sphère.</span> Puis rien.</p>',
+    )
+    const ctx = wordContext(rangeOf(doc, 'q', 'allèrent'))
+    expect(ctx?.sentence).toBe('Les trois frères Salta allèrent en chœur chercher une grande boîte de polystyrène d’où ils sortirent une sphère.')
+    expect(ctx?.wordPos).toBe(23)
+  })
+
+  it('reads past a line break inside a dialogue line', () => {
+    const doc = chapter('<p id="d"><span>—\u00a0Va ouvrir, c’est sûrement Mlle\nNogard.</span></p>')
+    expect(wordContext(rangeOf(doc, 'd', 'sûrement'))?.sentence).toBe('— Va ouvrir, c’est sûrement Mlle Nogard.')
   })
 })
 

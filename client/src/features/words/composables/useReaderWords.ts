@@ -2,7 +2,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { WORD_HIGHLIGHT_COLOR, type SavedLemma } from '@bookorbit/types'
 import { wordsApi } from '../api/words.api'
-import { wordRangeAt } from '../lib/sentence'
+import { cleanWordRange, wordRangeAt } from '../lib/sentence'
 import { clearSavedWords, formsToUnderline, paintSavedWords, savedWordRanges } from '../lib/underline'
 import { useWordPopup, type WordAnchor, type WordPopupOptions } from './useWordPopup'
 import { useWordSession } from './useWordSession'
@@ -84,8 +84,8 @@ export function useReaderWords(options: ReaderWordsOptions) {
     doc.addEventListener('dblclick', () => {
       const selection = doc.getSelection()
       if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return
-      const range = selection.getRangeAt(0).cloneRange()
-      if (range.toString().trim().split(/\s+/).length > 4) return
+      const range = cleanWordRange(selection.getRangeAt(0))
+      if (!range || range.toString().trim().split(/\s+/).length > 4) return
       openRange(range)
     })
     let last: { at: number; x: number; y: number } | null = null

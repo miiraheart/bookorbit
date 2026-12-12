@@ -44,7 +44,8 @@ export function wordContext(range: Range): WordContext | null {
   const block = start?.closest(BLOCKS) ?? start
   if (!block) return { word, sentence: word, wordPos: 0, fragment: null }
 
-  const text = block.textContent ?? ''
+  // Line breaks in the source are only wrapping; the browser's sentence rules would end a sentence there.
+  const text = (block.textContent ?? '').replace(/\s/g, ' ')
   const at = offsetIn(block, range)
   const leading = range.toString().length - range.toString().trimStart().length
   const sentences = sentencesOf(text)
@@ -65,6 +66,43 @@ export function wordContext(range: Range): WordContext | null {
 }
 
 const WORD_CHARS = /[\p{L}\p{M}'’-]/u
+const EDGE = /['’-]/
+/** Elided words before an apostrophe (l'école, qu'il, jusqu'à); `aujourd'hui` is not one of them. */
+const ELISION = /^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’](?=\p{L})/iu
+
+/** The bounds of the word around `offset` in `text`, without an elided article or stray apostrophes and hyphens. */
+export function wordBounds(text: string, offset: number): { from: number; to: number } | null {
+  let from = offset
+  let to = offset
+  while (from > 0 && WORD_CHARS.test(text[from - 1]!)) from--
+  while (to < text.length && WORD_CHARS.test(text[to]!)) to++
+  return trimWord(text, from, to)
+}
+
+function trimWord(text: string, from: number, to: number): { from: number; to: number } | null {
+  while (from < to && !WORD_CHARS.test(text[from]!)) from++
+  while (to > from && !WORD_CHARS.test(text[to - 1]!)) to--
+  const elided = ELISION.exec(text.slice(from, to))
+  if (elided) from += elided[0].length
+  while (from < to && EDGE.test(text[from]!)) from++
+  while (to > from && EDGE.test(text[to - 1]!)) to--
+  return to > from ? { from, to } : null
+}
+
+/**
+ * A double-click selection cut to the word: no spaces, quotes or punctuation around it and no
+ * elided article. Selections over several words or elements are kept as they are.
+ */
+export function cleanWordRange(range: Range): Range | null {
+  const out = range.cloneRange()
+  if (out.startContainer.nodeType === Node.TEXT_NODE && out.startContainer === out.endContainer) {
+    const bounds = trimWord(out.startContainer.textContent ?? '', out.startOffset, out.endOffset)
+    if (!bounds) return null
+    out.setStart(out.startContainer, bounds.from)
+    out.setEnd(out.endContainer, bounds.to)
+  }
+  return out.toString().trim() ? out : null
+}
 
 /** The word under a point, for double-tap on touch screens where no selection is made. */
 export function wordRangeAt(doc: Document, x: number, y: number): Range | null {
@@ -75,14 +113,10 @@ export function wordRangeAt(doc: Document, x: number, y: number): Range | null {
   const node = caret?.offsetNode ?? legacy?.startContainer
   const offset = caret?.offset ?? legacy?.startOffset ?? 0
   if (!node || node.nodeType !== Node.TEXT_NODE) return null
-  const text = node.textContent ?? ''
-  let from = offset
-  let to = offset
-  while (from > 0 && WORD_CHARS.test(text[from - 1]!)) from--
-  while (to < text.length && WORD_CHARS.test(text[to]!)) to++
-  if (to <= from) return null
+  const bounds = wordBounds(node.textContent ?? '', offset)
+  if (!bounds) return null
   const range = doc.createRange()
-  range.setStart(node, from)
-  range.setEnd(node, to)
+  range.setStart(node, bounds.from)
+  range.setEnd(node, bounds.to)
   return range
 }
