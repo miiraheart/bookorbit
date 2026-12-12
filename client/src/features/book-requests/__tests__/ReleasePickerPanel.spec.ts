@@ -386,6 +386,45 @@ describe('ReleasePickerPanel', () => {
     expect(spent.text()).toContain('tried, 2 releases')
   })
 
+  it('folds many sources failing the same way into one line, with their names one tap away', async () => {
+    const down = Array.from({ length: 6 }, (_, index) =>
+      status({ indexerId: index + 10, indexerName: `Tracker ${index + 1}`, ok: false, count: 0, failure: 'unreachable' }),
+    )
+    const wrapper = await render({ ...MIXED, indexers: [...MIXED.indexers, ...down] })
+    const sources = wrapper.get('ul[aria-label="Sources"]')
+    const group = sources.get('[data-source-group]')
+    expect(group.text()).toContain('6 sources unreachable')
+    expect(group.find('[data-source-group-names]').exists()).toBe(false)
+    expect(sources.text()).toContain('Library Genesis')
+
+    await group.findAll('button').find((button) => button.text() === 'Show which')!.trigger('click')
+    expect(wrapper.get('[data-source-group-names]').text()).toContain('Tracker 1')
+    expect(wrapper.get('[data-source-group-names]').text()).toContain('Tracker 6')
+  })
+
+  it('says a source could not be searched in plain words, and gives a plain failure its reason', async () => {
+    const wrapper = await render({
+      ...MIXED,
+      indexers: [
+        { ...MIXED.indexers[0], ok: false, count: 0, query: undefined, failure: 'noAdapter', error: 'This install has no "x" adapter.' },
+        { ...MIXED.indexers[1], ok: false, count: 0, failure: 'error', error: 'Library Genesis: unexpected markup' },
+      ],
+    })
+    const [tracker, libgen] = wrapper.get('ul[aria-label="Sources"]').findAll('li')
+    expect(tracker!.text()).toContain('BookOrbit cannot search this source type')
+    expect(tracker!.text()).not.toContain('no matching adapter')
+    expect(libgen!.text()).toContain('search failed')
+    expect(libgen!.get('[data-source-reason]').text()).toBe('unexpected markup')
+  })
+
+  it('tells a saved login that cannot be read apart from an expired sign-in', async () => {
+    const wrapper = await render({ ...MIXED, indexers: [MIXED.indexers[0], { ...MIXED.indexers[1], ok: false, count: 0, failure: 'credentialUnreadable' }] })
+    const sources = wrapper.get('ul[aria-label="Sources"]')
+    expect(sources.text()).toContain('saved login cannot be read')
+    expect(sources.text()).not.toContain('sign-in expired')
+    expect(sources.text()).toContain('Fix in settings')
+  })
+
   it('lists every source searched, failures included, however many there are', async () => {
     const many = Array.from({ length: 6 }, (_, index) =>
       status({ indexerId: index + 10, indexerName: `Source ${index + 1}`, count: 2, query: { kind: 'isbn', value: '9781234567897' } }),

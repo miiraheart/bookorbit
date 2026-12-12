@@ -67,7 +67,7 @@ import { REQUEST_DRAWER } from '../requestDrawerContext'
 import { requestFailureText } from '../requestOutcome'
 import { scoreStyle } from '../releaseScoreColor'
 import { protocolChipClass, sourceChipClass, sourceDotClass } from '../sourceColors'
-import { canFilterBySource, sendClientFor } from '../releaseRoute'
+import { canFilterBySource, groupFailedSources, sendClientFor, SETTINGS_FIXED_FAILURES, shortReason } from '../releaseRoute'
 import { useReleaseRouteText } from '../i18n'
 import type { FacetGroup } from '../composables/useReleaseFacetGroups'
 import { useBookRequestActions } from '../composables/useBookRequests'
@@ -301,8 +301,18 @@ const sourceRows = computed<SourceRow[]>(() =>
     count: indexer.count,
     filtered: indexer.filtered,
     failure: indexer.failure ?? null,
+    error: indexer.error ?? null,
   })),
 )
+const sourceView = computed(() => groupFailedSources(sourceRows.value))
+const openFailureGroups = ref(new Set<IndexerSearchFailure>())
+
+function toggleFailureGroup(failure: IndexerSearchFailure): void {
+  const next = new Set(openFailureGroups.value)
+  if (next.has(failure)) next.delete(failure)
+  else next.add(failure)
+  openFailureGroups.value = next
+}
 /** Nothing was searched at all, because nothing configured carries this medium. */
 const nothingCoversMedium = computed(() => indexers.value.length === 0 && uncoveredIndexerCount.value > 0)
 /**
@@ -356,6 +366,7 @@ type SourceRow = {
   count: number
   filtered: number
   failure: IndexerSearchFailure | null
+  error: string | null
 }
 
 function localOnlyFacts(value: ReleaseSearchCriteria): CriteriaFact[] {
@@ -1115,7 +1126,7 @@ function sendLabel(release: ReleaseCandidateItem): string {
       -->
       <ul v-if="sourceRows.length" class="contents" :aria-label="t('bookRequests.releases.criteria.sources')">
         <li
-          v-for="row in sourceRows"
+          v-for="row in sourceView.listed"
           :key="row.id"
           class="order-2 inline-flex min-w-0 flex-wrap items-center gap-1.5 @min-[35rem]:order-none @min-[35rem]:border-s @min-[35rem]:border-border @min-[35rem]:ps-3"
         >
@@ -1150,13 +1161,21 @@ function sendLabel(release: ReleaseCandidateItem): string {
           <code v-else-if="row.query && !row.echoesKey" class="max-w-[16rem] truncate font-mono text-xs text-muted-foreground" :title="row.query">
             {{ row.query }}
           </code>
-          <span v-else-if="!row.query" class="text-muted-foreground">{{ t('bookRequests.releases.criteria.sourceNoAdapter') }}</span>
+          <span v-else-if="!row.query && row.ok" class="text-muted-foreground">{{ rt('cannotSearch') }}</span>
           <template v-if="loading" />
           <template v-else-if="!row.ok">
             <span class="font-semibold text-warning">{{ t(`bookRequests.releases.failures.${row.failure ?? 'error'}`) }}</span>
-            <!-- The one failure with a specific fix, rather than a re-run of the same search. -->
+            <span
+              v-if="(row.failure ?? 'error') === 'error' && shortReason(row.name, row.error)"
+              class="max-w-[18rem] truncate text-muted-foreground"
+              :title="row.error ?? undefined"
+              data-source-reason
+            >
+              {{ shortReason(row.name, row.error) }}
+            </span>
+            <!-- The failures with a specific fix, rather than a re-run of the same search. -->
             <RouterLink
-              v-if="row.failure === 'unauthorized' && canFixSources"
+              v-if="row.failure && SETTINGS_FIXED_FAILURES.includes(row.failure) && canFixSources"
               :to="{ name: 'settings-admin-requests' }"
               class="inline-flex items-center gap-0.5 rounded-xs text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
@@ -1170,6 +1189,37 @@ function sendLabel(release: ReleaseCandidateItem): string {
               t('bookRequests.releases.criteria.sourceFiltered', { count: row.filtered })
             }}</span>
           </template>
+        </li>
+
+        <li
+          v-for="group in sourceView.groups"
+          :key="`group-${group.failure}`"
+          data-source-group
+          class="order-2 inline-flex min-w-0 flex-wrap items-center gap-1.5 @min-[35rem]:order-none @min-[35rem]:border-s @min-[35rem]:border-border @min-[35rem]:ps-3"
+        >
+          <TriangleAlert :size="13" class="flex-none text-warning" aria-hidden="true" />
+          <span class="font-semibold text-warning">{{
+            rt('groupedFailure', { count: group.rows.length, state: t(`bookRequests.releases.failures.${group.failure}`) })
+          }}</span>
+          <button
+            type="button"
+            class="rounded-xs text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :aria-expanded="openFailureGroups.has(group.failure)"
+            @click="toggleFailureGroup(group.failure)"
+          >
+            {{ openFailureGroups.has(group.failure) ? rt('hideWhich') : rt('showWhich') }}
+          </button>
+          <span v-if="openFailureGroups.has(group.failure)" class="basis-full text-foreground" data-source-group-names>{{
+            formatList(group.rows.map((row) => row.name))
+          }}</span>
+          <RouterLink
+            v-if="SETTINGS_FIXED_FAILURES.includes(group.failure) && canFixSources"
+            :to="{ name: 'settings-admin-requests' }"
+            class="inline-flex items-center gap-0.5 rounded-xs text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {{ t('bookRequests.releases.criteria.fixSource') }}
+            <ArrowUpRight :size="12" aria-hidden="true" />
+          </RouterLink>
         </li>
 
         <li

@@ -3,13 +3,14 @@ import { useI18n } from 'vue-i18n'
 import type { Locale } from '@bookorbit/types'
 import { i18n, type MessageSchema } from '@/i18n'
 import { compileIcuCatalog } from '@/i18n/icu'
-import { EN } from './en'
-import { FR } from './fr'
+import { EN, FAILURES_EN } from './en'
+import { FAILURES_FR, FR } from './fr'
 
 export const RELEASE_ROUTE_MESSAGE_ROOT = 'releaseRoute'
 
 function catalogFor(locale: string) {
-  return { [RELEASE_ROUTE_MESSAGE_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }
+  const french = locale.toLowerCase().startsWith('fr')
+  return { [RELEASE_ROUTE_MESSAGE_ROOT]: french ? FR : EN, bookRequests: { releases: { failures: french ? FAILURES_FR : FAILURES_EN } } }
 }
 
 export function mergeReleaseRouteMessages(locale: Locale): void {
