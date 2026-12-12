@@ -67,6 +67,66 @@ describe('read-along following', () => {
     expect(scrollToOffset).toHaveBeenLastCalledWith(6000 + 20 - 360, false)
   })
 
+  it('never takes the reader back to a sentence of a chapter the narration has left', async () => {
+    const { follow, view, reopenCurrent } = setup()
+    const follower = view.mediaOverlayFollower!
+    follower.follow(sentenceAt(5000), false)
+    view.dispatchEvent(new Event('wheel'))
+    follower.follow(null, false)
+    await follow.resume()
+    expect(reopenCurrent).toHaveBeenCalled()
+  })
+
+  it('holds still for the next word on the same line, and moves for a new line or sentence', () => {
+    const { view, scrollToOffset } = setup()
+    const follower = view.mediaOverlayFollower!
+    document.body.innerHTML = '<span id="s1" class="bo-read-along-sentence"></span><span id="s2" class="bo-read-along-sentence"></span>'
+    const word = (sentence: string, top: number) => {
+      const el = document.createElement('span')
+      document.getElementById(sentence)!.append(el)
+      el.getBoundingClientRect = () => ({ top, height: 20, bottom: top + 20, left: 0, right: 50, width: 50, x: 0, y: top, toJSON: () => ({}) })
+      return el
+    }
+    follower.follow(word('s1', 5000), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    follower.follow(word('s1', 5001), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    follower.follow(word('s1', 5030), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(2)
+    follower.follow(word('s2', 5030), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(3)
+  })
+
+  it('counts the top padding of the scrolled view, so the line sits where it was asked to', () => {
+    const { view, scrollToOffset } = setup()
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const renderer = view.renderer!
+    Object.assign(renderer, { start: 1000, getBoundingClientRect: () => ({ top: 60 }) as DOMRect })
+    frame.getBoundingClientRect = () => ({ top: 60 + 48 - 1000 }) as DOMRect
+    const el = frame.contentDocument!.createElement('span')
+    frame.contentDocument!.body.append(el)
+    el.getBoundingClientRect = () => ({ top: 5000, height: 40, bottom: 5040, left: 0, right: 100, width: 100, x: 0, y: 5000, toJSON: () => ({}) })
+    view.mediaOverlayFollower!.follow(el, false)
+    expect(scrollToOffset).toHaveBeenLastCalledWith(48 + 5000 + 20 - 360, true)
+  })
+
+  it('pauses for scroll keys and for a drag on the scrollbar', () => {
+    const keys = setup()
+    keys.view.dispatchEvent(Object.assign(new Event('keydown'), { key: 'PageDown' }))
+    expect(keys.follow.paused.value).toBe(true)
+
+    const bar = setup()
+    const area = document.createElement('div')
+    Object.defineProperties(area, { scrollHeight: { value: 9000 }, clientHeight: { value: 800 }, clientWidth: { value: 985 } })
+    area.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect
+    const press = Object.assign(new Event('pointerdown'), { clientX: 994, composedPath: () => [area] })
+    bar.view.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX: 500, composedPath: () => [area] }))
+    expect(bar.follow.paused.value).toBe(false)
+    bar.view.dispatchEvent(press)
+    expect(bar.follow.paused.value).toBe(true)
+  })
+
   it('stays out of the way when read-along is not leading a scrolled view', () => {
     const { follow, view, scrollToOffset } = setup(false)
     view.dispatchEvent(new Event('wheel'))

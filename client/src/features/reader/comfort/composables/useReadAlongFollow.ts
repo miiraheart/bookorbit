@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
-import { followOffset } from '../lib/follow'
+import { followOffset, sameLine } from '../lib/follow'
+import { READ_ALONG_SENTENCE_CLASS } from '../lib/narration-highlight'
 
 /** The parts of foliate's paginator the follower drives. */
 export interface FollowRenderer {
@@ -10,6 +11,8 @@ export interface FollowRenderer {
   viewSize?: number
   getContents?: () => { index: number; doc: Document }[]
   scrollToOffset?: (offset: number, smooth?: boolean) => boolean
+  /** The paginator element; in a scrolled view its scrolling area covers it from the top. */
+  getBoundingClientRect?: () => DOMRect
 }
 
 export interface FollowView {
@@ -33,6 +36,7 @@ export interface ReadAlongFollowOptions {
 }
 
 const SCROLL_INPUTS = ['wheel', 'touchmove'] as const
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -42,6 +46,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   const paused = ref(false)
   let view: FollowView | null = null
   let lastSentence: Element | null = null
+  let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   const listened = new WeakSet<EventTarget>()
 
   function renderer(): FollowRenderer | null {
@@ -49,24 +54,46 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     return r?.scrolled ? r : null
   }
 
+  /** Where the chapter starts in the scrolling area: below the view's top padding. */
+  function chapterTop(el: Element, r: FollowRenderer): number {
+    const frame = el.ownerDocument.defaultView?.frameElement
+    const area = r.getBoundingClientRect?.()
+    if (!frame || !area) return 0
+    return frame.getBoundingClientRect().top - area.top + (r.start ?? 0)
+  }
+
   function centre(el: Element, smooth: boolean) {
     const r = renderer()
     if (!r?.scrollToOffset || !el.isConnected) return
     const rect = el.getBoundingClientRect()
-    const offset = followOffset({ top: rect.top, height: rect.height, viewport: r.size ?? 0, content: r.viewSize ?? 0 }, options.position())
+    centred = { doc: el.ownerDocument, sentence: el.closest(`.${READ_ALONG_SENTENCE_CLASS}`), top: rect.top }
+    const top = chapterTop(el, r) + rect.top
+    const offset = followOffset({ top, height: rect.height, viewport: r.size ?? 0, content: r.viewSize ?? 0 }, options.position())
     r.scrollToOffset(offset, smooth && !(options.reducedMotion ?? prefersReducedMotion)())
+  }
+
+  /** A word on the line already held in place needs no scroll; a new sentence or line does. */
+  function needsCentre(el: Element): boolean {
+    if (!centred || centred.doc !== el.ownerDocument) return true
+    if (el.closest(`.${READ_ALONG_SENTENCE_CLASS}`) !== centred.sentence) return true
+    return !sameLine(el.getBoundingClientRect().top, centred.top)
   }
 
   const follower: MediaOverlayFollower = {
     keepsPlace(sectionIndex) {
       if (!options.active()) return false
       if (paused.value) return true
-      return renderer()?.getContents?.().some((content) => content.index === sectionIndex) ?? false
+      return (
+        renderer()
+          ?.getContents?.()
+          .some((content) => content.index === sectionIndex) ?? false
+      )
     },
     follow(el, navigated) {
-      if (el) lastSentence = el
+      // Null means the narrated item is in a chapter not laid out here: the old element is stale.
+      lastSentence = el
       if (!el || paused.value || !options.active()) return
-      centre(el, !navigated)
+      if (navigated || needsCentre(el)) centre(el, !navigated)
     },
   }
 
@@ -74,11 +101,25 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     if (options.active() && !paused.value) paused.value = true
   }
 
+  function handleKey(event: Event) {
+    if (SCROLL_KEYS.has((event as KeyboardEvent).key)) handleUserScroll()
+  }
+
+  /** A press inside a scrolling area's own scrollbar gutter: the reader is dragging the scrollbar. */
+  function handlePointer(event: Event) {
+    const target = (event as PointerEvent).composedPath?.()[0]
+    if (!(target instanceof Element) || target.scrollHeight <= target.clientHeight) return
+    const box = target.getBoundingClientRect()
+    if ((event as PointerEvent).clientX >= box.left + target.clientWidth) handleUserScroll()
+  }
+
   /** Watches a chapter document or the view itself for the reader's own scrolling. */
   function listen(target: EventTarget | null) {
     if (!target || listened.has(target)) return
     listened.add(target)
     for (const type of SCROLL_INPUTS) target.addEventListener(type, handleUserScroll, { passive: true })
+    target.addEventListener('keydown', handleKey, { passive: true })
+    target.addEventListener('pointerdown', handlePointer, { passive: true })
   }
 
   function install(next: FollowView | null) {
@@ -108,6 +149,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   function reset() {
     paused.value = false
     lastSentence = null
+    centred = null
   }
 
   return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll }
