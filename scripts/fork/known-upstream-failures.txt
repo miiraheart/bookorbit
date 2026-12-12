@@ -4,4 +4,4 @@
 # is printed every run. The pull request runner waives nothing, so it still checks every file listed here.
 # Nothing from fork code is ever listed here: a failing fork test is a bug to fix.
 src/modules/scanner/lib/file-hasher.test.ts  rewrites a file twice within one clock tick of the server's kernel, so the file's change time stays the same and the test sees the cached hash
-src/modules/book/delivery-stream.test.ts  rewrites the file in place within one 4 ms clock tick (kernel 5.15, HZ=250) of writing it, so size, inode, mtime and ctime all stay the same and the stream cannot see the change; measured on the server with the test instrumented: the 3 failing runs of 26 had an unchanged signature, the 23 passing runs a changed one
+src/modules/book/delivery-stream.test.ts  rewrites the file in place within one 4 ms clock tick (kernel 5.15, HZ=250) of writing it, so size, inode, mtime and ctime all stay the same and the stream cannot see the change; measured on the server with the test instrumented: the 3 failing runs of 25 had an unchanged signature, the 22 passing runs a changed one
