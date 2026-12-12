@@ -50,6 +50,8 @@ function fromShelf(row: Partial<GoodreadsShelfItem>, now: Date): StoredDiscoverI
     frCoverUrl: null,
     frIsbn13: null,
     editionLanguage: null,
+    releaseDate: null,
+    publisher: null,
     firstSeenAt: now,
   };
 }

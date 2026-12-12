@@ -165,6 +165,9 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   originalTitle: string | null;
   /** False for a prize winner known by title and author only: no Goodreads book, so it opens a search instead. */
   matched: boolean;
+  /** The day (`YYYY-MM-DD`) or month (`YYYY-MM`) a French publisher announced it for, when one did. */
+  releaseDate: string | null;
+  publisher: string | null;
 }
 
 /** How a shelf was computed, for the small print under its title. The client owns the wording. */

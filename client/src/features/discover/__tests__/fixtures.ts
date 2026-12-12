@@ -41,6 +41,8 @@ export function discoverItem(key: string, overrides: Partial<DiscoverItem> = {})
     checking: false,
     originalTitle: null,
     matched: true,
+    releaseDate: null,
+    publisher: null,
     ...overrides,
   }
 }

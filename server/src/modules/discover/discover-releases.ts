@@ -92,6 +92,12 @@ export async function releaseFeed(
   matcher: TitleMatcher,
 ): Promise<FeedResult> {
   const resolved = await matcher.resolveIsbns(books.map((book) => ({ ...book, publishedYear: Number(book.publishedDate.slice(0, 4)) })));
-  const entries: FeedEntry[] = books.map((book, index) => ({ book: resolved[index], tab: book.tab, rank: index + 1, award: null, votes: null }));
+  const entries: FeedEntry[] = books.map((book, index) => ({
+    book: { ...resolved[index], releaseDate: book.publishedDate, publisher: book.publisher.slice(0, 200) || null },
+    tab: book.tab,
+    rank: index + 1,
+    award: null,
+    votes: null,
+  }));
   return { feedKey, shelf, language: 'fr', entries, minBooks: 0 };
 }
