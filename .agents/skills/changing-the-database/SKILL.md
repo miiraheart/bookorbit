@@ -18,6 +18,7 @@ Drizzle applies a migration only when its `when` in `server/src/db/migrations/me
 
 - Before merging, compare the new entry's `when` with the newest entry on the live branch. If it is not later, set it to the current time in milliseconds.
 - After a rebase onto the live branch, check again.
+- A deploy that applied its migrations and was then rolled back leaves them applied while the live branch stays behind. The database is what counts: before choosing a `when`, read the newest applied one from the live database (`select max(created_at) from drizzle.__drizzle_migrations`, read-only) and stay later than it. If a rolled back deploy left migrations applied, say so on the bead before the next deploy.
 
 ## Number clashes
 
