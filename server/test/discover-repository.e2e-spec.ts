@@ -231,4 +231,41 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     expect((await users.readGenres(user.id, [])).map((row) => row.bookId).sort((a, b) => a - b)).toEqual([bookIds[0], bookIds[1]]);
     await db.delete(schema.genres).where(inArray(schema.genres.id, [fantasy.id, thriller.id]));
   });
+
+  it('stores an announced release date and publisher, a later announcement moving the date and a feed without one keeping it', async () => {
+    await repo.replaceFeed(
+      feed(
+        'bn:soon',
+        [{ book: book(31, { releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' }), tab: 'literary-fiction', rank: 1, award: null }],
+        {
+          shelf: 'soon',
+          language: 'fr',
+          minBooks: 0,
+        },
+      ),
+    );
+    expect(await itemRow(31)).toMatchObject({ releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' });
+    await repo.replaceFeed(
+      feed('gb:soon', [{ book: book(31, { releaseDate: '2027-01-14', publisher: null }), tab: 'literary-fiction', rank: 1, award: null }], {
+        shelf: 'soon',
+        language: 'fr',
+        minBooks: 0,
+      }),
+    );
+    expect(await itemRow(31)).toMatchObject({ releaseDate: '2027-01-14', publisher: 'Éditions Gallimard' });
+    await repo.replaceFeed(feed('trending-31', [{ book: book(31), tab: 'literary-fiction', rank: 1, award: null }]));
+    expect(await itemRow(31)).toMatchObject({ releaseDate: '2027-01-14', publisher: 'Éditions Gallimard' });
+  });
+
+  it('reads the release date, kept to the month when that is all the source gave, and the publisher back with the entries', async () => {
+    await repo.replaceFeed(
+      feed('bn:month', [{ book: book(32, { releaseDate: '2027-03', publisher: 'Bragelonne' }), tab: 'fantasy', rank: 1, award: null }], {
+        shelf: 'soon',
+        language: 'fr',
+        minBooks: 0,
+      }),
+    );
+    const [entry] = await repo.entries({ feedKeys: [key('bn:month')] });
+    expect(entry).toMatchObject({ shelf: 'soon', tab: 'fantasy', item: { releaseDate: '2027-03', publisher: 'Bragelonne' } });
+  });
 });
