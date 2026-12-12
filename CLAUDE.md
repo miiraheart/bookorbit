@@ -124,6 +124,13 @@ This is a multi-user app. Every feature must be user-scoped by default:
 
 This repository is a private fork. Where these rules and the rest of this file differ, these come first.
 
+**Where the rest is**
+
+- `client/AGENTS.md` and `server/AGENTS.md` hold the rules and the recipes of each side. Read the one for the side you touch.
+- Skills in `.agents/skills` (also reachable as `.claude/skills`): `designing-ui` (the index of shared parts, before any screen work), `adding-background-work` (jobs), `changing-the-database` (migrations and their trap), `verifying-changes` (what "done" needs), `shipping-a-change` (pull request, gate, build, deploy, status).
+- Work inside this repository, never by remote commands from another folder: the rules, the skills and the edit-time checks only load here.
+- One short branch per change, cut from the live branch `audibox/3.12.0`, merged through a pull request. A change is a finished slice, small enough to review.
+
 **The whole product first**
 
 - Before building a page, a panel or a row, open two existing pages that show the same kind of thing and use what they use. A book looks and behaves the same wherever it appears.
