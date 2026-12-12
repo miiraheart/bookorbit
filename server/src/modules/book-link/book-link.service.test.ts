@@ -1,5 +1,5 @@
-import { ForbiddenException, Logger } from '@nestjs/common';
-import { BOOK_LINK_MAX_MEMBERS } from '@bookorbit/types';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { BOOK_LINK_MAX_MEMBERS, LINK_GROUP_NOT_EDITABLE_ERROR_CODE, Permission } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookLinkService } from './book-link.service';
@@ -186,6 +186,53 @@ describe('BookLinkService.linkSameWork', () => {
     repository.findMemberIds.mockResolvedValue(Array.from({ length: BOOK_LINK_MAX_MEMBERS }, (_, index) => index + 1));
 
     await expect(service.linkSameWork(2588, 6618, 1)).resolves.toBe('group_full');
+    expect(repository.addMembers).not.toHaveBeenCalled();
+  });
+});
+
+describe('BookLinkService.linkSameWorkAs', () => {
+  const EDITOR = { id: 9, isSuperuser: false, permissions: [Permission.LibraryEditMetadata] } as unknown as RequestUser;
+  const REQUESTER = { id: 9, isSuperuser: false, permissions: [Permission.BookRequestAccess] } as unknown as RequestUser;
+
+  it('links like a person would when the user may edit both books and the group', async () => {
+    const { service, repository, bookService } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);
+    repository.findMemberIds.mockResolvedValue([5, 3]);
+
+    await expect(service.linkSameWorkAs(5, 6, EDITOR)).resolves.toBe('linked');
+    expect(bookService.verifyBookAccess).toHaveBeenCalledWith(5, EDITOR, 'editor');
+    expect(bookService.verifyBookAccess).toHaveBeenCalledWith(6, EDITOR, 'editor');
+    expect(bookService.verifyBookAccess).toHaveBeenCalledWith(3, EDITOR, 'editor');
+    expect(repository.addMembers).toHaveBeenCalledWith(expect.anything(), 40, [6], 9);
+  });
+
+  it('refuses a user without the permission to edit book details, before reading anything', async () => {
+    const { service, repository, bookService } = makeService();
+
+    await expect(service.linkSameWorkAs(5, 6, REQUESTER)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(bookService.verifyBookAccess).not.toHaveBeenCalled();
+    expect(repository.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('refuses a book the user cannot edit', async () => {
+    const { service, repository, bookService } = makeService();
+    bookService.verifyBookAccess.mockImplementation((bookId: number) =>
+      bookId === 6 ? Promise.reject(new ForbiddenException()) : Promise.resolve(),
+    );
+
+    await expect(service.linkSameWorkAs(5, 6, EDITOR)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(repository.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('refuses to join a group holding a book the user cannot edit, without naming it', async () => {
+    const { service, repository, bookService } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);
+    repository.findMemberIds.mockResolvedValue([5, 77]);
+    bookService.verifyBookAccess.mockImplementation((bookId: number) =>
+      bookId === 77 ? Promise.reject(new NotFoundException()) : Promise.resolve(),
+    );
+
+    await expect(service.linkSameWorkAs(5, 6, EDITOR)).rejects.toMatchObject({ response: { errorCode: LINK_GROUP_NOT_EDITABLE_ERROR_CODE } });
     expect(repository.addMembers).not.toHaveBeenCalled();
   });
 });

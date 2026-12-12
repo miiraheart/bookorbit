@@ -195,13 +195,16 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     return { halves: ordered, completionId, stop };
   }
 
-  /** A "complete" is tracked only when each half is either on the shelf or has a request to follow. */
+  /**
+   * A "complete" is tracked only when each half is either on the shelf or has a request to follow
+   * that the requester made or joined: somebody else's request is never followed or shown.
+   */
   private async startCompletion(payload: BulkRequestItemPayload, halves: BulkRequestHalfResult[], user: RequestUser): Promise<number | null> {
     const side = (kind: BookRequestMediaKind) => {
       const found = halves.find((half) => half.mediaKind === kind);
       if (!found) return null;
       if (found.reason === 'owned' && found.bookId !== null) return { requestId: null, bookId: found.bookId };
-      if (found.requestId !== null) return { requestId: found.requestId, bookId: null };
+      if (found.requestId !== null && found.requestVisible) return { requestId: found.requestId, bookId: null };
       return null;
     };
     const ebook = side('ebook');

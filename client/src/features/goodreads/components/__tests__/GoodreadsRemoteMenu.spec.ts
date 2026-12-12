@@ -6,7 +6,18 @@ import type { GoodreadsShelfRow } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 const bulk = vi.hoisted(() => ({
   create: vi.fn<(action: string, items: unknown[]) => Promise<unknown>>(),
+  permissions: { readAlong: true },
 }))
+
+vi.mock('@/features/auth/composables/usePermissions', async () => {
+  const { computed } = await import('vue')
+  return {
+    usePermissions: () => ({
+      hasPermission: (permission: string) => permission !== 'library_generate_read_aloud' || bulk.permissions.readAlong,
+      isDemoRestrictedAccount: computed(() => false),
+    }),
+  }
+})
 
 vi.mock('@/features/bulk-request/api/bulkRequest.api', () => ({
   createBulkRequest: bulk.create,
@@ -72,7 +83,10 @@ async function mountMenu(props: { row: GoodreadsShelfRow; canRequest?: boolean; 
         DropdownMenuContent: passThrough,
         DropdownMenuItem: { template: '<div role="menuitem" @click="$emit(\'click\')"><slot /></div>', emits: ['click'] },
         DropdownMenuSeparator: true,
-        BulkResultSheet: { props: ['batch', 'open'], template: '<div data-testid="bulk-result-sheet" :data-open="String(open)" :data-batch="batch?.id" />' },
+        BulkResultSheet: {
+          props: ['batch', 'open'],
+          template: '<div data-testid="bulk-result-sheet" :data-open="String(open)" :data-batch="batch?.id" />',
+        },
       },
     },
   })
@@ -141,6 +155,15 @@ describe('GoodreadsRemoteMenu', () => {
     wrapper.unmount()
   })
 
+  it('leaves Get complete out for somebody who may request but not make read-alongs', async () => {
+    bulk.permissions.readAlong = false
+    const { wrapper } = await mountMenu({ row: row() })
+    expect(has(wrapper, 'goodreads-menu-request-ebook')).toBe(true)
+    expect(has(wrapper, 'goodreads-menu-get-complete')).toBe(false)
+    bulk.permissions.readAlong = true
+    wrapper.unmount()
+  })
+
   it('offers Download both for read-along only to someone who may fetch books directly', async () => {
     const { wrapper } = await mountMenu({ row: row(), readAlongAccess: access })
     expect(wrapper.find('[data-testid="goodreads-menu-read-along"]').text()).toContain(t('goodreads.readAlongStart'))
@@ -184,7 +207,10 @@ describe('GoodreadsRemoteMenu', () => {
         stubs: {
           DropdownMenu: passThrough,
           DropdownMenuTrigger: passThrough,
-          DropdownMenuContent: { props: ['align', 'collisionPadding'], template: '<div data-testid="menu-content" :data-align="align" :data-padding="collisionPadding"><slot /></div>' },
+          DropdownMenuContent: {
+            props: ['align', 'collisionPadding'],
+            template: '<div data-testid="menu-content" :data-align="align" :data-padding="collisionPadding"><slot /></div>',
+          },
           DropdownMenuItem: { template: '<div role="menuitem"><slot /></div>' },
           DropdownMenuSeparator: true,
         },

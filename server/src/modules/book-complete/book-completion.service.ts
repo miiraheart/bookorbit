@@ -14,16 +14,20 @@ import type { BookCompletion, BookRequestStatus } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
-import { BookLinkService } from '../book-link/book-link.service';
+import { BookService } from '../book/book.service';
+import { BookLinkService, canEditBookLinks, type SameWorkLinkOutcome } from '../book-link/book-link.service';
+import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
 import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
-import { nextCompletionStep, readAlongProgress, type CompletionSnapshot } from './completion-steps';
+import { nextCompletionStep, NO_PERMISSION_READ_ALONG, readAlongProgress, type CompletionSnapshot } from './completion-steps';
 
 const TICK_MS = 60_000;
 /** How often a pair or read-along that was refused is tried again, in case a person fixed the cause. */
 const RETRY_REFUSED_MS = 6 * 60 * 60_000;
+/** Link refusals this service met itself, as opposed to import pairing's: tried again on the slow clock. */
+const LINK_REFUSALS_OF_THIS_SERVICE = new Set(['NOT_LINKED_GROUP_FULL', 'NOT_LINKED_LINKED_ELSEWHERE']);
 
 export interface CompletionStart {
   userId: number;
@@ -52,6 +56,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     private readonly pairStore: ReadAloudPairsRepository,
     private readonly builds: ReadAlongPairBuildService,
     private readonly links: BookLinkService,
+    private readonly books: BookService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -88,11 +93,11 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   async get(id: number, user: RequestUser): Promise<BookCompletion> {
     const row = await this.repository.findById(id);
     if (!row || (row.userId !== user.id && !user.isSuperuser)) throw new NotFoundException('Not found');
-    return (await this.present([row]))[0]!;
+    return (await this.present([row], user))[0]!;
   }
 
   async list(user: RequestUser): Promise<BookCompletion[]> {
-    return this.present(await this.repository.findRecent(user.id, 50));
+    return this.present(await this.repository.findRecent(user.id, 50), user);
   }
 
   /** One pass over every open "complete". Runs alone: a slow pass is never overlapped by the next tick. */
@@ -116,7 +121,8 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   }
 
   private async step(row: CompletionRow): Promise<void> {
-    const snapshot = await this.snapshot(row);
+    const user = await this.auth.findActingUser(row.userId);
+    const snapshot = await this.snapshot(row, user);
     const step = nextCompletionStep(snapshot);
 
     if (step.kind === 'wait') {
@@ -136,15 +142,21 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
 
     if (this.refusedRecently(row, snapshot.now)) return;
-    const user = await this.auth.findActingUser(row.userId);
     if (!user) {
       await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' }, true);
       return;
     }
     const ids = { ebookBookId: step.ebookBookId, audiobookBookId: step.audiobookBookId };
     if (step.kind === 'link') {
-      const kind = await this.links.linkSameWork(step.ebookBookId, step.audiobookBookId, row.userId);
-      if (kind === 'group_full') await this.save(row, { ...ids, state: 'attention', reason: 'NOT_LINKED_GROUP_FULL' }, true);
+      let outcome: SameWorkLinkOutcome;
+      try {
+        outcome = await this.links.linkSameWorkAs(step.ebookBookId, step.audiobookBookId, user);
+      } catch (error) {
+        await this.save(row, { ...ids, state: 'attention', reason: this.refusal('LINK_REFUSED', error) }, true);
+        return;
+      }
+      if (outcome === 'group_full') await this.save(row, { ...ids, state: 'attention', reason: 'NOT_LINKED_GROUP_FULL' }, true);
+      else if (outcome === 'linked_elsewhere') await this.save(row, { ...ids, state: 'attention', reason: 'NOT_LINKED_LINKED_ELSEWHERE' }, true);
       else await this.save(row, { ...ids, state: 'linking', reason: null });
       return;
     }
@@ -157,7 +169,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     if (step.kind === 'pair') {
       try {
         await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
-        await this.save(row, { ...ids, state: 'pairing', reason: null });
+        await this.save(row, { ...ids, state: 'pairing', reason: step.note });
         this.logger.log(
           `[book_completion.pair] [end] completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} - paired for read-along`,
         );
@@ -169,7 +181,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
 
     try {
       const job = await this.builds.build({ audiobookBookId: step.audiobookBookId, ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
-      await this.save(row, { ...ids, state: 'building', reason: null, readAlongJobId: job.id });
+      await this.save(row, { ...ids, state: 'building', reason: step.note, readAlongJobId: job.id });
       this.logger.log(`[book_completion.build] [end] completionId=${row.id} jobId=${job.id} - read-along queued`);
     } catch (error) {
       // Another job for the book (the automatic build, or one started by hand) is followed next pass.
@@ -183,7 +195,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
   }
 
-  private async snapshot(row: CompletionRow): Promise<CompletionSnapshot & { epubFileId: number | null }> {
+  private async snapshot(row: CompletionRow, user: RequestUser | null): Promise<CompletionSnapshot & { epubFileId: number | null }> {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
     const ebookRequest = row.ebookRequestId !== null ? (requests.get(row.ebookRequestId) ?? null) : null;
@@ -209,18 +221,22 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       readAlongMade,
       epubFileId,
       bothLandedAt: row.bothLandedAt,
+      mayLink: user !== null && canEditBookLinks(user),
+      mayReadAlong: user !== null && canGenerateReadAlong(user),
       now: this.now(),
     };
   }
 
   /**
    * A pair, link or read-along this service was refused waits a few hours before it is tried again.
-   * Editions import pairing would not link are looked at every pass, so linking them by hand carries on at once.
+   * Editions import pairing would not link are looked at every pass, so linking them by hand carries on at once,
+   * and so is a missing permission, so a right granted later carries on at once too.
    */
   private refusedRecently(row: CompletionRow, now: Date): boolean {
     if (row.state !== 'attention') return false;
-    const fromImport = row.reason?.startsWith('NOT_LINKED') && row.reason !== 'NOT_LINKED_GROUP_FULL';
-    return !fromImport && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
+    const fromImport = row.reason?.startsWith('NOT_LINKED') && !LINK_REFUSALS_OF_THIS_SERVICE.has(row.reason);
+    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG;
+    return !everyPass && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
   }
 
   /** Writes what changed. `touch` writes anyway, so a refusal's retry clock starts again. */
@@ -243,14 +259,20 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   /** A refusal's code, with the service's own sentence after it for the page to show. */
   private refusal(code: string, error: unknown): string {
     if (error instanceof BadRequestException && /does not support language/.test(error.message)) return 'UNSUPPORTED_LANGUAGE';
-    if (error instanceof BadRequestException || error instanceof ForbiddenException || error instanceof NotFoundException) {
+    if (
+      error instanceof BadRequestException ||
+      error instanceof ForbiddenException ||
+      error instanceof NotFoundException ||
+      error instanceof ConflictException
+    ) {
       return `${code}: ${error.message}`.slice(0, 500);
     }
     this.warn('refusal', null, error);
     return code;
   }
 
-  private async present(rows: CompletionRow[]): Promise<BookCompletion[]> {
+  /** A book the viewer cannot open is never named, so its id and its link stay hidden. */
+  private async present(rows: CompletionRow[], viewer: RequestUser): Promise<BookCompletion[]> {
     const requestIds = rows.flatMap((row) => [row.ebookRequestId, row.audiobookRequestId]).filter((id): id is number => id !== null);
     const jobIds = rows.map((row) => row.readAlongJobId).filter((id): id is string => id !== null);
     const [requests, jobs, store] = await Promise.all([
@@ -258,12 +280,21 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       this.repository.findJobStatuses(jobIds),
       this.pairStore.read(),
     ]);
+    const landedBookId = (requestId: number | null, bookId: number | null) => {
+      const request = requestId !== null ? requests.get(requestId) : undefined;
+      return bookId ?? (request?.status === 'available' ? request.matchedBookId : null);
+    };
+    const bookIds = rows
+      .flatMap((row) => [landedBookId(row.ebookRequestId, row.ebookBookId), landedBookId(row.audiobookRequestId, row.audiobookBookId)])
+      .filter((id): id is number => id !== null);
+    const visible = await this.books.visibleBookTitles([...new Set(bookIds)], viewer);
     const half = (requestId: number | null, bookId: number | null) => {
       const request = requestId !== null ? requests.get(requestId) : undefined;
+      const landed = landedBookId(requestId, bookId);
       return {
         requestId,
         status: (request?.status ?? null) as BookRequestStatus | null,
-        bookId: bookId ?? (request?.status === 'available' ? request.matchedBookId : null),
+        bookId: landed !== null && visible.has(landed) ? landed : null,
       };
     };
     return rows.map((row) => {

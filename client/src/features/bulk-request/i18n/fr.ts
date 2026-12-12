@@ -25,7 +25,8 @@ export const FR: typeof EN = {
       both: 'Demande des ebooks et des livres audio',
       complete: 'Livres en version complète',
     },
-    description: 'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
+    description:
+      'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
     progress: '{done} sur {total} traités',
     finished: 'Tout est traité',
     stopped: 'Arrêt anticipé : trop de téléchargements sont en cours. Terminez-en ou annulez-en quelques-uns, puis recommencez.',
@@ -89,6 +90,11 @@ export const FR: typeof EN = {
       NOT_LINKED_GROUP_FULL: 'Non reliées : le livre a déjà trop d’éditions.',
       NOT_LINKED_UNAVAILABLE: 'Non reliées : l’autre édition est illisible.',
       NOT_LINKED_FAILED: 'Non reliées : la liaison a échoué.',
+      NOT_LINKED_LINKED_ELSEWHERE: 'Non reliées : le livre audio est déjà relié à une autre œuvre. Vérifiez ses liens sur la page du livre.',
+      LINK_REFUSED: 'Impossible de relier les éditions.',
+      LINK_SKIPPED_NO_PERMISSION: 'Liaison ignorée : votre compte ne peut pas modifier les détails des livres. Ils ont été associés sans elle.',
+      NO_PERMISSION_READ_ALONG:
+        'Votre compte ne peut pas créer de lecture synchronisée : les livres ont été demandés, mais ni associés ni construits. Une personne qui en a le droit peut terminer.',
       NO_PLAIN_EPUB: 'L’ebook n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
       WORKER_UNAVAILABLE: 'Le service de lecture synchronisée est arrêté. Nouvel essai plus tard.',

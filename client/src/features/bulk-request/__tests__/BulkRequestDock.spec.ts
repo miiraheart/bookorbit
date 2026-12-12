@@ -13,6 +13,17 @@ vi.mock('../api/bulkRequest.api', () => ({
   fetchBookCompletions: vi.fn<() => Promise<BookCompletion[]>>(),
 }))
 
+const access = vi.hoisted(() => ({ readAlong: true }))
+vi.mock('@/features/auth/composables/usePermissions', async () => {
+  const { computed } = await import('vue')
+  return {
+    usePermissions: () => ({
+      hasPermission: (permission: string) => permission !== 'library_generate_read_aloud' || access.readAlong,
+      isDemoRestrictedAccount: computed(() => false),
+    }),
+  }
+})
+
 import { createBulkRequest, fetchBulkRequest } from '../api/bulkRequest.api'
 
 const mockCreate = vi.mocked(createBulkRequest)
@@ -76,6 +87,15 @@ describe('BulkRequestDock', () => {
     vi.useFakeTimers()
     mockCreate.mockReset()
     mockFetch.mockReset()
+    access.readAlong = true
+  })
+
+  it('offers every request but Get complete to somebody who may not make read-alongs', () => {
+    access.readAlong = false
+    const { wrapper } = setup()
+    expect(wrapper.find('[data-testid="bulk-action-both"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="bulk-action-complete"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('picks the whole page and sends one bulk request with every picked book', async () => {

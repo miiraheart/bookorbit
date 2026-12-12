@@ -88,6 +88,11 @@ export const EN = {
       NOT_LINKED_GROUP_FULL: 'Not linked: the book already has too many editions.',
       NOT_LINKED_UNAVAILABLE: 'Not linked: the other edition could not be read.',
       NOT_LINKED_FAILED: 'Not linked: linking failed.',
+      NOT_LINKED_LINKED_ELSEWHERE: 'Not linked: the audiobook is already linked with another work. Check its links on the book page.',
+      LINK_REFUSED: 'The editions could not be linked.',
+      LINK_SKIPPED_NO_PERMISSION: 'Linking skipped: your account cannot edit book details. They were paired without it.',
+      NO_PERMISSION_READ_ALONG:
+        'Your account cannot make read-alongs, so the books were requested but not paired or built. Someone who can may finish it.',
       NO_PLAIN_EPUB: 'The ebook has no plain EPUB to make a read-along from.',
       UNSUPPORTED_LANGUAGE: 'The read-along cannot be made in this book’s language.',
       WORKER_UNAVAILABLE: 'The read-along worker is not running. It will be tried again.',

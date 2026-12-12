@@ -251,6 +251,28 @@ describe('BookRequestBulkService', () => {
     expect(maybe.completions.start).not.toHaveBeenCalled();
   });
 
+  it('never follows a request somebody else made and the requester has not joined', async () => {
+    const foreign = setup({
+      availability: (_title, kind) =>
+        kind === 'ebook'
+          ? { ...none, ownedBookId: 4 }
+          : { ...none, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: false },
+    });
+    const result = await foreign.service.submitItem('complete', book('A'), USER);
+    expect(result.halves[1]).toMatchObject({ reason: 'requested', requestId: 77, requestVisible: false });
+    expect(result.completionId).toBeNull();
+    expect(foreign.completions.start).not.toHaveBeenCalled();
+
+    const joined = setup({
+      availability: (_title, kind) =>
+        kind === 'ebook'
+          ? { ...none, ownedBookId: 4 }
+          : { ...none, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: true },
+    });
+    await joined.service.submitItem('complete', book('A'), USER);
+    expect(joined.completions.start).toHaveBeenCalledWith(expect.objectContaining({ audiobook: { requestId: 77, bookId: null } }));
+  });
+
   it('refuses an empty or oversized batch and hides another user batch', async () => {
     const { service } = setup();
     await expect(service.enqueue({ action: 'ebook', items: [] }, USER)).rejects.toThrow('at least one');
