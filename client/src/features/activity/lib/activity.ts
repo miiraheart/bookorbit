@@ -1,0 +1,63 @@
+import { BOOK_COMPLETION_TERMINAL_STATES, type BookCompletion, type DiscoverRefreshStatus, type JobListItem } from '@bookorbit/types'
+
+export type ActivityEntry =
+  | { kind: 'completion'; id: string; completion: BookCompletion }
+  | { kind: 'discover'; id: string; status: DiscoverRefreshStatus }
+  | { kind: 'job'; id: string; job: JobListItem }
+
+export type ActivityTone = 'running' | 'waiting' | 'failed' | 'idle'
+
+const REQUEST_URL = /^\/requests\/(\d+)$/
+
+export function openCompletions(completions: readonly BookCompletion[]): BookCompletion[] {
+  return completions.filter((completion) => !BOOK_COMPLETION_TERMINAL_STATES.includes(completion.state))
+}
+
+/**
+ * A "complete" already shows its own downloads and read-along, so the jobs it started are left out
+ * rather than listed twice. A download row names its request only through the page it opens.
+ */
+function coveredByCompletion(job: JobListItem, completions: readonly BookCompletion[]): boolean {
+  if (job.type === 'read-along') return completions.some((completion) => completion.readAlongJobId !== null && job.id === `read-along:${completion.readAlongJobId}`)
+  if (job.type !== 'request-download') return false
+  const requestId = Number(REQUEST_URL.exec(job.subject.url ?? '')?.[1] ?? Number.NaN)
+  return completions.some((completion) => completion.ebook.requestId === requestId || completion.audiobook.requestId === requestId)
+}
+
+/** Everything under way, "complete"s first, then the Discover fill, then jobs running before jobs waiting. */
+export function buildActivity(
+  jobs: readonly JobListItem[],
+  completions: readonly BookCompletion[],
+  discover: DiscoverRefreshStatus | null,
+): ActivityEntry[] {
+  const open = openCompletions(completions)
+  const shown = jobs.filter((job) => !coveredByCompletion(job, open))
+  const running = shown.filter((job) => job.status === 'running')
+  const waiting = shown.filter((job) => job.status !== 'running')
+  return [
+    ...open.map((completion): ActivityEntry => ({ kind: 'completion', id: `completion:${completion.id}`, completion })),
+    ...(discover?.running ? [{ kind: 'discover', id: 'discover', status: discover } as const] : []),
+    ...[...running, ...waiting].map((job): ActivityEntry => ({ kind: 'job', id: job.id, job })),
+  ]
+}
+
+function isRunning(entry: ActivityEntry): boolean {
+  if (entry.kind === 'job') return entry.job.status === 'running'
+  if (entry.kind === 'completion') return entry.completion.state !== 'waiting' || isHalfMoving(entry.completion)
+  return true
+}
+
+function isHalfMoving(completion: BookCompletion): boolean {
+  return [completion.ebook, completion.audiobook].some((half) => half.download?.status === 'downloading' || half.status === 'searching')
+}
+
+export function activityTone(entries: readonly ActivityEntry[], failed: number): ActivityTone {
+  if (entries.some(isRunning)) return 'running'
+  if (entries.length > 0) return 'waiting'
+  return failed > 0 ? 'failed' : 'idle'
+}
+
+/** Badge text: the count, capped so it fits the orb. */
+export function badgeText(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
