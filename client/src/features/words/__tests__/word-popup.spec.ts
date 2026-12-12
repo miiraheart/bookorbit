@@ -154,7 +154,7 @@ describe('word popup', () => {
     const wrapper = mount(WordPopupBody, { props: { popup } })
     await flushPromises()
     expect(wrapper.text()).toContain('Reverso is not answering')
-    expect(wrapper.text()).toContain('Reverso has no translation for this.')
+    expect(wrapper.text()).not.toContain('Reverso has no translation for this.')
     expect(wrapper.get('[data-testid="word-save"]').attributes('disabled')).toBeDefined()
     expect(wrapper.text()).toContain('Saving waits for Reverso')
 

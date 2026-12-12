@@ -65,7 +65,7 @@ const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text
             </span>
           </li>
         </ul>
-        <p v-else class="text-muted-foreground">{{ wt('noTranslation') }}</p>
+        <p v-else-if="provider?.state !== 'unavailable'" class="text-muted-foreground">{{ wt('noTranslation') }}</p>
       </section>
 
       <section v-if="examples.length">
