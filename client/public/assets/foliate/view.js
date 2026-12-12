@@ -6,6 +6,64 @@ import { makeStreamingLoader } from './streaming-loader.js'
 
 const SEARCH_PREFIX = 'foliate-search:'
 
+// BookOrbit: two-level read-along marking. The narrated item keeps the book's active class; its
+// sentence gets `bo-read-along-sentence` and, when they differ, the item also gets `bo-read-along-word`.
+// Every mark clears the previous ones, a mark that arrives late (after a page turn) for an older
+// item is dropped, and a pause between two words keeps the sentence marked, so nothing is left lit.
+const NS_EPUB = 'http://www.idpf.org/2007/ops'
+const sentenceElementOf = (el) => {
+  for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+    const type = parent.getAttributeNS(NS_EPUB, 'type') ?? parent.getAttribute('epub:type') ?? ''
+    if (type.includes('sentence-span')) return parent
+  }
+  return el
+}
+export class MediaOverlayMarks {
+  static sentenceClass = 'bo-read-along-sentence'
+  static wordClass = 'bo-read-along-word'
+  #words = new Set()
+  #sentence = null
+  #generation = 0
+  constructor(activeClass, playbackActiveClass) {
+    this.activeClass = activeClass
+    this.playbackActiveClass = playbackActiveClass
+  }
+  begin() {
+    return ++this.#generation
+  }
+  mark(generation, el, sentenceEl) {
+    if (generation !== this.#generation) return false
+    this.#clearWords()
+    const sentence = sentenceEl ?? sentenceElementOf(el)
+    if (sentence !== this.#sentence) {
+      this.#clearSentence()
+      sentence.classList.add(MediaOverlayMarks.sentenceClass)
+      this.#sentence = sentence
+    }
+    el.classList.add(this.activeClass)
+    if (el !== sentence) el.classList.add(MediaOverlayMarks.wordClass)
+    if (this.playbackActiveClass) el.ownerDocument.documentElement.classList.add(this.playbackActiveClass)
+    this.#words.add(el)
+    return true
+  }
+  clear(gap = false) {
+    this.#generation++
+    this.#clearWords()
+    if (!gap) this.#clearSentence()
+  }
+  #clearWords() {
+    for (const el of this.#words) {
+      el.classList.remove(this.activeClass, MediaOverlayMarks.wordClass)
+      if (this.playbackActiveClass) el.ownerDocument.documentElement.classList.remove(this.playbackActiveClass)
+    }
+    this.#words.clear()
+  }
+  #clearSentence() {
+    this.#sentence?.classList.remove(MediaOverlayMarks.sentenceClass)
+    this.#sentence = null
+  }
+}
+
 const toPercent = (fraction) => (typeof fraction === 'number' && Number.isFinite(fraction) ? Math.max(0, Math.min(100, fraction * 100)) : null)
 
 const getElementForNode = (node) => {
@@ -395,18 +453,18 @@ export class View extends HTMLElement {
       const activeClass = book.media.activeClass
       const playbackActiveClass = book.media.playbackActiveClass
       this.mediaOverlay = book.getMediaOverlay()
-      let lastActive
+      const marks = new MediaOverlayMarks(activeClass, playbackActiveClass)
       this.mediaOverlay.addEventListener('highlight', (e) => {
+        const generation = marks.begin()
         const resolved = this.resolveNavigation(e.detail.text)
         const mark = () => {
           const content = this.renderer.getContents().find((x) => x.index === resolved.index)
           if (!content) return null
           const el = resolved.anchor(content.doc)
           if (!el) return null
-          el.classList.add(activeClass)
-          if (playbackActiveClass) el.ownerDocument.documentElement.classList.add(playbackActiveClass)
-          lastActive = new WeakRef(el)
-          return el
+          const sentence = e.detail.sentence ? this.resolveNavigation(e.detail.sentence) : null
+          const sentenceEl = sentence?.index === resolved.index ? sentence.anchor(content.doc) : null
+          return marks.mark(generation, el, sentenceEl?.classList ? sentenceEl : null) ? el : null
         }
         // BookOrbit: following the voice relocates the page, and every relocation collapses the selection,
         // so a reader selecting text keeps it; the sentence is still marked wherever it is laid out.
@@ -421,13 +479,7 @@ export class View extends HTMLElement {
             follower?.follow(el, true)
           })
       })
-      this.mediaOverlay.addEventListener('unhighlight', () => {
-        const el = lastActive?.deref()
-        if (el) {
-          el.classList.remove(activeClass)
-          if (playbackActiveClass) el.ownerDocument.documentElement.classList.remove(playbackActiveClass)
-        }
-      })
+      this.mediaOverlay.addEventListener('unhighlight', (e) => marks.clear(e.detail?.gap))
     }
   }
 
