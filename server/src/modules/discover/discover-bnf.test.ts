@@ -16,7 +16,9 @@ import {
 import { bnfFeeds, bnfTab, openBnfSession, readBnfPublisher, refreshBnfPublishers } from './discover-bnf-feeds';
 import type { DiscoverFetcher } from './discover-fetcher';
 import { DiscoverFrenchPass } from './discover-french-pass';
-import { setup as refreshSetup } from './discover-refresh.test-helpers';
+import { DiscoverPace } from './discover-pace';
+import { DAY, NOW as REFRESH_NOW, setup as refreshSetup } from './discover-refresh.test-helpers';
+import { SLOW_SOURCES } from './discover-noosfere.config';
 import { sourceStopKey } from './discover-source-stops';
 import { TitleMatcher, type StoredMatch } from './discover-title-matcher';
 import { bnfCoverUrl, parseBnfResults, parseBnfSessionId, type BnfRelease } from './parsers/bnf.parser';
@@ -212,14 +214,17 @@ describe('BnF Nouveautes Editeurs', () => {
     expect(paths).toEqual([]);
   });
 
-  it('is read in the slow slot on its own budget, 30 s apart, and fills the BnF shelves', async () => {
+  function bnfSite() {
     const last = { id: '' };
-    const bnf = (url: string) => {
+    return (url: string) => {
       if (!url.startsWith(BNF_ORIGIN.base)) return null;
       const body = site(url.slice(BNF_ORIGIN.base.length), last);
       return body === null ? null : { status: 200, body };
     };
-    const run = refreshSetup({ override: bnf });
+  }
+
+  it('is read in the slow slot on its own budget, 30 s apart, and fills the BnF shelves', async () => {
+    const run = refreshSetup({ override: bnfSite() });
     const start = run.clock();
     await run.service.slowPass();
     const asked = run.paths.filter((path) => path.startsWith(BNF_ORIGIN.base));
@@ -229,5 +234,30 @@ describe('BnF Nouveautes Editeurs', () => {
     const soon = run.replaced.find((feed) => feed.feedKey === BNF_FEED_KEYS.soon);
     expect(soon?.entries.map((entry) => entry.book.title)).toEqual(['Les filles du Citron', "Au loin s'en vont les braves"]);
     expect(run.replaced.find((feed) => feed.feedKey === BNF_FEED_KEYS.recent)?.entries.length).toBeGreaterThan(5);
+  }, 60_000);
+
+  it('is read while Goodreads is paused: its books are kept unmatched and nothing is asked of Goodreads', async () => {
+    const pace = new DiscoverPace();
+    pace.pause(REFRESH_NOW + DAY);
+    const run = refreshSetup({ override: bnfSite(), pace });
+    await run.service.slowPass();
+    expect(run.paths.filter((path) => path.startsWith(BNF_ORIGIN.base)).length).toBeGreaterThan(0);
+    expect(run.paths.some((path) => path.includes('/book/auto_complete'))).toBe(false);
+    expect(run.replaced.find((feed) => feed.feedKey === BNF_FEED_KEYS.soon)?.entries.map((entry) => entry.book.title)).toEqual([
+      'Les filles du Citron',
+      "Au loin s'en vont les braves",
+    ]);
+  }, 60_000);
+
+  it('does not share a request budget with nooSFere and Livraddict in the slow slot', async () => {
+    const run = refreshSetup({ override: bnfSite(), sources: { disabled: [] } });
+    await run.service.slowPass();
+    const slow = run.paths.filter((path) => path.includes('noosfere.org') || path.includes('livraddict.com'));
+    const bnf = run.paths.filter((path) => path.startsWith(BNF_ORIGIN.base));
+    expect(slow.length).toBeGreaterThan(0);
+    expect(slow.length).toBeLessThanOrEqual(SLOW_SOURCES.politeness.maxRequestsPerRun);
+    expect(bnf.length).toBeGreaterThan(0);
+    expect(bnf.length).toBeLessThanOrEqual(BNF_REQUESTS_PER_RUN);
+    expect(run.replaced.some((feed) => feed.feedKey === BNF_FEED_KEYS.soon)).toBe(true);
   }, 60_000);
 });
