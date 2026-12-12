@@ -9,6 +9,7 @@ import { formatConjunctionList, formatDateTime, formatRelativeTimeFromNow } from
 import { formatBytes } from '@/lib/formatting'
 import { formatAiDollars, formatBuildTime, modelPairLabel } from '../lib/ai-format'
 import AiJobCover from './AiJobCover.vue'
+import AiBadge from '@/features/activity/components/AiBadge.vue'
 
 const props = defineProps<{
   item: StoryGuideListItem
@@ -22,6 +23,10 @@ const emit = defineEmits<{ rebuild: [item: StoryGuideListItem]; delete: [item: S
 const { t } = useI18n()
 
 const name = computed(() => props.item.title ?? t('aiArea.storyGuides.list.noBook'))
+const aiUse = computed(() => ({
+  model: 'language' as const,
+  names: [...new Set([props.item.models?.fast?.model, props.item.models?.careful?.model].filter((model): model is string => Boolean(model)))],
+}))
 const bookUrl = computed(() => (props.item.bookId === null ? null : `/book/${props.item.bookId}`))
 const builtText = computed(() => formatRelativeTimeFromNow(props.item.builtAt, { smallestUnit: 'minute' }))
 const builtTitle = computed(() => formatDateTime(new Date(props.item.builtAt)))
@@ -55,6 +60,7 @@ function handleDelete() {
       <div class="flex min-w-0 items-center gap-2.5">
         <AiJobCover :src="item.image" class="h-9 w-6 rounded-xs" :icon-size="12" />
         <div class="min-w-0 flex-1">
+          <div class="flex min-w-0 items-center gap-1.5">
           <RouterLink
             v-if="bookUrl"
             :to="bookUrl"
@@ -63,6 +69,8 @@ function handleDelete() {
             {{ name }}
           </RouterLink>
           <span v-else class="block truncate text-sm font-medium text-muted-foreground">{{ name }}</span>
+          <AiBadge :use="aiUse" />
+          </div>
           <p class="truncate text-xs text-muted-foreground">
             <span v-if="item.byline">{{ item.byline }}</span>
             <template v-for="(note, index) in notes" :key="note.id">
