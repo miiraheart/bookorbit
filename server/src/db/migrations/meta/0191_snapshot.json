@@ -1,5 +1,5 @@
 {
-  "id": "26933f6b-9d1e-4972-9ccc-d389f03083f7",
+  "id": "703abe2f-1d87-4508-a039-a17f9c7f1df4",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -31571,6 +31571,36 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "fr_title": {
+          "name": "fr_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fr_cover_url": {
+          "name": "fr_cover_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fr_isbn13": {
+          "name": "fr_isbn13",
+          "type": "varchar(13)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fr_checked_at": {
+          "name": "fr_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "edition_language": {
+          "name": "edition_language",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "first_seen_at": {
           "name": "first_seen_at",
           "type": "timestamp with time zone",
@@ -31690,6 +31720,76 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.discover_source_cache": {
+      "name": "discover_source_cache",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "varchar(300)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.discover_title_matches": {
+      "name": "discover_title_matches",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "varchar(300)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "goodreads_id": {
+          "name": "goodreads_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_id": {
+          "name": "work_id",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
