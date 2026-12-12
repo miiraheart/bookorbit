@@ -189,7 +189,10 @@ describe('DiscoverLevelsService', () => {
       [3, 'B2'],
     ]);
     expect(all.stepUp.map((book) => book.card.id)).toEqual([4]);
-    expect(repo.atLevels).toHaveBeenCalledWith(['B1', 'B1+', 'B2'], 8);
+    expect(repo.atLevels).toHaveBeenCalledWith(['B1', 'B1+', 'B2'], null);
+    const capped = await service.rows(user, 'all', { min: 'B1', max: 'B2', maxUnknownPerPage: 2 });
+    expect(capped.atLevel.map((book) => book.card.id)).toEqual([1]);
+    expect(capped.stepUp.map((book) => book.card.id)).toEqual([3, 4]);
     expect((await service.rows(user, 'fantasy', { min: 'B1', max: 'B2', maxUnknownPerPage: null })).atLevel.map((book) => book.card.id)).toEqual([3]);
     expect((await setup().service.rows(user, 'all', { min: 'B1', max: 'B2', maxUnknownPerPage: null })).empty).toBe(true);
   });

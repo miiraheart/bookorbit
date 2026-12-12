@@ -59,6 +59,7 @@ export const DISCOVER_SHELF_KEYS = [
   "france",
   "france-prizes",
   "paris-reads",
+  "book-club",
   "popular-all-time",
   "published-month",
   "published-year",
@@ -243,6 +244,9 @@ export interface DiscoverHiddenEntry {
 export const CEFR_LEVELS = ["A1", "A2", "A2+", "B1", "B1+", "B2", "B2+", "C1", "C1+", "C2"] as const;
 
 export type CefrLevel = (typeof CEFR_LEVELS)[number];
+
+/** The levels her range picker offers: below B1 is too easy for her, though such books still import. */
+export const CEFR_OFFERED_LEVELS: readonly CefrLevel[] = CEFR_LEVELS.slice(CEFR_LEVELS.indexOf("B1"));
 
 /** Which of her books "French at my level" offers: a CEFR range, and at most so many unknown words a page. */
 export interface DiscoverLevelSettings {

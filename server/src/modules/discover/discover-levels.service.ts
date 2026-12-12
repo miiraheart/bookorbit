@@ -102,11 +102,16 @@ export class DiscoverLevelsService {
   async rows(user: RequestUser, tab: DiscoverTabKey, settings: DiscoverLevelSettings): Promise<DiscoverLevelRows> {
     if (!(await this.levels.any())) return { atLevel: [], stepUp: [], settings, empty: true };
     const range = CEFR_LEVELS.filter((level) => levelIndex(level) >= levelIndex(settings.min) && levelIndex(level) <= levelIndex(settings.max));
-    const [atLevel, stepUp, reads] = await Promise.all([
-      this.levels.atLevels(range, settings.maxUnknownPerPage),
+    const [inRange, above, reads] = await Promise.all([
+      this.levels.atLevels(range, null),
       this.levels.atLevels(stepUpLevels(settings), null),
       this.users.readBooks(user.id),
     ]);
+    const cap = settings.maxUnknownPerPage;
+    const overCap = (row: StoredLevel) => cap !== null && row.unknownPerPage !== null && row.unknownPerPage > cap;
+    const atLevel = inRange.filter((row) => !overCap(row));
+    /** A book of her range with more unknown words a page than she asked for is a step up too, before the next level. */
+    const stepUp = [...inRange.filter(overCap), ...above];
     const read = new Set(reads.filter((entry) => entry.status === 'read').map((entry) => entry.bookId));
     const keep = (rows: StoredLevel[]) =>
       rows.filter((row) => !read.has(row.bookId) && (tab === 'all' || levelTabs(row.genres).includes(tab as never))).slice(0, ROW_LIMIT * 2);

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Loader2, Upload } from '@lucide/vue'
-import { CEFR_LEVELS, type CefrLevel, type DiscoverLevelImportResult, type DiscoverLevelSettings } from '@bookorbit/types'
+import { CEFR_LEVELS, CEFR_OFFERED_LEVELS, type CefrLevel, type DiscoverLevelImportResult, type DiscoverLevelSettings } from '@bookorbit/types'
 import { errorMessage } from '@/lib/api-json'
 import { importDiscoverLevels, saveDiscoverLevels } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
@@ -25,7 +25,7 @@ const importing = ref(false)
 const lastImport = ref<DiscoverLevelImportResult | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
-const maxChoices = () => CEFR_LEVELS.filter((level) => CEFR_LEVELS.indexOf(level) >= CEFR_LEVELS.indexOf(min.value))
+const maxChoices = () => CEFR_OFFERED_LEVELS.filter((level) => CEFR_LEVELS.indexOf(level) >= CEFR_LEVELS.indexOf(min.value))
 
 function handleMin(): void {
   if (CEFR_LEVELS.indexOf(max.value) < CEFR_LEVELS.indexOf(min.value)) max.value = min.value
@@ -81,7 +81,7 @@ function importSummary(result: DiscoverLevelImportResult): string {
       <label class="flex flex-col gap-1 text-xs text-muted-foreground">
         {{ dt('levels.min') }}
         <select v-model="min" class="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground" data-testid="discover-levels-min" @change="handleMin">
-          <option v-for="level in CEFR_LEVELS" :key="level" :value="level">{{ level }}</option>
+          <option v-for="level in CEFR_OFFERED_LEVELS" :key="level" :value="level">{{ level }}</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-xs text-muted-foreground">
