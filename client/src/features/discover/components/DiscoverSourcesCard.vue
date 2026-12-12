@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { ArrowDown, ArrowUp, GripVertical, Loader2, RefreshCw } from '@lucide/vue'
-import type { DiscoverSourceStatus } from '@bookorbit/types'
+import type { DiscoverSourceKey, DiscoverSourceStatus } from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { errorMessage } from '@/lib/api-json'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
@@ -12,6 +12,7 @@ import { fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
 import { useDiscoverRefresh } from '../composables/useDiscoverRefresh'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverRefreshProgress from './DiscoverRefreshProgress.vue'
+import DiscoverSourceTools from './DiscoverSourceTools.vue'
 
 /**
  * Settings > Discover, for an admin: the sources Discover reads, each on or off, in priority order, with how it
@@ -37,13 +38,14 @@ function refreshable(source: DiscoverSourceStatus): boolean {
 
 const googleKey = ref('')
 
-async function save(next: DiscoverSourceStatus[], key?: string): Promise<void> {
+async function save(next: DiscoverSourceStatus[], key?: string, proxies?: Partial<Record<DiscoverSourceKey, string>>): Promise<void> {
   saving.value = true
   try {
     sources.value = await saveDiscoverSources({
       order: next.map((source) => source.key),
       disabled: next.filter((source) => !source.enabled).map((source) => source.key),
       ...(key === undefined ? {} : { googleBooksKey: key }),
+      ...(proxies ? { proxies } : {}),
     })
     if (key !== undefined) googleKey.value = ''
   } catch (reason) {
@@ -132,6 +134,7 @@ function stats(source: DiscoverSourceStatus): string {
             <button type="button" class="ml-1 underline hover:text-foreground" :disabled="saving" @click="save(sources, '')">{{ dt('sources.keyRemove') }}</button>
           </p>
           <p v-if="source.lastError" class="text-xs text-destructive" data-testid="discover-source-error">{{ dt('sources.lastError', { error: source.lastError }) }}</p>
+          <DiscoverSourceTools v-if="source.available" :source="source" :saving="saving" @proxy="save(sources, undefined, { [source.key]: $event })" />
         </div>
         <div class="flex shrink-0 items-center gap-1">
           <button

@@ -14,6 +14,7 @@ import { ALL_SOURCES_ON, onlySource, SLOW_SOURCE_KEYS, sourceOf, sourceRules, ty
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
+import { proxiesByHost } from './discover-source-proxy';
 import { CHECKS_STOP, sourceStop, stopSource } from './discover-source-stops';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
@@ -131,13 +132,18 @@ export class DiscoverRefreshService {
     try {
       try {
         if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
-        this.rules = sourceRules(await this.sources.settings());
+        const settings = await this.sources.settings();
+        fetcher.through(proxiesByHost(settings.proxies ?? {}));
+        this.rules = sourceRules(settings);
         if (only) this.rules = onlySource(this.rules, only);
         const feeds = await this.repo.listFeeds();
         this.state.feedsPlanned = feeds.filter((feed) => this.rules.enabled(feed.feedKey)).length;
         const plan = planNight(feeds, startedAt, full);
         if (only && SLOW_SOURCE_KEYS.has(only))
-          await this.readSlow(new DiscoverFetcher(deps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace), feeds);
+          await this.readSlow(
+            new DiscoverFetcher(deps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(proxiesByHost(settings.proxies ?? {})),
+            feeds,
+          );
         const french = this.frenchPass(fetcher, full ? DISCOVER_MATCHING.lookupsPerRun : DISCOVER_MATCHING.lookupsPerNight);
         for (const chart of CHART_FEEDS) {
           await this.feed(
@@ -208,8 +214,11 @@ export class DiscoverRefreshService {
    */
   async slowPass(): Promise<void> {
     if (this.state.running) return;
-    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
-    this.rules = sourceRules(await this.sources.settings());
+    const settings = await this.sources.settings();
+    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(
+      proxiesByHost(settings.proxies ?? {}),
+    );
+    this.rules = sourceRules(settings);
     try {
       await this.readSlow(fetcher, await this.repo.listFeeds());
     } catch (err) {

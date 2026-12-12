@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   importLevels: vi.fn<(file: unknown) => Promise<unknown>>(),
   refreshStatus: vi.fn<() => Promise<unknown>>(),
   refreshSource: vi.fn<(key: string) => Promise<unknown>>(),
+  testSource: vi.fn<(key: string) => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>() },
 }))
 
@@ -25,6 +26,7 @@ vi.mock('../api/discover.api', () => ({
   importDiscoverLevels: mocks.importLevels,
   fetchDiscoverRefreshStatus: mocks.refreshStatus,
   refreshDiscoverSource: mocks.refreshSource,
+  testDiscoverSource: mocks.testSource,
   startDiscoverRefresh: vi.fn(),
 }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
@@ -51,6 +53,8 @@ function sources(disabled: string[] = []): DiscoverSourceStatus[] {
     stoppedUntil: key === 'livraddict' ? AT : null,
     stopReason: key === 'livraddict' ? 'bot challenge on www.livraddict.com/biblio/toplivres.php?g=Fantasy' : null,
     needsKey: key === 'google-books',
+    proxyable: !key.startsWith('goodreads'),
+    proxy: null,
   }))
 }
 
@@ -170,5 +174,24 @@ describe('Discover settings', () => {
     await flushPromises()
     expect(mocks.refreshSource).toHaveBeenCalledWith('apple-fr')
     expect(progress()).toBe('Refreshing Apple Books France best sellers, 2 of 10 feeds, Goodreads charts (most read, France, by date) done, Apple Books France best sellers running')
+  })
+
+  it("sets a French site's own proxy and tests it: the status and whether a challenge came back", async () => {
+    mocks.permissions.add('manage_metadata_config')
+    mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled).map((source) => (source.key === 'livraddict' ? { ...source, proxy: 'http://gluetun:8888' } : source))))
+    mocks.testSource.mockResolvedValue({ status: 200, challenge: false, viaProxy: true, ms: 812, error: null })
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="discover-source-tools-goodreads-charts"] [data-testid="discover-source-proxy-form"]').exists()).toBe(false)
+    const tools = () => wrapper.find('[data-testid="discover-source-tools-livraddict"]')
+    await tools().find('input').setValue('http://gluetun:8888')
+    await tools().find('form').trigger('submit')
+    await flushPromises()
+    expect(mocks.saveSources).toHaveBeenLastCalledWith(expect.objectContaining({ proxies: { livraddict: 'http://gluetun:8888' } }))
+    expect(tools().find('[data-testid="discover-source-proxy"]').text()).toContain('Through http://gluetun:8888')
+    await tools().find('[data-testid="discover-source-test-livraddict"]').trigger('click')
+    await flushPromises()
+    expect(mocks.testSource).toHaveBeenCalledWith('livraddict')
+    expect(tools().find('[data-testid="discover-source-test-result"]').text()).toBe('HTTP 200 · challenge: no · through its proxy · 812 ms')
   })
 });

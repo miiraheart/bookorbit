@@ -61,6 +61,10 @@ export class DiscoverSourcesDto {
   @IsOptional()
   @IsString()
   googleBooksKey?: string;
+
+  @IsOptional()
+  @IsObject()
+  proxies?: Record<string, string>;
 }
 
 export class DiscoverCoverQueryDto {

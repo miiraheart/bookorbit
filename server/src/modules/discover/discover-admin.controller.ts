@@ -42,6 +42,13 @@ export class DiscoverSourcesController {
     return this.sources.save(body);
   }
 
+  /** One request to the source's own page through its configured path (proxy or direct), and what came back. */
+  @Post(':key/test')
+  @HttpCode(HttpStatus.OK)
+  test(@Param('key') key: string) {
+    return this.sources.test(key);
+  }
+
   /** One source's feeds now, without a whole pass; answers at once with the run's status. */
   @Post(':key/refresh')
   @HttpCode(HttpStatus.ACCEPTED)

@@ -390,11 +390,23 @@ export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
 export interface DiscoverSourceSettings {
   order: DiscoverSourceKey[];
   disabled: DiscoverSourceKey[];
+  /** A source's own outbound HTTP proxy (a container or private address); only its requests use it. */
+  proxies?: Partial<Record<DiscoverSourceKey, string>>;
 }
 
 /** A save of the sources page: the settings, and optionally the Google Books key ("" removes it). The key is never sent back. */
 export interface DiscoverSourceSave extends DiscoverSourceSettings {
   googleBooksKey?: string;
+}
+
+/** One request a source's "Test" sent through its configured path, and what came back. */
+export interface DiscoverSourceTest {
+  /** The HTTP status, or null when no answer came (refused, timed out). */
+  status: number | null;
+  challenge: boolean;
+  viaProxy: boolean;
+  ms: number;
+  error: string | null;
 }
 
 /** A source as the settings page shows it. */
@@ -418,5 +430,9 @@ export interface DiscoverSourceStatus {
   stopReason: string | null;
   /** A source that reads with an API key nobody has set yet (Google Books). */
   needsKey: boolean;
+  /** The source can have its own proxy (Goodreads sources share one host and cannot). */
+  proxyable: boolean;
+  /** Its proxy as the page may show it, any password left out; null when it goes direct. */
+  proxy: string | null;
 }
 

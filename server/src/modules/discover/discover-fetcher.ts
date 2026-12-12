@@ -2,6 +2,7 @@ import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fet
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-response';
+import { safeFetch } from '../../common/utils/safe-fetch';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
@@ -37,13 +38,14 @@ export class DiscoverRequestCapError extends Error {
 }
 
 export interface DiscoverFetchDeps {
-  fetch: (url: string, init: RequestInit) => Promise<Response>;
+  /** `proxyUrl`, when a source has one, carries only that request (an agent pooled per proxy, never a global one). */
+  fetch: (url: string, init: RequestInit, proxyUrl?: string) => Promise<Response>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
 }
 
 export const defaultFetchDeps: DiscoverFetchDeps = {
-  fetch: (url, init) => fetchWithThrottle(url, init),
+  fetch: (url, init, proxyUrl) => (proxyUrl ? safeFetch(url, init, { profile: { proxyUrl }, allowPrivate: true }) : fetchWithThrottle(url, init)),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now: () => Date.now(),
 };
@@ -67,7 +69,7 @@ interface Answer {
 
 /** Bot-challenge markers in a body. A real page may mention them, so only a refused answer or a page that parsed to nothing is judged by them. */
 export function hasChallengeMarkers(body: string): boolean {
-  return isWafChallenge(200, body) || /captcha/i.test(body);
+  return isWafChallenge(200, body) || /captcha|cf-chl|challenge-platform|<title>Just a moment/i.test(body);
 }
 
 const GOODREADS_HOST = new URL(GOODREADS_ORIGIN.base).hostname;
@@ -81,7 +83,8 @@ export function isOtherSiteStop(err: unknown): err is DiscoverChallengeError | D
   return (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && err.host !== GOODREADS_HOST;
 }
 
-function isChallenge(status: number, body: string): boolean {
+/** A refusal a site uses for bots (403, 202), or any other failed answer carrying a challenge. */
+export function isChallenge(status: number, body: string): boolean {
   if (status === 403 || status === 202) return true;
   return (status < 200 || status >= 300) && hasChallengeMarkers(body);
 }
@@ -105,6 +108,14 @@ export class DiscoverFetcher {
 
   get requests(): number {
     return this.sent;
+  }
+
+  /** The proxy each host's requests go through, from the sources settings; a host with none goes direct. */
+  private proxies: ReadonlyMap<string, string> = new Map();
+
+  through(proxies: ReadonlyMap<string, string>): this {
+    this.proxies = proxies;
+    return this;
   }
 
   /**
@@ -133,11 +144,15 @@ export class DiscoverFetcher {
   private async sendNow(path: string, origin: DiscoverOrigin): Promise<Answer> {
     this.sent += 1;
     try {
-      const res = await this.deps.fetch(`${origin.base}${path}`, {
-        headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(this.limits.timeoutMs),
-      });
+      const res = await this.deps.fetch(
+        `${origin.base}${path}`,
+        {
+          headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(this.limits.timeoutMs),
+        },
+        this.proxies.get(hostOf(origin)),
+      );
       const host = new URL(res.url).hostname;
       if (!origin.hosts.includes(host)) {
         void res.body?.cancel().catch(() => undefined);
