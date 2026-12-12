@@ -40,6 +40,8 @@ export interface WordLookupRequest {
   sentence: string;
   /** Character index of the word in the sentence. */
   wordPos: number;
+  /** The reader pressed "Try again now": ask Reverso even while it rests after a failure. */
+  retryNow?: boolean;
 }
 
 /** Where a verb form sits in Reverso's conjugation table, e.g. Indicatif, Imparfait, il/elle. */

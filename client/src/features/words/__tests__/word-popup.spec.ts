@@ -142,9 +142,10 @@ describe('word popup', () => {
     expect(wrapper.get('[data-testid="word-ai-define"]').text()).toContain('Parler à voix basse.')
   })
 
-  it('shows when Reverso is unavailable instead of failing', async () => {
+  it('shows when Reverso is unavailable instead of failing, and "Try again now" asks it at once', async () => {
+    let down = true
     apiMock.mockImplementation((path, init) =>
-      path.endsWith('/words/lookup')
+      path.endsWith('/words/lookup') && down
         ? respond({ ...LOOKUP, translations: [], examples: [], provider: { state: 'unavailable', retryAt: '2026-12-11T18:00:00.000Z' } })
         : route(path, init),
     )
@@ -154,6 +155,14 @@ describe('word popup', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Reverso is not answering')
     expect(wrapper.text()).toContain('Reverso has no translation for this.')
+
+    down = false
+    await wrapper.get('[data-testid="word-retry"]').trigger('click')
+    await flushPromises()
+    const lookups = apiMock.mock.calls.filter(([path]) => path.endsWith('/words/lookup'))
+    expect(JSON.parse(String(lookups.at(-1)![1]!.body))).toEqual({ word: 'chuchotait', sentence: 'Elle chuchotait des mots.', wordPos: 5, retryNow: true })
+    expect(wrapper.find('[data-testid="word-retry"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="word-translations"]').text()).toContain('whispered')
   })
 
   it('says plainly when Define and Explain are off, with a link to turn them on for an admin', async () => {

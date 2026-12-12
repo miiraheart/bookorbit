@@ -31,6 +31,10 @@ export class WordLookupDto implements WordLookupRequest {
   @IsInt()
   @Min(0)
   wordPos!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  retryNow?: boolean;
 }
 
 export class SaveWordDto implements SaveWordRequest {

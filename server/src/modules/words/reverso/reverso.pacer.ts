@@ -1,7 +1,9 @@
 import type { WordProviderStatus } from '@bookorbit/types';
 
-export const REVERSO_COOLDOWN_MS = 60 * 60 * 1000;
-const REVERSO_MAX_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+/** Waits after consecutive failures: 30 s, then 2 min, then 10 min until Reverso answers again. */
+export const REVERSO_BACKOFF_MS = [30_000, 120_000, 600_000] as const;
+/** A rate-limit reply is honoured as Reverso gives it, within a day. */
+const REVERSO_MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /** Reverso is not asked right now: it failed or blocked a moment ago. */
 export class ReversoUnavailableError extends Error {
@@ -12,24 +14,25 @@ export class ReversoUnavailableError extends Error {
 }
 
 export interface ReversoPacerOptions {
-  cooldownMs?: number;
+  backoffMs?: readonly number[];
   now?: () => number;
 }
 
 /**
  * One Reverso request in flight at a time; no gap and no daily limit. Only when Reverso itself
- * errors or blocks does it rest, an hour at first and doubling while failures continue, up to a
- * day. A success clears it. Kept in memory: a restart forgets a rest, which is safe.
+ * errors or blocks does it rest: 30 s, 2 min, then 10 min while failures continue, or exactly
+ * what a rate-limit reply asks. A success clears it, and the reader can skip a rest with "Try
+ * again now". Kept in memory: a restart forgets a rest, which is safe.
  */
 export class ReversoPacer {
-  private readonly cooldownMs: number;
+  private readonly backoffMs: readonly number[];
   private readonly now: () => number;
   private queue: Promise<unknown> = Promise.resolve();
   private failures = 0;
   private unavailableUntil = 0;
 
   constructor(options: ReversoPacerOptions = {}) {
-    this.cooldownMs = options.cooldownMs ?? REVERSO_COOLDOWN_MS;
+    this.backoffMs = options.backoffMs ?? REVERSO_BACKOFF_MS;
     this.now = options.now ?? Date.now;
   }
 
@@ -54,11 +57,17 @@ export class ReversoPacer {
     this.unavailableUntil = 0;
   }
 
-  /** Returns when Reverso is asked again. */
-  markFailure(): Date {
+  /** Returns when Reverso is asked again. `retryAfterMs` is what a rate-limit reply asked for. */
+  markFailure(retryAfterMs?: number): Date {
     this.failures++;
-    const cooldown = Math.min(REVERSO_MAX_COOLDOWN_MS, this.cooldownMs * 2 ** (this.failures - 1));
-    this.unavailableUntil = this.now() + cooldown;
+    const step = this.backoffMs[Math.min(this.failures, this.backoffMs.length) - 1] ?? 0;
+    const wait = retryAfterMs === undefined ? step : Math.min(REVERSO_MAX_RETRY_AFTER_MS, Math.max(0, retryAfterMs));
+    this.unavailableUntil = this.now() + wait;
     return new Date(this.unavailableUntil);
+  }
+
+  /** "Try again now": the next request goes to Reverso even while it rests; a new failure still counts. */
+  skipRest(): void {
+    this.unavailableUntil = 0;
   }
 }

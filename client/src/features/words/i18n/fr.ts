@@ -40,6 +40,7 @@ export const FR: typeof EN = {
   playFailed: 'Pas de narration pour cette phrase',
   source: 'Traductions et exemples de Reverso',
   unavailable: 'Reverso ne répond pas. Nouvel essai à {time}.',
+  tryNow: 'Réessayer maintenant',
   lesson: {
     menu: 'Mots',
     start: 'Commencer un cours',

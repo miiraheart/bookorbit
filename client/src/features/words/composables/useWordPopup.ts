@@ -78,13 +78,25 @@ export function useWordPopup(options: WordPopupOptions) {
     reset()
     target.value = { ...context, fragment: options.hasNarration() ? context.fragment : null, cfi, anchor }
     open.value = true
-    loading.value = true
-    const id = ++lookupId
     if (!info.value) void wordsApi.info().then((value) => (info.value = value)).catch(() => undefined)
+    await runLookup(false)
+  }
+
+  /** "Try again now" after Reverso failed: asks it at once instead of waiting out its rest. */
+  function retry(): Promise<void> {
+    return runLookup(true)
+  }
+
+  async function runLookup(retryNow: boolean): Promise<void> {
+    const t = target.value
+    if (!t) return
+    loading.value = true
+    error.value = null
+    const id = ++lookupId
     try {
-      const looked = await wordsApi.lookup({ word: context.word, sentence: context.sentence, wordPos: context.wordPos })
+      const looked = await wordsApi.lookup({ word: t.word, sentence: t.sentence, wordPos: t.wordPos, ...(retryNow ? { retryNow } : {}) })
       if (id === lookupId) result.value = looked
-      if (id === lookupId && cfi) await findSavedHere(id, cfi)
+      if (id === lookupId && t.cfi) await findSavedHere(id, t.cfi)
     } catch (e) {
       if (id === lookupId) error.value = e instanceof Error ? e.message : String(e)
     } finally {
@@ -178,7 +190,7 @@ export function useWordPopup(options: WordPopupOptions) {
     await audio.play().catch(() => toast.error(wt('playFailed')))
   }
 
-  return { open, target, result, loading, error, ai, saved, saving, lemma, aiEnabled, canPlay, openFor, close, askAi, save, setStatus, play }
+  return { open, target, result, loading, error, ai, saved, saving, lemma, aiEnabled, canPlay, openFor, retry, close, askAi, save, setStatus, play }
 }
 
 export type WordPopupController = ReturnType<typeof useWordPopup>

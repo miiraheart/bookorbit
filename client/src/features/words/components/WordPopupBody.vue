@@ -33,7 +33,7 @@ const reading = computed(() => {
 })
 
 function retryTime(iso: string | null): string {
-  return iso ? d(new Date(iso), { hour: '2-digit', minute: '2-digit' }) : ''
+  return iso ? d(new Date(iso), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''
 }
 
 const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 disabled:opacity-50'
@@ -160,7 +160,18 @@ const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text
     </section>
 
     <footer class="border-t border-border pt-2 text-[11px] text-muted-foreground">
-      <p v-if="provider?.state === 'unavailable'" role="status" class="text-destructive">{{ wt('unavailable', { time: retryTime(provider.retryAt) }) }}</p>
+      <div v-if="provider?.state === 'unavailable'" role="status" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-destructive">
+        <span>{{ wt('unavailable', { time: retryTime(provider.retryAt) }) }}</span>
+        <button
+          type="button"
+          class="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          :disabled="p.loading.value"
+          data-testid="word-retry"
+          @click="p.retry()"
+        >
+          {{ wt('tryNow') }}
+        </button>
+      </div>
       <p v-else>{{ wt('source') }}</p>
     </footer>
   </div>

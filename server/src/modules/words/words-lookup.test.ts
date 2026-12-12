@@ -81,6 +81,17 @@ describe('lookups and their cache', () => {
     expect(await service.cachedConjugation('maison')).toBeNull();
   });
 
+  it('asks Reverso again at once when the reader presses "Try again now"', async () => {
+    let down = true;
+    const { service } = setup((input) => (down ? Promise.resolve(new Response('no', { status: 503 })) : reverso(input)));
+    expect((await service.lookup({ word: 'maison', sentence: 'La maison.', wordPos: 3 })).provider.state).toBe('unavailable');
+    down = false;
+    expect((await service.lookup({ word: 'maison', sentence: 'La maison.', wordPos: 3 })).provider.state).toBe('unavailable');
+    const retried = await service.lookup({ word: 'maison', sentence: 'La maison.', wordPos: 3, retryNow: true });
+    expect(retried.provider.state).toBe('ok');
+    expect(retried.translations[0]?.text).toBe('whispered');
+  });
+
   it('keys by the word and a hash of the sentence, never by who asked', () => {
     const key = lookupKey('Maison', 'La  maison.');
     expect(key).toBe(lookupKey('maison', 'La maison.'));

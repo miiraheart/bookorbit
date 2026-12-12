@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ReversoClient, REVERSO_TRANSLATE_WORD_URL } from './reverso.client';
+import { retryAfterMs, ReversoClient, REVERSO_TRANSLATE_WORD_URL } from './reverso.client';
 import { ReversoPacer, ReversoUnavailableError } from './reverso.pacer';
 import { cleanExample, conjugatedForms, parseConjugation, parseTranslation, ReversoReplyError, verbFormsOf } from './reverso.parse';
 
@@ -88,16 +88,26 @@ describe('Reverso pacing and back-off', () => {
     expect(pacer.status()).toEqual({ state: 'ok', retryAt: null });
   });
 
-  it('backs off an hour after a failure, doubling while failures continue, and recovers on success', () => {
+  it('rests 30 s, then 2 min, then 10 min while failures continue, and starts over on a success', () => {
     let now = 0;
     const pacer = new ReversoPacer({ now: () => now });
-    expect(pacer.markFailure().getTime()).toBe(3_600_000);
-    expect(pacer.status().state).toBe('unavailable');
-    expect(pacer.markFailure().getTime()).toBe(7_200_000);
-    now = 7_200_001;
+    expect(pacer.markFailure().getTime()).toBe(30_000);
+    expect(pacer.status()).toEqual({ state: 'unavailable', retryAt: new Date(30_000).toISOString() });
+    expect(pacer.markFailure().getTime()).toBe(120_000);
+    expect(pacer.markFailure().getTime()).toBe(600_000);
+    expect(pacer.markFailure().getTime()).toBe(600_000);
+    now = 600_001;
     expect(pacer.status().state).toBe('ok');
     pacer.markSuccess();
-    expect(pacer.markFailure().getTime()).toBe(7_200_001 + 3_600_000);
+    expect(pacer.markFailure().getTime()).toBe(600_001 + 30_000);
+  });
+
+  it('honours a rate-limit wait as given, and "Try again now" skips a rest', async () => {
+    const pacer = new ReversoPacer({ now: () => 0 });
+    expect(pacer.markFailure(45 * 60_000).getTime()).toBe(45 * 60_000);
+    await expect(pacer.run(() => Promise.resolve(1))).rejects.toBeInstanceOf(ReversoUnavailableError);
+    pacer.skipRest();
+    await expect(pacer.run(() => Promise.resolve(2))).resolves.toBe(2);
   });
 });
 
@@ -148,5 +158,16 @@ describe('Reverso client', () => {
     const { reverso } = client(() => Promise.resolve(new Response('', { status: 404 })));
     expect(await reverso.conjugation('xqzvbwk')).toBeNull();
     expect(reverso.status().state).toBe('ok');
+  });
+
+  it('rests exactly as long as a 429 from Reverso asks', async () => {
+    const { reverso } = client(() => Promise.resolve(new Response('slow down', { status: 429, headers: { 'retry-after': '90' } })));
+    const before = Date.now();
+    await expect(reverso.translateWord('maison', 'La maison.', 3, 'fr-en')).rejects.toBeInstanceOf(ReversoUnavailableError);
+    const retryAt = Date.parse(reverso.status().retryAt!);
+    expect(retryAt - before).toBeGreaterThanOrEqual(90_000);
+    expect(retryAt - before).toBeLessThan(95_000);
+    expect(retryAfterMs('Thu, 01 Jan 1970 00:02:00 GMT', 60_000)).toBe(60_000);
+    expect(retryAfterMs(null)).toBeUndefined();
   });
 });

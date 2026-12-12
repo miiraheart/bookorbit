@@ -15,6 +15,23 @@ const MAX_BYTES = 2 * 1024 * 1024;
 
 export type ReversoFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** Reverso said to slow down (HTTP 429), and for how long when it said so. */
+export class ReversoRateLimitedError extends Error {
+  constructor(readonly retryAfterMs: number | undefined) {
+    super('Reverso asked to slow down');
+    this.name = 'ReversoRateLimitedError';
+  }
+}
+
+/** `Retry-After` in seconds or as an HTTP date. */
+export function retryAfterMs(header: string | null, now = Date.now()): number | undefined {
+  if (!header?.trim()) return undefined;
+  const seconds = Number(header.trim());
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
 /** The page was not what Reverso normally answers: a block page, a challenge or an error. */
 export class ReversoBlockedError extends Error {
   constructor(message: string) {
@@ -40,6 +57,11 @@ export class ReversoClient {
 
   status(): WordProviderStatus {
     return this.pacer.status();
+  }
+
+  /** The reader pressed "Try again now". */
+  skipRest(): void {
+    this.pacer.skipRest();
   }
 
   translateWord(word: string, sentence: string, wordPos: number, direction: WordDirection): Promise<ParsedTranslation> {
@@ -90,6 +112,7 @@ export class ReversoClient {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (res.status === 404) return null;
+      throwIfRateLimited(res);
       if (!res.ok) throw new ReversoBlockedError(`HTTP ${res.status}`);
       return parseConjugation(await readBoundedText(res, MAX_BYTES));
     });
@@ -103,7 +126,7 @@ export class ReversoClient {
       return result;
     } catch (error) {
       if (error instanceof ReversoUnavailableError) throw error;
-      const retryAt = this.pacer.markFailure();
+      const retryAt = this.pacer.markFailure(error instanceof ReversoRateLimitedError ? error.retryAfterMs : undefined);
       const err = error instanceof Error ? error : new Error(String(error));
       this.logger.warn(
         `[words.reverso] [fail] call=${what} durationMs=${Date.now() - startedAt} errorClass=${err.name} retryAt=${retryAt.toISOString()} error="${sanitizeLogValue(err.message)}" - Reverso unavailable, backing off`,
@@ -115,6 +138,7 @@ export class ReversoClient {
 
 /** A 403, an HTML page or an unreadable body all mean Reverso did not answer as its extension expects. */
 async function readJson(res: Response): Promise<unknown> {
+  throwIfRateLimited(res);
   if (!res.ok) throw new ReversoBlockedError(`HTTP ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
   const text = await readBoundedText(res, MAX_BYTES);
@@ -124,4 +148,8 @@ async function readJson(res: Response): Promise<unknown> {
   } catch {
     throw new ReversoReplyError('Reverso sent unreadable JSON');
   }
+}
+
+function throwIfRateLimited(res: Response): void {
+  if (res.status === 429) throw new ReversoRateLimitedError(retryAfterMs(res.headers.get('retry-after')));
 }

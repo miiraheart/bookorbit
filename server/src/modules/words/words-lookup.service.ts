@@ -76,6 +76,7 @@ export class WordsLookupService {
     const sentence = request.sentence.replace(/\s+/g, ' ').trim();
     if (!word || word.length > WORD_MAX_LENGTH) throw new BadRequestException('A word of 1 to 120 characters is needed');
     if (sentence.length > WORD_SENTENCE_MAX_LENGTH) throw new BadRequestException('The sentence is too long');
+    if (request.retryNow) this.reverso.skipRest();
     const phrase = isPhrase(word);
     const key = lookupKey(word, sentence || word);
     const kind = phrase ? 'segment' : 'translate';

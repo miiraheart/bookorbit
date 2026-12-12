@@ -38,7 +38,8 @@ export const EN = {
   play: 'Play the sentence',
   playFailed: 'No narration for this sentence',
   source: 'Translations and examples from Reverso',
-  unavailable: 'Reverso is not answering. It is tried again at {time}.',
+  unavailable: 'Reverso is not answering. Next try at {time}.',
+  tryNow: 'Try again now',
   lesson: {
     menu: 'Words',
     start: 'Start a lesson',
