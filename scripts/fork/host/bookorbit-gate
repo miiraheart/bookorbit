@@ -54,6 +54,10 @@ drop_snapshot() {
 [ ! -e "$SNAP" ] || { echo "cannot clear the old copy at $SNAP"; exit 2; }
 git -C "$REPO" worktree add --detach "$SNAP" "$SHA" > /dev/null 2>&1 || { echo "cannot check out $SHA into $SNAP"; exit 2; }
 trap drop_snapshot EXIT
+# Read now, before the judged code runs: afterwards git is only pointed at this folder, never at the copy's own .git
+# file, which the judged code could have rewritten.
+SNAP_GIT=$(git -C "$SNAP" rev-parse --absolute-git-dir) || { echo "cannot read the git folder of $SNAP"; exit 2; }
+snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 
 # Runs in one heavy slot: the install, then the checks. $1 copy, $2 step logs, $3 store, $4 container name,
 # $5 user, $6 waivable files.
@@ -76,7 +80,7 @@ docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_G
   code=$?
   verdict=FAIL
   if [ "$code" = 0 ]; then
-    if changed=$(git -C "$SNAP" status --porcelain --untracked-files=no) && [ -z "$changed" ] && [ "$(git -C "$SNAP" rev-parse HEAD)" = "$SHA" ]; then
+    if changed=$(snap_git status --porcelain --untracked-files=no) && [ -z "$changed" ] && [ "$(snap_git rev-parse HEAD)" = "$SHA" ]; then
       verdict=PASS
     else
       echo "the checked copy no longer matches commit $SHA: $changed"
