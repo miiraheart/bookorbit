@@ -15832,7 +15832,16 @@
       "showControls": "Afficher les commandes",
       "hideControls": "Masquer les commandes",
       "stop": "Arrêter la narration",
-      "error": "Erreur de lecture de la narration"
+      "chapterLeft": "Fin du chapitre dans {time}",
+      "bookLeft": "Fin du livre dans {time}",
+      "chapterProgress": "Progression du chapitre",
+      "ended": "Vous êtes arrivé à la fin de la narration.",
+      "continue": "Continuer",
+      "errors": {
+        "blocked": "Le navigateur a mis la narration en pause. Touchez Continuer pour reprendre l’écoute.",
+        "load": "Impossible de charger l’audio de la narration.",
+        "playback": "La narration s’est arrêtée à cause d’une erreur de lecture."
+      }
     },
     "bookmarkEdit": {
       "title": "Modifier le signet",

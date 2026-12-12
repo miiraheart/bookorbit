@@ -16343,7 +16343,16 @@
       "showControls": "Show controls",
       "hideControls": "Hide controls",
       "stop": "Stop narration",
-      "error": "Narration playback error"
+      "chapterLeft": "{time} left in chapter",
+      "bookLeft": "{time} left in book",
+      "chapterProgress": "Chapter progress",
+      "ended": "You reached the end of the narration.",
+      "continue": "Continue",
+      "errors": {
+        "blocked": "Your browser paused the narration. Tap Continue to keep listening.",
+        "load": "The narration audio could not be loaded.",
+        "playback": "The narration stopped because of a playback error."
+      }
     },
     "bookmarkEdit": {
       "title": "Edit bookmark",

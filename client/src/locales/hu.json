@@ -15834,8 +15834,7 @@
       "pause": "Narráció szüneteltetése",
       "showControls": "Vezérlők megjelenítése",
       "hideControls": "Vezérlők elrejtése",
-      "stop": "Narráció leállítása",
-      "error": "Narráció-lejátszási hiba"
+      "stop": "Narráció leállítása"
     },
     "bookmarkEdit": {
       "title": "Könyvjelző szerkesztése",

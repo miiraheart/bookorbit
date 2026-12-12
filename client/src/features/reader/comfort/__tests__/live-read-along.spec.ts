@@ -24,6 +24,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     prev: vi.fn<() => void>(),
     setRate: vi.fn<(rate: number) => void>(),
     setVolume: vi.fn<(volume: number) => void>(),
+    unlock: vi.fn<() => void>(),
   })
 }
 

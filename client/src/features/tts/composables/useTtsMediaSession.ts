@@ -12,15 +12,15 @@ export function useTtsMediaSession() {
     artworkUrl = null
   }
 
-  function setMetadata(book: TtsCurrentBook) {
+  function setMetadata(book: TtsCurrentBook, chapterTitle: string | null = null) {
     if (!('mediaSession' in navigator)) return
     releaseArtwork()
     const revision = metadataRevision
     const metadata = (artwork: MediaImage[] = []) =>
       new MediaMetadata({
-        title: book.title,
+        title: chapterTitle ?? book.title,
         artist: book.author ?? '',
-        album: 'BookOrbit',
+        album: chapterTitle ? book.title : 'BookOrbit',
         artwork,
       })
 
@@ -41,6 +41,16 @@ export function useTtsMediaSession() {
   function setPlaybackState(state: 'playing' | 'paused' | 'none') {
     if (!('mediaSession' in navigator)) return
     navigator.mediaSession.playbackState = state
+  }
+
+  function setPositionState(state: { duration: number; position: number; playbackRate: number } | null) {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+    try {
+      if (!state) navigator.mediaSession.setPositionState()
+      else navigator.mediaSession.setPositionState({ ...state, position: Math.min(state.position, state.duration) })
+    } catch {
+      // Some browsers reject position states they cannot show; the lock screen then simply has no scrubber.
+    }
   }
 
   function registerHandlers(handlers: { play: () => void; pause: () => void; previoustrack: () => void; nexttrack: () => void; stop: () => void }) {
@@ -65,6 +75,7 @@ export function useTtsMediaSession() {
   return {
     setMetadata,
     setPlaybackState,
+    setPositionState,
     registerHandlers,
     clearHandlers,
   }

@@ -11720,8 +11720,7 @@
       "pause": "Premor pri pripovedovanju",
       "showControls": "Prikaži upravljalnike",
       "hideControls": "Skrij upravljalnike",
-      "stop": "Ustavi napovedovanje",
-      "error": "Napaka predvajanja napisov"
+      "stop": "Ustavi napovedovanje"
     }
   },
   "scanner": {

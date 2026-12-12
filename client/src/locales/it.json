@@ -15229,8 +15229,7 @@
       "pause": "Metti in pausa la narrazione",
       "showControls": "Mostra i controlli",
       "hideControls": "Nascondi i controlli",
-      "stop": "Interrompe la narrazione",
-      "error": "Errore di riproduzione della narrazione"
+      "stop": "Interrompe la narrazione"
     },
     "bookmarkEdit": {
       "title": "Modifica segnalibro",

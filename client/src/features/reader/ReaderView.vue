@@ -643,6 +643,7 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
     toast.error('This book has no embedded narration')
     return
   }
+  mediaOverlay.prime(mo)
   const book = await buildTtsBook()
   if (!book) return
 
@@ -655,6 +656,10 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
     mo,
     () => startMediaOverlayWithFallback(mo, sectionIdx, matches, () => startId === mediaOverlayStartId && mediaOverlay.isActive.value),
     book,
+    {
+      durationSeconds: bookMeta.value?.files.find((file) => file.id === fileId)?.mediaOverlay?.durationSeconds ?? null,
+      chapterTitle: async (fragment) => (await getLocationContext(fragment)).chapterTitle,
+    },
   )
 }
 
@@ -663,11 +668,12 @@ async function handleStartMediaOverlay() {
   showTapZones.value = false
   hideOverlays(true)
 
-  if (mediaOverlay.isActive.value) {
+  if (mediaOverlay.isActive.value && !mediaOverlay.hasEnded.value) {
     mediaOverlay.toggle()
     return
   }
 
+  mediaOverlay.prime(getMediaOverlay())
   const saved = await resolveSavedNarrationPos()
   if (saved) {
     await beginNarration(saved.section, (item) => item.text === saved.fragment)
