@@ -52,7 +52,7 @@ describe('ReadAlongBookStatesService', () => {
   it('writes the snapshot for every library', async () => {
     const { service, saved } = setup();
     await service.refresh();
-    expect(saved.value).toMatchObject({ paired: [2254, 2699], ready: [2254, 2699], pairable: [2238, 2614], both: [2238, 2254, 2614, 2699] });
+    expect(saved.value).toMatchObject({ version: 2, pairs: [[2254, 2699, true]], suggestions: [[2238, 2614, true]], built: [] });
   });
 
   it('collapses refreshes asked for while one runs into a single rerun', async () => {
@@ -90,8 +90,8 @@ describe('ReadAlongBookStatesService', () => {
     });
     void service.refresh();
     const result = await service.forUser(EDITOR);
-    expect(result.states).toMatchObject({ 2238: 'ready', 2614: 'ready' });
-    expect(saved.value?.pairable).toEqual([]);
+    expect(result.states).toMatchObject({ 2238: 'paired', 2614: 'paired' });
+    expect(saved.value?.suggestions).toEqual([]);
   });
 
   it('restricts the answer to the books this user may open', async () => {
@@ -100,7 +100,7 @@ describe('ReadAlongBookStatesService', () => {
     const result = await service.forUser(EDITOR);
     expect(libraries.findAccessibleLibraryIds).toHaveBeenCalledWith(EDITOR);
     expect(files.visibleBookIds).toHaveBeenCalledWith(EDITOR, [14, 15, 16, 17, 18]);
-    expect(result).toEqual({ states: { 2254: 'ready' }, both: [], pairWith: {} });
+    expect(result).toEqual({ states: { 2254: 'paired' }, both: [], pairWith: {} });
   });
 
   it('refreshes after boot and on every pair write, without blocking startup', () => {

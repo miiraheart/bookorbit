@@ -98,7 +98,7 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
       const snapshot = buildReadAlongBookStates(resolved, evaluated);
       await this.store.write(snapshot);
       this.logger.debug(
-        `[${event}] [end] durationMs=${Date.now() - startedAt} paired=${snapshot.paired.length} ready=${snapshot.ready.length} pairable=${snapshot.pairable.length} - read-along book states refreshed`,
+        `[${event}] [end] durationMs=${Date.now() - startedAt} pairs=${snapshot.pairs.length} suggestions=${snapshot.suggestions.length} built=${snapshot.built.length} - read-along book states refreshed`,
       );
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';

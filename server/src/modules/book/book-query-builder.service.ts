@@ -42,7 +42,7 @@ import { seriesUnitRank } from '../../common/utils/series-unit.utils';
 import * as schema from '../../db/schema';
 import { activeCoverSlotSql, coverMediaSql } from '../book-cover-store/book-cover-store.repository';
 import { BookSortBuilder, customMetadataValueColumn, resolveRandomSortSeed, type BookSortContext } from './book-sort-builder.service';
-import { mediaKindsRuleToSql, readAlongStateRuleToSql } from './book-media-rules';
+import { mediaKindsRuleToSql, readAlongStateRuleToSql, type VisibleBooksSql } from './book-media-rules';
 import {
   audiobookProgress,
   aiArtifacts,
@@ -185,6 +185,18 @@ export class BookQueryBuilder {
     return node.join === 'AND' ? and(...clauses)! : or(...clauses)!;
   }
 
+  /**
+   * Every book this query's user may open, in any of their libraries (a read-along counterpart is
+   * often in another library than the one browsed), as an uncorrelated subquery Postgres runs once.
+   */
+  private visibleBooksSql(ctx: RuleContext): VisibleBooksSql {
+    const scope = [
+      inArray(books.libraryId, ctx.accessibleLibraryIds),
+      ...(ctx.contentFilters ? buildContentFilterClauses(ctx.contentFilters, this.db) : []),
+    ];
+    return sql`SELECT ${books.id} FROM ${books} WHERE ${and(...scope)}`;
+  }
+
   private ruleToSql(rule: Rule, ctx: RuleContext): SQL {
     const { userId, timeZone } = ctx;
     const { field, operator, value, valueTo } = rule;
@@ -257,9 +269,9 @@ export class BookQueryBuilder {
       case 'storyGuide':
         return this.storyGuideRuleToSql(operator);
       case 'mediaKinds':
-        return mediaKindsRuleToSql(operator, value as string[] | undefined);
+        return mediaKindsRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx));
       case 'readAlongState':
-        return readAlongStateRuleToSql(operator, value as string[] | undefined);
+        return readAlongStateRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx));
       case 'fileSize':
         return this.numericRuleToSql(
           sql<number>`(SELECT ${bookFiles.sizeBytes} FROM ${bookFiles} WHERE ${bookFiles.id} = ${books.primaryFileId})`,

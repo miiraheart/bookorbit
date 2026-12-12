@@ -3,17 +3,48 @@ import { and, not, or, sql, type SQL } from 'drizzle-orm';
 import { AUDIO_FORMAT_LIST, EBOOK_FORMAT_LIST, type MediaKindFilterValue, type ReadAlongBookState } from '@bookorbit/types';
 
 import { books } from '../../db/schema';
-import { READ_ALONG_BOOK_STATES_SETTING_KEY, type ReadAlongBookStateSet } from '../read-aloud-pairs/read-along-book-states.store';
+import { READ_ALONG_BOOK_STATES_SETTING_KEY, READ_ALONG_BOOK_STATES_VERSION } from '../read-aloud-pairs/read-along-book-states.store';
 
 /**
- * One id set of the read-along snapshot, read once per query. With no snapshot row the set is
- * empty, so `includesAny` matches nothing and `excludesAll` matches everything.
+ * The books one user may open, as an uncorrelated subquery (`SELECT id FROM books WHERE ...`): a
+ * read-along state names a counterpart only when this user may open it, as the cards do.
  */
-export function inReadAlongStateSet(set: ReadAlongBookStateSet): SQL {
-  return sql`${books.id} = ANY(ARRAY(
-    SELECT jsonb_array_elements_text(rabs.value::jsonb -> ${set})::int
-    FROM app_settings rabs WHERE rabs.key = ${READ_ALONG_BOOK_STATES_SETTING_KEY}
-  ))`;
+export type VisibleBooksSql = SQL;
+
+/** One relation of the snapshot as rows (a, b, flag), read only from a snapshot of this version. */
+function snapshotRelation(field: 'pairs' | 'suggestions'): SQL {
+  return sql`SELECT (rel.e ->> 0)::int AS a, (rel.e ->> 1)::int AS b, (rel.e ->> 2)::boolean AS flag
+    FROM app_settings rabs CROSS JOIN LATERAL jsonb_array_elements(rabs.value::jsonb -> ${field}) AS rel(e)
+    WHERE rabs.key = ${READ_ALONG_BOOK_STATES_SETTING_KEY} AND rabs.value::jsonb ->> 'version' = ${String(READ_ALONG_BOOK_STATES_VERSION)}`;
+}
+
+function builtIds(): SQL {
+  return sql`SELECT jsonb_array_elements_text(rabs.value::jsonb -> 'built')::int
+    FROM app_settings rabs
+    WHERE rabs.key = ${READ_ALONG_BOOK_STATES_SETTING_KEY} AND rabs.value::jsonb ->> 'version' = ${String(READ_ALONG_BOOK_STATES_VERSION)}`;
+}
+
+/** An audiobook with a stored pair, or the ebook of one whose audiobook this user may open. */
+function pairedIds(visible: VisibleBooksSql): SQL {
+  return sql`SELECT p.a FROM (${snapshotRelation('pairs')}) p
+    UNION SELECT p.b FROM (${snapshotRelation('pairs')}) p WHERE p.a IN (${visible})`;
+}
+
+/** Either side of a suggestion whose two sides this user may open. */
+function pairableIds(visible: VisibleBooksSql): SQL {
+  const shown = sql`SELECT s.a, s.b FROM (${snapshotRelation('suggestions')}) s WHERE s.a IN (${visible}) AND s.b IN (${visible})`;
+  return sql`SELECT v.a FROM (${shown}) v UNION SELECT v.b FROM (${shown}) v`;
+}
+
+/** Either side of a pair, or of an exact suggestion, whose two sides this user may open. */
+function bothIds(visible: VisibleBooksSql): SQL {
+  const linked = sql`SELECT p.a, p.b FROM (${snapshotRelation('pairs')}) p WHERE p.a IN (${visible}) AND p.b IN (${visible})
+    UNION SELECT s.a, s.b FROM (${snapshotRelation('suggestions')}) s WHERE s.flag AND s.a IN (${visible}) AND s.b IN (${visible})`;
+  return sql`SELECT l.a FROM (${linked}) l UNION SELECT l.b FROM (${linked}) l`;
+}
+
+function inIds(ids: SQL): SQL {
+  return sql`${books.id} IN (${ids})`;
 }
 
 function hasContentFormat(formats: readonly string[]): SQL {
@@ -37,7 +68,7 @@ function setRuleToSql<T extends string>(field: string, operator: string, values:
 }
 
 /** `both` is one record holding both kinds, or one side of a read-along pair or exact match. */
-export function mediaKindsRuleToSql(operator: string, values?: readonly string[]): SQL {
+export function mediaKindsRuleToSql(operator: string, values: readonly string[] | undefined, visible: VisibleBooksSql): SQL {
   return setRuleToSql<MediaKindFilterValue>('mediaKinds', operator, values, (value) => {
     switch (value) {
       case 'ebook':
@@ -45,18 +76,25 @@ export function mediaKindsRuleToSql(operator: string, values?: readonly string[]
       case 'audiobook':
         return hasContentFormat(AUDIO_FORMAT_LIST);
       case 'both':
-        return or(and(hasContentFormat(EBOOK_FORMAT_LIST), hasContentFormat(AUDIO_FORMAT_LIST))!, inReadAlongStateSet('both'))!;
+        return or(and(hasContentFormat(EBOOK_FORMAT_LIST), hasContentFormat(AUDIO_FORMAT_LIST))!, inIds(bothIds(visible)))!;
       default:
         throw new BadRequestException(`Unknown mediaKinds value '${String(value)}'`);
     }
   });
 }
 
-export function readAlongStateRuleToSql(operator: string, values?: readonly string[]): SQL {
+/** The states the cards show (`readAlongStatesForUser`), one exclusive state per book: ready, then paired, then pairable. */
+export function readAlongStateRuleToSql(operator: string, values: readonly string[] | undefined, visible: VisibleBooksSql): SQL {
   return setRuleToSql<ReadAlongBookState>('readAlongState', operator, values, (value) => {
-    if (value !== 'ready' && value !== 'paired' && value !== 'pairable') {
-      throw new BadRequestException(`Unknown readAlongState value '${String(value)}'`);
+    switch (value) {
+      case 'ready':
+        return inIds(builtIds());
+      case 'paired':
+        return and(inIds(pairedIds(visible)), not(inIds(builtIds())))!;
+      case 'pairable':
+        return and(inIds(pairableIds(visible)), not(inIds(pairedIds(visible))), not(inIds(builtIds())))!;
+      default:
+        throw new BadRequestException(`Unknown readAlongState value '${String(value)}'`);
     }
-    return inReadAlongStateSet(value);
   });
 }
