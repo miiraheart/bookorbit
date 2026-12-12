@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { and, not, or, sql, type SQL } from 'drizzle-orm';
-import { AUDIO_FORMAT_LIST, EBOOK_FORMAT_LIST, type MediaKindFilterValue, type ReadAlongBookState } from '@bookorbit/types';
+import { AUDIO_FORMAT_LIST, CEFR_FILTER_LEVELS, EBOOK_FORMAT_LIST, type MediaKindFilterValue, type ReadAlongBookState } from '@bookorbit/types';
 
-import { books } from '../../db/schema';
+import { books, discoverBookLevels } from '../../db/schema';
 import { READ_ALONG_BOOK_STATES_SETTING_KEY, type ReadAlongBookStateSet } from '../read-aloud-pairs/read-along-book-states.store';
 
 /**
@@ -59,4 +59,27 @@ export function readAlongStateRuleToSql(operator: string, values?: readonly stri
     }
     return inReadAlongStateSet(value);
   });
+}
+
+const CEFR_FILTER_LEVEL_SET = new Set<string>(CEFR_FILTER_LEVELS);
+
+/** A book never measured has no level, so it matches `excludesAll` and never `includesAny`. */
+export function cefrRuleToSql(operator: string, values?: readonly string[]): SQL {
+  for (const value of values ?? []) {
+    if (!CEFR_FILTER_LEVEL_SET.has(value)) throw new BadRequestException(`Unknown cefr value '${String(value)}'`);
+  }
+  const match = values?.length
+    ? sql`exists (
+        SELECT 1 FROM ${discoverBookLevels} l
+        WHERE l.book_id = ${books.id} AND l.cefr = ANY(${sql.param([...values])}::text[])
+      )`
+    : undefined;
+  switch (operator) {
+    case 'includesAny':
+      return match ?? sql`1 = 0`;
+    case 'excludesAll':
+      return match ? not(match) : sql`1 = 1`;
+    default:
+      throw new BadRequestException(`Invalid operator '${operator}' for cefr field`);
+  }
 }

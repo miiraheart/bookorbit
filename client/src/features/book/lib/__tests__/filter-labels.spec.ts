@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CustomMetadataFieldSummary, Rule } from '@bookorbit/types'
 import { PLAIN_EPUB_FILTER_FORMAT, READ_ALONG_FORMAT_PRIORITY, RULE_FIELDS, RULE_OPERATORS, SORT_FIELDS } from '@bookorbit/types'
@@ -244,5 +245,21 @@ describe('first published labels', () => {
     expect(fieldLabel('originalPublishedYear')).toBe('First published')
     expect(sortFieldLabel('originalPublishedYear')).toBe('First published')
     expect(fieldLabel('publishedYear')).not.toBe(fieldLabel('originalPublishedYear'))
+  })
+})
+
+describe('level labels', () => {
+  afterEach(() => {
+    activateI18nLocale('en')
+  })
+
+  it('names the CEFR field Level, Niveau in French, and shows its values as-is', async () => {
+    expect(fieldLabel('cefr')).toBe('Level')
+    activateI18nLocale('fr')
+    await nextTick()
+    expect(fieldLabel('cefr')).toBe('Niveau')
+    const rule: Rule = { type: 'rule', field: 'cefr', operator: 'includesAny', value: ['B1+', 'C1'] }
+    expect(ruleToParts(rule).value).toBe('B1+, C1')
+    expect(filterValueLabel('cefr', 'B2+')).toBe('B2+')
   })
 })

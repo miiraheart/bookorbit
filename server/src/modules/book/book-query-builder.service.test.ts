@@ -161,6 +161,7 @@ const LIST_SAMPLE_VALUES: Partial<Record<RuleField, string[]>> = {
   authorGender: ['female'],
   mediaKinds: ['both'],
   readAlongState: ['ready'],
+  cefr: ['B1+'],
 };
 
 function buildValueFor(operator: RuleOperator, field: RuleField): { value?: unknown; valueTo?: unknown } {

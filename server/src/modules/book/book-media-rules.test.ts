@@ -4,7 +4,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { AUDIO_FORMAT_LIST, EBOOK_FORMAT_LIST, type GroupRule } from '@bookorbit/types';
 
 import { READ_ALONG_BOOK_STATES_SETTING_KEY } from '../read-aloud-pairs/read-along-book-states.store';
-import { mediaKindsRuleToSql, readAlongStateRuleToSql } from './book-media-rules';
+import { cefrRuleToSql, mediaKindsRuleToSql, readAlongStateRuleToSql } from './book-media-rules';
 import { BookQueryBuilder } from './book-query-builder.service';
 import { validateGroupRule } from './utils/group-rule.validator';
 
@@ -18,7 +18,7 @@ function render(clause: SQL | undefined): { sql: string; params: unknown[] } {
 const SNAPSHOT_SET =
   /"books"\."id" = ANY\(ARRAY\( SELECT jsonb_array_elements_text\(rabs\.value::jsonb -> \$\d+\)::int FROM app_settings rabs WHERE rabs\.key = \$\d+ \)\)/;
 
-function group(field: 'mediaKinds' | 'readAlongState', operator: string, value?: string[]): GroupRule {
+function group(field: 'mediaKinds' | 'readAlongState' | 'cefr', operator: string, value?: string[]): GroupRule {
   return { type: 'group', join: 'AND', rules: [{ type: 'rule', field, operator, value } as never] };
 }
 
@@ -60,6 +60,45 @@ describe('mediaKindsRuleToSql', () => {
 
   it('refuses unknown values', () => {
     expect(() => mediaKindsRuleToSql('includesAny', ['comic'])).toThrow(BadRequestException);
+  });
+});
+
+describe('cefrRuleToSql', () => {
+  const LEVEL_EXISTS = /^exists \( SELECT 1 FROM "discover_book_levels" l WHERE l\.book_id = "books"\."id" AND l\.cefr = ANY\(\$1::text\[\]\) \)$/;
+
+  it('matches books with a measured level among the chosen ones, as one array', () => {
+    const { sql, params } = render(cefrRuleToSql('includesAny', ['B1+', 'C1']));
+    expect(sql.trim()).toMatch(LEVEL_EXISTS);
+    expect(params).toEqual([['B1+', 'C1']]);
+  });
+
+  it('negates the same lookup for excludesAll, so a book never measured matches it', () => {
+    const { sql, params } = render(cefrRuleToSql('excludesAll', ['B2']));
+    expect(sql).toMatch(/^not exists \( SELECT 1 FROM "discover_book_levels" l /);
+    expect(params).toEqual([['B2']]);
+  });
+
+  it('matches nothing or everything for an empty list', () => {
+    expect(render(cefrRuleToSql('includesAny', [])).sql).toBe('1 = 0');
+    expect(render(cefrRuleToSql('excludesAll', undefined)).sql).toBe('1 = 1');
+  });
+
+  it('refuses levels it does not offer and other operators', () => {
+    for (const level of ['A1', 'A2', 'A2+', 'C2', 'b1', 'B3']) {
+      expect(() => cefrRuleToSql('includesAny', [level])).toThrow(BadRequestException);
+    }
+    expect(() => cefrRuleToSql('excludesAll', ['B1', 'C2'])).toThrow(BadRequestException);
+    expect(() => cefrRuleToSql('eq', ['B1'])).toThrow(BadRequestException);
+  });
+
+  it('is accepted by the validator with the offered levels only, and builds inside the library scope', () => {
+    expect(validateGroupRule(group('cefr', 'includesAny', ['B1', 'B1+', 'B2', 'B2+', 'C1', 'C1+']))).not.toBeNull();
+    expect(() => validateGroupRule(group('cefr', 'includesAny', ['A2']))).toThrow();
+    expect(() => validateGroupRule(group('cefr', 'eq', ['B1']))).toThrow();
+    const builder = new BookQueryBuilder({} as never, {} as never);
+    const where = render(builder.buildWhere(group('cefr', 'excludesAll', ['C1+']), { accessibleLibraryIds: [14], userId: 7 }));
+    expect(where.sql).toContain('"books"."library_id" in');
+    expect(where.sql).toContain('not exists ( SELECT 1 FROM "discover_book_levels" l');
   });
 });
 

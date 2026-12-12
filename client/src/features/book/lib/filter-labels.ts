@@ -2,6 +2,7 @@ import type { GroupRule, Rule, RuleField, RuleOperator, SortField } from '@booko
 import { isReadAlongFormatKey, parseCustomRuleFieldId, parseCustomSortFieldId, PLAIN_EPUB_FILTER_FORMAT } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { activeCustomFieldLabel } from '@/features/book/composables/useActiveCustomFields'
+import { installLevelFilterMessages } from '@/features/discover/i18n/level-filter'
 import { installReadAlongMarksMessages, readAlongFilterValueKey } from '@/features/read-along-pairs/i18n'
 import { providerShortLabel } from '@/lib/provider-colors'
 import { formatBytes } from '@/lib/formatting'
@@ -14,6 +15,7 @@ import { readStatusLabel } from './read-status-label'
 const t = i18n.global.t
 
 installReadAlongMarksMessages()
+installLevelFilterMessages()
 
 export function sortFieldLabel(field: SortField): string {
   const customFieldId = parseCustomSortFieldId(field)

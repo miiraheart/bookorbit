@@ -13,6 +13,7 @@ import {
   FileCheck,
   FileText,
   FileType,
+  GraduationCap,
   HardDrive,
   Headphones,
   History,
@@ -87,6 +88,7 @@ export const FILTER_FIELD_KINDS: Record<StaticRuleField, FilterKind> = {
   lockStatus: 'choice',
   mediaKinds: 'list',
   readAlongState: 'list',
+  cefr: 'list',
 }
 
 export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
@@ -128,6 +130,7 @@ export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
   lockStatus: Lock,
   mediaKinds: BookHeadphones,
   readAlongState: Link2,
+  cefr: GraduationCap,
 }
 
 export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fields: StaticRuleField[] }[] = [
@@ -145,6 +148,7 @@ export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fiel
       'tag',
       'publisher',
       'language',
+      'cefr',
       'description',
       'isbn',
     ],

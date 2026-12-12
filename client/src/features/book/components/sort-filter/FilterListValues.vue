@@ -6,6 +6,7 @@ import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot, type Acceptabl
 import {
   AUTHOR_GENDERS,
   BOOK_FORMATS,
+  CEFR_FILTER_LEVELS,
   MEDIA_KIND_FILTER_VALUES,
   PLAIN_EPUB_FILTER_FORMAT,
   READ_ALONG_BOOK_STATES,
@@ -82,6 +83,8 @@ const fixedOptions = computed<ValueOption[] | null>(() => {
       return MEDIA_KIND_FILTER_VALUES.map((kind) => ({ value: kind, label: filterValueLabel('mediaKinds', kind) }))
     case 'readAlongState':
       return READ_ALONG_BOOK_STATES.map((state) => ({ value: state, label: filterValueLabel('readAlongState', state) }))
+    case 'cefr':
+      return CEFR_FILTER_LEVELS.map((level) => ({ value: level, label: level }))
     case 'format':
       return FILTER_FORMATS.map((format) => ({
         value: format,

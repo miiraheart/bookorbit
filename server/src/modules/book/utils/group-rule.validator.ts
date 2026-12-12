@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   AUTHOR_GENDERS,
+  CEFR_FILTER_LEVELS,
   MEDIA_KIND_FILTER_VALUES,
   READ_ALONG_BOOK_STATES,
   isMetadataProviderKeySyntax,
@@ -29,6 +30,7 @@ const NAME_LIST_OPERATORS = new Set<RuleOperator>(['includesAny', 'includesAll',
 const FIXED_LIST_VALUES: Partial<Record<StaticRuleField, ReadonlySet<string>>> = {
   mediaKinds: new Set<string>(MEDIA_KIND_FILTER_VALUES),
   readAlongState: new Set<string>(READ_ALONG_BOOK_STATES),
+  cefr: new Set<string>(CEFR_FILTER_LEVELS),
 };
 const DATE_VALUE_OPERATORS = new Set<RuleOperator>(['before', 'after', 'between']);
 const RELATIVE_DATE_OPERATORS = new Set<RuleOperator>(['moreThanAgo']);

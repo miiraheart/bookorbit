@@ -244,6 +244,11 @@ export const CEFR_LEVELS = ["A1", "A2", "A2+", "B1", "B1+", "B2", "B2+", "C1", "
 
 export type CefrLevel = (typeof CEFR_LEVELS)[number];
 
+/** The levels the book filter's Level rule offers; A1 to A2+ and C2 are left out. */
+export const CEFR_FILTER_LEVELS = ["B1", "B1+", "B2", "B2+", "C1", "C1+"] as const satisfies readonly CefrLevel[];
+
+export type CefrFilterLevel = (typeof CEFR_FILTER_LEVELS)[number];
+
 /** Which of her books "French at my level" offers: a CEFR range, and at most so many unknown words a page. */
 export interface DiscoverLevelSettings {
   min: CefrLevel;

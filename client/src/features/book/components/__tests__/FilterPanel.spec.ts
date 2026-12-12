@@ -131,6 +131,19 @@ describe('FilterPanel', () => {
     wrapper.unmount()
   })
 
+  it('offers only the six measured levels for Level, shown as-is, and applies a selected one', async () => {
+    const wrapper = mountPanel()
+
+    await option(wrapper, 'Level').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('[role="option"]').map((item) => item.text().trim())).toEqual(['B1', 'B1+', 'B2', 'B2+', 'C1', 'C1+'])
+    await option(wrapper, 'B2+').trigger('click')
+
+    expect(lastFilter(wrapper)).toEqual(group({ type: 'rule', field: 'cefr', operator: 'includesAny', value: ['B2+'] }))
+    wrapper.unmount()
+  })
+
   it('opens the builder for a group, which has no value panel of its own', async () => {
     const nested: GroupRule = { type: 'group', join: 'OR', rules: [dune, unread] }
     const wrapper = mountPanel({ modelValue: group(nested), view: { kind: 'rule', index: 0 } })

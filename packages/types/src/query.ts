@@ -31,6 +31,7 @@ import type { CommunityRatingProviderKey } from "./metadata-fetch";
  *   `hasGaps` matches books in a series the Series page lists under Gaps, judged over the books the query can see
  * - `mediaKinds` - ebook or audio content files, and `both` across records joined by a read-along pair or exact match
  * - `readAlongState` - read from the read-along book states snapshot in `app_settings`
+ * - `cefr` - the measured French reading level in `discover_book_levels`; books never measured have none
  *
  * User-defined custom metadata fields are filterable too, as `CustomRuleField`.
  */
@@ -72,7 +73,8 @@ export type StaticRuleField =
   | "lockStatus"
   | "seriesStatus"
   | "mediaKinds"
-  | "readAlongState";
+  | "readAlongState"
+  | "cefr";
 
 /**
  * A user-defined custom metadata field, referenced by its numeric id.
@@ -159,6 +161,7 @@ export const FIELD_OPERATORS: Record<StaticRuleField, RuleOperator[]> = {
   seriesStatus: ["isUpNext", "hasGaps"],
   mediaKinds: ["includesAny", "excludesAll"],
   readAlongState: ["includesAny", "excludesAll"],
+  cefr: ["includesAny", "excludesAll"],
 };
 
 export const RULE_FIELDS = Object.keys(FIELD_OPERATORS) as StaticRuleField[];
