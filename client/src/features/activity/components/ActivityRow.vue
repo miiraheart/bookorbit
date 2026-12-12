@@ -7,7 +7,7 @@ import { installBulkRequestMessages } from '@/features/bulk-request/i18n'
 import JobStatusBadge from '@/features/jobs/components/JobStatusBadge.vue'
 import { jobPhaseText, jobSubjectLabel } from '@/features/jobs/lib/job-copy'
 import { jobProgress, jobTypeIcon } from '@/features/jobs/lib/job-presentation'
-import { completionAiUse, jobAiUse } from '@/features/jobs/lib/job-ai'
+import { jobAiUse } from '@/features/jobs/lib/job-ai'
 import AiBadge from './AiBadge.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { useActivityText } from '../i18n'
@@ -31,10 +31,7 @@ const title = computed(() => {
   if (props.entry.kind === 'discover') return at('discover')
   return jobSubjectLabel(props.entry.job)
 })
-const aiUse = computed(() => {
-  if (props.entry.kind === 'job') return jobAiUse(props.entry.job)
-  return props.entry.kind === 'completion' ? completionAiUse(props.entry.completion) : null
-})
+const aiUse = computed(() => (job.value ? jobAiUse(job.value) : null))
 const link = computed(() => job.value?.subject.url ?? null)
 const percent = computed(() => {
   const fraction = job.value ? jobProgress(job.value) : null
