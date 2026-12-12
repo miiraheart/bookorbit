@@ -6,6 +6,7 @@ import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
 import { readChoiceAwards } from './discover-choice-pass';
 import { DiscoverFrenchPass } from './discover-french-pass';
 import { appleFeedKey } from './discover-apple.config';
+import { BNF_FEED_KEYS, BNF_LIMITS } from './discover-bnf.config';
 import { googleBooksFeedKey } from './discover-google-books.config';
 import { NOOSFERE_FEED_KEY, SLOW_SOURCES } from './discover-noosfere.config';
 import { livraddictFeedKey } from './discover-reader-lists.config';
@@ -160,6 +161,7 @@ export class DiscoverRefreshService {
                     proxiesByHost(settings.proxies ?? {}),
                   ),
                   feeds,
+                  proxiesByHost(settings.proxies ?? {}),
                 )
               : Promise.resolve(),
         ],
@@ -252,7 +254,8 @@ export class DiscoverRefreshService {
 
   /**
    * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
-   * Livraddict), each turned on in the settings, a few pages 30 s apart. Skipped while a pass runs.
+   * Livraddict), each turned on in the settings, a few pages 30 s apart, then the BnF announcements on their
+   * own request budget. Skipped while a pass runs.
    */
   async slowPass(): Promise<void> {
     if (this.state.running) return;
@@ -262,7 +265,7 @@ export class DiscoverRefreshService {
     );
     this.rules = sourceRules(settings);
     try {
-      await this.readSlow(fetcher, await this.repo.listFeeds());
+      await this.readSlow(fetcher, await this.repo.listFeeds(), proxiesByHost(settings.proxies ?? {}));
     } catch (err) {
       if (!isStop(err)) throw err;
       this.logger.warn(`[discover.refresh] [slow-stop] requests=${fetcher.requests} - ${err.message}`);
@@ -271,13 +274,30 @@ export class DiscoverRefreshService {
     }
   }
 
-  /** nooSFere and Livraddict, each when its rules let it, through the slow fetcher. */
-  private async readSlow(fetcher: DiscoverFetcher, feeds: readonly { feedKey: string; lastSuccessAt: Date | null }[]): Promise<void> {
+  /**
+   * nooSFere and Livraddict, each when its rules let it, through the slow fetcher; then the BnF announcements on a
+   * fetcher and request budget of their own, so they never spend the other two's, read even when those two stopped.
+   */
+  private async readSlow(
+    fetcher: DiscoverFetcher,
+    feeds: readonly { feedKey: string; lastSuccessAt: Date | null }[],
+    proxies: ReadonlyMap<string, string>,
+  ): Promise<void> {
     const french = this.frenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => this.fetchDeps.now(), SLOW_SOURCES.lookups));
     const now = this.fetchDeps.now();
-    if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
-    if (this.rules.enabled(livraddictFeedKey('fantasy')))
-      await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
+    const failed = await (async () => {
+      if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
+      if (this.rules.enabled(livraddictFeedKey('fantasy')))
+        await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
+    })().then(
+      () => null,
+      (err: unknown) => err,
+    );
+    if (this.rules.enabled(BNF_FEED_KEYS.recent)) {
+      const own = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...BNF_LIMITS.politeness }, this.pace).through(proxies);
+      await this.frenchPass(own, new TitleMatcher(own, this.french, () => this.fetchDeps.now(), SLOW_SOURCES.lookups)).bnf(new Date(now));
+    }
+    if (failed) throw failed;
   }
 
   /** The source a feed belongs to becomes the one being read; the one before it is done. */

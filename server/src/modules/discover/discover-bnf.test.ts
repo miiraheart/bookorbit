@@ -3,10 +3,11 @@ import { join } from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BNF_FEED_KEYS, BNF_PUBLISHERS, BNF_REQUESTS_PER_RUN, bnfCacheKey, bnfPagePath, bnfSearchPath } from './discover-bnf.config';
+import { BNF_FEED_KEYS, BNF_ORIGIN, BNF_PUBLISHERS, BNF_REQUESTS_PER_RUN, bnfCacheKey, bnfPagePath, bnfSearchPath } from './discover-bnf.config';
 import { bnfFeeds, bnfTab, readBnfPublisher, refreshBnfPublishers } from './discover-bnf-feeds';
 import type { DiscoverFetcher } from './discover-fetcher';
 import { DiscoverFrenchPass } from './discover-french-pass';
+import { setup as refreshSetup } from './discover-refresh.test-helpers';
 import { sourceStopKey } from './discover-source-stops';
 import { TitleMatcher, type StoredMatch } from './discover-title-matcher';
 import { bnfCoverUrl, parseBnfResults, parseBnfSessionId } from './parsers/bnf.parser';
@@ -168,4 +169,23 @@ describe('BnF Nouveautes Editeurs', () => {
     await pass.bnf(NOW);
     expect(paths).toEqual([]);
   });
+
+  it('is read in the slow slot on its own budget, 30 s apart, and fills the BnF shelves', async () => {
+    const last = { id: '' };
+    const bnf = (url: string) => {
+      if (!url.startsWith(BNF_ORIGIN.base)) return null;
+      const body = site(url.slice(BNF_ORIGIN.base.length), last);
+      return body === null ? null : { status: 200, body };
+    };
+    const run = refreshSetup({ override: bnf });
+    const start = run.clock();
+    await run.service.slowPass();
+    const asked = run.paths.filter((path) => path.startsWith(BNF_ORIGIN.base));
+    expect(asked[0]).toBe(`${BNF_ORIGIN.base}/accueil`);
+    expect(asked.length).toBeLessThanOrEqual(BNF_REQUESTS_PER_RUN);
+    expect(run.clock() - start).toBeGreaterThanOrEqual((asked.length - 1) * 30_000);
+    const soon = run.replaced.find((feed) => feed.feedKey === BNF_FEED_KEYS.soon);
+    expect(soon?.entries.map((entry) => entry.book.title)).toEqual(['Les filles du Citron', "Au loin s'en vont les braves"]);
+    expect(run.replaced.find((feed) => feed.feedKey === BNF_FEED_KEYS.recent)?.entries.length).toBeGreaterThan(5);
+  }, 60_000);
 });
