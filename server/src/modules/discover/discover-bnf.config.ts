@@ -16,41 +16,88 @@ export interface BnfPublisher {
   /** The site's publisher id, as its publisher filter sends it. */
   id: string;
   name: string;
-  tab: DiscoverGenreTab;
-  /** Only these collections count, each in its tab; every adult title counts when absent. */
-  collections?: Readonly<Record<string, DiscoverGenreTab>>;
-  /** Collections left out of a house read whole: comics, practical books. */
-  skip?: readonly string[];
+  /** The tab of a title whose collection is not listed; null leaves such titles out. */
+  tab: DiscoverGenreTab | null;
+  /** Collections (lower case) sent to another tab, or left out with null: comics, practical books, pocket reissues. */
+  collections?: Readonly<Record<string, DiscoverGenreTab | null>>;
 }
 
-/** Adult fiction houses and the tab their books join. Ids read from the site's publisher lookup (2026-12-12). */
-export const BNF_PUBLISHERS: readonly BnfPublisher[] = [
-  {
-    id: '33748',
-    name: 'Gallimard',
-    tab: 'literary-fiction',
-    collections: { blanche: 'literary-fiction', 'du monde entier': 'literary-fiction', 'série noire': 'mystery-thriller' },
-  },
-  { id: '7858', name: 'Albin Michel', tab: 'literary-fiction', skip: ['koda', 'albin michel pratique'] },
-  { id: '13300', name: 'Flammarion', tab: 'literary-fiction' },
-  { id: '29655', name: 'Actes Sud', tab: 'literary-fiction' },
-  { id: '831', name: 'Calmann-Levy', tab: 'literary-fiction' },
-  { id: '14037', name: 'Robert Laffont', tab: 'literary-fiction' },
-  { id: '2024', name: 'Sonatine', tab: 'mystery-thriller' },
-  { id: '14132', name: 'Fleuve', tab: 'mystery-thriller' },
-  { id: '15693', name: 'Bragelonne', tab: 'fantasy' },
-  { id: '18084', name: 'Harlequin', tab: 'romance' },
-];
-
-const PUBLISHERS_PER_RUN = 3;
-const PAGES_PER_PUBLISHER = 2;
-
-export const BNF_REQUESTS_PER_RUN = PUBLISHERS_PER_RUN * (1 + PAGES_PER_PUBLISHER);
+const LIT = 'literary-fiction';
+const CRIME = 'mystery-thriller';
+const ESSAYS = 'nonfiction';
 
 /**
- * Its own slow slot: three publishers a run, each a session page and at most two result pages, 30 s
+ * French houses and the tab their books join, by collection where the house mixes genres. Every id was
+ * read back from the site's publisher filter on 2026-12-12 and named the right house.
+ */
+export const BNF_PUBLISHERS: readonly BnfPublisher[] = [
+  { id: '33748', name: 'Gallimard', tab: null, collections: { blanche: LIT, 'du monde entier': LIT, 'série noire': CRIME } },
+  { id: '7858', name: 'Albin Michel', tab: LIT, collections: { koda: null, 'albin michel pratique': null } },
+  { id: '13300', name: 'Flammarion', tab: LIT, collections: { atlas: null } },
+  { id: '29655', name: 'Actes Sud', tab: LIT, collections: { 'actes noirs': CRIME, 'babel noir': CRIME, hélium: null, 'actes sud jeunesse': null } },
+  {
+    id: '831',
+    name: 'Calmann-Levy',
+    tab: LIT,
+    collections: { 'suspense crime': CRIME, 'biographies, autobiographies': ESSAYS, 'calmann-lévy graphic': null },
+  },
+  {
+    id: '14037',
+    name: 'Robert Laffont',
+    tab: LIT,
+    collections: { 'ailleurs et demain': 'science-fiction', 'la bête noire': CRIME, 'robert laffont jeunesse': null },
+  },
+  {
+    id: '7244',
+    name: 'Seuil',
+    tab: LIT,
+    collections: { 'points policier': CRIME, 'points histoire': ESSAYS, 'seuil beaux livres': null, 'points poésie': null },
+  },
+  {
+    id: '1272',
+    name: 'Payot et Rivages',
+    tab: null,
+    collections: {
+      'petite bibliothèque payot': ESSAYS,
+      'essais payot': ESSAYS,
+      payot: ESSAYS,
+      'rivages noir': CRIME,
+      'rivages-littérature française': LIT,
+      'rivages littérature étrangère': LIT,
+    },
+  },
+  { id: '2024', name: 'Sonatine', tab: CRIME },
+  { id: '14132', name: 'Fleuve', tab: CRIME },
+  { id: '15693', name: 'Bragelonne', tab: 'fantasy', collections: { 'les grands anciens': 'horror', steampunk: 'science-fiction' } },
+  { id: '45604', name: 'Mnemos', tab: 'fantasy' },
+  { id: '7559', name: "L'Atalante", tab: 'science-fiction', collections: { neptune: CRIME } },
+  {
+    id: '5300',
+    name: "J'ai lu",
+    tab: null,
+    collections: {
+      fantasy: 'fantasy',
+      'semi-poche imaginaire': 'fantasy',
+      'aventures et passions': 'romance',
+      'semi poche sentimental': 'romance',
+      'nora roberts': 'romance',
+    },
+  },
+  { id: '18084', name: 'Harlequin', tab: 'romance' },
+  { id: '14047', name: 'La Decouverte', tab: ESSAYS },
+  { id: '786', name: 'Tallandier', tab: ESSAYS },
+  { id: '14189', name: 'Odile Jacob', tab: ESSAYS },
+];
+
+/**
+ * Its own slow slot: one session page, then four publishers a run, each at most two result pages, 30 s
  * apart, plus the slow slot's few Goodreads lookups. A publisher read in the last three and a half days waits.
  */
+const PUBLISHERS_PER_RUN = 4;
+const PAGES_PER_PUBLISHER = 2;
+
+export const BNF_REQUESTS_PER_RUN = 1 + PUBLISHERS_PER_RUN * PAGES_PER_PUBLISHER;
+
 export const BNF_LIMITS = {
   publishersPerRun: PUBLISHERS_PER_RUN,
   pagesPerPublisher: PAGES_PER_PUBLISHER,
