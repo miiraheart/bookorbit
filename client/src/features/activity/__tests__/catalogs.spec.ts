@@ -32,7 +32,7 @@ describe('fork catalogs for activity and release routes', () => {
     mergeActivityMessages('fr')
     mergeReleaseRouteMessages('fr')
     inFrench(() => {
-      expect(t(`${ACTIVITY_MESSAGE_ROOT}.failed`, { count: 2 })).toBe('2 tâches en échec')
+      expect(t(`${ACTIVITY_MESSAGE_ROOT}.failed`, { count: 2 })).toBe('2 tâches en échec depuis 24 h')
       expect(t('jobsArea.types.discover-refresh.completedFailed', { count: 1 })).toBe('Découvrir rempli, 1 liste n’a pas pu être lue.')
       expect(t(`${RELEASE_ROUTE_MESSAGE_ROOT}.sendToClient`, { client: 'qBittorrent', source: 'C411' })).toBe('Envoyer à qBittorrent depuis C411')
     })

@@ -37,6 +37,19 @@ export function activityTone(entries: readonly ActivityEntry[], failed: number):
   return failed > 0 ? 'failed' : 'idle'
 }
 
+const RECENT_FAILURE_MS = 24 * 60 * 60 * 1000
+
+/** Failures from the last day colour the orb; older ones are only counted in the popup. */
+export function splitFailures(failed: readonly JobListItem[], now = Date.now()): { recent: JobListItem[]; older: JobListItem[] } {
+  const isRecent = (job: JobListItem) => now - Date.parse(job.finishedAt ?? job.createdAt) < RECENT_FAILURE_MS
+  return { recent: failed.filter(isRecent), older: failed.filter((job) => !isRecent(job)) }
+}
+
+/** The older failures that the Jobs area lets this viewer dismiss. */
+export function dismissableIds(jobs: readonly JobListItem[]): string[] {
+  return jobs.filter((job) => job.actions.includes('dismiss')).map((job) => job.id)
+}
+
 /** Badge text: the count, capped so it fits the orb. */
 export function badgeText(count: number): string {
   return count > 99 ? '99+' : String(count)

@@ -1,13 +1,12 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobListItem } from '@bookorbit/types'
 
-const api = vi.fn<(input: string) => Promise<Response>>()
-vi.mock('@/lib/api', () => ({ api: (...args: [string]) => api(...args) }))
+const api = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>()
+vi.mock('@/lib/api', () => ({ api: (...args: [string, RequestInit?]) => api(...args) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }))
 vi.mock('@/features/jobs/lib/jobs-socket', () => ({ listenToJobs: () => () => undefined }))
-vi.mock('@/features/jobs/composables/useJobsSummary', () => ({ useJobsSummary: () => ({ summary: ref({ failed: 0 }) }) }))
 
 import ActivityOrb from '../components/ActivityOrb.vue'
 
@@ -40,14 +39,26 @@ function download(): JobListItem {
   }
 }
 
-function serve(items: JobListItem[]) {
-  api.mockImplementation((input: string) => {
-    const body = String(input).startsWith('/api/v1/jobs') ? { items, next: null } : {}
+function serve(items: JobListItem[], failed: JobListItem[] = []) {
+  api.mockImplementation((input: string, init?: RequestInit) => {
+    const path = String(input)
+    const body = path.includes('view=failed') ? { items: failed, next: null } : path.startsWith('/api/v1/jobs?') ? { items, next: null } : { results: [] }
+    if (init?.method === 'POST') posts.push({ path, body: JSON.parse(String(init.body)) })
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)
   })
 }
 
-beforeEach(() => api.mockReset())
+const posts: { path: string; body: unknown }[] = []
+const HOUR = 60 * 60 * 1000
+function failure(id: string, hoursAgo: number, dismissable = true): JobListItem {
+  const at = new Date(Date.now() - hoursAgo * HOUR).toISOString()
+  return { ...download(), id, status: 'failed', percent: null, finishedAt: at, actions: dismissable ? ['dismiss'] : [] }
+}
+
+beforeEach(() => {
+  api.mockReset()
+  posts.length = 0
+})
 
 describe('ActivityOrb', () => {
   it('stays out of the way while nothing runs', async () => {
@@ -68,6 +79,32 @@ describe('ActivityOrb', () => {
     expect(rows[1]!.text()).toContain('Discover')
     expect(rows[1]!.text()).toContain('Reading lists')
     expect(rows[0]!.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('42')
+    wrapper.unmount()
+  })
+
+  it('stays quiet about old failures and turns red only for one from the last day', async () => {
+    serve([], [failure('request-download:1', 72), failure('request-download:2', 50)])
+    const quiet = mount(ActivityOrb, { global: { stubs: STUBS } })
+    await flushPromises()
+    expect(quiet.find('[data-testid="activity-orb"]').exists()).toBe(false)
+    quiet.unmount()
+
+    serve([], [failure('request-download:3', 2)])
+    const red = mount(ActivityOrb, { global: { stubs: STUBS } })
+    await flushPromises()
+    expect(red.get('[data-testid="activity-orb"] button').classes()).toContain('text-destructive')
+    expect(red.get('[data-testid="activity-recent-failed"]').text()).toContain('1 job failed in the last day')
+    red.unmount()
+  })
+
+  it('counts older failures in the popup and dismisses them through the jobs route', async () => {
+    serve([download()], [failure('read-along:a', 30), failure('request-download:9', 40, false)])
+    const wrapper = mount(ActivityOrb, { global: { stubs: STUBS } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="activity-older-failed"]').text()).toContain('2 older failures')
+    await wrapper.get('[data-testid="activity-dismiss-all"]').trigger('click')
+    await flushPromises()
+    expect(posts).toEqual([{ path: '/api/v1/jobs/actions', body: { action: 'dismiss', ids: ['read-along:a'] } }])
     wrapper.unmount()
   })
 })

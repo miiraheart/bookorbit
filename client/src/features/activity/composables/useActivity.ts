@@ -4,8 +4,8 @@ import { JOBS_VIEW_PERMISSIONS, type JobListItem } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { listenToJobs } from '@/features/jobs/lib/jobs-socket'
-import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
-import { activityTone, buildActivity } from '../lib/activity'
+import { actOnJobs } from '@/features/jobs/api/jobs.api'
+import { activityTone, buildActivity, dismissableIds, splitFailures } from '../lib/activity'
 
 export const ACTIVITY_REFRESH_GAP_MS = 1_500
 /** Only while the jobs socket is down: nothing then says what changed. */
@@ -19,13 +19,14 @@ const JOB_LIMIT = 30
  */
 export function useActivity(open: Ref<boolean>) {
   const { hasPermission } = usePermissions()
-  const { summary } = useJobsSummary()
   const allowed = computed(() => JOBS_VIEW_PERMISSIONS.some((permission) => hasPermission(permission)))
 
   const jobs = ref<JobListItem[]>([])
+  const failedJobs = ref<JobListItem[]>([])
   const entries = computed(() => buildActivity(jobs.value))
-  const failed = computed(() => summary.value?.failed ?? 0)
-  const tone = computed(() => activityTone(entries.value, failed.value))
+  const failures = computed(() => splitFailures(failedJobs.value))
+  const tone = computed(() => activityTone(entries.value, failures.value.recent.length))
+  const dismissing = ref(false)
 
   let reading = false
   let again = false
@@ -40,8 +41,9 @@ export function useActivity(open: Ref<boolean>) {
     }
     reading = true
     try {
-      const res = await api(`/api/v1/jobs?view=queue&scope=mine&limit=${JOB_LIMIT}`)
-      if (res.ok) jobs.value = ((await res.json()) as { items: JobListItem[] }).items
+      const [queue, failed] = await Promise.all([readView('queue'), readView('failed')])
+      if (queue) jobs.value = queue
+      if (failed) failedJobs.value = failed
     } catch {
       // Best effort: the next change or poll reads it again.
     } finally {
@@ -50,6 +52,26 @@ export function useActivity(open: Ref<boolean>) {
         again = false
         schedule()
       }
+    }
+  }
+
+  async function readView(view: 'queue' | 'failed'): Promise<JobListItem[] | null> {
+    const res = await api(`/api/v1/jobs?view=${view}&scope=mine&limit=${JOB_LIMIT}`)
+    return res.ok ? ((await res.json()) as { items: JobListItem[] }).items : null
+  }
+
+  /** Dismisses every older failure the Jobs area lets this viewer dismiss, through its own route. */
+  async function dismissOlder(): Promise<void> {
+    const ids = dismissableIds(failures.value.older)
+    if (ids.length === 0 || dismissing.value) return
+    dismissing.value = true
+    try {
+      await actOnJobs({ action: 'dismiss', ids })
+    } catch {
+      // The next read shows whatever is still there.
+    } finally {
+      dismissing.value = false
+      void read()
     }
   }
 
@@ -98,5 +120,5 @@ export function useActivity(open: Ref<boolean>) {
   })
   onBeforeUnmount(stop)
 
-  return { entries, tone, allowed, failed }
+  return { entries, tone, allowed, failures, dismissing, dismissOlder }
 }

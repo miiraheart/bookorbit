@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BookCompletion, JobListItem } from '@bookorbit/types'
-import { activityTone, badgeText, buildActivity } from '../activity'
+import { activityTone, badgeText, buildActivity, dismissableIds, splitFailures } from '../activity'
 
 function job(overrides: Partial<JobListItem> = {}): JobListItem {
   return {
@@ -82,6 +82,19 @@ describe('activityTone', () => {
     expect(activityTone(buildActivity([completionJob({ state: 'review' }, 'queued')]), 0)).toBe('waiting')
     expect(activityTone([], 2)).toBe('failed')
     expect(activityTone([], 0)).toBe('idle')
+  })
+})
+
+describe('splitFailures', () => {
+  it('keeps the last day apart from older failures, and offers only dismissable ones', () => {
+    const now = Date.parse('2026-12-10T12:00:00Z')
+    const fresh = job({ id: 'a', status: 'failed', finishedAt: '2026-12-10T02:00:00Z' })
+    const old = job({ id: 'b', status: 'failed', finishedAt: '2026-12-08T02:00:00Z', actions: ['dismiss'] })
+    const stuck = job({ id: 'c', status: 'failed', finishedAt: '2026-12-01T02:00:00Z' })
+    const { recent, older } = splitFailures([fresh, old, stuck], now)
+    expect(recent.map((item) => item.id)).toEqual(['a'])
+    expect(older.map((item) => item.id)).toEqual(['b', 'c'])
+    expect(dismissableIds(older)).toEqual(['b'])
   })
 })
 
