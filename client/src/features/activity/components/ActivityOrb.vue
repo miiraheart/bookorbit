@@ -5,16 +5,19 @@ import { Activity, TriangleAlert, X } from '@lucide/vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useActivity } from '../composables/useActivity'
 import { useActivityText } from '../i18n'
-import { badgeText } from '../lib/activity'
+import { badgeText, dismissableIds } from '../lib/activity'
 import ActivityRow from './ActivityRow.vue'
 
 const at = useActivityText()
 const open = ref(false)
-const { entries, tone, allowed, failed } = useActivity(open)
+const { entries, tone, allowed, failures, dismissing, dismissOlder } = useActivity(open)
+const recentFailed = computed(() => failures.value.recent.length)
+const olderFailed = computed(() => failures.value.older.length)
+const canDismissOlder = computed(() => dismissableIds(failures.value.older).length > 0)
 
 const visible = computed(() => allowed.value && (tone.value !== 'idle' || open.value))
 const count = computed(() => entries.value.length)
-const label = computed(() => (count.value === 0 && failed.value > 0 ? at('orbFailed', { count: failed.value }) : at('orb', { count: count.value })))
+const label = computed(() => (count.value === 0 && recentFailed.value > 0 ? at('orbFailed', { count: recentFailed.value }) : at('orb', { count: count.value })))
 const toneClass = computed(() => {
   if (tone.value === 'running') return 'activity-orb--running border-primary/50 text-primary'
   if (tone.value === 'failed') return 'border-destructive/50 text-destructive'
@@ -67,9 +70,22 @@ const toneClass = computed(() => {
         </ul>
         <p v-else class="px-3 py-4 text-[13px] text-muted-foreground">{{ at('empty') }}</p>
         <div class="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs">
-          <span v-if="failed > 0" class="inline-flex items-center gap-1 text-destructive">
+          <span v-if="recentFailed > 0" class="inline-flex items-center gap-1 text-destructive" data-testid="activity-recent-failed">
             <TriangleAlert class="size-3.5" aria-hidden="true" />
-            {{ at('failed', { count: failed }) }}
+            {{ at('failed', { count: recentFailed }) }}
+          </span>
+          <span v-if="olderFailed > 0" class="inline-flex items-center gap-1.5 text-muted-foreground" data-testid="activity-older-failed">
+            {{ at('olderFailed', { count: olderFailed }) }}
+            <button
+              v-if="canDismissOlder"
+              type="button"
+              class="font-medium text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+              :disabled="dismissing"
+              data-testid="activity-dismiss-all"
+              @click="dismissOlder"
+            >
+              {{ at('dismissAll') }}
+            </button>
           </span>
           <RouterLink
             :to="{ name: 'jobs-activity' }"

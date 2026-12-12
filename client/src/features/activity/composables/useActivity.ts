@@ -4,8 +4,8 @@ import { JOBS_VIEW_PERMISSIONS, Permission, type BookCompletion, type DiscoverRe
 import { api } from '@/lib/api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { listenToJobs } from '@/features/jobs/lib/jobs-socket'
-import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
-import { activityTone, buildActivity } from '../lib/activity'
+import { actOnJobs } from '@/features/jobs/api/jobs.api'
+import { activityTone, buildActivity, dismissableIds, splitFailures } from '../lib/activity'
 
 export const ACTIVITY_REFRESH_GAP_MS = 1_500
 export const ACTIVITY_POLL_OPEN_MS = 8_000
@@ -28,17 +28,19 @@ async function readJson<T>(path: string): Promise<T | null> {
  */
 export function useActivity(open: Ref<boolean>) {
   const { hasPermission } = usePermissions()
-  const { summary } = useJobsSummary()
   const canJobs = computed(() => JOBS_VIEW_PERMISSIONS.some((permission) => hasPermission(permission)))
   const canComplete = computed(() => hasPermission(Permission.BookRequestAccess))
   const canDiscover = computed(() => hasPermission(Permission.ManageMetadataConfig))
   const allowed = computed(() => canJobs.value || canComplete.value || canDiscover.value)
 
   const jobs = ref<JobListItem[]>([])
+  const failedJobs = ref<JobListItem[]>([])
   const completions = ref<BookCompletion[]>([])
   const discover = ref<DiscoverRefreshStatus | null>(null)
   const entries = computed(() => buildActivity(jobs.value, completions.value, discover.value))
-  const tone = computed(() => activityTone(entries.value, summary.value?.failed ?? 0))
+  const failures = computed(() => splitFailures(failedJobs.value))
+  const tone = computed(() => activityTone(entries.value, failures.value.recent.length))
+  const dismissing = ref(false)
 
   let reading = false
   let again = false
@@ -53,12 +55,14 @@ export function useActivity(open: Ref<boolean>) {
     }
     reading = true
     try {
-      const [list, done, fill] = await Promise.all([
+      const [queue, failed, done, fill] = await Promise.all([
         canJobs.value ? readJson<{ items: JobListItem[] }>(`/api/v1/jobs?view=queue&scope=mine&limit=${JOB_LIMIT}`) : null,
+        canJobs.value ? readJson<{ items: JobListItem[] }>(`/api/v1/jobs?view=failed&scope=mine&limit=${JOB_LIMIT}`) : null,
         canComplete.value ? readJson<BookCompletion[]>('/api/v1/book-completions') : null,
         canDiscover.value ? readJson<DiscoverRefreshStatus>('/api/v1/admin/discover/refresh') : null,
       ])
-      if (list) jobs.value = list.items
+      if (queue) jobs.value = queue.items
+      if (failed) failedJobs.value = failed.items
       if (done) completions.value = done
       discover.value = fill
     } finally {
@@ -67,6 +71,21 @@ export function useActivity(open: Ref<boolean>) {
         again = false
         schedule()
       }
+    }
+  }
+
+  /** Dismisses every older failure the Jobs area lets this viewer dismiss, through its own route. */
+  async function dismissOlder(): Promise<void> {
+    const ids = dismissableIds(failures.value.older)
+    if (ids.length === 0 || dismissing.value) return
+    dismissing.value = true
+    try {
+      await actOnJobs({ action: 'dismiss', ids })
+    } catch {
+      // The next read shows whatever is still there.
+    } finally {
+      dismissing.value = false
+      void read()
     }
   }
 
@@ -114,5 +133,5 @@ export function useActivity(open: Ref<boolean>) {
   })
   onBeforeUnmount(stop)
 
-  return { entries, tone, allowed, failed: computed(() => summary.value?.failed ?? 0) }
+  return { entries, tone, allowed, failures, dismissing, dismissOlder }
 }
