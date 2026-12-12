@@ -225,9 +225,24 @@ export function progressOf(rows: SeriesVolumeRow[], totalOverride: number | null
   };
 }
 
-/** The first volume in this order she has not read, among the ones that count. */
+/** A main volume placed before the first one (position 0, as Wheel of Time's New Spring): read when she likes. */
+export function isPrequel(row: Pick<SeriesVolumeRow, 'kind' | 'position'>): boolean {
+  return row.kind === 'main' && row.position !== null && row.position < 1;
+}
+
+/**
+ * What she reads next, in this order among the volumes that count: the first unread one after the
+ * furthest she has read. With nothing read yet, the first unread one, except a prequel when she
+ * already owns a later main volume (a prequel is offered as optional, never as next). With nothing
+ * unread after her furthest read one, the first unread volume she skipped, prequels aside.
+ */
 export function nextToRead(rows: SeriesVolumeRow[]): SeriesVolumeRow | null {
-  return rows.find((row) => countsTowardComplete(row) && row.read !== 'read') ?? null;
+  const counted = rows.filter(countsTowardComplete);
+  const unread = (row: SeriesVolumeRow) => row.read !== 'read';
+  const furthest = counted.map((row) => row.read).lastIndexOf('read');
+  if (furthest >= 0) return counted.slice(furthest + 1).find(unread) ?? counted.find((row) => unread(row) && !isPrequel(row)) ?? null;
+  const ownsLater = counted.some((row) => !isPrequel(row) && row.kind === 'main' && (HAVE.has(row.ebook.state) || HAVE.has(row.audiobook.state)));
+  return counted.find((row) => unread(row) && !(ownsLater && isPrequel(row))) ?? null;
 }
 
 /** "publication" lists by release date, dateless last; "series" by position. A custom order lists its ids first. */

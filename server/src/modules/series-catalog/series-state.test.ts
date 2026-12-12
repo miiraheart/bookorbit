@@ -162,6 +162,17 @@ describe('series volume state', () => {
     expect(nextToRead(rows)?.id).toBe(1);
   });
 
+  it('never offers a prequel as next once she reads or owns a later main volume', () => {
+    const chip = (state: string) => ({ state, bookId: null, requestId: null, requestStatus: null, releaseDate: null, coveredBy: null });
+    const row = (id: number, position: number, read: string, owned = false) =>
+      ({ id, position, kind: 'main', hidden: false, read, ebook: chip(owned ? 'owned' : 'out'), audiobook: chip('out') }) as never;
+    expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'read'), row(2, 2, 'reading'), row(3, 3, 'unread')])).toMatchObject({ id: 2 });
+    expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'unread'), row(2, 2, 'unread', true)])).toMatchObject({ id: 1 });
+    expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'unread')])).toMatchObject({ id: 0 });
+    expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'read'), row(2, 2, 'unread'), row(3, 3, 'read')])).toMatchObject({ id: 2 });
+    expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'read')])).toBeNull();
+  });
+
   it('orders by publication date with undated volumes last, or by a saved order', () => {
     const rows = buildVolumeRows(
       input({

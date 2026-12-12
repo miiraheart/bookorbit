@@ -40,6 +40,7 @@ function st(key: string, params: Record<string, unknown> = {}): string {
 const { coverUrl } = useCoverVersions()
 
 const owned = computed(() => props.row.bookIds.length > 0 || props.row.ebook.state === 'covered')
+const prequel = computed(() => props.row.kind === 'main' && props.row.position !== null && props.row.position < 1)
 const cover = computed(() => (props.row.bookIds[0] ? coverUrl(props.row.bookIds[0]) : props.row.coverUrl))
 const openBookId = computed(() => props.row.ebook.bookId ?? props.row.audiobook.bookId ?? props.row.bookIds[0] ?? null)
 const needs = computed(() => ({ ebook: !['owned', 'covered'].includes(props.row.ebook.state), audiobook: !['owned', 'covered'].includes(props.row.audiobook.state) }))
@@ -87,6 +88,7 @@ const chips = computed(() =>
         <span v-if="kindLabel" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">{{ kindLabel }}</span>
         <span v-if="row.hidden" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">{{ st('timeline.hidden') }}</span>
         <span v-if="isNext" class="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{{ st('timeline.next') }}</span>
+        <span v-else-if="prequel" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground" data-testid="series-prequel">{{ st('timeline.prequel') }}</span>
       </p>
       <p class="flex flex-wrap items-center gap-1.5 text-xs">
         <span
