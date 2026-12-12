@@ -1138,7 +1138,7 @@ function sendLabel(release: ReleaseCandidateItem): string {
             <Loader2 v-if="loading" class="size-3 flex-none animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
             <TriangleAlert v-else-if="!row.ok" :size="13" class="flex-none text-warning" aria-hidden="true" />
             <span v-else class="size-2 flex-none rounded-full" :class="row.dotClass" aria-hidden="true" />
-            <span class="text-foreground">{{ row.name }}</span>
+            <span class="text-foreground" :class="!loading && !row.ok && 'font-semibold'">{{ row.name }}</span>
           </template>
           <!--
             Silent where it was handed the key stated above. A source that could not take the ISBN
@@ -1153,7 +1153,7 @@ function sendLabel(release: ReleaseCandidateItem): string {
           <span v-else-if="!row.query" class="text-muted-foreground">{{ t('bookRequests.releases.criteria.sourceNoAdapter') }}</span>
           <template v-if="loading" />
           <template v-else-if="!row.ok">
-            <span class="text-warning">{{ t(`bookRequests.releases.failures.${row.failure ?? 'error'}`) }}</span>
+            <span class="font-semibold text-warning">{{ t(`bookRequests.releases.failures.${row.failure ?? 'error'}`) }}</span>
             <!-- The one failure with a specific fix, rather than a re-run of the same search. -->
             <RouterLink
               v-if="row.failure === 'unauthorized' && canFixSources"
