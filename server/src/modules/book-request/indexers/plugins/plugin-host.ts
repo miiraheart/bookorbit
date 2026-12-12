@@ -24,6 +24,7 @@ import { MAX_TORRENT_FILE_BYTES } from '../../fulfillment/torrent.utils';
 import type { IndexerCredentialStore } from '../indexer-credential-store';
 import {
   IndexerSearchException,
+  isConnectionFailure,
   type IndexerAdapter,
   type ReleaseCandidate,
   type ReleaseCover,
@@ -320,6 +321,9 @@ export class PluginIndexerAdapter implements IndexerAdapter {
       }
       if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
         throw new IndexerSearchException('timeout', `${config.name} did not answer in time`);
+      }
+      if (isConnectionFailure(error)) {
+        throw new IndexerSearchException('unreachable', `${config.name}: the source could not be reached`);
       }
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(

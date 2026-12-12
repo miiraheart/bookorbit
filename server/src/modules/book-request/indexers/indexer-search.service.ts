@@ -352,7 +352,7 @@ export class IndexerSearchService {
     // rather than thrown at the resolve, so a rotated encryption key costs the operator one row in
     // the source list instead of the entire search.
     if (config.credentialError) {
-      return { config, releases: [], failure: 'unauthorized', error: `${config.name}: ${config.credentialError}` };
+      return { config, releases: [], failure: 'credentialUnreadable', error: `${config.name}: ${config.credentialError}` };
     }
 
     if (managerDeadlineAt !== undefined && managerDeadlineAt <= Date.now()) {
@@ -377,7 +377,7 @@ export class IndexerSearchService {
       return {
         config,
         releases: [],
-        failure: 'error',
+        failure: 'noAdapter',
         error: `This install has no "${config.adapterType}" adapter. Edit it or delete its plugin under Settings > System > Requests.`,
       };
     }
