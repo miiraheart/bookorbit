@@ -101,6 +101,8 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** Dollars an AI job was estimated to cost, shown beside `cost` to the same viewers. */
   estimate?: number;
+  /** The language models an AI job was given, by name. */
+  aiModels?: string[];
 }
 
 export interface JobListItem {

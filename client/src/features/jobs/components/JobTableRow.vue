@@ -12,6 +12,8 @@ import { jobActionLabel, jobActionOnLabel, jobNoteText, jobStatusLabel, jobSubje
 import { JOB_ACTION_ICONS, jobMoment, jobTypeIcon, orderedJobActions } from '../lib/job-presentation'
 import JobDetailLine from './JobDetailLine.vue'
 import JobStatusBadge from './JobStatusBadge.vue'
+import AiBadge from '@/features/activity/components/AiBadge.vue'
+import { jobAiUse } from '../lib/job-ai'
 
 const props = defineProps<{
   item: JobListItem
@@ -33,6 +35,7 @@ const name = computed(() => jobSubjectLabel(props.item))
 const titleTip = computed(() => (props.item.subject.byline ? `${name.value}, ${props.item.subject.byline}` : name.value))
 const typeLabel = computed(() => jobTypeLabel(props.item.type))
 const typeIcon = computed(() => jobTypeIcon(props.item.type))
+const aiUse = computed(() => jobAiUse(props.item))
 const statusLabel = computed(() => jobStatusLabel(props.item.status))
 const actions = computed(() => orderedJobActions(props.item.actions))
 const lead = computed(() => actions.value[0] ?? null)
@@ -116,6 +119,7 @@ function handleNote() {
           <span v-else class="min-w-0 truncate text-sm leading-5 font-medium text-foreground" :title="titleTip" data-testid="job-title">{{
             name
           }}</span>
+          <AiBadge v-if="aiUse" :use="aiUse" class="self-center" />
           <span v-if="item.subject.byline" class="flex-none text-[13px] text-muted-foreground @max-4xl/jobs:hidden">{{ item.subject.byline }}</span>
           <JobDetailLine class="@4xl/jobs:hidden" :item="item" compact :show-cost="false" />
           <span class="sr-only @4xl/jobs:hidden">{{ typeLabel }}, {{ statusLabel }}</span>

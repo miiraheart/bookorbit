@@ -18,6 +18,8 @@ import {
   X,
 } from '@lucide/vue'
 import type { ReadAloudDecisions, ReadAloudJob } from '@bookorbit/types'
+import AiBadge from '@/features/activity/components/AiBadge.vue'
+import { jobAiUse } from '@/features/jobs/lib/job-ai'
 import { formatDate, formatListParts, formatNumber, formatPercent, formatRelativeTimeFromNow } from '@/i18n/formatters'
 import {
   coverageSummary,
@@ -63,6 +65,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, te } = useI18n()
+const speechModel = jobAiUse({ type: 'read-along', kind: null, extra: null })!
 const ids = useId()
 const headingId = `${ids}-heading`
 const root = ref<HTMLElement | null>(null)
@@ -349,6 +352,7 @@ function handleReloadEvents(): void {
       <h3 :id="headingId" class="text-[10.5px] font-bold uppercase leading-none tracking-[0.09em] text-muted-foreground">
         {{ t('book.detail.files.readAloud.job.heading') }}
       </h3>
+      <AiBadge :use="speechModel" />
       <span v-if="startedBy" class="ms-auto truncate text-[11.5px] leading-none text-muted-foreground">{{ startedBy }}</span>
       <button
         v-if="finished && job.canManage"

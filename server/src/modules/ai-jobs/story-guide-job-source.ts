@@ -30,9 +30,20 @@ export interface StoryGuideJobRow extends SourceRow {
   job: AiJobPageRow;
 }
 
-function extraOf(providerMessage: string | undefined, quota: JobExtra['quota'], estimate: number | undefined): JobExtra | null {
-  if (!providerMessage && !quota && estimate === undefined) return null;
-  return { ...(providerMessage ? { providerMessage } : {}), ...(quota ? { quota } : {}), ...(estimate !== undefined ? { estimate } : {}) };
+function extraOf(
+  providerMessage: string | undefined,
+  quota: JobExtra['quota'],
+  estimate: number | undefined,
+  models: AiJobModels | null,
+): JobExtra | null {
+  const aiModels = [...new Set(Object.values(models ?? {}).map((slot) => slot.model))];
+  if (!providerMessage && !quota && estimate === undefined && aiModels.length === 0) return null;
+  return {
+    ...(providerMessage ? { providerMessage } : {}),
+    ...(quota ? { quota } : {}),
+    ...(estimate !== undefined ? { estimate } : {}),
+    ...(aiModels.length ? { aiModels } : {}),
+  };
 }
 
 /** What the build was estimated to cost, for the viewers who see its cost. */
@@ -132,7 +143,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         startedAt: job.startedAt?.toISOString() ?? null,
         pausedAt: job.pausedAt?.toISOString() ?? null,
         finishedAt: job.finishedAt?.toISOString() ?? null,
-        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds), estimateOf(job, viewer.access.all)),
+        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds), estimateOf(job, viewer.access.all), job.models),
       },
     }));
   }
