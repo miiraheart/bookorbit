@@ -15840,6 +15840,10 @@
         "watches": {
           "label": "Followed authors and books",
           "description": "When an author you follow or a book you watch has news."
+        },
+        "readSync": {
+          "label": "Goodreads reads",
+          "description": "When books newly on your Goodreads shelves are marked read or reading in your library."
         }
       },
       "push": {

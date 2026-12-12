@@ -157,6 +157,11 @@ export class TimelineQueryDto {
 export class ReadBackfillDto {
   @IsBoolean()
   dryRun!: boolean;
+
+  /** Her tap on the confirm under the preview: applying needs it. */
+  @IsOptional()
+  @IsBoolean()
+  confirmed?: boolean;
 }
 
 export class MatchQueueQueryDto {
@@ -185,4 +190,8 @@ export class SeriesSettingsDto {
   @Min(0)
   @Max(23)
   digestHour!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  readSync?: boolean;
 }

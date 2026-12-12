@@ -57,6 +57,8 @@ export const NotificationType = {
   WatchAvailable: "watch_available",
   /** Only a release below the wish was found, and the follow asked to hear about it. */
   WatchBelowWish: "watch_below_wish",
+  /** Her Goodreads shelves marked library copies read or reading on their own. */
+  GoodreadsReadSync: "goodreads_read_sync",
   /** A release better than the copy on the shelf was found. */
   WatchUpgradeAvailable: "watch_upgrade_available",
   /** A better edition landed beside the old copy, which waits for her answer. */
@@ -102,6 +104,7 @@ export const NOTIFICATION_CATEGORY_IDS = [
   "storyGuides",
   "bulkActions",
   "watches",
+  "readSync",
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORY_IDS)[number];
@@ -167,6 +170,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationTypeMe
   [NotificationType.WatchBelowWish]: { category: "watches", severity: "warning" },
   [NotificationType.WatchLanded]: { category: "watches", severity: "success" },
   [NotificationType.WatchUpgradeAvailable]: { category: "watches", severity: "success" },
+  [NotificationType.GoodreadsReadSync]: { category: "readSync", severity: "success" },
   [NotificationType.WatchUpgradeLanded]: { category: "watches", severity: "warning" },
   [NotificationType.WatchPatience]: { category: "watches", severity: "success" },
   [NotificationType.SeriesFollowPrompt]: { category: "watches", severity: "success" },

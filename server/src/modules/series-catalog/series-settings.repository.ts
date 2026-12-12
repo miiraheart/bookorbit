@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { DEFAULT_SERIES_SETTINGS, type SeriesSettings } from '@bookorbit/types';
+import { DEFAULT_SERIES_SETTINGS, type ReadSyncChange, type SeriesSettings } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -9,6 +9,14 @@ import * as schema from '../../db/schema';
 type Db = NodePgDatabase<typeof schema>;
 
 const CATEGORY = 'series';
+const READ_SYNC = 'series-read-sync';
+const READ_SYNC_LOG = 200;
+
+/** What the Goodreads read sync has already looked at, and what it changed. */
+export interface ReadSyncLedger {
+  seen: string[];
+  changes: ReadSyncChange[];
+}
 
 /** Reads a stored settings object, keeping only the values that make sense. */
 export function parseSeriesSettings(data: unknown): SeriesSettings {
@@ -20,6 +28,7 @@ export function parseSeriesSettings(data: unknown): SeriesSettings {
     digestEnabled: typeof raw.digestEnabled === 'boolean' ? raw.digestEnabled : DEFAULT_SERIES_SETTINGS.digestEnabled,
     digestDay: int(raw.digestDay, 0, 6, DEFAULT_SERIES_SETTINGS.digestDay),
     digestHour: int(raw.digestHour, 0, 23, DEFAULT_SERIES_SETTINGS.digestHour),
+    readSync: typeof raw.readSync === 'boolean' ? raw.readSync : null,
   };
 }
 
@@ -53,6 +62,33 @@ export class SeriesSettingsRepository {
     await this.db
       .insert(schema.userPreferences)
       .values({ userId, category: CATEGORY, data, updatedAt: now })
+      .onConflictDoUpdate({ target: [schema.userPreferences.userId, schema.userPreferences.category], set: { data, updatedAt: now } });
+  }
+
+  /** Readers whose Goodreads read sync is on. */
+  async readSyncUserIds(): Promise<number[]> {
+    const rows = await this.db
+      .select({ userId: schema.userPreferences.userId })
+      .from(schema.userPreferences)
+      .where(and(eq(schema.userPreferences.category, CATEGORY), sql`(${schema.userPreferences.data}->>'readSync')::boolean is true`));
+    return rows.map((row) => row.userId);
+  }
+
+  async readSyncLedger(userId: number): Promise<ReadSyncLedger> {
+    const [row] = await this.db
+      .select({ data: schema.userPreferences.data })
+      .from(schema.userPreferences)
+      .where(and(eq(schema.userPreferences.userId, userId), eq(schema.userPreferences.category, READ_SYNC)));
+    const data = (row?.data ?? {}) as Partial<ReadSyncLedger>;
+    return { seen: Array.isArray(data.seen) ? data.seen : [], changes: Array.isArray(data.changes) ? data.changes : [] };
+  }
+
+  async saveReadSyncLedger(userId: number, ledger: ReadSyncLedger): Promise<void> {
+    const now = new Date();
+    const data = { seen: ledger.seen, changes: ledger.changes.slice(0, READ_SYNC_LOG) };
+    await this.db
+      .insert(schema.userPreferences)
+      .values({ userId, category: READ_SYNC, data, updatedAt: now })
       .onConflictDoUpdate({ target: [schema.userPreferences.userId, schema.userPreferences.category], set: { data, updatedAt: now } });
   }
 }

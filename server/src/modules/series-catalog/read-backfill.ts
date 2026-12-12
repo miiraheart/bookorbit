@@ -18,9 +18,10 @@ export function shelfTarget(shelves: string[]): { shelf: 'read' | 'currently-rea
   return null;
 }
 
-/** Statuses a shelf may raise: nothing yet, unread or wanted, and reading once the shelf says read. Nothing else is touched. */
-function raisable(current: string, to: 'read' | 'reading'): boolean {
-  return current === 'unread' || current === 'want_to_read' || (current === 'reading' && to === 'read');
+/** A shelf only moves a copy that is unread and was not set by hand: Mira's rule, unread to read or reading, nothing else. */
+function raisable(current: { status: string; source?: string } | undefined): boolean {
+  if (!current) return true;
+  return current.status === 'unread' && current.source !== 'manual';
 }
 
 /**
@@ -31,7 +32,7 @@ function raisable(current: string, to: 'read' | 'reading'): boolean {
 export function planReadBackfill(
   items: ShelfItem[],
   books: LibraryBookRef[],
-  statuses: Map<number, { status: string }>,
+  statuses: Map<number, { status: string; source?: string }>,
 ): { changes: ReadBackfillChange[]; matched: number; unchanged: number; unmatched: number } {
   const changes = new Map<number, ReadBackfillChange>();
   let matched = 0;
@@ -57,7 +58,7 @@ export function planReadBackfill(
       const current = statuses.get(bookId)?.status ?? 'unread';
       const earlier = changes.get(bookId);
       if (earlier && earlier.to === 'read') continue;
-      if (!raisable(current, target.to)) {
+      if (!raisable(statuses.get(bookId))) {
         unchanged += 1;
         continue;
       }

@@ -82,6 +82,13 @@ const FIELD = 'h-8 w-full rounded-md border border-input bg-background px-2 text
             </label>
           </div>
         </fieldset>
+        <label v-if="form.readSync !== null" class="flex items-start gap-2" data-testid="series-settings-read-sync">
+          <input v-model="form.readSync" type="checkbox" class="mt-0.5 size-4 accent-primary" />
+          <span>
+            {{ st('settings.readSync') }}
+            <span class="block text-xs text-muted-foreground">{{ st('settings.readSyncHint') }}</span>
+          </span>
+        </label>
         <Button type="submit" :disabled="busy" data-testid="series-settings-save">{{ st('settings.save') }}</Button>
       </form>
     </SheetContent>

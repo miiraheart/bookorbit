@@ -241,6 +241,28 @@ export interface SeriesSettings {
   digestDay: number;
   /** Hour of the day, server time. */
   digestHour: number;
+  /**
+   * Keep marking books from her Goodreads shelves after the first catch-up: null until she has
+   * confirmed that catch-up once, then on until she turns it off.
+   */
+  readSync: boolean | null;
 }
 
-export const DEFAULT_SERIES_SETTINGS: SeriesSettings = { stalledDays: SERIES_STALLED_DAYS_DEFAULT, digestEnabled: true, digestDay: 0, digestHour: 9 };
+/** One status the Goodreads read sync changed, for the list of what it did. */
+export interface ReadSyncChange {
+  bookId: number;
+  title: string;
+  from: string;
+  to: "read" | "reading";
+  at: string;
+  /** The first catch-up she confirmed, or a later sync on its own. */
+  origin: "catch-up" | "sync";
+}
+
+export interface ReadSyncState {
+  enabled: boolean | null;
+  /** Newest first, at most 200. */
+  changes: ReadSyncChange[];
+}
+
+export const DEFAULT_SERIES_SETTINGS: SeriesSettings = { stalledDays: SERIES_STALLED_DAYS_DEFAULT, digestEnabled: true, digestDay: 0, digestHour: 9, readSync: null };

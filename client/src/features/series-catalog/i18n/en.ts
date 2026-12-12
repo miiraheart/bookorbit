@@ -95,6 +95,9 @@ export const EN = {
       to: { read: 'read', reading: 'reading' },
       confirm: 'This marks {count, plural, one {# book} other {# books}} in your library as listed above. Statuses you set yourself stay as they are.',
       confirmApply: 'Yes, mark them',
+      recent: 'Marked from Goodreads',
+      automatic: 'automatic',
+      syncOff: 'Marking new Goodreads reads is off in the series settings.',
       cancel: 'Cancel',
     },
     followPrompt: {
@@ -118,6 +121,8 @@ export const EN = {
     days: { '0': 'Sunday', '1': 'Monday', '2': 'Tuesday', '3': 'Wednesday', '4': 'Thursday', '5': 'Friday', '6': 'Saturday' },
     save: 'Save',
     saved: 'Settings saved',
+    readSync: 'Keep marking books from my Goodreads shelves',
+    readSyncHint: 'A book newly on your "read" or "currently reading" shelf marks its unread copies here, with a notification. A status you set yourself is never changed.',
   },
   continueShelf: {
     empty: 'Nothing to continue. Finish a book of a series and the next one shows up here.',
@@ -146,6 +151,7 @@ export const EN = {
     empty: 'No volumes match these filters.',
     pending: '{count, plural, one {# book to confirm} other {# books to confirm}}',
     next: 'Next',
+    prequel: 'Prequel, optional',
     novella: 'Novella',
     omnibus: 'Omnibus {range}',
     companion: 'Companion',

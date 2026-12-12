@@ -3,11 +3,12 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Loader2 } from '@lucide/vue'
-import type { ReadBackfillReport } from '@bookorbit/types'
+import type { ReadBackfillReport, ReadSyncState } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { formatDate } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
-import { runReadBackfill } from '../api/seriesCatalog.api'
+import { fetchReadSync, runReadBackfill } from '../api/seriesCatalog.api'
 import { SERIES_CATALOG_MESSAGE_ROOT } from '../i18n'
 
 /** Her Goodreads "read" and "currently reading" shelves onto the library: checked first, then applied. */
@@ -20,6 +21,7 @@ const open = ref(false)
 const busy = ref(false)
 const report = ref<ReadBackfillReport | null>(null)
 const confirming = ref(false)
+const sync = ref<ReadSyncState | null>(null)
 
 async function run(dryRun: boolean) {
   busy.value = true
@@ -28,6 +30,7 @@ async function run(dryRun: boolean) {
     if (dryRun) report.value = result
     else {
       toast.success(st('mySeries.backfill.done', { count: result.changes.length }))
+      void loadSync()
       open.value = false
       report.value = null
       confirming.value = false
@@ -40,9 +43,18 @@ async function run(dryRun: boolean) {
   }
 }
 
+async function loadSync() {
+  try {
+    sync.value = await fetchReadSync()
+  } catch {
+    sync.value = null
+  }
+}
+
 function handleOpen() {
   open.value = true
   confirming.value = false
+  void loadSync()
   void run(true)
 }
 </script>
@@ -80,6 +92,18 @@ function handleOpen() {
             </div>
           </div>
         </template>
+        <section v-if="sync && sync.changes.length" class="space-y-2 border-t border-border pt-3" data-testid="read-sync-log">
+          <h3 class="font-medium">{{ st('mySeries.backfill.recent') }}</h3>
+          <p v-if="sync.enabled === false" class="text-xs text-muted-foreground">{{ st('mySeries.backfill.syncOff') }}</p>
+          <ul class="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border">
+            <li v-for="change in sync.changes" :key="`${change.bookId}-${change.at}`" class="flex justify-between gap-2 px-2 py-1.5">
+              <span class="min-w-0 truncate">{{ change.title }}</span>
+              <span class="shrink-0 text-xs text-muted-foreground">
+                {{ st(`mySeries.backfill.to.${change.to}`) }} · {{ formatDate(new Date(change.at)) }}{{ change.origin === 'sync' ? ` · ${st('mySeries.backfill.automatic')}` : '' }}
+              </span>
+            </li>
+          </ul>
+        </section>
       </div>
     </SheetContent>
   </Sheet>

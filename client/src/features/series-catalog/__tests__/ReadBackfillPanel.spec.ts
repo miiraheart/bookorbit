@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { ReadBackfillReport } from '@bookorbit/types'
+import type { ReadBackfillReport, ReadSyncState } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { installSeriesCatalogMessages } from '../i18n'
 import ReadBackfillPanel from '../components/ReadBackfillPanel.vue'
@@ -10,7 +10,10 @@ vi.mock('@/components/ui/sheet', async () => {
   const Pass = defineComponent({ setup: (_props, { slots }) => () => h('div', slots.default?.()) })
   return { Sheet: Pass, SheetContent: Pass, SheetDescription: Pass, SheetHeader: Pass, SheetTitle: Pass }
 })
-vi.mock('../api/seriesCatalog.api', () => ({ runReadBackfill: vi.fn<(dryRun: boolean) => Promise<ReadBackfillReport>>() }))
+vi.mock('../api/seriesCatalog.api', () => ({
+  runReadBackfill: vi.fn<(dryRun: boolean) => Promise<ReadBackfillReport>>(),
+  fetchReadSync: vi.fn<() => Promise<ReadSyncState>>(() => Promise.resolve({ enabled: null, changes: [] })),
+}))
 
 import { runReadBackfill } from '../api/seriesCatalog.api'
 

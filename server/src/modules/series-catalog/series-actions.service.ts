@@ -37,8 +37,10 @@ export class SeriesActionsService {
     return this.settingsRepository.get(userId);
   }
 
-  async saveSettings(userId: number, settings: SeriesSettings): Promise<SeriesSettings> {
-    await this.settingsRepository.save(userId, settings);
+  /** Read sync is turned on only by her first confirmed catch-up (so nothing is marked unseen); after that she switches it. */
+  async saveSettings(userId: number, settings: Omit<SeriesSettings, 'readSync'> & { readSync?: boolean }): Promise<SeriesSettings> {
+    const current = await this.settingsRepository.get(userId);
+    await this.settingsRepository.save(userId, { ...settings, readSync: current.readSync === null ? null : (settings.readSync ?? current.readSync) });
     return this.settingsRepository.get(userId);
   }
 

@@ -127,6 +127,14 @@ describe('NotificationPreferences', () => {
     expect(wrapper.findAllComponents(NotificationLevelSegmented).some((c) => c.props('category') === 'watches')).toBe(true)
   })
 
+  it('lists the Goodreads reads category on its own, unmuted and pushing by default', () => {
+    const wrapper = shallowMount(NotificationPreferences, { props: { embedded: true } })
+
+    expect(categoryLabels(wrapper)).toContain(t('notifications.preferences.categories.readSync.label'))
+    expect(pushSwitch(wrapper, 'readSync').props('modelValue')).toBe(true)
+    expect(wrapper.findAllComponents(NotificationLevelSegmented).some((c) => c.props('category') === 'readSync')).toBe(true)
+  })
+
   it('shows the category push defaults', () => {
     const wrapper = shallowMount(NotificationPreferences, { props: { embedded: true } })
 

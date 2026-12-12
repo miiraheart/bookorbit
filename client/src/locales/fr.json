@@ -15345,6 +15345,10 @@
         "watches": {
           "label": "Auteurs et livres suivis",
           "description": "Lorsqu'un auteur que vous suivez ou un livre que vous surveillez a du nouveau."
+        },
+        "readSync": {
+          "label": "Lectures Goodreads",
+          "description": "Quand des livres ajoutés à vos étagères Goodreads sont marqués lus ou en cours dans votre bibliothèque."
         }
       },
       "push": {

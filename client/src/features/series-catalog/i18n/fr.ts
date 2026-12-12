@@ -96,6 +96,9 @@ export const FR: typeof EN = {
       to: { read: 'lu', reading: 'en cours' },
       confirm: 'Cela marque {count, plural, one {# livre} other {# livres}} de votre bibliothèque comme indiqué ci-dessus. Les statuts que vous avez choisis vous-même ne changent pas.',
       confirmApply: 'Oui, les marquer',
+      recent: 'Marqués depuis Goodreads',
+      automatic: 'automatique',
+      syncOff: 'Le marquage des nouvelles lectures Goodreads est désactivé dans les réglages des séries.',
       cancel: 'Annuler',
     },
     followPrompt: {
@@ -119,6 +122,8 @@ export const FR: typeof EN = {
     days: { '0': 'Dimanche', '1': 'Lundi', '2': 'Mardi', '3': 'Mercredi', '4': 'Jeudi', '5': 'Vendredi', '6': 'Samedi' },
     save: 'Enregistrer',
     saved: 'Réglages enregistrés',
+    readSync: 'Continuer à marquer les livres depuis mes étagères Goodreads',
+    readSyncHint: 'Un livre ajouté à votre étagère « lu » ou « en cours » marque ses copies non lues ici, avec une notification. Un statut choisi par vous ne change jamais.',
   },
   continueShelf: {
     empty: 'Rien à poursuivre. Terminez un livre d’une série et le suivant apparaîtra ici.',
@@ -147,6 +152,7 @@ export const FR: typeof EN = {
     empty: 'Aucun tome ne correspond à ces filtres.',
     pending: '{count, plural, one {# livre à confirmer} other {# livres à confirmer}}',
     next: 'Suivant',
+    prequel: 'Préquelle, facultative',
     novella: 'Novella',
     omnibus: 'Intégrale {range}',
     companion: 'Hors série',

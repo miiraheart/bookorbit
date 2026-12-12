@@ -5,6 +5,7 @@ import type {
   ReadBackfillReport,
   SeriesMatchCandidate,
   SeriesRefreshResult,
+  ReadSyncState,
   SeriesSettings,
   SeriesTimeline,
   UpdateSeriesCatalogPayload,
@@ -74,8 +75,13 @@ export function deleteReadingOrder(seriesId: number, orderId: number): Promise<v
   return apiSend(`${BASE}/${seriesId}/orders/${orderId}`, { method: 'DELETE' }, 'seriesCatalog.saveFailed')
 }
 
+/** A preview, or, with her confirm, the catch-up applied. */
 export function runReadBackfill(dryRun: boolean): Promise<ReadBackfillReport> {
-  return apiJson<ReadBackfillReport>(`${BASE}/read-backfill`, jsonBody('POST', { dryRun }), 'seriesCatalog.backfillFailed')
+  return apiJson<ReadBackfillReport>(`${BASE}/read-backfill`, jsonBody('POST', dryRun ? { dryRun } : { dryRun, confirmed: true }), 'seriesCatalog.backfillFailed')
+}
+
+export function fetchReadSync(): Promise<ReadSyncState> {
+  return apiJson<ReadSyncState>(`${BASE}/read-sync`, undefined, 'seriesCatalog.loadFailed')
 }
 
 export function fetchSeriesSettings(): Promise<SeriesSettings> {

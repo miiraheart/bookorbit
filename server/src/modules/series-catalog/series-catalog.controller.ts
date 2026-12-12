@@ -49,6 +49,7 @@ export class SeriesCatalogController {
       digestEnabled: dto.digestEnabled,
       digestDay: dto.digestDay,
       digestHour: dto.digestHour,
+      ...(dto.readSync !== undefined ? { readSync: dto.readSync } : {}),
     });
   }
 
@@ -78,9 +79,14 @@ export class SeriesCatalogController {
   }
 
   /** The reader's own Goodreads read shelves onto her library books. Run with `dryRun` first. */
+  @Get('read-sync')
+  readSync(@CurrentUser() user: RequestUser) {
+    return this.backfill.state(user.id);
+  }
+
   @Post('read-backfill')
   readBackfill(@Body() dto: ReadBackfillDto, @CurrentUser() user: RequestUser) {
-    return this.backfill.run(user.id, dto.dryRun);
+    return this.backfill.run(user.id, dto.dryRun, dto.confirmed === true);
   }
 
   @Patch('volumes/:volumeId')

@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  BookCheck,
   BookPlus,
   Eye,
   FileCog,
@@ -21,7 +22,7 @@ export const NOTIFICATION_CATEGORY_GROUPS = [
   { id: 'library', categories: ['scanning', 'metadata', 'authorEnrichment', 'bulkActions'] },
   { id: 'files', categories: ['fileWriteBack', 'fileRename', 'bulkRename', 'readAloud', 'storyGuides', 'migration'] },
   { id: 'integrations', categories: ['bookDock', 'bookRequests', 'email'] },
-  { id: 'personal', categories: ['achievements', 'watches'] },
+  { id: 'personal', categories: ['achievements', 'watches', 'readSync'] },
 ] as const satisfies ReadonlyArray<{ id: string; categories: readonly NotificationCategory[] }>
 
 export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
@@ -40,4 +41,5 @@ export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIco
   storyGuides: Sparkles,
   achievements: Trophy,
   watches: Eye,
+  readSync: BookCheck,
 }
