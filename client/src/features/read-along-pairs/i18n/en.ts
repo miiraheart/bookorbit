@@ -20,6 +20,12 @@ export const MARKS_EN = {
   pairHintAudiobook: 'Pairs the text with your audiobook',
   pairHintEbook: 'Pairs the narration with your ebook',
   pairHintBook: 'Match this book with its other format to make a read-along',
+  unpairConfirm: {
+    title: '{count, plural, one {Delete this read-along?} other {Delete # read-alongs?}}',
+    description: '{names}: deleted from disk for good. The audiobook and the ebook stay as they are.',
+    confirm: '{count, plural, one {Delete read-along} other {Delete read-alongs}}',
+    cancel: '{count, plural, one {Keep it} other {Keep them}}',
+  },
 }
 
 export const FILTER_EN = {
