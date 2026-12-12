@@ -528,7 +528,20 @@ export interface ReleaseCandidateItem {
 }
 
 /** Distinct enough to act on: an expired tracker session must not look like "nothing found". */
-export const INDEXER_SEARCH_FAILURES = ["unauthorized", "throttled", "timeout", "unreachable", "unsupportedMedium", "error"] as const;
+/**
+ * `credentialUnreadable`: the saved login cannot be decrypted here, so nothing was sent. `noAdapter`: this
+ * install has no adapter for the source type, so nothing was sent.
+ */
+export const INDEXER_SEARCH_FAILURES = [
+  "unauthorized",
+  "throttled",
+  "timeout",
+  "unreachable",
+  "unsupportedMedium",
+  "credentialUnreadable",
+  "noAdapter",
+  "error",
+] as const;
 export type IndexerSearchFailure = (typeof INDEXER_SEARCH_FAILURES)[number];
 
 export interface IndexerSearchQuery {
