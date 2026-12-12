@@ -6,7 +6,8 @@ import type { DiscoverSourceKey } from '@bookorbit/types';
 import { isPrivateOrLocalAddress } from '../../common/utils/ssrf.utils';
 import { appleChartPath } from './discover-apple.config';
 import { APPLE_ORIGIN, LIVRADDICT_ORIGIN, NOOSFERE_ORIGIN, PARIS_ORIGIN, WIKIPEDIA_FR_ORIGIN, type DiscoverOrigin } from './discover.config';
-import { googleBooksOrigin, googleBooksPath, GOOGLE_BOOKS_QUERIES } from './discover-google-books.config';
+import { BNF_HOME_PATH, BNF_ORIGIN } from './discover-bnf.config';
+import { googleBooksOrigin, googleBooksPath, GOOGLE_BOOKS_PUBLISHERS } from './discover-google-books.config';
 import { NOOSFERE_MONTH_PATH } from './discover-noosfere.config';
 import { livraddictPath, LIVRADDICT_TOPS, PARIS_PATH } from './discover-reader-lists.config';
 
@@ -16,11 +17,12 @@ import { livraddictPath, LIVRADDICT_TOPS, PARIS_PATH } from './discover-reader-l
  */
 export const PROXY_SOURCES: Partial<Record<DiscoverSourceKey, { origin: (googleKey: string | null) => DiscoverOrigin; probe: string }>> = {
   'apple-fr': { origin: () => APPLE_ORIGIN, probe: appleChartPath(null) },
-  'google-books': { origin: (key) => googleBooksOrigin(key ?? ''), probe: googleBooksPath(GOOGLE_BOOKS_QUERIES[0].subject) },
+  'google-books': { origin: (key) => googleBooksOrigin(key ?? ''), probe: googleBooksPath(GOOGLE_BOOKS_PUBLISHERS[0].publisher) },
   noosfere: { origin: () => NOOSFERE_ORIGIN, probe: NOOSFERE_MONTH_PATH },
   livraddict: { origin: () => LIVRADDICT_ORIGIN, probe: livraddictPath(LIVRADDICT_TOPS[0].query) },
   paris: { origin: () => PARIS_ORIGIN, probe: PARIS_PATH },
   'wikipedia-prizes': { origin: () => WIKIPEDIA_FR_ORIGIN, probe: '/wiki/Prix_Utopiales' },
+  'bnf-nouveautes': { origin: () => BNF_ORIGIN, probe: BNF_HOME_PATH },
 };
 
 export const canProxy = (key: DiscoverSourceKey) => PROXY_SOURCES[key] !== undefined;
