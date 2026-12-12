@@ -12,6 +12,9 @@ export interface ParsedBook {
   source?: 'goodreads' | 'title';
   /** The French edition's ISBN a store listed it by, kept so a book without a Goodreads match can still be requested. */
   isbn13?: string | null;
+  /** The announced day or month (`YYYY-MM-DD` or `YYYY-MM`), from a publisher source. */
+  releaseDate?: string | null;
+  publisher?: string | null;
 }
 
 const BOOK_ID_RE = /\/book\/show\/(\d+)/;

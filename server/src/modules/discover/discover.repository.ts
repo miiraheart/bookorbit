@@ -35,6 +35,9 @@ export interface StoredDiscoverItem {
   frIsbn13: string | null;
   /** The listed edition's language as its Goodreads page names it, once checked (French prize winners). */
   editionLanguage: string | null;
+  /** The announced day (`YYYY-MM-DD`) or month (`YYYY-MM`), from a publisher source. */
+  releaseDate: string | null;
+  publisher: string | null;
   firstSeenAt: Date;
 }
 
@@ -103,6 +106,8 @@ const entryColumns = {
     frCoverUrl: discoverItems.frCoverUrl,
     frIsbn13: discoverItems.frIsbn13,
     editionLanguage: discoverItems.editionLanguage,
+    releaseDate: discoverItems.releaseDate,
+    publisher: discoverItems.publisher,
   },
 };
 
@@ -154,6 +159,8 @@ export class DiscoverRepository {
               genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
               titleSource: options.titleSource ?? null,
               frIsbn13: book.source === 'title' ? (book.isbn13 ?? null) : null,
+              releaseDate: book.releaseDate ?? null,
+              publisher: book.publisher ?? null,
               updatedAt: now,
             })),
           )
@@ -168,6 +175,8 @@ export class DiscoverRepository {
               avgRating: sql`coalesce(excluded.avg_rating, ${discoverItems.avgRating})`,
               ratingsCount: sql`coalesce(excluded.ratings_count, ${discoverItems.ratingsCount})`,
               publishedYear: sql`coalesce(excluded.published_year, ${discoverItems.publishedYear})`,
+              releaseDate: sql`coalesce(excluded.release_date, ${discoverItems.releaseDate})`,
+              publisher: sql`coalesce(excluded.publisher, ${discoverItems.publisher})`,
               language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),

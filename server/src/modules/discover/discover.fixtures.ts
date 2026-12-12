@@ -20,6 +20,8 @@ export function discoverItem(overrides: Partial<StoredDiscoverItem> = {}): Store
     frCoverUrl: null,
     frIsbn13: null,
     editionLanguage: null,
+    releaseDate: null,
+    publisher: null,
     firstSeenAt: new Date('2026-12-01T00:00:00Z'),
     ...overrides,
   };

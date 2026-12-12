@@ -30,6 +30,9 @@ export const discoverItems = pgTable(
     editionLanguage: varchar('edition_language', { length: 32 }),
     /** The source whose title and cover the book shows: the highest-priority one that listed it. */
     titleSource: varchar('title_source', { length: 32 }),
+    /** The day (`YYYY-MM-DD`) or month (`YYYY-MM`) a publisher announced the book for, as precise as the source gave it. */
+    releaseDate: varchar('release_date', { length: 10 }),
+    publisher: varchar('publisher', { length: 200 }),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

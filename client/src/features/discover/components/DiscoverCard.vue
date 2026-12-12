@@ -12,7 +12,7 @@ import { useDiscoverBulk } from '../composables/useDiscoverBulk'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { searchFor } from '../composables/useDiscoverSheet'
-import { heldBookId } from '../lib/discoverItem'
+import { formatRelease, heldBookId, isUpcoming } from '../lib/discoverItem'
 import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
 import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import DiscoverOwnershipBadge from './DiscoverOwnershipBadge.vue'
@@ -40,6 +40,7 @@ const also = computed(() => alsoNote(dt, props.item))
 const nominee = computed(() => props.item.award?.role === 'nominee')
 const badgeText = computed(() => (props.item.award ? awardYearRole(dt, props.item.award) : badge.value))
 const hidden = useDiscoverHidden()
+const release = computed(() => (isUpcoming(props.item.releaseDate) ? formatRelease(props.item.releaseDate) : null))
 
 function handleOpen() {
   emit('open')
@@ -114,6 +115,9 @@ function handleToggle() {
           <span aria-hidden="true">·</span>
           <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
         </template>
+      </p>
+      <p v-if="release" class="truncate text-[11px] leading-4 font-medium text-primary" :title="dt('releaseDate', { date: release })" data-testid="discover-release-date">
+        {{ dt('releaseDate', { date: release }) }}
       </p>
       <p v-if="item.originalTitle" class="truncate text-[10px] leading-4 text-muted-foreground" :title="item.originalTitle" data-testid="discover-original-title">
         {{ dt('originalTitle', { title: item.originalTitle }) }}

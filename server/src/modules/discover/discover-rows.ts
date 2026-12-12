@@ -119,5 +119,7 @@ export function toDiscoverItem(
     checking: owned.bookIds.length === 0 && owned.checking,
     originalTitle: frenchEdition ? item.title : null,
     matched,
+    releaseDate: item.releaseDate,
+    publisher: item.publisher,
   };
 }

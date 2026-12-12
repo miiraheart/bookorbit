@@ -20,7 +20,7 @@ import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { searchFor, seenItem } from '../composables/useDiscoverSheet'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-import { heldBookId } from '../lib/discoverItem'
+import { formatRelease, heldBookId } from '../lib/discoverItem'
 import { appearanceLine } from '../lib/discoverLabels'
 import { coverOf } from '@/features/goodreads/lib/cover'
 
@@ -57,6 +57,7 @@ const why = computed(() => {
   return [...new Set(lines)]
 })
 const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-detail', params: { id: book.detail.value.authorId } } : null))
+const release = computed(() => formatRelease(item.value?.releaseDate ?? null))
 const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
@@ -147,6 +148,8 @@ function handleReload() {
                 {{ dt('sheet.average', { rating: formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) }}
                 <span v-if="item.ratingsCount" class="text-muted-foreground">{{ dt('sheet.averageCount', { count: item.ratingsCount }) }}</span>
               </p>
+              <p v-if="release" class="mt-2 text-sm" data-testid="discover-sheet-release">{{ dt('sheet.releaseDate', { date: release }) }}</p>
+              <p v-if="item.publisher" class="mt-1 text-sm text-muted-foreground" data-testid="discover-sheet-publisher">{{ dt('sheet.publisher', { publisher: item.publisher }) }}</p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
