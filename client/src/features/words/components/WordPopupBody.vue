@@ -12,7 +12,7 @@ const { wt, d } = useWordsI18n()
 
 const p = props.popup
 const translations = computed(() => p.result.value?.translations.slice(0, 3) ?? [])
-const topCount = computed(() => translations.value[0]?.count ?? 0)
+const topCount = computed(() => Math.max(0, ...translations.value.map((tr) => tr.count)))
 const examples = computed(() => p.result.value?.examples.slice(0, 3) ?? [])
 const provider = computed(() => p.result.value?.provider ?? null)
 

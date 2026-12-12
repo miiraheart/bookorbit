@@ -84,11 +84,19 @@ export function useWordPopup(options: WordPopupOptions) {
     try {
       const looked = await wordsApi.lookup({ word: context.word, sentence: context.sentence, wordPos: context.wordPos })
       if (id === lookupId) result.value = looked
+      if (id === lookupId && cfi) await findSavedHere(id, cfi)
     } catch (e) {
       if (id === lookupId) error.value = e instanceof Error ? e.message : String(e)
     } finally {
       if (id === lookupId) loading.value = false
     }
+  }
+
+  /** A word already saved at this very spot opens as saved, so saving again cannot add a second highlight. */
+  async function findSavedHere(id: number, cfi: string): Promise<void> {
+    const found = await wordsApi.list({ q: lemma.value, bookId: options.bookId, pageSize: 20 }).catch(() => null)
+    const word = found?.items.find((item) => item.lemma === lemma.value && item.occurrences.some((o) => o.cfi === cfi))
+    if (word && id === lookupId) saved.value = word
   }
 
   function close() {

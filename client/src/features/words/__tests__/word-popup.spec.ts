@@ -117,6 +117,19 @@ describe('word popup', () => {
     expect(wrapper.text()).toContain('Learning')
   })
 
+  it('opens as saved when the word is already saved at this spot, so Save cannot add a second highlight', async () => {
+    const cfi = 'epubcfi(/6/4!/4/2,/1:5,/1:15)'
+    const here = { ...SAVED, occurrences: [{ id: 3, wordId: 7, bookId: 6498, bookTitle: 'B', bookFileId: 24283, surface: 'chuchotait', sentence: 'Elle chuchotait des mots.', cfi, chapterTitle: null, sessionId: null, annotationId: 55, hasAudio: false, createdAt: SAVED.createdAt }] }
+    apiMock.mockImplementation((path, init) => (path.includes('/words?') ? respond({ items: [here], total: 1, page: 1, pageSize: 20 }) : route(path, init)))
+    const { popup, saveHighlight } = setup()
+    await popup.openFor(sentenceRange(), cfi, { x: 0, top: 0, bottom: 0 })
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="word-save"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Saved')
+    expect(saveHighlight).not.toHaveBeenCalled()
+  })
+
   it('asks the AI only when the button is pressed, and labels the answer as not from Reverso', async () => {
     const { popup } = setup()
     await popup.openFor(sentenceRange(), null, { x: 0, top: 0, bottom: 0 })
