@@ -17,6 +17,8 @@ import SeriesCover from './SeriesCover.vue'
 const props = defineProps<{
   row: SeriesVolumeRow
   isNext: boolean
+  /** An optional volume she passed while reading on. */
+  skipped?: boolean
   selecting: boolean
   selected: boolean
   canRequest: boolean
@@ -88,6 +90,7 @@ const chips = computed(() =>
         <span v-if="kindLabel" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">{{ kindLabel }}</span>
         <span v-if="row.hidden" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">{{ st('timeline.hidden') }}</span>
         <span v-if="isNext" class="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{{ st('timeline.next') }}</span>
+        <span v-else-if="skipped" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground" data-testid="series-skipped">{{ st('timeline.skipped') }}</span>
         <span v-else-if="prequel" class="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground" data-testid="series-prequel">{{ st('timeline.prequel') }}</span>
       </p>
       <p class="flex flex-wrap items-center gap-1.5 text-xs">

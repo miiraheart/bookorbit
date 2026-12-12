@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { errorMessage } from '@/lib/api-json'
 import { addSeriesVolume, linkVolumeBook, unlinkVolumeBook, updateSeriesCatalog, updateSeriesVolume } from '../api/seriesCatalog.api'
 import { SERIES_CATALOG_MESSAGE_ROOT } from '../i18n'
+import SeriesMergeSiblings from './SeriesMergeSiblings.vue'
 
 /**
  * Fixes to a series, each kept through every refresh: the series itself (its Hardcover id, ended,
@@ -128,6 +129,11 @@ function handleOpenChange(open: boolean) {
 }
 
 const FIELD = 'h-8 w-full rounded-md border border-input bg-background px-2 text-sm'
+
+function handleMerged() {
+  emit('saved')
+  emit('close')
+}
 </script>
 
 <template>
@@ -207,6 +213,7 @@ const FIELD = 'h-8 w-full rounded-md border border-input bg-background px-2 text
         </template>
         <Button type="submit" :disabled="busy" data-testid="fix-save">{{ st('fix.save') }}</Button>
       </form>
+      <SeriesMergeSiblings v-if="mode === 'series' && timeline.siblings.length" :timeline="timeline" @merged="handleMerged" />
       <section v-if="mode === 'volume' && volume" class="space-y-2 border-t border-border p-4 text-sm">
         <p class="font-medium">{{ st('fix.links') }}</p>
         <ul class="space-y-1">

@@ -1,5 +1,5 @@
 {
-  "id": "703abe2f-1d87-4508-a039-a17f9c7f1df4",
+  "id": "f7da391e-2aa2-44c5-8d9d-8299a173ff45",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -7450,6 +7450,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "catalog_authors": {
+          "name": "catalog_authors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "created_at": {
           "name": "created_at",

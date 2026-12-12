@@ -26,6 +26,24 @@ export interface SeriesDraft {
   name: string;
   isCompleted: boolean | null;
   volumes: VolumeDraft[];
+  /** The series' authors: whoever writes at least a fifth of its main books, most books first, then series order. */
+  authors: string[];
+}
+
+export function seriesAuthorsOf(volumes: VolumeDraft[]): string[] {
+  const main = volumes.filter((volume) => volume.kind === 'main').sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9));
+  const count = new Map<string, { books: number; first: number }>();
+  main.forEach((volume, index) => {
+    for (const author of volume.authors) {
+      const held = count.get(author);
+      count.set(author, { books: (held?.books ?? 0) + 1, first: held?.first ?? index });
+    }
+  });
+  return [...count]
+    .filter(([, value]) => value.books >= Math.max(1, main.length / 5))
+    .sort((a, b) => b[1].books - a[1].books || a[1].first - b[1].first)
+    .slice(0, 3)
+    .map(([name]) => name);
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,10 +121,12 @@ export function mapSeries(record: HardcoverSeriesRecord): SeriesDraft {
     (volume): volume is VolumeDraft => volume !== null,
   );
   const seen = new Set<number>();
+  const unique = volumes.filter((volume) => !seen.has(volume.hardcoverBookId) && seen.add(volume.hardcoverBookId));
   return {
     hardcoverSeriesId: record.id,
     name: record.name,
     isCompleted: record.is_completed,
-    volumes: volumes.filter((volume) => !seen.has(volume.hardcoverBookId) && seen.add(volume.hardcoverBookId)),
+    volumes: unique,
+    authors: seriesAuthorsOf(unique),
   };
 }

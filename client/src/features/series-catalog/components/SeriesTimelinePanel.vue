@@ -238,6 +238,7 @@ onMounted(() => {
           :key="row.id"
           :row="row"
           :is-next="row.id === timeline.nextVolumeId"
+          :skipped="timeline.skippedVolumeIds.includes(row.id)"
           :selecting="selection.selecting.value"
           :selected="selection.isSelected(`vol-${row.id}`)"
           :can-request="canRequest"

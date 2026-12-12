@@ -129,6 +129,7 @@ export class SeriesCatalogService {
     const added = await this.repository.applyDrafts(row.id, draft.volumes);
     await this.repository.updateSeries(row.id, {
       hardcoverSeriesId: draft.hardcoverSeriesId,
+      catalogAuthors: draft.authors,
       catalogCheckedAt: new Date(),
       ...(row.completedPinned ? {} : { isCompleted: draft.isCompleted }),
     });

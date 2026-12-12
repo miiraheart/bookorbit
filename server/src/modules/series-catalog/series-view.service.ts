@@ -19,9 +19,10 @@ import { SeriesCatalogRepository, type SeriesRow, type VolumeRow } from './serie
 import { SeriesFactsRepository, type MembershipFact } from './series-facts.repository';
 import { SeriesOrdersRepository } from './series-orders.repository';
 import { SeriesSettingsRepository } from './series-settings.repository';
-import { buildVolumeRows, nextToRead, orderRows, progressOf, type BookFacts, type ShelfFacts } from './series-state';
+import { mergeVolumeRows, seriesAuthors } from './my-series-groups';
+import { buildVolumeRows, nextToRead, orderRows, progressOf, skippedOptional, type BookFacts, type ShelfFacts } from './series-state';
 
-interface SeriesComputed {
+export interface SeriesComputed {
   series: SeriesRow;
   rows: SeriesVolumeRow[];
   lastActivityAt: Date | null;
@@ -74,6 +75,20 @@ export function syntheticVolumes(seriesId: number, members: MembershipFact[]): {
 }
 
 /**
+ * Library series that are one Hardcover series, together: the one holding most of her copies first.
+ * A series not linked to Hardcover stands alone.
+ */
+export function groupByCatalogue(computed: SeriesComputed[]): SeriesComputed[][] {
+  const groups = new Map<string, SeriesComputed[]>();
+  for (const entry of computed) {
+    const key = entry.series.hardcoverSeriesId ? `hc:${entry.series.hardcoverSeriesId}` : `own:${entry.series.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+  const copies = (entry: SeriesComputed) => entry.rows.reduce((sum, row) => sum + row.bookIds.length, 0);
+  return [...groups.values()].map((group) => [...group].sort((a, b) => copies(b) - copies(a) || a.series.id - b.series.id));
+}
+
+/**
  * The series screens: one series as a timeline, every series sorted into "My series" buckets, and
  * the strip on a book's page. Everything is computed from the catalogue and the reader's own data.
  */
@@ -103,10 +118,16 @@ export class SeriesViewService {
     const follow = follows.series.get(seriesId);
     const pending = (await this.catalog.pendingMatches(seriesId)).length;
     const names = await this.facts.seriesNames([seriesId]);
+    const siblings = series.hardcoverSeriesId
+      ? (await this.catalog.findSeriesByHardcoverId(series.hardcoverSeriesId))
+          .filter((entry) => entry.id !== seriesId)
+          .map((entry) => ({ id: entry.id, name: entry.name }))
+      : [];
     return {
       seriesId,
       name: series.name,
-      authors: names.get(seriesId)?.authors ?? [],
+      authors: seriesAuthors(series.catalogAuthors, names.get(seriesId)?.authors ?? []),
+      siblings,
       hardcoverSeriesId: series.hardcoverSeriesId,
       hardcoverUrl: series.hardcoverSeriesId ? `https://hardcover.app/id/series/${series.hardcoverSeriesId}` : null,
       isCompleted: series.isCompleted,
@@ -114,6 +135,7 @@ export class SeriesViewService {
       totalOverride: series.totalOverride,
       progress: progressOf(rows, series.totalOverride),
       nextVolumeId: nextToRead(ordered)?.id ?? null,
+      skippedVolumeIds: [...skippedOptional(ordered)],
       volumes: ordered,
       orders: [
         { key: 'series', name: 'series', custom: false },
@@ -131,26 +153,29 @@ export class SeriesViewService {
     const follows = await this.facts.follows(user.id);
     const names = await this.facts.seriesNames(computed.map((entry) => entry.series.id));
     const { stalledDays } = await this.settings.get(user.id);
-    const rows: MySeriesRow[] = computed.map((entry) => {
-      const progress = progressOf(entry.rows, entry.series.totalOverride);
-      const next = nextToRead(entry.rows);
+    const rows: MySeriesRow[] = groupByCatalogue(computed).map((group) => {
+      const primary = group[0]!;
+      const volumes = group.length > 1 ? mergeVolumeRows(group.map((entry) => entry.rows)) : primary.rows;
+      const progress = progressOf(volumes, primary.series.totalOverride);
+      const next = nextToRead(volumes);
+      const activity = Math.max(0, ...group.map((entry) => entry.lastActivityAt?.getTime() ?? 0));
+      const lastActivityAt = activity > 0 ? new Date(activity) : null;
+      const owned = volumes.find((row) => row.bookIds.length > 0);
       return {
-        seriesId: entry.series.id,
-        name: entry.series.name,
-        authors: names.get(entry.series.id)?.authors ?? [],
-        bucket: bucketOf({
-          rows: entry.rows,
-          progress,
-          next,
-          isCompleted: entry.series.isCompleted,
-          lastActivityAt: entry.lastActivityAt,
-          now: this.now(),
-          stalledDays,
-        }),
+        seriesId: primary.series.id,
+        seriesIds: group.map((entry) => entry.series.id),
+        name: primary.series.name,
+        authors: seriesAuthors(
+          primary.series.catalogAuthors,
+          group.flatMap((entry) => names.get(entry.series.id)?.authors ?? []),
+        ),
+        coverBookId: owned?.bookIds[0] ?? null,
+        coverUrl: next?.coverUrl ?? volumes.find((row) => row.coverUrl)?.coverUrl ?? null,
+        bucket: bucketOf({ rows: volumes, progress, next, isCompleted: primary.series.isCompleted, lastActivityAt, now: this.now(), stalledDays }),
         progress,
         next: next ? this.nextOf(next) : null,
-        lastActivityAt: entry.lastActivityAt?.toISOString() ?? null,
-        followed: follows.series.has(entry.series.id),
+        lastActivityAt: lastActivityAt?.toISOString() ?? null,
+        followed: group.some((entry) => follows.series.has(entry.series.id)),
       };
     });
     rows.sort((a, b) => (b.lastActivityAt ?? '').localeCompare(a.lastActivityAt ?? '') || a.name.localeCompare(b.name));

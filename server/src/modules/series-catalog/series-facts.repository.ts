@@ -142,10 +142,10 @@ export class SeriesFactsRepository {
     if (seriesIds.length === 0) return new Map();
     const rows = await this.db.execute<{ id: number; name: string; authors: string[] | null }>(sql`
       SELECT s.id, s.name,
-        ARRAY(SELECT DISTINCT a.name FROM ${schema.bookSeriesMemberships} m
+        ARRAY(SELECT a.name FROM ${schema.bookSeriesMemberships} m
               JOIN ${schema.bookAuthors} ba ON ba.book_id = m.book_id AND ba.display_order = 0
               JOIN ${schema.authors} a ON a.id = ba.author_id
-              WHERE m.series_id = s.id LIMIT 3) AS authors
+              WHERE m.series_id = s.id GROUP BY a.name ORDER BY count(*) DESC, a.name LIMIT 6) AS authors
       FROM ${schema.bookSeries} s WHERE s.id IN (${sql.join(
         seriesIds.map((id) => sql`${id}`),
         sql`, `,

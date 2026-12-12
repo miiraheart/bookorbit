@@ -91,3 +91,8 @@ export function fetchSeriesSettings(): Promise<SeriesSettings> {
 export function saveSeriesSettings(settings: SeriesSettings): Promise<SeriesSettings> {
   return apiJson<SeriesSettings>(`${BASE}/settings`, jsonBody('PUT', settings), 'seriesCatalog.saveFailed')
 }
+
+/** Merges library series into one, through the library's own series merge. */
+export function mergeLibrarySeries(targetSeriesId: number, sourceSeriesIds: number[]): Promise<unknown> {
+  return apiJson<unknown>('/api/v1/entity-manager/series/merge', jsonBody('POST', { targetEntityId: targetSeriesId, sourceEntityIds: sourceSeriesIds }), 'seriesCatalog.saveFailed')
+}

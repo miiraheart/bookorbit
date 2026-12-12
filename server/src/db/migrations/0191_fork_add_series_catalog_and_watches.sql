@@ -154,6 +154,7 @@ ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "is_completed" boolean;--> st
 ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "completed_pinned" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "total_override" integer;--> statement-breakpoint
 ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "catalog_checked_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "book_series" ADD COLUMN IF NOT EXISTS "catalog_authors" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "watches" ADD COLUMN IF NOT EXISTS "patience_days" integer;--> statement-breakpoint
 ALTER TABLE "watch_tracks" ADD COLUMN IF NOT EXISTS "upgrade_from_book_id" integer;--> statement-breakpoint
 ALTER TABLE "watch_tracks" ADD COLUMN IF NOT EXISTS "patience_steps" integer DEFAULT 0 NOT NULL;--> statement-breakpoint

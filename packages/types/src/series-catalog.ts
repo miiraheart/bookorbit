@@ -86,6 +86,10 @@ export interface SeriesTimeline {
   progress: SeriesProgress;
   /** The next volume to read, in the chosen order. */
   nextVolumeId: number | null;
+  /** Optional volumes (novellas, a prequel) she passed while reading on: shown as skipped, optional. */
+  skippedVolumeIds: number[];
+  /** Other library series linked to the same Hardcover series, which she can merge into this one. */
+  siblings: { id: number; name: string }[];
   volumes: SeriesVolumeRow[];
   orders: SeriesReadingOrderSummary[];
   /** The order the volumes are listed in. */
@@ -205,8 +209,13 @@ export interface MySeriesNext {
 
 export interface MySeriesRow {
   seriesId: number;
+  /** Every library series this row stands for: two local series that are one Hardcover series show as one row. */
+  seriesIds: number[];
   name: string;
   authors: string[];
+  /** The cover: her first owned volume, else the next volume's catalogue cover. */
+  coverBookId: number | null;
+  coverUrl: string | null;
   bucket: MySeriesBucket;
   progress: SeriesProgress;
   next: MySeriesNext | null;

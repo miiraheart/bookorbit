@@ -230,19 +230,41 @@ export function isPrequel(row: Pick<SeriesVolumeRow, 'kind' | 'position'>): bool
   return row.kind === 'main' && row.position !== null && row.position < 1;
 }
 
+/** A volume read when she likes, never pushed as next: a prequel, or a novella she does not have. */
+export function isOptional(row: SeriesVolumeRow): boolean {
+  const owned = HAVE.has(row.ebook.state) || HAVE.has(row.audiobook.state);
+  return isPrequel(row) || (row.kind === 'novella' && !owned);
+}
+
 /**
  * What she reads next, in this order among the volumes that count: the first unread one after the
- * furthest she has read. With nothing read yet, the first unread one, except a prequel when she
- * already owns a later main volume (a prequel is offered as optional, never as next). With nothing
- * unread after her furthest read one, the first unread volume she skipped, prequels aside.
+ * furthest she has read, optional ones (a prequel, a novella she does not have) passed over while a
+ * main volume remains. With nothing read yet, the first unread one, except a prequel when she
+ * already owns a later main volume. With nothing unread after her furthest read one, the first main
+ * volume she skipped. Novellas still count toward complete.
  */
 export function nextToRead(rows: SeriesVolumeRow[]): SeriesVolumeRow | null {
   const counted = rows.filter(countsTowardComplete);
   const unread = (row: SeriesVolumeRow) => row.read !== 'read';
   const furthest = counted.map((row) => row.read).lastIndexOf('read');
-  if (furthest >= 0) return counted.slice(furthest + 1).find(unread) ?? counted.find((row) => unread(row) && !isPrequel(row)) ?? null;
+  if (furthest >= 0) {
+    const after = counted.slice(furthest + 1).filter(unread);
+    return after.find((row) => !isOptional(row)) ?? after[0] ?? counted.find((row) => unread(row) && row.kind === 'main' && !isPrequel(row)) ?? null;
+  }
   const ownsLater = counted.some((row) => !isPrequel(row) && row.kind === 'main' && (HAVE.has(row.ebook.state) || HAVE.has(row.audiobook.state)));
   return counted.find((row) => unread(row) && !(ownsLater && isPrequel(row))) ?? null;
+}
+
+/** Unread volumes behind the furthest one she read that are optional: shown as "skipped, optional". */
+export function skippedOptional(rows: SeriesVolumeRow[]): Set<number> {
+  const counted = rows.filter(countsTowardComplete);
+  const furthest = counted.map((row) => row.read).lastIndexOf('read');
+  return new Set(
+    counted
+      .slice(0, Math.max(0, furthest))
+      .filter((row) => row.read !== 'read' && (row.kind === 'novella' || isPrequel(row)))
+      .map((row) => row.id),
+  );
 }
 
 /** "publication" lists by release date, dateless last; "series" by position. A custom order lists its ids first. */

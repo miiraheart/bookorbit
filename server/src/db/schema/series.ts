@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgTable, primaryKey, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, jsonb, pgTable, primaryKey, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 
 import type { SeriesUnit } from '@bookorbit/types';
 
@@ -24,6 +24,8 @@ export const bookSeries = pgTable(
     /** A person's own count of volumes, over the catalogue's. */
     totalOverride: integer('total_override'),
     catalogCheckedAt: timestamp('catalog_checked_at', { withTimezone: true }),
+    /** The series' authors as Hardcover lists them, main author first. */
+    catalogAuthors: jsonb('catalog_authors').$type<string[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

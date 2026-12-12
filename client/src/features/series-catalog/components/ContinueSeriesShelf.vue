@@ -29,7 +29,8 @@ const shown = computed(() =>
 )
 
 function cover(row: MySeriesRow): string | null {
-  return row.next?.coverBookId ? coverUrl(row.next.coverBookId) : (row.next?.coverUrl ?? null)
+  if (row.next?.coverBookId) return coverUrl(row.next.coverBookId)
+  return row.next?.coverUrl ?? (row.coverBookId ? coverUrl(row.coverBookId) : row.coverUrl)
 }
 
 function handleUpNext(bookId: number) {

@@ -69,6 +69,8 @@ const timeline: SeriesTimeline = {
   totalOverride: null,
   progress: { total: 3, read: 1, ebook: 1, audiobook: 1 },
   nextVolumeId: 2,
+  skippedVolumeIds: [],
+  siblings: [],
   volumes: [
     row(1, { read: 'read', ebook: chip('owned', 10), audiobook: chip('owned', 11), bookIds: [10, 11], readAlong: true }),
     row(2, {}),

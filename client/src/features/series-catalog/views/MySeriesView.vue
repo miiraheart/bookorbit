@@ -73,8 +73,8 @@ function nextText(row: MySeriesRow): string | null {
 }
 
 function cover(row: MySeriesRow): string | null {
-  if (row.next?.coverBookId) return coverUrl(row.next.coverBookId)
-  return row.next?.coverUrl ?? null
+  if (row.coverBookId) return coverUrl(row.coverBookId)
+  return row.coverUrl
 }
 
 function handleGet(row: MySeriesRow) {

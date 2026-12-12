@@ -33,6 +33,11 @@ export class SeriesCatalogRepository {
     return this.db.select().from(bookSeries).where(inArray(bookSeries.id, seriesIds));
   }
 
+  /** Library series linked to one Hardcover series. */
+  findSeriesByHardcoverId(hardcoverSeriesId: number): Promise<SeriesRow[]> {
+    return this.db.select().from(bookSeries).where(eq(bookSeries.hardcoverSeriesId, hardcoverSeriesId));
+  }
+
   /** The library books of a series, with the identifiers matching can use. */
   async findMembers(seriesId: number): Promise<MemberRow[]> {
     const rows = await this.db.execute<{

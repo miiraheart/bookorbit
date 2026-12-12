@@ -2,7 +2,7 @@ import type { SeriesVolumeRow } from '@bookorbit/types';
 
 import { bucketOf } from './series-buckets';
 import type { VolumeRow } from './series-catalog.repository';
-import { buildVolumeRows, nextToRead, orderRows, progressOf, type SeriesStateInput } from './series-state';
+import { buildVolumeRows, nextToRead, orderRows, progressOf, skippedOptional, type SeriesStateInput } from './series-state';
 
 function volume(id: number, position: number | null, extra: Partial<VolumeRow> = {}): VolumeRow {
   return {
@@ -171,6 +171,28 @@ describe('series volume state', () => {
     expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'unread')])).toMatchObject({ id: 0 });
     expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'read'), row(2, 2, 'unread'), row(3, 3, 'read')])).toMatchObject({ id: 2 });
     expect(nextToRead([row(0, 0, 'unread'), row(1, 1, 'read')])).toBeNull();
+  });
+
+  it('passes skipped and unowned novellas for her next main volume, as in A Court of Thorns and Roses', () => {
+    const chip = (state: string) => ({ state, bookId: null, requestId: null, requestStatus: null, releaseDate: null, coveredBy: null });
+    const vol = (id: number, position: number, kind: string, read: string, owned = false) =>
+      ({ id, position, kind, hidden: false, read, ebook: chip(owned ? 'owned' : 'out'), audiobook: chip('out') }) as never;
+    const acotar = [
+      vol(1, 1, 'main', 'read', true),
+      vol(2, 2, 'main', 'read', true),
+      vol(21, 2.1, 'novella', 'unread', true),
+      vol(3, 3, 'main', 'read', true),
+      vol(4, 4, 'main', 'read', true),
+      vol(5, 5, 'main', 'read', true),
+      vol(51, 5.1, 'novella', 'unread'),
+      vol(52, 5.2, 'novella', 'unread'),
+      vol(6, 6, 'main', 'unread'),
+      vol(7, 7, 'main', 'unread'),
+    ];
+    expect(nextToRead(acotar)).toMatchObject({ id: 6 });
+    expect([...skippedOptional(acotar)]).toEqual([21]);
+    expect(progressOf(acotar as never, null).total).toBe(10);
+    expect(nextToRead([vol(1, 1, 'main', 'read'), vol(15, 1.5, 'novella', 'unread', true), vol(2, 2, 'main', 'unread')])).toMatchObject({ id: 15 });
   });
 
   it('orders by publication date with undated volumes last, or by a saved order', () => {
