@@ -2029,6 +2029,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "discover-hide": {
+    id: "discover-hide",
+    name: "Discover Hide",
+    timeout: 90,
+    lane: "full",
+    description:
+      "Hide author and Not interested through the real routes for a user with no Discover row: the first save creates the row, a reload keeps it, and the hero and every shelf leave the hidden books out",
+    vitestTarget: "test/discover-hide.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-hide-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/test/discover-hide.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "discover-repository": {
     id: "discover-repository",
     name: "Discover Queries",

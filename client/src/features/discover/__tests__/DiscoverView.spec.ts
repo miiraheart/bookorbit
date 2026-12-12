@@ -362,6 +362,39 @@ describe('DiscoverView', () => {
     expect(mocks.saveHidden.mock.calls[2][0].hiddenAuthors).toEqual([expect.objectContaining({ key: 'An Author', label: 'An Author' })])
   })
 
+  it('keeps a book on the page and says so in red when its hide is not saved, with the status code', async () => {
+    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
+    mocks.fetchPreferences.mockResolvedValue(stored)
+    const { ApiError } = await import('@/lib/api-json')
+    mocks.saveHidden.mockRejectedValueOnce(new ApiError('Server error', 500, null, null))
+    const { wrapper } = await render()
+    const loads = mocks.fetchTab.mock.calls.length
+    const card = () => wrapper.findAll('[data-testid="discover-card"]')[0]
+    await card().find('[data-testid="discover-hide-book"]').trigger('click')
+    await flushPromises()
+    expect(mocks.toast.error).toHaveBeenLastCalledWith('Could not change what Discover hides (HTTP 500)')
+    expect(mocks.toast.success).not.toHaveBeenCalled()
+    expect(mocks.fetchTab.mock.calls.length).toBe(loads)
+    expect(card().text()).toContain('Book r1')
+
+    mocks.saveHidden.mockResolvedValueOnce(stored)
+    await card().find('[data-testid="discover-hide-author"]').trigger('click')
+    await flushPromises()
+    expect(mocks.toast.error).toHaveBeenLastCalledWith('The server did not keep it: nothing was hidden')
+    expect(mocks.fetchTab.mock.calls.length).toBe(loads)
+
+    vi.useFakeTimers()
+    try {
+      mocks.saveHidden.mockReturnValueOnce(new Promise(() => {}))
+      await card().find('[data-testid="discover-hide-book"]').trigger('click')
+      await vi.advanceTimersByTimeAsync(8_100)
+      expect(mocks.toast.error).toHaveBeenLastCalledWith('No answer from BookOrbit: nothing was hidden. Try again.')
+      expect(mocks.fetchTab.mock.calls.length).toBe(loads)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('says which sources an admin turned off, with a link to the settings', async () => {
     mocks.fetchTab.mockResolvedValue(tabPage({ disabledSources: ['apple-fr', 'paris'] }))
     const { wrapper } = await render()

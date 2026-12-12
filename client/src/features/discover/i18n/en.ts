@@ -246,6 +246,8 @@ export const EN = {
     authorHidden: 'Books by {label} hidden from Discover',
     undo: 'Undo',
     failed: 'Could not change what Discover hides',
+    notStored: 'The server did not keep it: nothing was hidden',
+    noAnswer: 'No answer from BookOrbit: nothing was hidden. Try again.',
   },
   holdings: {
     absent: 'Not in library',
