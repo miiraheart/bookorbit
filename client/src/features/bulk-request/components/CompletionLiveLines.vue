@@ -6,6 +6,8 @@ import type { BookCompletion } from '@bookorbit/types'
 import { BULK_REQUEST_MESSAGE_ROOT } from '../i18n'
 import { reasonCode } from '../lib/completion'
 import { halfLine, stepLine, type LiveLine } from '../lib/live'
+import AiBadge from '@/features/activity/components/AiBadge.vue'
+import { completionAiUse } from '@/features/jobs/lib/job-ai'
 
 /** Where one book's "complete" stands right now: each half, then linking, pairing and the read-along. */
 const props = defineProps<{ completion: BookCompletion; ticks: Record<number, { status: string; progressPercent: number }> }>()
@@ -25,6 +27,7 @@ const halves = computed(() =>
   }),
 )
 const step = computed(() => stepLine(props.completion))
+const stepAi = computed(() => (step.value?.key === 'building' ? completionAiUse(props.completion) : null))
 const stopped = computed(() => props.completion.state === 'attention' || props.completion.state === 'failed')
 const reasonText = computed(() => {
   const code = reasonCode(props.completion.reason)
@@ -52,6 +55,7 @@ const reasonText = computed(() => {
         <Check v-if="step.key === 'ready'" class="size-3.5 shrink-0 text-success" aria-hidden="true" />
         <Loader2 v-else class="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin" aria-hidden="true" />
         <span class="text-foreground">{{ lineText(step) }}</span>
+        <AiBadge v-if="stepAi" :use="stepAi" />
       </p>
       <div v-if="step.percent !== null && step.key !== 'ready'" class="ml-5 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" :aria-valuenow="step.percent" aria-valuemin="0" aria-valuemax="100">
         <div class="h-full rounded-full bg-primary transition-[width] duration-500" :style="{ width: `${step.percent}%` }" />

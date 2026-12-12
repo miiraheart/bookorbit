@@ -47,6 +47,8 @@ function completion(overrides: Partial<BookCompletion> = {}): BookCompletion {
   }
 }
 
+const NOW = Date.parse('2026-12-02T00:00:00.000Z')
+
 const DISCOVER: DiscoverRefreshStatus = {
   running: true,
   startedAt: '2026-12-01T00:00:00.000Z',
@@ -63,6 +65,7 @@ describe('buildActivity', () => {
       [job(), job({ id: 'read-along:abc', type: 'read-along', subject: { label: 'Dune', byline: null, url: '/books/9/files', image: null } })],
       [completion()],
       null,
+      NOW,
     )
     expect(entries.map((entry) => entry.id)).toEqual(['completion:3'])
   })
@@ -72,27 +75,37 @@ describe('buildActivity', () => {
       [job({ id: 'library-scan:1', type: 'library-scan', status: 'queued', subject: { label: 'Books', byline: null, url: null, image: null } }), job({ id: 'request-download:12', subject: { label: 'Emma', byline: null, url: '/requests/8', image: null } })],
       [completion({ state: 'ready' })],
       null,
+      NOW,
     )
     expect(entries.map((entry) => entry.id)).toEqual(['request-download:12', 'library-scan:1'])
   })
 
+  it('drops a complete the server stopped carrying on a month ago', () => {
+    expect(buildActivity([], [completion({ updatedAt: '2026-10-01T00:00:00.000Z' })], null, NOW)).toEqual([])
+  })
+
   it('shows the Discover fill only while it runs', () => {
-    expect(buildActivity([], [], DISCOVER).map((entry) => entry.kind)).toEqual(['discover'])
-    expect(buildActivity([], [], { ...DISCOVER, running: false })).toEqual([])
+    expect(buildActivity([], [], DISCOVER, NOW).map((entry) => entry.kind)).toEqual(['discover'])
+    expect(buildActivity([], [], { ...DISCOVER, running: false }, NOW)).toEqual([])
   })
 })
 
 describe('activityTone', () => {
   it('runs while anything moves, waits while all is queued, and is idle or failed otherwise', () => {
-    expect(activityTone(buildActivity([job()], [], null), 0)).toBe('running')
-    expect(activityTone(buildActivity([job({ status: 'queued' })], [], null), 0)).toBe('waiting')
+    expect(activityTone(buildActivity([job()], [], null, NOW), 0)).toBe('running')
+    expect(activityTone(buildActivity([job({ status: 'queued' })], [], null, NOW), 0)).toBe('waiting')
     expect(activityTone([], 2)).toBe('failed')
     expect(activityTone([], 0)).toBe('idle')
   })
 
+  it('counts a complete waiting on a person as waiting, not running', () => {
+    const idle = { requestId: null, status: null, bookId: 9, download: null }
+    expect(activityTone(buildActivity([], [completion({ state: 'review', ebook: idle })], null, NOW), 0)).toBe('waiting')
+  })
+
   it('counts a complete waiting on a download in progress as running', () => {
-    expect(activityTone(buildActivity([], [completion()], null), 0)).toBe('running')
-    expect(activityTone(buildActivity([], [completion({ ebook: { requestId: 5, status: 'approved', bookId: null, download: null } })], null), 0)).toBe('waiting')
+    expect(activityTone(buildActivity([], [completion()], null, NOW), 0)).toBe('running')
+    expect(activityTone(buildActivity([], [completion({ ebook: { requestId: 5, status: 'approved', bookId: null, download: null } })], null, NOW), 0)).toBe('waiting')
   })
 })
 

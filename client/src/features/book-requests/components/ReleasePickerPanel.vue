@@ -1809,7 +1809,7 @@ function sendLabel(release: ReleaseCandidateItem): string {
                           <Magnet v-if="deliveryFor(release) === 'torrent'" :size="12" class="flex-none" aria-hidden="true" />
                           <Newspaper v-else-if="deliveryFor(release) === 'usenet'" :size="12" class="flex-none" aria-hidden="true" />
                           <Globe v-else :size="12" class="flex-none" aria-hidden="true" />
-                          <span class="sr-only @min-[35rem]:not-sr-only">{{ routeText(release) }}</span>
+                          <span>{{ routeText(release) }}</span>
                         </span>
                         <!--
                           Who reads it, beside where it comes from: the one thing that tells two
