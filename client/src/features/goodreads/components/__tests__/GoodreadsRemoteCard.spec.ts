@@ -6,6 +6,7 @@ import type { GoodreadsShelfRow } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import GoodreadsRemoteCard from '../GoodreadsRemoteCard.vue'
 import { installGoodreadsMessages } from '../../i18n'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
 installGoodreadsMessages()
 const t = i18n.global.t
@@ -41,22 +42,34 @@ function mountCard(props: Partial<InstanceType<typeof GoodreadsRemoteCard>['$pro
 }
 
 describe('GoodreadsRemoteCard', () => {
-  it('opens the book info from the centre button and never requests from it', async () => {
+  it("has the library card's dock: the main action requests while it can, the panel and the cover open the info", async () => {
     const wrapper = mountCard()
 
-    await wrapper.find('[data-testid="goodreads-remote-primary"]').trigger('click')
-    await wrapper.find('[data-testid="goodreads-remote-info"]').trigger('click')
+    expect(wrapper.find('[data-testid="grid-card-primary-label"]').text()).toBe(t('goodreads.requestShort'))
+    await wrapper.find('[data-testid="grid-card-primary-action"]').trigger('click')
+    await wrapper.find('[data-testid="grid-card-quick-view"]').trigger('click')
     await wrapper.find('[data-testid="goodreads-open"]').trigger('click')
 
-    expect(wrapper.emitted('open')).toHaveLength(3)
-    expect(wrapper.emitted('request')).toBeUndefined()
+    expect(wrapper.emitted('request')).toEqual([['ebook']])
+    expect(wrapper.emitted('open')).toHaveLength(2)
+
+    const asked = { id: 3, status: 'pending' as const }
+    const both = mountCard({ row: row({ requests: { ebook: asked } }) })
+    await both.find('[data-testid="grid-card-primary-action"]').trigger('click')
+    expect(both.emitted('request')).toEqual([['audiobook']])
+    const reader = mountCard({ canRequest: false })
+    expect(reader.find('[data-testid="grid-card-primary-label"]').text()).toBe(t('goodreads.details'))
+    await reader.find('[data-testid="grid-card-primary-action"]').trigger('click')
+    expect(reader.emitted('open')).toHaveLength(1)
   })
 
-  it('draws the library frame at 2/3 with its kebab, the NEW badge and the rating', () => {
-    const wrapper = mountCard()
+  it('draws the library frame at 2/3 with the dock menu, the title on the cover, the NEW badge and the rating', () => {
+    const wrapper = mountCard({ showLabel: true })
 
     expect(wrapper.find('.book-cover-surface').attributes('style')).toContain('aspect-ratio: 2 / 3')
-    expect(wrapper.findComponent({ name: 'GoodreadsRemoteMenu' }).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="grid-card-dock-menu"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="grid-card-hover-title"]').text()).toBe('Le Petit Prince')
+    expect(wrapper.find('[data-testid="goodreads-remote-label"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="goodreads-new-badge"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="goodreads-rating"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="goodreads-remote-pill"]').text()).toBe(t('goodreads.notInLibrary'))
@@ -92,17 +105,24 @@ describe('GoodreadsRemoteCard', () => {
   it('toggles the selection instead of opening while the page is selecting', async () => {
     const wrapper = mountCard({ selectionMode: true, selected: true })
 
-    expect(wrapper.find('[data-testid="goodreads-remote-primary"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="grid-card-primary-action"]').exists()).toBe(false)
     await wrapper.find('[data-testid="goodreads-open"]').trigger('click')
 
     expect(wrapper.emitted('toggle')).toHaveLength(1)
     expect(wrapper.emitted('open')).toBeUndefined()
   })
 
-  it('puts the title and the kebab under the cover in below-cover mode', () => {
-    const wrapper = mountCard({ showLabel: true })
+  it('puts the title and the kebab under the cover in below-cover mode, as library cards do', () => {
+    const { cardInfoMode } = useDisplaySettings()
+    cardInfoMode.value = 'below-cover'
+    try {
+      const wrapper = mountCard({ showLabel: true })
 
-    expect(wrapper.find('[data-testid="goodreads-remote-label"]').text()).toContain('Le Petit Prince')
-    expect(wrapper.findAllComponents({ name: 'GoodreadsRemoteMenu' })).toHaveLength(1)
+      expect(wrapper.find('[data-testid="goodreads-remote-label"]').text()).toContain('Le Petit Prince')
+      expect(wrapper.findAllComponents({ name: 'GoodreadsRemoteMenu' })).toHaveLength(1)
+      expect(wrapper.find('[data-testid="grid-card-dock-menu"]').exists()).toBe(false)
+    } finally {
+      cardInfoMode.value = 'hover-overlay'
+    }
   })
 })

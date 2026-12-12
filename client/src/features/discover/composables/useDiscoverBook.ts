@@ -1,5 +1,13 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { BOOK_REQUEST_MEDIA_KINDS, type BookCard, type BookRequestMediaKind, type DiscoverBookDetail, type DiscoverLanguageFilter, type MetadataCandidate } from '@bookorbit/types'
+import {
+  BOOK_REQUEST_MEDIA_KINDS,
+  type BookCard,
+  type BookRequestMediaKind,
+  type DiscoverBookDetail,
+  type DiscoverItem,
+  type DiscoverLanguageFilter,
+  type MetadataCandidate,
+} from '@bookorbit/types'
 import { isLiveRequest } from '@/features/goodreads/lib/bulk'
 import { ownedFormats } from '@/features/goodreads/lib/copies'
 import { titleSeries } from '@/features/goodreads/lib/related'
@@ -7,23 +15,28 @@ import { fetchDiscoverBook } from '../api/discover.api'
 import { useDiscoverRequest } from './useDiscoverRequest'
 
 /**
- * One book for the in-app sheet, by Goodreads id. The stored book always shows; the lookup adds the
- * blurb, pages and genres when it has them. A newer id wins over a slower answer.
+ * One book for the in-app sheet, by Goodreads id (or title key). What the page showed of it appears at once;
+ * the stored book follows, and the lookup adds the blurb, pages and genres when it has them. A newer id wins
+ * over a slower answer.
  */
-export function useDiscoverBook(goodreadsId: () => string | null, lang: () => DiscoverLanguageFilter = () => 'all') {
+export function useDiscoverBook(
+  goodreadsId: () => string | null,
+  lang: () => DiscoverLanguageFilter = () => 'all',
+  seed: (key: string | null) => DiscoverItem | null = () => null,
+) {
   const detail = shallowRef<DiscoverBookDetail | null>(null)
   const loading = ref(false)
   const failed = ref(false)
   let generation = 0
 
-  const item = computed(() => detail.value?.item ?? null)
+  /** What the page already showed of the book, until the server's answer is in. */
+  const item = computed(() => detail.value?.item ?? seed(goodreadsId()))
   /** The lookup's details, or the stored blurb alone when the lookup has none. */
   const candidate = computed<MetadataCandidate | null>(() => {
-    const current = detail.value
-    if (!current) return null
-    if (current.candidate) return current.candidate
-    return current.item.description
-      ? { provider: 'goodreads', providerId: current.item.key, title: current.item.title, description: current.item.description } as MetadataCandidate
+    if (detail.value?.candidate) return detail.value.candidate
+    const current = item.value
+    return current?.description
+      ? ({ provider: 'goodreads', providerId: current.key, title: current.title, description: current.description } as MetadataCandidate)
       : null
   })
   const cards = computed<BookCard[]>(() => detail.value?.cards ?? [])
@@ -42,10 +55,8 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
   async function load(): Promise<void> {
     const id = goodreadsId()
     const mine = ++generation
-    if (!id) {
-      detail.value = null
-      return
-    }
+    detail.value = null
+    if (!id) return
     loading.value = true
     try {
       const next = await fetchDiscoverBook(id, lang())

@@ -100,6 +100,12 @@ export const EN = {
     new: 'New since {date}',
   },
   notice: {
+    rankingStarts: {
+      month: '{count, plural, one {The month ranking starts in # night.} other {The month ranking starts in # nights.}}',
+      year: '{count, plural, one {The year ranking starts in # night.} other {The year ranking starts in # nights.}}',
+    },
+    rankingSoon: { month: 'The month ranking starts once enough nights are kept.', year: 'The year ranking starts once enough nights are kept.' },
+    filling: 'Filling now: this shelf appears when the refresh reaches it.',
     noGenreChart: { fr: 'No French {genre} chart yet: here is what France reads in every genre.', any: 'No {genre} chart yet: here is every genre.' },
     noChart: { fr: 'No French chart yet.', any: 'No chart yet.' },
     noGenrePrize: { genre: 'No French {genre} prize yet: here are the newest French prize winners.', all: 'No French prize winners yet.' },
@@ -200,6 +206,7 @@ export const EN = {
     keySave: 'Save key',
     keySet: 'API key saved.',
     keyRemove: 'Remove it',
+    refreshOne: 'Refresh this source now',
     slow: 'Read gently in the afternoon, a few pages 30 s apart, never in the nightly pass.',
     stopped: 'Stopped until {date}: {reason}',
     title: 'Sources',
@@ -229,6 +236,16 @@ export const EN = {
     saving: 'Saving...',
     failed: 'Could not load or save the sources',
     off: 'Turned off in Settings, Discover: {names}',
+  },
+  progress: {
+    running: 'Refreshing',
+    runningSource: 'Refreshing {source}',
+    feeds: '{read} of {planned} feeds',
+    feedsRead: '{read} feeds read',
+    done: '{source} done',
+    current: '{source} running',
+    ended: 'Last refresh {time}: {ok} feeds read, {failed} failed.',
+    stopped: 'Stopped early: {reason}.',
   },
   levels: {
     atLevel: 'French at my level',

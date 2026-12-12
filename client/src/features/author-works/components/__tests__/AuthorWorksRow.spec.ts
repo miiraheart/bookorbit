@@ -74,7 +74,7 @@ describe('AuthorWorksRow', () => {
     expect(pills[0]!.text()).toBe('Not in library')
     expect(pills[1]!.text()).not.toBe('Not in library')
     expect(wrapper.find('[data-testid="goodreads-row-select"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="goodreads-remote-label"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="grid-card-hover-title"]')).toHaveLength(2)
   })
 
   it('offers the barely read works behind a toggle', async () => {

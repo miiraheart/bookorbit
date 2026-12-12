@@ -81,6 +81,7 @@ export const EN = {
   copiesAndBookmarks: 'Copies & bookmarks',
   copiesAndBookmarksFor: 'Copies and bookmarks of {title}',
   details: 'Details',
+  requestShort: 'Request',
   detailsFor: 'Full details of {title}',
   openDetails: 'Open full details',
   read: 'Read',

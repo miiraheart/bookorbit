@@ -97,6 +97,11 @@ export function sourceRules(settings: DiscoverSourceSettings): SourceRules {
 
 export const ALL_SOURCES_ON = sourceRules(normalizeSources(null));
 
+/** The rules of a one-source run: only that source's feeds are read; everything else is left as stored. */
+export function onlySource(rules: SourceRules, only: DiscoverSourceKey): SourceRules {
+  return { ...rules, enabled: (feedKey) => sourceOf(feedKey) === only };
+}
+
 /** The sources each shelf is built from; personal shelves read every source and are not listed. */
 const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey[]>> = {
   'top-week': ['goodreads-charts', 'apple-fr'],

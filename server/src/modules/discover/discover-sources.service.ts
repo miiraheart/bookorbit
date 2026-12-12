@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import type { DiscoverRefreshStatus } from '@bookorbit/types';
 import { DISCOVER_SOURCE_KEYS, type DiscoverSourceKey, type DiscoverSourceSettings, type DiscoverSourceStatus } from '@bookorbit/types';
 
 import { DiscoverPageCache } from './discover-page-cache';
@@ -6,6 +7,7 @@ import { DiscoverFrenchRepository } from './discover-french.repository';
 import { sourceStop } from './discover-source-stops';
 import { AVAILABLE_SOURCES, SLOW_SOURCE_KEYS, SOURCE_REQUESTS, sourceOf } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
+import { DiscoverRefreshService } from './discover-refresh.service';
 import { DiscoverRepository } from './discover.repository';
 
 const KNOWN = new Set<string>(DISCOVER_SOURCE_KEYS);
@@ -18,7 +20,17 @@ export class DiscoverSourcesService {
     private readonly repo: DiscoverRepository,
     private readonly cache: DiscoverPageCache,
     private readonly stops: DiscoverFrenchRepository,
+    private readonly refresh: DiscoverRefreshService,
   ) {}
+
+  /** "Refresh this source": that source's feeds now, at its usual pace; it must be on and readable. */
+  async refreshSource(key: string): Promise<DiscoverRefreshStatus> {
+    if (!KNOWN.has(key) || !AVAILABLE_SOURCES.has(key as DiscoverSourceKey)) throw new BadRequestException(`unknown source ${key}`);
+    const settings = await this.sources.settings();
+    if (settings.disabled.includes(key as DiscoverSourceKey)) throw new BadRequestException(`${key} is turned off: turn it on first`);
+    if (key === 'google-books' && !(await this.sources.googleBooksKey())) throw new BadRequestException('google-books needs an API key first');
+    return this.refresh.start(true, key as DiscoverSourceKey);
+  }
 
   async status(): Promise<DiscoverSourceStatus[]> {
     const [settings, feeds, stops, googleKey] = await Promise.all([

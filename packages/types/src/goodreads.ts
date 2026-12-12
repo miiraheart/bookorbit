@@ -48,6 +48,8 @@ export interface GoodreadsShelfItem {
   bookIds: number[];
   /** Set on a row that is not from Goodreads: its requests are filed under this provider, with `key` as the id. */
   providerKey?: string;
+  /** Where the page shows the cover from when it is not `coverUrl` itself: BookOrbit's cached copy. */
+  coverSrc?: string | null;
 }
 
 /** An item as stored: which source it came from and when that source first listed it. */

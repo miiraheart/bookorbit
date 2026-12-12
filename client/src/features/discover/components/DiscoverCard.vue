@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Award, EyeOff, Search, Star, Trophy } from '@lucide/vue'
 import type { BookRequestMediaKind, DiscoverItem } from '@bookorbit/types'
-import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatNumber } from '@/i18n/formatters'
@@ -61,7 +61,7 @@ function handleToggle() {
         plain
         show-label
         :row="item"
-        :can-request="canRequest && !owned && item.matched"
+        :can-request="canRequest && !owned"
         :busy="busy"
         @open="handleOpen"
         @request="handleRequest"
@@ -86,6 +86,9 @@ function handleToggle() {
             <DropdownMenuSeparator />
             <NextUpMenuItems :book-id="nextUpBookId" />
           </template>
+          <DropdownMenuItem v-if="!item.matched" as-child data-testid="discover-search-in-app">
+            <RouterLink :to="searchFor(item)"><Search class="mr-2 size-4" aria-hidden="true" />{{ dt('searchInApp') }}</RouterLink>
+          </DropdownMenuItem>
           <DiscoverHideMenuItems :item="item" />
         </template>
       </GoodreadsRemoteCard>
@@ -116,15 +119,6 @@ function handleToggle() {
         {{ dt('originalTitle', { title: item.originalTitle }) }}
       </p>
       <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>
-      <RouterLink
-        v-if="!item.matched"
-        :to="searchFor(item)"
-        class="inline-flex w-fit max-w-full items-start gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10px] leading-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        data-testid="discover-search-in-app"
-      >
-        <Search :size="12" class="shrink-0" aria-hidden="true" />
-        <span>{{ dt('searchInApp') }}</span>
-      </RouterLink>
     </div>
   </BulkSelectable>
 </template>

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Permission } from '@bookorbit/types';
 
@@ -40,6 +40,13 @@ export class DiscoverSourcesController {
   @Put()
   save(@Body() body: DiscoverSourcesDto) {
     return this.sources.save(body);
+  }
+
+  /** One source's feeds now, without a whole pass; answers at once with the run's status. */
+  @Post(':key/refresh')
+  @HttpCode(HttpStatus.ACCEPTED)
+  refresh(@Param('key') key: string) {
+    return this.sources.refreshSource(key);
   }
 }
 

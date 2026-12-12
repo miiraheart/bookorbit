@@ -8,6 +8,7 @@ import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import GoodreadsRemoteMenu from './GoodreadsRemoteMenu.vue'
 import type { ReadAlongAccess } from '../composables/useReadAlongAccess'
 import { GOODREADS_MESSAGE_ROOT } from '../i18n'
+import { coverOf } from '@/features/goodreads/lib/cover'
 
 /** The list row of a Goodreads book with no library card, laid out like BookListRow beside the owned rows. */
 const props = defineProps<{
@@ -84,8 +85,8 @@ function handleToggle() {
         :style="{ aspectRatio: '2/3' }"
       >
         <BookCoverArtwork
-          :src="row.coverUrl"
-          :has-cover="row.coverUrl !== null"
+          :src="coverOf(row)"
+          :has-cover="coverOf(row) !== null"
           :title="row.title"
           :author-line="authorLine"
           :seed="row.key"

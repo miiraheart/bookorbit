@@ -8,6 +8,8 @@ import { DiscoverAdminController, DiscoverLevelsController, DiscoverSourcesContr
 import { CustomMetadataModule } from '../custom-metadata/custom-metadata.module';
 import { DiscoverLevelsRepository } from './discover-levels.repository';
 import { DiscoverLevelsService } from './discover-levels.service';
+import { DiscoverCoverService } from './discover-cover.service';
+import { CoverModule } from '../cover/cover.module';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverSourcesService } from './discover-sources.service';
 import { DiscoverBookService } from './discover-book.service';
@@ -29,7 +31,7 @@ import { DiscoverRepository } from './discover.repository';
 import { DiscoverService } from './discover.service';
 
 @Module({
-  imports: [BookModule, BookRequestModule, CustomMetadataModule, GoodreadsModule, MetadataFetchModule],
+  imports: [BookModule, BookRequestModule, CoverModule, CustomMetadataModule, GoodreadsModule, MetadataFetchModule],
   controllers: [DiscoverController, DiscoverAdminController, DiscoverSourcesController, DiscoverLevelsController],
   providers: [
     DiscoverRepository,
@@ -40,6 +42,7 @@ import { DiscoverService } from './discover.service';
     DiscoverSourcesService,
     DiscoverLevelsRepository,
     DiscoverLevelsService,
+    DiscoverCoverService,
     DiscoverListsRepository,
     DiscoverUserRepository,
     DiscoverPace,

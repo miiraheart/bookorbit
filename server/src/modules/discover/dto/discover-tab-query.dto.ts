@@ -1,4 +1,4 @@
-import { IsArray, IsIn, IsObject, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DISCOVER_GRID_SORTS, type DiscoverGridSort, type DiscoverLanguageFilter } from '@bookorbit/types';
 
 export const DISCOVER_LANGUAGE_FILTERS: readonly DiscoverLanguageFilter[] = ['all', 'en', 'fr'];
@@ -61,4 +61,10 @@ export class DiscoverSourcesDto {
   @IsOptional()
   @IsString()
   googleBooksKey?: string;
+}
+
+export class DiscoverCoverQueryDto {
+  @IsString()
+  @MaxLength(2048)
+  u!: string;
 }

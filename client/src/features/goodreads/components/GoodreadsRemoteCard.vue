@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Info, PanelRight, Star } from '@lucide/vue'
-import type { BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
+import { BookPlus, Check, Headphones, Info, Star } from '@lucide/vue'
+import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type GoodreadsShelfRow } from '@bookorbit/types'
+import BookCardHoverPanel, { type CardDockAction } from '@/features/book/components/BookCardHoverPanel.vue'
+import BulkResultSheet from '@/features/bulk-request/components/BulkResultSheet.vue'
+import { useBulkRequestRun } from '@/features/bulk-request/composables/useBulkRequestRun'
+import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import GoodreadsRemoteMenu from './GoodreadsRemoteMenu.vue'
+import GoodreadsRemoteMenuContent from './GoodreadsRemoteMenuContent.vue'
+import { isLiveRequest } from '../lib/bulk'
 import type { ReadAlongAccess } from '../composables/useReadAlongAccess'
-import { GOODREADS_MESSAGE_ROOT } from '../i18n'
+import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../i18n'
+import { coverOf } from '@/features/goodreads/lib/cover'
 
 /**
- * A Goodreads book with no library card, in the frame BookCoverCard draws (copied, not shared, so the
- * upstream card stays untouched). Every way into it opens the book's info; requests live in the kebab.
+ * A Goodreads book with no library card, in the frame BookCoverCard draws, with the same hover dock at the
+ * foot of the cover (main action, panel, "...") and the title below or on the cover as the display settings
+ * say, so it reads like every library card. The main action requests the book while it can be requested,
+ * else opens its info.
  */
 const props = defineProps<{
   row: GoodreadsShelfRow
@@ -38,7 +48,30 @@ function gt(key: string, params: Record<string, unknown> = {}): string {
 }
 
 const authorLine = computed(() => props.row.authors.join(', '))
-const overlayBackground = computed(() => (props.showLabel ? 'bg-black/20' : 'bg-black/70'))
+const { cardInfoMode } = useDisplaySettings()
+/** Title and kebab under the cover, as library cards show them in the below-cover mode; otherwise on the cover. */
+const labelBelow = computed(() => props.showLabel === true && cardInfoMode.value === 'below-cover')
+const dockMenuOpen = ref(false)
+const completeRun = useBulkRequestRun()
+const { payloadFor } = useGoodreadsBulkPayloads()
+const nextKind = computed<BookRequestMediaKind | null>(() =>
+  props.canRequest ? (BOOK_REQUEST_MEDIA_KINDS.find((kind) => !isLiveRequest(props.row.requests[kind])) ?? null) : null,
+)
+const dockAction = computed<CardDockAction>(() => {
+  const kind = nextKind.value
+  if (!kind) return { icon: Info, label: gt('details'), ariaLabel: gt('bookInfo'), progress: null, progressLabel: null }
+  const label = gt(goodreadsRequestKeys(kind).request)
+  return { icon: kind === 'ebook' ? BookPlus : Headphones, label: gt('requestShort'), ariaLabel: label, progress: null, progressLabel: null }
+})
+
+function handleDockPrimary() {
+  if (nextKind.value) emit('request', nextKind.value)
+  else emit('open')
+}
+
+function handleComplete() {
+  void completeRun.send('complete', [payloadFor(props.row)])
+}
 const pillText = computed(() => {
   if (props.unavailable) return gt('unavailableCopy')
   if (props.row.bookIds.length > 0) return props.ownedLabel ?? gt('inLibrary')
@@ -84,8 +117,8 @@ function handleToggle() {
           :style="{ aspectRatio: '2/3' }"
         >
           <BookCoverArtwork
-            :src="row.coverUrl"
-            :has-cover="row.coverUrl !== null"
+            :src="coverOf(row)"
+            :has-cover="coverOf(row) !== null"
             :title="row.title"
             :author-line="authorLine"
             :seed="row.key"
@@ -120,64 +153,52 @@ function handleToggle() {
 
             <div
               v-else
-              class="absolute inset-0 flex flex-col p-2 transition-opacity duration-150 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
-              :class="overlayBackground"
+              class="absolute inset-0 flex flex-col justify-between p-[clamp(6px,5cqi,12px)] transition-opacity duration-150 ease-out motion-reduce:transition-none"
+              :class="dockMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100'"
+              data-testid="goodreads-remote-overlay"
             >
-              <div class="shrink-0 flex items-center justify-end gap-1">
+              <div class="flex shrink-0 items-center justify-end gap-1">
                 <slot name="actions" />
-                <button
-                  type="button"
-                  class="p-[3cqi] rounded-[2.5cqi] bg-black/50 hover:bg-black/30 transition-colors text-white"
-                  :aria-label="gt('bookInfo')"
-                  :title="gt('bookInfo')"
-                  data-testid="goodreads-remote-info"
-                  @click.stop="handleOpen"
-                >
-                  <PanelRight class="size-[12cqi]" aria-hidden="true" />
-                </button>
               </div>
-
-              <div class="flex-1 flex items-center justify-center">
-                <button
-                  type="button"
-                  class="size-[30cqi] flex items-center justify-center rounded-full bg-primary text-white shadow-2xl transition-all duration-300 scale-75 group-hover:scale-100 hover:scale-110 active:scale-90"
-                  :aria-label="gt('bookInfo')"
-                  :title="gt('bookInfo')"
-                  data-testid="goodreads-remote-primary"
-                  @click.stop="handleOpen"
-                >
-                  <Info class="size-[16cqi]" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div v-if="!showLabel" class="shrink-0 flex flex-col pr-10">
-                <p class="text-xs font-semibold text-white leading-tight min-w-0 line-clamp-2">{{ row.title }}</p>
-                <p v-if="authorLine" class="text-[10px] text-white/70 truncate">{{ authorLine }}</p>
-              </div>
-
-              <div v-if="!showLabel" class="absolute bottom-2 right-2 z-20">
-                <GoodreadsRemoteMenu
-                  variant="overlay"
-                  :row="row"
-                  :can-request="canRequest"
-                  :busy="busy"
-                  :selected="selected"
-                  :read-along-access="readAlongAccess"
-                  :plain="plain"
-                  @request="handleRequest"
-                  @read-along="handleReadAlong"
-                  @info="handleOpen"
-                  @toggle="handleToggle"
-                >
-                  <slot name="menu" />
-                </GoodreadsRemoteMenu>
-              </div>
+              <BookCardHoverPanel
+                class="transition-transform duration-150 ease-out motion-reduce:transition-none"
+                :class="dockMenuOpen ? '' : 'translate-y-1 group-hover:translate-y-0 group-has-[:focus-visible]:translate-y-0 motion-reduce:translate-y-0'"
+                :action="dockAction"
+                :own-keys="[]"
+                :show-formats="false"
+                :title="labelBelow ? null : row.title"
+                :author="labelBelow ? null : authorLine"
+                :show-menu="!labelBelow"
+                :menu-label="gt('moreActions', { title: row.title })"
+                @primary="handleDockPrimary"
+                @quick-view="handleOpen"
+                @menu-open-change="dockMenuOpen = $event"
+              >
+                <template #menu>
+                  <GoodreadsRemoteMenuContent
+                    :row="row"
+                    :can-request="canRequest"
+                    :busy="busy"
+                    :selected="selected"
+                    :read-along-access="readAlongAccess"
+                    :plain="plain"
+                    :completing="completeRun.sending.value"
+                    @request="handleRequest"
+                    @read-along="handleReadAlong"
+                    @info="handleOpen"
+                    @toggle="handleToggle"
+                    @complete="handleComplete"
+                  >
+                    <slot name="menu" />
+                  </GoodreadsRemoteMenuContent>
+                </template>
+              </BookCardHoverPanel>
             </div>
           </div>
         </BookCoverSurface>
       </div>
 
-      <div v-if="showLabel" class="min-w-0 pt-1" data-testid="goodreads-remote-label">
+      <div v-if="labelBelow" class="min-w-0 pt-1" data-testid="goodreads-remote-label">
         <div class="flex min-w-0 items-center gap-0.5">
           <span class="min-w-0 flex-1 truncate text-xs leading-5 font-medium text-foreground">{{ row.title }}</span>
           <GoodreadsRemoteMenu
@@ -219,5 +240,6 @@ function handleToggle() {
         <Star v-for="n in row.rating" :key="n" class="size-3 fill-current text-primary" aria-hidden="true" />
       </span>
     </div>
+    <BulkResultSheet v-if="completeRun.batch.value" :batch="completeRun.batch.value" :open="completeRun.open.value" @close="completeRun.close" />
   </div>
 </template>

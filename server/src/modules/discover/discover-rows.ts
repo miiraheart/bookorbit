@@ -12,6 +12,7 @@ import {
 import { newestRequest } from '../goodreads/goodreads-requests';
 import { awardKeyOf } from './discover-feeds';
 import type { ShelfPick } from './discover-shelf-input';
+import { localCover } from './discover-covers';
 import { DISCOVER_SOURCE_TITLE, type StoredDiscoverEntry } from './discover.repository';
 
 /** "Sunrise on the Reaping (The Hunger Games, #0)": Goodreads appends the series, which no library title carries. */
@@ -90,8 +91,9 @@ export function toDiscoverItem(
     title: frenchEdition?.frTitle ?? item.title,
     authors: item.authors,
     rating: null,
-    isbn13: frenchEdition?.frIsbn13 ?? null,
+    isbn13: frenchEdition?.frIsbn13 ?? (matched ? null : item.frIsbn13),
     coverUrl: frenchEdition?.frCoverUrl ?? item.coverUrl,
+    coverSrc: localCover(frenchEdition?.frCoverUrl ?? item.coverUrl),
     readAt: null,
     shelves: [],
     bookIds: owned.bookIds,

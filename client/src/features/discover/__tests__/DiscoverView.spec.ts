@@ -24,7 +24,7 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverPreferences: mocks.fetchPreferences,
   saveDiscoverHidden: mocks.saveHidden,
   startDiscoverRefresh: vi.fn<() => Promise<unknown>>(),
-  fetchDiscoverRefreshStatus: vi.fn<() => Promise<unknown>>(),
+  fetchDiscoverRefreshStatus: vi.fn<() => Promise<unknown>>(() => Promise.resolve({ running: false, startedAt: null, finishedAt: null, requests: 0, feedsOk: 0, feedsFailed: 0, stopReason: null, source: null, feedsPlanned: 0, currentSource: null, doneSources: [] })),
 }))
 vi.mock('@/features/goodreads/api/goodreads.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/goodreads/api/goodreads.api')>()),
@@ -75,7 +75,7 @@ describe('DiscoverView', () => {
 
     const spotlight = wrapper.find('[data-testid="discover-shelf-award-winners"]')
     expect(spotlight.findAll('[data-testid="discover-card"]')).toHaveLength(4)
-    expect(spotlight.findAll('[data-testid="goodreads-remote-kebab"]').length).toBeGreaterThan(0)
+    expect(spotlight.findAll('[data-testid="grid-card-dock-menu"]')).toHaveLength(4)
     await spotlight.findAll('[data-testid="discover-prize-chips"] button').find((node) => node.text() === 'Hugo Award')!.trigger('click')
     expect(spotlight.findAll('[data-testid="discover-card"]').map((node) => node.text())).toEqual([expect.stringContaining('Book w2'), expect.stringContaining('Book w4')])
 
@@ -294,19 +294,27 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-list-card"] a').attributes('href')).toBe('/discover/lists/1?lang=fr')
   })
 
-  it('shows a prize winner known by title only with a search in BookOrbit, never a book page or Goodreads', async () => {
+  it('offers requests for a book known by title and ISBN only, and opens its sheet at once from what the page showed', async () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const winner = discoverItem('t:abc', { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'] })
+    const key = 't:0123456789abcdef0123456789abcdef'
+    const winner = discoverItem(key, { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'], isbn13: '9782253000000' })
     mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [winner, discoverItem('1001'), discoverItem('1003'), discoverItem('1004')] }] }))
+    mocks.fetchBook.mockReturnValue(new Promise(() => {}))
     const { wrapper, router } = await render()
     const card = wrapper.findAll('[data-testid="discover-card"]')[0]
-    expect(card.find('[data-testid="discover-search-in-app"]').attributes('href')).toBe('/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti')
+    expect(card.text()).toContain('Request ebook')
     await card.find('[data-testid="goodreads-open"]').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.query).toMatchObject({ tab: 'search', findTitle: 'Un printemps de sang', findAuthor: 'Fabien Cerutti' })
-    expect(mocks.fetchBook).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query.book).toBe(key)
+    expect(mocks.fetchBook).toHaveBeenCalledWith(key, 'all')
+    const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
+    expect(sheet.text()).toContain('Un printemps de sang')
+    expect(sheet.find('[data-testid="goodreads-detail-request-ebook"]').exists()).toBe(true)
+    expect(sheet.find('[data-testid="discover-sheet-search"]').attributes('href')).toBe('/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti')
+    await sheet.find('[data-testid="goodreads-detail-request-ebook"]').trigger('click')
+    await flushPromises()
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ key, isbn13: '9782253000000', goodreadsId: null }), 'en', 'ebook', false)
     expect(opened).not.toHaveBeenCalled()
-    expect(card.text()).not.toContain('Request ebook')
   })
 
   it('shows the French edition with the title Goodreads lists under it, and asks the sheet in the page language', async () => {
@@ -460,5 +468,13 @@ describe('DiscoverView', () => {
     mocks.fetchTab.mockResolvedValue(tabPage({ lang: 'fr', levels: { atLevel: [], stepUp: [], settings: { min: 'B1', max: 'B2', maxUnknownPerPage: null }, empty: true } }))
     const { wrapper } = await render('/discover?lang=fr')
     expect(wrapper.find('[data-testid="discover-levels-empty"] a').attributes('href')).toBe('/settings/account/discover')
+  })
+
+  it('says a shelf is filling while a refresh runs, instead of saying it has nothing', async () => {
+    const shelves = [{ ...tabPage().shelves[4], id: 'new-releases-fr', key: 'new-releases' as const, items: [], notice: { key: 'noNew', params: { genre: 'all' } } }]
+    mocks.fetchTab.mockResolvedValue(tabPage({ shelves }))
+    mocks.fetchOverview.mockResolvedValue({ ...overview(), refreshing: true })
+    const { wrapper } = await render()
+    expect(wrapper.find('[data-testid="discover-shelf-notice"]').text()).toContain('Filling now')
   })
 });

@@ -1,17 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { BookPlus, Download, ExternalLink, Eye, Headphones, Info, ListChecks, MoreHorizontal, MoreVertical, Sparkles } from '@lucide/vue'
-import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type GoodreadsShelfRow } from '@bookorbit/types'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { MoreHorizontal, MoreVertical } from '@lucide/vue'
+import type { BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import BulkResultSheet from '@/features/bulk-request/components/BulkResultSheet.vue'
 import { useBulkRequestRun } from '@/features/bulk-request/composables/useBulkRequestRun'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
-import { BULK_REQUEST_MESSAGE_ROOT } from '@/features/bulk-request/i18n'
-import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../i18n'
-import { isLiveRequest } from '../lib/bulk'
-import { readAlongPlan } from '../lib/readAlongPlan'
+import { GOODREADS_MESSAGE_ROOT } from '../i18n'
+import GoodreadsRemoteMenuContent from './GoodreadsRemoteMenuContent.vue'
 import type { ReadAlongAccess } from '../composables/useReadAlongAccess'
 
 type MenuVariant = 'overlay' | 'label' | 'row'
@@ -34,7 +30,6 @@ const { t } = useI18n()
 function gt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${GOODREADS_MESSAGE_ROOT}.${key}`, params)
 }
-const router = useRouter()
 const completeRun = useBulkRequestRun()
 const { payloadFor } = useGoodreadsBulkPayloads()
 
@@ -44,18 +39,8 @@ const TRIGGER_CLASS: Record<MenuVariant, string> = {
   row: 'p-1 rounded-xs hover:bg-muted transition-colors text-muted-foreground hover:text-foreground',
 }
 
-const requestKinds = computed(() => (props.canRequest ? BOOK_REQUEST_MEDIA_KINDS.filter((kind) => !isLiveRequest(props.row.requests[kind])) : []))
-const readAlong = computed(() => (props.readAlongAccess?.allowed ? readAlongPlan(props.row, [], props.readAlongAccess.canManage).kind : 'none'))
-const viewKinds = computed(() => BOOK_REQUEST_MEDIA_KINDS.filter((kind) => props.row.requests[kind]))
-const goodreadsUrl = computed(() => (props.row.goodreadsId ? `https://www.goodreads.com/book/show/${props.row.goodreadsId}` : null))
-
 function handleComplete() {
   void completeRun.send('complete', [payloadFor(props.row)])
-}
-
-function handleView(kind: BookRequestMediaKind) {
-  const state = props.row.requests[kind]
-  if (state) void router.push({ name: 'book-request-detail', params: { id: state.id } })
 }
 </script>
 
@@ -73,52 +58,22 @@ function handleView(kind: BookRequestMediaKind) {
         <MoreVertical v-else class="size-3.5" aria-hidden="true" />
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" :collision-padding="8">
-      <DropdownMenuItem
-        v-for="kind in requestKinds"
-        :key="`request-${kind}`"
-        :disabled="busy"
-        :data-testid="`goodreads-menu-request-${kind}`"
-        @click="emit('request', kind)"
-      >
-        <component :is="kind === 'ebook' ? BookPlus : Headphones" class="size-4 mr-2" aria-hidden="true" />
-        {{ gt(goodreadsRequestKeys(kind).request) }}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        v-if="canRequest"
-        :disabled="busy || completeRun.sending.value"
-        :title="t(`${BULK_REQUEST_MESSAGE_ROOT}.completeHint`)"
-        data-testid="goodreads-menu-get-complete"
-        @click="handleComplete"
-      >
-        <Sparkles class="size-4 mr-2" aria-hidden="true" />
-        {{ t(`${BULK_REQUEST_MESSAGE_ROOT}.getComplete.action`) }}
-      </DropdownMenuItem>
-      <DropdownMenuItem v-if="readAlong !== 'none'" :disabled="busy" data-testid="goodreads-menu-read-along" @click="emit('readAlong')">
-        <Download class="size-4 mr-2" aria-hidden="true" />
-        {{ gt(readAlong === 'resume' ? 'readAlongResume' : 'readAlongStart') }}
-      </DropdownMenuItem>
-      <DropdownMenuItem v-for="kind in viewKinds" :key="`view-${kind}`" :data-testid="`goodreads-menu-view-${kind}`" @click="handleView(kind)">
-        <Eye class="size-4 mr-2" aria-hidden="true" />
-        {{ gt(goodreadsRequestKeys(kind).view) }}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator v-if="canRequest || viewKinds.length > 0 || readAlong !== 'none'" />
-      <DropdownMenuItem v-if="goodreadsUrl" as-child>
-        <a :href="goodreadsUrl" target="_blank" rel="noopener noreferrer" data-testid="goodreads-menu-goodreads">
-          <ExternalLink class="size-4 mr-2" aria-hidden="true" />
-          {{ gt('detail.openGoodreads') }}
-        </a>
-      </DropdownMenuItem>
-      <DropdownMenuItem data-testid="goodreads-menu-info" @click="emit('info')">
-        <Info class="size-4 mr-2" aria-hidden="true" />
-        {{ gt('bookInfo') }}
-      </DropdownMenuItem>
-      <DropdownMenuItem v-if="!plain" data-testid="goodreads-menu-select" @click="emit('toggle')">
-        <ListChecks class="size-4 mr-2" aria-hidden="true" />
-        {{ gt(selected ? 'deselect' : 'select') }}
-      </DropdownMenuItem>
+    <GoodreadsRemoteMenuContent
+      :row="row"
+      :can-request="canRequest"
+      :busy="busy"
+      :selected="selected"
+      :read-along-access="readAlongAccess"
+      :plain="plain"
+      :completing="completeRun.sending.value"
+      @request="emit('request', $event)"
+      @read-along="emit('readAlong')"
+      @info="emit('info')"
+      @toggle="emit('toggle')"
+      @complete="handleComplete"
+    >
       <slot />
-    </DropdownMenuContent>
+    </GoodreadsRemoteMenuContent>
   </DropdownMenu>
   <BulkResultSheet v-if="completeRun.batch.value" :batch="completeRun.batch.value" :open="completeRun.open.value" @close="completeRun.close" />
 </template>

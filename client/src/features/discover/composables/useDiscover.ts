@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { DISCOVER_GENRE_TABS, type DiscoverLanguageFilter, type DiscoverOverview, type DiscoverTabKey, type DiscoverTabPage } from '@bookorbit/types'
 import { fetchDiscoverOverview, fetchDiscoverTab } from '../api/discover.api'
 import { installDiscoverMessages } from '../i18n'
+import { discoverPageCache, pageKey } from '../lib/discoverPageCache'
 import { useDiscoverRequest } from './useDiscoverRequest'
 import { useDiscoverHidden } from './useDiscoverHidden'
 
@@ -21,7 +22,8 @@ export function queryLang(value: unknown): DiscoverLanguageFilter {
 /**
  * The Discover page: its tabs, and the chosen tab's hero and shelves in the chosen language. Tab and
  * language live in the address, so "See all" and the back button come back to the same view. A newer
- * tab or language wins over a slower answer.
+ * tab or language wins over a slower answer. The last answer for a tab paints at once, from this browser's
+ * cache, and the fresh one replaces it when it comes.
  */
 export function useDiscover() {
   const route = useRoute()
@@ -38,11 +40,15 @@ export function useDiscover() {
 
   async function loadTab(quiet = false): Promise<void> {
     const mine = ++generation
-    if (!quiet) loading.value = true
+    const key = pageKey(tab.value, lang.value)
+    const kept = quiet ? null : discoverPageCache.page(key)
+    if (kept) page.value = kept
+    if (!quiet && !kept) loading.value = true
     try {
       const next = await fetchDiscoverTab(tab.value, lang.value)
       if (mine !== generation) return
       page.value = next
+      discoverPageCache.savePage(key, next)
       failed.value = false
     } catch {
       if (mine === generation && !quiet) failed.value = true
@@ -51,16 +57,22 @@ export function useDiscover() {
     }
   }
 
+  /** The overview and the tab are asked together; a kept overview lets the kept tab paint before either answers. */
   async function load(): Promise<void> {
-    loading.value = true
+    overview.value ??= discoverPageCache.overview()
+    loading.value = overview.value === null
+    const tabLoad = loadTab()
     try {
       overview.value = await fetchDiscoverOverview()
+      discoverPageCache.saveOverview(overview.value)
     } catch {
-      failed.value = true
-      loading.value = false
+      if (!overview.value) {
+        failed.value = true
+        loading.value = false
+      }
       return
     }
-    await loadTab()
+    await tabLoad
   }
 
   function setQuery(next: { tab?: DiscoverTabKey; lang?: DiscoverLanguageFilter }): void {

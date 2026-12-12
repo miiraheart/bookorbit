@@ -12,6 +12,7 @@ import { defaultShelfOrder, normalizeSources, sourceOf, sourceRules } from './di
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import type { DiscoverFrenchRepository } from './discover-french.repository';
 import { DiscoverSourcesService } from './discover-sources.service';
+import type { DiscoverRefreshService } from './discover-refresh.service';
 import { buildTaste } from './discover-taste';
 import type { DiscoverRepository } from './discover.repository';
 
@@ -124,7 +125,8 @@ describe('Discover sources', () => {
           ),
         ),
     } as unknown as DiscoverFrenchRepository;
-    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopsCache);
+    const refresh = { start: vi.fn(() => ({ running: true })) } as unknown as DiscoverRefreshService;
+    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopsCache, refresh);
     const status = await service.status();
     expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({
       enabled: true,
@@ -153,5 +155,10 @@ describe('Discover sources', () => {
     expect(saveKey).not.toHaveBeenCalled();
     await service.save({ order: [...DISCOVER_SOURCE_KEYS], disabled: [], googleBooksKey: 'AIza-test' });
     expect(saveKey).toHaveBeenCalledWith('AIza-test');
+    expect(await service.refreshSource('apple-fr')).toEqual({ running: true });
+    expect(refresh.start).toHaveBeenCalledWith(true, 'apple-fr');
+    for (const refused of ['bogus', 'hardcover', 'paris', 'google-books'])
+      await expect(service.refreshSource(refused)).rejects.toBeInstanceOf(BadRequestException);
+    expect(refresh.start).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,8 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { createReadStream } from 'node:fs';
+
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
+import type { FastifyReply } from 'fastify';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { DiscoverGridQueryDto, DiscoverPreferencesDto, DiscoverTabQueryDto } from './dto/discover-tab-query.dto';
+import { DiscoverCoverQueryDto, DiscoverGridQueryDto, DiscoverPreferencesDto, DiscoverTabQueryDto } from './dto/discover-tab-query.dto';
+import { DiscoverCoverService } from './discover-cover.service';
 import { DiscoverBookService } from './discover-book.service';
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverPageService } from './discover-page.service';
@@ -19,7 +24,19 @@ export class DiscoverController {
     private readonly pages: DiscoverPageService,
     private readonly lists: DiscoverListsService,
     private readonly books: DiscoverBookService,
+    private readonly covers: DiscoverCoverService,
   ) {}
+
+  /** A Discover cover from BookOrbit's own cache (fetched once from its store), kept by the browser for a year. */
+  @Get('cover')
+  @RouteConfig({ compress: false })
+  async cover(@Query() query: DiscoverCoverQueryDto, @Res() reply: FastifyReply) {
+    const path = await this.covers.file(query.u);
+    if (!path) throw new NotFoundException('No cover');
+    reply.header('Cache-Control', 'private, max-age=31536000, immutable');
+    reply.type('image/webp');
+    return reply.send(createReadStream(path));
+  }
 
   @Get()
   overview(@CurrentUser() user: RequestUser) {

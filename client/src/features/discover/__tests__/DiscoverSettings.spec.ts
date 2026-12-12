@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   saveSources: vi.fn<(settings: { order: string[]; disabled: string[] }) => Promise<unknown>>(),
   saveLevels: vi.fn<(levels: unknown) => Promise<unknown>>(),
   importLevels: vi.fn<(file: unknown) => Promise<unknown>>(),
+  refreshStatus: vi.fn<() => Promise<unknown>>(),
+  refreshSource: vi.fn<(key: string) => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>() },
 }))
 
@@ -21,6 +23,9 @@ vi.mock('../api/discover.api', () => ({
   saveDiscoverSources: mocks.saveSources,
   saveDiscoverLevels: mocks.saveLevels,
   importDiscoverLevels: mocks.importLevels,
+  fetchDiscoverRefreshStatus: mocks.refreshStatus,
+  refreshDiscoverSource: mocks.refreshSource,
+  startDiscoverRefresh: vi.fn(),
 }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
@@ -64,6 +69,7 @@ describe('Discover settings', () => {
     mocks.fetchSources.mockResolvedValue(sources())
     mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled)))
     mocks.saveHidden.mockImplementation((part) => Promise.resolve(part))
+    mocks.refreshStatus.mockResolvedValue({ running: false, startedAt: AT, finishedAt: AT, requests: 175, feedsOk: 140, feedsFailed: 2, stopReason: 'bot challenge on /book/show/2767052', source: null, feedsPlanned: 0, currentSource: null, doneSources: [] })
   })
 
   it('lists her hidden authors and books with their dates, and shows one again', async () => {
@@ -148,5 +154,21 @@ describe('Discover settings', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="discover-levels-settings"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="discover-levels-import"]').exists()).toBe(false)
+  })
+
+  it('shows how the last refresh ended, and refreshes one source alone with its progress', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    mocks.refreshSource.mockResolvedValue({ running: true, startedAt: AT, finishedAt: null, requests: 3, feedsOk: 2, feedsFailed: 0, stopReason: null, source: 'apple-fr', feedsPlanned: 10, currentSource: 'apple-fr', doneSources: ['goodreads-charts'] })
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    const progress = () => wrapper.find('[data-testid="discover-refresh-progress"]').text()
+    expect(progress()).toContain(': 140 feeds read, 2 failed. Stopped early: bot challenge on /book/show/2767052.')
+    expect(wrapper.find('[data-testid="discover-source-refresh-paris"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="discover-source-refresh-google-books"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discover-source-refresh-hardcover"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="discover-source-refresh-apple-fr"]').trigger('click')
+    await flushPromises()
+    expect(mocks.refreshSource).toHaveBeenCalledWith('apple-fr')
+    expect(progress()).toBe('Refreshing Apple Books France best sellers, 2 of 10 feeds, Goodreads charts (most read, France, by date) done, Apple Books France best sellers running')
   })
 });

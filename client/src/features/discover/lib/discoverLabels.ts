@@ -91,6 +91,10 @@ export function holdingsLabel(dt: Translate, holdings: DiscoverHoldings | null):
 export function noticeText(dt: Translate, notice: DiscoverBasis | null): string | null {
   if (!notice) return null
   const genre = notice.params.genre && notice.params.genre !== 'all' ? dt(`tabs.${notice.params.genre}`).toLowerCase() : ''
+  if (notice.key === 'rankingStarts') {
+    const nights = Number(notice.params.nights)
+    return nights > 0 ? dt(`notice.rankingStarts.${notice.params.period}`, { count: nights }) : dt(`notice.rankingSoon.${notice.params.period}`)
+  }
   if (notice.key === 'noGenreChart' || notice.key === 'noChart') return dt(`notice.${notice.key}.${notice.params.lang === 'fr' ? 'fr' : 'any'}`, { genre })
   return dt(`notice.${notice.key}.${genre ? 'genre' : 'all'}`, { genre })
 }

@@ -18,6 +18,7 @@ import { provideDiscoverBulk, uniquePayloads } from '../composables/useDiscoverB
 import { useDiscoverRefresh } from '../composables/useDiscoverRefresh'
 import { useDiscoverSheet } from '../composables/useDiscoverSheet'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import { useProgressiveList } from '../composables/useProgressiveList'
 
 const { t } = useI18n()
 function dt(key: string): string {
@@ -31,6 +32,7 @@ const refresh = useDiscoverRefresh(() => discover.overview, discover.load)
 const hero = computed(() => discover.page?.hero ?? [])
 const shelves = computed(() => discover.page?.shelves ?? [])
 const empty = computed(() => hero.value.length === 0 && shelves.value.length === 0)
+const { shown: shownShelves } = useProgressiveList(shelves)
 const { selection, payloadFor } = provideDiscoverBulk()
 const CARD_SHAPES = new Set(['row', 'ranking'])
 /** The books the page shows as cards, which are the ones select mode can pick: shelves of covers and the top 10s. */
@@ -124,13 +126,14 @@ function handleBulkSent() {
       <DiscoverHero :picks="hero" :can-request="discover.canRequest" :requesting-key="discover.requestingKey" @open="handleOpen" @request="handleRequest" />
       <DiscoverLevelRows v-if="discover.page?.levels" :levels="discover.page.levels" />
       <DiscoverShelf
-        v-for="shelf in shelves"
+        v-for="shelf in shownShelves"
         :key="shelf.id"
         :shelf="shelf"
         :tab="discover.tab"
         :lang="discover.lang"
         :can-request="discover.canRequest"
         :requesting-key="discover.requestingKey"
+        :filling="refresh.running"
         @open="handleOpen"
         @request="handleRequest"
       />

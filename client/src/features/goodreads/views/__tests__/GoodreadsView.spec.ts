@@ -212,7 +212,7 @@ describe('GoodreadsView', () => {
     const wrapper = await mountView()
     const router = wrapper.vm.$router
     const remote = wrapper.findAll('[data-testid="goodreads-remote"]').find((entry) => entry.text().includes('Book wanted'))!
-    await remote.find('[data-testid="goodreads-remote-primary"]').trigger('click')
+    await remote.find('[data-testid="grid-card-quick-view"]').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('goodreads-book')

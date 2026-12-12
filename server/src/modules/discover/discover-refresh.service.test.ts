@@ -323,4 +323,15 @@ describe('DiscoverRefreshService', () => {
     expect(await blocked.service.checkPass()).toBe(0);
     expect(blocked.paths).toHaveLength(before);
   });
+
+  it('refreshes one source alone, saying which source it reads, how many feeds it expects and which it finished', async () => {
+    const { service, paths } = setup({ feeds: [{ feedKey: 'ap:chart:fr:all' }, { feedKey: 'gr:chart:global:week' }] as never });
+    const status = await service.run(true, 'apple-fr');
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => path.includes('apple.com') || path.startsWith('/book/auto_complete'))).toBe(true);
+    expect(status).toMatchObject({ source: 'apple-fr', feedsPlanned: 1, currentSource: null, doneSources: ['apple-fr'], stopReason: null });
+    const whole = await setup({ feeds: quietNight }).service.run(false);
+    expect(whole.source).toBeNull();
+    expect(whole.doneSources.slice(0, 2)).toEqual(['goodreads-charts', 'apple-fr']);
+  });
 });

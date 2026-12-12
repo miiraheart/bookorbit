@@ -13,6 +13,8 @@ export interface Ranking {
   basis: DiscoverBasis;
   /** The date the arrows compare with, null when there is nothing to compare with. */
   comparedWith: string | null;
+  /** A month or year ranking not kept long enough yet: the nights before it starts. */
+  nightsLeft?: number;
 }
 
 /** One kept night of a chart, in its order; `night` is null when no night that old is kept. */
@@ -94,6 +96,12 @@ export function standingWindows(
  * null before that, so the caller seeds the shelf instead. Arrows compare with the same standing one
  * month earlier, when that earlier window had enough nights too.
  */
+/** The kept nights a month or year standing still needs, at least one. */
+export function nightsLeft(now: Standing | undefined, period: 'month' | 'year'): number {
+  const minNights = period === 'month' ? DISCOVER_HISTORY.monthMinNights : DISCOVER_HISTORY.yearMinNights;
+  return Math.max(1, minNights - (now?.nights ?? 0));
+}
+
 export function historyStanding(
   now: Standing | undefined,
   earlier: Standing | undefined,

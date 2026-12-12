@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, h, ref, type Component } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { provideSidebarContext } from '@/components/ui/sidebar/utils'
+import { discoverPageCache } from '../lib/discoverPageCache'
 
 const Passthrough = defineComponent({ template: '<div><slot /></div>' })
 
@@ -42,6 +43,7 @@ function sidebarContext(setOpenMobile: (value: boolean) => void) {
 
 /** Mounts a Discover view at `path` with the app's Discover routes, optionally inside a phone sidebar. */
 export async function renderAt(view: Component, path: string, setOpenMobile?: (value: boolean) => void) {
+  discoverPageCache.clear()
   const Empty = defineComponent({ render: () => null })
   const router = createRouter({
     history: createMemoryHistory(),
@@ -65,6 +67,8 @@ export async function renderAt(view: Component, path: string, setOpenMobile?: (v
     },
   })
   const wrapper = mount(Shell, { global: { plugins: [router], stubs }, attachTo: document.body })
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, 150))
   await flushPromises()
   return { wrapper, router }
 }

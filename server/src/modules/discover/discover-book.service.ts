@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { firstValueFrom, of, take, timeout, toArray } from 'rxjs';
 import {
   MetadataProviderKey,
   type DiscoverBookDetail,
@@ -20,6 +21,11 @@ import { DiscoverUserRepository } from './discover-user.repository';
 import { DiscoverRepository, type StoredDiscoverItem } from './discover.repository';
 
 const GOODREADS_ID_RE = /^\d{1,20}$/;
+/** The key of a book Discover keeps by title and author only. */
+const TITLE_KEY_RE = /^t:[0-9a-f]{32}$/;
+/** How long the ISBN fallback may take before the sheet shows what it has. */
+const FALLBACK_TIMEOUT_MS = 8_000;
+const FALLBACK_PROVIDERS = [MetadataProviderKey.GOOGLE, MetadataProviderKey.OPEN_LIBRARY];
 const HOUR_MS = 60 * 60 * 1000;
 /** The key the shared hourly ceiling counts under. */
 const EVERYONE = 0;
@@ -85,6 +91,30 @@ export class DiscoverBookService {
     }
   }
 
+  /**
+   * Google Books and Open Library, by ISBN (else title and author), for a book Goodreads cannot describe: the
+   * first answer with a synopsis wins, else the first answer. Kept like a Goodreads read.
+   */
+  private async fallback(cacheKey: string, item: StoredDiscoverItem): Promise<MetadataCandidate | null> {
+    const cached = await this.users.bookDetail(cacheKey);
+    if (cached && this.clock.now() - cached.fetchedAt.getTime() < DISCOVER_DETAIL.maxAgeMs) return cached.candidate;
+    const params = item.frIsbn13 ? { isbn: item.frIsbn13 } : { title: item.frTitle ?? item.title, author: item.authors[0] };
+    try {
+      const found = await firstValueFrom(
+        this.metadata
+          .searchCandidates(params, FALLBACK_PROVIDERS)
+          .pipe(take(6), toArray(), timeout({ first: FALLBACK_TIMEOUT_MS, with: () => of([]) })),
+        { defaultValue: [] },
+      );
+      const best = found.find((candidate) => candidate.description) ?? found[0] ?? null;
+      if (best) await this.users.saveBookDetail(cacheKey, best, new Date(this.clock.now()));
+      return best ?? cached?.candidate ?? null;
+    } catch (err) {
+      this.logger.warn(`[discover.book] [fallback-fail] key=${cacheKey} - ${err instanceof Error ? err.message : String(err)}`);
+      return cached?.candidate ?? null;
+    }
+  }
+
   private async details(user: RequestUser, goodreadsId: string): Promise<{ candidate: MetadataCandidate | null; status: DiscoverDetailStatus }> {
     const now = this.clock.now();
     const cached = await this.users.bookDetail(goodreadsId);
@@ -104,7 +134,12 @@ export class DiscoverBookService {
     return { candidate: stale, status: stale ? 'cached' : 'unavailable' };
   }
 
+  /**
+   * A book by its Goodreads id, or by its key when Discover keeps it by title and author only. Goodreads
+   * describes the first; when it cannot (or for the second), Google Books and Open Library do, by ISBN.
+   */
   async book(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetail> {
+    if (TITLE_KEY_RE.test(goodreadsId)) return this.titleBook(user, goodreadsId, french);
     if (!GOODREADS_ID_RE.test(goodreadsId)) throw new BadRequestException('A Goodreads book id is digits only');
     const [[stored], snapshot] = await Promise.all([this.repo.itemsByGoodreadsIds([goodreadsId]), this.goodreads.findSnapshot(user.id)]);
     const rows = (Array.isArray(snapshot?.items) ? snapshot.items : []) as Partial<GoodreadsShelfItem>[];
@@ -116,6 +151,24 @@ export class DiscoverBookService {
       this.items.prepare(user, [item], 'all', french),
       item.authors[0] ? this.users.authorIdByName(item.authors[0]) : Promise.resolve(null),
     ]);
-    return { item: decorated.toItem(pick(item)), candidate, detailStatus: status, authorId, cards: decorated.cards };
+    const described = candidate ?? (stored ? await this.fallback(goodreadsId, stored) : null);
+    return {
+      item: decorated.toItem(pick(item)),
+      candidate: described,
+      detailStatus: candidate || !described ? status : 'fetched',
+      authorId,
+      cards: decorated.cards,
+    };
+  }
+
+  private async titleBook(user: RequestUser, key: string, french: boolean): Promise<DiscoverBookDetail> {
+    const item = await this.repo.titleItem(key);
+    if (!item) throw new NotFoundException(`No Discover book ${key}`);
+    const [candidate, decorated, authorId] = await Promise.all([
+      this.fallback(key, item),
+      this.items.prepare(user, [item], 'all', french),
+      item.authors[0] ? this.users.authorIdByName(item.authors[0]) : Promise.resolve(null),
+    ]);
+    return { item: decorated.toItem(pick(item)), candidate, detailStatus: candidate ? 'fetched' : 'unavailable', authorId, cards: decorated.cards };
   }
 }

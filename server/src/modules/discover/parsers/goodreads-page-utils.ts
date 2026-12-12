@@ -10,6 +10,8 @@ export interface ParsedBook {
   publishedYear: number | null;
   /** `title` for a prize winner known by title and author only; its `goodreadsId` is then the match key. Goodreads otherwise. */
   source?: 'goodreads' | 'title';
+  /** The French edition's ISBN a store listed it by, kept so a book without a Goodreads match can still be requested. */
+  isbn13?: string | null;
 }
 
 const BOOK_ID_RE = /\/book\/show\/(\d+)/;

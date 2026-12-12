@@ -10,6 +10,7 @@ import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { heroReason } from '../lib/discoverLabels'
 import GoodreadsRemoteMenu from '@/features/goodreads/components/GoodreadsRemoteMenu.vue'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
+import { coverOf } from '@/features/goodreads/lib/cover'
 
 /** One featured pick: its cover over a blurred copy of it, why it is featured, its blurb, and its requests. */
 const props = defineProps<{ pick: DiscoverHeroPick; canRequest: boolean; busy: boolean }>()
@@ -38,7 +39,7 @@ function handleRequest(kind: BookRequestMediaKind) {
 <template>
   <div class="relative isolate flex gap-4 p-4 sm:gap-6 sm:p-6" data-testid="discover-featured">
     <div class="absolute inset-0 -z-10 opacity-40 blur-2xl saturate-150" aria-hidden="true">
-      <BookCoverArtwork :src="item.coverUrl" :has-cover="item.coverUrl !== null" :title="item.title" :seed="item.key" frame-aspect-ratio="2/3" />
+      <BookCoverArtwork :src="coverOf(item)" :has-cover="coverOf(item) !== null" :title="item.title" :seed="item.key" frame-aspect-ratio="2/3" />
     </div>
     <div class="absolute inset-0 -z-10 bg-gradient-to-r from-card via-card/90 to-card/60" aria-hidden="true" />
     <button
@@ -47,7 +48,7 @@ function handleRequest(kind: BookRequestMediaKind) {
       :aria-label="dt('hero.open')"
       @click="handleOpen"
     >
-      <BookCoverArtwork :src="item.coverUrl" :has-cover="item.coverUrl !== null" :title="item.title" :authors="item.authors" :seed="item.key" frame-aspect-ratio="2/3" loading="eager" />
+      <BookCoverArtwork :src="coverOf(item)" :has-cover="coverOf(item) !== null" :title="item.title" :authors="item.authors" :seed="item.key" frame-aspect-ratio="2/3" loading="eager" />
     </button>
     <div class="flex min-w-0 flex-1 flex-col gap-2">
       <p class="inline-flex w-fit items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary" data-testid="discover-hero-reason">
@@ -78,7 +79,7 @@ function handleRequest(kind: BookRequestMediaKind) {
           {{ t(`${GOODREADS_MESSAGE_ROOT}.${goodreadsRequestKeys(kind).request}`) }}
         </button>
         <span class="inline-flex h-9 items-center rounded-md border border-input bg-background/80 px-1.5" data-testid="discover-hero-menu">
-          <GoodreadsRemoteMenu variant="row" plain :row="item" :can-request="requestKinds.length > 0 && item.matched" :busy="busy" @request="handleRequest" @info="handleOpen">
+          <GoodreadsRemoteMenu variant="row" plain :row="item" :can-request="requestKinds.length > 0" :busy="busy" @request="handleRequest" @info="handleOpen">
             <DiscoverHideMenuItems :item="item" />
           </GoodreadsRemoteMenu>
         </span>

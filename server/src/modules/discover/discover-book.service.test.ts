@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { from } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import type { MetadataCandidate } from '@bookorbit/types';
 
@@ -25,13 +26,18 @@ function setup(
     cached?: StoredBookDetail | null;
     lookup?: () => Promise<{ candidate: MetadataCandidate } | null>;
     pace?: DiscoverPace;
+    found?: MetadataCandidate[];
+    titleItem?: StoredDiscoverItem | null;
   } = {},
 ) {
   let clock = NOW;
   const saved: string[] = [];
   const lookedUpAt: number[] = [];
   const stored = options.stored ?? [discoverItem({ id: 1, authors: ['Ann Author'] })];
-  const repo = { itemsByGoodreadsIds: vi.fn((ids: string[]) => Promise.resolve(stored.filter((item) => ids.includes(item.goodreadsId)))) };
+  const repo = {
+    itemsByGoodreadsIds: vi.fn((ids: string[]) => Promise.resolve(stored.filter((item) => ids.includes(item.goodreadsId)))),
+    titleItem: vi.fn(() => Promise.resolve(options.titleItem ?? null)),
+  };
   const users = {
     bookDetail: vi.fn(() => Promise.resolve(options.cached ?? null)),
     saveBookDetail: vi.fn((id: string) => {
@@ -50,6 +56,7 @@ function setup(
       lookedUpAt.push(clock);
       return options.lookup ? options.lookup() : Promise.resolve({ candidate });
     }),
+    searchCandidates: vi.fn(() => from(options.found ?? [])),
   };
   const goodreads = { findSnapshot: vi.fn(() => Promise.resolve(options.shelf ? { items: options.shelf } : null)) };
   const pace = options.pace ?? new DiscoverPace();
@@ -139,5 +146,47 @@ describe('DiscoverBookService', () => {
   it('refuses an id that is not a Goodreads book id', async () => {
     const { service } = setup();
     await expect(service.book(user(), '../1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('describes a book Goodreads cannot from Google Books or Open Library by its ISBN, the one with a synopsis first', async () => {
+    const google = { provider: 'google', providerId: 'g1', title: 'Le Livre', description: null } as unknown as MetadataCandidate;
+    const library = {
+      provider: 'openLibrary',
+      providerId: 'ol1',
+      title: 'Le Livre',
+      description: 'Une histoire',
+      pageCount: 280,
+    } as unknown as MetadataCandidate;
+    const stored = [discoverItem({ id: 1, frIsbn13: '9782070000000' })];
+    const { service, metadata, saved } = setup({ stored, lookup: unavailable, found: [google, library] });
+    const detail = await service.book(user(), '1001');
+    expect(metadata.searchCandidates).toHaveBeenCalledWith({ isbn: '9782070000000' }, ['google', 'openLibrary']);
+    expect(detail).toMatchObject({ detailStatus: 'fetched', candidate: { providerId: 'ol1', pageCount: 280 } });
+    expect(saved).toEqual(['1001']);
+  });
+
+  it('opens a book kept by title only by its key, described by ISBN, never asking Goodreads', async () => {
+    const key = 't:0123456789abcdef0123456789abcdef';
+    const titleItem = discoverItem({
+      id: 7,
+      goodreadsId: key,
+      source: 'title',
+      title: 'Morsures',
+      authors: ['Maxime Chattam'],
+      frIsbn13: '9782226517692',
+    });
+    const found = [{ provider: 'google', providerId: 'g7', title: 'Morsures', description: 'Un thriller' } as unknown as MetadataCandidate];
+    const { service, metadata } = setup({ titleItem, found });
+    expect(await service.book(user(), key)).toMatchObject({
+      detailStatus: 'fetched',
+      item: { key },
+      candidate: { providerId: 'g7' },
+      authorId: null,
+    });
+    expect(metadata.lookupById).not.toHaveBeenCalled();
+    const bare = setup({ titleItem: { ...titleItem, frIsbn13: null } });
+    expect(await bare.service.book(user(), key)).toMatchObject({ detailStatus: 'unavailable', candidate: null });
+    expect(bare.metadata.searchCandidates).toHaveBeenCalledWith({ title: 'Morsures', author: 'Maxime Chattam' }, ['google', 'openLibrary']);
+    await expect(setup().service.book(user(), key)).rejects.toBeInstanceOf(NotFoundException);
   });
 });

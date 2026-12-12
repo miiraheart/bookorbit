@@ -360,6 +360,13 @@ export interface DiscoverRefreshStatus {
   feedsOk: number;
   feedsFailed: number;
   stopReason: string | null;
+  /** A run of one source only ("Refresh this source"); null for a whole pass. */
+  source: DiscoverSourceKey | null;
+  /** The feeds this run expects to read, from the feeds read before (a first run does not know yet: 0). */
+  feedsPlanned: number;
+  /** The source being read now, and the ones this run has finished, in order. */
+  currentSource: DiscoverSourceKey | null;
+  doneSources: DiscoverSourceKey[];
 }
 
 /** Where Discover's books come from; an admin turns each on or off and orders them. */
