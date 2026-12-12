@@ -132,8 +132,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     ]);
     const short = await bulk.createBatch(other, 'ebook', [{ key: 's1', title: 'S1' }]);
     const order: string[] = [];
-    for (let next = await bulk.nextItem(); next && [long, short].includes(next.batch.id); next = await bulk.nextItem()) {
-      order.push(next.item.payload.key);
+    // Items other tests left queued are worked through too, so only this test's order is compared.
+    for (let turn = 0, next = await bulk.nextItem(); next && turn < 50; turn++, next = await bulk.nextItem()) {
+      if ([long, short].includes(next.batch.id)) order.push(next.item.payload.key);
       await bulk.finishItem(next.item.id, [], null);
     }
     expect(order).toEqual(['l1', 's1', 'l2', 'l3']);
