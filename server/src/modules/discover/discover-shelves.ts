@@ -42,18 +42,21 @@ function inTab(input: ShelfInput, entry: StoredDiscoverEntry): boolean {
   return input.tab === 'all' || entry.tab === input.tab;
 }
 
-function newReleases(input: ShelfInput): ShelfDraft {
+/** New releases, or books announced and not out yet, in each feed's order: one genre, or her top genres mixed on the All tab. */
+function releases(input: ShelfInput, shelf: 'new' | 'soon'): ShelfDraft {
+  const key = shelf === 'new' ? 'new-releases' : 'coming-soon';
+  const basis = shelf === 'new' ? 'newReleases' : 'comingSoon';
   const of = (tab: string) =>
     uniquePicks(
       bySource(
         input,
-        input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+        input.entries.filter((entry) => entry.shelf === shelf && entry.tab === tab),
       ),
       input.lang,
     );
-  if (isGenreTab(input.tab)) return draft('new-releases', 'row', { key: 'newReleases', params: {} }, of(input.tab));
+  if (isGenreTab(input.tab)) return draft(key, 'row', { key: basis, params: {} }, of(input.tab));
   const tabs = mixTabs(input);
-  return draft('new-releases', 'row', { key: 'newReleasesMix', params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
+  return draft(key, 'row', { key: `${basis}Mix`, params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
 }
 
 /** French prize winners get their own shelf on the All tab in every language; in French, and on a genre tab, they are the award winners. */
@@ -278,7 +281,8 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
   put(topShelf(input, 'week'));
   put(topShelf(input, 'month'));
   put(topShelf(input, 'year'));
-  put(newReleases(input));
+  put(releases(input, 'new'));
+  put(releases(input, 'soon'));
   put(awards(input, 'winner'));
   put(awards(input, 'nominee'));
   put(worthTheHype(input));

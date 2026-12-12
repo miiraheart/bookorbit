@@ -1,14 +1,16 @@
 import { Logger } from '@nestjs/common';
-import type { DiscoverSourceKey } from '@bookorbit/types';
+import { DISCOVER_GENRE_TABS, type DiscoverSourceKey } from '@bookorbit/types';
 
 import { APPLE_CHARTS, appleFeedKey } from './discover-apple.config';
 import { APPLE_TOP_FIRST, appleChartFeed, readAppleChart } from './discover-apple-feeds';
+import { BNF_FEED_KEYS } from './discover-bnf.config';
+import { bnfFeeds, refreshBnfPublishers } from './discover-bnf-feeds';
 import { WIKI_PRIZES, wikiFeedKey } from './discover-french.config';
 import { fetchWikiPrizeFeed } from './discover-french-feeds';
 import { isOtherSiteStop, isStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
-import { GOOGLE_BOOKS_QUERIES, googleBooksFeedKey } from './discover-google-books.config';
-import { fetchGoogleBooksFeed } from './discover-google-books-feeds';
+import { googleBooksFeedKey, googleBooksSoonKey } from './discover-google-books.config';
+import { googleBooksFeeds, refreshGooglePublishers } from './discover-google-books-feeds';
 import { NOOSFERE_FEED_KEY } from './discover-noosfere.config';
 import {
   LIVRADDICT_BOOKCLUB_FEED_KEY,
@@ -25,6 +27,11 @@ import { sourceStop, stopSource } from './discover-source-stops';
 import type { IsbnBook, TitleMatcher } from './discover-title-matcher';
 
 type LoadFeed = (feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string) => Promise<boolean>;
+
+function once<T>(make: () => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | null = null;
+  return () => (made ??= make());
+}
 
 /**
  * The French sources of a run, each on the run's paced session and request cap. A challenge or a throttle
@@ -81,12 +88,40 @@ export class DiscoverFrenchPass {
     });
   }
 
-  /** Every night, with a key: French new releases per genre from Google Books. */
+  /**
+   * Every night, with a key: a few French publishers' newest books from Google Books, kept, then each genre's
+   * new releases and coming soon from every kept publisher. A publisher that failed keeps its last answer.
+   */
   googleBooks(key: string, now: number): Promise<void> {
     return this.source('google-books', async () => {
-      for (const query of GOOGLE_BOOKS_QUERIES) {
-        await this.feed(googleBooksFeedKey(query.tab), () => fetchGoogleBooksFeed(this.fetcher, key, query, this.matcher, now));
+      const failed = await refreshGooglePublishers(this.fetcher, this.cache, key, new Date(now));
+      if (failed.length > 0) this.logger.warn(`[discover.refresh] [google-books] failed=${failed.length} - ${failed.join('; ')}`);
+      for (const tab of DISCOVER_GENRE_TABS) {
+        const feeds = once(() => googleBooksFeeds(this.cache, this.matcher, tab, new Date(now)));
+        await this.feed(googleBooksFeedKey(tab), async () => (await feeds()).recent);
+        await this.feed(googleBooksSoonKey(tab), async () => (await feeds()).soon);
       }
+    });
+  }
+
+  /**
+   * In its own slow slot: French publishers' announcements from the BnF, a few publishers a run, then the new
+   * releases and coming soon shelves from every kept publisher. Any error from the site stops it for a day.
+   */
+  bnf(now: Date): Promise<void> {
+    return this.source('bnf-nouveautes', async () => {
+      try {
+        await refreshBnfPublishers(this.fetcher, this.cache, now);
+      } catch (err) {
+        if (isStop(err)) throw err;
+        const reason = err instanceof Error ? err.message : String(err);
+        await stopSource(this.cache, 'bnf-nouveautes', this.now(), reason);
+        this.logger.warn(`[discover.refresh] [source-stop] source=bnf-nouveautes requests=${this.fetcher.requests} - ${reason}`);
+        return;
+      }
+      const feeds = once(() => bnfFeeds(this.cache, this.matcher, now));
+      await this.feed(BNF_FEED_KEYS.recent, async () => (await feeds()).recent);
+      await this.feed(BNF_FEED_KEYS.soon, async () => (await feeds()).soon);
     });
   }
 

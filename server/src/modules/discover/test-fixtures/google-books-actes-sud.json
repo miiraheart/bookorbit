@@ -1,0 +1,1381 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 401,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "ixA6EgAAQBAJ",
+      "etag": "AjzARS9MMSs",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ixA6EgAAQBAJ",
+      "volumeInfo": {
+        "title": "Maudit Mardi",
+        "authors": [
+          "Karine Lambert"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2027-01-13T00:00:00+01:00",
+        "description": "Fraîchement arrivée d’un village français, Lilou atterrit dans une nouvelle école, à Bruxelles. Et chaque mardi, c’est piscine. Or, l’eau, Lilou déteste ça. C’est son pire cauchemar...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330230562"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330230567"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 81,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=ixA6EgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=ixA6EgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=ixA6EgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=1&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=ixA6EgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Maudit_Mardi.html?hl=&id=ixA6EgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ixA6EgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Fraîchement arrivée d’un village français, Lilou atterrit dans une nouvelle école, à Bruxelles."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "xogmEgAAQBAJ",
+      "etag": "KXSH3ZS62z4",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/xogmEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Nul n'est tenu",
+        "authors": [
+          "Jeanne Benameur"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2027-01-06T00:00:00+01:00",
+        "description": "“J’ai peur que tu ne m’aimes plus si je te dis tout.” Louison est avocate, son frère, ancien légionnaire. Tout les oppose mais le lien fraternel a toujours résisté. Une nuit, il se décide à parler après des années de silence : il lui raconte les violences de la guerre, la honte, la terreur et sa propre barbarie. Depuis cette nuit-là, elle vit en apnée. À la mort de son frère, pour ne pas sombrer, elle se met en retrait de tout. Dans les paysages lumineux d’une île de Méditerranée, soutenue par sa fidèle amie d’enfance, elle fait face à l’onde de choc qui a bouleversé sa vie. Roman du deuil mais aussi de la renaissance, \"Nul n’est tenu\" est une méditation puissante et pudique sur l’amour à l’épreuve de la guerre.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330229702"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330229704"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 108,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=xogmEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=xogmEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=xogmEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=2&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=xogmEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Nul_n_est_tenu.html?hl=&id=xogmEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=xogmEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "“J’ai peur que tu ne m’aimes plus si je te dis tout.” Louison est avocate, son frère, ancien légionnaire."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "8DAUEgAAQBAJ",
+      "etag": "pmnjsUUKG+k",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/8DAUEgAAQBAJ",
+      "volumeInfo": {
+        "title": "L'Étoile du berger",
+        "authors": [
+          "Françoise Morvan"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-11-04T00:00:00+01:00",
+        "description": "Tout va de travers, tout est à l’envers. Avoir six ans n’est pas une sinécure : le quotidien qui jusqu’alors semblait si stable prend des allures de décor de théâtre, le père Noël passe aux vieilles lunes, l’entrée à l’école primaire qui pr-mettait un savoir glorieux tourne au désastre et le va-et-vient entre la Bretagne et la banlieue confère à toute chose un caractère d’irréalité. Racontée avec humour sur un rythme allègre, cette succession de désastres donne à percevoir le chaos d’univers disjoints (paysans pauvres de Cornouaille, petits-bourgeois du XVe arrondissement, institutrices et dames catéchistes de banlieue, combattants de la Résistance, collabos revanchards, catholiques intégristes et ouvriers communistes). Et signe pour son autrice, Françoise Morvan, le début de la fin de l’innocence, l’impression désormais d’avoir affaire à ce qu’elle appellera le \"monde comme si\".",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227173"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330227175"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 144,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=8DAUEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=8DAUEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=8DAUEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=3&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=8DAUEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/L_%C3%89toile_du_berger.html?hl=&id=8DAUEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=8DAUEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Et signe pour son autrice, Françoise Morvan, le début de la fin de l’innocence, l’impression désormais d’avoir affaire à ce qu’elle appellera le &quot;monde comme si&quot;."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "fIMmEgAAQBAJ",
+      "etag": "51ACY9VK9xo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/fIMmEgAAQBAJ",
+      "volumeInfo": {
+        "title": "À la marge",
+        "authors": [
+          "Emmanuel Darley"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-11-04T00:00:00+01:00",
+        "description": "Nous ne sommes pas toujours prêts à entendre ce que la marge a à nous dire, et encore moins à “comment” elle l’exprime.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227548"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "233022754X"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 230,
+        "printType": "BOOK",
+        "categories": [
+          "Performing Arts"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=fIMmEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=fIMmEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=fIMmEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=4&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=fIMmEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/%C3%80_la_marge.html?hl=&id=fIMmEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=fIMmEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Nous ne sommes pas toujours prêts à entendre ce que la marge a à nous dire, et encore moins à “comment” elle l’exprime. À l’occasion du dixième anniversaire de la disparition d’Emmanuel Darley, ce recueil de huit pièces ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "KLek0gEACAAJ",
+      "etag": "aPjgs1ctisY",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/KLek0gEACAAJ",
+      "volumeInfo": {
+        "title": "Le figuier",
+        "authors": [
+          "Alain Pontoppidan"
+        ],
+        "publishedDate": "2026-11-04",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330227671"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227678"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=KLek0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=5&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=KLek0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Le_figuier.html?hl=&id=KLek0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=KLek0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "GpAHEgAAQBAJ",
+      "etag": "6Lslf6nbZxM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/GpAHEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Infierno",
+        "authors": [
+          "Carmen Mola"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-10-07T00:00:00+02:00",
+        "description": "Un thriller historique, mâtiné d’une grande histoire d’amour qui entraîne le lecteur du Madrid de la fin du XIXème siècle jusqu’à l’enfer des plantations de La Havane – encore esclavagiste et se rêvan",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330226312"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330226314"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 371,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=GpAHEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=GpAHEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=GpAHEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=6&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=GpAHEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Infierno.html?hl=&id=GpAHEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=GpAHEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Thriller historique autant que romance tropicale horrifique, &quot;Infierno&quot; entraîne le lecteur depuis l’Espagne convulsée par la révolution de 1868 jusqu’au calvaire des plantations d’une Havane encore esclavagiste qui se rêve ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "GJAHEgAAQBAJ",
+      "etag": "R3W+r2Qs664",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/GJAHEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Magie du silence",
+        "subtitle": "Le voyage dans le temps de Caspar David Friedrich",
+        "authors": [
+          "Florian Illies"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-10-07T00:00:00+02:00",
+        "description": "Florian Illies nous entraîne dans une odyssée à travers le temps pour percer le mystère de Caspar David Friedrich, le peintre qui a su capturer l’âme du romantisme et le \"charme du silence\".",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330219451"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330219458"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 129,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=GJAHEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=GJAHEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=GJAHEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=7&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=GJAHEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Magie_du_silence.html?hl=&id=GJAHEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=GJAHEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Florian Illies nous entraîne dans une odyssée à travers le temps pour percer le mystère de Caspar David Friedrich, le peintre qui a su capturer l’âme du romantisme et le &quot;charme du silence&quot;."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "FxMBEgAAQBAJ",
+      "etag": "k3jXibRQDHw",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/FxMBEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Au nom des arbres",
+        "authors": [
+          "Laurent Gaudé"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-10-07T00:00:00+02:00",
+        "description": "Et si l’ampleur de la catastrophe écologique faisait naître un nouvel engagement radical ? Dans cette tragédie contemporaine, Laurent Gaudé imagine un mouvement écoterroriste mondial prêt à mourir et",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227883"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330227884"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 66,
+        "printType": "BOOK",
+        "categories": [
+          "Performing Arts"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=FxMBEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=FxMBEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=FxMBEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=8&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=FxMBEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Au_nom_des_arbres.html?hl=&id=FxMBEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=FxMBEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Dans cette tragédie contemporaine, Laurent Gaudé imagine un mouvement écoterroriste mondial prêt à mourir et Et si, dans un futur proche, ceux qui auront vu disparaître les forêts, mourir les fleuves et brûler les paysages ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "yVP9EQAAQBAJ",
+      "etag": "8c6FpSiSDeA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/yVP9EQAAQBAJ",
+      "volumeInfo": {
+        "title": "Jamais grandir suivi de Boule de neige",
+        "authors": [
+          "Baptiste Amann"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-09-23T00:00:00+02:00",
+        "description": "À travers ces deux histoires qui pansent des blessures enfantines et des craintes irrationnelles d’adultes, les jeunes lecteurs sont entraînés, à la suite de Thalia et Lili puis d’Alaé, Camille et Élis, dans la réflexion qui les décontenance tous : ce que signifie grandir, ce à quoi il faut renoncer pour devenir une grande personne, et ce contre quoi il faut lutter pour préserver sa liberté originelle.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330224790"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330224796"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 123,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Nonfiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.3.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=yVP9EQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=yVP9EQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=yVP9EQAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=9&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=yVP9EQAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Jamais_grandir_suivi_de_Boule_de_neige.html?hl=&id=yVP9EQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=yVP9EQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "À travers ces deux histoires qui pansent des blessures enfantines et des craintes irrationnelles d’adultes, les jeunes lecteurs sont entraînés, à la suite de Thalia et Lili puis d’Alaé, Camille et Élis, dans la réflexion qui les ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "cGD9EQAAQBAJ",
+      "etag": "+J9qpGg28fI",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/cGD9EQAAQBAJ",
+      "volumeInfo": {
+        "title": "Burn",
+        "authors": [
+          "Peter Heller"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-09-16T00:00:00+02:00",
+        "description": "Dans une Amérique en proie aux tensions sécessionnistes, un séjour de chasse dans le Maine se transforme en lutte pour la survie.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330225506"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330225504"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 197,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.6.4.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=cGD9EQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=cGD9EQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=cGD9EQAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=10&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=cGD9EQAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Burn.html?hl=&id=cGD9EQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=cGD9EQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Thriller contemplatif imprégné de la beauté du monde naturel, &quot;Burn&quot; est à la fois une mise en garde contre les dangers de la division et une ode à la famille, à l’amitié et à l’instinct humain qui nous fait, malgré tout, ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "b5Kc0gEACAAJ",
+      "etag": "NxJvJnavJmY",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/b5Kc0gEACAAJ",
+      "volumeInfo": {
+        "title": "Au nom des arbres",
+        "authors": [
+          "Laurent Gaudé"
+        ],
+        "publisher": "Actes Sud-Papiers",
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "233022785X"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227852"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=b5Kc0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=11&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=b5Kc0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Au_nom_des_arbres.html?hl=&id=b5Kc0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=b5Kc0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "dakAEgAAQBAJ",
+      "etag": "+QMCWYaIwK8",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/dakAEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Colette : “Non à la bonne réputation”",
+        "authors": [
+          "Cathy Ytak"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-09-02T00:00:00+02:00",
+        "description": "Le portrait vivant et joyeux de Colette, femme de plume et de scène imperméable aux qu’en-dira-t-on... Ou quand s’affranchir des normes et du regard des autres devient une vraie force.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330224554"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330224559"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 75,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=dakAEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=dakAEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=dakAEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=12&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=dakAEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Colette_Non_%C3%A0_la_bonne_r%C3%A9putation.html?hl=&id=dakAEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=dakAEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Le portrait vivant et joyeux de Colette, femme de plume et de scène imperméable aux qu’en-dira-t-on."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "k9Oe0gEACAAJ",
+      "etag": "GYVFbCfSvYQ",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/k9Oe0gEACAAJ",
+      "volumeInfo": {
+        "title": "Lire la Genèse",
+        "authors": [
+          "Marilynne Robinson"
+        ],
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330226977"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330226978"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=k9Oe0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=13&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=k9Oe0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Lire_la_Gen%C3%A8se.html?hl=&id=k9Oe0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=k9Oe0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "cqkAEgAAQBAJ",
+      "etag": "l6DVbz0+lLA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/cqkAEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Margaret Atwood : “Non au harcèlement”",
+        "authors": [
+          "Bruno Doucey"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-09-02T00:00:00+02:00",
+        "description": "À travers la figure de Margaret Atwood, Bruno Doucey nous fait vivre de l’intérieur le cercle vicieux du harcèlement scolaire. Une véritable descente aux enfers à laquelle on doit faire face.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330224561"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2330224567"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 70,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=cqkAEgAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=cqkAEgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=cqkAEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=14&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=cqkAEgAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Margaret_Atwood_Non_au_harc%C3%A8lement.html?hl=&id=cqkAEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=cqkAEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "À travers la figure de Margaret Atwood, Bruno Doucey nous fait vivre de l’intérieur le cercle vicieux du harcèlement scolaire."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "i9Gd0gEACAAJ",
+      "etag": "9mUeRzmvjbM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/i9Gd0gEACAAJ",
+      "volumeInfo": {
+        "title": "Leonard Cohen",
+        "subtitle": "Le secret de l'obscurité",
+        "authors": [
+          "Sylvain Fort"
+        ],
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330226586"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330226589"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=i9Gd0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=15&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=i9Gd0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Leonard_Cohen.html?hl=&id=i9Gd0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=i9Gd0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "1bNa0gEACAAJ",
+      "etag": "eu/mTxXaGfg",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/1bNa0gEACAAJ",
+      "volumeInfo": {
+        "title": "Un canon de chambre noire",
+        "authors": [
+          "Enrique Vila-Matas"
+        ],
+        "publishedDate": "2026-08-26",
+        "description": "Par une soirée festive dans le petit monde barcelonais de l'art, Vidal retrouve Violet, la fiancée éternelle de son maître d'écriture et ami Altobelli, qui lui a légué son imposante bibliothèque. Au cours d'une joute verbale aussi ardente que décalée, il lui expose les conseils de son mentor pour constituer un Canon intempestif dans une pièce sombre, parce que \"sans les ombres, les livres qui nous plaisent tant ne seraient rien\". Ce canon sera composé de fragments inspirés non par des oeuvres consacrées mais par des désirs refoulés, des silences, des renoncements. Et elle, grisée par l'alcool et un ressentiment ancien, s'obstine à ne voir en lui qu'un des androïdes aux souvenirs implantés qui se sont reproduits à travers la ville. A mesure que la nuit s'étire, l'identité de Vidal vacille. Un roman des plus facétieux, dans la lignée du célèbre Bartleby, où l'auteur fait rimer plus que jamais le mystère d'écrire avec celui de vivre. [payot.ch]",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330224672"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330224677"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=1bNa0gEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=1bNa0gEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=1bNa0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=16&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=1bNa0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Un_canon_de_chambre_noire.html?hl=&id=1bNa0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=1bNa0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Par une soirée festive dans le petit monde barcelonais de l&#39;art, Vidal retrouve Violet, la fiancée éternelle de son maître d&#39;écriture et ami Altobelli, qui lui a légué son imposante bibliothèque."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "KeCb0gEACAAJ",
+      "etag": "sR0X7Zfl4c8",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/KeCb0gEACAAJ",
+      "volumeInfo": {
+        "title": "10 P'tits Pingouins",
+        "subtitle": "Un livre animé pour jouer à compter",
+        "authors": [
+          "Jean-Luc Fromental",
+          "Joëlle Jolivet"
+        ],
+        "publisher": "Helium",
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330223218"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330223212"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=KeCb0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=17&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=KeCb0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/10_P_tits_Pingouins.html?hl=&id=KeCb0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=KeCb0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "GbbjEQAAQBAJ",
+      "etag": "eB/N8DH4Z/Q",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/GbbjEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Paris en vrac",
+        "authors": [
+          "Michel Tremblay"
+        ],
+        "publisher": "Actes Sud",
+        "publishedDate": "2026-06-17T00:00:00+02:00",
+        "description": "Direction Paris où, depuis plus de cinquante ans, Michel Tremblay fait son voyage annuel, court opéras et théâtres, cafés et bonnes tables, librairies et grands boulevards, invitations et mondanités qui lui donnent palpitations et sueurs froides, mais aussi beaux vertiges et, parfois, grands honneurs. Paris devient un livre où des histoires cocasses s’entremêlent, où des balades spontanées l’entraînent dans les rues et ruelles de la plus belle ville du monde. On y rencontre amis, gens de théâtre et de littérature, et même la Gervaise de L’assommoir dans une promenade littéraire exaltée et exaltante. Et en finale ces deux éclats de joie : C’est Paris. C’est le bonheur.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330217488"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "233021748X"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 83,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "0.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=GbbjEQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=GbbjEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=GbbjEQAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=18&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=GbbjEQAAQBAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Paris_en_vrac.html?hl=&id=GbbjEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=GbbjEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Direction Paris où, depuis plus de cinquante ans, Michel Tremblay fait son voyage annuel, court opéras et théâtres, cafés et bonnes tables, librairies et grands boulevards, invitations et mondanités qui lui donnent palpitations et ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "7cCd0gEACAAJ",
+      "etag": "nQlYbLbIgTc",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/7cCd0gEACAAJ",
+      "volumeInfo": {
+        "title": "L'escalier sans marches",
+        "authors": [
+          "Gisèle Bienne"
+        ],
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330227892"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227890"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=7cCd0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=19&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=7cCd0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/L_escalier_sans_marches.html?hl=&id=7cCd0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=7cCd0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "cBOe0gEACAAJ",
+      "etag": "lPq+cCsILYA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/cBOe0gEACAAJ",
+      "volumeInfo": {
+        "title": "William Eggleston",
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2330227612"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782330227616"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=cBOe0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&cd=20&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=cBOe0gEACAAJ&dq=inpublisher:Actes+Sud&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/William_Eggleston.html?hl=&id=cBOe0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=cBOe0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    }
+  ]
+}

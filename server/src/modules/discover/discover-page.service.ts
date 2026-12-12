@@ -46,7 +46,7 @@ const PAGE_LIMIT: Record<DiscoverShelfShape, number> = {
 };
 const MIN_BOOKS = 4;
 const PERSONAL = new Set(['for-you', 'because-you-read', 'next-in-series']);
-const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'popular', 'dated'] as const;
+const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'soon', 'popular', 'dated'] as const;
 
 /** Places a card notes under itself; the sheet reads them all. */
 const CARD_APPEARANCES = 4;

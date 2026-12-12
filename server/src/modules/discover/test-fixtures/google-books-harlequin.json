@@ -1,0 +1,1659 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 402,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "7LzUEQAAQBAJ",
+      "etag": "I8Q6xJ+JPBA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/7LzUEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Harlequin Intrigue January 2027 - Box Set 1 of 2",
+        "authors": [
+          "Delores Fossen",
+          "Joanne Rock",
+          "Amanda Stevens"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-12-29",
+        "description": "Coming soon! Harlequin Intrigue January 2027 - Box Set 1 of 2 by Delores Fossen\\Joanne Rock\\Amanda Stevens will be available Dec 29, 2026.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369782809"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369782801"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 639,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=7LzUEQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=7LzUEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=7LzUEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=1&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=7LzUEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Harlequin_Intrigue_January_2027_Box_Set.html?hl=&id=7LzUEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=7LzUEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "MISSING BABY MANHUNT by Delores Fossen Unknown to stunned Texas Ranger Cole Lawson and forensic reconstructionist Amelia Sanders, someone is hiding a baby girl— born from the stolen embryo they conceived as best friends."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "fgzOEQAAQBAJ",
+      "etag": "nP9/1sssnjA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/fgzOEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Their Small Town Rivalry",
+        "subtitle": "A Rivals to Lovers Small Town Romance",
+        "authors": [
+          "Nina Crespo"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-12-29",
+        "description": "Sometimes finding home… Means finding each other Sharing a secret, passionate kiss with a handsome stranger was not part of Harper Bishop’s plan for the grand opening of her family’s new farm store. Of course, it happened before Harper learns that Colby is a business consultant, tasked with assessing the development potential of her small town of Bolan, Maryland. Colby Mitchell has no love for small towns, and Harper knows his report could make or break both Bishop Honey Bee Farm and the community. Harper decides to ignore their business rivalry—and their sizzling attraction!—while spending the next twelve days showing Colby every way that Bolan is perfect for the right investor. But when will they realize their best investment is in each other? From Harlequin Special Edition: Believe in love. Overcome obstacles. Find happiness. Bishop Honey Bee Farm Book 1: A Honey for the Beekeeper Book 2: Sweet on a Younger Man Book 3: Their Small Town Rivalry",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369783943"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369783948"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 281,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=fgzOEQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=fgzOEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=fgzOEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=2&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=fgzOEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Their_Small_Town_Rivalry.html?hl=&id=fgzOEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=fgzOEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "From Harlequin Special Edition: Believe in love. Overcome obstacles. Find happiness. Bishop Honey Bee Farm Book 1: A Honey for the Beekeeper Book 2: Sweet on a Younger Man Book 3: Their Small Town Rivalry"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Hv03EgAAQBAJ",
+      "etag": "EjJkX3CP8M8",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Hv03EgAAQBAJ",
+      "volumeInfo": {
+        "title": "Fortune's Surprise Christmas Baby",
+        "authors": [
+          "Stella Bagwell"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2027-10-26",
+        "description": "Coming soon! Fortune's Surprise Christmas Baby by Stella Bagwell will be available Oct 26, 2027.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369788580"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369788583"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=Hv03EgAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=3&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=Hv03EgAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Fortune_s_Surprise_Christmas_Baby.html?hl=&id=Hv03EgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Hv03EgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Coming soon! Fortune&#39;s Surprise Christmas Baby by Stella Bagwell will be available Oct 26, 2027."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Wx4tEgAAQBAJ",
+      "etag": "GWhvW8fcThA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Wx4tEgAAQBAJ",
+      "volumeInfo": {
+        "title": "El arte de seducir a tu rival",
+        "authors": [
+          "Michele Renae"
+        ],
+        "publisher": "HarperCollins Ibérica",
+        "publishedDate": "2026-12-17",
+        "description": "¿De rivales a amantes...? El marchante de arte Krew está decidido a recuperar los cuadros robados de su padre. No es ajeno a las subastas de alto riesgo, pero tampoco lo es su rival, la despampanante Peachy, cuyos sueños de tener una casa propia dependen de hacerse con esta colección. Sin embargo, mientras recorren el mundo en pos de su objetivo, ¡la encarnizada competencia se convierte en una atracción imprevista! Y, a medida que se dejan llevar por la tentación, ¿les ayudará su conexión a darse cuenta de que hay algo más preciado que el arte por lo que vale la pena luchar?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9791370176747"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 153,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=Wx4tEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=Wx4tEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "es",
+        "previewLink": "http://books.google.de/books?id=Wx4tEgAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=4&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=Wx4tEgAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/El_arte_de_seducir_a_tu_rival.html?hl=&id=Wx4tEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/El_arte_de_seducir_a_tu_rival-sample-epub.acsm?id=Wx4tEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/El_arte_de_seducir_a_tu_rival-sample-pdf.acsm?id=Wx4tEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Wx4tEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "¿De rivales a amantes."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ULfSEQAAQBAJ",
+      "etag": "qCOC6GDOWTs",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ULfSEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Talking in a Moonlit Forest",
+        "subtitle": "A Novel",
+        "authors": [
+          "Michiko Aoyama"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2027-05-25",
+        "description": "Coming soon! Talking in a Moonlit Forest by Michiko Aoyama will be available May 25, 2027.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369785763"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369785762"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=ULfSEQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=ULfSEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=ULfSEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=5&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=ULfSEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Talking_in_a_Moonlit_Forest.html?hl=&id=ULfSEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ULfSEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Coming soon! Talking in a Moonlit Forest by Michiko Aoyama will be available May 25, 2027."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "lJjsEQAAQBAJ",
+      "etag": "rzDyrCfj+Do",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/lJjsEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Exposing Buried Secrets",
+        "subtitle": "A K-9 Christian Romantic Suspense",
+        "authors": [
+          "Carol J. Post"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2027-03-30",
+        "description": "Her K-9 found the victim. Can they catch the murderer? While hiking in the woods, Courtney Clark’s trained cadaver K-9 alerts her to a dying man—just before his killer attacks. Courtney barely escapes and turns to homicide detective Bryson Feldman, the one man who may be able to keep her safe. But the killer is determined to silence her for good. As the attacks intensify and the body count rises, Bryson races to uncover the motive behind a serial killer whose victims are connected by a strange marking. Can Courtney and Bryson uncover the truth before the killer catches up to them—or will they become the next targets? Perfect for fans of: K-9 Suspense Police Investigation From Love Inspired Suspense: Courage. Danger. Faith. Canine Defense Book 1: Searching for Evidence Book 2: Sniffing Out Justice Book 3: Uncovering the Truth Book 4: Witness Safeguard Mission Book 5: Defending the Innocent Target Book 6: Exposing Buried Secrets",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369784926"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369784928"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=lJjsEQAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=lJjsEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=lJjsEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=6&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=lJjsEQAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Exposing_Buried_Secrets.html?hl=&id=lJjsEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=lJjsEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Danger. Faith. Canine Defense Book 1: Searching for Evidence Book 2: Sniffing Out Justice Book 3: Uncovering the Truth Book 4: Witness Safeguard Mission Book 5: Defending the Innocent Target Book 6: Exposing Buried Secrets"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "jogaEgAAQBAJ",
+      "etag": "EFkpmRkoDHE",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/jogaEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Nasce um herói: A Lenda dos Heróis-Condor, livro 1 (Feéria Visionária) – Clássico da literatura chinesa",
+        "authors": [
+          "Jin Yong"
+        ],
+        "publisher": "HARLEQUIN",
+        "publishedDate": "2026-11-30",
+        "description": "A jornada de um herói que alça voo sobre a Grande Muralha. Tal como Tolkien redefiniu a fantasia ocidental, é justo afirmar que, na literatura chinesa moderna, a ficção wuxia tem como pedra fundamental a obra de Jin Yong, o mais celebrado autor do gênero. Neste primeiro volume da série A Lenda dos Heróis-Condor — uma epopeia sobre coragem, destino e justiça —, o autor entrelaça artes marciais, filosofia e a história da China para narrar a jornada de Guo Jing, que, entre as estepes da Mongólia e as muralhas do império, forma seus valores de honra, amizade e lealdade em meio a uma era de conflitos. Publicado originalmente em 1957, este livro recebe sua primeira edição brasileira em Feéria, coleção dedicada a narrativas que convidam o leitor a um mergulho na literatura de fantasia. O nome faz referência ao termo usado por Tolkien para designar um lugar mágico habitado por seres fantásticos, onde a física, a natureza, a moral e mesmo o tempo são regidos por leis próprias. Ali não estão apenas os contos de fadas infantis, mas histórias maduras, nas quais o inexplicável se torna possível. A coleção está dividida em três segmentos: Feéria Antiga traz mitos e lendas fundacionais que inspiraram as primeiras obras de fantasia moderna, como O Senhor dos Anéis; Feéria Clássica reúne obras contemporâneas ao legendário de Tolkien, pertencentes, em sua maioria, à \"era de ouro\" da fantasia; Feéria Visionária apresenta histórias que, inspiradas pelas obras de fantasia clássica, vislumbram outros mundos e possibilidades para a ficção especulativa contemporânea. Entre conhecidas e inéditas, as obras de Feéria vão encantar os leitores ao expandir o conceito definido por Tolkien, enquanto ilustram o desenvolvimento de todo um gênero literário.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9786555117950"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "6555117958"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 718,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.3.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=jogaEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=jogaEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "pt",
+        "previewLink": "http://books.google.de/books?id=jogaEgAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=7&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=jogaEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=jogaEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 9.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 6.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=jogaEgAAQBAJ&rdid=book-jogaEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 9990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 6990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Nasce_um_her%C3%B3i_A_Lenda_dos_Her%C3%B3is_Cond-sample-epub.acsm?id=jogaEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=jogaEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Tal como Tolkien redefiniu a fantasia ocidental, é justo afirmar que, na literatura chinesa moderna, a ficção wuxia tem como pedra fundamental a obra de Jin Yong, o mais celebrado autor do gênero."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "6x8cEgAAQBAJ",
+      "etag": "FX+NRryPSWY",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/6x8cEgAAQBAJ",
+      "volumeInfo": {
+        "title": "O Cavalo e seu Menino",
+        "authors": [
+          "C.S. Lewis"
+        ],
+        "publisher": "HARLEQUIN",
+        "publishedDate": "2026-11-17",
+        "description": "O Sobrinho do Mago, dirigido pela cineasta indicada ao Oscar Greta Gerwig, estreará em IMAX e em cinemas de todo o mundo em 12 de fevereiro de 2027, e, na Netflix, em 2 de abril de 2027. As pré-estreias exclusivas em IMAX começarão a partir do dia 10 de fevereiro de 2027. Conheça a nova edição capa dura de O Cavalo e seu Menino, o terceiro livro da clássica saga de fantasia As Crônicas de Nárnia, de C. S. Lewis, incluindo uma nova arte de capa e novas ilustrações no miolo por Vance Kovacs. NORTE PARA NÁRNIA. NORTE PARA LIBERDADE. NORTE PARA CUMPRIR UM DESTINO! Dois fugitivos tentando escapar de seus infortúnios se encontram por acaso – ou, talvez, por destino. A mágica terra de Nárnia promete aos dois felicidade e liberdade, mas, para isso, eles devem sobreviver aos perigos e às armadilhas que vêm ao seu encontro. Em quem a dupla pode confiar durante a jornada? E se eles não forem os únicos a caminho do norte? Tem muito mais aventura esperando você! O Cavalo e seu Menino é o terceiro livro da clássica série de fantasia de C. S. Lewis, As Crônicas de Nárnia, que por mais de 75 anos tem cativado leitores de todas as idades com terras mágicas e personagens inesquecíveis. Esta história pode ser lida sozinha, mas se você quiser retornar à Nárnia, leia Príncipe Caspian, o quarto livro de As Crônicas de Nárnia, a maior série de fantasia de todos os tempos. Conheça a série completa: O Sobrinho do Mago O Leão, a Feiticeira e o Guarda-roupa O Cavalo e seu Menino Príncipe Caspian A Viagem do Peregrino da Alvorada A Cadeira de Prata A Última Batalha",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9788595088986"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "8595088985"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 165,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=6x8cEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=6x8cEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "pt",
+        "previewLink": "http://books.google.de/books?id=6x8cEgAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=8&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=6x8cEgAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/O_Cavalo_e_seu_Menino.html?hl=&id=6x8cEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/O_Cavalo_e_seu_Menino-sample-epub.acsm?id=6x8cEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=6x8cEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "O Cavalo e seu Menino é o terceiro livro da clássica série de fantasia de C. S. Lewis, As Crônicas de Nárnia, que por mais de 75 anos tem cativado leitores de todas as idades com terras mágicas e personagens inesquecíveis."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "wNPj0QEACAAJ",
+      "etag": "r1dhUMC+Z2w",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/wNPj0QEACAAJ",
+      "volumeInfo": {
+        "title": "K-9 Evidence",
+        "authors": [
+          "Linda O. Johnston"
+        ],
+        "publisher": "Harlequin Treasury-Harlequin American Romance 90s",
+        "publishedDate": "2026-12-29",
+        "description": "He and his K-9 must protect a PI... Before she gets herself killed. Justin Kemplar specializes in training K-9 police dogs and service dogs. When hired by PI Macie Addler to provide a service dog for her injured dad, Justin feels strongly attracted to her. But Macie's dad is an ex-cop injured during a violent crime. And with the police making little progress, Macie's determined to investigate on her own. As a former cop, Justin is concerned for Macie's safety. But since he can't dissuade her, he and his K-9, Rascal, must risk everything to keep her safe. From Harlequin Romantic Suspense: Danger. Passion. Drama. Feel the excitement in these uplifting romances, part of the K-9 Crime Solvers series: Book 1: K-9 Evidence",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "1335185232"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9781335185235"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=wNPj0QEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=wNPj0QEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=wNPj0QEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=9&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=wNPj0QEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/K_9_Evidence.html?hl=&id=wNPj0QEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=wNPj0QEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "From Harlequin Romantic Suspense: Danger. Passion. Drama. Feel the excitement in these uplifting romances, part of the K-9 Crime Solvers series: Book 1: K-9 Evidence"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Sa-yEQAAQBAJ",
+      "etag": "BEYFAHtje3k",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Sa-yEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Love Inspired Suspense November 2026 - Box Set 2 of 2",
+        "authors": [
+          "Jill Elizabeth Nelson",
+          "Rhonda Starnes",
+          "Kerry Johnson"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-10-27",
+        "description": "Love Inspired Suspense brings you three new titles! Enjoy these suspenseful romances of danger and faith. This box set includes: PERIL IN THE ROCKIES by Jill Elizabeth Nelson Rescuing the inhabitants of a wrecked Jeep, park ranger Gabriel McCray and his K-9 partner, Macky, suddenly find themselves under gunfire. But who would be shooting at a woman and a baby in a blizzard? Now the ex-military pararescueman will risk everything—including his life and career—to protect Deputy US Marshal Tara Markson and her infant niece from hired killers. But when their desperate escape leads them into an ambush in the mountains, can they make their way to safety…before the criminals finalize their deadly plan? COLORADO CHRISTMAS KIDNAPPING by New York Times bestselling author Rhonda Starnes After the mob brutally murders her husband and her witness protection handler, Paisley Scott has no choice but to run. With her baby in her arms, she seeks refuge at Wyatt Snyder’s remote Colorado ranch, a place she hopes is far enough away to keep them safe. But the mob’s reach is vast, and their resources are endless. Danger looms closer with each passing day, and the safety she’s desperate to find feels increasingly out of reach. The enemy is always one step ahead, calculating their every move. One misstep could destroy everything Paisley is fighting to protect—and time is quickly running out. COLD CASE ARSON INVESTIGATION (A Forest Ranger Rescuers novel) by Kerry Johnson Trapped in a burning barn, fire ranger Clay Reiger barely escapes with his ex-girlfriend, fire marshal Autumn Jennings, as the inferno rages out of control. Soon a chilling pattern emerges—fires eerily similar to those set by a serial arsonist who disappeared years ago. As the past resurfaces, the danger becomes impossible to ignore. With their lives under attack and a long-buried secret threatening to reignite old wounds, Clay and Autumn must confront their shared history. Can they unravel a deadly mystery and stop a vengeful criminal before more lives are lost? For more stories filled with danger and romance, look for Love Inspired Suspense November 2026 Box Set – 1 of 2",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369784582"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369784588"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 599,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.2.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=Sa-yEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=Sa-yEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=Sa-yEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=10&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=Sa-yEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=Sa-yEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 5.73,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 5.73,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=Sa-yEQAAQBAJ&rdid=book-Sa-yEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 5730000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 5730000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Love_Inspired_Suspense_November_2026_Box-sample-epub.acsm?id=Sa-yEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Sa-yEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "This box set includes: PERIL IN THE ROCKIES by Jill Elizabeth Nelson Rescuing the inhabitants of a wrecked Jeep, park ranger Gabriel McCray and his K-9 partner, Macky, suddenly find themselves under gunfire."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "evutEQAAQBAJ",
+      "etag": "RjBkr/Wlx9w",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/evutEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Waking Up Newlywed",
+        "authors": [
+          "Dani Collins"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-10-27",
+        "description": "Waking Up Newlywed is a marriage of convenience, Greek billionaire romance by USA TODAY bestselling author Dani Collins. Wedded to bedded… by her temporary husband! Waking from a coma, Greek tycoon Spiro Mylonas discovers he’s married—to a complete stranger! The proxy marriage was arranged to protect his business empire, but his new wife, Alia, is a puzzle Spiro can’t resist unravelling. Especially when their chemistry is ground-shaking… Marrying Spiro was unorthodox, yet it allowed Alia to afford her beloved grandmother’s medical care. Any reservations about their arrangement quickly burn up in the flames of their desire! Orphaned Alia has always craved connection. Dare she hope her convenient vows with Spiro could grow into a permanent bond? From Harlequin Presents: Escape to exotic locations where passion knows no bounds.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369781475"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369781473"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 206,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "1.2.2.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=evutEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=evutEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=evutEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=11&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=evutEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=evutEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 2.25,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 2.25,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=evutEQAAQBAJ&rdid=book-evutEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 2250000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 2250000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Waking_Up_Newlywed-sample-epub.acsm?id=evutEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=evutEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Waking Up Newlywed is a marriage of convenience, Greek billionaire romance by USA TODAY bestselling author Dani Collins."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "6KgPEgAAQBAJ",
+      "etag": "XroCL6LnnFY",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/6KgPEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Bageri Gingerbread",
+        "authors": [
+          "Laurie Gilmore"
+        ],
+        "publisher": "Förlaget Harlequin AB",
+        "publishedDate": "2026-10-01",
+        "description": "Snö, bröllop och julmys i succéserien Dream Harbor! Annie Andrews driver sitt älskade bageri och borde leva ett liv lika sött som sina bakverk. I stället fastnar hon ständigt i syrliga ordväxlingar med Mac Sullivan, den störiga – och faktiskt ganska charmiga – barägaren tvärs över gatan. Mac har allt man kan önska sig, förutom kvinnan han är hemligt förälskad i. Men han vågar inte visa sina känslor utan väljer istället att vara så irriterande han kan. På så vis får han åtminstone hennes uppmärksamhet. När snön faller över Dream Harbor och ett stundande vinterbröllop tvingar dem att umgås mer än vanligt blir de tvungna att hantera sina känslor. Men när ska Annie se att mannen hon älskar att hata egentligen är mannen hon älskar? Bageri Gingerbread är en romantisk och hjärtevärmande julromance som bjuder på massor av julmys och även en del krydda. En mysig small town-romance med enemies-to-lovers-dynamik och garanterat lyckligt slut. Perfekt för dig som älskar Jenny Colgan, Debbie Macomber och Gilmore Girls. Laurie Gilmore älskar att skriva hjärtevärmande böcker med udda men älskvärda karaktärer, mysiga miljöer och förtrollande romantik. Om du någonsin önskat att du bodde i Stars Hollow, eller att Luke och Lorelai ska få ihop det en gång för alla, kommer du att älska Laurie Gilmores böcker.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9789177196006"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "9177196007"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 434,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=6KgPEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=6KgPEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "sv",
+        "previewLink": "http://books.google.de/books?id=6KgPEgAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=12&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=6KgPEgAAQBAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Bageri_Gingerbread.html?hl=&id=6KgPEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Bageri_Gingerbread-sample-epub.acsm?id=6KgPEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Bageri_Gingerbread-sample-pdf.acsm?id=6KgPEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=6KgPEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Perfekt för dig som älskar Jenny Colgan, Debbie Macomber och Gilmore Girls. Laurie Gilmore älskar att skriva hjärtevärmande böcker med udda men älskvärda karaktärer, mysiga miljöer och förtrollande romantik."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "CDuUEQAAQBAJ",
+      "etag": "afu92hacATo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/CDuUEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Montana Mavericks: Hidden Gems Ranch Books 1-3",
+        "authors": [
+          "Christine Rimmer",
+          "Kelli Storm",
+          "Rochelle Alers"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-09-29",
+        "description": "Harlequin® Montana Mavericks Experience the ranchers and communities of Big Sky Country, home of the Montana Mavericks! Where free-spirited men and women discover love on the range. Montana Mavericks: Hidden Gems Ranch As the seasons change in the small town of Tenacity, Montana, so does opportunity. The high school football team has a shot at a winning season, and with fall pumpkin festivals, Christmas events and the discovery of precious kimberlite, the town is buzzing. For some cowboys and cowgirls, though, the prize they most value seems just out of reach. Could love be the ultimate gem discovered in Tenacity? This box set includes: THE MAVERICK'S HOMECOMING Montana Mavericks: Hidden Gems Ranch by New York Times bestselling author Christine Rimmer A second chance for the hometown hero? After a career-ending injury, former pro athlete Finn Monahan is back home in Tenacity, Montana. The town’s onetime golden boy has been drafted to revive the high school’s struggling football team this fall season—putting him in the zone of his first love, school nurse Kenzie Osborne. Finn quickly hears through the grapevine that Kenzie is newly divorced… Could this be their opportunity for a second chance? But Kenzie is not only adjusting to being newly single—she discovered just after her divorce that she's pregnant! Kenzie is determined to prioritize her soon-to-be-born baby, not romance, and certainly not with the too-handsome Finn Monahan. Only their feelings for each other aren’t so easily sidelined… THE MAVERICK'S LEGACY Montana Mavericks: Hidden Gems Ranch by Kelli Storm Getting cozy with the cowboy Famed rodeo rider Carly Hawkins has decided to leave the glitz and glamour of the circuit behind and finally put down roots in the small town of Tenacity, Montana. She’s excited to start a riding school…and maybe find that special someone to share her life with. Single dad Jesse Abernathy is also new to town. He’s handsome, loyal and caring. The quiet widower, though, is wary of getting involved with Carly. He’s convinced she will pack her spurs again once the rodeo comes calling, and he only wants to be with Carly if he can take first place in her heart for good. When she’s faced with the choice, which legacy will she choose? FALLING FOR THE MAVERICK Montana Mavericks: Hidden Gems Ranch By Rochelle Alers Getting cozy with the rancher The first time Michelle Corey laid eyes on rancher Lucas Brandt, she fell hard. He was more than just good-looking—he was smart, funny and devoted to his dog, Flash. He was also going to be family once his sister married her brother, so her crush definitely couldn’t go anywhere. Yet, as fall arrives in their small Montana town, Michelle and Lucas keep running into each other. And somewhere between the PSL crawl and the pumpkin chunking contest, they steal a kiss. They agree to keep it fun—and secret—from everyone. But Michelle can’t help wanting more. Will their relationship be as temporary as the falling leaves…or a love to last all seasons?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369783639"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369783638"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 601,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.3.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=CDuUEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=CDuUEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=CDuUEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=13&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=CDuUEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=CDuUEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 5.73,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 5.73,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=CDuUEQAAQBAJ&rdid=book-CDuUEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 5730000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 5730000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Montana_Mavericks_Hidden_Gems_Ranch_Book-sample-epub.acsm?id=CDuUEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=CDuUEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Could love be the ultimate gem discovered in Tenacity? This box set includes: THE MAVERICK&#39;S HOMECOMING Montana Mavericks: Hidden Gems Ranch by New York Times bestselling author Christine Rimmer A second chance for the hometown hero?"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "PYChEQAAQBAJ",
+      "etag": "F9wnWM7w9Ls",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/PYChEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Defending the Innocent Target",
+        "authors": [
+          "Carol J. Post"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-09-29",
+        "description": "Danger in the shadows. A K-9 keeping guard. When Isaac Cooper and his K-9 partner investigate suspicious activity at the house next door, they discover Brandi Feldman, the frightened new owner who has been attacked. The home she inherited hides dark secrets, and there are traps around every corner. As threats against her escalate, it’s clear someone wants her gone—at any cost. Under Isaac’s vigilant protection, Brandi must uncover the truth about her deadly inheritance. But can they outmaneuver a killer determined to make Brandi’s next move her last? From Love Inspired Suspense: Courage. Danger. Faith. Canine Defense Book 1: Searching for Evidence Book 2: Sniffing Out Justice Book 3: Uncovering the Truth Book 4: Witness Safeguard Mission Book 5: Defending the Innocent Target",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369784445"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369784448"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 235,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "1.2.2.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=PYChEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=PYChEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=PYChEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=14&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=PYChEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=PYChEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 2.46,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 2.46,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=PYChEQAAQBAJ&rdid=book-PYChEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 2460000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 2460000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Defending_the_Innocent_Target-sample-epub.acsm?id=PYChEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=PYChEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "From Love Inspired Suspense: Courage. Danger. Faith. Canine Defense Book 1: Searching for Evidence Book 2: Sniffing Out Justice Book 3: Uncovering the Truth Book 4: Witness Safeguard Mission Book 5: Defending the Innocent Target"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ndbG0QEACAAJ",
+      "etag": "/wc0ZIx5Y8U",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ndbG0QEACAAJ",
+      "volumeInfo": {
+        "title": "They Only Found Her",
+        "subtitle": "A Novel",
+        "authors": [
+          "Emy McGuire"
+        ],
+        "publisher": "Park Row Books",
+        "publishedDate": "2026-12-15",
+        "description": "Laura Dave meets Succession in this riveting, dual-timeline suspense novel about a Gatsbyesque family who goes missing and the podcaster determined to find them. Few people know the Delamores. But everyone's heard of the parties. When the five Delamores vanish from their own island party, the police find only one: reclusive heiress Aphrodite. In the aftermath of the disappearances and Aphrodite's mysterious return, the world is captivated. But to podcaster Maddie Pokersnik, the investigation is more than just usual true crime fodder: it's a chance to finally address her heartbreaking past. Invited to spend a weekend on Delamore Isle, Maddie and her brother Kit are determined to unravel the many secrets of the reclusive heiress. And one of those secrets happens to be Jamie Delamore, Aphrodite's young missing husband--and the love of Maddie's life. As Maddie is plunged into a glittering world of excess and unchecked power, she uncovers the long-buried truth behind the lengths a person will go for survival...and the price she'll pay for finding it.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "1525831615"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9781525831614"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=ndbG0QEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=ndbG0QEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=ndbG0QEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=15&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=ndbG0QEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/They_Only_Found_Her.html?hl=&id=ndbG0QEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ndbG0QEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Laura Dave meets Succession in this riveting, dual-timeline suspense novel about a Gatsbyesque family who goes missing and the podcaster determined to find them."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "dSjsEQAAQBAJ",
+      "etag": "OoR0tPzjDo4",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/dSjsEQAAQBAJ",
+      "volumeInfo": {
+        "title": "A Woman Scorned",
+        "authors": [
+          "Jack Jordan"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-09-01",
+        "description": "*CHECK OUT JACK JORDAN’S CONVICTION, SOON TO BE A HULU TELEVISION SERIES STARRING ELISABETH MOSS* A devious novella of lies betrayal and revenge from international bestselling author Jack Jordan Are you afraid? You should be. The husband: in over his head with no way of knowing the truth. The mistress: blinded by love, betrayed by her family... The neighbor: will stop at nothing to protect the life he has fought to create. The wife: a woman bent on revenge, but how far is she willing to go...? Brilliantly plotted and dark as night, this psychological thriller will leave you breathless and begging for more. Check out all of Jack Jordan's electrifying titles! *Conviction *Deception *Redemption *Night by Night *Before Her Eyes *Do No Harm *A Woman Scorned (novella)",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369787026"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369787021"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 121,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.2.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=dSjsEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=dSjsEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=dSjsEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=16&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=dSjsEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=dSjsEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 1.64,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 1.64,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=dSjsEQAAQBAJ&rdid=book-dSjsEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 1640000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 1640000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/A_Woman_Scorned-sample-epub.acsm?id=dSjsEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=dSjsEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "The wife: a woman bent on revenge, but how far is she willing to go...? Brilliantly plotted and dark as night, this psychological thriller will leave you breathless and begging for more."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ZLyl0gEACAAJ",
+      "etag": "h2aUkqBGCDk",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ZLyl0gEACAAJ",
+      "volumeInfo": {
+        "title": "Marked Witness",
+        "authors": [
+          "Janice Kay Johnson"
+        ],
+        "publisher": "Harlequin Treasury-Harlequin Intrigue 90s",
+        "publishedDate": "2027-08-31",
+        "description": "His feelings Could be a fatal distraction Continuing her mentor's work with at-risk youth has gained Elena Frazier a few enemies. Does one of them hate her enough to try to kill her? That's the question Detective Reid Eklund is investigating when there's a second attempt on Elena's life. Reid tells himself that he wants to keep her close because it's the only way to do his job and keep her safe. But once Elena goes into hiding with Reid, the barriers they've both built to protect themselves begin to crumble, and the cautious trust they share becomes something more... For Intrigue readers who enjoy stories with: Witness Protection Buried Secrets Deadly Abduction Reluctant Partnership Discover more action-packed stories in the Cold Case Secrets series. All books are stand-alone with uplifting endings but were published in the following order: Book 1: Proof of Life Book 2: Marked Witness From Harlequin Intrigue: Fast-paced investigations, relentless danger, and fierce protectors who stop at nothing--where justice leads the chase and unexpected sparks raise every stake.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "1335250107"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9781335250100"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=ZLyl0gEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=17&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=ZLyl0gEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Marked_Witness.html?hl=&id=ZLyl0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ZLyl0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "All books are stand-alone with uplifting endings but were published in the following order: Book 1: Proof of Life Book 2: Marked Witness From Harlequin Intrigue: Fast-paced investigations, relentless danger, and fierce protectors who stop ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ZTmOEQAAQBAJ",
+      "etag": "vRf4pfuzpm0",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ZTmOEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Season for Second Chances",
+        "subtitle": "A Clean and Uplifting Romance",
+        "authors": [
+          "Amy Vastine"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-08-25",
+        "description": "Autumn leaves are falling And so is he… As manager of his family’s inn, Quinn Seasons can handle unpredictable events. Yet Lia Posey’s reappearance blindsides him. His high school sweetheart left Apple Hollow almost twenty years ago. Now she’s back, moody teenage daughter in tow, looking for a fresh start. The least Quinn can do is hire Lia as the inn’s pastry chef and offer her and Audrey a room. For now. Corn mazes and apple picking remind Quinn how much fun he and Lia had together when they were young, and could still have now—if she decides to stay. But as feelings rekindle between them, how can he trust that what he can offer Lia will be enough this time around? USA TODAY BESTSELLING AUTHOR From Harlequin Heartwarming: Wholesome stories of love, compassion and belonging. A Seasons Inn Romance Book 1: Her Summer to Start Over Book 2: Their Holiday Agreement Book 3: The Matchmaker's Wedding Date Book 4: Season for Second Chances",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369776433"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369776437"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 292,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.2.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=ZTmOEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=ZTmOEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=ZTmOEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=18&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=ZTmOEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=ZTmOEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 2.87,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 2.87,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=ZTmOEQAAQBAJ&rdid=book-ZTmOEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 2870000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 2870000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Season_for_Second_Chances-sample-epub.acsm?id=ZTmOEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ZTmOEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "A Seasons Inn Romance Book 1: Her Summer to Start Over Book 2: Their Holiday Agreement Book 3: The Matchmaker&#39;s Wedding Date Book 4: Season for Second Chances"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "iQOU0gEACAAJ",
+      "etag": "nVj5Rzgh1PA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/iQOU0gEACAAJ",
+      "volumeInfo": {
+        "title": "A Match for the Mayor",
+        "subtitle": "A Clean and Uplifting Romance",
+        "authors": [
+          "Amy Vastine"
+        ],
+        "publisher": "Harlequin Heartwarming",
+        "publishedDate": "2027-07-27",
+        "description": "Coming soon! A Match for the Mayor by Amy Vastine will be available Jul 27, 2027.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "1335460691"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9781335460691"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=iQOU0gEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=19&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=iQOU0gEACAAJ&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/A_Match_for_the_Mayor.html?hl=&id=iQOU0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=iQOU0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Coming soon! A Match for the Mayor by Amy Vastine will be available Jul 27, 2027."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "KBKZEQAAQBAJ",
+      "etag": "NhhANb/PutI",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/KBKZEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Her Big Fake Greek Wedding Date",
+        "authors": [
+          "Michele Renae"
+        ],
+        "publisher": "Harlequin",
+        "publishedDate": "2026-07-28",
+        "description": "The latest story by Harlequin Romance author Michele Renae, a fake dating, billionaire romance in Greece! A hot summer relationship ruse! Influencer Lennon is all about manifestation, but even she couldn’t predict a gorgeous billionaire proposing they fake date for a glamorous Greek wedding! Especially not her brother’s best friend Ozzy, who broke her heart many years ago… Ozzy needs a more wholesome image for a business deal, and Lennon’s fans are clamoring for romance… She agrees—but playing sweethearts stokes her every teenage fantasy, and Ozzy’s touch feels so right. Can Lennon risk falling for him once more—for real? From Harlequin Romance: Be swept away by glamorous and heartfelt love stories. Read all the Passport to Paradise books!",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9780369780478"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "0369780477"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 236,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.2.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=KBKZEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=KBKZEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=KBKZEQAAQBAJ&printsec=frontcover&dq=inpublisher:Harlequin&hl=&as_pt=BOOKS&cd=20&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=KBKZEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=KBKZEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 2.87,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 2.87,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=KBKZEQAAQBAJ&rdid=book-KBKZEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 2870000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 2870000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Her_Big_Fake_Greek_Wedding_Date-sample-epub.acsm?id=KBKZEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=KBKZEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "The latest story by Harlequin Romance author Michele Renae, a fake dating, billionaire romance in Greece!"
+      }
+    }
+  ]
+}

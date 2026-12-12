@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DISCOVER_SHELF_KEYS, DISCOVER_SOURCE_KEYS } from '@bookorbit/types';
 
 import { discoverEntry } from './discover.fixtures';
+import { GOOGLE_BOOKS_LIMITS } from './discover-google-books.config';
 import { DiscoverPageCache } from './discover-page-cache';
 import { setup } from './discover-refresh.test-helpers';
 import { EMPTY_HISTORY } from './discover-rankings';
@@ -146,7 +147,10 @@ describe('Discover sources', () => {
       stopReason: 'bot challenge on www.noosfere.org',
     });
     expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({ slow: false, stoppedUntil: null, needsKey: false });
-    expect(status.find((source) => source.key === 'google-books')).toMatchObject({ needsKey: true, requestsPerNight: 9 });
+    expect(status.find((source) => source.key === 'google-books')).toMatchObject({
+      needsKey: true,
+      requestsPerNight: GOOGLE_BOOKS_LIMITS.queriesPerNight,
+    });
     expect(JSON.stringify(status)).not.toContain('googleBooksKey');
     await expect(service.save({ order: ['paris'], disabled: [] })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.save({ order: [...DISCOVER_SOURCE_KEYS], disabled: ['bogus'] })).rejects.toBeInstanceOf(BadRequestException);

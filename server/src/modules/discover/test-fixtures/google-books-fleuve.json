@@ -1,0 +1,1258 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 154,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "SSfd0QEACAAJ",
+      "etag": "KtpCZYWHuqo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/SSfd0QEACAAJ",
+      "volumeInfo": {
+        "title": "La gardienne",
+        "authors": [
+          "Sonja Delzongle"
+        ],
+        "publishedDate": "2026-02-05",
+        "description": "Au coeur d'une sombre forêt du Morvan, tout près d'un lac aux eaux opaques, se dresse une maison en bois. C'est là que les Olsen s'installent, un jour de printemps. Le père, d'origine norvégienne, a imposé cet isolement à sa famille après la brutale agression subie à l'école par Rune, sa fille préférée qu'il a élevée comme un garçon. Pour fuir ce monde hostile et violent, ils vivront désormais loin de tous, dans ces bois retirés. Leur Petite Norvège, comme il l'appelle, est une promesse d'autonomie et de sécurité. Mais certaines promesses sont des mensonges. Et, les filles Olsen vont bientôt le découvrir, la vie en vase clos peut aussi devenir le pire des pièges...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265159220"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265159228"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=SSfd0QEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=SSfd0QEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=SSfd0QEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=1&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=SSfd0QEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/La_gardienne.html?hl=&id=SSfd0QEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=SSfd0QEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Et, les filles Olsen vont bientôt le découvrir, la vie en vase clos peut aussi devenir le pire des pièges.... Au fil de ses romans, Sonja Delzongle s&#39;est imposée comme l&#39;étoile noire du polar français."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "hGSd0gEACAAJ",
+      "etag": "nlE7+vypcho",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/hGSd0gEACAAJ",
+      "volumeInfo": {
+        "title": "Cinq",
+        "authors": [
+          "Ilona Bannister"
+        ],
+        "publisher": "Fleuve Editions",
+        "publishedDate": "2026-10-08",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265159603"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265159600"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=hGSd0gEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=2&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=hGSd0gEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Cinq.html?hl=&id=hGSd0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=hGSd0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "HcFXDwAAQBAJ",
+      "etag": "bls3PFQNbvg",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/HcFXDwAAQBAJ",
+      "volumeInfo": {
+        "title": "Eau et gaz",
+        "authors": [
+          "Jan Jouvert"
+        ],
+        "publisher": "FeniXX",
+        "publishedDate": "2015-10-23T00:00:00+02:00",
+        "description": "Prenez un immeuble. Mettez une bonne dose de paranoïa dans la tête d'une vieille impotente qui pense que l'endroit n'est qu'un Sodome moderne. Ajoutez un zeste de cocaïne dans les narines d'un yuppie aux dents très longues, saupoudrez de calmants une veuve dont la fille n'est plus exactement une petite fille... Vous avez déjà un aperçu de ce qui vous attend. Mais, un conseil : évitez la cave. Eau et gaz est un roman drôle, tendre, inquiétant, le tout enrobé dans une atmosphère digne de Pérec, avec une maîtrise du rythme quasiment parfaite.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265114371"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2265114375"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": false
+        },
+        "pageCount": 228,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.5.5.0.preview.2",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=HcFXDwAAQBAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=HcFXDwAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=HcFXDwAAQBAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=3&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=HcFXDwAAQBAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Eau_et_gaz.html?hl=&id=HcFXDwAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true
+        },
+        "pdf": {
+          "isAvailable": true
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=HcFXDwAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Mais, un conseil : évitez la cave. Eau et gaz est un roman drôle, tendre, inquiétant, le tout enrobé dans une atmosphère digne de Pérec, avec une maîtrise du rythme quasiment parfaite. Poche"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "yxuDzwEACAAJ",
+      "etag": "Fm/Nj2XVkTQ",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/yxuDzwEACAAJ",
+      "volumeInfo": {
+        "title": "Labyrinthes",
+        "subtitle": "Roman",
+        "authors": [
+          "Franck Thilliez"
+        ],
+        "publishedDate": "2023-05",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2266332570"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782266332576"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=yxuDzwEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=4&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=yxuDzwEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Labyrinthes.html?hl=&id=yxuDzwEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=yxuDzwEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Une scène de pure folie dans un chalet."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "zEl2zgEACAAJ",
+      "etag": "ffNWon4jM98",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/zEl2zgEACAAJ",
+      "volumeInfo": {
+        "title": "Dark Sky",
+        "authors": [
+          "Mike Brooks"
+        ],
+        "publisher": "Fleuve Editions",
+        "publishedDate": "2021-05-20",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265118400"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265118409"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 368,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=zEl2zgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=5&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=zEl2zgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Dark_Sky.html?hl=&id=zEl2zgEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=zEl2zgEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "VeBnzgEACAAJ",
+      "etag": "H5QGHA8qLJM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/VeBnzgEACAAJ",
+      "volumeInfo": {
+        "title": "L'île interdite",
+        "authors": [
+          "James Rollins"
+        ],
+        "publishedDate": "2021-04-08",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265143952"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265143951"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 480,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=VeBnzgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=6&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=VeBnzgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/L_%C3%AEle_interdite.html?hl=&id=VeBnzgEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=VeBnzgEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "&quot; Après sa disparition, Michael Crichton a passé le flambeau à James Rollins."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "jxg0zwEACAAJ",
+      "etag": "SW5WhqpNWKI",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/jxg0zwEACAAJ",
+      "volumeInfo": {
+        "title": "Empreintes",
+        "subtitle": "roman",
+        "authors": [
+          "Marthe Couder"
+        ],
+        "publishedDate": "2021",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2922673405"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782922673401"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 220,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=jxg0zwEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=7&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=jxg0zwEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Empreintes.html?hl=&id=jxg0zwEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=jxg0zwEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "_HCNvgEACAAJ",
+      "etag": "wDmVXAgpz6Y",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/_HCNvgEACAAJ",
+      "volumeInfo": {
+        "title": "Les sept jours du talion",
+        "authors": [
+          "Patrick Senécal"
+        ],
+        "publishedDate": "2018-11-15",
+        "description": "Bruno Hamel et sa compagne Sylvie forment un couple bourgeois à l'existence tranquille, avec leur fille unique de sept ans. Tout bascule un jour d'automne, où Jasmine ne rentre pas de l'école. Après quelques heures de recherches, elle est retrouvée morte - elle a été violée et étranglée - dans les fourrés près de l'école. Dès lors, l'univers de Bruno vacille. Il se fait de plus en plus distant, gagné par une haine sourde. Aussi, lorsque la police arrête le meurtrier, un terrible projet germe dans son esprit : il va s'emparer du coupable et lui faire payer ce qu'il a fait à sa petite fille. Le jour de sa comparution, il le kidnappe. Tandis que la police fait tout pour le retrouver avant qu'il ne soit allé trop loin, Bruno s'enferme avec le meurtrier dans un chalet isolé, au fond de la forêt québécoise. Sept jours au cours desquels le chirurgien si humain et fou d'amour pour sa fillette s'enfonce dans une folie de vengeance glaciale, jusqu'à ne plus savoir : le monstre, est-ce lui ou l'autre ?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265117218"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265117211"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 60,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=_HCNvgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=8&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=_HCNvgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Les_sept_jours_du_talion.html?hl=&id=_HCNvgEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=_HCNvgEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Bruno Hamel et sa compagne Sylvie forment un couple bourgeois à l&#39;existence tranquille, avec leur fille unique de sept ans."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "wczeuAEACAAJ",
+      "etag": "WZoj18TuQRg",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/wczeuAEACAAJ",
+      "volumeInfo": {
+        "title": "Les immortels de Meluha",
+        "authors": [
+          "Amish Tripathi"
+        ],
+        "publisher": "Fleuve Editions",
+        "publishedDate": "2018-06-14",
+        "description": "Shiva ! Le Mahadev. Le Dieu des Dieux. Destructeur du Mal. Au fil des siècles, aucun étranger ayant foulé notre sol n'a cru possible qu'un être aussi exceptionnel ait pu réellement exister. Et si nous nous trompions ? Et si le Seigneur Shiva n'était pas le produit d'une imagination débordante, mais un homme qui s'est élevé jusqu'à devenir l'égal d'un dieu, grâce à son karma ? Le riche et idyllique empire de Meluha est menacé. Pour renforcer ses rangs, l'empereur a envoyé des émissaires inviter les tribus voisines à rejoindre son royaume et jouir de son opulence en échange de leur allégeance. C'est ainsi que les Gunas, menés par leur jeune chef impétueux, Shiva, arrivent à la ville frontière de Srinagar, capitale du Kashmir. Après avoir absorbé une mystérieuse boisson médicinale, Shiva voit sa gorge luire d'un bleu iridescent. Il est le Neelkanth, le sauveur tant attendu...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265116394"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265116399"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 450,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=wczeuAEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=9&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=wczeuAEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Les_immortels_de_Meluha.html?hl=&id=wczeuAEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=wczeuAEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Livre 1."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "hBaKtgAACAAJ",
+      "etag": "9Ib3p4IyMIU",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/hBaKtgAACAAJ",
+      "volumeInfo": {
+        "title": "Revoir mes fils",
+        "subtitle": "Le combat d'un père",
+        "authors": [
+          "Agnès Fustier",
+          "Miguel Manrique"
+        ],
+        "publishedDate": "2012-03-08",
+        "description": "En 2008, enceinte de leur deuxième enfant, Lior, la femme de Miguel, part accoucher en Israël auprès de ses parents, en compagnie de Kim, son fils aîné (6 ans). Miguel les rejoint quelques semaines avant l'accouchement. À son arrivée au kibboutz où vivent les parents de Lior, un avocat lui remet une injonction lui interdisant d'approcher sa femme, Kim, et leur futur fils. Raisons invoquées ? Un harcèlement moral. Comment son couple en est-il arrivé là ? Au terme d'une procédure internationale, l'acte de Lior est considéré comme un enlèvement. Pendant sept mois interminables, Miguel multiplie les démarches pour les retrouver. Il engage un détective privé, alerte les médias, fonde un site Internet, tourne un reportage sur son cas avec TF1. Kim est finalement localisé dans un village perdu, au sein d'un groupe très religieux. Après un assaut traumatisant de la police, son père le retrouve enfin. Toujours aux prises avec la justice pour récupérer son deuxième enfant, Miguel raconte dans ce livre son combat. Lourdement endetté, brisé psychologiquement, il tente de comprendre, et décrit les étapes de cette procédure lourde et traumatisante qu'il faut selon lui éviter à tout prix tant elle est destructrice et absurde pour les enfants comme pour les adultes. Pour tous, maintenant c'est une lente reconstruction...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265094285"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265094284"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 344,
+        "printType": "BOOK",
+        "categories": [
+          "Israel"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=hBaKtgAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=10&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=hBaKtgAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Revoir_mes_fils.html?hl=&id=hBaKtgAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=hBaKtgAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "lvmR0gEACAAJ",
+      "etag": "Gj+KYBCvaNs",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/lvmR0gEACAAJ",
+      "volumeInfo": {
+        "title": "Antoine Marcas",
+        "subtitle": "Le Temple noir",
+        "authors": [
+          "Éric Giacometti"
+        ],
+        "publishedDate": "2012",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265093696"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265093690"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=lvmR0gEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=11&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=lvmR0gEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Antoine_Marcas.html?hl=&id=lvmR0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=lvmR0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "diWcZwEACAAJ",
+      "etag": "54ot3QglY30",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/diWcZwEACAAJ",
+      "volumeInfo": {
+        "title": "Les petits plaisirs",
+        "authors": [
+          "Maeve Haran"
+        ],
+        "publishedDate": "2011-05-12",
+        "description": "Les petits plaisirs, ce sont ces instants de bonheur qui égayent le quotidien et que l'on a trop souvent tendance à oublier. Des petits riens qui aident à faire la guerre aux idées noires et à positiver. Dans ce livre, redécouvrez la joie des choses simples: discuter avec les commerçants, exulter en réalisant que vous n'avez pas pris un gramme après un week-end d'excès, porter des lunettes de soleil pour vous sentir plus glamour et révéler votre côté Audrey Hepburn - ou Jackie Onassis, au choix -, savourer les premiers rayons du soleil qui vous chauffent le dos au printemps, mordre dans une pêche juteuse et délicieusement sucrée, ou encore déguster la mousse parfaite d'un cappuccino. En trois mots: luxe, calme et volupté pour voir enfin la vie en rose !",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265090662"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265090668"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 223,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=diWcZwEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=12&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=diWcZwEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Les_petits_plaisirs.html?hl=&id=diWcZwEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=diWcZwEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "DiI7YgEACAAJ",
+      "etag": "HuJvYEKaJ/M",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/DiI7YgEACAAJ",
+      "volumeInfo": {
+        "title": "Drone",
+        "subtitle": "Une aventure de Ian Cormac, agent du Polity",
+        "authors": [
+          "Neal Asher"
+        ],
+        "publishedDate": "2010",
+        "description": "La guerre qui fait rage depuis des siècles entre les humains et les Pradors a causé des ravages terribles. Ian Cormac le sait bien : son père n'est jamais revenu des combats et son frère, médecin de l'armée, subit régulièrement des effacements de mémoire pour oublier les horreurs qu'il a vues. Cormac est aujourd'hui un agent surentraîné du gouvernement Polity qui cherche à comprendre les zones d'ombre de son passé. Lors d'une mission sur une planète anéantie par les Pradors, ce passé resurgit de manière inattendue. Au coeur d'un complot destiné à l'éliminer, Cormac lève le voile sur un mystère qui fera basculer son destin.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265089168"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265089167"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 295,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=DiI7YgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=13&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=DiI7YgEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Drone.html?hl=&id=DiI7YgEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=DiI7YgEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Dans un très lointain futur, les Humains ont colonisé galaxies et planètes, gouvernées presque toutes par le Polity, dont l&#39;agent Ian Cormac est envoyé en mission pour lutter contre les Pradors, des extraterrestres belliqueux."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "jUmFPgAACAAJ",
+      "etag": "DAfb3Kx8/Ko",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/jUmFPgAACAAJ",
+      "volumeInfo": {
+        "title": "L'étreinte du mal",
+        "authors": [
+          "Chelsea Cain"
+        ],
+        "publishedDate": "2009-03-12",
+        "description": "Gretchen Lowell est une tueuse psychopathe, une manipulatrice absolue qui, même derrière les barreaux, a continué à tuer. Désormais placée sous haute surveillance, sans la moindre marge de manœuvre, elle trouve malgré tout le moyen de mener la danse en mettant au point un redoutable scénario. Pour que revienne à elle sa dernière victime, la seule qui ait trouvé grâce à ses yeux et à qui elle ait laissé la vie sauve : l'inspecteur Archie Sheridan. Car lorsque la nouvelle de l'évasion de Gretchen se répand, Archie n'a qu'une envie : retrouver celle qui n'a jamais cessé de le hanter. Parce qu'il sait pertinemment que cette reine du mal peut frapper à chaque instant, mais aussi, et surtout, parce que lui-même ne peut résister au désir qui le tenaille de la rejoindre et de s'abandonner, une dernière fois, à l'étreinte du mal...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265085367"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265085367"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 331,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=jUmFPgAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=14&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=jUmFPgAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/L_%C3%A9treinte_du_mal.html?hl=&id=jUmFPgAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=jUmFPgAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Suite de Au coeur du mal, ce roman entraîne à nouveau le lecteur sur les traces de la tueuse en série Gretchen Lowell et de l&#39;inspecteur Archie Sheridan."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "q00CPgAACAAJ",
+      "etag": "mlpP3Nd9vEA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/q00CPgAACAAJ",
+      "volumeInfo": {
+        "title": "La tentation",
+        "authors": [
+          "Suzan Colon"
+        ],
+        "publishedDate": "2005-04-14",
+        "description": "Entre l'enfant qu'il croyait être, et le \" surhomme \" qu'il est destiné à devenir, il y a Smallville...Comment résister à la petite substance qui vous donnera confiance en vous et vous fera oublier tous vos soucis? Et si, en la prenant, vous vous mettiez en danger, vous et vos proches, le feriez-vous ? Voilà le dilemme que doit affronter Clark Kent. L'adolescent surpuissant a deux faiblesses les météorites vertes qui peuvent le tuer, et les rouges qui le rendent sûr de lui et assez téméraire pour déclarer son amour à Lana Lang. Malheureusement, ces météorites rouges peuvent également faire de lui un monstre. Jamie, un autre gamin de seize ans, arrive d'un pays lointain. Tout comme Clark, il possède un étrange pouvoir, un grand secret et... a des vues sur Lana. Inéluctablement, les deux garçons sont appelés à se confronter. Jaloux, Clark commettra une grave erreur. Aura-t-il malgré tout la force de sauver ses amis et de se sauver lui-même?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265079901"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265079908"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 180,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=q00CPgAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=15&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=q00CPgAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/La_tentation.html?hl=&id=q00CPgAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=q00CPgAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Entre l&#39;enfant qu&#39;il croyait être, et le &quot; surhomme &quot; qu&#39;il est destiné à devenir, il y a Smallville."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "yKkPNAAACAAJ",
+      "etag": "EljVRlY4Ji0",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/yKkPNAAACAAJ",
+      "volumeInfo": {
+        "title": "Ex-appeal",
+        "authors": [
+          "Zoë Barnes"
+        ],
+        "publishedDate": "2008",
+        "description": "A l'époque, Gina et Matt étaient deux ados pleins de fougue : rebelles, rêvant de changer le monde, et persécutés par deux mères tyranniques à souhait, qui ont très brillamment su mettre fin à leur amourette, en faisant en sorte qu'ils ne se revoient jamais ! Quinze ans plus tard, Gina continue de penser que Matt était l'homme de sa vie. Aucune autre n'a réussi à soutenir la comparaison et elle espère secrètement retrouver un jour celui qu'elle idéalise tant. Mais à aucun moment, même dans ses rêves les plus fous, Gina n'avait pensé que Matt pourrait lui revenir accompagné - d'une ex-femme et de trois enfants... ! Et jamais, au grand jamais, elle n'aurait imaginé que le jeune garçon révolté de jadis aurait troqué ses idéaux contre une vie atrocement respectable. Pourquoi faut-il donc toujours que le prince charmant se transforme en crapaud ?",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265082120"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265082120"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 409,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=yKkPNAAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=16&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=yKkPNAAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Ex_appeal.html?hl=&id=yKkPNAAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=yKkPNAAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Gina et Matt sont amoureux et ils rêvent de changer le monde."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "7QUvHAAACAAJ",
+      "etag": "XZ2RP1bqDRk",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/7QUvHAAACAAJ",
+      "volumeInfo": {
+        "title": "La bataille de Bételgeuse",
+        "authors": [
+          "Karl H. Scheer"
+        ],
+        "publishedDate": "1992-11-01",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265048097"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265048096"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 189,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=7QUvHAAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=17&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=7QUvHAAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/La_bataille_de_B%C3%A9telgeuse.html?hl=&id=7QUvHAAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=7QUvHAAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ZajyzQEACAAJ",
+      "etag": "Ftsrc1MXfHo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ZajyzQEACAAJ",
+      "volumeInfo": {
+        "title": "Les Européens au Canada",
+        "subtitle": "des origines à 1765 (hors France)",
+        "authors": [
+          "Marcel Fournier"
+        ],
+        "publishedDate": "1989",
+        "industryIdentifiers": [
+          {
+            "type": "OTHER",
+            "identifier": "LCCN:89177606"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 352,
+        "printType": "BOOK",
+        "categories": [
+          "Canada"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=ZajyzQEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=18&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=ZajyzQEACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Les_Europ%C3%A9ens_au_Canada.html?hl=&id=ZajyzQEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=ZajyzQEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Biographies de plus de 900 sur les 1500 immigrants venus d&#39;Europe moins la France."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "2fItGQAACAAJ",
+      "etag": "oFaPnu1DFiM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/2fItGQAACAAJ",
+      "volumeInfo": {
+        "title": "Le rituel de l'ombre",
+        "authors": [
+          "Eric Giacometti",
+          "Jacques Ravenne"
+        ],
+        "publishedDate": "2006",
+        "description": "Rome, mai 2005. Une archiviste du Grand Orient est assassinée lors d'une soirée à l'ambassade de France, suivant un rituel qui évoque la mort d'Hiram, fondateur légendaire de la franc-maçonnerie. A Jérusalem, un archéologue en possession d'une énigmatique pierre gravée subit un sort similaire. Le commissaire Antoine Marcas, maître maçon, et son équipière, Jade Zewinski, qui abhorre les \" frères \", se trouvent confrontés aux tueurs implacables d'une confrérie nazie occulte, la société Thulé, adversaire ancestrale de la maçonnerie. Soixante ans après la chute du III` Reich, les archives des francs-maçons, dérobées par les Allemands en 1940, continuent à faire couler le sang. Mais quel secret immémorial se dissimule entre leurs pages jaunies Un secret pour lequel on tue sans scrupules...",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2266152769"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782266152761"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 523,
+        "printType": "BOOK",
+        "categories": [
+          "Detective and mystery stories, French"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=2fItGQAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=19&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=2fItGQAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Le_rituel_de_l_ombre.html?hl=&id=2fItGQAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=2fItGQAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "9klSHAAACAAJ",
+      "etag": "h+eqoBj12ec",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/9klSHAAACAAJ",
+      "volumeInfo": {
+        "title": "--Ou que la vie renaisse!",
+        "authors": [
+          "G. Morris"
+        ],
+        "publishedDate": "1979",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2265011622"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782265011625"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 218,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=9klSHAAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&cd=20&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=9klSHAAACAAJ&dq=inpublisher:Fleuve&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Ou_que_la_vie_renaisse.html?hl=&id=9klSHAAACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=9klSHAAACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    }
+  ]
+}
