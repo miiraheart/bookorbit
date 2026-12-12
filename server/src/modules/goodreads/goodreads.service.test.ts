@@ -277,4 +277,48 @@ describe('GoodreadsService', () => {
     const page = await service.listItems(user, { shelf: 'read' });
     expect(page.items[0]).toMatchObject({ rating: null, shelves: ['read'], bookIds: [3] });
   });
+
+  it('dates a failure, clears the date on the next good read, and keeps both out of the page', async () => {
+    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
+    await service.replaceSnapshot(7, { error: 'HTTP 503' });
+    const failed = (stored!.sources as { lastErrorAt?: string | null }[])[0]!;
+    expect(typeof failed.lastErrorAt).toBe('string');
+    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
+    expect((stored!.sources as { lastErrorAt?: string | null }[])[0]!.lastErrorAt).toBeNull();
+    const [own] = (await service.getOverview(7)).sources;
+    expect(own).not.toHaveProperty('lastErrorAt');
+    expect(own).not.toHaveProperty('startedAt');
+  });
+
+  it('records where the sync job is in a run: begun, on a source, over', async () => {
+    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
+    await service.reportSync(7, { phase: 'run-started' });
+    const begun = stored!.run as { startedAt: string; beatAt: string };
+    expect(begun.startedAt).toBe(begun.beatAt);
+
+    await service.reportSync(7, { phase: 'source-started', source: 'me' });
+    const run = stored!.run as { startedAt: string; beatAt: string };
+    expect(run.startedAt).toBe(begun.startedAt);
+    expect((stored!.sources as { startedAt?: string }[])[0]!.startedAt).toBe(run.beatAt);
+    await expect(service.reportSync(7, { phase: 'source-started', source: 'nope' })).rejects.toBeInstanceOf(NotFoundException);
+
+    await service.reportSync(7, { phase: 'run-finished' });
+    expect(stored!.run).toBeNull();
+  });
+
+  it('begins a run from the first source when the sync job never said it began', async () => {
+    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
+    await service.reportSync(7, { phase: 'source-started', source: 'me' });
+    expect(stored!.run).toMatchObject({ startedAt: expect.any(String) as string });
+  });
+
+  it('tells its listener after every saved change', async () => {
+    const heard = vi.fn();
+    service.onSyncChange = heard;
+    await service.requestSync(7);
+    await service.replaceSnapshot(7, { items: [] });
+    await service.reportSync(7, { phase: 'run-started' });
+    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenLastCalledWith(7);
+  });
 });

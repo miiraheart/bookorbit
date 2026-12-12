@@ -194,6 +194,9 @@ export function jobOutcomeText(item: Pick<JobListItem, 'type' | 'kind' | 'status
     const failed = item.extra?.failed ?? 0
     const withFailures = failed > 0 ? typeKey(item.type, 'completedFailed') : null
     if (withFailures) return t(withFailures, { count: failed })
+    // A type that only knows how much it brought back says so.
+    const counted = item.done !== null && item.total === null ? typeKey(item.type, 'completedCount') : null
+    if (counted) return t(counted, { count: item.done })
     return t(codeKey(item.type, 'completedKinds', item.kind) ?? typeKey(item.type, 'completed') ?? 'aiArea.activity.status.completed')
   }
   if (item.status === 'cancelled') {

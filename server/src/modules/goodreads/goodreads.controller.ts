@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { AddGoodreadsSourceDto, ListGoodreadsItemsDto, RenameGoodreadsSourceDto, ReplaceGoodreadsSnapshotDto } from './dto';
+import { AddGoodreadsSourceDto, ListGoodreadsItemsDto, RenameGoodreadsSourceDto, ReplaceGoodreadsSnapshotDto, ReportGoodreadsSyncDto } from './dto';
 import { GoodreadsService } from './goodreads.service';
 
 /** Every route is the caller's own shelves: nothing here reads or writes another user's data. */
@@ -33,6 +33,11 @@ export class GoodreadsController {
   @Post('sync')
   requestSync(@CurrentUser() user: RequestUser) {
     return this.service.requestSync(user.id);
+  }
+
+  @Post('sync/progress')
+  reportSync(@CurrentUser() user: RequestUser, @Body() dto: ReportGoodreadsSyncDto) {
+    return this.service.reportSync(user.id, dto);
   }
 
   @Post('sources')

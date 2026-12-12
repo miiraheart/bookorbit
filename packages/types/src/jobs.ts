@@ -26,6 +26,7 @@ export const JOB_TYPES = [
   "story-guide-import",
   "book-complete",
   "discover-refresh",
+  "goodreads-sync",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 

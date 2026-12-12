@@ -13,11 +13,12 @@ import {
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
-import type { AddGoodreadsSourceDto, ListGoodreadsItemsDto, ReplaceGoodreadsSnapshotDto } from './dto';
+import type { AddGoodreadsSourceDto, ListGoodreadsItemsDto, ReplaceGoodreadsSnapshotDto, ReportGoodreadsSyncDto } from './dto';
 import { loadShelfCards } from './goodreads-cards';
 import { relatedItems } from './goodreads-related';
 import { requestKey, shelfRow } from './goodreads-requests';
 import { GoodreadsRepository } from './goodreads.repository';
+import { parseGoodreadsRun } from './goodreads-run';
 
 /** Goodreads' own shelves first, in reading order; any custom shelf follows alphabetically. */
 const SHELF_ORDER = ['currently-reading', 'read-next', 'to-read', 'next-in-series', 'read'];
@@ -30,11 +31,17 @@ interface StoredSource extends GoodreadsSource {
   nameLocked?: boolean;
   /** When the first import landed: books already there then are never new, later ones stay new for a week. */
   baselineAt?: string | null;
+  /** When the sync job last reported a failure for it; cleared by the next good read. */
+  lastErrorAt?: string | null;
+  /** When the sync job last began reading it. */
+  startedAt?: string | null;
 }
 
 interface Snapshot {
   lastSyncedAt: string | null;
   syncRequestedAt: string | null;
+  /** The sync job's run under way: when it began and when it last reported. Null between runs. */
+  run: { startedAt: string; beatAt: string } | null;
   sources: StoredSource[];
   items: GoodreadsStoredItem[];
 }
@@ -82,6 +89,8 @@ export function isNewItem(item: GoodreadsStoredItem, source: StoredSource | unde
 @Injectable()
 export class GoodreadsService {
   private readonly logger = new Logger(GoodreadsService.name);
+  /** Set by the Jobs area, which shows each source's sync: called after every saved change. */
+  onSyncChange: ((userId: number) => void) | null = null;
 
   constructor(
     private readonly repo: GoodreadsRepository,
@@ -112,6 +121,7 @@ export class GoodreadsService {
     return {
       lastSyncedAt,
       syncRequestedAt: typeof data?.syncRequestedAt === 'string' ? data.syncRequestedAt : null,
+      run: parseGoodreadsRun(data?.run),
       sources,
       items,
     };
@@ -119,6 +129,7 @@ export class GoodreadsService {
 
   private async save(userId: number, snapshot: Snapshot): Promise<void> {
     await this.repo.saveSnapshot(userId, snapshot as unknown as Record<string, unknown>);
+    this.onSyncChange?.(userId);
   }
 
   private summarize(snapshot: Snapshot): GoodreadsSourceSummary[] {
@@ -126,6 +137,8 @@ export class GoodreadsService {
       const source: GoodreadsSource = { ...stored };
       delete (source as StoredSource).nameLocked;
       delete (source as StoredSource).baselineAt;
+      delete (source as StoredSource).lastErrorAt;
+      delete (source as StoredSource).startedAt;
       const counts = new Map<string, GoodreadsShelfSummary>();
       let total = 0;
       let newCount = 0;
@@ -206,6 +219,7 @@ export class GoodreadsService {
 
     if (!dto.items) {
       source.lastError = dto.error ? dto.error.slice(0, 500) : null;
+      source.lastErrorAt = source.lastError ? now : null;
       await this.save(userId, snapshot);
       this.logger.warn(`[goodreads.replace_snapshot] [fail] userId=${userId} source=${sourceId} - ${source.lastError ?? 'no items'}`);
       return this.getOverview(userId);
@@ -232,6 +246,7 @@ export class GoodreadsService {
     source.previousSyncedAt = source.lastSyncedAt;
     source.lastSyncedAt = now;
     source.lastError = dto.error ? dto.error.slice(0, 500) : null;
+    source.lastErrorAt = source.lastError ? now : null;
     snapshot.lastSyncedAt = now;
     await this.save(userId, snapshot);
     this.logger.log(
@@ -246,6 +261,24 @@ export class GoodreadsService {
     snapshot.syncRequestedAt = new Date().toISOString();
     await this.save(userId, snapshot);
     return this.getOverview(userId);
+  }
+
+  /** The sync job says where its run is: begun, on one source, or over. The Jobs area shows each source's state from it. */
+  async reportSync(userId: number, dto: ReportGoodreadsSyncDto): Promise<{ ok: true }> {
+    const snapshot = await this.load(userId);
+    const now = new Date().toISOString();
+    if (dto.phase === 'run-finished') {
+      snapshot.run = null;
+    } else {
+      snapshot.run = { startedAt: dto.phase === 'run-started' || !snapshot.run ? now : snapshot.run.startedAt, beatAt: now };
+      if (dto.phase === 'source-started') {
+        const source = snapshot.sources.find((entry) => entry.id === dto.source);
+        if (!source) throw new NotFoundException(`Unknown Goodreads source ${dto.source}`);
+        source.startedAt = now;
+      }
+    }
+    await this.save(userId, snapshot);
+    return { ok: true };
   }
 
   async addSource(userId: number, dto: AddGoodreadsSourceDto): Promise<GoodreadsOverview> {

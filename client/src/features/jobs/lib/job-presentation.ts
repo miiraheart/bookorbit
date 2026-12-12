@@ -17,6 +17,7 @@ import {
   Merge,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   ScanSearch,
   Sparkles,
@@ -55,6 +56,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'story-guide-import': Import,
   'book-complete': BookCheck,
   'discover-refresh': Compass,
+  'goodreads-sync': RefreshCw,
 }
 
 /** A type this page does not know yet still gets an icon. */
