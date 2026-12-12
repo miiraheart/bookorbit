@@ -21,6 +21,7 @@ import { TitleMatcher } from './discover-title-matcher';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
+  isGoodreadsStop,
   isStop,
   DiscoverThrottledError,
   defaultFetchDeps,
@@ -129,60 +130,107 @@ export class DiscoverRefreshService {
     const startedAt = deps.now();
     let checks = 0;
     const snapshotDate = localDate(startedAt);
+    let goodreadsStop: Error | null = this.pace.isPaused(startedAt) ? new DiscoverPausedError(this.pace.pausedUntil) : null;
     try {
-      try {
-        if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
-        const settings = await this.sources.settings();
-        fetcher.through(proxiesByHost(settings.proxies ?? {}));
-        this.rules = sourceRules(settings);
-        if (only) this.rules = onlySource(this.rules, only);
-        const feeds = await this.repo.listFeeds();
-        this.state.feedsPlanned = feeds.filter((feed) => this.rules.enabled(feed.feedKey)).length;
-        const plan = planNight(feeds, startedAt, full);
-        if (only && SLOW_SOURCE_KEYS.has(only))
-          await this.readSlow(
-            new DiscoverFetcher(deps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(proxiesByHost(settings.proxies ?? {})),
-            feeds,
-          );
-        const french = this.frenchPass(fetcher, full ? DISCOVER_MATCHING.lookupsPerRun : DISCOVER_MATCHING.lookupsPerNight);
-        for (const chart of CHART_FEEDS) {
-          await this.feed(
-            fetcher,
-            chartFeedKey(chart.country, chart.period),
-            () => fetchChartFeed(fetcher, chart.country, chart.period),
-            snapshotDate,
-          );
+      const settings = await this.sources.settings();
+      fetcher.through(proxiesByHost(settings.proxies ?? {}));
+      this.rules = sourceRules(settings);
+      if (only) this.rules = onlySource(this.rules, only);
+      const feeds = await this.repo.listFeeds();
+      this.state.feedsPlanned = feeds.filter((feed) => this.rules.enabled(feed.feedKey)).length;
+      const plan = planNight(feeds, startedAt, full);
+      const matcher = new TitleMatcher(
+        fetcher,
+        this.french,
+        () => deps.now(),
+        full ? DISCOVER_MATCHING.lookupsPerRun : DISCOVER_MATCHING.lookupsPerNight,
+      );
+      const french = this.frenchPass(fetcher, matcher);
+      const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
+      const googleKey = await this.sources.googleBooksKey();
+      const lastSuccess = new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt]));
+      /** Each step reads Goodreads or not; a Goodreads pause or refusal skips only the Goodreads steps. */
+      const steps: [onGoodreads: boolean, read: () => Promise<unknown>][] = [
+        [
+          false,
+          () =>
+            only && SLOW_SOURCE_KEYS.has(only)
+              ? this.readSlow(
+                  new DiscoverFetcher(deps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(
+                    proxiesByHost(settings.proxies ?? {}),
+                  ),
+                  feeds,
+                )
+              : Promise.resolve(),
+        ],
+        [
+          true,
+          async () => {
+            for (const chart of CHART_FEEDS)
+              await this.feed(
+                fetcher,
+                chartFeedKey(chart.country, chart.period),
+                () => fetchChartFeed(fetcher, chart.country, chart.period),
+                snapshotDate,
+              );
+          },
+        ],
+        [false, () => (this.rules.enabled(appleFeedKey('all')) ? french.apple(snapshotDate) : Promise.resolve())],
+        [
+          false,
+          () => (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy')) ? french.googleBooks(googleKey, deps.now()) : Promise.resolve()),
+        ],
+        [
+          true,
+          async () => {
+            for (const genre of TRENDING_GENRES)
+              await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
+            for (const period of ['month', 'year'] as const)
+              await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
+            if (plan.periodic) await this.periodic(fetcher);
+          },
+        ],
+        [false, () => (plan.periodic ? french.wikiPrizes(fromYear) : Promise.resolve())],
+        [false, () => french.paris(lastSuccess, deps.now(), full)],
+        [
+          true,
+          async () => {
+            await this.topLists(fetcher);
+            if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
+              await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
+                repo: this.repo,
+                feed: (key, load) => this.feed(fetcher, key, load),
+                fail: (key, err) => this.fail(key, err),
+              });
+            for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
+              await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+          },
+        ],
+      ];
+      for (const [onGoodreads, read] of steps) {
+        if (onGoodreads && goodreadsStop) continue;
+        try {
+          await read();
+        } catch (err) {
+          if (!isStop(err)) throw err;
+          if (!isGoodreadsStop(err)) {
+            this.state.stopReason = err.message;
+            this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
+            break;
+          }
+          goodreadsStop = err;
+          if (!(err instanceof DiscoverPausedError)) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
+          this.logger.warn(`[discover.refresh] [goodreads-stop] requests=${fetcher.requests} - ${err.message}; other sources go on`);
         }
-        if (this.rules.enabled(appleFeedKey('all'))) await french.apple(snapshotDate);
-        const googleKey = await this.sources.googleBooksKey();
-        if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
-        for (const genre of TRENDING_GENRES)
-          await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
-        for (const period of ['month', 'year'] as const)
-          await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
-        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-        if (plan.periodic) {
-          await this.periodic(fetcher);
-          await french.wikiPrizes(fromYear);
-        }
-        await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
-        await this.topLists(fetcher);
-        if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
-          await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
-            repo: this.repo,
-            feed: (key, load) => this.feed(fetcher, key, load),
-            fail: (key, err) => this.fail(key, err),
-          });
-        for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
-          await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
-      } catch (err) {
-        if (!isStop(err)) throw err;
-        if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
-        this.state.stopReason = err.message;
-        this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
       }
+      const refused = matcher.stoppedBy;
+      if (refused && !goodreadsStop) {
+        goodreadsStop = refused;
+        if (!(refused instanceof DiscoverPausedError)) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
+      }
+      if (goodreadsStop && !this.state.stopReason) this.state.stopReason = goodreadsStop.message;
       this.finishSource();
-      if (full && !only && !this.state.stopReason) checks = await this.checkPass();
+      if (full && !only && !goodreadsStop && !this.state.stopReason) checks = await this.checkPass();
       await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
@@ -197,15 +245,9 @@ export class DiscoverRefreshService {
     return this.status();
   }
 
-  private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
+  private frenchPass(fetcher: DiscoverFetcher, matcher: TitleMatcher): DiscoverFrenchPass {
     const now = () => this.fetchDeps.now();
-    return new DiscoverFrenchPass(
-      fetcher,
-      new TitleMatcher(fetcher, this.french, now, lookups),
-      this.french,
-      (key, load, date) => this.feed(fetcher, key, load, date),
-      now,
-    );
+    return new DiscoverFrenchPass(fetcher, matcher, this.french, (key, load, date) => this.feed(fetcher, key, load, date), now);
   }
 
   /**
@@ -231,7 +273,7 @@ export class DiscoverRefreshService {
 
   /** nooSFere and Livraddict, each when its rules let it, through the slow fetcher. */
   private async readSlow(fetcher: DiscoverFetcher, feeds: readonly { feedKey: string; lastSuccessAt: Date | null }[]): Promise<void> {
-    const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
+    const french = this.frenchPass(fetcher, new TitleMatcher(fetcher, this.french, () => this.fetchDeps.now(), SLOW_SOURCES.lookups));
     const now = this.fetchDeps.now();
     if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
     if (this.rules.enabled(livraddictFeedKey('fantasy')))

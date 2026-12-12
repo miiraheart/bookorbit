@@ -10,8 +10,16 @@ import type { FeedResult } from './discover-feeds';
 import { GOOGLE_BOOKS_QUERIES, googleBooksFeedKey } from './discover-google-books.config';
 import { fetchGoogleBooksFeed } from './discover-google-books-feeds';
 import { NOOSFERE_FEED_KEY } from './discover-noosfere.config';
-import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY, READER_LISTS } from './discover-reader-lists.config';
-import { fetchLivraddictFeed, fetchParisFeed } from './discover-reader-feeds';
+import {
+  LIVRADDICT_BOOKCLUB_FEED_KEY,
+  LIVRADDICT_EVENTS,
+  LIVRADDICT_TOPS,
+  livraddictFeedKey,
+  livraddictPrizeFeedKey,
+  PARIS_FEED_KEY,
+  READER_LISTS,
+} from './discover-reader-lists.config';
+import { fetchLivraddictBookclubFeed, fetchLivraddictFeed, fetchLivraddictPrizeFeed, fetchParisFeed } from './discover-reader-feeds';
 import { fetchNoosfereFeed, type SourceCache } from './discover-noosfere-feeds';
 import { sourceStop, stopSource } from './discover-source-stops';
 import type { IsbnBook, TitleMatcher } from './discover-title-matcher';
@@ -89,15 +97,23 @@ export class DiscoverFrenchPass {
     });
   }
 
-  /** In the slow slot: Livraddict genre tops whose copy is old, a couple a night. */
+  /** In the slow slot: Livraddict genre tops whose copy is old (a couple a night), the Prix Livraddict page and the book club, each when due. */
   livraddict(lastSuccess: ReadonlyMap<string, Date | null>, now: number): Promise<void> {
     const tops = LIVRADDICT_TOPS.filter(
       (top) => now - (lastSuccess.get(livraddictFeedKey(top.tab))?.getTime() ?? 0) >= READER_LISTS.livraddictMaxAgeMs,
     );
+    const year = new Date(now).getFullYear();
+    const due = (key: string, maxAgeMs: number) => now - (lastSuccess.get(key)?.getTime() ?? 0) >= maxAgeMs;
     return this.source('livraddict', async () => {
       for (const top of tops.slice(0, READER_LISTS.livraddictPerNight)) {
         await this.feed(livraddictFeedKey(top.tab), () => fetchLivraddictFeed(this.fetcher, top, this.matcher));
       }
+      if (due(livraddictPrizeFeedKey(year), LIVRADDICT_EVENTS.prizeMaxAgeMs))
+        await this.feed(livraddictPrizeFeedKey(year), () => fetchLivraddictPrizeFeed(this.fetcher, year, this.matcher));
+      else if (due(livraddictPrizeFeedKey(year - 1), LIVRADDICT_EVENTS.pastPrizeMaxAgeMs))
+        await this.feed(livraddictPrizeFeedKey(year - 1), () => fetchLivraddictPrizeFeed(this.fetcher, year - 1, this.matcher));
+      if (due(LIVRADDICT_BOOKCLUB_FEED_KEY, LIVRADDICT_EVENTS.bookclubMaxAgeMs))
+        await this.feed(LIVRADDICT_BOOKCLUB_FEED_KEY, () => fetchLivraddictBookclubFeed(this.fetcher, this.matcher));
     });
   }
 

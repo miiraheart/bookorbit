@@ -35,6 +35,7 @@ export const FR: DiscoverMessages = {
     france: 'En ce moment en France',
     'france-prizes': 'Prix littéraires français',
     'paris-reads': 'Ce que lit Paris',
+    'book-club': 'Le book club Livraddict',
     'popular-all-time': 'Les plus populaires en {genre}',
     'published-month': 'Parus ce mois-ci',
     'published-year': 'Parus cette année',
@@ -79,6 +80,7 @@ export const FR: DiscoverMessages = {
     popularShelf: 'Les plus rangés sur Goodreads, depuis toujours',
     livraddict: 'Les mieux notés par les lecteurs de Livraddict, depuis toujours',
     parisReserved: 'Les plus réservés dans les bibliothèques de Paris cette semaine',
+    livraddictBookclub: 'Les prochaines lectures du book club Livraddict, puis ses dernières sessions',
   },
   hero: {
     label: 'À la une',

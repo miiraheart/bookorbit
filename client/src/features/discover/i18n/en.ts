@@ -34,6 +34,7 @@ export const EN = {
     france: 'In France now',
     'france-prizes': 'French prize winners',
     'paris-reads': 'Paris reads now',
+    'book-club': 'Livraddict book club',
     'popular-all-time': 'Popular all-time in {genre}',
     'published-month': 'Published this month',
     'published-year': 'Published this year',
@@ -78,6 +79,7 @@ export const EN = {
     popularShelf: 'Most shelved on Goodreads, all time',
     livraddict: 'Best rated by Livraddict readers, all time',
     parisReserved: 'Most reserved in the Paris public libraries this week',
+    livraddictBookclub: 'What the Livraddict book club reads next, then its latest sessions',
   },
   hero: {
     label: 'Featured picks',

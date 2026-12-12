@@ -220,4 +220,16 @@ describe('Discover items in French', () => {
     expect(ids(shelf(shelves, 'top-week').picks)).toEqual([1, 2, 3, 4]);
     expect(shelf(shelves, 'top-month')).toMatchObject({ picks: [], notice: { key: 'rankingStarts', params: { period: 'month', nights: 0 } } });
   });
+
+  it('shows the Livraddict book club on the All tab, and the Prix Livraddict winners among the French prizes', () => {
+    const list = [
+      ...entries('la:bookclub', 'list', 'all', [fr(31), fr(32), fr(33)]),
+      ...entries('la:prix:2025', 'award', 'all', [fr(41), fr(42)], won('Prix Livraddict (Fantasy)', 2025)),
+    ];
+    const all = buildShelves(input(list, { tab: 'all', lang: 'all' }));
+    expect(ids(shelf(all, 'book-club').picks)).toEqual([31, 32, 33]);
+    expect(ids(shelf(all, 'france-prizes').picks)).toEqual([41, 42]);
+    expect(shelf(buildShelves(input(list, { tab: 'all', lang: 'en' })), 'book-club')).toBeUndefined();
+    expect(shelf(buildShelves(input(list, { tab: 'fantasy' })), 'book-club')).toBeUndefined();
+  });
 });

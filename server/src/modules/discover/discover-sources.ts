@@ -122,6 +122,7 @@ const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey
   france: ['goodreads-charts'],
   'france-prizes': ['goodreads-prizes', 'wikipedia-prizes'],
   'paris-reads': ['paris'],
+  'book-club': ['livraddict'],
   'popular-all-time': ['goodreads-genres'],
   'published-month': ['goodreads-charts'],
   'published-year': ['goodreads-charts'],

@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
 
 import { DISCOVER_MATCHING } from './discover-french.config';
-import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, DiscoverThrottledError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverPausedError } from './discover-pace';
 import { parseAutocomplete, type AutocompleteBook } from './parsers/goodreads-autocomplete.parser';
 import type { ParsedBook } from './parsers/goodreads-page-utils';
 import type { WikiWinner } from './parsers/wikipedia-prize.parser';
@@ -89,6 +90,8 @@ export interface MatchStore {
  */
 export class TitleMatcher {
   private lookups = 0;
+  /** Goodreads paused or refused a lookup: the rest of the run stores its books unmatched, matched on a later run. */
+  private refused: Error | null = null;
 
   constructor(
     private readonly fetcher: DiscoverFetcher,
@@ -99,6 +102,11 @@ export class TitleMatcher {
 
   get used(): number {
     return this.lookups;
+  }
+
+  /** Why Goodreads stopped answering this run's lookups, if it did. */
+  get stoppedBy(): Error | null {
+    return this.refused;
   }
 
   async resolve(winners: readonly Pick<WikiWinner, 'title' | 'author'>[]): Promise<ParsedBook[]> {
@@ -142,12 +150,22 @@ export class TitleMatcher {
   ): Promise<Partial<AutocompleteBook> | null> {
     if (known?.goodreadsId) return { goodreadsId: known.goodreadsId };
     const fresh = known && this.now() - known.checkedAt.getTime() < DISCOVER_MATCHING.retryMissAfterMs;
-    if (fresh || this.lookups >= this.budget) return null;
+    if (fresh || this.refused || this.lookups >= this.budget) return null;
     this.lookups += 1;
     const path = `/book/auto_complete?format=json&q=${encodeURIComponent(query)}`;
-    const body = await this.fetcher.page(path);
+    let body: string | null;
+    try {
+      body = await this.fetcher.page(path);
+    } catch (err) {
+      if (!(err instanceof DiscoverPausedError || err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError)) throw err;
+      this.refused = err;
+      return null;
+    }
     const hits = body === null ? [] : parseAutocomplete(body);
-    if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
+    if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) {
+      this.refused = new DiscoverChallengeError(path);
+      return null;
+    }
     const hit = hits.find(accept) ?? null;
     await this.store.saveMatch(key, hit?.goodreadsId ?? null, new Date(this.now()), hit?.workId ?? null);
     return hit;

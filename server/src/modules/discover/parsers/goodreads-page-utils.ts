@@ -32,7 +32,7 @@ export function bookIdFromHref(href: string | undefined): string | null {
 
 /** Covers are only taken from the image hosts of Discover's sources (Goodreads, Apple, Open Library, Google Books), over https; anything else is no cover. */
 const COVER_HOST_RE =
-  /(^|\.)(gr-assets|mzstatic)\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com|covers\.openlibrary\.org|books\.google\.com)$/;
+  /(^|\.)(gr-assets|mzstatic)\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com|covers\.openlibrary\.org|books\.google\.com|img\.livraddict\.com)$/;
 
 export function safeCover(src: string | undefined | null): string | null {
   if (!src) return null;
