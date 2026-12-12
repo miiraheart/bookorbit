@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   normalizeWorkToken,
   type AcceptExactResponse,
@@ -56,6 +56,8 @@ export function acceptsExact(audio: ReadAlongIndexedAudio, row: ReadAlongRow): b
 /** Reading the list, one audiobook's candidates, and pairing every exact match at once. */
 @Injectable()
 export class ReadAloudPairListService {
+  private readonly logger = new Logger(ReadAloudPairListService.name);
+
   constructor(
     private readonly pairs: ReadAloudPairsRepository,
     private readonly index: ReadAlongMatchIndex,
@@ -149,6 +151,9 @@ export class ReadAloudPairListService {
     }
     const paired = await this.pairs.update(apply);
     this.index.invalidate();
+    this.logger.log(
+      `[read_along.accept_exact] [end] userId=${user.id} libraryId=${libraryId ?? 'all'} paired=${paired} skipped=${targets.length - paired} - exact read-along matches paired`,
+    );
     return { paired, skipped: targets.length - paired };
   }
 

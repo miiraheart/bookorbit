@@ -24,7 +24,7 @@ function setup(options: { visible?: number[] } = {}) {
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 7 };
   const pairs = fakePairsRepository(store);
   const view = new ReadAlongIndexView(buildReadAlongCorpus(ROWS), new Set(ROWS.map((row) => row.id)));
-  const index = { forAll: vi.fn(() => Promise.resolve(view)), onInvalidate: vi.fn(() => () => undefined) };
+  const index = { forAll: vi.fn(() => Promise.resolve(view)), onInvalidate: vi.fn(() => () => undefined), invalidate: vi.fn() };
   const files = {
     findReadAlongOutputs: vi.fn(() => Promise.resolve([])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map<number, string>())),
@@ -117,5 +117,25 @@ describe('ReadAlongBookStatesService', () => {
     service.onModuleDestroy();
     index.invalidate();
     expect(refresh).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ReadAlongBookStatesService pruning', () => {
+  it('drops the pair of an audiobook whose record was deleted before it builds the states', async () => {
+    const { service, pairs, saved, index } = setup();
+    pairs.state.fates.set(2254, { exists: false, mergedInto: null });
+
+    await service.refresh();
+
+    expect(pairs.state.store.pairs['2254']).toBeUndefined();
+    expect(saved.value!.pairs.some(([audio]) => audio === 2254)).toBe(false);
+    expect(index.invalidate).toHaveBeenCalled();
+  });
+
+  it('writes nothing when every audiobook is still there', async () => {
+    const { service, pairs } = setup();
+    await service.refresh();
+    expect(pairs.state.store.pairs['2254']).toBeDefined();
+    expect(pairs.state.writes).toBe(0);
   });
 });

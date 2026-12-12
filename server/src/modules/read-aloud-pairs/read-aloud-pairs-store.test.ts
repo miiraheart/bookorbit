@@ -3,6 +3,7 @@ import {
   dismissReadAlongCandidate,
   emptyReadAlongPairsStore,
   parseReadAlongPairsStore,
+  pruneGoneAudiobooks,
   removeReadAlongPair,
   serializeReadAlongPairsStore,
   setReadAlongPair,
@@ -95,5 +96,63 @@ describe('read-along pairs store', () => {
     expect(() => parseReadAlongPairsStore('{not json')).toThrow();
     expect(() => parseReadAlongPairsStore(JSON.stringify({ version: 2, pairs: {} }))).toThrow(/unsupported version/);
     expect(() => parseReadAlongPairsStore('[]')).toThrow();
+  });
+});
+
+describe('pruneGoneAudiobooks', () => {
+  function storeWith() {
+    const store = emptyReadAlongPairsStore();
+    setReadAlongPair(store, 10, entry);
+    setReadAlongPair(store, 20, { ...entry, ebookBookId: 2700 });
+    setReadAlongPair(store, 30, { ...entry, ebookBookId: 2800 });
+    dismissReadAlongCandidate(store, 20, 5);
+    suggestReadAlongCandidate(store, 20, 6);
+    dismissReadAlongCandidate(store, 40, 7);
+    return store;
+  }
+
+  it('removes the pair, dismissals and suggestions of a deleted audiobook and keeps the rest', () => {
+    const store = storeWith();
+    const result = pruneGoneAudiobooks(
+      store,
+      new Map([
+        [10, { exists: true, mergedInto: null }],
+        [20, { exists: false, mergedInto: null }],
+        [40, { exists: false, mergedInto: null }],
+      ]),
+    );
+    expect(result).toEqual({ removed: [20], moved: [] });
+    expect(Object.keys(store.pairs).sort()).toEqual(['10', '30']);
+    expect(dismissedFor(store, 20)).toEqual([]);
+    expect(dismissedFor(store, 40)).toEqual([]);
+    expect(suggestedFor(store, 20)).toEqual([]);
+  });
+
+  it('moves a merged audiobook pair and its dismissals to the book it was merged into', () => {
+    const store = storeWith();
+    const result = pruneGoneAudiobooks(
+      store,
+      new Map([
+        [20, { exists: false, mergedInto: 25 }],
+        [25, { exists: true, mergedInto: null }],
+      ]),
+    );
+    expect(result).toEqual({ removed: [], moved: [[20, 25]] });
+    expect(store.pairs['25']).toMatchObject({ ebookBookId: 2700 });
+    expect(store.pairs['20']).toBeUndefined();
+    expect(dismissedFor(store, 25)).toEqual([5]);
+  });
+
+  it('never overwrites the pair the merge target already has', () => {
+    const store = storeWith();
+    const result = pruneGoneAudiobooks(
+      store,
+      new Map([
+        [20, { exists: false, mergedInto: 10 }],
+        [10, { exists: true, mergedInto: null }],
+      ]),
+    );
+    expect(result).toEqual({ removed: [20], moved: [] });
+    expect(store.pairs['10']).toMatchObject({ ebookBookId: 2614 });
   });
 });

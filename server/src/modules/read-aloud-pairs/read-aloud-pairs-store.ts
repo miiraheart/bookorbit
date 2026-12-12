@@ -155,3 +155,37 @@ export function suggestReadAlongCandidate(store: ReadAlongPairsStore, audiobookB
 export function suggestedFor(store: ReadAlongPairsStore, audiobookBookId: number): number[] {
   return store.suggested[String(audiobookBookId)] ?? [];
 }
+
+/** What became of an audiobook record a stored key names: there still, merged into another, or gone. */
+export type AudiobookRecordFate = { exists: boolean; mergedInto: number | null };
+
+/**
+ * Takes the entries of audiobook records that no longer exist out of the store. A merged record's
+ * pair moves to the book it was merged into, unless that book already has one, and its dismissals
+ * go with it; anything else of a deleted record is removed. Keys it has no fate for are left alone.
+ */
+export function pruneGoneAudiobooks(
+  store: ReadAlongPairsStore,
+  fates: ReadonlyMap<number, AudiobookRecordFate>,
+): { removed: number[]; moved: [number, number][] } {
+  const removed: number[] = [];
+  const moved: [number, number][] = [];
+  const keys = new Set([...Object.keys(store.pairs), ...Object.keys(store.dismissed), ...Object.keys(store.suggested)]);
+  for (const key of keys) {
+    const fate = fates.get(Number(key));
+    if (!fate || fate.exists) continue;
+    const target = fate.mergedInto !== null && fates.get(fate.mergedInto)?.exists !== false ? fate.mergedInto : null;
+    const entry = store.pairs[key];
+    if (entry && target !== null && !store.pairs[String(target)] && entry.ebookBookId !== target) {
+      store.pairs[String(target)] = entry;
+      moved.push([Number(key), target]);
+    } else if (entry) {
+      removed.push(Number(key));
+    }
+    if (target !== null) for (const ebookBookId of store.dismissed[key] ?? []) dismissReadAlongCandidate(store, target, ebookBookId);
+    delete store.pairs[key];
+    delete store.dismissed[key];
+    delete store.suggested[key];
+  }
+  return { removed, moved };
+}

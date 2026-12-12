@@ -7,10 +7,12 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
   parseReadAlongPairsStore,
+  pruneGoneAudiobooks,
   READ_ALOUD_PAIRS_SETTING_KEY,
   serializeReadAlongPairsStore,
   toReadAlongPair,
   unreadableKeys,
+  type AudiobookRecordFate,
   type ReadAlongPairEntry,
   type ReadAlongPairsStore,
 } from './read-aloud-pairs-store';
@@ -147,6 +149,24 @@ export class ReadAloudPairsRepository {
       LEFT JOIN book_merges m ON m.source_book_id = o.id
     `);
     return new Map(result.rows.map((row) => [row.id, { libraryId: row.library_id, mergedInto: row.merged_into }]));
+  }
+
+  /**
+   * Takes out the entries of audiobook records that were deleted, or moves them to the book a
+   * record was merged into. Reads first and writes only when something is gone.
+   */
+  async pruneGoneAudiobooks(): Promise<{ removed: number[]; moved: [number, number][] }> {
+    const store = await this.read();
+    const ids = [...new Set([...Object.keys(store.pairs), ...Object.keys(store.dismissed), ...Object.keys(store.suggested)].map(Number))];
+    const origins = await this.findOrigins(ids);
+    const fates = new Map<number, AudiobookRecordFate>();
+    for (const [id, origin] of origins) fates.set(id, { exists: origin.libraryId !== null, mergedInto: origin.mergedInto });
+    const targets = [...fates.values()].flatMap((fate) => (!fate.exists && fate.mergedInto !== null ? [fate.mergedInto] : []));
+    if (![...fates.values()].some((fate) => !fate.exists)) return { removed: [], moved: [] };
+    for (const [id, origin] of await this.findOrigins(targets.filter((id) => !fates.has(id)))) {
+      fates.set(id, { exists: origin.libraryId !== null, mergedInto: origin.mergedInto });
+    }
+    return this.update((current) => pruneGoneAudiobooks(current, fates));
   }
 
   /**

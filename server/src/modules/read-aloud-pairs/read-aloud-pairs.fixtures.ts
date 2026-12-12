@@ -2,7 +2,13 @@ import { Permission } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { ReadAlongBookFile, ReadAlongCorpusRow } from './read-aloud-match-index.repository';
-import { emptyReadAlongPairsStore, toReadAlongPair, type ReadAlongPairsStore } from './read-aloud-pairs-store';
+import {
+  emptyReadAlongPairsStore,
+  pruneGoneAudiobooks,
+  toReadAlongPair,
+  type AudiobookRecordFate,
+  type ReadAlongPairsStore,
+} from './read-aloud-pairs-store';
 
 export const EDITOR = { id: 7, isSuperuser: false, permissions: [Permission.LibraryGenerateReadAloud] } as unknown as RequestUser;
 export const DELETER = {
@@ -74,7 +80,7 @@ export function audioFile(id: number, bookId: number): ReadAlongBookFile {
 
 /** The pairs repository over one in-memory store; resolvePairs reports every stored pair as ok. */
 export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlongPairsStore()) {
-  const state = { store: initial, writes: 0 };
+  const state = { store: initial, writes: 0, fates: new Map<number, AudiobookRecordFate>() };
   const clone = () => JSON.parse(JSON.stringify(state.store)) as ReadAlongPairsStore;
   return {
     state,
@@ -83,6 +89,15 @@ export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlon
       update: <T>(apply: (store: ReadAlongPairsStore) => T): Promise<T> => {
         const next = clone();
         const result = apply(next);
+        state.store = next;
+        state.writes += 1;
+        return Promise.resolve(result);
+      },
+      pruneGoneAudiobooks: () => {
+        if (![...state.fates.values()].some((fate) => !fate.exists))
+          return Promise.resolve({ removed: [] as number[], moved: [] as [number, number][] });
+        const next = clone();
+        const result = pruneGoneAudiobooks(next, state.fates);
         state.store = next;
         state.writes += 1;
         return Promise.resolve(result);
