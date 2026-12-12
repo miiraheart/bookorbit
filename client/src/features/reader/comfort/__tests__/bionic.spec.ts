@@ -55,6 +55,28 @@ describe('bionic emphasis', () => {
     expect(doc.getElementById('s2')!.querySelector('b')!.textContent).toBe('Él')
   })
 
+  it('keeps French words whole: accents stay on their letter, a soft hyphen never splits a word', () => {
+    const doc = new DOMParser().parseFromString('<p id="p">re\u0302ve extra\u00ADordinaire l\u2019homme</p>', 'text/html')
+    applyBionic(doc)
+    const p = doc.getElementById('p')!
+    const heads = Array.from(p.querySelectorAll(`b.${BIONIC_CLASS}`)).map((b) => b.textContent)
+    expect(heads).toEqual(['re\u0302', 'extra\u00ADo', 'l', 'ho'])
+    expect(p.textContent).toBe('re\u0302ve extra\u00ADordinaire l\u2019homme')
+    for (const b of p.querySelectorAll('b')) expect(b.nextSibling?.textContent?.charAt(0)).not.toMatch(/\p{M}/u)
+  })
+
+  it('leaves scripts without spaces or with joined letters as they are', () => {
+    const doc = new DOMParser().parseFromString(
+      '<p id="cjk">\u732b\u304c\u597d\u304d\u3067\u3059</p><p id="ar">\u0645\u0631\u062d\u0628\u0627</p><p id="mix">\u732b and cat</p>',
+      'text/html',
+    )
+    applyBionic(doc)
+    expect(doc.getElementById('cjk')!.querySelector('b')).toBeNull()
+    expect(doc.getElementById('ar')!.querySelector('b')).toBeNull()
+    expect(Array.from(doc.getElementById('mix')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['a', 'c'])
+    expect(doc.getElementById('mix')!.textContent).toBe('\u732b and cat')
+  })
+
   it('leaves code, ids and the narrated sentences in place', () => {
     const doc = chapter()
     applyBionic(doc)
