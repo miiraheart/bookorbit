@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Runs the fork gate on a worktree's current commit and records the verdict.
+# Usage: bookorbit-gate <worktree path>
+# Worktrees share one dependency folder through links, so the whole fork folder is mounted.
+# The verdict line "GATE PASS <commit>" in the gate-logs folder/<commit>.log is what the deploy script looks for.
+set -u
+W=$(cd "${1:?worktree path}" && pwd)
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+LOGS="$FORK_HOME/gate-logs"
+[ -x "$W/scripts/fork/gate.sh" ] || { echo "no scripts/fork/gate.sh in $W"; exit 2; }
+if [ -n "$(git -C "$W" status --porcelain --untracked-files=no)" ]; then echo "uncommitted changes in $W: commit first, the gate judges a commit"; exit 2; fi
+SHA=$(git -C "$W" rev-parse HEAD)
+OUT="$LOGS/$SHA"
+mkdir -p "$OUT"
+LOG="$LOGS/$SHA.log"
+{
+  echo "gate $(date -u +%FT%TZ) commit $SHA branch $(git -C "$W" branch --show-current) worktree $W"
+  "$FORK_HOME/heavy.sh" docker run --rm --name "gate-${SHA:0:9}" -u "$(id -u):$(id -g)" -e HOME=/tmp -e FORK_GATE_OUT="$OUT" \
+    -v "$FORK_HOME:$FORK_HOME" -w "$W" node:24 bash scripts/fork/gate.sh 4
+  code=$?
+  if [ "$code" = 0 ] && [ -z "$(git -C "$W" status --porcelain --untracked-files=no)" ] && [ "$(git -C "$W" rev-parse HEAD)" = "$SHA" ]; then
+    echo "GATE PASS $SHA $(date -u +%FT%TZ)"
+  else
+    echo "GATE FAIL $SHA $(date -u +%FT%TZ)"
+  fi
+} > "$LOG" 2>&1
+grep -E "^\[(PASS|FAIL)\]|^GATE" "$LOG" | cut -c1-240
+echo "log: $LOG"
+tail -1 "$LOG" | grep -q "^GATE PASS"

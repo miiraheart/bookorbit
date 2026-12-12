@@ -28,17 +28,17 @@ step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
 step "server tests"            server npx vitest run --maxWorkers="$WORKERS" --exclude test/scanner-scenarios.e2e-spec.ts --exclude test/scanner-file-operations.e2e-spec.ts
 if [ "$verdict" = FAIL ]; then
-  # Failures only in upstream tests listed as flaky get one rerun each, alone. Any other failure stands.
+  # A failure only in an unchanged upstream test named in known-upstream-failures.txt does not fail the gate:
+  # it is printed, every time. Any other failing file stands, and so does a listed file the fork has changed.
   bad=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ FAIL ' | sed -E 's/^ FAIL +([^ ]+).*/\1/' | sort -u)
-  known=$(grep -vE '^#|^$' scripts/fork/known-flaky.txt | awk '{print $1}')
-  unknown=$(for f in $bad; do echo "$known" | grep -qxF "$f" || echo "$f"; done)
+  known=$(grep -vE '^#|^$' scripts/fork/known-upstream-failures.txt | awk '{print $1}')
+  base=$(grep -E '^# upstream:' scripts/fork/known-upstream-failures.txt | awk '{print $3}')
+  unknown=$(for f in $bad; do
+    if echo "$known" | grep -qxF "$f" && git diff --quiet "$base" -- "server/$f" 2>/dev/null; then :; else echo "$f"; fi
+  done)
   if [ -n "$bad" ] && [ -z "$unknown" ]; then
-    rerun=PASS
-    for f in $bad; do
-      (cd server && npx vitest run --maxWorkers=1 "$f") >> "$OUT/05b-known-flaky-rerun.log" 2>&1 || rerun=FAIL
-    done
-    echo "[$rerun] known flaky upstream tests rerun alone: $(echo $bad)"
-    if [ "$rerun" = PASS ]; then failed=$prior_failed; fi
+    echo "[LISTED] failing here, unchanged since $base, checked on the pull request runner instead: $(echo $bad)"
+    failed=$prior_failed
   fi
 fi
 step "client wording"          client node ./scripts/validate-locales.mjs

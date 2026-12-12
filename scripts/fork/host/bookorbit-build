@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds a BookOrbit image from a worktree, only for a commit the gate passed.
+# Usage: bookorbit-build <worktree path> <tag, for example 3.12.0-gate1>
+# The image carries the commit it was built from (label fork.commit), which bookorbit-deploy checks.
+set -u
+W=$(cd "${1:?worktree path}" && pwd)
+TAG="${2:?image tag}"
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+LOGS="$FORK_HOME/gate-logs"
+case "$TAG" in 3.12.0|latest) echo "that tag is the live one: build under another tag, bookorbit-deploy switches live"; exit 2;; esac
+if [ -n "$(git -C "$W" status --porcelain --untracked-files=no)" ]; then echo "uncommitted changes in $W"; exit 2; fi
+SHA=$(git -C "$W" rev-parse HEAD)
+tail -1 "$LOGS/$SHA.log" 2>/dev/null | grep -q "^GATE PASS $SHA" || { echo "no gate pass for $SHA: run bookorbit-gate $W first"; exit 3; }
+free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+[ "$free" -ge 12 ] || { echo "only ${free}G free on /: clean up before building"; exit 4; }
+OUT="$LOGS/$SHA.build.log"
+"$FORK_HOME/heavy.sh" docker build --label "fork.commit=$SHA" --label "fork.branch=$(git -C "$W" branch --show-current)" -t "bookorbit-custom:$TAG" "$W" > "$OUT" 2>&1
+code=$?
+if [ "$code" != 0 ]; then tail -20 "$OUT"; echo "BUILD FAIL $SHA"; exit "$code"; fi
+echo "BUILD OK bookorbit-custom:$TAG $(docker image inspect "bookorbit-custom:$TAG" --format '{{.Id}}') commit $SHA"

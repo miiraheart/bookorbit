@@ -1,4 +1,0 @@
-# Upstream tests that fail now and then for a reason outside the fork. One per line: path, then why.
-# The gate reruns a listed file alone when it is the only kind of failure; anything else still fails.
-# Nothing from fork code is ever listed here: a flaky fork test is a bug to fix.
-src/modules/scanner/lib/file-hasher.test.ts  upstream v3.12.0: rewrites a file twice within one clock tick, so its change time can stay the same
