@@ -27,7 +27,10 @@ async function fetchOnce(): Promise<void> {
     const userId = viewer.value
     try {
       const loaded = await fetchReadAlongBookStates()
-      if (userId !== viewer.value) continue
+      if (userId !== viewer.value) {
+        again = true
+        continue
+      }
       snapshot.value = { states: loaded.states ?? {}, both: loaded.both ?? [], pairWith: loaded.pairWith ?? {} }
       loadedFor.value = userId
     } catch {
