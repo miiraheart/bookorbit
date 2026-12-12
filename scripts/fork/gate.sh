@@ -17,6 +17,7 @@ step() {
   n=$((n + 1))
   log="$OUT/$(printf '%02d' "$n")-$(echo "$name" | tr ' ' '-').log"
   start=$(date +%s)
+  prior_failed=$failed
   if (cd "$dir" && "$@") > "$log" 2>&1; then verdict=PASS; else verdict=FAIL; failed=1; fi
   echo "[$verdict] $name ($(( $(date +%s) - start ))s): $(grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests |Test Files |error|Error|problems|warnings and|✖' | tail -2 | tr '\n' ' ' | cut -c1-200)"
   if [ "$verdict" = FAIL ]; then grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | tail -40; fi
@@ -26,6 +27,20 @@ step "server lint"             server node ./node_modules/eslint/bin/eslint.js "
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
 step "server tests"            server npx vitest run --maxWorkers="$WORKERS" --exclude test/scanner-scenarios.e2e-spec.ts --exclude test/scanner-file-operations.e2e-spec.ts
+if [ "$verdict" = FAIL ]; then
+  # Failures only in upstream tests listed as flaky get one rerun each, alone. Any other failure stands.
+  bad=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ FAIL ' | sed -E 's/^ FAIL +([^ ]+).*/\1/' | sort -u)
+  known=$(grep -vE '^#|^$' scripts/fork/known-flaky.txt | awk '{print $1}')
+  unknown=$(for f in $bad; do echo "$known" | grep -qxF "$f" || echo "$f"; done)
+  if [ -n "$bad" ] && [ -z "$unknown" ]; then
+    rerun=PASS
+    for f in $bad; do
+      (cd server && npx vitest run --maxWorkers=1 "$f") >> "$OUT/05b-known-flaky-rerun.log" 2>&1 || rerun=FAIL
+    done
+    echo "[$rerun] known flaky upstream tests rerun alone: $(echo $bad)"
+    if [ "$rerun" = PASS ]; then failed=$prior_failed; fi
+  fi
+fi
 step "client wording"          client node ./scripts/validate-locales.mjs
 step "client styles"           client node ./scripts/validate-styles.mjs
 step "client lint"             client sh -c "npx oxlint src && npx eslint src --max-warnings 0"
