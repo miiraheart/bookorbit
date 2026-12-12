@@ -19,24 +19,27 @@ export const GOOGLE_BOOKS_PUBLISHERS: readonly { tab: DiscoverGenreTab; publishe
   { tab: 'literary-fiction', publisher: 'Calmann' },
   { tab: 'mystery-thriller', publisher: 'Sonatine' },
   { tab: 'mystery-thriller', publisher: 'Fleuve' },
+  { tab: 'mystery-thriller', publisher: 'Rivages' },
   { tab: 'fantasy', publisher: 'Bragelonne' },
   { tab: 'fantasy', publisher: 'Mnémos' },
   { tab: 'science-fiction', publisher: 'Atalante' },
   { tab: 'science-fiction', publisher: 'Bélial' },
   { tab: 'young-adult', publisher: 'Gallimard Jeunesse' },
   { tab: 'historical-fiction', publisher: 'Presses Cité' },
+  { tab: 'romance', publisher: 'Hugo' },
+  { tab: 'romance', publisher: 'Milady' },
 ];
 
 export type GoogleBooksPublisher = (typeof GOOGLE_BOOKS_PUBLISHERS)[number];
 
 /**
- * Eight publisher searches a night, each kept, so every publisher is read every other night, far under the
+ * Nine publisher searches a night, each kept, so every publisher is read every other night, far under the
  * free daily quota (1,000 requests). The API pages by 20. A release counts as new for 120 days; one
  * announced up to six months ahead is coming soon.
  */
 export const GOOGLE_BOOKS_LIMITS = {
   pageSize: 20,
-  queriesPerNight: 8,
+  queriesPerNight: 9,
   freshDays: 0.5,
   maxAgeDays: 120,
   maxAheadDays: 183,
