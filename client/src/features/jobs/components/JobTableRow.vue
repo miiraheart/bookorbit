@@ -119,7 +119,7 @@ function handleNote() {
           <span v-else class="min-w-0 truncate text-sm leading-5 font-medium text-foreground" :title="titleTip" data-testid="job-title">{{
             name
           }}</span>
-          <AiBadge v-if="aiUse" :use="aiUse" class="self-center" />
+          <AiBadge v-if="aiUse" :use="aiUse" class="w-fit self-center justify-self-start" />
           <span v-if="item.subject.byline" class="flex-none text-[13px] text-muted-foreground @max-4xl/jobs:hidden">{{ item.subject.byline }}</span>
           <JobDetailLine class="@4xl/jobs:hidden" :item="item" compact :show-cost="false" />
           <span class="sr-only @4xl/jobs:hidden">{{ typeLabel }}, {{ statusLabel }}</span>
