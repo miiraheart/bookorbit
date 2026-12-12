@@ -57,6 +57,7 @@ import StoryGuideOrigin from './StoryGuideOrigin.vue'
 import StoryGuideExportDialog from './sharing/StoryGuideExportDialog.vue'
 import StoryGuideImportDialog from './sharing/StoryGuideImportDialog.vue'
 import StoryGuidePublish from './sharing/StoryGuidePublish.vue'
+import AiBadge from '@/features/activity/components/AiBadge.vue'
 
 const props = defineProps<{ bookId: number; bookTitle?: string | null }>()
 
@@ -91,6 +92,7 @@ const builtLine = computed(() =>
   compact.value && presentation.value.builtNote ? storyGuideBuiltLine(presentation.value.builtNote, undefined, 'compact') : null,
 )
 const builtModels = computed(() => presentation.value.builtNote?.models ?? [])
+const aiUse = computed(() => ({ model: 'language' as const, names: builtModels.value }))
 const builtFrom = computed(() => presentation.value.builtNote?.from ?? null)
 const importedLine = computed(() => (presentation.value.builtNote ? storyGuideImportedLine(presentation.value.builtNote) : null))
 const shown = computed(() => compact.value || presentation.value.rows.length > 0 || presentation.value.menu.length > 0 || builtText.value !== null)
@@ -231,6 +233,7 @@ function handleCloseConfirmation() {
         <Galaxy class="size-[17px]" />
       </span>
       <div class="min-w-0 flex-1">
+        <div class="flex min-w-0 items-center gap-1.5">
         <h3
           :id="headingId"
           :class="
@@ -241,6 +244,8 @@ function handleCloseConfirmation() {
         >
           {{ t('book.detail.storyGuide.title') }}
         </h3>
+        <AiBadge :use="aiUse" />
+        </div>
         <div v-if="compact" class="mt-0.5 text-[11.5px] leading-snug text-muted-foreground" data-testid="story-guide-built">
           <p v-if="builtLine">{{ builtLine }}</p>
           <StoryGuideOrigin v-if="builtFrom" class="block" :from="builtFrom" />
