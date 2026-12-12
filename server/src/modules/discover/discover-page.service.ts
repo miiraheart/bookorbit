@@ -6,6 +6,7 @@ import {
   type DiscoverItem,
   type DiscoverLanguageFilter,
   type DiscoverShelfData,
+  type DiscoverShelfKey,
   type DiscoverShelfGrid,
   type DiscoverShelfShape,
   type DiscoverTabKey,
@@ -45,6 +46,8 @@ const PAGE_LIMIT: Record<DiscoverShelfShape, number> = {
   compact: DISCOVER_SHELF_LIMITS.ranking,
 };
 const MIN_BOOKS = 4;
+/** Release rows show whatever few books they have: a French new release or announcement is worth a short row. */
+const MIN_BOOKS_OF: Partial<Record<DiscoverShelfKey, number>> = { 'new-releases': 1, 'coming-soon': 1 };
 const PERSONAL = new Set(['for-you', 'because-you-read', 'next-in-series']);
 const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'soon', 'popular', 'dated'] as const;
 
@@ -189,7 +192,8 @@ export class DiscoverPageService {
       .filter(
         (shelf) =>
           shelf.notice !== null ||
-          (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
+          (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >=
+            (MIN_BOOKS_OF[shelf.key] ?? MIN_BOOKS),
       );
     const hero = pickHero(shelves, input.today);
     return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards, disabledSources: choices.rules.disabled };
