@@ -90,13 +90,13 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_link_groups.lead_book_id': 'repoint',
   'book_merges.target_book_id': 'flatten',
 
-  'series_volume_books.book_id': 'repoint',
-  'series_match_queue.book_id': 'repoint',
-  'series_follow_prompts.book_id': 'repoint',
+  'series_volume_books.book_id': 'reconcile',
+  'series_match_queue.book_id': 'reconcile',
+  'series_follow_prompts.book_id': 'reconcile',
   'watch_tracks.satisfied_book_id': 'repoint',
   'watch_tracks.upgrade_from_book_id': 'repoint',
-  'watch_upgrades.old_book_id': 'repoint',
-  'watch_upgrades.new_book_id': 'repoint',
+  'watch_upgrades.old_book_id': 'reconcile',
+  'watch_upgrades.new_book_id': 'reconcile',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */
