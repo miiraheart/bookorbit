@@ -73,3 +73,9 @@ export interface EpubMediaOverlayPlaylist {
   sections: EpubMediaOverlayPlaylistSection[];
   resources: EpubMediaOverlayPlaylistResource[];
 }
+
+/**
+ * A book file the database lists is not on disk: deleted or moved outside the app, or its library
+ * folder is not mounted. Sent with a 404 so a reader can say so instead of a server error.
+ */
+export const BOOK_FILE_MISSING_ERROR_CODE = "BOOK_FILE_MISSING";
