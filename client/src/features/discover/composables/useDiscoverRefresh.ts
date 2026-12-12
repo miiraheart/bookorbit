@@ -1,17 +1,18 @@
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { Permission, type DiscoverOverview, type DiscoverRefreshStatus } from '@bookorbit/types'
+import { Permission, type DiscoverOverview, type DiscoverRefreshStatus, type DiscoverSourceKey } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
-import { fetchDiscoverRefreshStatus, startDiscoverRefresh } from '../api/discover.api'
+import { fetchDiscoverRefreshStatus, refreshDiscoverSource, startDiscoverRefresh } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 
 const POLL_MS = 10_000
 
 /**
- * The admin "Refresh now": starts a full pass, then watches it until it ends and hands the page
- * back to `reload`. Nothing here runs for a user who may not refresh.
+ * The admin "Refresh now" and "Refresh this source": starts a run, then watches it until it ends and hands
+ * the page back to `reload`. The last run's status is read once at start, for the progress line. Nothing here
+ * runs for a user who may not refresh.
  */
 export function useDiscoverRefresh(overview: () => DiscoverOverview | null, reload: () => Promise<void>) {
   const { t } = useI18n()
@@ -30,29 +31,30 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
     timer = setTimeout(() => void poll(), POLL_MS)
   }
 
-  async function poll(): Promise<void> {
+  async function poll(quiet = false): Promise<void> {
     timer = null
     try {
       status.value = await fetchDiscoverRefreshStatus()
     } catch {
-      schedule()
+      if (!quiet) schedule()
       return
     }
     if (status.value.running) {
       schedule()
       return
     }
+    if (quiet) return
     const { feedsOk, feedsFailed, stopReason } = status.value
     if (stopReason) toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: stopReason }))
     else toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: feedsOk, failed: feedsFailed }))
     await reload()
   }
 
-  async function start(): Promise<void> {
+  async function start(source?: DiscoverSourceKey): Promise<void> {
     if (!allowed.value || running.value) return
     starting.value = true
     try {
-      status.value = await startDiscoverRefresh()
+      status.value = source ? await refreshDiscoverSource(source) : await startDiscoverRefresh()
       toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshStarted`))
       schedule()
     } catch (reason) {
@@ -69,6 +71,7 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
     },
     { immediate: true },
   )
+  if (allowed.value) void poll(true)
   onUnmounted(() => {
     stopped = true
     if (timer !== null) clearTimeout(timer)

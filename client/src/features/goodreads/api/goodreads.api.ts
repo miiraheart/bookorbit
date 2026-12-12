@@ -75,16 +75,20 @@ export interface GoodreadsRequestOutcome {
   subscribed: boolean
 }
 
-/** The work as every request from a row describes it, without the series tag: filed under the Goodreads id, or under the row's own provider. */
+/**
+ * The work as every request from a row describes it, without the series tag: filed under the Goodreads id, or
+ * under the row's own provider. A row with neither (a store's book no Goodreads match was found for) is filed
+ * by its title, author and ISBN alone.
+ */
 export function goodreadsWork(item: GoodreadsShelfItem, language: string | null) {
+  const filed = item.goodreadsId !== null || item.providerKey !== undefined
   return {
     title: titleWithoutSeries(item.title),
     authors: item.authors,
     ...(item.isbn13 ? { isbn13: item.isbn13 } : {}),
     ...(item.coverUrl ? { coverUrl: item.coverUrl } : {}),
     ...(language ? { language } : {}),
-    providerKey: item.providerKey ?? GOODREADS_PROVIDER_KEY,
-    providerId: item.goodreadsId ?? item.key,
+    ...(filed ? { providerKey: item.providerKey ?? GOODREADS_PROVIDER_KEY, providerId: item.goodreadsId ?? item.key } : {}),
   }
 }
 

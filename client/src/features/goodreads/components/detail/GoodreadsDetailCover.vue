@@ -9,7 +9,8 @@ import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../../i18n'
 
 /**
  * The cover column of a Goodreads book page. The `read-along-pair` slot sits above the single
- * requests and receives the row and a reload callback, for the action that requests both halves.
+ * requests and receives the row and a reload callback, for the action that requests both halves; the
+ * `after-requests` slot sits right under them, for one more action of the same group (Get complete).
  */
 const props = defineProps<{
   row: GoodreadsShelfRow
@@ -21,7 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ request: [kind: BookRequestMediaKind]; reload: [] }>()
 
-defineSlots<{ 'read-along-pair'?: (props: { row: GoodreadsShelfRow; reload: () => void }) => unknown }>()
+defineSlots<{ 'read-along-pair'?: (props: { row: GoodreadsShelfRow; reload: () => void }) => unknown; 'after-requests'?: () => unknown }>()
 
 const { t } = useI18n()
 function gt(key: string, params: Record<string, unknown> = {}): string {
@@ -80,6 +81,7 @@ function handleReload() {
         <component :is="kind === 'ebook' ? BookPlus : Headphones" v-else class="size-4" aria-hidden="true" />
         {{ gt(goodreadsRequestKeys(kind).request) }}
       </button>
+      <slot name="after-requests" />
       <RouterLink
         v-if="libraryCopy"
         :to="{ name: 'book-detail', params: { bookId: libraryCopy.id }, query: { tab: 'details' } }"

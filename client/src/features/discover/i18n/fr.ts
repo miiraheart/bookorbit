@@ -41,7 +41,11 @@ export const FR: DiscoverMessages = {
   },
   basis: {
     chart: {
-      all: { week: 'Les plus lus sur Goodreads cette semaine', month: 'Les plus lus sur Goodreads ce mois-ci', year: 'Les plus lus sur Goodreads cette année' },
+      all: {
+        week: 'Les plus lus sur Goodreads cette semaine',
+        month: 'Les plus lus sur Goodreads ce mois-ci',
+        year: 'Les plus lus sur Goodreads cette année',
+      },
       fr: { week: 'Les plus lus en France cette semaine', month: 'Les plus lus en France ce mois-ci', year: 'Les plus lus en France cette année' },
     },
     genreWeek: 'Les plus lus de ce genre sur Goodreads cette semaine',
@@ -101,12 +105,24 @@ export const FR: DiscoverMessages = {
     new: 'Nouveau depuis le {date}',
   },
   notice: {
+    rankingStarts: {
+      month: '{count, plural, one {Le classement du mois commence dans # nuit.} other {Le classement du mois commence dans # nuits.}}',
+      year: '{count, plural, one {Le classement de l’année commence dans # nuit.} other {Le classement de l’année commence dans # nuits.}}',
+    },
+    rankingSoon: {
+      month: 'Le classement du mois commence quand assez de nuits sont gardées.',
+      year: 'Le classement de l’année commence quand assez de nuits sont gardées.',
+    },
+    filling: 'Remplissage en cours : cette étagère apparaît quand l’actualisation l’atteint.',
     noGenreChart: {
       fr: 'Pas encore de classement français en {genre} : voici ce que la France lit, tous genres confondus.',
       any: 'Pas encore de classement en {genre} : voici tous les genres.',
     },
     noChart: { fr: 'Pas encore de classement français.', any: 'Pas encore de classement.' },
-    noGenrePrize: { genre: 'Pas encore de prix français en {genre} : voici les derniers lauréats des prix français.', all: 'Pas encore de lauréats de prix français.' },
+    noGenrePrize: {
+      genre: 'Pas encore de prix français en {genre} : voici les derniers lauréats des prix français.',
+      all: 'Pas encore de lauréats de prix français.',
+    },
     noPrize: { genre: 'Pas encore de livres primés en {genre}.', all: 'Pas encore de livres primés.' },
     noFrenchNew: {
       genre: 'Pas encore de nouveautés françaises en {genre}.',
@@ -207,6 +223,7 @@ export const FR: DiscoverMessages = {
     keySave: 'Enregistrer la clé',
     keySet: 'Clé API enregistrée.',
     keyRemove: 'La retirer',
+    refreshOne: 'Actualiser cette source maintenant',
     slow: 'Lu doucement l’après-midi, quelques pages à 30 s d’intervalle, jamais pendant la passe de nuit.',
     stopped: 'Arrêté jusqu’au {date} : {reason}',
     title: 'Sources',
@@ -236,6 +253,16 @@ export const FR: DiscoverMessages = {
     saving: 'Enregistrement...',
     failed: 'Impossible de charger ou d’enregistrer les sources',
     off: 'Coupé dans Paramètres, Découvrir : {names}',
+  },
+  progress: {
+    running: 'Actualisation en cours',
+    runningSource: 'Actualisation de {source}',
+    feeds: '{read} flux sur {planned}',
+    feedsRead: '{read} flux lus',
+    done: '{source} terminé',
+    current: '{source} en cours',
+    ended: 'Dernière actualisation {time} : {ok} flux lus, {failed} en échec.',
+    stopped: 'Arrêtée avant la fin : {reason}.',
   },
   hidden: {
     listHidden: 'Liste masquée dans Découvrir : {label}',

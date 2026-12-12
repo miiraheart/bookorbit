@@ -153,6 +153,7 @@ export class DiscoverRepository {
               languages: filterLanguage ? [filterLanguage] : [],
               genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
               titleSource: options.titleSource ?? null,
+              frIsbn13: book.source === 'title' ? (book.isbn13 ?? null) : null,
               updatedAt: now,
             })),
           )
@@ -170,6 +171,7 @@ export class DiscoverRepository {
               language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
+              frIsbn13: sql`coalesce(${discoverItems.frIsbn13}, excluded.fr_isbn13)`,
               updatedAt: now,
             },
           })
@@ -299,6 +301,16 @@ export class DiscoverRepository {
   }
 
   /** Stored books by Goodreads id, whether or not a feed still lists them. */
+  /** A book Discover keeps by title and author only (no Goodreads match), by its key. */
+  async titleItem(key: string): Promise<StoredDiscoverItem | null> {
+    const [row] = await this.db
+      .select(entryColumns.item)
+      .from(discoverItems)
+      .where(and(eq(discoverItems.source, DISCOVER_SOURCE_TITLE), eq(discoverItems.sourceId, key)))
+      .limit(1);
+    return (row as StoredDiscoverItem | undefined) ?? null;
+  }
+
   async itemsByGoodreadsIds(goodreadsIds: readonly string[]): Promise<StoredDiscoverItem[]> {
     if (goodreadsIds.length === 0) return [];
     const rows = await this.db

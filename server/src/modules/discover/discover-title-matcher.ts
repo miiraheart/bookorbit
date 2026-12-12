@@ -117,7 +117,7 @@ export class TitleMatcher {
     const resolved: ParsedBook[] = [];
     for (const book of books) {
       const found = await this.lookup(isbnKey(book), known.get(isbnKey(book)), book.isbn13, () => true);
-      const own: ParsedBook = { ...unmatchedBook(book), coverUrl: book.coverUrl, publishedYear: book.publishedYear };
+      const own: ParsedBook = { ...unmatchedBook(book), coverUrl: book.coverUrl, publishedYear: book.publishedYear, isbn13: book.isbn13 };
       resolved.push(found ? { ...own, ...found, title: book.title, coverUrl: book.coverUrl ?? found.coverUrl ?? null, source: 'goodreads' } : own);
     }
     return resolved;

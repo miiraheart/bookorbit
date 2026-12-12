@@ -2,7 +2,8 @@ import { DISCOVER_GENRE_TABS, DISCOVER_SHELF_KEYS, type DiscoverGenreTab, type D
 
 import { FRENCH_PRIZE_FEED_KEYS } from './discover-french.config';
 import { awardKeyOf } from './discover-feeds';
-import { franceShelf, topShelf } from './discover-chart-shelves';
+import { franceShelf, pendingRanking, topShelf } from './discover-chart-shelves';
+import { localCover } from './discover-covers';
 import { CORE_SHELVES, withFallback, withoutRepeats } from './discover-fallbacks';
 import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
 import {
@@ -137,7 +138,7 @@ export function listCard(list: StoredDiscoverList): DiscoverListCard {
     title: list.title,
     bookCount: list.bookCount,
     voters: list.voters,
-    covers: list.covers.slice(0, 4),
+    covers: list.covers.slice(0, 4).flatMap((cover) => localCover(cover) ?? []),
     tabs: DISCOVER_GENRE_TABS.filter((tab) => typeof list.tagRanks[tab] === 'number'),
   };
 }
@@ -243,6 +244,23 @@ function personal(input: ShelfInput, pool: StoredDiscoverItem[]): Map<DiscoverSh
   ]);
 }
 
+/** A month or year top 10 holding the same books as the week's, in the same order, says it has not started instead. */
+function notTheWeekAgain(built: Map<DiscoverShelfKey, ShelfDraft[]>): void {
+  const ids = (key: DiscoverShelfKey) =>
+    (built.get(key)?.[0]?.picks ?? [])
+      .slice(0, DISCOVER_SHELF_LIMITS.ranking)
+      .map((p) => p.item.id)
+      .join(',');
+  const week = ids('top-week');
+  if (!week) return;
+  for (const [key, period] of [
+    ['top-month', 'month'],
+    ['top-year', 'year'],
+  ] as const) {
+    if (ids(key) === week) built.set(key, [pendingRanking(key, period, null)]);
+  }
+}
+
 /** Every shelf of a tab in the default order, full length; the page cuts them to size and drops short ones. */
 export function buildShelves(input: ShelfInput): ShelfDraft[] {
   const built = new Map<DiscoverShelfKey, ShelfDraft[]>();
@@ -268,5 +286,6 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
     const shelf = built.get(key)?.[0];
     if (shelf) built.set(key, [withFallback(input, shelf)]);
   }
+  notTheWeekAgain(built);
   return withoutRepeats(DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []));
 }

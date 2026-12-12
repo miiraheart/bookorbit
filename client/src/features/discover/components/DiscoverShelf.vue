@@ -18,6 +18,8 @@ const props = defineProps<{
   lang: DiscoverLanguageFilter
   canRequest: boolean
   requestingKey: string | null
+  /** A refresh is filling the shelves now: a missing-shelf notice says so instead. */
+  filling?: boolean
 }>()
 
 const emit = defineEmits<{ open: [item: DiscoverItem]; request: [item: DiscoverItem, kind: BookRequestMediaKind] }>()
@@ -29,7 +31,7 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 
 const title = computed(() => shelfTitle(dt, props.shelf.key, props.shelf.titleParams, props.tab))
 const note = computed(() => (props.shelf.shape === 'compact' ? null : basisText(dt, props.shelf.basis)))
-const notice = computed(() => noticeText(dt, props.shelf.notice))
+const notice = computed(() => (props.shelf.notice && props.filling ? dt('notice.filling') : noticeText(dt, props.shelf.notice)))
 const seeAll = computed(() => ({
   name: 'discover-shelf',
   params: { id: props.shelf.id },

@@ -15,7 +15,14 @@ installAuthorWorksMessages()
 
 const WORKS = [
   authorWork(),
-  authorWork({ hardcoverId: 2, slug: 'the-rouse', title: 'The Rouse', readers: 1, rating: null, requests: { ebook: { id: 7, status: 'searching' } } }),
+  authorWork({
+    hardcoverId: 2,
+    slug: 'the-rouse',
+    title: 'The Rouse',
+    readers: 1,
+    rating: null,
+    requests: { ebook: { id: 7, status: 'searching' } },
+  }),
   authorWork({ hardcoverId: 3, slug: 'details', title: 'Details', readers: 0, rating: null, minor: true }),
 ]
 
@@ -74,7 +81,7 @@ describe('AuthorWorksRow', () => {
     expect(pills[0]!.text()).toBe('Not in library')
     expect(pills[1]!.text()).not.toBe('Not in library')
     expect(wrapper.find('[data-testid="goodreads-row-select"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="goodreads-remote-label"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="grid-card-hover-title"]')).toHaveLength(2)
   })
 
   it('offers the barely read works behind a toggle', async () => {
@@ -92,7 +99,11 @@ describe('AuthorWorksRow', () => {
   })
 
   it('has no toggle when every work is well read, and renders nothing with no works', () => {
-    expect(mountRow(makeState([authorWork()])).find('[data-testid="author-works-show-all"]').exists()).toBe(false)
+    expect(
+      mountRow(makeState([authorWork()]))
+        .find('[data-testid="author-works-show-all"]')
+        .exists(),
+    ).toBe(false)
     expect(mountRow(makeState([])).find('[data-testid="author-works-remote"]').exists()).toBe(false)
   })
 

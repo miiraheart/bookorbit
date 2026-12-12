@@ -42,7 +42,7 @@ function winnersFallback(input: ShelfInput, genre: DiscoverGenreTab | null): { p
  * next best source keeps its notice and stays on the page, never vanishing silently.
  */
 export function withFallback(input: ShelfInput, shelf: ShelfDraft): ShelfDraft {
-  if (size(shelf) >= MIN_BOOKS) return shelf;
+  if (size(shelf) >= MIN_BOOKS || shelf.notice?.key === 'rankingStarts') return shelf;
   const genre = isGenreTab(input.tab) ? input.tab : null;
   const params = { lang: input.lang, genre: genre ?? 'all' };
   const period = PERIOD[shelf.key];

@@ -48,7 +48,7 @@ const shelf = (shelves: ReturnType<typeof buildShelves>, key: DiscoverShelfKey) 
 const ids = (picks: { item: { id: number } }[]) => picks.map((p) => p.item.id);
 
 describe('Discover shelves in French', () => {
-  it("ranks a genre's French top 10s from Apple Books France, month and year saying they wait for kept nights", () => {
+  it("ranks a genre's French top 10s from Apple Books France, month and year saying in how many nights they start, not repeating the week", () => {
     const list = entries('ap:chart:fr:fantasy', 'chart', 'fantasy', [fr(1), fr(3), fr(4), fr(5)]);
     const shelves = buildShelves(input(list));
     const week = shelf(shelves, 'top-week');
@@ -56,7 +56,8 @@ describe('Discover shelves in French', () => {
     expect(week.picks.map((p) => p.rank)).toEqual([1, 2, 3, 4]);
     expect(week.basis).toEqual({ key: 'appleChart', params: { period: 'week' } });
     expect(week.notice).toBeNull();
-    expect(shelf(shelves, 'top-month').basis).toEqual({ key: 'appleSoFar', params: { period: 'month' } });
+    expect(shelf(shelves, 'top-month')).toMatchObject({ picks: [], notice: { key: 'rankingStarts', params: { period: 'month', nights: 7 } } });
+    expect(shelf(shelves, 'top-year')).toMatchObject({ picks: [], notice: { key: 'rankingStarts', params: { period: 'year', nights: 30 } } });
     const monthNow = historyNeeds('fantasy', TODAY).filter((need) => need.kind === 'standing' && need.feedKeys[0] === 'ap:chart:fr:fantasy')[0];
     const history = { previous: new Map(), standings: new Map([[historyKey(monthNow), { ids: [5, 4, 3, 1], nights: 9, firstNight: '2026-12-03' }]]) };
     const month = shelf(buildShelves(input(list, { history })), 'top-month');
@@ -153,7 +154,7 @@ describe('Discover shelves in French', () => {
     const shelves = buildShelves(input(list, { tab: 'horror' }));
     expect(ids(shelf(shelves, 'top-week').picks)).toEqual([1, 2, 3, 4]);
     expect(shelf(shelves, 'top-month').picks).toEqual([]);
-    expect(shelf(shelves, 'top-month').notice).toMatchObject({ key: 'noGenreChart' });
+    expect(shelf(shelves, 'top-month').notice).toMatchObject({ key: 'rankingStarts' });
   });
 
   it('leaves out English editions France reads on Goodreads, unless their French edition is known', () => {
@@ -208,5 +209,15 @@ describe('Discover items in French', () => {
       goodreadsId: null,
       matched: false,
     });
+  });
+
+  it('says a month ranking has not started when it would show the same books as the week', () => {
+    const list = [
+      ...entries('gr:chart:all:week', 'chart', 'all', [en(1), en(2), en(3), en(4)]),
+      ...entries('gr:chart:all:month', 'chart', 'all', [en(1), en(2), en(3), en(4)]),
+    ];
+    const shelves = buildShelves(input(list, { tab: 'all', lang: 'all' }));
+    expect(ids(shelf(shelves, 'top-week').picks)).toEqual([1, 2, 3, 4]);
+    expect(shelf(shelves, 'top-month')).toMatchObject({ picks: [], notice: { key: 'rankingStarts', params: { period: 'month', nights: 0 } } });
   });
 });

@@ -74,3 +74,9 @@ export class DiscoverSourcesDto {
   @IsString()
   googleBooksKey?: string;
 }
+
+export class DiscoverCoverQueryDto {
+  @IsString()
+  @MaxLength(2048)
+  u!: string;
+}

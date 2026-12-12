@@ -79,6 +79,7 @@ export const FR: GoodreadsMessages = {
   copiesAndBookmarks: 'Exemplaires et signets',
   copiesAndBookmarksFor: 'Exemplaires et signets de {title}',
   details: 'Fiche',
+  requestShort: 'Demander',
   detailsFor: 'Fiche complète de {title}',
   openDetails: 'Ouvrir la fiche complète',
   read: 'Lire',
