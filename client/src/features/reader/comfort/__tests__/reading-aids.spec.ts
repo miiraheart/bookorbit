@@ -270,3 +270,87 @@ describe('fixed-layout books', () => {
     expect(flowing).not.toContain('maxInlineSize=none')
   })
 })
+
+describe('line focus during read-along', () => {
+  const overlay = useMediaOverlay()
+
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+  })
+
+  afterEach(() => {
+    overlay.stop()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the narrated paragraph bright, and lets the paragraph being read lead while the reader scrolled away', async () => {
+    const doc = document.implementation.createHTMLDocument('chapter')
+    doc.body.innerHTML = '<p id="a">One</p><p id="b"><span id="w">Two</span></p><p id="c">Three</p>'
+    const renderer = Object.assign(new EventTarget(), {
+      scrolled: true,
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      getContents: () => [{ index: 0, doc }],
+    })
+    const view = Object.assign(new EventTarget(), { renderer })
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(31, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(view),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            getMediaActiveClass: () => null,
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.updateComfort({ lineFocus: true })
+    const mo = Object.assign(new EventTarget(), {
+      start: vi.fn<() => void>(),
+      pause: vi.fn<() => void>(),
+      resume: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+      next: vi.fn<() => void>(),
+      prev: vi.fn<() => void>(),
+      setRate: vi.fn<(rate: number) => void>(),
+      setVolume: vi.fn<(volume: number) => void>(),
+    })
+    overlay.start(mo as never, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    api.onChapterLoad(doc)
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#w', sectionIndex: 0 } }))
+    await nextTick()
+    expect(doc.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+
+    view.dispatchEvent(new Event('wheel'))
+    expect(api.followPaused.value).toBe(true)
+    const range = doc.createRange()
+    range.selectNodeContents(doc.getElementById('c')!)
+    api.onRelocate(range, 'scroll')
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#w', sectionIndex: 0 } }))
+    await nextTick()
+    expect(doc.getElementById('c')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+
+    await api.resumeFollow()
+    await nextTick()
+    expect(doc.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+    wrapper.unmount()
+  })
+})

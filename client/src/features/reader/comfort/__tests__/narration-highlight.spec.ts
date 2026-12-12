@@ -179,6 +179,14 @@ describe('narration highlight', () => {
     }
   })
 
+  it('keeps a highlight strength the reader set, and limits only the untouched default', () => {
+    const dawn = pageOf('dawnlight', false)
+    render(OLD_PLAYER, dawn, { readAlongHighlightUnit: 'word' })
+    expect(alphaOf('w0')).toBeLessThan(0.35)
+    render(OLD_PLAYER, dawn, { readAlongHighlightUnit: 'word', readAlongHighlightOpacity: 0.6 })
+    expect(alphaOf('w0')).toBe(0.6)
+  })
+
   it('makes the default highlight on light pages clearly stronger than before', () => {
     const cream = themes.find((t) => t.name === 'cream')!.light
     const alpha = readableAlpha(cream.link, cream.fg, cream.bg, EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity)

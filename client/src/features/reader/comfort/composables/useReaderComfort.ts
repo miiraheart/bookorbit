@@ -38,6 +38,8 @@ export interface ReaderComfortOptions {
 }
 
 const LARGE_TEXT_PX = 40
+/** The renderer's own gap (paginator.js `--_gap`), used when the book keeps its own styles. */
+const FOLIATE_DEFAULT_GAP = 0.07
 const RATE_SAVE_DELAY_MS = 800
 
 /** Read-along and reading-comfort wiring for the EPUB reader. */
@@ -90,7 +92,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const lineCap = computed(() => {
     if (lineWidth.value === null || activeComfort.value.maxLineChars === null) return undefined
     const columns = height.value > width.value ? 1 : columnCap.value
-    return inlineSizeForLine({ lineWidth: lineWidth.value, flow: rendererFlow.value, columns, gap: readerState.state.value.gap })
+    const gap = options.shouldApplyStyles.value ? readerState.state.value.gap : FOLIATE_DEFAULT_GAP
+    return inlineSizeForLine({ lineWidth: lineWidth.value, flow: rendererFlow.value, columns, gap })
   })
 
   function rendererOptions(): ApplyReaderStateOptions {
@@ -126,7 +129,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     docs: loadedDocs,
     host: () => options.containerRef.value,
     allowsBionic: () => !options.isFixedLayout.value,
-    narrating: () => mediaOverlay.isActive.value,
+    narrating: narrationLeads,
     narrated: (doc) => narratedElement(doc),
     scrolled: () => rendererFlow.value === 'scrolled',
     onTextChanged: options.redrawAnnotations,
@@ -166,7 +169,19 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     { immediate: true },
   )
 
-  watch(mediaOverlay.currentFragment, () => requestAnimationFrame(() => aids.onSentence(narratedElement())))
+  /** The voice leads the aids unless the reader scrolled away from it; then what she reads leads. */
+  function narrationLeads(): boolean {
+    return mediaOverlay.isActive.value && !follow.paused.value
+  }
+
+  watch(mediaOverlay.currentFragment, () =>
+    requestAnimationFrame(() => {
+      if (narrationLeads()) aids.onSentence(narratedElement())
+    }),
+  )
+  watch(follow.paused, (paused) => {
+    if (!paused && mediaOverlay.isActive.value) aids.onSentence(narratedElement())
+  })
 
   watch(mediaOverlay.isActive, (active, wasActive) => {
     if (active && !wasActive) {
@@ -214,7 +229,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     }
   }
 
-  function onRelocate(range: Range | null | undefined) {
+  function onRelocate(range: Range | null | undefined, reason?: string) {
+    follow.onRelocate(reason)
     aids.onRelocate(range)
   }
 

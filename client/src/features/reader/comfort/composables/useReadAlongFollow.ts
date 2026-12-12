@@ -36,7 +36,10 @@ export interface ReadAlongFollowOptions {
 }
 
 const SCROLL_INPUTS = ['wheel', 'touchmove'] as const
-const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
+/** How long a smooth centring may take before the view should have reached its target. */
+const SMOOTH_SCROLL_MS = 1200
+const INSTANT_SCROLL_MS = 150
+const SCROLL_TOLERANCE_PX = 2
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -47,6 +50,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let view: FollowView | null = null
   let lastSentence: Element | null = null
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
+  let ownScroll: { target: number; until: number } | null = null
   const listened = new WeakSet<EventTarget>()
 
   function renderer(): FollowRenderer | null {
@@ -69,7 +73,9 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     centred = { doc: el.ownerDocument, sentence: el.closest(`.${READ_ALONG_SENTENCE_CLASS}`), top: rect.top }
     const top = chapterTop(el, r) + rect.top
     const offset = followOffset({ top, height: rect.height, viewport: r.size ?? 0, content: r.viewSize ?? 0 }, options.position())
-    r.scrollToOffset(offset, smooth && !(options.reducedMotion ?? prefersReducedMotion)())
+    const animated = smooth && !(options.reducedMotion ?? prefersReducedMotion)()
+    ownScroll = { target: offset, until: performance.now() + (animated ? SMOOTH_SCROLL_MS : INSTANT_SCROLL_MS) }
+    r.scrollToOffset(offset, animated)
   }
 
   /** A word on the line already held in place needs no scroll; a new sentence or line does. */
@@ -101,16 +107,17 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     if (options.active() && !paused.value) paused.value = true
   }
 
-  function handleKey(event: Event) {
-    if (SCROLL_KEYS.has((event as KeyboardEvent).key)) handleUserScroll()
-  }
-
-  /** A press inside a scrolling area's own scrollbar gutter: the reader is dragging the scrollbar. */
-  function handlePointer(event: Event) {
-    const target = (event as PointerEvent).composedPath?.()[0]
-    if (!(target instanceof Element) || target.scrollHeight <= target.clientHeight) return
-    const box = target.getBoundingClientRect()
-    if ((event as PointerEvent).clientX >= box.left + target.clientWidth) handleUserScroll()
+  /**
+   * Called on every relocation. Foliate reports a scroll that settled as `scroll` (its own anchoring
+   * and navigation carry other reasons). One that did not settle where the follower last put the view
+   * is the reader's own (scrollbar, keys, a trackpad), whatever input caused it.
+   */
+  function onRelocate(reason: string | undefined) {
+    const r = renderer()
+    if (reason !== 'scroll' || !r || !options.active() || paused.value) return
+    if (ownScroll && performance.now() < ownScroll.until) return
+    if (ownScroll && Math.abs((r.start ?? 0) - ownScroll.target) <= SCROLL_TOLERANCE_PX) return
+    handleUserScroll()
   }
 
   /** Watches a chapter document or the view itself for the reader's own scrolling. */
@@ -118,8 +125,6 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     if (!target || listened.has(target)) return
     listened.add(target)
     for (const type of SCROLL_INPUTS) target.addEventListener(type, handleUserScroll, { passive: true })
-    target.addEventListener('keydown', handleKey, { passive: true })
-    target.addEventListener('pointerdown', handlePointer, { passive: true })
   }
 
   function install(next: FollowView | null) {
@@ -150,7 +155,8 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     paused.value = false
     lastSentence = null
     centred = null
+    ownScroll = null
   }
 
-  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll }
+  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll, onRelocate }
 }

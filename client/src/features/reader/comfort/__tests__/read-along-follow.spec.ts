@@ -111,20 +111,37 @@ describe('read-along following', () => {
     expect(scrollToOffset).toHaveBeenLastCalledWith(48 + 5000 + 20 - 360, true)
   })
 
-  it('pauses for scroll keys and for a drag on the scrollbar', () => {
-    const keys = setup()
-    keys.view.dispatchEvent(Object.assign(new Event('keydown'), { key: 'PageDown' }))
-    expect(keys.follow.paused.value).toBe(true)
+  it('pauses when a scroll settles away from where it put the view (scrollbar, keys), not for its own or foliate moves', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    const renderer = view.renderer!
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), true)
+    const target = scrollToOffset.mock.lastCall![0]
 
-    const bar = setup()
-    const area = document.createElement('div')
-    Object.defineProperties(area, { scrollHeight: { value: 9000 }, clientHeight: { value: 800 }, clientWidth: { value: 985 } })
-    area.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect
-    const press = Object.assign(new Event('pointerdown'), { clientX: 994, composedPath: () => [area] })
-    bar.view.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX: 500, composedPath: () => [area] }))
-    expect(bar.follow.paused.value).toBe(false)
-    bar.view.dispatchEvent(press)
-    expect(bar.follow.paused.value).toBe(true)
+    renderer.start = target
+    now.mockReturnValue(2000)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+
+    renderer.start = 0
+    follow.onRelocate('anchor')
+    follow.onRelocate('navigation')
+    expect(follow.paused.value).toBe(false)
+
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
+  it('lets a smooth centring run without taking it for the reader', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view } = setup()
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    view.renderer!.start = 10
+    now.mockReturnValue(1500)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
   })
 
   it('stays out of the way when read-along is not leading a scrolled view', () => {

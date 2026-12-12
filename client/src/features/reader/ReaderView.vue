@@ -789,7 +789,7 @@ function onRelocateHandler(detail: RelocateDetail) {
   onActivity()
   bookmarks.setCfi(detail?.cfi ?? null)
   toc.setActiveHref(detail?.tocItem?.href ?? '')
-  readerComfort.onRelocate(detail?.range)
+  readerComfort.onRelocate(detail?.range, detail?.reason)
   const renderer = getRenderer()
   if (renderer) {
     updateHeadsFeet(renderer, activeMode.value)

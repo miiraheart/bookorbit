@@ -1,4 +1,4 @@
-import { isHexColor, type EpubComfortSettings } from '@bookorbit/types'
+import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
 import { readableAlpha, rgba } from './contrast'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
@@ -41,9 +41,9 @@ function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tint
     const color = chosen ?? LEGACY_HIGHLIGHT
     return { color, strong: rgba(color, opacity), soft: rgba(color, opacity * SOFT_SHARE), strongOnSoft: null }
   }
-  // The derived default never costs the text its contrast, in any theme.
+  // The untouched default never costs the text its contrast, in any theme; a strength she set is kept.
   const color = isHexColor(pageHex.link) ? pageHex.link : pageHex.fg
-  const total = readableAlpha(color, pageHex.fg, pageHex.bg, opacity)
+  const total = opacity === EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity ? readableAlpha(color, pageHex.fg, pageHex.bg, opacity) : opacity
   const soft = total * SOFT_SHARE
   const strongOnSoft = Math.max(0, 1 - (1 - total) / (1 - soft))
   return { color, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
