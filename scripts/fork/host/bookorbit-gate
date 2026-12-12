@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Runs the fork gate on one commit and records the verdict.
+# Usage: bookorbit-gate <worktree path | commit>
+# The gate judges a commit, never a folder. It checks the commit out into a folder of its own, installs the
+# dependencies from the lockfile there and runs every check on that copy, so nothing edited meanwhile, nothing
+# uncommitted, nothing untracked and no older shared dependency folder can change the verdict.
+# The verdict line "GATE PASS <commit>" in the gate-logs folder/<commit>.log is what the build and deploy scripts look for.
+set -u
+ARG="${1:?worktree path or commit}"
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+REPO="$FORK_HOME/bookorbit"
+LOGS="$FORK_HOME/gate-logs"
+if [ -d "$ARG" ]; then
+  W=$(cd "$ARG" && pwd)
+  SHA=$(git -C "$W" rev-parse HEAD) || { echo "cannot read the commit of $W"; exit 2; }
+  dirty=$(git -C "$W" status --porcelain --untracked-files=no) || { echo "git status failed in $W"; exit 2; }
+  [ -z "$dirty" ] || echo "note: $W has uncommitted changes. They are not judged: only commit $SHA is."
+  FROM="worktree $W branch $(git -C "$W" branch --show-current)"
+else
+  SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
+  FROM="commit $ARG"
+fi
+git -C "$REPO" cat-file -e "$SHA:scripts/fork/gate.sh" 2>/dev/null || { echo "commit $SHA has no scripts/fork/gate.sh"; exit 2; }
+SNAP="$FORK_HOME/gate-snap/$SHA"
+OUT="$LOGS/$SHA"
+LOG="$LOGS/$SHA.log"
+mkdir -p "$OUT" "$FORK_HOME/gate-snap" "$FORK_HOME/pnpm-store" "$FORK_HOME/corepack"
+drop_snapshot() {
+  git -C "$REPO" worktree remove --force "$SNAP" > /dev/null 2>&1
+  git -C "$REPO" worktree prune
+}
+[ ! -e "$SNAP" ] || drop_snapshot
+[ ! -e "$SNAP" ] || { echo "cannot clear the old copy at $SNAP"; exit 2; }
+git -C "$REPO" worktree add --detach "$SNAP" "$SHA" > /dev/null 2>&1 || { echo "cannot check out $SHA into $SNAP"; exit 2; }
+trap drop_snapshot EXIT
+IN_CONTAINER='
+corepack pnpm install --frozen-lockfile --store-dir "$1" > "$FORK_GATE_OUT/00-install.log" 2>&1 || {
+  tail -30 "$FORK_GATE_OUT/00-install.log"
+  echo "[FAIL] install from the lockfile"
+  exit 1
+}
+echo "[PASS] install from the lockfile"
+bash scripts/fork/gate.sh 4
+'
+{
+  echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
+  "$FORK_HOME/heavy.sh" docker run --rm --name "gate-${SHA:0:9}" -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    -e COREPACK_HOME="$FORK_HOME/corepack" -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 -e FORK_GATE_OUT="$OUT" \
+    -v "$FORK_HOME:$FORK_HOME" -w "$SNAP" node:24 bash -c "$IN_CONTAINER" _ "$FORK_HOME/pnpm-store"
+  code=$?
+  verdict=FAIL
+  if [ "$code" = 0 ]; then
+    if changed=$(git -C "$SNAP" status --porcelain --untracked-files=no) && [ -z "$changed" ] && [ "$(git -C "$SNAP" rev-parse HEAD)" = "$SHA" ]; then
+      verdict=PASS
+    else
+      echo "the checked copy no longer matches commit $SHA: $changed"
+    fi
+  fi
+  echo "GATE $verdict $SHA $(date -u +%FT%TZ)"
+} > "$LOG" 2>&1
+grep -E "^\[(PASS|FAIL|LISTED)\]|^GATE|^note" "$LOG" | cut -c1-240
+echo "log: $LOG"
+tail -1 "$LOG" | grep -q "^GATE PASS $SHA"

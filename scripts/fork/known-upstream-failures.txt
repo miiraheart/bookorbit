@@ -1,0 +1,5 @@
+# Upstream tests that fail on the server's gate runner for a reason outside the fork. One per line: path, then why.
+# upstream: v3.12.0
+# The gate lets a listed file fail only while it is byte for byte the upstream file; the failure is printed every run.
+# Nothing from fork code is ever listed here: a failing fork test is a bug to fix.
+src/modules/scanner/lib/file-hasher.test.ts  rewrites a file twice within one clock tick of the server's kernel, so the file's change time stays the same and the test sees the cached hash

@@ -22,7 +22,7 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
   <DiscoverScroller>
     <li v-for="item in shelf.items" :key="item.key" class="flex shrink-0 snap-start items-end" data-testid="discover-ranked-item">
       <span
-        class="-me-2 select-none text-[5rem] leading-[0.8] font-black tracking-tighter text-muted-foreground/35 tabular-nums sm:text-[6.5rem]"
+        class="-me-2 select-none text-[5rem] leading-[0.8] font-black tracking-tighter text-muted-foreground opacity-35 tabular-nums sm:text-[6.5rem]"
         aria-hidden="true"
         data-testid="discover-rank"
         >{{ item.rank }}</span

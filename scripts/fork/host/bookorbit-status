@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Where every piece of BookOrbit fork work stands, read from git, the gate logs, the running container and GitHub.
+# Nothing here is typed by hand. Usage: bookorbit-status
+set -u
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+REPO="$FORK_HOME/bookorbit"
+LOGS="$FORK_HOME/gate-logs"
+LIVE_BRANCH=audibox/3.12.0
+img=$(docker inspect bookorbit --format '{{.Image}}' 2>/dev/null)
+livesha=$(docker image inspect "$img" --format '{{index .Config.Labels "fork.commit"}}' 2>/dev/null)
+[ -n "$livesha" ] || livesha=$(git -C "$REPO" rev-parse "$LIVE_BRANCH")
+health=$(docker inspect bookorbit --format '{{.State.Health.Status}}' 2>/dev/null)
+remote=$(git ls-remote --heads https://github.com/${BOOKORBIT_FORK_REPO:-miiraheart/bookorbit}.git 2>/dev/null)
+echo "generated $(date -u +%FT%TZ)"
+echo "LIVE: image ${img:7:12} commit ${livesha:0:9} ($(git -C "$REPO" log -1 --format=%s "$livesha" 2>/dev/null)) container $health"
+echo "last deploy: $(tail -1 "$LOGS/deploys.log" 2>/dev/null | cut -c1-140)"
+echo
+printf '%-34s %-10s %-7s %-22s %-9s %s\n' BRANCH TIP AHEAD STATE GATE "ON GITHUB"
+for b in $(git -C "$REPO" for-each-ref --format='%(refname:short)' 'refs/heads/port/3.12.0-*' "refs/heads/$LIVE_BRANCH" | sort); do
+  tip=$(git -C "$REPO" rev-parse "$b")
+  ahead=$(git -C "$REPO" rev-list --count "$livesha..$tip" 2>/dev/null || echo "?")
+  if [ "$tip" = "$livesha" ]; then state=live
+  elif git -C "$REPO" merge-base --is-ancestor "$tip" "$livesha" 2>/dev/null; then state="in live"
+  elif git -C "$REPO" merge-base --is-ancestor "$livesha" "$tip" 2>/dev/null; then state="branch only"
+  else state="branch only, behind live"; fi
+  [ "$state" = "in live" ] && [ "$b" != "$LIVE_BRANCH" ] && continue
+  last=$(tail -1 "$LOGS/$tip.log" 2>/dev/null)
+  case "$last" in "GATE PASS $tip"*) gate=PASS;; "GATE FAIL $tip"*) gate=FAIL;; *) gate="not run";; esac
+  rsha=$(echo "$remote" | awk -v r="refs/heads/$b" '$2==r{print $1}')
+  if [ -z "$rsha" ]; then gh="not pushed"; elif [ "$rsha" = "$tip" ]; then gh="up to date"; else gh="differs (${rsha:0:9})"; fi
+  printf '%-34s %-10s %-7s %-22s %-9s %s\n' "$b" "${tip:0:9}" "$ahead" "$state" "$gate" "$gh"
+done
+echo
+echo "fork work without a job on the Jobs page (from the live commit's background-work test):"
+git -C "$REPO" show "$livesha:server/src/modules/architecture/background-work.test.ts" 2>/dev/null | sed -n "/FORK_WITHOUT_JOB_YET/,/^};/p" | grep "src/modules" | sed -E "s/^ *'([^']+)'.*/  \1/" || true
+[ -n "$(git -C "$REPO" cat-file -t "$livesha:server/src/modules/architecture/background-work.test.ts" 2>/dev/null)" ] || echo "  (the live commit has no such test yet)"

@@ -1,0 +1,47 @@
+---
+name: verifying-changes
+description: Use before reporting any change in this repository as done, and before opening a pull request. It says which checks to run, how to prove the change works in the running app, and what the report must contain. A change is not done because it compiles or because its unit tests pass.
+---
+
+# Verifying a change
+
+## 1. The checks, smallest first
+
+While working, run the smallest check that covers what you touched:
+
+- Server: `pnpm --filter server exec eslint <files>`, `pnpm --filter server exec vitest run <test or folder>`, `pnpm --filter server type-check`.
+- Client: `node client/scripts/validate-locales.mjs`, `node client/scripts/validate-styles.mjs`, `pnpm --filter client exec vitest run <spec or folder>`, `pnpm --filter client type-check`.
+
+Before a pull request, the gate, from the repository root: `bash scripts/fork/gate.sh`. It runs twelve checks and ends with `GATE PASS` or `GATE FAIL`. The same script runs on every pull request and again on the server before an image is built.
+
+A check that was not run is reported as not run. A cached or earlier pass does not count for a later commit.
+
+## 2. The running app
+
+- Run the change against a copy of the live data, never against live. Exercise the whole path a person takes: the screen, the request, the stored result, the job on the Jobs page.
+- For a fix, reproduce the failure first, then show it gone.
+- For screen work, screenshots before and after at phone width (390) and desktop width (1440), of every page touched and of the pages that share a part you changed.
+- For background work, the row on the Jobs page in each state it passes through.
+
+## 3. Nothing half wired
+
+- Everything added has a caller in the same change. Search for it. Code with no caller is deleted.
+- Every client call has its server route, and the response has the shape the client reads.
+- Every string a person reads exists in English and French.
+
+## 4. The report
+
+End with evidence, in this shape:
+
+- What changed, in one or two lines.
+- Each check: the command and its summary line.
+- Where it was run in the app, and what was seen. Screenshot paths.
+- What was not verified, and why.
+- Decisions left for the owner, each with a recommendation.
+
+Never write "done", "works" or "verified" for something this section does not cover with evidence.
+
+## Never
+
+- Edit, skip or weaken a test, a lint rule, a list in an architecture test, `client/ui-registry.json` or the gate to get a pass.
+- Report a helper's claim without checking it yourself.

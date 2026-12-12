@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Builds a BookOrbit image from one commit, only when the gate passed on that commit.
+# Usage: bookorbit-build <worktree path | commit> <tag, for example 3.12.0-gate1>
+# The image is built from the commit as git stores it, never from a folder that can be edited while the
+# build waits. It carries that commit (label fork.commit), which bookorbit-deploy checks.
+set -u
+ARG="${1:?worktree path or commit}"
+TAG="${2:?image tag}"
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+REPO="$FORK_HOME/bookorbit"
+LOGS="$FORK_HOME/gate-logs"
+case "$TAG" in 3.12.0|latest|rollback-*) echo "that tag is reserved: build under another tag, bookorbit-deploy switches live"; exit 2;; esac
+if [ -d "$ARG" ]; then
+  W=$(cd "$ARG" && pwd)
+  SHA=$(git -C "$W" rev-parse HEAD) || { echo "cannot read the commit of $W"; exit 2; }
+  BRANCH=$(git -C "$W" branch --show-current)
+else
+  SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
+  BRANCH=""
+fi
+tail -1 "$LOGS/$SHA.log" 2>/dev/null | grep -q "^GATE PASS $SHA" || { echo "no gate pass for $SHA: run bookorbit-gate $ARG first"; exit 3; }
+free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+[ "${free:-0}" -ge 12 ] || { echo "only ${free}G free on /: clean up before building"; exit 4; }
+OUT="$LOGS/$SHA.build.log"
+FROM_COMMIT='git -C "$1" archive --format=tar "$2" | docker build --label "fork.commit=$2" --label "fork.branch=$3" -t "$4" -'
+"$FORK_HOME/heavy.sh" bash -o pipefail -c "$FROM_COMMIT" _ "$REPO" "$SHA" "$BRANCH" "bookorbit-custom:$TAG" > "$OUT" 2>&1
+code=$?
+if [ "$code" != 0 ]; then tail -20 "$OUT"; echo "BUILD FAIL $SHA"; exit "$code"; fi
+ID=$(docker image inspect "bookorbit-custom:$TAG" --format '{{.Id}}') || { echo "BUILD FAIL $SHA: no image after the build"; exit 5; }
+[ "$(docker image inspect "$ID" --format '{{index .Config.Labels "fork.commit"}}')" = "$SHA" ] || { echo "BUILD FAIL $SHA: the tag points at another build"; exit 5; }
+echo "BUILD OK bookorbit-custom:$TAG $ID commit $SHA"

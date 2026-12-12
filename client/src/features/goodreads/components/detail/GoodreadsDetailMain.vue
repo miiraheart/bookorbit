@@ -65,7 +65,7 @@ function toggleDescription() {
       </div>
       <div class="mt-2.5 flex flex-wrap items-center gap-2">
         <span v-if="row.rating" class="flex items-center gap-0.5" :aria-label="gt('rating', { rating: row.rating })">
-          <Star v-for="n in 5" :key="n" class="size-3.5" :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground/40'" />
+          <Star v-for="n in 5" :key="n" class="size-3.5" :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'" />
         </span>
         <span v-for="shelf in row.shelves" :key="shelf" class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium">{{
           goodreadsShelfLabel(shelf, t)

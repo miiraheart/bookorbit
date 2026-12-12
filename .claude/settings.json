@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm --filter server exec eslint:*)",
+      "Bash(pnpm --filter server exec vitest run:*)",
+      "Bash(pnpm --filter server type-check:*)",
+      "Bash(pnpm --filter client exec eslint:*)",
+      "Bash(pnpm --filter client exec vitest run:*)",
+      "Bash(pnpm --filter client type-check:*)",
+      "Bash(node client/scripts/validate-locales.mjs:*)",
+      "Bash(node client/scripts/validate-styles.mjs:*)",
+      "Bash(bash scripts/fork/gate.sh:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/scripts/format_and_lint.sh",
+            "timeout": 60,
+            "statusMessage": "Formatting and linting..."
+          }
+        ]
+      }
+    ]
+  }
+}

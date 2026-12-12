@@ -1,0 +1,45 @@
+name: Fork gate
+
+# The fork's own checks, on every pull request into a live branch. The same script runs on the
+# server before anything is built or deployed: scripts/fork/gate.sh.
+
+on:
+  pull_request:
+    branches:
+      - "audibox/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Fork gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js and pnpm
+        uses: ./.github/actions/setup-node-pnpm
+        with:
+          node-version: "24"
+
+      - name: Run the gate
+        shell: bash
+        env:
+          FORK_GATE_OUT: ${{ runner.temp }}/fork-gate
+        run: bash scripts/fork/gate.sh 4
+
+      - name: Keep the step logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fork-gate-logs
+          path: ${{ runner.temp }}/fork-gate
+          retention-days: 14

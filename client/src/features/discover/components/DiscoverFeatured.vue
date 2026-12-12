@@ -55,7 +55,7 @@ function handleRequest(kind: BookRequestMediaKind) {
       </p>
       <h2 class="line-clamp-2 text-xl leading-tight font-bold sm:text-3xl">{{ item.title }}</h2>
       <p class="truncate text-sm text-muted-foreground">{{ item.authors.join(', ') }}</p>
-      <p v-if="item.description" class="line-clamp-3 max-w-2xl text-sm leading-relaxed text-foreground/90 sm:line-clamp-4">{{ item.description }}</p>
+      <p v-if="item.description" class="line-clamp-3 max-w-2xl text-sm leading-relaxed text-foreground sm:line-clamp-4">{{ item.description }}</p>
       <div class="mt-auto flex flex-wrap gap-2 pt-1">
         <button
           type="button"

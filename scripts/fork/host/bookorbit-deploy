@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Puts a built BookOrbit image live. Refuses any image whose commit the gate did not pass.
+# Usage: bookorbit-deploy <image tag, for example 3.12.0-gate1> [--check]
+#   --check  runs every refusal check and stops before changing anything.
+set -euo pipefail
+TAG="${1:?image tag}"
+CHECK="${2:-}"
+APP="${BOOKORBIT_APP_DIR:-$HOME/apps/docker/bookorbit}"
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+LOGS="$FORK_HOME/gate-logs"
+REPO="$FORK_HOME/bookorbit"
+LIVE_BRANCH=audibox/3.12.0
+q() { docker exec bookorbit-db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"$1\""; }
+refuse() { echo "REFUSED: $1"; exit 1; }
+# Brings the app up on whatever image the live tag points at. A failed compose command is a failure here,
+# never hidden behind the pipe.
+bring_up() { (cd "$APP" && docker compose up -d bookorbit 2>&1) | tail -3; }
+running_image() { docker inspect bookorbit --format '{{.Image}}'; }
+# healthy means: running, health check green, and on the image that was asked for.
+settled_on() {
+  [ "$(docker inspect bookorbit --format '{{.State.Running}} {{.State.Health.Status}}' 2>/dev/null)" = "true healthy" ] && [ "$(running_image)" = "$1" ]
+}
+
+# One deploy at a time, from the first check to the last line of the log.
+exec 8>>"$LOGS/deploy.lock"
+flock -n 8 || refuse "another deploy is running"
+
+NEW=$(docker image inspect "bookorbit-custom:$TAG" --format '{{.Id}}' 2>/dev/null) || refuse "no image bookorbit-custom:$TAG"
+SHA=$(docker image inspect "$NEW" --format '{{index .Config.Labels "fork.commit"}}')
+[ -n "$SHA" ] || refuse "image has no commit label: build it with bookorbit-build"
+tail -1 "$LOGS/$SHA.log" 2>/dev/null | grep -q "^GATE PASS $SHA" || refuse "the gate did not pass for commit $SHA"
+OLD=$(docker inspect bookorbit --format '{{.Image}}')
+[ "$OLD" != "$NEW" ] || refuse "that image is already live"
+OLDSHA=$(docker image inspect "$OLD" --format '{{index .Config.Labels "fork.commit"}}' 2>/dev/null || true)
+[ -n "$OLDSHA" ] || OLDSHA=$(git -C "$REPO" rev-parse "$LIVE_BRANCH")
+git -C "$REPO" merge-base --is-ancestor "$OLDSHA" "$SHA" || refuse "commit $SHA does not contain what is live ($OLDSHA): it would drop live changes"
+[ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -ge 5 ] || refuse "less than 5G free on /"
+t=$(date -u +%H%M); { [ "$t" -lt 0415 ] || [ "$t" -gt 0510 ]; } || refuse "too close to the nightly updater"
+moving=$(q "select count(*) from book_requests where status in ('downloading','importing','searching')")
+[ "$moving" = 0 ] || refuse "$moving book requests are in flight"
+reading=$(q "select count(*) from read_aloud_jobs where status in ('processing','queued')")
+[ "$reading" = 0 ] || refuse "$reading read-aloud jobs are queued or in progress"
+if [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] && git -C "$REPO" worktree list --porcelain | grep -qx "branch refs/heads/$LIVE_BRANCH"; then
+  refuse "$LIVE_BRANCH is checked out in a worktree, so it cannot be moved to $SHA: switch that worktree to another branch first"
+fi
+echo "checks passed: image ${NEW:7:12} commit ${SHA:0:9} replaces ${OLD:7:12} commit ${OLDSHA:0:9}"
+[ "$CHECK" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
+
+stamp=$(date -u +%Y%m%d%H%M)
+dump="$APP/backups/bookorbit-db-before-$TAG-$stamp.dump"
+docker exec bookorbit-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$dump"
+[ "$(docker exec -i bookorbit-db pg_restore -l < "$dump" | grep -c 'TABLE DATA')" -gt 100 ] || refuse "the database dump looks incomplete: $dump"
+before=$(q "select count(*) from drizzle.__drizzle_migrations")
+docker tag "$OLD" "bookorbit-custom:rollback-$stamp"
+docker tag "$NEW" bookorbit-custom:3.12.0
+roll_back() {
+  echo "NOT HEALTHY ($1): switching back to the previous image"
+  docker tag "$OLD" bookorbit-custom:3.12.0
+  bring_up || echo "the compose command failed while switching back"
+  for i in $(seq 1 60); do settled_on "$OLD" && break; sleep 3; done
+  if settled_on "$OLD"; then
+    echo "rolled back to ${OLD:7:12}. Note: migrations that already ran are not undone; the dump is $dump"
+  else
+    echo "ROLLBACK NOT CONFIRMED: the app is not healthy on ${OLD:7:12}. Look at it now. The dump is $dump"
+  fi
+  exit 5
+}
+bring_up || roll_back "the compose command failed"
+for i in $(seq 1 60); do settled_on "$NEW" && break; sleep 3; done
+sleep 20
+settled_on "$NEW" || roll_back "state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null) image=$(running_image | cut -c8-19)"
+errors=$(docker logs bookorbit 2>&1 | grep -cE '"level":(50|60)' || true)
+[ "$errors" = 0 ] || roll_back "errors=$errors in the log"
+[ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" = "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$SHA"
+{
+  echo "$(date -u +%FT%TZ) live image ${NEW:7:12} tag $TAG commit $SHA replaced ${OLD:7:12} commit $OLDSHA rollback bookorbit-custom:rollback-$stamp dump $dump migrations $before->$(q "select count(*) from drizzle.__drizzle_migrations")"
+} >> "$LOGS/deploys.log"
+tail -1 "$LOGS/deploys.log"
+echo "DEPLOYED. $LIVE_BRANCH now at ${SHA:0:9}. Push it to the public fork from the Mac."
