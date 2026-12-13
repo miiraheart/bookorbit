@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { ApiError } from '@/lib/api-json'
 import PairEbookSheet from '../PairEbookSheet.vue'
 import * as pairsApi from '../../api/read-along-pairs.api'
 import { candidate, candidates, pair } from '../../__tests__/fixtures'
@@ -15,13 +16,27 @@ vi.mock('../../api/read-along-pairs.api', () => ({
 
 const api = vi.mocked(pairsApi)
 const passThrough = { template: '<div><slot /></div>' }
+const confirmStub = {
+  props: ['open', 'title', 'description', 'confirmLabel'],
+  emits: ['confirm', 'cancel'],
+  template: `<div v-if="open" data-testid="confirm-stub"><p>{{ title }} {{ description }}</p>
+    <button data-testid="confirm-yes" @click="$emit('confirm')">{{ confirmLabel }}</button>
+    <button data-testid="confirm-no" @click="$emit('cancel')">no</button></div>`,
+}
 const other = () => candidate({ ebookBookId: 2699, ebookFileId: 12218, title: 'Circe (other)', tier: 'likely', otherCopies: [] })
 
 async function mountSheet(props: Record<string, unknown> = {}) {
   const wrapper = mount(PairEbookSheet, {
     props: { open: true, bookId: 2238, title: 'Circe (Unabridged)', ...props },
     global: {
-      stubs: { Sheet: passThrough, SheetContent: passThrough, SheetHeader: passThrough, SheetTitle: passThrough, SheetDescription: passThrough },
+      stubs: {
+        Sheet: passThrough,
+        SheetContent: passThrough,
+        SheetHeader: passThrough,
+        SheetTitle: passThrough,
+        SheetDescription: passThrough,
+        ConfirmDialog: confirmStub,
+      },
     },
   })
   await flushPromises()
@@ -127,8 +142,69 @@ describe('PairEbookSheet', () => {
 
     await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
     await flushPromises()
+    expect(api.deleteReadAlongFile).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="confirm-stub"]').text()).toContain('Circe.readaloud.epub')
+
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
     expect(api.deleteReadAlongFile).toHaveBeenCalledWith(9001)
     expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(false)
+  })
+
+  it('deletes nothing when the person backs out of the confirmation', async () => {
+    api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'ok' }))
+    api.unpairEbook.mockResolvedValue({ removed: pair(), readAlongs: [{ fileId: 9001, filename: 'Circe.readaloud.epub' }], canDeleteReadAlong: true })
+    const wrapper = await mountSheet()
+    await wrapper.get('[data-testid="pair-unpair"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
+    await wrapper.get('[data-testid="confirm-no"]').trigger('click')
+    await flushPromises()
+    expect(api.deleteReadAlongFile).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="confirm-stub"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(true)
+  })
+
+  it('asks again only for what is left after a partial failure', async () => {
+    api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'ok' }))
+    api.unpairEbook.mockResolvedValue({
+      removed: pair(),
+      readAlongs: [
+        { fileId: 9001, filename: 'Circe.readaloud.epub' },
+        { fileId: 9002, filename: 'Circe (2).readaloud.epub' },
+      ],
+      canDeleteReadAlong: true,
+    })
+    api.deleteReadAlongFile.mockResolvedValueOnce().mockRejectedValueOnce(new Error('disk busy'))
+    const wrapper = await mountSheet()
+    await wrapper.get('[data-testid="pair-unpair"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="unpair-offer"] [role="alert"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
+    expect(wrapper.get('[data-testid="confirm-stub"]').text()).not.toContain('Circe.readaloud.epub,')
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
+    expect(api.deleteReadAlongFile.mock.calls.map(([id]) => id)).toEqual([9001, 9002, 9002])
+    expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(false)
+  })
+
+  it('never claims a file was deleted when the server refused, a 404 included, and keeps the offer', async () => {
+    api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'ok' }))
+    api.unpairEbook.mockResolvedValue({ removed: pair(), readAlongs: [{ fileId: 9001, filename: 'Circe.readaloud.epub' }], canDeleteReadAlong: true })
+    api.deleteReadAlongFile.mockRejectedValueOnce(new ApiError('Not found', 404, null, null))
+    const wrapper = await mountSheet()
+    await wrapper.get('[data-testid="pair-unpair"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="unpair-offer"] [role="alert"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(true)
   })
 
   it('keeps the read-along when the person says so, and never offers delete without the permission', async () => {

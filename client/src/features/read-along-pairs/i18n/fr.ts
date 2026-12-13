@@ -21,6 +21,12 @@ export const MARKS_FR: typeof MARKS_EN = {
   pairHintAudiobook: 'Associe le texte à votre livre audio',
   pairHintEbook: 'Associe la narration à votre livre numérique',
   pairHintBook: 'Associer ce livre à son autre format pour créer une lecture synchronisée',
+  unpairConfirm: {
+    title: '{count, plural, one {Supprimer cette lecture synchronisée ?} other {Supprimer # lectures synchronisées ?}}',
+    description: '{names} : supprimé du disque définitivement. Le livre audio et le livre numérique restent tels quels.',
+    confirm: '{count, plural, one {Supprimer la lecture synchronisée} other {Supprimer les lectures synchronisées}}',
+    cancel: '{count, plural, one {La garder} other {Les garder}}',
+  },
 }
 
 export const FILTER_FR: typeof FILTER_EN = {

@@ -78,10 +78,21 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     } while (this.again);
   }
 
+  /** Before each refresh, so a pair never outlives its audiobook's record. */
+  private async pruneGoneAudiobooks(): Promise<void> {
+    const { removed, moved } = await this.pairs.pruneGoneAudiobooks();
+    if (removed.length === 0 && moved.length === 0) return;
+    this.index.invalidate();
+    this.logger.log(
+      `[read_aloud.pairs_prune] [end] removed=${removed.length} moved=${moved.length} removedPairs=${removed.map((pair) => `${pair.audiobookBookId}:${pair.ebookBookId}:${pair.ebookFileId}`).join(',')} movedIds=${moved.map(([from, to]) => `${from}>${to}`).join(',')} - pairs of deleted or merged audiobooks cleaned up`,
+    );
+  }
+
   private async refreshOnce(): Promise<void> {
     const event = 'read_aloud.book_states';
     const startedAt = Date.now();
     try {
+      await this.pruneGoneAudiobooks();
       const view = await this.index.forAll();
       const [resolved, evaluated] = await Promise.all([this.pairs.resolvePairs(), evaluateReadAlong(this.pairs, this.files, view, view.audio)]);
       const snapshot = buildReadAlongBookStates(resolved, evaluated);
