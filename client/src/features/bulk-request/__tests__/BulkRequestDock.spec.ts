@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -97,6 +97,10 @@ describe('BulkRequestDock', () => {
     mockCreate.mockReset()
     mockFetch.mockReset()
     access.readAlong = true
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('says in words why the server refused Get complete, never a bare failure', async () => {
