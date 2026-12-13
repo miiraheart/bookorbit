@@ -133,6 +133,32 @@ describe('lyrics lines with inline formatting', () => {
   })
 })
 
+describe('lyrics lines from a book narrated word by word with no sentence seq', () => {
+  const ids = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'w12']
+  const doc = chapterDoc(
+    '<p><span id="w1">As</span> <span id="w2">you</span> <span id="w3">see,</span> <span id="w4">it</span> <span id="w5">rained</span>. <span id="w6">Then</span> <span id="w7">sun</span></p>' +
+      '<p>“<span id="w8">New</span> <span id="w9">day</span>!” <span id="w10">he</span> <span id="w11">said</span>. <span id="w12">Yes.</span></p>',
+  )
+  const chapter = buildLyricsChapter(
+    0,
+    HREF,
+    doc,
+    ids.map((id) => ({ text: `${HREF}#${id}`, sentence: null })),
+  )
+
+  it('rebuilds whole sentences from the printed punctuation, inside or after the word, never across paragraphs', () => {
+    expect(chapter.lines.map((line) => line.text)).toEqual(['As you see, it rained.', 'Then sun', '“New day!”', 'he said.', 'Yes.'])
+    expect(chapter.lines.map((line) => line.paragraphStart)).toEqual([true, false, true, false, false])
+  })
+
+  it('starts each line at its first word and finds any word of it', () => {
+    expect(chapter.lines[2]!.fragment).toBe(`${HREF}#w8`)
+    expect(currentLineIndex(chapter, `${HREF}#w4`, `${HREF}#w4`)).toBe(0)
+    expect(currentLineIndex(chapter, `${HREF}#w11`, null)).toBe(3)
+    expect(chapter.lines[0]!.wordLevel).toBe(true)
+  })
+})
+
 describe('fragment ids', () => {
   it('decodes the id of a text reference', () => {
     expect(fragmentId('chap.xhtml#s%C3%A9')).toBe('sé')

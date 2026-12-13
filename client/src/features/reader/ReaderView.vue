@@ -986,6 +986,7 @@ const lyricsFontFamily = computed(() => {
 const lyrics = useLyricsChapter({
   active: () => readerComfort.lyricsActive.value,
   sectionIndex: () => mediaOverlay.currentSectionIndex.value,
+  fragment: () => mediaOverlay.currentFragment.value,
   narratedChapter: () => getMediaOverlay()?.narratedChapter() ?? null,
 })
 const lyricsFollowPaused = ref(false)

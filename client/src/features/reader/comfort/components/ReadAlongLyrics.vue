@@ -6,7 +6,7 @@ import type { ReadAlongFollowPosition } from '@bookorbit/types'
 import EmptyState from '@/components/EmptyState.vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FOLLOW_RATIOS, followOffset } from '../lib/follow'
-import { currentLineIndex, fragmentId, mutedLyricsColor, type LyricsChapter } from '../lib/lyrics'
+import { currentLineIndex, fragmentId, LYRICS_WORD_CLASS, mutedLyricsColor, type LyricsChapter } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 import ReadAlongLyricsLine from './ReadAlongLyricsLine.vue'
 
@@ -30,6 +30,9 @@ const emit = defineEmits<{ jump: [fragment: string]; toggleChrome: [] }>()
 const followPaused = defineModel<boolean>('followPaused', { default: false })
 
 const { ct } = useComfortI18n()
+
+const TALL_LINE_SHARE = 0.8
+const WORD_MARGIN_SHARE = 0.1
 
 const scroller = ref<HTMLElement | null>(null)
 const { height: viewport } = useElementSize(scroller)
@@ -96,16 +99,39 @@ function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function scrollToCurrent(smooth: boolean) {
-  const el = scroller.value
-  const index = currentIndex.value
-  const item = index === null ? undefined : virtualizer.value.measurementsCache[index]
-  if (!el || !item) return
-  const top = followOffset({ top: item.start, height: item.size, viewport: el.clientHeight, content: totalSize.value }, props.position)
+function scrollTo(el: HTMLElement, top: number, smooth: boolean) {
   const behavior = smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
   if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior })
   else el.scrollTop = top
 }
+
+function currentItem() {
+  const index = currentIndex.value
+  return index === null ? undefined : virtualizer.value.measurementsCache[index]
+}
+
+function scrollToCurrent(smooth: boolean) {
+  const el = scroller.value
+  const item = currentItem()
+  if (!el || !item) return
+  scrollTo(el, followOffset({ top: item.start, height: item.size, viewport: el.clientHeight, content: totalSize.value }, props.position), smooth)
+}
+
+/** A sentence taller than the view is followed word by word, so the spoken word never runs off screen. */
+async function keepSpokenWordInView() {
+  const el = scroller.value
+  const item = currentItem()
+  if (followPaused.value || !el || !item || item.size <= el.clientHeight * TALL_LINE_SHARE) return
+  await nextTick()
+  const word = el.querySelector(`.${LYRICS_WORD_CLASS}`)
+  if (!word) return
+  const view = el.getBoundingClientRect()
+  const rect = word.getBoundingClientRect()
+  if (rect.top >= view.top + view.height * WORD_MARGIN_SHARE && rect.bottom <= view.bottom - view.height * WORD_MARGIN_SHARE * 2) return
+  scrollTo(el, Math.max(0, el.scrollTop + rect.top - view.top - view.height * FOLLOW_RATIOS[props.position]), true)
+}
+
+watch(spokenId, () => void keepSpokenWordInView())
 
 watch(
   () => [props.chapter, currentIndex.value, followPaused.value, viewport.value, props.position] as const,
@@ -117,6 +143,10 @@ watch(
   },
   { immediate: true },
 )
+
+function rowClass(index: number): string {
+  return lines.value[index]!.paragraphStart && index > 0 ? 'pt-[1.1em]' : 'pt-[0.45em]'
+}
 
 function handleUserScroll() {
   if (!followPaused.value) followPaused.value = true
@@ -135,6 +165,16 @@ function handleClick(event: MouseEvent) {
   followPaused.value = false
   emit('jump', fragment)
 }
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const line = event.target instanceof HTMLElement ? event.target : null
+  const fragment = line?.dataset.lineFragment
+  if (!fragment) return
+  event.preventDefault()
+  followPaused.value = false
+  emit('jump', fragment)
+}
 </script>
 
 <template>
@@ -144,6 +184,7 @@ function handleClick(event: MouseEvent) {
     :style="{ background: bg, color: fg }"
     data-testid="read-along-lyrics"
     @click="handleClick"
+    @keydown="handleKeydown"
     @wheel.passive="handleUserScroll"
     @touchmove.passive="handleUserScroll"
   >
@@ -166,7 +207,7 @@ function handleClick(event: MouseEvent) {
         :ref="measure"
         :data-index="row.index"
         class="absolute inset-x-0 top-0"
-        :class="lines[row.index]!.paragraphStart && row.index > 0 ? 'pt-[0.9em]' : 'pt-[0.3em]'"
+        :class="rowClass(row.index)"
         :style="{ transform: `translateY(${row.start}px)` }"
       >
         <ReadAlongLyricsLine

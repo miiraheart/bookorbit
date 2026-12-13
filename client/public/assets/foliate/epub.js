@@ -908,7 +908,7 @@ class MediaOverlay extends EventTarget {
   // order and a fresh copy of its document (the page may show another chapter, or none yet).
   narratedChapter() {
     const section = this.book.sections[this.#sectionIndex]
-    if (!this.#entries || !section?.createDocument) return null
+    if (!this.#entries || !section?.createDocument || section.mediaOverlay !== this.#lastMediaOverlayItem) return null
     return {
       sectionIndex: this.#sectionIndex,
       href: section.id,

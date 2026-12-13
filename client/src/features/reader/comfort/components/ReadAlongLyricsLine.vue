@@ -23,35 +23,34 @@ const tokenClasses = computed(() =>
 </script>
 
 <template>
-  <button
-    type="button"
-    class="lyrics-line"
-    :style="{ color }"
-    :data-line-fragment="line.fragment"
-    :data-testid="current ? 'lyrics-current' : undefined"
-    :aria-current="current ? 'true' : undefined"
-    :aria-label="ct('readAlong.jumpTo', { text: line.text })"
-  >
-    <span v-for="(token, index) in line.tokens" :key="index" :class="tokenClasses[index]" :data-fragment="token.fragment ?? undefined">{{
-      token.text
-    }}</span>
-  </button>
+  <p class="lyrics-line" :style="{ color }">
+    <span
+      role="button"
+      tabindex="0"
+      class="lyrics-text"
+      :data-line-fragment="line.fragment"
+      :data-testid="current ? 'lyrics-current' : undefined"
+      :aria-current="current ? 'true' : undefined"
+      :aria-label="ct('readAlong.jumpTo', { text: line.text })"
+      ><span v-for="(token, index) in line.tokens" :key="index" :class="tokenClasses[index]" :data-fragment="token.fragment ?? undefined">{{
+        token.text
+      }}</span></span
+    >
+  </p>
 </template>
 
 <style scoped>
 .lyrics-line {
-  display: block;
-  width: 100%;
-  border-radius: 0.5rem;
-  padding: 0.1em 0.3em;
-  text-align: start;
-  font: inherit;
-  color: inherit;
-  background: transparent;
   overflow-wrap: anywhere;
   transition: color 0.25s ease;
 }
-.lyrics-line:focus-visible {
+.lyrics-text {
+  cursor: pointer;
+  border-radius: 0.25em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.lyrics-text:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }

@@ -108,7 +108,49 @@ describe('lyrics view', () => {
     expect(wrapper.emitted('jump')).toEqual([[`${HREF}#s2-w0`], [`${HREF}#s0-w2`], [`${HREF}#s0-w0`]])
     expect(wrapper.emitted('toggleChrome')).toBeUndefined()
     await wrapper.get('[data-testid="read-along-lyrics"]').trigger('click')
-    expect(wrapper.emitted('toggleChrome')).toHaveLength(1)
+    await wrapper.get('[data-index="3"]').trigger('click')
+    await wrapper.get('[data-index="3"] p').trigger('click')
+    expect(wrapper.emitted('toggleChrome')).toHaveLength(3)
+    expect(wrapper.emitted('jump')).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('plays from a line chosen with the keyboard', async () => {
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const line = wrapper.get(`[data-line-fragment="${HREF}#s4-w0"]`)
+    expect(line.attributes('tabindex')).toBe('0')
+    expect(line.attributes('role')).toBe('button')
+    await line.trigger('keydown', { key: 'Enter' })
+    await line.trigger('keydown', { key: 'a' })
+    expect(wrapper.emitted('jump')).toEqual([[`${HREF}#s4-w0`]])
+    wrapper.unmount()
+  })
+
+  it('follows the spoken word through a sentence taller than the screen', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
+    })
+    const word = (el: Element) => el.classList.contains(LYRICS_WORD_CLASS)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = word(this) ? 1500 : 0
+      const height = word(this) ? 40 : VIEW_HEIGHT
+      return { x: 0, y: top, top, left: 0, right: 390, bottom: top + height, width: 390, height, toJSON: () => ({}) } as DOMRect
+    })
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+    await wrapper.setProps({ currentFragment: `${HREF}#s1-w2` })
+    await flushPromises()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo.mock.calls[0]![0].top).toBe(scroller.scrollTop + 1500 - VIEW_HEIGHT * 0.45)
+
+    scrollTo.mockClear()
+    await wrapper.setProps({ followPaused: true, currentFragment: `${HREF}#s1-w1` })
+    await flushPromises()
+    expect(scrollTo).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -129,7 +171,7 @@ describe('lyrics view', () => {
     const root = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
     expect(root.style.background).toBe('rgb(34, 34, 34)')
     expect(root.style.color).toBe('rgb(224, 224, 224)')
-    const other = wrapper.get(`[data-line-fragment="${HREF}#s0-w0"]`).element as HTMLElement
+    const other = wrapper.get(`[data-line-fragment="${HREF}#s0-w0"]`).element.closest('p') as HTMLElement
     const [r, g, b] = other.style.color.match(/\d+/g)!.map(Number)
     const hex = `#${[r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('')}`
     expect(contrastRatio(hex, DARK.bg)).toBeGreaterThanOrEqual(3)
