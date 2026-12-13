@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { applyBionic, bionicLength, BIONIC_CLASS, removeBionic } from '../lib/bionic'
 
 type Cfi = {
@@ -75,6 +75,26 @@ describe('bionic emphasis', () => {
     expect(doc.getElementById('ar')!.querySelector('b')).toBeNull()
     expect(Array.from(doc.getElementById('mix')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['a', 'c'])
     expect(doc.getElementById('mix')!.textContent).toBe('\u732b and cat')
+  })
+
+  it('leaves a word of supplementary Han characters whole', () => {
+    const doc = new DOMParser().parseFromString('<p id="p">\u{20000}\u{20001}\u{20002}\u{20003} and</p>', 'text/html')
+    applyBionic(doc)
+    expect(Array.from(doc.getElementById('p')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['a'])
+    expect(doc.getElementById('p')!.textContent).toBe('\u{20000}\u{20001}\u{20002}\u{20003} and')
+  })
+
+  it('loads and works in a browser without Intl.Segmenter', async () => {
+    vi.resetModules()
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    try {
+      const fresh = await import('../lib/bionic')
+      const doc = new DOMParser().parseFromString('<p id="p">re\u0302ve wonderful</p>', 'text/html')
+      fresh.applyBionic(doc)
+      expect(Array.from(doc.getElementById('p')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['re\u0302', 'wond'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('leaves code, ids and the narrated sentences in place', () => {

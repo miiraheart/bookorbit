@@ -12,8 +12,9 @@ const WORD = /\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*/gu
 const SOFT_HYPHEN = '\u00AD'
 /** Scripts written without spaces, or with joined letters a bold cut would break: left as they are. */
 const UNSPLIT_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
+/** A letter with the marks that follow it, the unit a bold cut never splits. */
+const LETTER = /\P{M}\p{M}*/gu
 
 /** How many leading letters of a word to embolden. */
 export function bionicLength(length: number): number {
@@ -25,7 +26,9 @@ export function bionicLength(length: number): number {
 
 /** Where the bold head of a word ends, in code units: whole letters with their accents, soft hyphens not counted. */
 function headEnd(word: string): number {
-  const letters = Array.from(graphemes.segment(word)).filter(({ segment }) => segment !== SOFT_HYPHEN)
+  const letters = Array.from(word.matchAll(LETTER), (match) => ({ segment: match[0], index: match.index })).filter(
+    ({ segment }) => segment !== SOFT_HYPHEN,
+  )
   const bold = bionicLength(letters.length)
   if (bold >= letters.length) return word.length
   return letters[bold]!.index
@@ -49,7 +52,7 @@ function transformText(doc: Document, node: Text): boolean {
   for (const match of text.matchAll(WORD)) {
     const start = match.index ?? 0
     const word = match[0]
-    if (UNSPLIT_SCRIPT.test(word[0]!)) continue
+    if (UNSPLIT_SCRIPT.test(word)) continue
     const bold = headEnd(word)
     if (start > cursor) fragment.append(doc.createTextNode(text.slice(cursor, start)))
     const head = doc.createElement('b')
