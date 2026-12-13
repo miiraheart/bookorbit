@@ -227,11 +227,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     measureFrame = requestAnimationFrame(() => aids.measure())
   }
   const scrollWatched = new WeakSet<object>()
+  const fontWatch = new AbortController()
 
   function onChapterLoad(doc: Document) {
     aids.attach(doc)
     measureLine()
     void doc.fonts?.ready.then(measureLine)
+    // A font picked later loads in this document after it was measured with the fallback.
+    doc.fonts?.addEventListener('loadingdone', measureLine, { signal: fontWatch.signal })
     follow.listen(doc)
     const renderer = options.getRenderer() as (FoliateRenderer & EventTarget) | null
     if (renderer && !scrollWatched.has(renderer)) {
@@ -268,6 +271,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
   onUnmounted(() => {
+    fontWatch.abort()
     clearTimeout(rateSave)
     unregister?.()
     cancelAnimationFrame(measureFrame)
