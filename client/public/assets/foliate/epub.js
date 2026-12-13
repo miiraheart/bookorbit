@@ -912,7 +912,7 @@ class MediaOverlay extends EventTarget {
   async start(sectionIndex, filter = () => true, playbackId = ++this.#playbackId) {
     if (playbackId !== this.#playbackId) return false
     if (this.#state === 'stopped' || this.#state === undefined) this.#state = 'paused'
-    return this.#track(playbackId, async () => {
+    const found = await this.#track(playbackId, async () => {
       try {
         for (let index = sectionIndex; index < this.book.sections.length; index++) {
           const section = this.book.sections[index]
@@ -926,6 +926,14 @@ class MediaOverlay extends EventTarget {
         return false
       }
     })
+    if (!found && playbackId === this.#playbackId) this.#keepPlace()
+    return found
+  }
+  // BookOrbit: a start that found no place leaves the session where it was and says so. A move it
+  // replaced (an advance to the next file) may already have paused the audio and stepped the place on.
+  #keepPlace() {
+    if (this.#state !== 'playing') return this.#report('paused')
+    if (this.#activeItem && this.#audio?.paused && !this.#busy) this.#replay(this.#audioIndex, this.#itemIndex)
   }
   pause() {
     if (this.#state === 'stopped') return

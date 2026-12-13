@@ -53,4 +53,26 @@ describe('startMediaOverlayWithFallback', () => {
 
     expect(start).toHaveBeenCalledOnce()
   })
+
+  it('tells whether narration found a place, after the fallback too', async () => {
+    const nothing = makeMediaOverlay(vi.fn<FoliateMediaOverlay['start']>().mockResolvedValue(false))
+    expect(
+      await startMediaOverlayWithFallback(
+        nothing,
+        9,
+        (item) => item.text.endsWith('#x'),
+        () => true,
+      ),
+    ).toBe(false)
+    expect(await startMediaOverlayWithFallback(nothing, 9, null, () => true)).toBe(false)
+    const fallback = makeMediaOverlay(vi.fn<FoliateMediaOverlay['start']>().mockResolvedValueOnce(false).mockResolvedValueOnce(true))
+    expect(
+      await startMediaOverlayWithFallback(
+        fallback,
+        2,
+        (item) => item.text.endsWith('#x'),
+        () => true,
+      ),
+    ).toBe(true)
+  })
 })

@@ -310,4 +310,42 @@ describe('foliate MediaOverlay engine: moves between places', () => {
     expect(audio().paused).toBe(false)
     expect(fragment(events.highlight.at(-1))).toBe('c2-s0-w0')
   })
+
+  it('reports paused, not playing, when a start finds no narration from the page on', async () => {
+    const { overlay, events } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [2]) },
+      { name: 'c2', smil: null },
+    ])
+    expect(await overlay.start(1)).toBe(false)
+    expect(events.state).toEqual(['paused'])
+  })
+
+  it('reports paused when the chapter asked for has no narrated item', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', []) }])
+    expect(await overlay.start(0)).toBe(false)
+    expect(events.state).toEqual(['paused'])
+  })
+
+  it('keeps playing its own place when a start that finds nothing replaced a move to the next file', async () => {
+    const { overlay, events, loadBlob } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [2]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [2]) },
+      { name: 'c3', smil: null },
+    ])
+    const next = deferred<Blob>()
+    loadBlob.mockImplementation(async (src: string) => (src.endsWith('b.mp4') ? next.promise : new Blob([src])))
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5)
+    await flush()
+
+    expect(await overlay.start(2)).toBe(false)
+    next.resolve(new Blob(['b']))
+    await flush()
+    audio().loaded()
+    await flush()
+    expect(audio().paused).toBe(false)
+    expect(fragment(events.highlight.at(-1))).toBe('c2-s0-w0')
+    expect(events.state.at(-1)).toBe('playing')
+  })
 })

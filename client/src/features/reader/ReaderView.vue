@@ -653,7 +653,8 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
   relocationSource = 'narration'
   readerComfort.beforeNarration()
 
-  await mediaOverlay.start(
+  const continuing = mediaOverlay.isActive.value
+  const started = await mediaOverlay.start(
     mo,
     () => startMediaOverlayWithFallback(mo, sectionIdx, matches, () => startId === mediaOverlayStartId && mediaOverlay.isActive.value),
     book,
@@ -662,6 +663,9 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
       chapterTitle: async (fragment) => (await getLocationContext(fragment)).chapterTitle,
     },
   )
+  if (started || continuing || startId !== mediaOverlayStartId || !mediaOverlay.isActive.value) return
+  mediaOverlay.stop()
+  toast.info(t('reader.narration.nothingToNarrate'))
 }
 
 async function handleStartMediaOverlay() {

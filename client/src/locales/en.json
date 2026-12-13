@@ -16353,7 +16353,8 @@
       "errors": {
         "blocked": "Your browser paused the narration. Tap Continue to keep listening.",
         "load": "The narration audio could not be loaded."
-      }
+      },
+      "nothingToNarrate": "Nothing is narrated from here on."
     },
     "bookmarkEdit": {
       "title": "Edit bookmark",

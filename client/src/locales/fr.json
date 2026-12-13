@@ -15842,7 +15842,8 @@
       "errors": {
         "blocked": "Le navigateur a mis la narration en pause. Touchez Continuer pour reprendre l’écoute.",
         "load": "Impossible de charger l’audio de la narration."
-      }
+      },
+      "nothingToNarrate": "Rien n’est narré à partir d’ici."
     },
     "bookmarkEdit": {
       "title": "Modifier le signet",
