@@ -169,6 +169,52 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(byId.get(recent)).toEqual(['waiting', null]);
   });
 
+  it('never gives up on a month-old complete whose read-along job still runs, and keeps following it', async () => {
+    const owner = await user('expire-job');
+    const where = await library();
+    const audio = await book(where, [{ format: 'm4b' }]);
+    const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
+    const job = async (status: 'processing' | 'awaiting_review' | 'failed') => {
+      const [row] = await db
+        .insert(schema.readAloudJobs)
+        .values({
+          bookId: audio.bookId,
+          requestedByUserId: owner,
+          status,
+          input: {
+            epubFileId: 1,
+            audioFileIds: [audio.fileIds[0]!],
+            language: 'en',
+            granularity: 'sentence',
+            sourceBytes: 1,
+            replaceFileId: null,
+            sourceHashes: {},
+          },
+        })
+        .returning({ id: schema.readAloudJobs.id });
+      return row!.id;
+    };
+    const completion = async (state: 'building' | 'review', readAlongJobId: string) => {
+      const [row] = await db
+        .insert(schema.bookCompletions)
+        .values({ userId: owner, title: 'Old', state, readAlongJobId, createdAt: monthAgo })
+        .returning({ id: schema.bookCompletions.id });
+      return row!.id;
+    };
+    const running = await completion('building', await job('processing'));
+    const waiting = await completion('review', await job('awaiting_review'));
+    const ended = await completion('building', await job('failed'));
+
+    const expired = await completions.expireStale('EXPIRED');
+
+    expect(expired).not.toContain(running);
+    expect(expired).not.toContain(waiting);
+    expect(expired).toContain(ended);
+    const open = (await completions.findOpen()).map((row) => row.id);
+    expect(open).toEqual(expect.arrayContaining([running, waiting]));
+    expect(open).not.toContain(ended);
+  });
+
   it('resumes a batch after a restart, sending again the item caught mid-submit', async () => {
     const owner = await user('resume');
     const batchId = await bulk.createBatch(owner, 'ebook', [

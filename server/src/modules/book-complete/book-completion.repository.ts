@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, gte, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { BOOK_COMPLETION_TERMINAL_STATES } from '@bookorbit/types';
+import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_ACTIVE_JOB_STATUSES } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -12,6 +12,14 @@ type Db = NodePgDatabase<typeof schema>;
 
 export type CompletionRow = typeof bookCompletions.$inferSelect;
 export type NewCompletionRow = typeof bookCompletions.$inferInsert;
+
+/** The completion's read-along job is still queued, running or waiting for review. */
+function jobActive(): SQL {
+  return sql`exists (select 1 from ${schema.readAloudJobs} j where j.id = ${bookCompletions.readAlongJobId} and j.status in (${sql.join(
+    READ_ALOUD_ACTIVE_JOB_STATUSES.map((status) => sql`${status}`),
+    sql`, `,
+  )}))`;
+}
 
 @Injectable()
 export class BookCompletionRepository {
@@ -25,24 +33,38 @@ export class BookCompletionRepository {
   /**
    * Every "complete" not yet ready, from the last month. One that stopped is looked at again too:
    * a request retried, or editions a person linked by hand, carry it on from where it stopped.
+   * Older ones are still followed while their read-along job runs or waits for review.
    */
   findOpen(): Promise<CompletionRow[]> {
     return this.db
       .select()
       .from(bookCompletions)
-      .where(and(ne(bookCompletions.state, 'ready'), gt(bookCompletions.createdAt, sql`now() - interval '30 days'`)));
+      .where(
+        and(
+          ne(bookCompletions.state, 'ready'),
+          or(
+            gt(bookCompletions.createdAt, sql`now() - interval '30 days'`),
+            and(inArray(bookCompletions.state, ['building', 'review']), jobActive()),
+          ),
+        ),
+      );
   }
 
   /**
    * Ends every "complete" that is still under way a month after it was asked for, the age past
-   * which `findOpen` no longer looks at it, so none is left showing as under way forever.
+   * which `findOpen` no longer looks at it, so none is left showing as under way forever. One whose
+   * read-along job still runs or waits for review is left to that job.
    */
   async expireStale(reason: string): Promise<number[]> {
     const rows = await this.db
       .update(bookCompletions)
       .set({ state: 'failed', reason, updatedAt: new Date() })
       .where(
-        and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), sql`${bookCompletions.createdAt} <= now() - interval '30 days'`),
+        and(
+          notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]),
+          sql`${bookCompletions.createdAt} <= now() - interval '30 days'`,
+          not(jobActive()),
+        ),
       )
       .returning({ id: bookCompletions.id });
     return rows.map((row) => row.id);
