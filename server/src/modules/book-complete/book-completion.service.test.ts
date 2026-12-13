@@ -405,4 +405,11 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
   });
+
+  it('still follows and settles the job already running while the requester cannot sign in', async () => {
+    const { service, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' }, user: null });
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });
+  });
 });

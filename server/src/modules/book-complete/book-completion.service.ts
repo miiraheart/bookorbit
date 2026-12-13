@@ -144,11 +144,6 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
 
   private async step(row: CompletionRow): Promise<void> {
     const user = await this.auth.findActingUser(row.userId);
-    // An account that can no longer be used is said as such, before any step reads its rights as missing.
-    if (!user) {
-      await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' });
-      return;
-    }
     const snapshot = await this.snapshot(row, user);
     const step = nextCompletionStep(snapshot);
 
@@ -168,6 +163,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       return;
     }
 
+    // An account that can no longer be used is said as such before anything is made on its behalf;
+    // waiting for requests and following a job already started go on above without it.
+    if (!user) {
+      await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' });
+      return;
+    }
     if (this.refusedRecently(row, snapshot.now)) return;
     const ids = { ebookBookId: step.ebookBookId, audiobookBookId: step.audiobookBookId };
     if (step.kind === 'link') {
@@ -225,7 +226,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
   }
 
-  private async snapshot(row: CompletionRow, user: RequestUser): Promise<CompletionSnapshot & { epubFileId: number | null }> {
+  private async snapshot(row: CompletionRow, user: RequestUser | null): Promise<CompletionSnapshot & { epubFileId: number | null }> {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
     const ebookRequest = row.ebookRequestId !== null ? (requests.get(row.ebookRequestId) ?? null) : null;
@@ -256,13 +257,15 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         both && ebookBookId !== audiobookBookId && !linked && !ebookRequest && !audiobookRequest
           ? await this.linkSkipFor(ebookBookId, audiobookBookId, user)
           : null,
-      mayReadAlong: canGenerateReadAlong(user),
+      // Without an account no right is read: the steps that need one stop at the account check.
+      mayReadAlong: user === null || canGenerateReadAlong(user),
       now: this.now(),
     };
   }
 
   /** Why this person cannot make the link now, decided every pass so a later reason never hides it. */
-  private async linkSkipFor(shelfBookId: number, newBookId: number, user: RequestUser): Promise<CompletionSnapshot['linkSkip']> {
+  private async linkSkipFor(shelfBookId: number, newBookId: number, user: RequestUser | null): Promise<CompletionSnapshot['linkSkip']> {
+    if (user === null) return null;
     if (!canEditBookLinks(user)) return LINK_SKIPPED_NO_PERMISSION;
     return (await this.links.canLinkSameWorkAs(shelfBookId, newBookId, user)) ? null : LINK_SKIPPED_NO_ACCESS;
   }
