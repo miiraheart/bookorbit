@@ -1,7 +1,7 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR } from '@bookorbit/types';
 
-import { ReadAlongPairBuildService } from './read-along-pair-build.service';
+import { autoBuildRefusalCode, ReadAlongPairBuildService } from './read-along-pair-build.service';
 
 const USER = { id: 7 } as never;
 const SOURCE = { audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9001 };
@@ -10,8 +10,48 @@ function setup(preferences: { autoBuildPairs?: boolean; defaultGranularity?: 'wo
   const readAloud = { create: vi.fn(() => ({ id: 'job-1' })), reportRefusedBuild: vi.fn(() => Promise.resolve()) };
   const prefs = { getReadAloudPreferences: vi.fn(() => ({ defaultLanguage: null, ...preferences })) };
   const files = { findReadAlongOutputs: vi.fn(() => Promise.resolve([{ epubFileId: 9001 }])) };
-  return { service: new ReadAlongPairBuildService(readAloud as never, prefs as never, files as never), readAloud };
+  const rows: { id: number; userId: number; status: string; readAlongJobId: string | null; errorCode: string | null; dismissedAt: Date | null }[] =
+    [];
+  const attempts = {
+    rows,
+    start: vi.fn((userId: number) => {
+      const row = { id: rows.length + 1, userId, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null };
+      rows.push(row);
+      return Promise.resolve(row);
+    }),
+    complete: vi.fn((id: number, jobId: string) => {
+      Object.assign(
+        rows.find((row) => row.id === id)!,
+        { status: 'completed', readAlongJobId: jobId },
+      );
+      return Promise.resolve();
+    }),
+    fail: vi.fn((id: number, errorCode: string) => {
+      Object.assign(
+        rows.find((row) => row.id === id)!,
+        { status: 'failed', errorCode },
+      );
+      return Promise.resolve();
+    }),
+    failInterrupted: vi.fn(() => {
+      const running = rows.filter((row) => row.status === 'running');
+      for (const row of running) Object.assign(row, { status: 'failed', errorCode: 'interrupted' });
+      return Promise.resolve(running.map((row) => row.userId));
+    }),
+    dismiss: vi.fn((id: number) => {
+      const row = rows.find((candidate) => candidate.id === id && candidate.status === 'failed' && !candidate.dismissedAt);
+      if (row) row.dismissedAt = new Date();
+      return Promise.resolve(row ?? null);
+    }),
+  };
+  const jobChanges = { notify: vi.fn() };
+  const service = new ReadAlongPairBuildService(readAloud as never, prefs as never, files as never, attempts as never, jobChanges as never);
+  return { service, readAloud, attempts, jobChanges };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('ReadAlongPairBuildService', () => {
   it('builds nothing for a new pair while the setting is off, which it is by default', async () => {
@@ -54,5 +94,69 @@ describe('ReadAlongPairBuildService', () => {
     const { service } = setup({});
     await expect(service.hasReadAlongFrom(20, 9001)).resolves.toBe(true);
     await expect(service.hasReadAlongFrom(20, 9002)).resolves.toBe(false);
+  });
+
+  it('records no try while the setting is off', async () => {
+    const { service, attempts } = setup({});
+    await service.buildIfAutomatic(SOURCE, USER);
+    expect(attempts.start).not.toHaveBeenCalled();
+  });
+
+  it('records a try that queued the read-along as completed, with its job, and tells the Jobs page', async () => {
+    const { service, attempts, jobChanges } = setup({ autoBuildPairs: true });
+    await service.buildIfAutomatic(SOURCE, USER);
+    expect(attempts.start).toHaveBeenCalledWith(7, 20, 10);
+    expect(attempts.rows[0]).toMatchObject({ status: 'completed', readAlongJobId: 'job-1' });
+    expect(jobChanges.notify).toHaveBeenCalledTimes(2);
+    expect(jobChanges.notify).toHaveBeenCalledWith({ type: 'read-along-auto-build', ownerId: 7, state: true });
+  });
+
+  it('records a refused try as failed with a code the Jobs page words', async () => {
+    const { service, readAloud, attempts } = setup({ autoBuildPairs: true });
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    readAloud.create.mockRejectedValueOnce(new ServiceUnavailableException('down'));
+    await service.buildIfAutomatic(SOURCE, USER);
+    readAloud.create.mockRejectedValueOnce(new Error('boom'));
+    await service.buildIfAutomatic(SOURCE, USER);
+    expect(attempts.rows.map((row) => [row.status, row.errorCode])).toEqual([
+      ['failed', 'worker-unavailable'],
+      ['failed', 'error'],
+    ]);
+  });
+
+  it('names every refusal by a stable code', () => {
+    expect(autoBuildRefusalCode(new ConflictException('busy'))).toBe('job-active');
+    expect(autoBuildRefusalCode(new ServiceUnavailableException('down'))).toBe('worker-unavailable');
+    expect(autoBuildRefusalCode(new BadRequestException({ message: 'x', errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR }))).toBe('language-required');
+    expect(autoBuildRefusalCode(new BadRequestException('QuartzNet15x5 does not support language "ja"'))).toBe('unsupported-language');
+    expect(autoBuildRefusalCode(new BadRequestException('Select an EPUB source'))).toBe('refused');
+    expect(autoBuildRefusalCode(new Error('boom'))).toBe('error');
+  });
+
+  it('still queues the read-along when its row cannot be written', async () => {
+    const { service, readAloud, attempts } = setup({ autoBuildPairs: true });
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    attempts.start.mockRejectedValueOnce(new Error('table missing'));
+    await service.buildIfAutomatic(SOURCE, USER);
+    expect(readAloud.create).toHaveBeenCalled();
+    expect(attempts.complete).not.toHaveBeenCalled();
+  });
+
+  it('keeps a queued read-along as queued when closing its row fails', async () => {
+    const { service, attempts } = setup({ autoBuildPairs: true });
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    attempts.complete.mockRejectedValueOnce(new Error('db down'));
+    await service.buildIfAutomatic(SOURCE, USER);
+    expect(attempts.fail).not.toHaveBeenCalled();
+  });
+
+  it('marks a try left running by a stopped server as failed at boot, and dismisses a failed one', async () => {
+    const { service, attempts, jobChanges } = setup({});
+    attempts.rows.push({ id: 1, userId: 7, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null });
+    await service.onApplicationBootstrap();
+    expect(attempts.rows[0]).toMatchObject({ status: 'failed', errorCode: 'interrupted' });
+    expect(jobChanges.notify).toHaveBeenCalledWith({ type: 'read-along-auto-build', ownerId: 7, state: true });
+    expect(await service.dismiss(1)).toMatchObject({ id: 1 });
+    expect(await service.dismiss(1)).toBeNull();
   });
 });

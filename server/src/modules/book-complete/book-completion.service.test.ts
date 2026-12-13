@@ -30,6 +30,7 @@ function row(overrides: Partial<CompletionRow> = {}): CompletionRow {
     reason: null,
     readAlongJobId: null,
     bothLandedAt: null,
+    dismissedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -64,14 +65,27 @@ function setup(
     findLatestJob: vi.fn(() => state.job ?? null),
     findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
     findOpen: vi.fn(() => [...rows.values()]),
-    expireStale: vi.fn(() => [] as number[]),
+    expireStale: vi.fn(() => [] as { id: number; userId: number }[]),
     findRecent: vi.fn(() => [...rows.values()]),
+    cancel: vi.fn((id: number) => {
+      const found = rows.get(id);
+      if (!found || ['ready', 'failed', 'cancelled'].includes(found.state)) return null;
+      rows.set(id, { ...found, state: 'cancelled', updatedAt: NOW });
+      return rows.get(id)!;
+    }),
+    dismiss: vi.fn((id: number) => {
+      const found = rows.get(id);
+      if (!found || found.state !== 'failed' || found.dismissedAt) return null;
+      rows.set(id, { ...found, dismissedAt: NOW });
+      return rows.get(id)!;
+    }),
   };
   const auth = { findActingUser: vi.fn(() => (state.user === undefined ? USER : state.user)) };
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
   const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
   const links = { linkSameWorkAs: vi.fn(() => 'linked'), canLinkSameWorkAs: vi.fn(() => true) };
+  const jobChanges = { notify: vi.fn() };
   const books = {
     visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
   };
@@ -83,9 +97,10 @@ function setup(
     builds as never,
     links as never,
     books as never,
+    jobChanges as never,
   );
   service.now = () => NOW;
-  return { service, repository, pairs, builds, links, rows };
+  return { service, repository, pairs, builds, links, rows, jobChanges };
 }
 
 const available = {
@@ -95,9 +110,11 @@ const available = {
 
 describe('BookCompletionService', () => {
   it('records the books once both requests land, then waits for the link', async () => {
-    const { service, rows } = setup({ requests: available });
+    const { service, rows, jobChanges } = setup({ requests: available });
     const id = await service.start({ userId: 7, title: 'Circe', ebook: { requestId: 11, bookId: null }, audiobook: { requestId: 12, bookId: null } });
     expect(rows.get(id)).toMatchObject({ state: 'linking', ebookBookId: 10, audiobookBookId: 20, bothLandedAt: NOW });
+    expect(jobChanges.notify).toHaveBeenNthCalledWith(1, { type: 'book-complete', ownerId: 7, state: true });
+    expect(jobChanges.notify).toHaveBeenNthCalledWith(2, { type: 'book-complete', ownerId: 7, state: true });
   });
 
   it('tracks a book asked for twice only once', async () => {
@@ -398,11 +415,19 @@ describe('BookCompletionService', () => {
   });
 
   it('gives up on a "complete" a month old before each pass, and says so', async () => {
-    const { service, repository } = setup();
-    repository.expireStale.mockResolvedValueOnce([3, 4]);
+    const { service, repository, jobChanges } = setup();
+    repository.expireStale.mockResolvedValueOnce([
+      { id: 3, userId: 7 },
+      { id: 4, userId: 7 },
+      { id: 5, userId: 9 },
+    ]);
     await service.advanceAll();
     expect(repository.expireStale).toHaveBeenCalledWith('EXPIRED');
     expect(repository.findOpen).toHaveBeenCalled();
+    expect(jobChanges.notify.mock.calls.map(([change]) => change)).toEqual([
+      { type: 'book-complete', ownerId: 7, state: true },
+      { type: 'book-complete', ownerId: 9, state: true },
+    ]);
   });
 
   it('says the account can no longer be used, not that it lost a right, when the requester is gone', async () => {
@@ -426,5 +451,35 @@ describe('BookCompletionService', () => {
     rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });
+  });
+
+  it('cancels from the Jobs area once, leaves the requests alone and says so', async () => {
+    const { service, rows, jobChanges } = setup();
+    rows.set(1, row({ state: 'waiting' }));
+    const cancelled = await service.cancel(1, USER);
+    expect(cancelled).toMatchObject({ state: 'cancelled', ebookRequestId: 11 });
+    expect(jobChanges.notify).toHaveBeenCalledWith({ type: 'book-complete', ownerId: 7, state: true });
+    expect(await service.cancel(1, USER)).toBeNull();
+  });
+
+  it('dismisses a failed one only', async () => {
+    const { service, rows } = setup();
+    rows.set(1, row({ state: 'failed' }));
+    rows.set(2, row({ id: 2, state: 'waiting' }));
+    expect(await service.dismiss(1)).toMatchObject({ dismissedAt: NOW });
+    expect(await service.dismiss(1)).toBeNull();
+    expect(await service.dismiss(2)).toBeNull();
+  });
+
+  it('tries a refusal again at once when a person asks, skipping its hours of rest', async () => {
+    const { service, rows, builds } = setup({ requests: available, linked: true, paired: 10 });
+    rows.set(1, row({ state: 'attention', reason: 'READ_ALONG_REFUSED', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    const retried = await service.retry(1);
+    expect(builds.build).toHaveBeenCalled();
+    expect(retried).toMatchObject({ state: 'building' });
+    rows.set(2, row({ id: 2, state: 'waiting' }));
+    expect(await service.retry(2)).toBeNull();
   });
 });

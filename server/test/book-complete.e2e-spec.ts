@@ -111,7 +111,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     ]);
 
     const secondItem = (await bulk.findBatch(second))!.items[0]!;
-    await bulk.markRunning(secondItem.id);
+    await bulk.markRunning(secondItem.id, second);
     expect((await bulk.nextItem())!.item.id).toBe(secondItem.id);
 
     await bulk.finishItem(secondItem.id, [], null);
@@ -175,7 +175,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const stopped = await insert('attention', monthAgo);
     const recent = await insert('waiting', new Date());
 
-    const expired = await completions.expireStale('EXPIRED');
+    const expired = (await completions.expireStale('EXPIRED')).map((row) => row.id);
 
     expect(expired).toContain(stale);
     expect(expired).not.toContain(stopped);
@@ -229,7 +229,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const published = await completion('review', await job('completed'));
     const ended = await completion('building', await job('failed'));
 
-    const expired = await completions.expireStale('EXPIRED');
+    const expired = (await completions.expireStale('EXPIRED')).map((row) => row.id);
 
     for (const kept of [running, waiting, repairing, published]) expect(expired).not.toContain(kept);
     expect(expired).toContain(ended);
@@ -245,7 +245,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       { key: 'y', title: 'Y' },
     ]);
     const { items } = (await bulk.findBatch(batchId))!;
-    await bulk.markRunning(items[0]!.id);
+    await bulk.markRunning(items[0]!.id, batchId);
     await db.update(schema.bookRequestBulkItems).set({ status: 'done' }).where(ne(schema.bookRequestBulkItems.batchId, batchId));
 
     const sent: string[] = [];
@@ -263,6 +263,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       { findActingUser: () => Promise.resolve(requester(owner, [Permission.BookRequestAccess])) } as never,
       {} as never,
       { getBookRequestPreferences: () => Promise.resolve({ defaultLanguage: 'en' }) } as never,
+      { notify: () => undefined } as never,
     );
     restarted.sleep = () => Promise.resolve();
     await restarted.kick();
@@ -384,6 +385,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         },
       } as never,
       { visibleBookTitles: (ids: number[]) => Promise.resolve(new Map(ids.map((bookId) => [bookId, 'Circe']))) } as never,
+      { notify: () => undefined } as never,
     );
     made.now = args.now;
     return made;

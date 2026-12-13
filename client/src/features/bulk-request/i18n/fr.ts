@@ -30,6 +30,7 @@ export const FR: typeof EN = {
     progress: '{done} sur {total} traités',
     finished: 'Tout est traité',
     stopped: 'Arrêt anticipé : trop de téléchargements sont en cours. Terminez-en ou annulez-en quelques-uns, puis recommencez.',
+    cancelled: 'Annulée. Les livres déjà demandés gardent leur demande.',
     queued: 'En attente',
     running: 'En cours',
     seeProgress: 'Voir l’avancement sur la page des demandes',
@@ -53,6 +54,7 @@ export const FR: typeof EN = {
     possiblyOwned: 'Peut-être déjà dans votre bibliothèque',
     requested: 'Déjà demandé',
     selfServeLimit: 'Non demandé : trop de téléchargements en cours',
+    cancelled: 'Non demandé : la demande groupée a été annulée',
   },
   openRequest: 'Ouvrir la demande',
   openBook: 'Ouvrir le livre',
@@ -81,6 +83,7 @@ export const FR: typeof EN = {
       ready: 'Prêt',
       attention: 'Action requise',
       failed: 'Arrêté',
+      cancelled: 'Annulé',
     },
     progress: {
       none: 'Pas commencée',

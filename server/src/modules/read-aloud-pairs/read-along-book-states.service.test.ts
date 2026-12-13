@@ -19,6 +19,52 @@ function deferred() {
   return { promise, resolve };
 }
 
+type FakeRun = { id: number; status: string; trigger: string; errorCode: string | null; pairs: number | null; dismissedAt: Date | null };
+
+/** The run rows in memory, with the one-queued rule the unique index keeps in the database. */
+function fakeRuns() {
+  const rows: FakeRun[] = [];
+  const add = (status: string, trigger: string) => {
+    const row: FakeRun = { id: rows.length + 1, status, trigger, errorCode: null, pairs: null, dismissedAt: null };
+    rows.push(row);
+    return row;
+  };
+  return {
+    rows,
+    enqueue: vi.fn((trigger: string) => Promise.resolve(rows.some((row) => row.status === 'queued') ? false : !!add('queued', trigger))),
+    start: vi.fn((trigger: string) => {
+      const queued = rows.find((row) => row.status === 'queued');
+      if (queued) queued.status = 'running';
+      return Promise.resolve(queued ?? add('running', trigger));
+    }),
+    complete: vi.fn((id: number, outcome: { pairs: number }) => {
+      Object.assign(
+        rows.find((row) => row.id === id)!,
+        { status: 'completed', pairs: outcome.pairs },
+      );
+      return Promise.resolve();
+    }),
+    fail: vi.fn((id: number, errorCode: string) => {
+      Object.assign(
+        rows.find((row) => row.id === id)!,
+        { status: 'failed', errorCode },
+      );
+      return Promise.resolve();
+    }),
+    failInterrupted: vi.fn(() => {
+      const running = rows.filter((row) => row.status === 'running');
+      for (const row of running) Object.assign(row, { status: 'failed', errorCode: 'interrupted' });
+      return Promise.resolve(running.length);
+    }),
+    dismissFailed: vi.fn((id: number) => {
+      const row = rows.find((candidate) => candidate.id === id && candidate.status === 'failed' && !candidate.dismissedAt);
+      if (row) row.dismissedAt = new Date();
+      return Promise.resolve(row ?? null);
+    }),
+    prune: vi.fn(() => Promise.resolve(0)),
+  };
+}
+
 function setup(options: { visible?: number[] } = {}) {
   const store = emptyReadAlongPairsStore();
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 7 };
@@ -40,8 +86,18 @@ function setup(options: { visible?: number[] } = {}) {
     }),
   };
   const libraries = { findAccessibleLibraryIds: vi.fn(() => Promise.resolve([14, 15, 16, 17, 18])) };
-  const service = new ReadAlongBookStatesService(pairs.repo as never, index as never, files as never, states as never, libraries as never);
-  return { service, pairs, index, files, states, saved, libraries };
+  const runs = fakeRuns();
+  const jobChanges = { notify: vi.fn() };
+  const service = new ReadAlongBookStatesService(
+    pairs.repo as never,
+    index as never,
+    files as never,
+    states as never,
+    libraries as never,
+    runs as never,
+    jobChanges as never,
+  );
+  return { service, pairs, index, files, states, saved, libraries, runs, jobChanges };
 }
 
 afterEach(() => {
@@ -69,6 +125,62 @@ describe('ReadAlongBookStatesService', () => {
     gate.resolve();
     await first;
     expect(states.write).toHaveBeenCalledTimes(2);
+  });
+
+  it('records each refresh as a run: one completed, then the ones asked for meanwhile as one queued run', async () => {
+    const { service, index, runs, jobChanges } = setup();
+    const gate = deferred();
+    const view = await index.forAll();
+    index.forAll.mockImplementationOnce(() => gate.promise.then(() => view));
+    const first = service.refresh('boot');
+    await vi.waitFor(() => expect(runs.rows).toHaveLength(1));
+    expect(runs.rows[0]).toMatchObject({ status: 'running', trigger: 'boot' });
+    void service.refresh('pair-write');
+    void service.refresh('schedule');
+    await vi.waitFor(() => expect(runs.rows).toHaveLength(2));
+    expect(runs.rows[1]).toMatchObject({ status: 'queued', trigger: 'pair-write' });
+    gate.resolve();
+    await first;
+    expect(runs.rows.map((row) => [row.status, row.trigger])).toEqual([
+      ['completed', 'boot'],
+      ['completed', 'pair-write'],
+    ]);
+    expect(runs.rows[0]!.pairs).toBe(1);
+    expect(runs.prune).toHaveBeenCalledTimes(2);
+    expect(jobChanges.notify).toHaveBeenCalledWith({ type: 'read-along-states', ownerId: null, state: true });
+  });
+
+  it('records a refresh that failed as a failed run, and a retry takes it out of Failed and runs again', async () => {
+    const { service, index, runs } = setup();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    index.forAll.mockImplementationOnce(() => Promise.reject(new Error('database is gone')));
+    await service.refresh('schedule');
+    expect(runs.rows[0]).toMatchObject({ status: 'failed', errorCode: 'error' });
+
+    const retried = await service.retry(1);
+    expect(retried).toMatchObject({ id: 1 });
+    expect(runs.rows[0]!.dismissedAt).not.toBeNull();
+    await vi.waitFor(() => expect(runs.rows[1]).toMatchObject({ status: 'completed', trigger: 'retry' }));
+    expect(await service.retry(1)).toBeNull();
+  });
+
+  it('still refreshes the states when the run row cannot be written', async () => {
+    const { service, runs, states } = setup();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    runs.start.mockRejectedValueOnce(new Error('table missing'));
+    await service.refresh();
+    expect(states.write).toHaveBeenCalledTimes(1);
+    expect(runs.complete).not.toHaveBeenCalled();
+  });
+
+  it('marks a refresh left running by a stopped server as failed at boot', async () => {
+    vi.useFakeTimers();
+    const { service, runs } = setup();
+    runs.rows.push({ id: 9, status: 'running', trigger: 'schedule', errorCode: null, pairs: null, dismissedAt: null });
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    service.onApplicationBootstrap();
+    await vi.waitFor(() => expect(runs.rows[0]).toMatchObject({ status: 'failed', errorCode: 'interrupted' }));
+    service.onModuleDestroy();
   });
 
   it('keeps the last snapshot and warns when a refresh fails', async () => {
@@ -107,7 +219,16 @@ describe('ReadAlongBookStatesService', () => {
   it('refreshes after boot and on every pair write, without blocking startup', () => {
     vi.useFakeTimers();
     const index = new ReadAlongMatchIndex({} as never, {} as never);
-    const service = new ReadAlongBookStatesService({} as never, index, {} as never, {} as never, {} as never);
+    const runs = fakeRuns();
+    const service = new ReadAlongBookStatesService(
+      {} as never,
+      index,
+      {} as never,
+      {} as never,
+      {} as never,
+      runs as never,
+      { notify: vi.fn() } as never,
+    );
     const refresh = vi.spyOn(service, 'refresh').mockResolvedValue(undefined);
     service.onApplicationBootstrap();
     expect(refresh).not.toHaveBeenCalled();

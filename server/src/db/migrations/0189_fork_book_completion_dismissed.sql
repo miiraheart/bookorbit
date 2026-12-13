@@ -1,0 +1,1 @@
+ALTER TABLE "book_completions" ADD COLUMN "dismissed_at" timestamp with time zone;

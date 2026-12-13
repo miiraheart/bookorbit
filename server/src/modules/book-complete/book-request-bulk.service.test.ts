@@ -32,7 +32,16 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
   let nextRequestId = 100;
   const batches = new Map<
     number,
-    { id: number; userId: number; action: 'ebook' | 'audiobook' | 'both' | 'complete'; stoppedReason: string | null; createdAt: Date }
+    {
+      id: number;
+      userId: number;
+      action: 'ebook' | 'audiobook' | 'both' | 'complete';
+      stoppedReason: string | null;
+      status: string;
+      createdAt: Date;
+      startedAt: Date | null;
+      finishedAt: Date | null;
+    }
   >();
   const items: FakeItem[] = [];
   const searches: { requestId: number; title: string; start: number; end: number }[] = [];
@@ -41,7 +50,7 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
   const repository = {
     createBatch: vi.fn((userId: number, action: 'ebook' | 'audiobook' | 'both' | 'complete', payloads: BulkRequestItemPayload[]) => {
       const id = batches.size + 1;
-      batches.set(id, { id, userId, action, stoppedReason: null, createdAt: new Date(0) });
+      batches.set(id, { id, userId, action, stoppedReason: null, status: 'queued', createdAt: new Date(0), startedAt: null, finishedAt: null });
       payloads.forEach((payload, position) =>
         items.push({ id: items.length + 1, batchId: id, position, payload, status: 'queued', halves: [], completionId: null }),
       );
@@ -57,9 +66,27 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
       const item = open.find((row) => row.status === 'running') ?? queued[0];
       return item ? { item, batch: batches.get(item.batchId)! } : null;
     }),
-    markRunning: vi.fn((id: number) => {
+    markRunning: vi.fn((id: number, batchId: number) => {
       items.find((item) => item.id === id)!.status = 'running';
+      const batch = batches.get(batchId)!;
+      if (batch.status !== 'queued') return false;
+      Object.assign(batch, { status: 'running', startedAt: new Date(clock) });
+      return true;
     }),
+    settleBatches: vi.fn((batchId?: number) => {
+      const ended: (typeof batches extends Map<number, infer Batch> ? Batch : never)[] = [];
+      for (const batch of batches.values()) {
+        if (batchId !== undefined && batch.id !== batchId) continue;
+        if (batch.status !== 'queued' && batch.status !== 'running') continue;
+        const own = items.filter((item) => item.batchId === batch.id);
+        if (own.some((item) => item.status !== 'done')) continue;
+        const status = batch.stoppedReason === 'cancelled' ? 'cancelled' : batch.stoppedReason === 'selfServeLimit' ? 'failed' : 'completed';
+        Object.assign(batch, { status, finishedAt: new Date(clock) });
+        ended.push({ ...batch });
+      }
+      return ended;
+    }),
+    findBatchesByIds: vi.fn((ids: number[]) => ids.flatMap((id) => (batches.has(id) ? [{ ...batches.get(id)! }] : []))),
     recordHalves: vi.fn((id: number, halves: BulkRequestHalfResult[]) => {
       items.find((item) => item.id === id)!.halves = halves;
     }),
@@ -70,14 +97,13 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
       );
     }),
     stopBatch: vi.fn((batchId: number, reason: string, halvesFor: (payload: BulkRequestItemPayload) => BulkRequestHalfResult[]) => {
-      batches.get(batchId)!.stoppedReason = reason;
+      const batch = batches.get(batchId)!;
+      if (batch.stoppedReason || (batch.status !== 'queued' && batch.status !== 'running')) return false;
+      batch.stoppedReason = reason;
       for (const item of items.filter((row) => row.batchId === batchId && row.status === 'queued'))
         Object.assign(item, { status: 'done', halves: halvesFor(item.payload) });
+      return true;
     }),
-    batchProgress: vi.fn((batchId: number) => ({
-      open: items.filter((item) => item.batchId === batchId && item.status !== 'done').length,
-      stoppedReason: batches.get(batchId)!.stoppedReason,
-    })),
     findRequestStatuses: vi.fn((ids: number[]) => {
       return new Map(ids.map((id) => [id, searches.some((search) => search.requestId === id && search.end > clock) ? 'searching' : 'grabbed']));
     }),
@@ -110,7 +136,15 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
   const auth = { findActingUser: vi.fn(() => USER) };
   const completions = { start: vi.fn(() => 500) };
   const preferences = { getBookRequestPreferences: vi.fn(() => ({ defaultLanguage: 'en' })) };
-  const service = new BookRequestBulkService(repository as never, requests as never, auth as never, completions as never, preferences as never);
+  const jobChanges = { notify: vi.fn() };
+  const service = new BookRequestBulkService(
+    repository as never,
+    requests as never,
+    auth as never,
+    completions as never,
+    preferences as never,
+    jobChanges as never,
+  );
   const sleeps: number[] = [];
   service.sleep = (ms: number) => {
     sleeps.push(ms);
@@ -118,7 +152,7 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     return Promise.resolve();
   };
   service.now = () => clock;
-  return { service, repository, requests, completions, preferences, items, batches, searches, sleeps, clock: () => clock };
+  return { service, repository, requests, completions, preferences, items, batches, searches, sleeps, jobChanges, clock: () => clock };
 }
 
 const book = (title: string, extra: Partial<BulkRequestItemPayload> = {}): BulkRequestItemPayload => ({ key: title, title, ...extra });
@@ -160,10 +194,10 @@ describe('BookRequestBulkService', () => {
     vi.restoreAllMocks();
   });
 
-  it('still waits for a search when the batch progress cannot be read', async () => {
+  it('still waits for a search when the batch state cannot be settled', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { service, repository, items, searches, sleeps } = setup({ searchMs: 40_000 });
-    repository.batchProgress.mockRejectedValue(new Error('db down'));
+    repository.settleBatches.mockRejectedValue(new Error('db down'));
     service.kick = () => null;
     await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
     delete (service as { kick?: unknown }).kick;
@@ -535,5 +569,57 @@ describe('BookRequestBulkService', () => {
     await service.submitItem('audiobook', book('B', { destinations }), USER);
     expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'audiobook', targetLibraryId: 4 }), USER);
     expect(requests.submit.mock.calls[0]![0]).not.toHaveProperty('targetFolderId');
+  });
+
+  it('walks a batch from queued through running to completed, and tells the Jobs page each time', async () => {
+    const { service, batches, jobChanges } = setup({ searchMs: 1_000 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    expect(batches.get(1)!.status).toBe('queued');
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(batches.get(1)).toMatchObject({ status: 'completed' });
+    expect(batches.get(1)!.startedAt).not.toBeNull();
+    expect(batches.get(1)!.finishedAt).not.toBeNull();
+    const changes = jobChanges.notify.mock.calls.map(([change]) => change as { type: string; ownerId: number; state: boolean });
+    expect(changes.every((change) => change.type === 'bulk-request' && change.ownerId === 7)).toBe(true);
+    expect(changes.map((change) => change.state)).toEqual([true, true, false, false, false, true]);
+  });
+
+  it('cancels a batch part way: the book being asked for finishes, the rest close as cancelled, and it ends cancelled', async () => {
+    const { service, batches, items, requests } = setup({ searchMs: 1_000 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B'), book('C')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    requests.submit.mockImplementationOnce(() => {
+      void service.cancel(1, USER);
+      return { request: { id: 900, userId: 7 }, subscribed: false } as never;
+    });
+    await service.kick();
+    expect(batches.get(1)).toMatchObject({ status: 'cancelled', stoppedReason: 'cancelled' });
+    expect(items[0]!.halves[0]).toMatchObject({ outcome: 'requested', requestId: 900 });
+    expect(items.slice(1).map((item) => item.halves[0]?.reason)).toEqual(['cancelled', 'cancelled']);
+    expect(requests.submit).toHaveBeenCalledTimes(1);
+    expect(await service.cancel(1, USER)).toBeNull();
+  });
+
+  it('ends a batch stopped at the self-serve limit as failed', async () => {
+    const { service, batches, requests } = setup({ searchMs: 1_000 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    requests.submit.mockImplementationOnce(() => {
+      throw new ForbiddenException({ message: 'limit', errorCode: 'SUBMIT_SELF_SERVE_LIMIT' });
+    });
+    await service.kick();
+    expect(batches.get(1)).toMatchObject({ status: 'failed', stoppedReason: 'selfServeLimit' });
+  });
+
+  it('gives batches from before runs were recorded their state at boot, then works the queue', async () => {
+    const { service, repository } = setup();
+    const kick = vi.spyOn(service, 'kick').mockReturnValue(null);
+    service.onApplicationBootstrap();
+    await vi.waitFor(() => expect(kick).toHaveBeenCalled());
+    expect(repository.settleBatches).toHaveBeenCalledWith(undefined);
   });
 });

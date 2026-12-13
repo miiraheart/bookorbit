@@ -6,9 +6,13 @@ import { quotaResetTime } from '@/features/ai/lib/ai-format'
 import { jobErrorMessageKey, stageLabelKey } from '@/features/read-aloud/lib/read-aloud'
 import { storyGuidePhaseText } from '@/features/story-guide/lib/story-guide-copy'
 import { storyGuidePhase } from '@/features/story-guide/lib/story-guide-presentation'
+import { installBulkRequestMessages } from '@/features/bulk-request/i18n'
+import { installForkJobMessages } from '../i18n'
 import { localDayKey } from './job-presentation'
 
 const { t, te } = i18n.global
+installForkJobMessages()
+installBulkRequestMessages()
 
 /** Actions whose AI-area wording carries over unchanged, so their existing translations keep showing. */
 const AI_WORDED_ACTIONS = new Set<JobActionKind>(['cancel', 'pause', 'resume', 'retry', 'dismiss'])
@@ -44,6 +48,7 @@ function codeKey(type: string, group: string, code: string | null): string | nul
 const REASON_SOURCES: Partial<Record<string, readonly string[]>> = {
   'book-merge': ['book.merge.result.reasons'],
   'chapter-edit': ['errors.codes'],
+  'book-complete': ['bulkRequest.completions.reasons'],
 }
 
 function reasonKey(type: string, reason: string | null): string | null {
