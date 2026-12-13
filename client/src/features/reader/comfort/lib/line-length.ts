@@ -21,7 +21,8 @@ export function measureLineWidth(doc: Document, chars: number): number | null {
   const word = Number.parseFloat(style.wordSpacing) || 0
   probe.remove()
   if (!(glyphs > 0)) return null
-  return glyphs + chars * letter + (chars / CHARACTERS_PER_WORD) * word
+  const width = glyphs + chars * letter + (chars / CHARACTERS_PER_WORD) * word
+  return width > 0 ? width : null
 }
 
 export interface InlineSizeForLineInput {
@@ -51,9 +52,10 @@ export function inlineSizeForLine({ lineWidth, flow, columns, gap, hostWidth, pa
   let shown = Math.max(1, columns)
   for (;;) {
     const columnShare = 1 - (shown * gap) / (1 - gap)
-    const size = Math.min(pageCap, columnShare > 0 ? lineWidth / columnShare : lineWidth)
+    const size = Math.round(Math.min(pageCap, columnShare > 0 ? lineWidth / columnShare : lineWidth))
+    if (!(size > 0)) return Math.round(pageCap)
     const divisor = Math.min(shown, Math.ceil(Math.min(room, size * shown) / size))
-    if (divisor >= shown) return Math.round(size)
+    if (divisor >= shown) return size
     shown = divisor
   }
 }

@@ -244,6 +244,39 @@ describe('line length', () => {
             }
   })
 
+  it('keeps the limit at the rounding boundary where the size is checked before it is rounded', () => {
+    const size = inlineSizeForLine({ lineWidth: 600, flow: 'paginated', columns: 2, gap: 0.05, hostWidth: 706, pageCap: 1600 })
+    expect(paginatedText(size, 706, 2, 0.05)).toBeLessThanOrEqual(600.5)
+  })
+
+  it('falls back to the page width instead of looping when the line width is not positive', () => {
+    for (const lineWidth of [0, -20, Number.NaN])
+      expect(inlineSizeForLine({ lineWidth, flow: 'paginated', columns: 2, gap: 0.05, hostWidth: 1440, pageCap: 720 })).toBe(720)
+  })
+
+  it('gives no width when the chapter spacing brings the line to zero or less', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>Text</p>'
+    const view = doc.defaultView!
+    vi.spyOn(view, 'getComputedStyle').mockImplementation((el) => {
+      const live = (value: string) => ((el as Element).isConnected ? value : '')
+      return {
+        get letterSpacing() {
+          return live('-1px')
+        },
+        get wordSpacing() {
+          return live('0px')
+        },
+      } as CSSStyleDeclaration
+    })
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 60, 0))
+    expect(measureLineWidth(doc, 60)).toBeNull()
+    vi.restoreAllMocks()
+    frame.remove()
+  })
+
   it('counts the chapter letter and word spacing while the probe is still in the page', () => {
     const frame = document.createElement('iframe')
     document.body.append(frame)
