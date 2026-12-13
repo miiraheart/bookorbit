@@ -49,7 +49,7 @@ function matchesQuery(audio: ReadAlongIndexedAudio, token: string): boolean {
 }
 
 /** Only an exact match on an unflagged, unpaired audiobook that holds no EPUB of its own is paired without a look. */
-export function acceptsExact(audio: ReadAlongIndexedAudio, row: ReadAlongRow): boolean {
+export function acceptsExact(audio: ReadAlongIndexedAudio, row: EvaluatedReadAlong['row']): boolean {
   return audio.ownEpubFileId === null && row.status === 'suggested' && row.best?.tier === 'exact' && row.best.flags.length === 0;
 }
 
@@ -67,7 +67,8 @@ export class ReadAloudPairListService {
   ) {}
 
   async list(query: ListReadAlongQuery, user: RequestUser): Promise<ReadAlongListResponse> {
-    const view = await this.index.forUser(user);
+    const [view, editable] = await Promise.all([this.index.forUser(user), this.libraries.findEditableLibraryIds(user)]);
+    const editableIds = new Set(editable);
     const token = query.q ? normalizeWorkToken(query.q) : '';
     const audio = view.audio.filter(
       (book) => (query.libraryId === undefined || book.libraryId === query.libraryId) && (!token || matchesQuery(book, token)),
@@ -80,7 +81,7 @@ export class ReadAloudPairListService {
       if (row.readAlong) summary.readAlongReady += 1;
     }
     const filtered = evaluated
-      .map(({ row }) => row)
+      .map(({ audio, row }): ReadAlongRow => ({ ...row, canEdit: editableIds.has(audio.libraryId) }))
       .filter((row) => (!query.status || row.status === query.status) && (!query.tier || row.best?.tier === query.tier))
       .sort(
         (a, b) =>

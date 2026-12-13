@@ -66,6 +66,8 @@ export type ReadAlongRow = {
   activeJobId: string | null;
   /** Paired with an ebook this user cannot open; `pair` is then null. */
   pairHidden?: boolean;
+  /** Whether this user may edit the audiobook's library, which pairing, changing and unpairing need. */
+  canEdit: boolean;
 };
 
 export type ReadAlongListSummary = Record<ReadAlongPairStatus, number> & { readAlongReady: number };

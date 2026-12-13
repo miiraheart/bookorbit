@@ -6,7 +6,8 @@ import { readAlongStatus } from './read-aloud-match-score';
 import { dismissedFor, suggestedFor } from './read-aloud-pairs-store';
 import type { ReadAloudPairsRepository, ResolvedReadAlongPair } from './read-aloud-pairs.repository';
 
-export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: ReadAlongRow };
+/** A row before it is read for one user: whether that user may edit it is added by the list. */
+export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: Omit<ReadAlongRow, 'canEdit'> };
 
 type EvaluatePairs = Pick<ReadAloudPairsRepository, 'read' | 'resolvePairs'>;
 type EvaluateFiles = Pick<ReadAloudMatchIndexRepository, 'findReadAlongOutputs' | 'findActiveJobIds'>;

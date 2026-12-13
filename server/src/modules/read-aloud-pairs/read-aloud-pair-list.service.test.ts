@@ -87,6 +87,18 @@ describe('ReadAloudPairListService.list', () => {
   });
 });
 
+describe('ReadAloudPairListService.list edit rights', () => {
+  it('tells for each audiobook whether this user may edit its library, and so pair it', async () => {
+    const rows = [...ROWS, audioRow(2900, 'Piranesi', ['Susanna Clarke'], { library_id: 21 })];
+    const { service, libraries } = setup({ rows, editable: [14] });
+    const result = await service.list({}, EDITOR);
+    expect(libraries.findEditableLibraryIds).toHaveBeenCalledWith(EDITOR);
+    const canEdit = new Map(result.items.map((row) => [row.audiobook.bookId, row.canEdit]));
+    expect(canEdit.get(2238)).toBe(true);
+    expect(canEdit.get(2900)).toBe(false);
+  });
+});
+
 describe('ReadAloudPairListService.candidates', () => {
   it('returns the pair, the candidates, and a language conflict only from the hand search', async () => {
     const { service, books } = setup();
