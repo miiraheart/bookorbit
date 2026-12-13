@@ -270,12 +270,13 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   /**
    * A pair, link or read-along this service was refused waits a few hours before it is tried again.
    * Editions import pairing would not link are looked at every pass, so linking them by hand carries on at once,
-   * and so is a missing permission, so a right granted later carries on at once too.
+   * and so is a missing permission or an account that could not be used, so either coming back
+   * carries on at once too.
    */
   private refusedRecently(row: CompletionRow, now: Date): boolean {
     if (row.state !== 'attention') return false;
     const fromImport = row.reason?.startsWith('NOT_LINKED') && !LINK_REFUSALS_OF_THIS_SERVICE.has(row.reason);
-    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG;
+    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE';
     return !everyPass && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
   }
 

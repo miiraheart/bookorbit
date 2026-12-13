@@ -398,4 +398,11 @@ describe('BookCompletionService', () => {
     expect(links.canLinkSameWorkAs).not.toHaveBeenCalled();
     expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'USER_UNAVAILABLE' });
   });
+
+  it('carries on at once when a requester who could not sign in comes back', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    rows.set(1, row({ state: 'attention', reason: 'USER_UNAVAILABLE', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalled();
+  });
 });
