@@ -111,12 +111,6 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     return id;
   }
 
-  async get(id: number, user: RequestUser): Promise<BookCompletion> {
-    const row = await this.repository.findById(id);
-    if (!row || (row.userId !== user.id && !user.isSuperuser)) throw new NotFoundException('Not found');
-    return (await this.present([row], user))[0]!;
-  }
-
   async list(user: RequestUser): Promise<BookCompletion[]> {
     return this.present(await this.repository.findRecent(user.id, 50), user);
   }

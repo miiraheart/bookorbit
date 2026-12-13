@@ -484,7 +484,7 @@ function handleRowAuxClick(event: MouseEvent) {
         {{ publicRating.score }}
       </span>
 
-      <BookMediaMarks v-if="!isMissing" :book="book" variant="row" />
+      <BookMediaMarks v-if="!isMissing" :book="book" />
 
       <!-- Format badges -->
       <div class="flex items-center gap-1">

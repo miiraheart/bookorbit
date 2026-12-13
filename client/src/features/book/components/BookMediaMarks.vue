@@ -8,17 +8,11 @@ import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/
 import { readAlongMarkKey } from '@/features/read-along-pairs/i18n'
 
 /**
- * Ebook, audiobook and read-along marks for a cover or a list row. A kind kept in another record
- * that reads along with this one shows outlined; a book that can be paired links to the pair sheet.
- * The read-along mark says its state in words wherever there is room, since a tooltip never shows
- * on touch; on a cover that is once the cover is wide enough to fit it on one line beside the other
- * marks and the series badge, and an icon with its tooltip below that. On a narrow cover the marks
- * wrap to a second line rather than run under the badges on the right.
+ * Ebook, audiobook and read-along marks for a list row. A kind kept in another record that reads
+ * along with this one shows outlined; a book that can be paired links to the pair sheet. The
+ * read-along mark says its state in words, since a tooltip never shows on touch.
  */
-const props = defineProps<{
-  book: BookCard
-  variant: 'cover' | 'row'
-}>()
+const props = defineProps<{ book: BookCard }>()
 
 type Presence = 'own' | 'elsewhere' | null
 
@@ -45,36 +39,28 @@ const stateShortLabel = computed(() => {
 const ebookLabel = computed(() => label(ebook.value === 'elsewhere' ? 'ebookElsewhere' : 'ebook'))
 const audiobookLabel = computed(() => label(audiobook.value === 'elsewhere' ? 'audiobookElsewhere' : 'audiobook'))
 
-const cover = computed(() => props.variant === 'cover')
-const markClass = computed(() =>
-  cover.value
-    ? 'pointer-events-auto flex items-center justify-center rounded-full bg-black/60 p-1 text-white'
-    : 'inline-flex h-5 items-center justify-center rounded-xs bg-muted px-1 text-muted-foreground',
-)
-const elsewhereClass = computed(() => (cover.value ? 'outline-1 outline-dashed outline-white/70 opacity-80' : 'outline-1 outline-dashed outline-border'))
-const iconSize = computed(() => (cover.value ? 12 : 13))
-const coverTextClass = 'hidden whitespace-nowrap @min-[12.5rem]:inline'
-const stateTextClass = computed(() =>
-  cover.value ? 'gap-0.5 text-[9px] leading-none font-bold @min-[12.5rem]:px-1.5' : 'gap-1 text-[10px] font-semibold whitespace-nowrap',
-)
+const markClass = 'inline-flex h-5 items-center justify-center rounded-xs bg-muted px-1 text-muted-foreground'
+const elsewhereClass = 'outline-1 outline-dashed outline-border'
+const iconSize = 13
+const stateTextClass = 'gap-1 text-[10px] font-semibold whitespace-nowrap'
 const stateClass = computed(() => {
-  if (state.value === 'ready') return cover.value ? 'bg-emerald-600/90 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-  if (state.value === 'paired') return cover.value ? 'text-sky-300' : 'text-sky-700 dark:text-sky-400'
-  return cover.value ? 'text-amber-300 outline-1 outline-dashed outline-amber-300/80' : 'text-amber-700 outline-1 outline-dashed outline-amber-500/60 dark:text-amber-400'
+  if (state.value === 'ready') return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+  if (state.value === 'paired') return 'text-sky-700 dark:text-sky-400'
+  return 'text-amber-700 outline-1 outline-dashed outline-amber-500/60 dark:text-amber-400'
 })
 </script>
 
 <template>
-  <div
-    v-if="visible"
-    data-testid="book-media-marks"
-    :data-variant="variant"
-    class="flex items-center gap-1"
-    :class="cover ? 'flex-wrap' : ''"
-    role="group"
-    :aria-label="label('group')"
-  >
-    <span v-if="ebook" data-testid="media-mark-ebook" :data-presence="ebook" :class="[markClass, ebook === 'elsewhere' ? elsewhereClass : '']" role="img" :aria-label="ebookLabel" :title="ebookLabel">
+  <div v-if="visible" data-testid="book-media-marks" class="flex items-center gap-1" role="group" :aria-label="label('group')">
+    <span
+      v-if="ebook"
+      data-testid="media-mark-ebook"
+      :data-presence="ebook"
+      :class="[markClass, ebook === 'elsewhere' ? elsewhereClass : '']"
+      role="img"
+      :aria-label="ebookLabel"
+      :title="ebookLabel"
+    >
       <BookOpen :size="iconSize" aria-hidden="true" />
     </span>
     <span
@@ -95,13 +81,13 @@ const stateClass = computed(() => {
       data-state="pairable"
       data-card-click-blocker
       class="gap-0.5 font-bold hover:brightness-125"
-      :class="[markClass, stateClass, cover ? 'px-1.5 py-0.5 text-[9px] leading-none' : 'text-[10px]']"
+      :class="[markClass, stateClass, 'text-[10px]']"
       :aria-label="`${label('pairable')}. ${label('pairHint')}`"
       :title="label('pairHint')"
       @click.stop
     >
       <Link2 :size="iconSize - 2" aria-hidden="true" />
-      <span data-testid="media-mark-read-along-text" :class="cover ? coverTextClass : ''">{{ label('pair') }}</span>
+      <span data-testid="media-mark-read-along-text">{{ label('pair') }}</span>
     </RouterLink>
     <span
       v-else-if="state"
@@ -114,7 +100,7 @@ const stateClass = computed(() => {
     >
       <BookHeadphones v-if="state === 'ready'" :size="iconSize" aria-hidden="true" />
       <Link2 v-else :size="iconSize" aria-hidden="true" />
-      <span data-testid="media-mark-read-along-text" :class="cover ? coverTextClass : ''" aria-hidden="true">{{ stateShortLabel }}</span>
+      <span data-testid="media-mark-read-along-text" aria-hidden="true">{{ stateShortLabel }}</span>
     </span>
   </div>
 </template>

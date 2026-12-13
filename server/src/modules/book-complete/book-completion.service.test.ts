@@ -227,12 +227,6 @@ describe('BookCompletionService', () => {
     });
   });
 
-  it('hides another user "complete"', async () => {
-    const { service, rows } = setup();
-    rows.set(1, row({ userId: 8 }));
-    await expect(service.get(1, USER)).rejects.toThrow('Not found');
-  });
-
   it('links two editions that were both already on the shelf, then pairs them', async () => {
     const { service, links, pairs, rows } = setup({ linked: false });
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
