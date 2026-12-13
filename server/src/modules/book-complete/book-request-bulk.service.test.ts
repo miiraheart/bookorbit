@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, Permission } from '@bookorbit/types';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
 
@@ -74,6 +74,10 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
       for (const item of items.filter((row) => row.batchId === batchId && row.status === 'queued'))
         Object.assign(item, { status: 'done', halves: halvesFor(item.payload) });
     }),
+    batchProgress: vi.fn((batchId: number) => ({
+      open: items.filter((item) => item.batchId === batchId && item.status !== 'done').length,
+      stoppedReason: batches.get(batchId)!.stoppedReason,
+    })),
     findRequestStatuses: vi.fn((ids: number[]) => {
       return new Map(ids.map((id) => [id, searches.some((search) => search.requestId === id && search.end > clock) ? 'searching' : 'grabbed']));
     }),
@@ -130,6 +134,30 @@ describe('BookRequestBulkService', () => {
     expect(items.map((item) => item.status)).toEqual(['done', 'done', 'done']);
     expect(searches.map((search) => search.title)).toEqual(['A ebook', 'B ebook', 'C ebook']);
     for (let i = 1; i < searches.length; i++) expect(searches[i]!.start).toBeGreaterThanOrEqual(searches[i - 1]!.end);
+  });
+
+  it('logs the end of each batch once, with how long it took, and each failed book with its duration', async () => {
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void lines.push(String(line)));
+    const { service, requests, items } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+      if (queries[0]!.title === 'A') throw new Error('provider down');
+      return queries.map(() => none);
+    });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items.map((item) => item.status)).toEqual(['done', 'done']));
+
+    const ends = lines.filter((line) => line.startsWith('[book_request.bulk] [end]'));
+    expect(ends).toHaveLength(1);
+    expect(ends[0]).toMatch(/batchId=1 userId=\d+ action=ebook durationMs=\d+ reason=done/);
+    const fails = lines.filter((line) => line.startsWith('[book_request.bulk_item] [fail]'));
+    expect(fails.length).toBeGreaterThan(0);
+    for (const line of fails) expect(line).toMatch(/durationMs=\d+ errorClass=Error /);
+    vi.restoreAllMocks();
   });
 
   it('keeps at least the minimum gap between books even when searches end at once', async () => {
@@ -384,6 +412,8 @@ describe('BookRequestBulkService', () => {
   });
 
   it('stops the batch at the self-serve limit, closing what is left', async () => {
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
     const { service, requests, items, batches } = setup({ searchMs: 1 });
     requests.submit.mockRejectedValueOnce(new ForbiddenException({ message: 'limit', errorCode: 'SUBMIT_SELF_SERVE_LIMIT' }));
     service.kick = () => null;
@@ -393,6 +423,8 @@ describe('BookRequestBulkService', () => {
     expect(batches.get(1)!.stoppedReason).toBe('selfServeLimit');
     expect(items.map((item) => item.halves[0]?.reason)).toEqual(['selfServeLimit', 'selfServeLimit', 'selfServeLimit']);
     expect(requests.submit).toHaveBeenCalledTimes(1);
+    expect(lines.filter((line) => line.startsWith('[book_request.bulk] [end]'))).toEqual([expect.stringMatching(/reason=selfServeLimit/)]);
+    vi.restoreAllMocks();
   });
 
   it('tracks a "complete" only when each half is on the shelf or requested', async () => {

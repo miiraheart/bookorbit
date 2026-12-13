@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Permission } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -183,6 +183,27 @@ describe('BookCompletionService', () => {
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PLAIN_EPUB' });
+  });
+
+  it('logs each move and each failure of an advance as the end or failure of that advance, with its duration', async () => {
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void lines.push(String(line)));
+    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    pairs.pair.mockRejectedValueOnce(new Error('pair store down'));
+    rows.set(2, row({ id: 2, state: 'linking' }));
+    await service.advance(rows.get(2)!);
+
+    expect(lines.some((line) => line.startsWith('[book_completion.state]'))).toBe(false);
+    const moves = lines.filter((line) => line.startsWith('[book_completion.advance] [end]'));
+    expect(moves.length).toBeGreaterThan(0);
+    for (const line of moves) expect(line).toMatch(/completionId=\d+ from=\w+ to=\w+ reason=\S+ durationMs=\d+ /);
+    expect(lines.find((line) => line.startsWith('[book_completion.pair] [end]'))).toMatch(/durationMs=\d+ /);
+    for (const line of lines.filter((line) => line.includes('] [fail]'))) expect(line).toMatch(/completionId=\d+ durationMs=\d+ errorClass=/);
+    expect(lines.some((line) => line.includes('] [fail]'))).toBe(true);
+    vi.restoreAllMocks();
   });
 
   it('keeps a refused pair with the service sentence', async () => {

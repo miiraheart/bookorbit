@@ -63,6 +63,8 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private readonly logger = new Logger(BookCompletionService.name);
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<void> | null = null;
+  /** When the advance of each row began, for the durations its log lines carry. */
+  private readonly advanceStarts = new WeakMap<CompletionRow, number>();
   now = () => new Date();
 
   constructor(
@@ -86,6 +88,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   }
 
   async start(start: CompletionStart): Promise<number> {
+    const startedAt = Date.now();
     const halves = [start.ebook, start.audiobook];
     const open = await this.repository.findOpenMatching(start.userId, {
       requestIds: halves.map((half) => half.requestId).filter((id): id is number => id !== null),
@@ -100,7 +103,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookRequestId: start.audiobook.requestId,
       audiobookBookId: start.audiobook.bookId,
     });
-    this.logger.log(`[book_completion.start] [end] completionId=${id} userId=${start.userId} - book completion tracked`);
+    this.logger.log(
+      `[book_completion.start] [end] completionId=${id} userId=${start.userId} durationMs=${Date.now() - startedAt} - book completion tracked`,
+    );
     const row = await this.repository.findById(id);
     if (row) await this.advance(row);
     return id;
@@ -118,16 +123,17 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
 
   /** One pass over every open "complete". Runs alone: a slow pass is never overlapped by the next tick. */
   advanceAll(): Promise<void> {
+    const startedAt = Date.now();
     this.running ??= (async () => {
       const expired = await this.repository.expireStale(COMPLETION_EXPIRED);
       if (expired.length > 0) {
         this.logger.log(
-          `[book_completion.expire] [end] count=${expired.length} completionIds=${expired.join(',')} - book completions given up after 30 days`,
+          `[book_completion.expire] [end] count=${expired.length} completionIds=${expired.join(',')} durationMs=${Date.now() - startedAt} - book completions given up after 30 days`,
         );
       }
       for (const row of await this.repository.findOpen()) await this.advance(row);
     })()
-      .catch((error: unknown) => this.warn('advance_all', null, error))
+      .catch((error: unknown) => this.warn('advance_all', null, error, startedAt))
       .finally(() => {
         this.running = null;
       });
@@ -135,11 +141,17 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   }
 
   async advance(row: CompletionRow): Promise<void> {
+    const startedAt = Date.now();
+    this.advanceStarts.set(row, startedAt);
     try {
       await this.step(row);
     } catch (error) {
-      this.warn('advance', row.id, error);
+      this.warn('advance', row.id, error, startedAt);
     }
+  }
+
+  private advanceMs(row: CompletionRow): number {
+    return Date.now() - (this.advanceStarts.get(row) ?? Date.now());
   }
 
   private async step(row: CompletionRow): Promise<void> {
@@ -183,7 +195,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
           await this.save(row, { ...ids, state: 'linking', reason: null });
           return;
         }
-        await this.save(row, { ...ids, state: 'attention', reason: this.refusal('LINK_REFUSED', error) }, true);
+        await this.save(row, { ...ids, state: 'attention', reason: this.refusal(row, 'LINK_REFUSED', error) }, true);
         return;
       }
       if (outcome === 'group_full') await this.save(row, { ...ids, state: 'attention', reason: 'NOT_LINKED_GROUP_FULL' }, true);
@@ -202,10 +214,10 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
         await this.save(row, { ...ids, state: 'pairing', reason: step.note });
         this.logger.log(
-          `[book_completion.pair] [end] completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} - paired for read-along`,
+          `[book_completion.pair] [end] completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} durationMs=${this.advanceMs(row)} - paired for read-along`,
         );
       } catch (error) {
-        await this.save(row, { ...ids, state: 'attention', reason: this.refusal('PAIR_REFUSED', error) }, true);
+        await this.save(row, { ...ids, state: 'attention', reason: this.refusal(row, 'PAIR_REFUSED', error) }, true);
       }
       return;
     }
@@ -213,7 +225,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     try {
       const job = await this.builds.build({ audiobookBookId: step.audiobookBookId, ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
       await this.save(row, { ...ids, state: 'building', reason: step.note, readAlongJobId: job.id });
-      this.logger.log(`[book_completion.build] [end] completionId=${row.id} jobId=${job.id} - read-along queued`);
+      this.logger.log(`[book_completion.build] [end] completionId=${row.id} jobId=${job.id} durationMs=${this.advanceMs(row)} - read-along queued`);
     } catch (error) {
       // Another job for the book (the automatic build, or one started by hand) is followed next pass.
       if (error instanceof ConflictException) return;
@@ -222,7 +234,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         await this.save(row, { ...ids, state: 'pairing', reason: 'WORKER_UNAVAILABLE' });
         return;
       }
-      await this.save(row, { ...ids, state: 'attention', reason: this.refusal('READ_ALONG_REFUSED', error) }, true);
+      await this.save(row, { ...ids, state: 'attention', reason: this.refusal(row, 'READ_ALONG_REFUSED', error) }, true);
     }
   }
 
@@ -295,13 +307,13 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     await this.repository.update(row.id, patch);
     if (patch.state && patch.state !== row.state) {
       this.logger.log(
-        `[book_completion.state] [end] completionId=${row.id} from=${row.state} to=${patch.state} reason=${patch.reason ?? 'none'} - book completion moved`,
+        `[book_completion.advance] [end] completionId=${row.id} from=${row.state} to=${patch.state} reason=${patch.reason ?? 'none'} durationMs=${this.advanceMs(row)} - book completion moved`,
       );
     }
   }
 
   /** A refusal's code, with the service's own sentence after it for the page to show. */
-  private refusal(code: string, error: unknown): string {
+  private refusal(row: CompletionRow, code: string, error: unknown): string {
     if (error instanceof BadRequestException && /does not support language/.test(error.message)) return 'UNSUPPORTED_LANGUAGE';
     if (error instanceof BadRequestException && errorCodeOf(error) === READ_ALOUD_LANGUAGE_REQUIRED_ERROR) return 'LANGUAGE_REQUIRED';
     if (
@@ -312,7 +324,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     ) {
       return `${code}: ${error.message}`.slice(0, 500);
     }
-    this.warn('refusal', null, error);
+    this.warn('refusal', row.id, error, this.advanceStarts.get(row) ?? Date.now());
     return code;
   }
 
@@ -362,9 +374,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     });
   }
 
-  private warn(event: string, completionId: number | null, error: unknown): void {
+  private warn(event: string, completionId: number | null, error: unknown, startedAt: number): void {
     this.logger.warn(
-      `[book_completion.${event}] [fail] completionId=${completionId ?? 'none'} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - book completion step failed`,
+      `[book_completion.${event}] [fail] completionId=${completionId ?? 'none'} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - book completion step failed`,
     );
   }
 }

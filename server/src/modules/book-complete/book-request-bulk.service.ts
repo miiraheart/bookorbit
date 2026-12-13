@@ -80,6 +80,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   /** Replaced in tests, so pacing runs on a fake clock. */
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
   now = () => Date.now();
+  private currentBatchId: number | null = null;
 
   constructor(
     private readonly repository: BookRequestBulkRepository,
@@ -135,12 +136,13 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   /** Starts working the queue unless it already is. Returns the run, for tests to await. */
   kick(): Promise<void> | null {
     if (this.stopped) return null;
+    const startedAt = this.now();
     this.running ??= this.drain()
       .then(
         () => false,
         (error: unknown) => {
           this.logger.warn(
-            `[book_request.bulk] [fail] errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" retryMs=${BULK_RETRY_MS} - bulk queue stopped, starting again later`,
+            `[book_request.bulk] [fail] batchId=${this.currentBatchId ?? 'none'} durationMs=${this.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" retryMs=${BULK_RETRY_MS} - bulk queue stopped, starting again later`,
           );
           return true;
         },
@@ -156,9 +158,20 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     while (!this.stopped) {
       const next = await this.repository.nextItem();
       if (!next) return;
+      this.currentBatchId = next.batch.id;
       const requestIds = await this.process(next.batch, next.item);
+      await this.logBatchEnd(next.batch);
       await this.pace(requestIds);
     }
+  }
+
+  /** One line when the last item of a batch is closed, whether it ran to the end or stopped early. */
+  private async logBatchEnd(batch: BulkBatchRow): Promise<void> {
+    const { open, stoppedReason } = await this.repository.batchProgress(batch.id);
+    if (open > 0) return;
+    this.logger.log(
+      `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} action=${batch.action} durationMs=${this.now() - batch.createdAt.getTime()} reason=${stoppedReason ?? 'done'} - bulk request finished`,
+    );
   }
 
   /**
@@ -168,6 +181,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    * count lives in memory: a restart gives each book its tries again.
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
+    const startedAt = this.now();
     await this.repository.markRunning(item.id);
     try {
       const requestIds = await this.processRunning(batch, item);
@@ -180,7 +194,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       const detail = sanitizeLogValue((cause instanceof Error ? cause.message : String(cause)).slice(0, 300));
       if (cause instanceof HttpException && cause.getStatus() < 500 && !(error instanceof CompletionTrackingError)) {
         this.logger.warn(
-          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} errorClass=${errorClass} error="${detail}" - bulk item refused`,
+          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item refused`,
         );
         await this.finishFailed(batch, item, cause.message.slice(0, 300));
         this.forget(item.id);
@@ -190,13 +204,13 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       if (tries < BULK_ITEM_ATTEMPTS) {
         this.attempts.set(item.id, tries);
         this.logger.warn(
-          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} errorClass=${errorClass} error="${detail}" - bulk item will be tried again`,
+          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item will be tried again`,
         );
         throw error;
       }
       const made = this.earlierHalves(item);
       this.logger.warn(
-        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
+        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
       );
       if (made.length > 0) {
         await this.repository.finishItem(item.id, made, null);
@@ -245,7 +259,6 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     await this.repository.finishItem(item.id, outcome.halves, outcome.completionId);
     if (outcome.stop) {
       await this.repository.stopBatch(batch.id, 'selfServeLimit', () => stoppedHalves(batch.action, 'selfServeLimit'));
-      this.logger.log(`[book_request.bulk] [end] batchId=${batch.id} reason=selfServeLimit - bulk request stopped at the self-serve limit`);
     }
     return requestedIds(outcome.halves);
   }

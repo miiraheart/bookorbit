@@ -87,6 +87,20 @@ export class BookRequestBulkRepository {
       .where(eq(bookRequestBulkItems.id, itemId));
   }
 
+  /** How many of the batch's items are still queued or running, and why it stopped early if it did. */
+  async batchProgress(batchId: number): Promise<{ open: number; stoppedReason: BulkSkipReason | null }> {
+    const [row] = await this.db
+      .select({
+        open: sql<number>`count(${bookRequestBulkItems.id}) filter (where ${bookRequestBulkItems.status} in ('queued', 'running'))::int`,
+        stoppedReason: bookRequestBulkBatches.stoppedReason,
+      })
+      .from(bookRequestBulkBatches)
+      .leftJoin(bookRequestBulkItems, eq(bookRequestBulkItems.batchId, bookRequestBulkBatches.id))
+      .where(eq(bookRequestBulkBatches.id, batchId))
+      .groupBy(bookRequestBulkBatches.id);
+    return { open: row?.open ?? 0, stoppedReason: (row?.stoppedReason as BulkSkipReason | null) ?? null };
+  }
+
   /** Ends a batch early: its queued items are closed with the same reason on each half. */
   async stopBatch(batchId: number, reason: BulkSkipReason, halvesFor: (payload: BulkRequestItemPayload) => BulkRequestHalfResult[]): Promise<void> {
     await this.db.transaction(async (tx) => {
