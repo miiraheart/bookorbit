@@ -27,7 +27,7 @@ export interface ReaderComfortOptions {
   containerRef: Ref<HTMLElement | null>
   foliateView: Ref<unknown>
   getRenderer: () => FoliateRenderer | null
-  getMediaActiveClass: () => string | null
+  mediaActiveClass: Readonly<Ref<string | null>>
   /** Saves a look change on the book, as the settings panel does. */
   applyLook: (partial: Partial<ReaderState>) => void
   /** Draws the saved highlights again after the chapter text was rewrapped. */
@@ -122,7 +122,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     const mode = readerState.activeMode.value
     return comfortCss({
       comfort: activeComfort.value,
-      activeClass: options.getMediaActiveClass() ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
+      activeClass: options.mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
       page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, link: mode.link } : null,
       followRoom: following() ? height.value * 0.5 : null,

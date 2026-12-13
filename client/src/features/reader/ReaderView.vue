@@ -396,7 +396,7 @@ function showResumeNarrationHighlight(doc: Document) {
   if (!id) return
   const el = doc.getElementById(id)
   if (!el) return
-  const cls = getMediaActiveClass() ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
+  const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
   resumeNarrationHighlight = { el, cls }
 }
@@ -406,7 +406,7 @@ function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
   setFoliateSource(doc, viewEl)
   readerComfort.onChapterLoad(doc)
   if (getMediaOverlay()) {
-    injectMediaOverlayHighlightCss(doc, getMediaActiveClass())
+    injectMediaOverlayHighlightCss(doc, mediaActiveClass.value)
     showResumeNarrationHighlight(doc)
   }
 }
@@ -971,7 +971,7 @@ const {
   isFixedLayout,
   hasMediaOverlay,
   getMediaOverlay,
-  getMediaActiveClass,
+  mediaActiveClass,
   redrawAnnotations,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
@@ -984,7 +984,7 @@ const readerComfort = useReaderComfort({
   containerRef,
   foliateView,
   getRenderer,
-  getMediaActiveClass,
+  mediaActiveClass,
   redrawAnnotations,
   applyLook: (partial) => void applyUpdate(partial),
   reapplyRenderer,

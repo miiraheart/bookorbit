@@ -1,4 +1,4 @@
-import { onUnmounted, ref } from 'vue'
+import { onUnmounted, readonly, ref, shallowRef } from 'vue'
 import { api, getAccessToken } from '@/lib/api'
 import { apiError } from '@/lib/api-json'
 import { i18n } from '@/i18n'
@@ -142,6 +142,8 @@ export function useFoliate(
   const bookLanguage = ref<string>('en')
   const isFixedLayout = ref(false)
   const hasMediaOverlay = ref(false)
+  /** The book's own media overlay class, as a ref: the view's book is not reactive. */
+  const mediaActiveClass = shallowRef<string | null>(null)
 
   let onAnnotationClick: ((cfi: string, getAnchor: SelectionDetail['getAnchor']) => void) | null = null
 
@@ -192,6 +194,7 @@ export function useFoliate(
     error.value = null
     isFixedLayout.value = false
     hasMediaOverlay.value = false
+    mediaActiveClass.value = null
 
     let loadTimeoutId: ReturnType<typeof setTimeout> | undefined
     let initialNavigationPending = true
@@ -304,6 +307,7 @@ export function useFoliate(
         if (!makeStreamingBook) throw new Error('makeStreamingBook not available')
         const book = await makeStreamingBook(bookId, '/api/v1/epub', bookInfo, makeFoliateFetchFile(), null, fileId)
         ensureMediaOverlayActiveClass(book)
+        mediaActiveClass.value = (book as { media?: { activeClass?: string } }).media?.activeClass ?? null
         applyEpubOpenOptions(book, options)
         shouldRestoreByFraction = isFixedLayoutBook(book)
         isFixedLayout.value = shouldRestoreByFraction
@@ -432,7 +436,7 @@ export function useFoliate(
     hasMediaOverlay,
     getMediaOverlay: (): FoliateMediaOverlay | null => getViewEl()?.mediaOverlay ?? null,
     startMediaOverlay: (): unknown => getViewEl()?.startMediaOverlay?.(),
-    getMediaActiveClass: (): string | null => getViewEl()?.book?.media?.activeClass ?? null,
+    mediaActiveClass: readonly(mediaActiveClass),
     view: viewRef,
     open,
     prev: () => getViewEl()?.prev?.(),
