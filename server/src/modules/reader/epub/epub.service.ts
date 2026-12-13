@@ -1,13 +1,16 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { Stats } from 'fs';
 import { stat } from 'fs/promises';
 import type { Readable } from 'stream';
 import * as unzipper from 'unzipper';
 import { XMLParser } from 'fast-xml-parser';
 
+import { BOOK_FILE_MISSING_ERROR_CODE } from '@bookorbit/types';
 import type { EpubBookInfo, EpubManifestItem, EpubMediaOverlayPlaylist, EpubSpineItem, EpubTocItem } from '@bookorbit/types';
 import { BookReadService } from '../../book/book-read.service';
 import { LibraryService } from '../../library/library.service';
 import type { RequestUser } from '../../../common/types/request-user';
+import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import { buildEpubMediaOverlayPlaylist, cleanEpubZipPath, findEpubZipEntry } from './epub-media-overlay';
 import { parseEpubPackage } from './epub-package';
 import { openEpubZipEntryRange } from './epub-zip-entry-stream';
@@ -514,7 +517,7 @@ export class EpubService {
   }
 
   private async getCachedEntry(epubPath: string): Promise<CacheEntry> {
-    const { mtimeMs } = await stat(epubPath);
+    const { mtimeMs } = await this.statBookFile(epubPath);
     const cached = this.cache.get(epubPath);
     if (cached && cached.mtime === mtimeMs) {
       cached.lastAccessed = Date.now();
@@ -532,6 +535,21 @@ export class EpubService {
     this.evict();
     this.cache.set(epubPath, entry);
     return entry;
+  }
+
+  /** A file listed but not on disk is a 404 with its code and no path, never a server error. */
+  private async statBookFile(epubPath: string): Promise<Stats> {
+    try {
+      return await stat(epubPath);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
+      this.logger.warn(`[epub.read] [fail] path="${sanitizeLogValue(epubPath)}" errorClass=${code} error="file not on disk" - book file is missing`);
+      throw new NotFoundException({
+        message: 'The book file is not on disk. It may have been moved or deleted, or its library folder is not mounted.',
+        errorCode: BOOK_FILE_MISSING_ERROR_CODE,
+      });
+    }
   }
 
   private evict(): void {

@@ -1,5 +1,6 @@
 import { onUnmounted, ref } from 'vue'
 import { api, getAccessToken } from '@/lib/api'
+import { apiError } from '@/lib/api-json'
 import { i18n } from '@/i18n'
 import { useFoliateAnnotations } from './useFoliateAnnotations'
 import { getSelectionAnchor, useFoliateSelection, type SelectionDetail } from './useFoliateSelection'
@@ -260,7 +261,7 @@ export function useFoliate(
 
       if (format === 'epub') {
         const infoRes = await api(`/api/v1/epub/${bookId}/info?fileId=${fileId}`)
-        if (!infoRes.ok) throw new Error(`Failed to fetch EPUB info: ${infoRes.status}`)
+        if (!infoRes.ok) throw await apiError(infoRes, 'reader.failedToLoadBook')
         const bookInfo = await infoRes.json()
         const rawLang = (bookInfo as EpubBookInfo)?.metadata?.language
         bookLanguage.value = typeof rawLang === 'string' && rawLang ? (rawLang.split('-')[0] ?? 'en').toLowerCase() : 'en'

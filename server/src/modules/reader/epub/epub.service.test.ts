@@ -3,6 +3,7 @@ vi.mock('unzipper', () => ({ Open: { file: vi.fn() } }));
 vi.mock('./epub-zip-entry-stream', () => ({ openEpubZipEntryRange: vi.fn() }));
 
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BOOK_FILE_MISSING_ERROR_CODE } from '@bookorbit/types';
 import { Test } from '@nestjs/testing';
 import { stat } from 'fs/promises';
 import { Readable } from 'stream';
@@ -291,6 +292,27 @@ describe('EpubService', () => {
     expect(info.metadata).toMatchObject({ title: 'Reader Test', creator: 'Jane Doe', language: 'pt-BR', identifier: '0000123' });
     expect(info.coverPath).toBe('OPS/images/cover.jpg');
     expect(info.spine).toHaveLength(2);
+  });
+
+  it.each(['ENOENT', 'ENOTDIR'])('answers not found with a code the reader can word when the file is gone from disk (%s)', async (code) => {
+    mockStat.mockRejectedValue(Object.assign(new Error(`${code}: no such file, stat '/books/book.epub'`), { code }));
+
+    const attempts = [
+      service.getBookInfo(99, undefined, user),
+      service.getMediaOverlayPlaylist(99, undefined, user),
+      service.streamFile(99, 'OPS/chapter1.xhtml', undefined, user),
+    ];
+    for (const attempt of attempts) {
+      const error = await attempt.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect((error as NotFoundException).getResponse()).toMatchObject({ errorCode: BOOK_FILE_MISSING_ERROR_CODE });
+      expect(JSON.stringify((error as NotFoundException).getResponse())).not.toContain('/books/');
+    }
+  });
+
+  it('keeps any other disk failure a server error', async () => {
+    mockStat.mockRejectedValue(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+    await expect(service.getBookInfo(99, undefined, user)).rejects.not.toBeInstanceOf(NotFoundException);
   });
 
   it('parses EPUB metadata, spine, TOC, and optional META-INF files', async () => {

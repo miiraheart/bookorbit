@@ -13704,7 +13704,8 @@
       "AI_CONNECTION_IN_USE": "{unfinishedJobs, plural, =0 {Un emplacement utilise cette connexion. Choisissez d'abord une autre connexion pour lui.} one {# génération non terminée utilise cette connexion.} other {# générations non terminées utilisent cette connexion.} many {# générations non terminées utilisent cette connexion.}}",
       "AI_PRIVACY_CONFIRMATION_REQUIRED": "Confirmez ce qui est envoyé au fournisseur avant d'activer cette fonctionnalité.",
       "AI_SLOT_EMPTY": "Choisissez d'abord une connexion et un modèle pour cet emplacement.",
-      "AI_PROVIDER_FAILED": "Le fournisseur est injoignable ou a refusé la demande."
+      "AI_PROVIDER_FAILED": "Le fournisseur est injoignable ou a refusé la demande.",
+      "BOOK_FILE_MISSING": "Le fichier de ce livre est introuvable sur le disque. Il a peut-être été déplacé ou supprimé, ou le dossier de sa bibliothèque n'est pas monté."
     }
   },
   "hardcover": {
