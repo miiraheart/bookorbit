@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import type { BookCompletion, BulkRequestBatch } from '@bookorbit/types'
+import type { BookCompletion, BulkRequestBatch, Locale } from '@bookorbit/types'
+import type { WritableComputedRef } from 'vue'
 import { i18n } from '@/i18n'
 import { fetchBookCompletions } from '../api/bulkRequest.api'
 import BookCompletionPanel from '../components/BookCompletionPanel.vue'
 import BulkResultSheet from '../components/BulkResultSheet.vue'
 
-vi.mock('../api/bulkRequest.api', () => ({ fetchBookCompletions: vi.fn() }))
+vi.mock('../api/bulkRequest.api', () => ({ fetchBookCompletions: vi.fn<() => Promise<BookCompletion[]>>() }))
+
+const locale = i18n.global.locale as WritableComputedRef<Locale>
 
 const SENTENCE = 'This book has no audiobook file'
 const SLOT = { template: '<div><slot /></div>' }
@@ -40,8 +43,8 @@ const batch = {
   ],
 } as unknown as BulkRequestBatch
 
-async function panelText(locale: 'en' | 'fr'): Promise<string> {
-  i18n.global.locale.value = locale
+async function panelText(lang: Locale): Promise<string> {
+  locale.value = lang
   vi.mocked(fetchBookCompletions).mockResolvedValue([completion])
   const wrapper = mount(BookCompletionPanel, { global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } } })
   await flushPromises()
@@ -50,8 +53,8 @@ async function panelText(locale: 'en' | 'fr'): Promise<string> {
   return text
 }
 
-function sheetText(locale: 'en' | 'fr'): string {
-  i18n.global.locale.value = locale
+function sheetText(lang: Locale): string {
+  locale.value = lang
   const wrapper = mount(BulkResultSheet, {
     props: { batch, open: true },
     global: {
@@ -66,7 +69,7 @@ function sheetText(locale: 'en' | 'fr'): string {
 
 describe('sentences written by the server', () => {
   afterEach(() => {
-    i18n.global.locale.value = 'en'
+    locale.value = 'en'
   })
 
   it('follow the translated reason of a complete book on an English page only', async () => {
