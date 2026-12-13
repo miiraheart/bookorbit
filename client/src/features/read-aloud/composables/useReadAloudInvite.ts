@@ -2,11 +2,13 @@ import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import { Permission, type BookDetail, type ReadAloudCapability } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { onReadAlongPairWrite } from '@/features/read-along-pairs/api/read-along-pairs.api'
 import { resolveReadAloudEntry } from '../lib/read-aloud'
 
 /**
  * Whether a book can be offered a read-aloud right now and has none yet, for entry points outside
- * the Files tab. One lookup, no live updates: it asks again when the book's files change. A failed
+ * the Files tab. One lookup, no live updates: it asks again when the book's files change or a pair is
+ * written (pairing an audiobook-only book gives it the EPUB a read-aloud needs). A failed
  * or refused lookup simply offers nothing, since the Files tab explains the real state.
  */
 export function useReadAloudInvite(book: Ref<Pick<BookDetail, 'id' | 'files'>>) {
@@ -42,6 +44,7 @@ export function useReadAloudInvite(book: Ref<Pick<BookDetail, 'id' | 'files'>>) 
   }
 
   watch([() => book.value.id, () => book.value.files.map((file) => file.id).join(','), enabled], load, { immediate: true })
+  onScopeDispose(onReadAlongPairWrite(() => void load()))
   onScopeDispose(() => controller?.abort())
 
   const invite = computed(() => {
