@@ -228,8 +228,20 @@ describe('BookRequestBulkService', () => {
     expect(requests.checkAvailability).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the requests it made when following the complete book keeps failing', async () => {
-    const { service, completions, items } = setup({ searchMs: 1 });
+  it('keeps the requests it made when following the complete book keeps failing, never asking twice', async () => {
+    const made: Record<string, number> = {};
+    const { service, completions, requests, items } = setup({
+      searchMs: 1,
+      availability: (_title, kind) =>
+        made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+    });
+    const firstPair = requests.submitPair.getMockImplementation()!;
+    requests.submitPair.mockImplementation((dto: { title: string }) => {
+      const pair = firstPair(dto);
+      made.ebook = pair.ebook.request.id;
+      made.audiobook = pair.audiobook.request.id;
+      return pair;
+    });
     completions.start.mockRejectedValue(new Error('database is gone'));
     service.kick = () => null;
     await service.enqueue({ action: 'complete', items: [book('A')] }, READ_ALONG_USER);
@@ -237,12 +249,30 @@ describe('BookRequestBulkService', () => {
     await service.kick();
     await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
 
+    expect(requests.submitPair).toHaveBeenCalledTimes(1);
     expect(completions.start).toHaveBeenCalledTimes(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => half.requestId)).toEqual([made.ebook, made.audiobook]);
+    expect(items[0]!.completionId).toBeNull();
+  });
+
+  it('keeps the requests an earlier try made when a later try fails before asking', async () => {
+    const { service, completions, requests, items } = setup({ searchMs: 1 });
+    completions.start.mockRejectedValueOnce(new Error('database is gone'));
+    requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+      if (completions.start.mock.calls.length > 0) throw new Error('connection reset');
+      return queries.map(() => none);
+    });
+    service.kick = () => null;
+    await service.enqueue({ action: 'complete', items: [book('A')] }, READ_ALONG_USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(requests.submitPair).toHaveBeenCalledTimes(1);
     expect(items[0]!.halves.map((half) => [half.outcome, half.requestId !== null])).toEqual([
       ['requested', true],
       ['requested', true],
     ]);
-    expect(items[0]!.completionId).toBeNull();
   });
 
   it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {
