@@ -128,6 +128,13 @@ describe('BookCompletionService', () => {
     expect(builds.build).toHaveBeenCalledTimes(1);
   });
 
+  it('follows only a job made from the requested EPUB, never one another build made from a different file', async () => {
+    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' } });
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(repository.findLatestJob).toHaveBeenCalledWith(20, NOW, 9001);
+  });
+
   it('follows a job something else started instead of failing on the conflict', async () => {
     const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
     builds.build.mockRejectedValueOnce(new ConflictException('A read-aloud job is already active for this book'));
@@ -292,13 +299,27 @@ describe('BookCompletionService', () => {
       expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
     });
 
-    it('asks a person when the link is refused for a book the requester cannot edit', async () => {
+    it('skips the link it may not make for a book the requester cannot edit, then pairs and builds', async () => {
+      const state = { paired: null as number | null };
+      const { service, links, pairs, rows } = setup(state);
+      links.linkSameWorkAs.mockRejectedValue(new ForbiddenException('You do not have editor access to this library'));
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'linking', reason: 'LINK_SKIPPED_NO_ACCESS' });
+
+      await service.advance(rows.get(1)!);
+      expect(links.linkSameWorkAs).toHaveBeenCalledTimes(1);
+      expect(pairs.pair).toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'LINK_SKIPPED_NO_ACCESS' });
+    });
+
+    it('still asks a person when linking fails for any other reason', async () => {
       const { service, links, pairs, rows } = setup();
-      links.linkSameWorkAs.mockRejectedValueOnce(new ForbiddenException('You do not have editor access to this library'));
+      links.linkSameWorkAs.mockRejectedValueOnce(new Error('database is gone'));
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
       expect(pairs.pair).not.toHaveBeenCalled();
-      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'LINK_REFUSED: You do not have editor access to this library' });
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'LINK_REFUSED' });
     });
   });
 

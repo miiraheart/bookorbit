@@ -24,6 +24,8 @@ export interface CompletionSnapshot {
   bothLandedAt: Date | null;
   /** The requester may link books by hand (edit book details). */
   mayLink: boolean;
+  /** A link this service tried was refused for a book the requester cannot edit: pairing goes on without it. */
+  linkRefused: boolean;
   /** The requester may pair books and build read-alongs by hand. */
   mayReadAlong: boolean;
   now: Date;
@@ -43,6 +45,8 @@ const ENDED = new Set(['failed', 'cancelled', 'rejected']);
 
 /** Linking was left out because the requester may not link books; pairing went on without it. */
 export const LINK_SKIPPED_NO_PERMISSION = 'LINK_SKIPPED_NO_PERMISSION';
+/** Linking was refused because the requester cannot edit one of the books or their group; pairing went on without it. */
+export const LINK_SKIPPED_NO_ACCESS = 'LINK_SKIPPED_NO_ACCESS';
 /** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
 
@@ -72,10 +76,13 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
 
   let note: string | null = null;
   if (!snapshot.linked && !snapshot.ebookRequest && !snapshot.audiobookRequest) {
+    if (!snapshot.mayReadAlong && snapshot.pairedEbookBookId !== ebookBookId) {
+      return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
+    }
     // Both were on the shelf before anything was asked, so no import will link them: this does,
     // when the requester may. Pairing never needs a link, so without that right it goes on unlinked.
-    if (snapshot.mayLink) return { kind: 'link', ebookBookId, audiobookBookId };
-    note = LINK_SKIPPED_NO_PERMISSION;
+    if (snapshot.mayLink && !snapshot.linkRefused) return { kind: 'link', ebookBookId, audiobookBookId };
+    note = snapshot.linkRefused ? LINK_SKIPPED_NO_ACCESS : LINK_SKIPPED_NO_PERMISSION;
   } else if (!snapshot.linked) {
     const refusal = [snapshot.ebookRequest?.failureCode, snapshot.audiobookRequest?.failureCode].find((code) => code?.startsWith('NOT_LINKED'));
     if (refusal) return { kind: 'settle', state: 'attention', reason: refusal, jobId: null };

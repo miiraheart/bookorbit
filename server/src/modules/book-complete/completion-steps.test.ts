@@ -1,5 +1,6 @@
 import {
   LINK_GRACE_MS,
+  LINK_SKIPPED_NO_ACCESS,
   LINK_SKIPPED_NO_PERMISSION,
   NO_PERMISSION_READ_ALONG,
   nextCompletionStep,
@@ -26,6 +27,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     readAlongMade: false,
     bothLandedAt: null,
     mayLink: true,
+    linkRefused: false,
     mayReadAlong: true,
     now: NOW,
     ...overrides,
@@ -73,6 +75,24 @@ describe('nextCompletionStep', () => {
         state: 'ready',
         reason: LINK_SKIPPED_NO_PERMISSION,
         jobId: 'j',
+      });
+    });
+
+    it('pairs without linking once a link was refused for a book the requester cannot edit, and keeps saying so', () => {
+      expect(nextCompletionStep(snapshot({ ...onShelf, linkRefused: true }))).toEqual({
+        kind: 'pair',
+        ebookBookId: 10,
+        audiobookBookId: 20,
+        note: LINK_SKIPPED_NO_ACCESS,
+      });
+    });
+
+    it('pauses before trying a link when the requester lost the read-along right, since no link could lead anywhere', () => {
+      expect(nextCompletionStep(snapshot({ ...onShelf, mayReadAlong: false }))).toEqual({
+        kind: 'settle',
+        state: 'attention',
+        reason: NO_PERMISSION_READ_ALONG,
+        jobId: null,
       });
     });
 

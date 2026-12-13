@@ -194,8 +194,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         },
       })
       .returning({ id: schema.readAloudJobs.id, createdAt: schema.readAloudJobs.createdAt });
-    expect(await completions.findLatestJob(audio.bookId, old!.createdAt)).toEqual({ id: old!.id, status: 'failed' });
-    expect(await completions.findLatestJob(audio.bookId, new Date(old!.createdAt.getTime() + 1000))).toBeNull();
+    expect(await completions.findLatestJob(audio.bookId, old!.createdAt, ebook.fileIds[3]!)).toEqual({ id: old!.id, status: 'failed' });
+    expect(await completions.findLatestJob(audio.bookId, new Date(old!.createdAt.getTime() + 1000), ebook.fileIds[3]!)).toBeNull();
+    expect(await completions.findLatestJob(audio.bookId, old!.createdAt, ebook.fileIds[3]! + 100_000)).toBeNull();
   });
 
   it('carries a complete book from its requests to a ready read-along, across a restart', async () => {

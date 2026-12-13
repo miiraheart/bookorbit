@@ -21,7 +21,7 @@ import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.servic
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
 import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
-import { nextCompletionStep, NO_PERMISSION_READ_ALONG, readAlongProgress, type CompletionSnapshot } from './completion-steps';
+import { LINK_SKIPPED_NO_ACCESS, nextCompletionStep, NO_PERMISSION_READ_ALONG, readAlongProgress, type CompletionSnapshot } from './completion-steps';
 
 const TICK_MS = 60_000;
 /** How often a pair or read-along that was refused is tried again, in case a person fixed the cause. */
@@ -152,6 +152,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       try {
         outcome = await this.links.linkSameWorkAs(step.ebookBookId, step.audiobookBookId, user);
       } catch (error) {
+        // A book or a group member this person cannot edit: the same refusal as linking by hand, and
+        // pairing needs no link, so it is skipped and said, the rest goes on.
+        if (error instanceof ForbiddenException || error instanceof NotFoundException || error instanceof ConflictException) {
+          await this.save(row, { ...ids, state: 'linking', reason: LINK_SKIPPED_NO_ACCESS });
+          return;
+        }
         await this.save(row, { ...ids, state: 'attention', reason: this.refusal('LINK_REFUSED', error) }, true);
         return;
       }
@@ -203,12 +209,13 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const ebookBookId = row.ebookBookId ?? (ebookRequest?.status === 'available' ? ebookRequest.matchedBookId : null);
     const audiobookBookId = row.audiobookBookId ?? (audiobookRequest?.status === 'available' ? audiobookRequest.matchedBookId : null);
     const both = ebookBookId !== null && audiobookBookId !== null;
-    const [linked, store, job, epubFileId] = await Promise.all([
+    const [linked, store, epubFileId] = await Promise.all([
       both ? this.repository.areLinked(ebookBookId, audiobookBookId) : Promise.resolve(false),
       audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
-      audiobookBookId !== null ? this.repository.findLatestJob(audiobookBookId, row.createdAt) : Promise.resolve(null),
       ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
+    const job =
+      audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
     return {
       ebookBookId: row.ebookBookId,
@@ -222,6 +229,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       epubFileId,
       bothLandedAt: row.bothLandedAt,
       mayLink: user !== null && canEditBookLinks(user),
+      linkRefused: row.reason === LINK_SKIPPED_NO_ACCESS,
       mayReadAlong: user !== null && canGenerateReadAlong(user),
       now: this.now(),
     };
