@@ -224,6 +224,22 @@ describe('BookLinkService.linkSameWorkAs', () => {
     expect(repository.addMembers).not.toHaveBeenCalled();
   });
 
+  it('refuses a member that joined the group after the check, read again under the link lock', async () => {
+    const { service, repository } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);
+    repository.findMemberIds.mockResolvedValueOnce([5, 3]).mockResolvedValueOnce([5, 3, 99]);
+
+    await expect(service.linkSameWorkAs(5, 6, EDITOR)).rejects.toMatchObject({ response: { errorCode: LINK_GROUP_NOT_EDITABLE_ERROR_CODE } });
+    expect(repository.addMembers).not.toHaveBeenCalled();
+  });
+
+  it('keeps linking on the system word, with no member check, for the scanner and import pairing', async () => {
+    const { service, repository } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);
+    repository.findMemberIds.mockResolvedValue([5, 99]);
+    await expect(service.linkSameWork(5, 6, null)).resolves.toBe('linked');
+  });
+
   it('refuses to join a group holding a book the user cannot edit, without naming it', async () => {
     const { service, repository, bookService } = makeService();
     repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);

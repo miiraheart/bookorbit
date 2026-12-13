@@ -103,9 +103,16 @@ export class BookLinkService {
    * for. The new book joins the shelf book's group, or a new group led by the shelf book. Nothing
    * changes when the two are already linked, when the new book is already in another group (two
    * groups are never merged without a person), or when the group is full. A null user records a
-   * link nobody asked for, such as one the scanner makes.
+   * link nobody asked for, such as one the scanner makes. `checkedMembers`, given when linking on a
+   * person's behalf, is every book that person was found able to edit: the group is read again under
+   * the link lock and a member outside that set refuses the link, as linking by hand does.
    */
-  async linkSameWork(shelfBookId: number, newBookId: number, userId: number | null): Promise<SameWorkLinkOutcome> {
+  async linkSameWork(
+    shelfBookId: number,
+    newBookId: number,
+    userId: number | null,
+    checkedMembers?: ReadonlySet<number>,
+  ): Promise<SameWorkLinkOutcome> {
     const outcome = await this.repository.transaction(async (tx): Promise<{ kind: SameWorkLinkOutcome; groupId?: number; members?: number[] }> => {
       const memberships = await this.repository.findMemberships([shelfBookId, newBookId], tx);
       const shelf = memberships.find((row) => row.bookId === shelfBookId);
@@ -114,6 +121,7 @@ export class BookLinkService {
       if (fresh) return { kind: 'linked_elsewhere' };
 
       const members = shelf ? await this.repository.findMemberIds([shelf.groupId], tx) : [shelfBookId];
+      if (checkedMembers && members.some((id) => !checkedMembers.has(id))) throw notEditable();
       if (members.length >= BOOK_LINK_MAX_MEMBERS) return { kind: 'group_full' };
       const groupId = shelf?.groupId ?? (await this.repository.createGroup(tx, shelfBookId, userId));
       await this.repository.addMembers(tx, groupId, shelf ? [newBookId] : [shelfBookId, newBookId], userId);
@@ -144,7 +152,7 @@ export class BookLinkService {
       members.filter((id) => id !== shelfBookId && id !== newBookId),
       user,
     );
-    return this.linkSameWork(shelfBookId, newBookId, user.id);
+    return this.linkSameWork(shelfBookId, newBookId, user.id, new Set([...members, shelfBookId, newBookId]));
   }
 
   async setLead(groupId: number, dto: BookLinkLeadDto, user: RequestUser): Promise<BookLinkGroup> {
