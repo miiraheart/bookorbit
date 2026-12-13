@@ -71,7 +71,7 @@ function setup(
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
   const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
-  const links = { linkSameWorkAs: vi.fn(() => 'linked') };
+  const links = { linkSameWorkAs: vi.fn(() => 'linked'), canLinkSameWorkAs: vi.fn(() => true) };
   const books = {
     visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
   };
@@ -313,15 +313,35 @@ describe('BookCompletionService', () => {
     it('skips the link it may not make for a book the requester cannot edit, then pairs and builds', async () => {
       const state = { paired: null as number | null };
       const { service, links, pairs, rows } = setup(state);
-      links.linkSameWorkAs.mockRejectedValue(new ForbiddenException('You do not have editor access to this library'));
+      links.canLinkSameWorkAs.mockReturnValue(false);
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
-      expect(rows.get(1)).toMatchObject({ state: 'linking', reason: 'LINK_SKIPPED_NO_ACCESS' });
-
-      await service.advance(rows.get(1)!);
-      expect(links.linkSameWorkAs).toHaveBeenCalledTimes(1);
+      expect(links.linkSameWorkAs).not.toHaveBeenCalled();
       expect(pairs.pair).toHaveBeenCalled();
       expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'LINK_SKIPPED_NO_ACCESS' });
+    });
+
+    it('never walks back to linking when a later step saves another reason, such as a worker that is down', async () => {
+      const state = { paired: 10 as number | null };
+      const { service, links, builds, rows } = setup(state);
+      links.canLinkSameWorkAs.mockReturnValue(false);
+      builds.build.mockRejectedValue(new ServiceUnavailableException('down'));
+      rows.set(1, row({ ...onShelf, state: 'pairing' }));
+      const seen: string[] = [];
+      for (let pass = 0; pass < 3; pass++) {
+        await service.advance(rows.get(1)!);
+        seen.push(rows.get(1)!.state);
+      }
+      expect(seen).toEqual(['pairing', 'pairing', 'pairing']);
+      expect(links.linkSameWorkAs).not.toHaveBeenCalled();
+    });
+
+    it('lets the next pass decide when a refusal still races past the check', async () => {
+      const { service, links, rows } = setup();
+      links.linkSameWorkAs.mockRejectedValueOnce(new ForbiddenException('You do not have editor access to this library'));
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'linking', reason: null });
     });
 
     it('still asks a person when linking fails for any other reason', async () => {
@@ -368,5 +388,28 @@ describe('BookCompletionService', () => {
     await service.advanceAll();
     expect(repository.expireStale).toHaveBeenCalledWith('EXPIRED');
     expect(repository.findOpen).toHaveBeenCalled();
+  });
+
+  it('says the account can no longer be used, not that it lost a right, when the requester is gone', async () => {
+    const { service, pairs, links, rows } = setup({ requests: available, linked: true, user: null });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(links.canLinkSameWorkAs).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'USER_UNAVAILABLE' });
+  });
+
+  it('carries on at once when a requester who could not sign in comes back', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    rows.set(1, row({ state: 'attention', reason: 'USER_UNAVAILABLE', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalled();
+  });
+
+  it('still follows and settles the job already running while the requester cannot sign in', async () => {
+    const { service, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' }, user: null });
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });
   });
 });

@@ -26,7 +26,7 @@ import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { BookCompletionService } from './book-completion.service';
 import { BookRequestBulkRepository, type BulkBatchRow, type BulkItemRow } from './book-request-bulk.repository';
-import { availabilityQuery, half, halfFromError, halfFromSubmit, kindsFor, skipFromAvailability, stoppedHalves } from './bulk-plan';
+import { availabilityQuery, half, halfFromError, halfFromSubmit, keepEarlier, kindsFor, skipFromAvailability, stoppedHalves } from './bulk-plan';
 
 /** At least this long between two books, so a batch never stacks searches on the trackers. */
 export const BULK_MIN_GAP_MS = 15_000;
@@ -74,7 +74,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private running: Promise<void> | null = null;
   /** Unexpected failures per bulk item in this run of the server. */
   private readonly attempts = new Map<number, number>();
-  /** What an earlier try of an item had already asked for, kept so a later failing try never loses it. */
+  /** What a try of an item asked for, kept beside the row's own copy in case saving that copy failed. */
   private readonly made = new Map<number, BulkRequestHalfResult[]>();
   private stopped = false;
   /** Replaced in tests, so pacing runs on a fake clock. */
@@ -182,8 +182,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         this.logger.warn(
           `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} errorClass=${errorClass} error="${detail}" - bulk item refused`,
         );
-        this.forget(item.id);
         await this.finishFailed(batch, item, cause.message.slice(0, 300));
+        this.forget(item.id);
         return [];
       }
       const tries = (this.attempts.get(item.id) ?? 0) + 1;
@@ -194,18 +194,25 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         );
         throw error;
       }
-      const made = this.made.get(item.id);
-      this.forget(item.id);
+      const made = this.earlierHalves(item);
       this.logger.warn(
         `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
       );
-      if (made) {
+      if (made.length > 0) {
         await this.repository.finishItem(item.id, made, null);
+        this.forget(item.id);
         return requestedIds(made);
       }
       await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
+      this.forget(item.id);
       return [];
     }
+  }
+
+  /** What earlier tries of this item asked for: the row's saved copy, else this run's own. */
+  private earlierHalves(item: BulkItemRow): BulkRequestHalfResult[] {
+    const saved = item.halves.length > 0 ? item.halves : [];
+    return keepEarlier(saved, this.made.get(item.id) ?? saved);
   }
 
   private forget(itemId: number): void {
@@ -231,8 +238,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       return [];
     }
 
-    const outcome = await this.submitItem(batch.action, item.payload, user);
-    this.made.set(item.id, outcome.halves);
+    const outcome = await this.submitItem(batch.action, item.payload, user, this.earlierHalves(item), async (halves) => {
+      this.made.set(item.id, halves);
+      await this.repository.recordHalves(item.id, halves);
+    });
     await this.repository.finishItem(item.id, outcome.halves, outcome.completionId);
     if (outcome.stop) {
       await this.repository.stopBatch(batch.id, 'selfServeLimit', () => stoppedHalves(batch.action, 'selfServeLimit'));
@@ -241,8 +250,18 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     return requestedIds(outcome.halves);
   }
 
-  /** One book: what is already there is skipped, the rest is asked for, a "complete" is tracked. */
-  async submitItem(action: BulkRequestAction, sent: BulkRequestItemPayload, user: RequestUser): Promise<ItemOutcome> {
+  /**
+   * One book: what is already there is skipped, the rest is asked for, a "complete" is tracked.
+   * `earlier` is what earlier tries of this item asked for; `record` saves the requests before the
+   * tracking, the step that can still fail once they exist.
+   */
+  async submitItem(
+    action: BulkRequestAction,
+    sent: BulkRequestItemPayload,
+    user: RequestUser,
+    earlier: readonly BulkRequestHalfResult[] = [],
+    record?: (halves: BulkRequestHalfResult[]) => Promise<void>,
+  ): Promise<ItemOutcome> {
     const payload = await this.withDefaultLanguage(sent, user);
     const kinds = kindsFor(action);
     const availability = await this.requests.checkAvailability(
@@ -296,7 +315,11 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     }
     for (const kind of kinds) if (!halves.has(kind)) halves.set(kind, half(kind, { reason: 'selfServeLimit' }));
 
-    const ordered = kinds.map((kind) => halves.get(kind)!);
+    const ordered = keepEarlier(
+      earlier,
+      kinds.map((kind) => halves.get(kind)!),
+    );
+    await record?.(ordered);
     const completionId =
       action === 'complete'
         ? await this.startCompletion(payload, ordered, user).catch((error: unknown) => {

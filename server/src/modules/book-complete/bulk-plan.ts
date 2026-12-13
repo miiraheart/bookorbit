@@ -78,3 +78,15 @@ export function halfFromError(mediaKind: BookRequestMediaKind, error: unknown): 
 export function stoppedHalves(action: BulkRequestAction, reason: BulkSkipReason): BulkRequestHalfResult[] {
   return kindsFor(action).map((mediaKind) => half(mediaKind, { reason }));
 }
+
+/**
+ * This item's own earlier requests stay "requested": a later try finds them through the
+ * availability check, which reads them as somebody's request already there, or fails before asking.
+ */
+export function keepEarlier(earlier: readonly BulkRequestHalfResult[], later: BulkRequestHalfResult[]): BulkRequestHalfResult[] {
+  return later.map((laterHalf) => {
+    const before = earlier.find((half) => half.mediaKind === laterHalf.mediaKind);
+    const ownRequest = before?.outcome === 'requested' && before.requestId !== null;
+    return ownRequest && (laterHalf.requestId === before.requestId || laterHalf.outcome === 'failed') ? before : laterHalf;
+  });
+}

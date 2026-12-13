@@ -139,4 +139,15 @@ describe('ReadAlongBookStatesService pruning', () => {
     expect(pairs.state.store.pairs['2254']).toBeDefined();
     expect(pairs.state.writes).toBe(0);
   });
+
+  it('still refreshes the states when pruning fails, and says so', async () => {
+    const { service, pairs, saved } = setup();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    pairs.repo.pruneGoneAudiobooks = () => Promise.reject(new Error('lock wait timeout'));
+
+    await service.refresh();
+
+    expect(saved.value).toMatchObject({ version: 2, pairs: [[2254, 2699, true]] });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[read_aloud\.pairs_prune\] \[fail\] .*error="lock wait timeout"/));
+  });
 });

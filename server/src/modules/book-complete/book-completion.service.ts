@@ -21,7 +21,14 @@ import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.servic
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
 import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
-import { LINK_SKIPPED_NO_ACCESS, nextCompletionStep, NO_PERMISSION_READ_ALONG, readAlongProgress, type CompletionSnapshot } from './completion-steps';
+import {
+  LINK_SKIPPED_NO_ACCESS,
+  LINK_SKIPPED_NO_PERMISSION,
+  nextCompletionStep,
+  NO_PERMISSION_READ_ALONG,
+  readAlongProgress,
+  type CompletionSnapshot,
+} from './completion-steps';
 
 const TICK_MS = 60_000;
 
@@ -156,11 +163,13 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       return;
     }
 
-    if (this.refusedRecently(row, snapshot.now)) return;
+    // An account that can no longer be used is said as such before anything is made on its behalf;
+    // waiting for requests and following a job already started go on above without it.
     if (!user) {
-      await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' }, true);
+      await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' });
       return;
     }
+    if (this.refusedRecently(row, snapshot.now)) return;
     const ids = { ebookBookId: step.ebookBookId, audiobookBookId: step.audiobookBookId };
     if (step.kind === 'link') {
       let outcome: SameWorkLinkOutcome;
@@ -169,8 +178,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       } catch (error) {
         // A book or a group member this person cannot edit: the same refusal as linking by hand, and
         // pairing needs no link, so it is skipped and said, the rest goes on.
+        // Access changed between the check and the write: the next pass reads the skip afresh.
         if (error instanceof ForbiddenException || error instanceof NotFoundException || error instanceof ConflictException) {
-          await this.save(row, { ...ids, state: 'linking', reason: LINK_SKIPPED_NO_ACCESS });
+          await this.save(row, { ...ids, state: 'linking', reason: null });
           return;
         }
         await this.save(row, { ...ids, state: 'attention', reason: this.refusal('LINK_REFUSED', error) }, true);
@@ -243,22 +253,33 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       readAlongMade,
       epubFileId,
       bothLandedAt: row.bothLandedAt,
-      mayLink: user !== null && canEditBookLinks(user),
-      linkRefused: row.reason === LINK_SKIPPED_NO_ACCESS,
-      mayReadAlong: user !== null && canGenerateReadAlong(user),
+      linkSkip:
+        both && ebookBookId !== audiobookBookId && !linked && !ebookRequest && !audiobookRequest
+          ? await this.linkSkipFor(ebookBookId, audiobookBookId, user)
+          : null,
+      // Without an account no right is read: the steps that need one stop at the account check.
+      mayReadAlong: user === null || canGenerateReadAlong(user),
       now: this.now(),
     };
+  }
+
+  /** Why this person cannot make the link now, decided every pass so a later reason never hides it. */
+  private async linkSkipFor(shelfBookId: number, newBookId: number, user: RequestUser | null): Promise<CompletionSnapshot['linkSkip']> {
+    if (user === null) return null;
+    if (!canEditBookLinks(user)) return LINK_SKIPPED_NO_PERMISSION;
+    return (await this.links.canLinkSameWorkAs(shelfBookId, newBookId, user)) ? null : LINK_SKIPPED_NO_ACCESS;
   }
 
   /**
    * A pair, link or read-along this service was refused waits a few hours before it is tried again.
    * Editions import pairing would not link are looked at every pass, so linking them by hand carries on at once,
-   * and so is a missing permission, so a right granted later carries on at once too.
+   * and so is a missing permission or an account that could not be used, so either coming back
+   * carries on at once too.
    */
   private refusedRecently(row: CompletionRow, now: Date): boolean {
     if (row.state !== 'attention') return false;
     const fromImport = row.reason?.startsWith('NOT_LINKED') && !LINK_REFUSALS_OF_THIS_SERVICE.has(row.reason);
-    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG;
+    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE';
     return !everyPass && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
   }
 

@@ -22,10 +22,12 @@ export interface CompletionSnapshot {
   readAlongMade: boolean;
   /** When both books were first seen on the shelf. */
   bothLandedAt: Date | null;
-  /** The requester may link books by hand (edit book details). */
-  mayLink: boolean;
-  /** A link this service tried was refused for a book the requester cannot edit: pairing goes on without it. */
-  linkRefused: boolean;
+  /**
+   * Why the link this service would make is left out, read afresh every pass for two shelf books
+   * not yet linked: the requester may not link books, or cannot edit one of them or their group.
+   * Null when it may link, or when no link is to be made by this service.
+   */
+  linkSkip: LinkSkip | null;
   /** The requester may pair books and build read-alongs by hand. */
   mayReadAlong: boolean;
   now: Date;
@@ -43,10 +45,12 @@ export const LINK_GRACE_MS = 15 * 60_000;
 
 const ENDED = new Set(['failed', 'cancelled', 'rejected']);
 
+export type LinkSkip = 'LINK_SKIPPED_NO_PERMISSION' | 'LINK_SKIPPED_NO_ACCESS';
+
 /** Linking was left out because the requester may not link books; pairing went on without it. */
-export const LINK_SKIPPED_NO_PERMISSION = 'LINK_SKIPPED_NO_PERMISSION';
+export const LINK_SKIPPED_NO_PERMISSION: LinkSkip = 'LINK_SKIPPED_NO_PERMISSION';
 /** Linking was refused because the requester cannot edit one of the books or their group; pairing went on without it. */
-export const LINK_SKIPPED_NO_ACCESS = 'LINK_SKIPPED_NO_ACCESS';
+export const LINK_SKIPPED_NO_ACCESS: LinkSkip = 'LINK_SKIPPED_NO_ACCESS';
 /** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
 
@@ -81,8 +85,8 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
     }
     // Both were on the shelf before anything was asked, so no import will link them: this does,
     // when the requester may. Pairing never needs a link, so without that right it goes on unlinked.
-    if (snapshot.mayLink && !snapshot.linkRefused) return { kind: 'link', ebookBookId, audiobookBookId };
-    note = snapshot.linkRefused ? LINK_SKIPPED_NO_ACCESS : LINK_SKIPPED_NO_PERMISSION;
+    if (snapshot.linkSkip === null) return { kind: 'link', ebookBookId, audiobookBookId };
+    note = snapshot.linkSkip;
   } else if (!snapshot.linked) {
     const refusal = [snapshot.ebookRequest?.failureCode, snapshot.audiobookRequest?.failureCode].find((code) => code?.startsWith('NOT_LINKED'));
     if (refusal) return { kind: 'settle', state: 'attention', reason: refusal, jobId: null };

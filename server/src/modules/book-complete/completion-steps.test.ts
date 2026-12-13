@@ -26,8 +26,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     job: null,
     readAlongMade: false,
     bothLandedAt: null,
-    mayLink: true,
-    linkRefused: false,
+    linkSkip: null,
     mayReadAlong: true,
     now: NOW,
     ...overrides,
@@ -58,19 +57,23 @@ describe('nextCompletionStep', () => {
     const onShelf = { ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20 };
 
     it('pairs editions both on the shelf without linking them when the requester may not link, and says so', () => {
-      expect(nextCompletionStep(snapshot({ ...onShelf, mayLink: false }))).toEqual({
+      expect(nextCompletionStep(snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION }))).toEqual({
         kind: 'pair',
         ebookBookId: 10,
         audiobookBookId: 20,
         note: LINK_SKIPPED_NO_PERMISSION,
       });
-      expect(nextCompletionStep(snapshot({ ...onShelf, mayLink: false, pairedEbookBookId: 10 }))).toEqual({
+      expect(nextCompletionStep(snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION, pairedEbookBookId: 10 }))).toEqual({
         kind: 'build',
         ebookBookId: 10,
         audiobookBookId: 20,
         note: LINK_SKIPPED_NO_PERMISSION,
       });
-      expect(nextCompletionStep(snapshot({ ...onShelf, mayLink: false, pairedEbookBookId: 10, job: { id: 'j', status: 'completed' } }))).toEqual({
+      expect(
+        nextCompletionStep(
+          snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION, pairedEbookBookId: 10, job: { id: 'j', status: 'completed' } }),
+        ),
+      ).toEqual({
         kind: 'settle',
         state: 'ready',
         reason: LINK_SKIPPED_NO_PERMISSION,
@@ -79,7 +82,7 @@ describe('nextCompletionStep', () => {
     });
 
     it('pairs without linking once a link was refused for a book the requester cannot edit, and keeps saying so', () => {
-      expect(nextCompletionStep(snapshot({ ...onShelf, linkRefused: true }))).toEqual({
+      expect(nextCompletionStep(snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_ACCESS }))).toEqual({
         kind: 'pair',
         ebookBookId: 10,
         audiobookBookId: 20,
@@ -97,14 +100,17 @@ describe('nextCompletionStep', () => {
     });
 
     it('still waits for import pairing to link requested editions, which the link permission does not change', () => {
-      expect(nextCompletionStep(snapshot({ ...landed, mayLink: false, bothLandedAt: NOW }))).toMatchObject({ kind: 'wait', state: 'linking' });
+      expect(nextCompletionStep(snapshot({ ...landed, linkSkip: LINK_SKIPPED_NO_PERMISSION, bothLandedAt: NOW }))).toMatchObject({
+        kind: 'wait',
+        state: 'linking',
+      });
     });
 
     it('stops before pairing and before building when the requester may not make read-alongs', () => {
       const stop = { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
       expect(nextCompletionStep(snapshot({ ...landed, linked: true, mayReadAlong: false }))).toEqual(stop);
       expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, mayReadAlong: false }))).toEqual(stop);
-      expect(nextCompletionStep(snapshot({ ...onShelf, mayLink: false, mayReadAlong: false }))).toEqual(stop);
+      expect(nextCompletionStep(snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION, mayReadAlong: false }))).toEqual(stop);
       const sameBook = { ebookRequest: null, ebookBookId: 10, audiobookRequest: request('available', 10) };
       expect(nextCompletionStep(snapshot({ ...sameBook, mayReadAlong: false }))).toEqual(stop);
     });

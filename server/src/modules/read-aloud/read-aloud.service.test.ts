@@ -128,6 +128,16 @@ describe('read-aloud HTTP contract', () => {
     const bad = await validate(plainToInstance(ResyncReadAloudJobDto, { decisions: { chapters: { 'OEBPS/c1.xhtml': 'maybe' } } }));
     expect(bad).not.toEqual([]);
   });
+
+  it.each([
+    ['no decisions at all', {}],
+    ['null decisions', { decisions: null }],
+    ['decisions that are not an object', { decisions: 'all' }],
+    ['decisions without chapters', { decisions: {} }],
+  ])('refuses a re-sync with %s at the boundary, so it answers 400 instead of failing inside', async (_label, body) => {
+    const errors = await validate(plainToInstance(ResyncReadAloudJobDto, body));
+    expect(errors).not.toEqual([]);
+  });
 });
 
 describe('ReadAloudService.capability', () => {

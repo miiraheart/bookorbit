@@ -79,8 +79,19 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
   }
 
   /** Before each refresh, so a pair never outlives its audiobook's record. */
+  /** Never stops the refresh: a failed prune is logged and the states are built from the store as it is. */
   private async pruneGoneAudiobooks(): Promise<void> {
-    const { removed, moved } = await this.pairs.pruneGoneAudiobooks();
+    const startedAt = Date.now();
+    let result: Awaited<ReturnType<ReadAloudPairsRepository['pruneGoneAudiobooks']>>;
+    try {
+      result = await this.pairs.pruneGoneAudiobooks();
+    } catch (err) {
+      this.logger.warn(
+        `[read_aloud.pairs_prune] [fail] durationMs=${Date.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - pairs not pruned, states refreshed anyway`,
+      );
+      return;
+    }
+    const { removed, moved } = result;
     if (removed.length === 0 && moved.length === 0) return;
     this.index.invalidate();
     this.logger.log(
