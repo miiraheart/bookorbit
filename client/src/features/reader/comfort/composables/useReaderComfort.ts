@@ -93,7 +93,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     if (lineWidth.value === null || activeComfort.value.maxLineChars === null) return undefined
     const columns = height.value > width.value ? 1 : columnCap.value
     const gap = options.shouldApplyStyles.value ? readerState.state.value.gap : FOLIATE_DEFAULT_GAP
-    return inlineSizeForLine({ lineWidth: lineWidth.value, flow: rendererFlow.value, columns, gap })
+    return inlineSizeForLine({
+      lineWidth: lineWidth.value,
+      flow: rendererFlow.value,
+      columns,
+      gap,
+      hostWidth: width.value,
+      pageCap: readerState.state.value.maxInlineSize,
+    })
   })
 
   function rendererOptions(): ApplyReaderStateOptions {

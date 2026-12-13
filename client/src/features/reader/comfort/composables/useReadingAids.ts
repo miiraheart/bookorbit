@@ -122,7 +122,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
 
   function handlePointer(event: PointerEvent) {
     if (options.narrating()) return
-    const target = event.target instanceof Element ? event.target : null
+    // A chapter's elements come from its frame's realm, where `instanceof Element` is always false.
+    const target = (event.target as Node | null)?.nodeType === 1 ? (event.target as Element) : null
     const doc = target?.ownerDocument ?? (event.currentTarget as Document)
     pointer = { doc, x: event.clientX, y: event.clientY, target }
     const block = focusBlockOf(target)

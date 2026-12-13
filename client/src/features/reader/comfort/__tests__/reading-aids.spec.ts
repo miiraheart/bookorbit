@@ -15,7 +15,7 @@ import type { FoliateRenderer } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { useReadingAids } from '../composables/useReadingAids'
 import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, markDivBlocks, setLineFocus } from '../lib/comfort-css'
-import { inlineSizeForLine } from '../lib/line-length'
+import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 
 const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
 const opacity = (id: string) => getComputedStyle(document.getElementById(id)!).opacity
@@ -175,6 +175,33 @@ describe('reading aids', () => {
       expect(reading.band.value).toMatchObject({ left: 20 + 500, width: 440 })
     })
 
+    it('finds the column for a pointer over a chapter in its own frame (another realm)', () => {
+      vi.restoreAllMocks()
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      frame.getBoundingClientRect = () => rect(20, 66, 960, 580)
+      const chapter = frame.contentDocument!
+      chapter.body.innerHTML = '<p id="b"><span id="w">Two</span></p>'
+      const word = chapter.getElementById('w')!
+      expect(word instanceof Element).toBe(false)
+      chapter.getElementById('b')!.getClientRects = () => [rect(0, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
+      const reading = useReadingAids({
+        comfort: () => comfort,
+        css: () => '',
+        docs: () => [chapter],
+        host: () => host,
+        allowsBionic: () => true,
+        narrating: () => false,
+        narrated: () => null,
+        scrolled: () => false,
+      })
+      reading.attach(chapter)
+      const PointerCtor = (chapter.defaultView as unknown as { PointerEvent?: typeof PointerEvent }).PointerEvent ?? PointerEvent
+      word.dispatchEvent(new PointerCtor('pointermove', { bubbles: true, clientX: 600, clientY: 100 }))
+      expect(reading.band.value).toMatchObject({ left: 20 + 500, width: 440 })
+      frame.remove()
+    })
+
     it('veils nothing when the line is off screen', () => {
       narrating = true
       const reading = aids(host)
@@ -188,12 +215,56 @@ describe('reading aids', () => {
 })
 
 describe('line length', () => {
-  it('turns a text width into the renderer page width for each layout', () => {
-    expect(inlineSizeForLine({ lineWidth: 600, flow: 'scrolled', columns: 2, gap: 0.05 })).toBe(600)
-    const single = inlineSizeForLine({ lineWidth: 600, flow: 'paginated', columns: 1, gap: 0.05 })
-    expect(single * (1 - 0.05 / 0.95)).toBeCloseTo(600, 0)
-    const spread = inlineSizeForLine({ lineWidth: 600, flow: 'paginated', columns: 2, gap: 0.05 })
-    expect((spread * 2) / 2 - (0.05 / 0.95) * spread * 2).toBeCloseTo(600, 0)
+  /** The text column paginator.js lays out for a given `max-inline-size` (its `beforeRender`). */
+  function paginatedText(size: number, hostWidth: number, columns: number, gap: number): number {
+    const box = Math.min(hostWidth * (1 - gap), size * columns)
+    const divisor = Math.min(columns, Math.ceil(box / size))
+    return box / divisor - (gap / (1 - gap)) * box
+  }
+
+  it('turns a text width into the renderer page width, in scrolled and paginated views', () => {
+    const base = { gap: 0.05, hostWidth: 2560, pageCap: 1600 }
+    expect(inlineSizeForLine({ ...base, lineWidth: 600, flow: 'scrolled', columns: 2 })).toBe(600)
+    for (const columns of [1, 2]) {
+      const size = inlineSizeForLine({ ...base, lineWidth: 600, flow: 'paginated', columns })
+      expect(paginatedText(size, base.hostWidth, columns, base.gap)).toBeCloseTo(600, 0)
+    }
+  })
+
+  it('never lets text run past the limit when the paginator shows fewer columns than asked', () => {
+    const size = inlineSizeForLine({ lineWidth: 400, flow: 'paginated', columns: 2, gap: 0.2, hostWidth: 800, pageCap: 720 })
+    expect(paginatedText(size, 800, 2, 0.2)).toBeLessThanOrEqual(400.5)
+    for (const lineWidth of [240, 400, 560, 800])
+      for (const hostWidth of [390, 800, 1024, 1440, 2560])
+        for (const columns of [1, 2])
+          for (const gap of [0.05, 0.07, 0.2])
+            for (const pageCap of [400, 720, 1600]) {
+              const limit = inlineSizeForLine({ lineWidth, flow: 'paginated', columns, gap, hostWidth, pageCap })
+              expect(paginatedText(limit, hostWidth, columns, gap)).toBeLessThanOrEqual(lineWidth + 0.5)
+            }
+  })
+
+  it('counts the chapter letter and word spacing while the probe is still in the page', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>Text</p>'
+    const view = doc.defaultView!
+    vi.spyOn(view, 'getComputedStyle').mockImplementation((el) => {
+      const live = (value: string) => ((el as Element).isConnected ? value : '')
+      return {
+        get letterSpacing() {
+          return live('3px')
+        },
+        get wordSpacing() {
+          return live('6px')
+        },
+      } as CSSStyleDeclaration
+    })
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 240, 0))
+    expect(measureLineWidth(doc, 30)).toBe(240 + 30 * 3 + 5 * 6)
+    vi.restoreAllMocks()
+    frame.remove()
   })
 
   it('caps the renderer page width at the line limit, never below the large text floor', () => {
