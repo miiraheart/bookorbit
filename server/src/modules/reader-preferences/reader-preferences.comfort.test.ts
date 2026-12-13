@@ -68,6 +68,14 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     });
   });
 
+  it('keeps a stored highlight unit when an older client saves a full epub object without it', async () => {
+    repo.findAllDefaults.mockResolvedValueOnce([{ formatGroup: 'epub', settings: { ...EPUB_READER_DEFAULTS, readAlongHighlightUnit: 'word' } }]);
+    const older: Record<string, unknown> = { ...EPUB_READER_DEFAULTS, fontSize: 21 };
+    delete older.readAlongHighlightUnit;
+    await service.upsertDefault(user.id, 'epub', older);
+    expect(repo.upsertDefault.mock.calls[0]?.[2]).toMatchObject({ fontSize: 21, readAlongHighlightUnit: 'word' });
+  });
+
   it('lets a full PUT that carries the comfort keys replace them', async () => {
     await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 2 });
     expect(repo.findAllDefaults).not.toHaveBeenCalled();
