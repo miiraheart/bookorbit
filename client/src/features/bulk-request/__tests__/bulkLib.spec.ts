@@ -123,4 +123,11 @@ describe('complete book progress', () => {
     expect(completionOpen(at('ready'))).toBe(false)
     expect(completionOpen(at('attention'))).toBe(false)
   })
+
+  it('keeps following a stopped one while its read-along is still being built, so its end shows without a reload', () => {
+    const at = (readAlong: BookCompletion['readAlong']) => ({ state: 'failed', readAlong }) as BookCompletion
+    expect(completionOpen(at('building'))).toBe(true)
+    expect(completionOpen(at('queued'))).toBe(true)
+    expect(completionOpen(at('ready'))).toBe(false)
+  })
 })

@@ -1,6 +1,8 @@
 import { BOOK_COMPLETION_TERMINAL_STATES, type BookCompletion, type BookCompletionHalf } from '@bookorbit/types'
 
+/** Still worth reading again: under way, or stopped while its read-along job still runs. */
 export function completionOpen(completion: BookCompletion): boolean {
+  if (completion.readAlong === 'queued' || completion.readAlong === 'building') return true
   return !BOOK_COMPLETION_TERMINAL_STATES.includes(completion.state)
 }
 
