@@ -8889,7 +8889,7 @@
               "source_changed": "Un fichier sélectionné a changé après le démarrage de la tâche.",
               "invalid_source": "Impossible de lire l'EPUB ou le livre audio sélectionné.",
               "unsupported_language": "Le modèle vocal ne prend pas en charge la langue sélectionnée.",
-              "language_required": "Le livre n'a pas de langue indiquée, sa lecture synchronisée n'a donc pas été lancée. Indiquez la langue dans les détails du livre, puis relancez la lecture synchronisée.",
+              "language_required": "Le livre audio n'a pas de langue indiquée, sa lecture synchronisée n'a donc pas été lancée. Indiquez la langue dans les détails du livre audio, puis relancez la lecture synchronisée.",
               "insufficient_storage": "L'espace disque libre est insuffisant pour terminer.",
               "audio_processing_failed": "Impossible de préparer le livre audio.",
               "model_download_failed": "Impossible de télécharger le modèle vocal.",

@@ -178,7 +178,7 @@ describe('NotificationItem', () => {
 
       expect(wrapper.text()).toContain('Read-along failed: Dune')
       expect(wrapper.text()).toContain(String(en.book.detail.files.readAloud.errors.job.language_required))
-      expect(wrapper.text()).toContain("Set the language in the book's details")
+      expect(wrapper.text()).toContain("Set the language in the audiobook's details")
     })
 
     it('keeps the server copy for a notification stored before the title was sent', async () => {
