@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 
@@ -227,6 +228,31 @@ describe('ReadAloudPairsRepository.pruneGoneAudiobooks', () => {
 
     expect(result.moved).toEqual([[20, 30]]);
     expect(JSON.parse(state.value!).pairs['30']).toMatchObject({ ebookBookId: 2614 });
+  });
+
+  it('logs every removed pair whole, one line each, before the write, however many there are', async () => {
+    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    const hash = 'f'.repeat(64);
+    setReadAlongPair(store, 20, { ...entry, fileHash: hash, language: 'fr', source: 'manual' });
+    setReadAlongPair(store, 21, { ...entry, ebookBookId: 2615, fileHash: hash, language: 'fr', source: 'accepted' });
+    const { db, executeResults } = makeDb(JSON.stringify(store));
+    executeResults.push([fate(20, false), fate(21, false)], [fate(20, false), fate(21, false)]);
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
+
+    await new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks();
+
+    const pruned = lines.filter((line) => line.startsWith('[read_aloud.pairs_prune] [start]'));
+    expect(pruned).toHaveLength(2);
+    for (const [line, ebookBookId] of [
+      [pruned[0]!, 2614],
+      [pruned[1]!, 2615],
+    ] as const) {
+      expect(line).toContain(hash);
+      expect(line).toContain(`ebookBookId=${ebookBookId}`);
+      expect(line).toContain('pairedAt=2026-11-26T10:00:00.000Z');
+      expect(line).toContain('language=fr');
+    }
   });
 
   it('writes nothing while every audiobook is there', async () => {

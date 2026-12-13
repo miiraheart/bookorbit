@@ -3,7 +3,6 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ReadAlongPair } from '@bookorbit/types';
 
-import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
@@ -169,9 +168,10 @@ export class ReadAloudPairsRepository {
     if (![...first.values()].some((fate) => !fate.exists)) return { removed: [], moved: [] };
     return this.update(async (store, tx) => {
       const result = pruneGoneAudiobooks(store, await this.findFates(storeKeys(store), tx));
-      if (result.removed.length > 0) {
+      // One line per pair, every field, so a removal can be put back by hand from the log.
+      for (const pair of result.removed) {
         this.logger.log(
-          `[read_aloud.pairs_prune] [start] removed=${result.removed.length} pairs="${sanitizeLogValue(JSON.stringify(result.removed))}" - pairs of deleted audiobooks being removed`,
+          `[read_aloud.pairs_prune] [start] audiobookBookId=${pair.audiobookBookId} ebookBookId=${pair.ebookBookId} ebookFileId=${pair.ebookFileId} fileHash=${pair.fileHash ?? 'none'} pairedAt=${pair.pairedAt} pairedBy=${pair.pairedBy ?? 'none'} source=${pair.source ?? 'manual'} language=${pair.language ?? 'none'} - pair of a deleted audiobook being removed`,
         );
       }
       return result;
