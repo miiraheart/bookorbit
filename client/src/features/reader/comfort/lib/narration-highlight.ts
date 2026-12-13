@@ -1,4 +1,5 @@
 import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
+import { BIONIC_CLASS } from './bionic'
 import { readableAlpha, rgba } from './contrast'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
@@ -85,7 +86,7 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     `${at(`:is(${active}, ${sentence}) :not(${word}):not(${active})`)} { background-color: transparent !important; }`,
     `${strong.join(', ')} { ${strongDeclarations(style, t.color, t.strong)} }`,
   ]
-  if (style === 'bold') rules.push(`${strong.map((s) => `${s} *`).join(', ')} { font-weight: 700 !important; }`)
+  if (style === 'bold') rules.push(`${strong.map((s) => `${s} *:not(b.${BIONIC_CLASS})`).join(', ')} { font-weight: 700 !important; }`)
   if (unit === 'sentence-word') {
     rules.push(
       `${at(`${sentence}:not(${active})`)} { background-color: ${t.soft} !important; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,

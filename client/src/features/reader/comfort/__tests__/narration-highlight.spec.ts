@@ -159,6 +159,20 @@ describe('narration highlight', () => {
     expect(lit('s')).toBe(sentenceTinted)
   })
 
+  it('keeps bold word starts heavier than the rest of a word lit in bold', () => {
+    render(
+      `<p><span id="s" class="bo-read-along-sentence"><span id="w0" class="${ACTIVE} bo-read-along-word"><b id="head" class="bo-bionic" data-bo-inert="">won</b><span id="tail">derful</span></span></span></p>`,
+      pageOf('cream', false),
+      {
+        readAlongHighlightStyle: 'bold',
+        readAlongHighlightUnit: 'word',
+      },
+    )
+    const weight = (id: string) => getComputedStyle(document.getElementById(id)!).fontWeight
+    expect(weight('tail')).toBe('700')
+    expect(Number(weight('head'))).toBeGreaterThan(700)
+  })
+
   it('keeps text on the default highlight readable in every built-in theme', () => {
     for (const theme of themes) {
       for (const mode of [theme.light, theme.dark]) {
