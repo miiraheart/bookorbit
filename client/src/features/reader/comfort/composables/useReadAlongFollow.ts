@@ -50,7 +50,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let view: FollowView | null = null
   let lastSentence: Element | null = null
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
-  let ownScroll: { target: number; until: number } | null = null
+  let ownScroll: { from: number; target: number; until: number } | null = null
   const listened = new WeakSet<EventTarget>()
 
   function renderer(): FollowRenderer | null {
@@ -74,7 +74,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     const top = chapterTop(el, r) + rect.top
     const offset = followOffset({ top, height: rect.height, viewport: r.size ?? 0, content: r.viewSize ?? 0 }, options.position())
     const animated = smooth && !(options.reducedMotion ?? prefersReducedMotion)()
-    ownScroll = { target: offset, until: performance.now() + (animated ? SMOOTH_SCROLL_MS : INSTANT_SCROLL_MS) }
+    ownScroll = { from: r.start ?? 0, target: offset, until: performance.now() + (animated ? SMOOTH_SCROLL_MS : INSTANT_SCROLL_MS) }
     r.scrollToOffset(offset, animated)
   }
 
@@ -115,9 +115,20 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   function onRelocate(reason: string | undefined) {
     const r = renderer()
     if (reason !== 'scroll' || !r || !options.active() || paused.value) return
-    if (ownScroll && performance.now() < ownScroll.until) return
-    if (ownScroll && Math.abs((r.start ?? 0) - ownScroll.target) <= SCROLL_TOLERANCE_PX) return
-    handleUserScroll()
+    if (!isOwnScroll(r.start ?? 0)) handleUserScroll()
+  }
+
+  /**
+   * At the follower's target, or still on the way there while a smooth centring may run. Anywhere
+   * else, even inside that time, the reader moved the view.
+   */
+  function isOwnScroll(position: number): boolean {
+    if (!ownScroll) return false
+    if (Math.abs(position - ownScroll.target) <= SCROLL_TOLERANCE_PX) return true
+    if (performance.now() >= ownScroll.until) return false
+    const low = Math.min(ownScroll.from, ownScroll.target) - SCROLL_TOLERANCE_PX
+    const high = Math.max(ownScroll.from, ownScroll.target) + SCROLL_TOLERANCE_PX
+    return position >= low && position <= high
   }
 
   /** Watches a chapter document or the view itself for the reader's own scrolling. */

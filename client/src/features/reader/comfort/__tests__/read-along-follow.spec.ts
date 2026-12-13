@@ -144,6 +144,19 @@ describe('read-along following', () => {
     now.mockRestore()
   })
 
+  it('pauses for a scrollbar drag that ends while a smooth centring could still run', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    view.renderer!.start = target + 900
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
   it('stays out of the way when read-along is not leading a scrolled view', () => {
     const { follow, view, scrollToOffset } = setup(false)
     view.dispatchEvent(new Event('wheel'))
