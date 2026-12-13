@@ -3,57 +3,18 @@ import { nextTick, ref } from 'vue'
 import type { FoliateNarratedChapter } from '../../epub/composables/useFoliate'
 import { useLyricsChapter } from '../composables/useLyricsChapter'
 
-// @ts-expect-error public Foliate asset has no TypeScript declarations.
-import { EPUB } from '../../../../../public/assets/foliate/epub.js'
-
-function smil(chapter: string, sentences: number[]): string {
-  const seqs = sentences.map((count, s) => {
-    const pars = Array.from(
-      { length: count },
-      (_, w) =>
-        `<par><text src="${chapter}.xhtml#${chapter}-s${s}-w${w}"/><audio src="${chapter}.mp4" clipBegin="${s + w * 0.2}s" clipEnd="${s + w * 0.2 + 0.1}s"/></par>`,
-    ).join('')
-    return `<seq epub:textref="${chapter}.xhtml#${chapter}-s${s}">${pars}</seq>`
-  })
-  return `<?xml version="1.0"?><smil xmlns="http://www.w3.org/ns/SMIL" xmlns:epub="http://www.idpf.org/2007/ops"><body><seq epub:textref="${chapter}.xhtml">${seqs.join('')}</seq></body></smil>`
-}
-
-class QuietAudio extends EventTarget {
-  static count = 0
-  paused = true
-  readyState = 0
-  currentTime = 0
-  play() {
-    return Promise.resolve()
-  }
-  pause() {}
-  load() {}
-  removeAttribute() {}
-  setAttribute() {}
-  constructor() {
-    super()
-    QuietAudio.count++
-  }
-}
+import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
+import { startMediaOverlayWithFallback } from '../../media-overlay/lib/media-overlay-start'
+import { audio, FakeAudio, flush, fragment, installFakeMedia, makeBook, wordSmil } from '../../media-overlay/lib/media-overlay-engine.fixture'
+import { fragmentId } from '../lib/lyrics'
 
 describe('the narrated chapter the engine gives the lyrics view', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
+  installFakeMedia()
 
   it('lists the items of the chapter being played, with their sentences, and loads its document', async () => {
-    const files = new Map([['OPS/c1.smil', smil('c1', [2, 1])]])
-    const book = new EPUB({
-      loadText: async (src: string) => files.get(src) ?? null,
-      loadBlob: async (src: string) => new Blob([src]),
-      getSize: () => 0,
-    })
+    const { book, overlay } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2, 1]) }])
     const doc = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>', 'application/xhtml+xml')
-    const createDocument = vi.fn<() => Promise<Document>>(async () => doc)
-    book.sections = [{ id: 'OPS/c1.xhtml', createDocument, mediaOverlay: { id: 'c1_overlay', href: 'OPS/c1.smil' } }]
-    book.media = {}
-    vi.stubGlobal('Audio', QuietAudio)
-    const overlay = book.getMediaOverlay()
+    book.sections[0].createDocument = vi.fn<() => Promise<Document>>(async () => doc)
     expect(overlay.narratedChapter()).toBeNull()
 
     await overlay.start(0)
@@ -68,29 +29,89 @@ describe('the narrated chapter the engine gives the lyrics view', () => {
     expect(await chapter.loadDocument()).toBe(doc)
     overlay.stop()
   })
+})
 
-  it('moves a running narration to a tapped line on the same audio element, without stopping', async () => {
-    const files = new Map([['OPS/c1.smil', smil('c1', [2, 1])]])
-    const book = new EPUB({
-      loadText: async (src: string) => files.get(src) ?? null,
-      loadBlob: async (src: string) => new Blob([src]),
-      getSize: () => 0,
-    })
-    book.sections = [{ id: 'OPS/c1.xhtml', mediaOverlay: { id: 'c1_overlay', href: 'OPS/c1.smil' } }]
-    book.media = {}
-    vi.stubGlobal('Audio', QuietAudio)
-    QuietAudio.count = 0
-    const overlay = book.getMediaOverlay()
-    const highlights: string[] = []
-    const states: string[] = []
-    overlay.addEventListener('highlight', (e: Event) => highlights.push((e as CustomEvent<{ text: string }>).detail.text))
-    overlay.addEventListener('statechange', (e: Event) => states.push((e as CustomEvent<{ state: string }>).detail.state))
-    await overlay.start(0)
-    await overlay.start(0, (item: { text: string }) => item.text.endsWith('#c1-s1-w0'))
-    expect(QuietAudio.count).toBe(1)
-    expect(highlights.at(-1)).toBe('OPS/c1.xhtml#c1-s1-w0')
-    expect(states).not.toContain('ended')
-    overlay.stop()
+describe('a tap on a lyrics line, through the session a tap uses', () => {
+  installFakeMedia()
+  const session = useMediaOverlay()
+  const BOOK = { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never
+
+  afterEach(() => session.stop())
+
+  // What ReaderView's jumpToLyricsLine does through beginNarration, for the section the lines were built for.
+  function tap(overlay: Parameters<typeof session.start>[0], section: number, target: string) {
+    const id = fragmentId(target)
+    return session.start(
+      overlay,
+      () =>
+        startMediaOverlayWithFallback(
+          overlay,
+          section,
+          (item) => fragmentId(item.text) === id,
+          () => session.isActive.value,
+        ),
+      BOOK,
+    )
+  }
+
+  async function playing(chapters: { name: string; smil: string }[]) {
+    const made = makeBook(chapters)
+    await session.start(made.overlay, () => made.overlay.start(0), BOOK)
+    audio().loaded()
+    await flush()
+    return made
+  }
+
+  it('moves narration to the tapped word on the same audio element, keeping the sleep timer', async () => {
+    const { overlay, events } = await playing([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2, 2]) }])
+    session.sleepTimer.startTimer(15)
+    await tap(overlay, 0, 'OPS/c1.xhtml#c1-s1-w1')
+    expect(FakeAudio.instances).toHaveLength(1)
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s1-w1')
+    expect(audio().paused).toBe(false)
+    expect(session.sleepTimer.activeMinutes.value).toBe(15)
+  })
+
+  it('plays from the tapped line when narration was paused', async () => {
+    const { overlay, events } = await playing([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2, 2]) }])
+    session.pause()
+    expect(audio().paused).toBe(true)
+    await tap(overlay, 0, 'OPS/c1.xhtml#c1-s1-w0')
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s1-w0')
+    expect(audio().paused).toBe(false)
+  })
+
+  it('lands paused on the tapped line when a pause comes while the tap is looking for it', async () => {
+    const { overlay, events } = await playing([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2, 2]) }])
+    const moving = tap(overlay, 0, 'OPS/c1.xhtml#c1-s1-w0')
+    session.pause()
+    await moving
+    await flush()
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s1-w0')
+    expect(audio().paused).toBe(true)
+  })
+
+  it('plays again from the tapped line after the end of the book', async () => {
+    const { overlay, events } = await playing([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2, 2]) }])
+    audio().playTo(5)
+    await flush()
+    expect(events.state.at(-1)).toBe('ended')
+    await tap(overlay, 0, 'OPS/c1.xhtml#c1-s0-w1')
+    await flush()
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w1')
+    expect(audio().paused).toBe(false)
+    expect(events.state.at(-1)).toBe('playing')
+  })
+
+  it('jumps into the chapter the lines show, even after narration moved on to the next one', async () => {
+    const { overlay, events } = await playing([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [2, 2]) },
+      { name: 'c2', smil: wordSmil('c2', 'a.mp4', [2], 2) },
+    ])
+    await overlay.start(1)
+    expect(events.highlight.at(-1)?.sectionIndex).toBe(1)
+    await tap(overlay, 0, 'OPS/c1.xhtml#c1-s1-w0')
+    expect(events.highlight.at(-1)).toMatchObject({ text: 'OPS/c1.xhtml#c1-s1-w0', sectionIndex: 0 })
   })
 })
 
