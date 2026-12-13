@@ -133,6 +133,7 @@ const ERROR_KEYS: Record<ReadAloudErrorCode, string> = {
   source_changed: 'book.detail.files.readAloud.errors.job.source_changed',
   invalid_source: 'book.detail.files.readAloud.errors.job.invalid_source',
   unsupported_language: 'book.detail.files.readAloud.errors.job.unsupported_language',
+  language_required: 'book.detail.files.readAloud.errors.job.language_required',
   insufficient_storage: 'book.detail.files.readAloud.errors.job.insufficient_storage',
   audio_processing_failed: 'book.detail.files.readAloud.errors.job.audio_processing_failed',
   model_download_failed: 'book.detail.files.readAloud.errors.job.model_download_failed',

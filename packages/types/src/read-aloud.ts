@@ -84,6 +84,8 @@ export const READ_ALOUD_ERROR_CODES = [
   "source_changed",
   "invalid_source",
   "unsupported_language",
+  /** Refused before any job existed: no language was chosen and the book states none. */
+  "language_required",
   "insufficient_storage",
   "audio_processing_failed",
   "model_download_failed",
@@ -319,7 +321,7 @@ export const READ_ALOUD_PAIR_CHANGED_ERROR = "pair_changed";
  * neither the audiobook nor the ebook it is paired with states one. Never guessed, since aligning
  * narration against another language's model fails.
  */
-export const READ_ALOUD_LANGUAGE_REQUIRED_ERROR = "language_required";
+export const READ_ALOUD_LANGUAGE_REQUIRED_ERROR = "language_required" satisfies ReadAloudErrorCode;
 
 /** A read-along holds the source EPUB and audio plus its overlay markup. */
 export const READ_ALOUD_OUTPUT_ESTIMATE_FACTOR = 1.08;

@@ -31,6 +31,7 @@ import {
   READ_ALOUD_MAX_AUDIO_FILES,
   READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
   READ_ALOUD_QUARTZNET_LANGUAGES,
+  type ReadAloudErrorCode,
 } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -156,6 +157,11 @@ export class ReadAloudService {
   async create(bookId: number, dto: CreateReadAloudJobDto, user: RequestUser): Promise<ReadAloudJob> {
     const book = await this.books.getDetail(bookId, user);
     return this.presenter.present(await this.createForBook(book, dto, user), user);
+  }
+
+  /** Tells the person a read-along asked for on their behalf was refused before any job existed. */
+  reportRefusedBuild(bookId: number, errorCode: ReadAloudErrorCode, user: RequestUser): Promise<void> {
+    return this.notifier.notifyRefused(bookId, errorCode, user.id);
   }
 
   async refreshWorkerHealth(): Promise<void> {
