@@ -172,9 +172,10 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
   it('never gives up on a month-old complete whose read-along job still runs, and keeps following it', async () => {
     const owner = await user('expire-job');
     const where = await library();
-    const audio = await book(where, [{ format: 'm4b' }]);
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
+    // One active job per book is allowed, so each job reads its own audiobook.
     const job = async (status: 'processing' | 'awaiting_review' | 'failed') => {
+      const audio = await book(where, [{ format: 'm4b' }]);
       const [row] = await db
         .insert(schema.readAloudJobs)
         .values({
