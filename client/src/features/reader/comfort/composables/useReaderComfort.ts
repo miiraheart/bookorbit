@@ -189,6 +189,10 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   watch([follow.paused, mediaOverlay.isPlaying], () => {
     if (narrationLeads()) aids.onSentence(narratedElement())
   })
+  // Pressing play is a return to the voice, like Back to narration: a scroll before the pause no longer holds the view.
+  watch(mediaOverlay.isPlaying, (playing, was) => {
+    if (playing && !was && follow.paused.value) void follow.resume()
+  })
 
   watch(mediaOverlay.isActive, (active, wasActive) => {
     if (active && !wasActive) {
