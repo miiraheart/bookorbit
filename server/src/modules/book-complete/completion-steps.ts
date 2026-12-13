@@ -43,7 +43,7 @@ const ENDED = new Set(['failed', 'cancelled', 'rejected']);
 
 /** Linking was left out because the requester may not link books; pairing went on without it. */
 export const LINK_SKIPPED_NO_PERMISSION = 'LINK_SKIPPED_NO_PERMISSION';
-/** The requester may not pair books or build read-alongs: the requests went out, the rest is left to someone who may. */
+/** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
 
 function landed(bookId: number | null, request: RequestSnapshot | null): number | null {

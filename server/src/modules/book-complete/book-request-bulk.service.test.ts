@@ -1,4 +1,5 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, Permission } from '@bookorbit/types';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
 
 import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BookRequestBulkService } from './book-request-bulk.service';
@@ -271,6 +272,37 @@ describe('BookRequestBulkService', () => {
     });
     await joined.service.submitItem('complete', book('A'), USER);
     expect(joined.completions.start).toHaveBeenCalledWith(expect.objectContaining({ audiobook: { requestId: 77, bookId: null } }));
+  });
+
+  it('refuses "complete" up front, before any request goes out, to an account that may not make read-alongs', async () => {
+    for (const permissions of [
+      [Permission.BookRequestAccess],
+      [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud, Permission.DemoRestricted],
+    ]) {
+      const { service, repository, requests } = setup();
+      const user = { id: 7, isSuperuser: false, permissions } as never;
+      const error = await service.enqueue({ action: 'complete', items: [book('A')] }, user).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({ errorCode: GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE });
+      expect(repository.createBatch).not.toHaveBeenCalled();
+      expect(requests.checkAvailability).not.toHaveBeenCalled();
+    }
+  });
+
+  it('still takes plain requests from that account, and "complete" from one that may make read-alongs', async () => {
+    const { service, repository } = setup();
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, {
+      id: 7,
+      isSuperuser: false,
+      permissions: [Permission.BookRequestAccess],
+    } as never);
+    await service.enqueue({ action: 'complete', items: [book('B')] }, {
+      id: 7,
+      isSuperuser: false,
+      permissions: [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud],
+    } as never);
+    expect(repository.createBatch).toHaveBeenCalledTimes(2);
   });
 
   it('refuses an empty or oversized batch and hides another user batch', async () => {

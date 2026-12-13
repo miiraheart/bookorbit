@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import type { BookCompletion, BulkRequestAction, BulkRequestBatch, BulkRequestItemPayload } from '@bookorbit/types'
+import {
+  GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
+  type BookCompletion,
+  type BulkRequestAction,
+  type BulkRequestBatch,
+  type BulkRequestItemPayload,
+} from '@bookorbit/types'
+import { ApiError } from '@/lib/api-json'
 import { i18n } from '@/i18n'
 import BulkRequestDock from '../components/BulkRequestDock.vue'
 import { useBulkSelection } from '../composables/useBulkSelection'
@@ -14,6 +21,8 @@ vi.mock('../api/bulkRequest.api', () => ({
 }))
 
 const access = vi.hoisted(() => ({ readAlong: true }))
+const toasts = vi.hoisted(() => ({ error: vi.fn<(message: string) => void>() }))
+vi.mock('vue-sonner', () => ({ toast: { error: toasts.error, success: vi.fn<(message: string) => void>() } }))
 vi.mock('@/features/auth/composables/usePermissions', async () => {
   const { computed } = await import('vue')
   return {
@@ -88,6 +97,17 @@ describe('BulkRequestDock', () => {
     mockCreate.mockReset()
     mockFetch.mockReset()
     access.readAlong = true
+  })
+
+  it('says in words why the server refused Get complete, never a bare failure', async () => {
+    mockCreate.mockRejectedValue(new ApiError('Forbidden', 403, GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, 'refused'))
+    const { wrapper } = setup()
+    await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
+    await wrapper.find('[data-testid="bulk-action-complete"]').trigger('click')
+    await flushPromises()
+    expect(toasts.error).toHaveBeenCalledWith(t('bulkRequest.getComplete.needsReadAlong'))
+    expect(t('bulkRequest.getComplete.needsReadAlong')).toContain('cannot make read-alongs')
+    wrapper.unmount()
   })
 
   it('offers every request but Get complete to somebody who may not make read-alongs', () => {

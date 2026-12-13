@@ -47,6 +47,8 @@ export const FR: typeof EN = {
   getComplete: {
     action: 'Version complète',
     busy: 'Demande…',
+    needsReadAlong:
+      'Votre compte ne peut pas créer de lecture synchronisée, il ne peut donc pas compléter un livre. Demandez plutôt le livre numérique ou le livre audio.',
   },
   completions: {
     title: 'Livres complets',
@@ -94,7 +96,7 @@ export const FR: typeof EN = {
       LINK_REFUSED: 'Impossible de relier les éditions.',
       LINK_SKIPPED_NO_PERMISSION: 'Liaison ignorée : votre compte ne peut pas modifier les détails des livres. Ils ont été associés sans elle.',
       NO_PERMISSION_READ_ALONG:
-        'Votre compte ne peut pas créer de lecture synchronisée : les livres ont été demandés, mais ni associés ni construits. Une personne qui en a le droit peut terminer.',
+        'Votre compte ne peut plus créer de lecture synchronisée : les livres n’ont été ni associés ni construits. Cela reprendra si ce droit revient.',
       NO_PLAIN_EPUB: 'L’ebook n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
       WORKER_UNAVAILABLE: 'Le service de lecture synchronisée est arrêté. Nouvel essai plus tard.',

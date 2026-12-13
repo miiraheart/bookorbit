@@ -45,6 +45,7 @@ export const EN = {
   getComplete: {
     action: 'Get complete',
     busy: 'Asking…',
+    needsReadAlong: 'Your account cannot make read-alongs, so it cannot get books complete. Request the ebook or the audiobook instead.',
   },
   completions: {
     title: 'Complete books',
@@ -92,7 +93,7 @@ export const EN = {
       LINK_REFUSED: 'The editions could not be linked.',
       LINK_SKIPPED_NO_PERMISSION: 'Linking skipped: your account cannot edit book details. They were paired without it.',
       NO_PERMISSION_READ_ALONG:
-        'Your account cannot make read-alongs, so the books were requested but not paired or built. Someone who can may finish it.',
+        'Your account can no longer make read-alongs, so the books were not paired or built. It carries on if that right comes back.',
       NO_PLAIN_EPUB: 'The ebook has no plain EPUB to make a read-along from.',
       UNSUPPORTED_LANGUAGE: 'The read-along cannot be made in this book’s language.',
       WORKER_UNAVAILABLE: 'The read-along worker is not running. It will be tried again.',

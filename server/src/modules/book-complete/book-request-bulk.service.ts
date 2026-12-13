@@ -1,5 +1,13 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
   BulkRequestAction,
@@ -13,6 +21,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
+import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { BookCompletionService } from './book-completion.service';
 import { BookRequestBulkRepository, type BulkBatchRow, type BulkItemRow } from './book-request-bulk.repository';
@@ -65,6 +74,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   async enqueue(payload: CreateBulkRequestPayload, user: RequestUser): Promise<BulkRequestBatch> {
     if (payload.items.length === 0) throw new BadRequestException('Pick at least one book');
     if (payload.items.length > MAX_BULK_REQUEST_ITEMS) throw new BadRequestException(`At most ${MAX_BULK_REQUEST_ITEMS} books at a time`);
+    if (payload.action === 'complete' && !canGenerateReadAlong(user)) {
+      throw new ForbiddenException({
+        message: 'Getting a book complete builds its read-along, which this account may not do. Request the formats instead.',
+        errorCode: GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
+      });
+    }
     const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
     this.logger.log(
       `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
