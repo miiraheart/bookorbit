@@ -13,9 +13,9 @@ type Db = NodePgDatabase<typeof schema>;
 export type CompletionRow = typeof bookCompletions.$inferSelect;
 export type NewCompletionRow = typeof bookCompletions.$inferInsert;
 
-/** The completion's read-along job is still queued, running or waiting for review. */
+/** The completion's read-along job is still queued, running or waiting for review. The uuid is read as text: the column holding it is text. */
 function jobActive(): SQL {
-  return sql`exists (select 1 from ${schema.readAloudJobs} j where j.id = ${bookCompletions.readAlongJobId} and j.status in (${sql.join(
+  return sql`exists (select 1 from ${schema.readAloudJobs} j where j.id::text = ${bookCompletions.readAlongJobId} and j.status in (${sql.join(
     READ_ALOUD_ACTIVE_JOB_STATUSES.map((status) => sql`${status}`),
     sql`, `,
   )}))`;
