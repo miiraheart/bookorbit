@@ -166,7 +166,7 @@ describe('PairEbookSheet', () => {
     expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(true)
   })
 
-  it('asks again only for what is left after a partial failure, and takes a file already gone as deleted', async () => {
+  it('asks again only for what is left after a partial failure', async () => {
     api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'ok' }))
     api.unpairEbook.mockResolvedValue({
       removed: pair(),
@@ -185,13 +185,26 @@ describe('PairEbookSheet', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="unpair-offer"] [role="alert"]').exists()).toBe(true)
 
-    api.deleteReadAlongFile.mockRejectedValueOnce(new ApiError('gone', 404, null, null))
     await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
     expect(wrapper.get('[data-testid="confirm-stub"]').text()).not.toContain('Circe.readaloud.epub,')
     await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
     await flushPromises()
     expect(api.deleteReadAlongFile.mock.calls.map(([id]) => id)).toEqual([9001, 9002, 9002])
     expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(false)
+  })
+
+  it('never claims a file was deleted when the server refused, a 404 included, and keeps the offer', async () => {
+    api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'ok' }))
+    api.unpairEbook.mockResolvedValue({ removed: pair(), readAlongs: [{ fileId: 9001, filename: 'Circe.readaloud.epub' }], canDeleteReadAlong: true })
+    api.deleteReadAlongFile.mockRejectedValueOnce(new ApiError('Not found', 404, null, null))
+    const wrapper = await mountSheet()
+    await wrapper.get('[data-testid="pair-unpair"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="unpair-delete-read-along"]').trigger('click')
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="unpair-offer"] [role="alert"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(true)
   })
 
   it('keeps the read-along when the person says so, and never offers delete without the permission', async () => {

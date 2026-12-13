@@ -6,7 +6,7 @@ import type { UnpairEbookResponse } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { ApiError, errorMessage } from '@/lib/api-json'
+import { errorMessage } from '@/lib/api-json'
 import { deleteReadAlongFile } from '../api/read-along-pairs.api'
 import { installReadAlongMarksMessages, READ_ALONG_MARKS_ROOT } from '../i18n'
 
@@ -47,12 +47,7 @@ async function handleDelete(): Promise<void> {
   error.value = null
   try {
     for (const file of remaining.value) {
-      try {
-        await deleteReadAlongFile(file.fileId)
-      } catch (reason) {
-        // Already gone, from another tab or an earlier try: that is what was asked for.
-        if (!(reason instanceof ApiError && reason.status === 404)) throw reason
-      }
+      await deleteReadAlongFile(file.fileId)
       deletedIds.value = new Set([...deletedIds.value, file.fileId])
     }
     confirming.value = false
