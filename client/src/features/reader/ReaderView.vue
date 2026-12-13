@@ -34,7 +34,7 @@ import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import { injectMediaOverlayHighlightCss, MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from './media-overlay/lib/media-overlay-highlight'
-import { startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
+import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
 import { mediaOverlayEntriesOverlapping } from './media-overlay/lib/media-overlay-range'
 import TtsResumePrompt from '@/features/tts/components/TtsResumePrompt.vue'
 import ReaderHeader from './epub/components/ReaderHeader.vue'
@@ -53,7 +53,8 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
-import { fragmentId, lyricsLines, type LyricsLine } from './comfort/lib/lyrics'
+import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
+import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
 import type { ReaderState } from './epub/composables/useReaderState'
@@ -652,7 +653,8 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
   relocationSource = 'narration'
   readerComfort.beforeNarration()
 
-  await mediaOverlay.start(
+  const continuing = mediaOverlay.isActive.value
+  const started = await mediaOverlay.start(
     mo,
     () => startMediaOverlayWithFallback(mo, sectionIdx, matches, () => startId === mediaOverlayStartId && mediaOverlay.isActive.value),
     book,
@@ -661,6 +663,16 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
       chapterTitle: async (fragment) => (await getLocationContext(fragment)).chapterTitle,
     },
   )
+  const outcome = {
+    started,
+    continuing,
+    current: startId === mediaOverlayStartId,
+    active: mediaOverlay.isActive.value,
+    failed: mediaOverlay.errorCode.value !== null,
+  }
+  if (!nothingToNarrate(outcome)) return
+  mediaOverlay.stop()
+  toast.info(t('reader.narration.nothingToNarrate'))
 }
 
 async function handleStartMediaOverlay() {
@@ -795,7 +807,7 @@ function onRelocateHandler(detail: RelocateDetail) {
   onActivity()
   bookmarks.setCfi(detail?.cfi ?? null)
   toc.setActiveHref(detail?.tocItem?.href ?? '')
-  readerComfort.onRelocate(detail?.range)
+  readerComfort.onRelocate(detail?.range, detail?.reason)
   const renderer = getRenderer()
   if (renderer) {
     updateHeadsFeet(renderer, activeMode.value)
@@ -815,6 +827,8 @@ function layOutRenderer(renderer: FoliateRenderer) {
     applyToRenderer(renderer, options)
     return
   }
+  if (options.maxInlineSize) renderer.setAttribute('max-inline-size', `${Math.min(state.value.maxInlineSize, options.maxInlineSize)}px`)
+  else renderer.removeAttribute('max-inline-size')
   const flow = options.flow ?? 'paginated'
   if (flow !== 'scrolled' && renderer.getAttribute?.('flow') !== 'scrolled') return
   if (flow === 'paginated') renderer.setAttribute('margin', '40px')
@@ -982,21 +996,33 @@ const lyricsFontFamily = computed(() => {
   return family && isCustomFontCssFamily(family) ? `'${family}', sans-serif` : family
 })
 
-async function loadLyricsLines(section: number): Promise<LyricsLine[]> {
-  const playlist = await loadMediaOverlayPlaylist()
-  const contents = getRenderer()?.getContents?.() ?? []
-  const doc = contents.find((content) => content.index === section)?.doc ?? null
-  const fragments = (playlist?.items ?? [])
-    .filter((item) => item.sectionIndex === section && item.textFragment)
-    .map((item) => `${item.textHref}#${item.textFragment}`)
-  return lyricsLines(doc, fragments)
-}
+const lyrics = useLyricsChapter({
+  active: () => readerComfort.lyricsActive.value,
+  sectionIndex: () => mediaOverlay.currentSectionIndex.value,
+  fragment: () => mediaOverlay.currentFragment.value,
+  narratedChapter: () => getMediaOverlay()?.narratedChapter() ?? null,
+})
+const lyricsFollowPaused = ref(false)
+watch(readerComfort.lyricsActive, () => (lyricsFollowPaused.value = false))
+const showBackToNarration = computed(() => readerComfort.showBackToNarration.value || (readerComfort.lyricsActive.value && lyricsFollowPaused.value))
+const lyricsHighlight = computed(() =>
+  lyricsHighlightCss({
+    comfort: readerComfort.comfort.value,
+    themeHighlight: readerState.currentTheme.value.highlight ?? null,
+    page: { fg: activeMode.value.fg, bg: activeMode.value.bg, link: activeMode.value.link },
+  }),
+)
 
 function jumpToLyricsLine(fragment: string) {
-  const section = mediaOverlay.currentSectionIndex.value
+  const section = lyrics.chapter.value?.sectionIndex ?? null
   const id = fragmentId(fragment)
   if (section === null || !id) return
   void beginNarration(section, (item) => fragmentId(item.text) === id)
+}
+
+function handleBackToNarration() {
+  if (readerComfort.lyricsActive.value) lyricsFollowPaused.value = false
+  else void readerComfort.resumeFollow()
 }
 
 const {
@@ -1509,26 +1535,31 @@ onUnmounted(() => {
             <div class="h-14 w-7 bg-primary" style="clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)" />
           </div>
         </Transition>
+        <ReaderComfortOverlays
+          :band="readerComfort.rulerBand.value"
+          :page-bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
+          :show-back-to-narration="showBackToNarration"
+          @back-to-narration="handleBackToNarration"
+        />
       </div>
-      <ReaderComfortOverlays
-        :band="readerComfort.rulerBand.value"
-        :page-bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
-        :show-back-to-narration="readerComfort.showBackToNarration.value"
-        @back-to-narration="readerComfort.resumeFollow"
-      />
       <ReadAlongLyrics
         v-if="readerComfort.lyricsActive.value"
+        v-model:follow-paused="lyricsFollowPaused"
+        :chapter="lyrics.chapter.value"
         :current-fragment="mediaOverlay.currentFragment.value"
-        :section-index="mediaOverlay.currentSectionIndex.value"
-        :load-lines="loadLyricsLines"
+        :current-sentence-fragment="mediaOverlay.currentSentenceFragment.value"
+        :position="readerComfort.comfort.value.readAlongFollow"
         :font-family="lyricsFontFamily"
         :font-size="state.fontSize"
         :scale="readerComfort.comfort.value.readAlongLyricsScale"
         :line-height="state.lineHeight"
-        :fg="shouldApplyStyles ? activeMode.fg : '#000000'"
-        :bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
+        :fg="activeMode.fg"
+        :bg="activeMode.bg"
         :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
+        :highlight-css="lyricsHighlight"
+        :mark-words="lyricsMarksWords(readerComfort.comfort.value)"
         @jump="jumpToLyricsLine"
+        @toggle-chrome="onMiddleTapHandler"
       />
       <div
         v-if="isNavigationLocked && !readerComfort.followsInScroll.value"

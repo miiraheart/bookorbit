@@ -1,20 +1,21 @@
-import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
+import type { EpubComfortSettings } from '@bookorbit/types'
 import { readerTextAlignRule } from '../../epub/lib/book-alignment'
 import { BIONIC_CLASS, INERT_ATTRIBUTE } from './bionic'
+import { narrationHighlightCss, type NarrationHighlightInput } from './narration-highlight'
 
 export const LINE_FOCUS_CURRENT_CLASS = 'bo-line-focus-current'
+/** On the blocks that hold the current one (a list item around its paragraph), which stay bright too. */
+const LINE_FOCUS_WITHIN_CLASS = 'bo-line-focus-within'
+/** On the body only while a block is current, so the rest of the page can never be dimmed alone. */
+const LINE_FOCUS_ON_CLASS = 'bo-line-focus-on'
+/** Marks a `div` that holds running text itself, for books whose paragraphs are divs. */
+const FOCUS_BLOCK_ATTRIBUTE = 'data-bo-focus-block'
 const COMFORT_STYLE_ID = 'bo-reader-comfort'
-const FOCUS_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
-const LEGACY_HIGHLIGHT = '#4fc3f7'
+const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
+const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${FOCUS_BLOCK_ATTRIBUTE}]`
 
-export interface ComfortCssInput {
+export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'> {
   comfort: EpubComfortSettings
-  /** The class foliate puts on the narrated sentence. */
-  activeClass: string
-  /** Highlight colour the page theme suggests (a custom theme's own), used when none is chosen. */
-  themeHighlight: string | null
-  /** Text and page colours, when the reader styles the page; null keeps the book's own. */
-  page: { fg: string; bg: string; isDark: boolean } | null
   /**
    * Room added above and below a chapter while read-along follows in a scrolled view, so its first
    * and last sentences can reach the middle of the screen too. Null when not following.
@@ -24,47 +25,20 @@ export interface ComfortCssInput {
   largeText?: boolean
 }
 
-function highlightColor({ comfort, themeHighlight, page }: ComfortCssInput): string {
-  if (isHexColor(comfort.readAlongHighlightColor)) return comfort.readAlongHighlightColor
-  if (isHexColor(themeHighlight)) return themeHighlight
-  if (page) return `color-mix(in hsl, ${page.fg}, ${page.bg} ${page.isDark ? '55%' : '65%'})`
-  return LEGACY_HIGHLIGHT
-}
-
-/** Untouched highlight settings leave the reader's long-standing highlight exactly as it was. */
-function isDefaultHighlight({ comfort, themeHighlight }: ComfortCssInput): boolean {
-  return (
-    comfort.readAlongHighlightColor === null &&
-    !isHexColor(themeHighlight) &&
-    comfort.readAlongHighlightStyle === 'filled' &&
-    comfort.readAlongHighlightOpacity === EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity
-  )
-}
-
-function highlightRule(input: ComfortCssInput, selector: string): string {
-  if (isDefaultHighlight(input)) return ''
-  const color = highlightColor(input)
-  const percent = Math.round(input.comfort.readAlongHighlightOpacity * 100)
-  const tint = `color-mix(in srgb, ${color} ${percent}%, transparent)`
-  const base = `${selector} { border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone;`
-  switch (input.comfort.readAlongHighlightStyle) {
-    case 'underline':
-      return `${base} background-color: transparent !important; text-decoration: underline ${color} 0.14em !important; text-underline-offset: 0.2em !important; text-decoration-skip-ink: none; }`
-    case 'outline':
-      return `${base} background-color: transparent !important; outline: 0.12em solid ${color} !important; outline-offset: 0.1em; }`
-    case 'bold':
-      return `${base} background-color: transparent !important; font-weight: 700 !important; } ${selector} * { font-weight: 700 !important; }`
-    default:
-      return `${base} background-color: ${tint} !important; }`
-  }
+function lineFocusRules(): string[] {
+  const current = `.${LINE_FOCUS_CURRENT_CLASS}`
+  return [
+    `body.${LINE_FOCUS_ON_CLASS} :is(${FOCUS_BLOCKS}):not(${current}):not(.${LINE_FOCUS_WITHIN_CLASS}):not(${current} *) { opacity: 0.3; }`,
+    `body ${current} { opacity: 1 !important; }`,
+    `@media (prefers-reduced-motion: no-preference) { body :is(${FOCUS_BLOCKS}) { transition: opacity 0.2s ease; } }`,
+  ]
 }
 
 /** The reading-comfort rules for a chapter. They apply even when the book keeps its own styles. */
 export function comfortCss(input: ComfortCssInput): string {
   const { comfort } = input
-  const active = `.${CSS.escape(input.activeClass.trim() || '-epub-media-overlay-active')}`
   const rules = [
-    highlightRule(input, active),
+    narrationHighlightCss(input),
     `b.${BIONIC_CLASS}[${INERT_ATTRIBUTE}] { font-weight: bolder !important; font-style: inherit; color: inherit; background-color: transparent !important; }`,
   ]
   if (comfort.plainAlignment) {
@@ -75,16 +49,7 @@ export function comfortCss(input: ComfortCssInput): string {
   if (input.followRoom) {
     rules.push(`body { padding-block: ${Math.round(input.followRoom)}px !important; }`)
   }
-  if (comfort.maxLineChars !== null) {
-    rules.push(`body { max-inline-size: ${comfort.maxLineChars}ch !important; margin-inline: auto !important; }`)
-  }
-  if (comfort.lineFocus) {
-    const current = `.${LINE_FOCUS_CURRENT_CLASS}`
-    rules.push(
-      `body :is(${FOCUS_BLOCKS}):not(${current}):not(:has(${current})):not(${current} *) { opacity: 0.3; transition: opacity 0.2s ease; }`,
-      `body ${current} { opacity: 1 !important; transition: opacity 0.2s ease; }`,
-    )
-  }
+  if (comfort.lineFocus) rules.push(...lineFocusRules())
   return rules.filter(Boolean).join('\n')
 }
 
@@ -118,7 +83,37 @@ export function focusBlockOf(node: Node | null): Element | null {
   return el?.closest(FOCUS_BLOCKS) ?? null
 }
 
+/** Lets the line focus work in books that set their paragraphs as plain divs. */
+export function markDivBlocks(doc: Document): void {
+  for (const div of Array.from(doc.body?.getElementsByTagName('div') ?? [])) {
+    if (div.hasAttribute(FOCUS_BLOCK_ATTRIBUTE) || div.querySelector(`${SEMANTIC_BLOCKS}, div`)) continue
+    if (div.textContent?.trim()) div.setAttribute(FOCUS_BLOCK_ATTRIBUTE, '')
+  }
+}
+
+export function hasLineFocus(doc: Document): boolean {
+  return doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS).length > 0
+}
+
+/** In a scrolled view, the innermost block in the range that reaches the reading line at `y`. */
+export function blockAtLine(range: Range, y: number): Element | null {
+  const root = range.commonAncestorContainer
+  const doc = root.nodeType === 9 ? (root as Document) : root.ownerDocument
+  for (const el of Array.from(doc?.body?.querySelectorAll(FOCUS_BLOCKS) ?? [])) {
+    if (el.querySelector(FOCUS_BLOCKS) || !range.intersectsNode(el)) continue
+    if (el.getBoundingClientRect().bottom >= y) return el
+  }
+  return firstBlockIn(range)
+}
+
 export function setLineFocus(doc: Document, block: Element | null): void {
-  for (const el of Array.from(doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS))) if (el !== block) el.classList.remove(LINE_FOCUS_CURRENT_CLASS)
-  block?.classList.add(LINE_FOCUS_CURRENT_CLASS)
+  for (const cls of [LINE_FOCUS_CURRENT_CLASS, LINE_FOCUS_WITHIN_CLASS]) {
+    for (const el of Array.from(doc.getElementsByClassName(cls))) el.classList.remove(cls)
+  }
+  const current = block?.isConnected && block.ownerDocument === doc ? block : null
+  doc.body?.classList.toggle(LINE_FOCUS_ON_CLASS, current !== null)
+  if (!current) return
+  current.classList.add(LINE_FOCUS_CURRENT_CLASS)
+  for (let el = current.parentElement?.closest(FOCUS_BLOCKS); el; el = el.parentElement?.closest(FOCUS_BLOCKS))
+    el.classList.add(LINE_FOCUS_WITHIN_CLASS)
 }

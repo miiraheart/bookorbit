@@ -19,6 +19,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     setRate: vi.fn<(rate: number) => void>(),
     setVolume: vi.fn<(volume: number) => void>(),
     unlock: vi.fn<() => void>(),
+    narratedChapter: vi.fn<() => null>(() => null),
   })
 }
 
@@ -57,6 +58,14 @@ describe('read-along mini player display settings', () => {
     const twoPages = panel.findAll('button').find((button) => button.text() === 'Two pages')!
     await twoPages.trigger('click')
     expect(updateLook).toHaveBeenLastCalledWith({ maxColumnCount: 2 })
+
+    const unit = panel.get('[data-testid="read-along-highlight-unit"]')
+    expect(unit.get('[aria-pressed="true"]').text()).toBe('Sentence and word')
+    await unit
+      .findAll('button')
+      .find((button) => button.text() === 'Sentence')!
+      .trigger('click')
+    expect(updateComfort).toHaveBeenLastCalledWith({ readAlongHighlightUnit: 'sentence' })
 
     await panel.get('[data-theme-name="warm-night"]').trigger('click')
     expect(updateLook).toHaveBeenLastCalledWith({ themeName: 'warm-night', isDark: true })

@@ -1,11 +1,15 @@
 import { ref } from 'vue'
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { applyBionic, removeBionic } from '../lib/bionic'
-import { applyComfortStyle, firstBlockIn, focusBlockOf, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, markDivBlocks, setLineFocus } from '../lib/comfort-css'
 
+/** The reading ruler's band, in the coordinates of the book area it is drawn over. */
 export interface RulerBand {
   top: number
   height: number
+  /** The column the line sits in; the rest of the row is shaded too, so the facing page stays dim. */
+  left: number
+  width: number
 }
 
 export interface ReadingAidsOptions {
@@ -19,11 +23,17 @@ export interface ReadingAidsOptions {
   allowsBionic: () => boolean
   /** True while read-along leads: the narrated sentence, not the pointer, decides the line. */
   narrating: () => boolean
+  /** The narrated element in a laid-out chapter, if it is there. */
+  narrated: (doc?: Document) => Element | null
+  /** A scrolled view moves the focus with the reading line instead of the top of the page. */
+  scrolled: () => boolean
   /** Called after bold word starts were added or removed in a laid-out chapter. */
   onTextChanged?: () => void
 }
 
 const MIN_BAND_LINES = 1.4
+/** Share of the view height where the eye reads while scrolling. */
+const READING_LINE = 1 / 3
 
 function lineHeightOf(el: Element | null): number {
   const view = el?.ownerDocument.defaultView
@@ -33,18 +43,41 @@ function lineHeightOf(el: Element | null): number {
   return Number.isFinite(lineHeight) ? lineHeight : Number.parseFloat(style.fontSize) * 1.5 || 24
 }
 
-/** Top of a chapter document's viewport within the host, in host coordinates. */
-function frameOffset(doc: Document, host: HTMLElement): number | null {
+/** Where a chapter document's viewport starts within the host, in host coordinates. */
+function frameOffset(doc: Document, host: HTMLElement): { x: number; y: number } | null {
   const frame = doc.defaultView?.frameElement
   if (!frame) return null
-  return frame.getBoundingClientRect().top - host.getBoundingClientRect().top
+  const frameRect = frame.getBoundingClientRect()
+  const hostRect = host.getBoundingClientRect()
+  return { x: frameRect.left - hostRect.left, y: frameRect.top - hostRect.top }
+}
+
+/** The horizontal extent of the column holding a point, from the block's own boxes (one per column). */
+function columnAt(block: Element | null, x: number, y: number): { left: number; right: number } | null {
+  if (!block) return null
+  const rects = Array.from(block.getClientRects())
+  const hit = rects.find((r) => y >= r.top && y <= r.bottom && x >= r.left && x <= r.right) ?? rects.find((r) => y >= r.top && y <= r.bottom)
+  return hit ? { left: hit.left, right: hit.right } : null
 }
 
 export function useReadingAids(options: ReadingAidsOptions) {
   const band = ref<RulerBand | null>(null)
   let sentence: Element | null = null
-  let pointer: { doc: Document; y: number; target: Element | null } | null = null
+  let pointer: { doc: Document; x: number; y: number; target: Element | null } | null = null
+  let lastRange: Range | null = null
   const attached = new WeakSet<Document>()
+
+  function place(doc: Document, host: HTMLElement, line: { top: number; height: number; x: number }, block: Element | null): RulerBand | null {
+    const offset = frameOffset(doc, host)
+    if (!offset) return null
+    const hostHeight = host.clientHeight
+    const top = offset.y + line.top
+    if (top + line.height <= 0 || (hostHeight > 0 && top >= hostHeight)) return null
+    const column = columnAt(block, line.x, line.top + line.height / 2)
+    const width = host.clientWidth
+    if (!column) return { top, height: line.height, left: 0, width }
+    return { top, height: line.height, left: offset.x + column.left, width: column.right - column.left }
+  }
 
   function measure() {
     const host = options.host()
@@ -53,34 +86,46 @@ export function useReadingAids(options: ReadingAidsOptions) {
       return
     }
     if (options.narrating() && sentence?.isConnected) {
-      const offset = frameOffset(sentence.ownerDocument, host)
-      if (offset === null) return
       const rect = sentence.getBoundingClientRect()
-      const minHeight = lineHeightOf(sentence) * MIN_BAND_LINES
-      const height = Math.max(rect.height, minHeight)
-      band.value = { top: offset + rect.top - (height - rect.height) / 2, height }
+      const height = Math.max(rect.height, lineHeightOf(sentence) * MIN_BAND_LINES)
+      const line = { top: rect.top - (height - rect.height) / 2, height, x: rect.left + Math.min(rect.width, 1) / 2 }
+      band.value = place(sentence.ownerDocument, host, line, focusBlockOf(sentence))
       return
     }
     if (pointer?.doc.defaultView) {
-      const offset = frameOffset(pointer.doc, host)
-      if (offset === null) return
       const height = lineHeightOf(pointer.target) * MIN_BAND_LINES
-      band.value = { top: offset + pointer.y - height / 2, height }
+      band.value = place(pointer.doc, host, { top: pointer.y - height / 2, height, x: pointer.x }, focusBlockOf(pointer.target))
       return
     }
     band.value = null
   }
 
   function focus(doc: Document, block: Element | null) {
-    if (options.comfort().lineFocus) setLineFocus(doc, block)
-    else setLineFocus(doc, null)
+    setLineFocus(doc, options.comfort().lineFocus ? block : null)
+  }
+
+  /** The block the line focus starts on in a chapter: the narrated one, the top of the page, or the first. */
+  function startingBlock(doc: Document): Element | null {
+    if (options.narrating()) {
+      const narrated = options.narrated(doc)
+      if (narrated) return focusBlockOf(narrated)
+    }
+    if (lastRange && lastRange.startContainer.isConnected && lastRange.startContainer.ownerDocument === doc) {
+      const visible = firstBlockIn(lastRange)
+      if (visible) return visible
+    }
+    if (!doc.body) return null
+    const whole = doc.createRange()
+    whole.selectNodeContents(doc.body)
+    return firstBlockIn(whole)
   }
 
   function handlePointer(event: PointerEvent) {
     if (options.narrating()) return
-    const target = event.target instanceof Element ? event.target : null
+    // A chapter's elements come from its frame's realm, where `instanceof Element` is always false.
+    const target = (event.target as Node | null)?.nodeType === 1 ? (event.target as Element) : null
     const doc = target?.ownerDocument ?? (event.currentTarget as Document)
-    pointer = { doc, y: event.clientY, target }
+    pointer = { doc, x: event.clientX, y: event.clientY, target }
     const block = focusBlockOf(target)
     if (block) focus(doc, block)
     measure()
@@ -90,13 +135,19 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const comfort = options.comfort()
     applyComfortStyle(doc, options.css())
     const changed = comfort.bionicReading && options.allowsBionic() ? applyBionic(doc) > 0 : removeBionic(doc)
-    if (!comfort.lineFocus) setLineFocus(doc, null)
+    if (comfort.lineFocus) markDivBlocks(doc)
+    else setLineFocus(doc, null)
     return changed
   }
 
   /** Called for each chapter as it loads. */
   function attach(doc: Document) {
     decorate(doc)
+    if (options.comfort().lineFocus) focus(doc, startingBlock(doc))
+    if (options.narrating()) {
+      const narrated = options.narrated(doc)
+      if (narrated) sentence = narrated
+    }
     if (attached.has(doc)) return
     attached.add(doc)
     doc.addEventListener('pointermove', handlePointer, { passive: true })
@@ -106,9 +157,14 @@ export function useReadingAids(options: ReadingAidsOptions) {
   /** Re-applies every aid after a setting changed. */
   function refresh() {
     let changed = false
-    for (const doc of options.docs()) changed = decorate(doc) || changed
+    const docs = options.docs()
+    for (const doc of docs) changed = decorate(doc) || changed
     if (changed) options.onTextChanged?.()
-    if (sentence?.isConnected) focus(sentence.ownerDocument, focusBlockOf(sentence))
+    if (options.comfort().lineFocus) {
+      for (const doc of docs) {
+        if (options.narrating() || !hasLineFocus(doc)) focus(doc, startingBlock(doc))
+      }
+    }
     measure()
   }
 
@@ -118,11 +174,20 @@ export function useReadingAids(options: ReadingAidsOptions) {
     measure()
   }
 
-  /** After a page turn or scroll without narration, the first visible paragraph takes the focus. */
+  /** After a page turn, a scroll or a chapter change, the focus follows what is on screen. */
   function onRelocate(range: Range | null | undefined) {
-    if (!options.narrating() && range && options.comfort().lineFocus) {
-      const block = firstBlockIn(range)
-      if (block) focus(block.ownerDocument, block)
+    if (range) lastRange = range
+    if (options.narrating()) {
+      if (!sentence?.isConnected) {
+        onSentence(options.narrated())
+        return
+      }
+    } else if (range && options.comfort().lineFocus) {
+      const doc = range.startContainer.ownerDocument ?? (range.startContainer as Document)
+      const host = options.host()
+      const offset = host && options.scrolled() ? frameOffset(doc, host) : null
+      const block = offset && host ? blockAtLine(range, host.clientHeight * READING_LINE - offset.y) : firstBlockIn(range)
+      if (block) focus(doc, block)
     }
     measure()
   }

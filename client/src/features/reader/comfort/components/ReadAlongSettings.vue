@@ -8,6 +8,7 @@ import {
   READ_ALONG_RATE_MAX,
   READ_ALONG_RATE_MIN,
   type EpubComfortSettings,
+  type ReadAlongHighlightUnit,
 } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
@@ -15,6 +16,7 @@ import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSe
 import ComfortToggleRow from './ComfortToggleRow.vue'
 import HighlightColorPicker from './HighlightColorPicker.vue'
 import { useComfortI18n } from '../i18n'
+import { useReaderDisplayBridge } from '../composables/useReaderDisplayBridge'
 
 defineProps<{
   comfort: EpubComfortSettings
@@ -24,16 +26,24 @@ defineProps<{
 const emit = defineEmits<{ update: [patch: Partial<EpubComfortSettings>] }>()
 
 const { t, ct } = useComfortI18n()
+const { controller } = useReaderDisplayBridge()
+const lyricsOffered = computed(() => !controller.value?.isFixedLayout.value)
 
 const SLEEP_CHOICES = [0, 5, 10, 15, 30, 60] as const
 const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
-const chipClass = 'rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55'
+const chipClass =
+  'rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55'
 
 const styleOptions = computed(() => [
   { value: 'filled', label: ct('readAlong.styleFilled') },
   { value: 'underline', label: ct('readAlong.styleUnderline') },
   { value: 'outline', label: ct('readAlong.styleOutline') },
   { value: 'bold', label: ct('readAlong.styleBold') },
+])
+const unitOptions = computed(() => [
+  { value: 'sentence-word', label: ct('readAlong.unitSentenceWord') },
+  { value: 'sentence', label: ct('readAlong.unitSentence') },
+  { value: 'word', label: ct('readAlong.unitWord') },
 ])
 const followOptions = computed(() => [
   { value: 'middle', label: ct('readAlong.followMiddle') },
@@ -42,6 +52,10 @@ const followOptions = computed(() => [
 
 const decimal = (value: number) => formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 const update = (patch: Partial<EpubComfortSettings>) => emit('update', patch)
+
+function setHighlightUnit(value: string) {
+  update({ readAlongHighlightUnit: value as ReadAlongHighlightUnit })
+}
 </script>
 
 <template>
@@ -64,7 +78,12 @@ const update = (patch: Partial<EpubComfortSettings>) => emit('update', patch)
           v-for="minutes in SLEEP_CHOICES"
           :key="minutes"
           type="button"
-          :class="[chipClass, comfort.readAlongSleepMinutes === minutes ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-foreground hover:bg-muted']"
+          :class="[
+            chipClass,
+            comfort.readAlongSleepMinutes === minutes
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border text-foreground hover:bg-muted',
+          ]"
           :aria-pressed="comfort.readAlongSleepMinutes === minutes"
           @click="update({ readAlongSleepMinutes: minutes })"
         >
@@ -74,6 +93,17 @@ const update = (patch: Partial<EpubComfortSettings>) => emit('update', patch)
     </div>
 
     <HighlightColorPicker :model-value="comfort.readAlongHighlightColor" @update:model-value="update({ readAlongHighlightColor: $event })" />
+
+    <div>
+      <p :class="labelClass">{{ ct('readAlong.highlightUnit') }}</p>
+      <ReaderSegmentedControl
+        :options="unitOptions"
+        :model-value="comfort.readAlongHighlightUnit"
+        :aria-label="ct('readAlong.highlightUnit')"
+        data-testid="read-along-highlight-unit"
+        @update:model-value="setHighlightUnit"
+      />
+    </div>
 
     <div>
       <p :class="labelClass">{{ ct('readAlong.highlightStyle') }}</p>
@@ -114,6 +144,7 @@ const update = (patch: Partial<EpubComfortSettings>) => emit('update', patch)
     />
 
     <ComfortToggleRow
+      v-if="lyricsOffered"
       :model-value="comfort.readAlongLyrics"
       :label="ct('readAlong.lyrics')"
       :hint="ct('readAlong.lyricsHint')"
@@ -121,7 +152,7 @@ const update = (patch: Partial<EpubComfortSettings>) => emit('update', patch)
     />
 
     <ReaderRangeField
-      v-if="comfort.readAlongLyrics"
+      v-if="lyricsOffered && comfort.readAlongLyrics"
       :model-value="comfort.readAlongLyricsScale"
       :min="READ_ALONG_LYRICS_SCALE_MIN"
       :max="READ_ALONG_LYRICS_SCALE_MAX"

@@ -1,93 +1,109 @@
-export interface LyricsPart {
-  fragment: string
-  text: string
-}
+import { isHexColor, type EpubComfortSettings } from '@bookorbit/types'
+import { narrationHighlightCss } from './narration-highlight'
+import { contrastRatio } from './contrast'
+import { blockOf, fragmentId, sentencePieces, tokensOf, type LyricsToken, type NarratedItem } from './lyrics-sentences'
 
-/** One line of the lyrics view: a narrated sentence, made of one or more narrated fragments. */
+export { fragmentId, type LyricsToken, type NarratedItem }
+
+/** One line of the lyrics view: one sentence of the book, exactly as printed. */
 export interface LyricsLine {
-  /** The first fragment: where playback starts when the line is tapped. */
+  index: number
+  /** Its first narrated item: where playback starts when the line is tapped. */
   fragment: string
   text: string
-  parts: LyricsPart[]
+  tokens: LyricsToken[]
+  /** More than one narrated item: the book is narrated word by word and the spoken word is marked. */
+  wordLevel: boolean
+  paragraphStart: boolean
 }
 
-export interface LyricsWindow {
-  previous: LyricsLine[]
-  current: LyricsLine | null
-  next: LyricsLine[]
+export interface LyricsChapter {
+  sectionIndex: number
+  lines: LyricsLine[]
+  /** Any word or sentence id of the chapter to the index of its line. */
+  lineOf: Map<string, number>
 }
 
-export const LYRICS_BEFORE = 1
-export const LYRICS_AFTER = 2
+export const LYRICS_MIN_CONTRAST = 3
 
-/** Below this many words per fragment, the overlay narrates word by word and lines are rebuilt as sentences. */
-const WORD_LEVEL_AVERAGE = 2.5
-const SENTENCE_END = /[.!?…]["'”’»)\]]*$/
-const MAX_PARTS_PER_LINE = 60
-const BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, td, th, div'
-
-/** The id part of a SMIL text reference: `chap02.xhtml#s14` gives `s14`. */
-export function fragmentId(reference: string | null | undefined): string | null {
-  if (!reference) return null
+function hrefOf(reference: string): string {
   const hash = reference.indexOf('#')
-  const id = hash >= 0 ? reference.slice(hash + 1) : ''
-  return id ? decodeURIComponent(id) : null
+  return hash >= 0 ? reference.slice(0, hash) : reference
 }
 
-function holds(line: LyricsLine, id: string): boolean {
-  return line.parts.some((part) => fragmentId(part.fragment) === id)
-}
-
-/** The current line, the one before it and the two after it, in reading order. */
-export function lyricsWindow(lines: LyricsLine[], currentFragment: string | null, before = LYRICS_BEFORE, after = LYRICS_AFTER): LyricsWindow {
-  const id = fragmentId(currentFragment)
-  const index = id ? lines.findIndex((line) => holds(line, id)) : -1
-  if (index < 0) return { previous: [], current: null, next: [] }
-  return {
-    previous: lines.slice(Math.max(0, index - before), index),
-    current: lines[index] ?? null,
-    next: lines.slice(index + 1, index + 1 + after),
+/** The chapter's sentences for the lyrics view, in narration order, each exactly as printed. Items of other documents are skipped. */
+export function buildLyricsChapter(sectionIndex: number, href: string, doc: Document, items: NarratedItem[]): LyricsChapter {
+  const lines: LyricsLine[] = []
+  const lineOf = new Map<string, number>()
+  let previousBlock: Element | null = null
+  for (const piece of sentencePieces(
+    doc,
+    items.filter((item) => hrefOf(item.text) === href),
+  )) {
+    const words = new Map<string, string>()
+    for (const item of piece.items) {
+      const id = fragmentId(item.text)
+      if (id) words.set(id, item.text)
+    }
+    const tokens = tokensOf(piece, words)
+    const text = tokens.map((token) => token.text).join('')
+    if (!text.trim()) continue
+    const block = blockOf(piece.range.startContainer)
+    const index = lines.length
+    lines.push({ index, fragment: piece.items[0]!.text, text, tokens, wordLevel: words.size > 1, paragraphStart: block !== previousBlock })
+    previousBlock = block
+    for (const id of words.keys()) lineOf.set(id, index)
+    if (piece.sentenceId) lineOf.set(piece.sentenceId, index)
   }
+  return { sectionIndex, lines, lineOf }
 }
 
-function lineOf(parts: LyricsPart[]): LyricsLine {
-  return { fragment: parts[0]!.fragment, text: parts.map((part) => part.text).join(' '), parts }
+/** The line narration is on: by the narrated item, else by its sentence. A map lookup, never a scan. */
+export function currentLineIndex(chapter: LyricsChapter | null, fragment: string | null, sentence: string | null): number | null {
+  if (!chapter) return null
+  for (const reference of [fragment, sentence]) {
+    const index = chapter.lineOf.get(fragmentId(reference) ?? '')
+    if (index !== undefined) return index
+  }
+  return null
+}
+
+export const LYRICS_WORD_CLASS = 'bo-lyrics-word'
+
+export interface LyricsHighlightInput {
+  comfort: Pick<EpubComfortSettings, 'readAlongHighlightColor' | 'readAlongHighlightStyle' | 'readAlongHighlightOpacity' | 'readAlongHighlightUnit'>
+  themeHighlight: string | null
+  page: { fg: string; bg: string; link: string }
+}
+
+/** The lyrics view shows sentences, so a spoken word is marked except when she chose to light whole sentences. */
+export function lyricsMarksWords(comfort: Pick<EpubComfortSettings, 'readAlongHighlightUnit'>): boolean {
+  return comfort.readAlongHighlightUnit !== 'sentence'
 }
 
 /**
- * Reads each narrated fragment's text from the chapter, in narration order, skipping blank ones.
- * Overlays narrated word by word are regrouped into sentences (never across a paragraph), so the
- * lyrics view shows whole sentences whatever the overlay granularity.
+ * The rule that marks the spoken word in the lyrics view: the page's own narration highlight with
+ * the lyrics word as the narrated item, so colour, style, strength and default tint match the page.
  */
-export function lyricsLines(doc: Document | null, fragments: string[]): LyricsLine[] {
-  if (!doc) return []
-  const items: { part: LyricsPart; block: Element | null }[] = []
-  for (const fragment of fragments) {
-    const id = fragmentId(fragment)
-    const el = id ? doc.getElementById(id) : null
-    const text = el?.textContent?.replace(/\s+/g, ' ').trim()
-    if (el && text) items.push({ part: { fragment, text }, block: el.parentElement?.closest(BLOCKS) ?? null })
-  }
-  if (items.length === 0) return []
+export function lyricsHighlightCss({ comfort, themeHighlight, page }: LyricsHighlightInput): string {
+  if (!lyricsMarksWords(comfort)) return ''
+  return narrationHighlightCss({ comfort: { ...comfort, readAlongHighlightUnit: 'word' }, activeClass: LYRICS_WORD_CLASS, themeHighlight, page })
+}
 
-  const words = items.reduce((sum, item) => sum + item.part.text.split(' ').length, 0)
-  if (words / items.length > WORD_LEVEL_AVERAGE) return items.map((item) => lineOf([item.part]))
+function mixHex(fg: string, bg: string, weight: number): string {
+  const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16)
+  return `#${[1, 3, 5]
+    .map((at) => Math.round(channel(fg, at) * weight + channel(bg, at) * (1 - weight)))
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')}`
+}
 
-  const lines: LyricsLine[] = []
-  let current: LyricsPart[] = []
-  let block: Element | null = null
-  for (const item of items) {
-    if (current.length > 0 && (item.block !== block || current.length >= MAX_PARTS_PER_LINE)) {
-      lines.push(lineOf(current))
-      current = []
-    }
-    current.push(item.part)
-    block = item.block
-    if (SENTENCE_END.test(item.part.text)) {
-      lines.push(lineOf(current))
-      current = []
-    }
+/** The colour of the lines not being read: softer than the text, still at least 3 to 1 against the page. */
+export function mutedLyricsColor(fg: string, bg: string): string {
+  if (!isHexColor(fg) || !isHexColor(bg)) return fg
+  for (let weight = 0.55; weight < 1; weight += 0.05) {
+    const color = mixHex(fg, bg, weight)
+    if (contrastRatio(color, bg) >= LYRICS_MIN_CONTRAST) return color
   }
-  if (current.length > 0) lines.push(lineOf(current))
-  return lines
+  return fg
 }

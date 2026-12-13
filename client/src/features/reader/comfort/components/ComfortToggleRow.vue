@@ -5,21 +5,27 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 defineProps<{ modelValue: boolean; label: string; hint?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
+const switchId = useId()
 const labelId = useId()
 const hintId = useId()
+
+function handleUpdate(value: boolean) {
+  emit('update:modelValue', value)
+}
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-3">
-    <div class="min-w-0">
-      <p :id="labelId" class="text-[13px] font-medium text-foreground">{{ label }}</p>
-      <p v-if="hint" :id="hintId" class="mt-0.5 text-xs leading-snug text-muted-foreground">{{ hint }}</p>
-    </div>
+  <label :for="switchId" class="flex min-h-11 cursor-pointer items-center justify-between gap-3" data-testid="comfort-toggle-row">
+    <span class="min-w-0">
+      <span :id="labelId" class="block text-[13px] font-medium text-foreground">{{ label }}</span>
+      <span v-if="hint" :id="hintId" class="mt-0.5 block text-xs leading-snug text-muted-foreground">{{ hint }}</span>
+    </span>
     <ToggleSwitch
+      :id="switchId"
       :model-value="modelValue"
       :aria-labelledby="labelId"
       :aria-describedby="hint ? hintId : undefined"
-      @update:model-value="emit('update:modelValue', $event)"
+      @update:model-value="handleUpdate"
     />
-  </div>
+  </label>
 </template>

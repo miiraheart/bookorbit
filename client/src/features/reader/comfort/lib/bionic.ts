@@ -7,7 +7,14 @@ export const BIONIC_CLASS = 'bo-bionic'
 export const INERT_ATTRIBUTE = 'data-bo-inert'
 const APPLIED_ATTRIBUTE = 'data-bo-bionic'
 const SKIPPED_TAGS = new Set(['script', 'style', 'pre', 'code', 'kbd', 'samp', 'textarea', 'rt', 'rp', 'svg', 'math', 'title', 'head'])
-const WORD = /\p{L}[\p{L}\p{M}]*/gu
+/** A word: letters with their marks, soft hyphens and joiners, which never end it. */
+const WORD = /\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*/gu
+const SOFT_HYPHEN = '\u00AD'
+/** Scripts written without spaces, or with joined letters a bold cut would break: left as they are. */
+const UNSPLIT_SCRIPT =
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
+/** A letter with the marks that follow it, the unit a bold cut never splits. */
+const LETTER = /\P{M}\p{M}*/gu
 
 /** How many leading letters of a word to embolden. */
 export function bionicLength(length: number): number {
@@ -15,6 +22,16 @@ export function bionicLength(length: number): number {
   if (length <= 3) return 1
   if (length === 4) return 2
   return Math.ceil(length * 0.4)
+}
+
+/** Where the bold head of a word ends, in code units: whole letters with their accents, soft hyphens not counted. */
+function headEnd(word: string): number {
+  const letters = Array.from(word.matchAll(LETTER), (match) => ({ segment: match[0], index: match.index })).filter(
+    ({ segment }) => segment !== SOFT_HYPHEN,
+  )
+  const bold = bionicLength(letters.length)
+  if (bold >= letters.length) return word.length
+  return letters[bold]!.index
 }
 
 function isSkipped(node: Node): boolean {
@@ -35,7 +52,8 @@ function transformText(doc: Document, node: Text): boolean {
   for (const match of text.matchAll(WORD)) {
     const start = match.index ?? 0
     const word = match[0]
-    const bold = bionicLength(word.length)
+    if (UNSPLIT_SCRIPT.test(word)) continue
+    const bold = headEnd(word)
     if (start > cursor) fragment.append(doc.createTextNode(text.slice(cursor, start)))
     const head = doc.createElement('b')
     head.className = BIONIC_CLASS
@@ -45,6 +63,7 @@ function transformText(doc: Document, node: Text): boolean {
     if (bold < word.length) fragment.append(doc.createTextNode(word.slice(bold)))
     cursor = start + word.length
   }
+  if (cursor === 0) return false
   if (cursor < text.length) fragment.append(doc.createTextNode(text.slice(cursor)))
   node.replaceWith(fragment)
   return true

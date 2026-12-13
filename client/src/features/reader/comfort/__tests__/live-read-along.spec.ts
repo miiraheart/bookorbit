@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
@@ -13,6 +13,7 @@ import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { applyBionic } from '../lib/bionic'
+import { LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
 
 function fakeOverlay(): FoliateMediaOverlay {
   return Object.assign(new EventTarget(), {
@@ -25,6 +26,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     setRate: vi.fn<(rate: number) => void>(),
     setVolume: vi.fn<(volume: number) => void>(),
     unlock: vi.fn<() => void>(),
+    narratedChapter: vi.fn<() => null>(() => null),
   })
 }
 
@@ -34,7 +36,7 @@ function defaultPatches(): Record<string, unknown>[] {
     .map(([, init]) => (JSON.parse(String((init as RequestInit).body)) as { set: Record<string, unknown> }).set)
 }
 
-function mountComfort() {
+function mountComfort(contents: { index: number; doc: Document }[] = []) {
   let api!: ReturnType<typeof useReaderComfort>
   const wrapper = mount(
     defineComponent({
@@ -47,7 +49,7 @@ function mountComfort() {
           isFixedLayout: ref(false),
           containerRef: ref(null),
           foliateView: ref(null),
-          getRenderer: () => null,
+          getRenderer: () => Object.assign(new EventTarget(), { getContents: () => contents }) as never,
           getMediaActiveClass: () => null,
           redrawAnnotations: () => {},
           applyLook: () => {},
@@ -131,5 +133,71 @@ describe('bold word starts and read-aloud', () => {
     expect(bionic).not.toContain('data-bo-inert')
     expect(bionic.replace(/<[^>]+>/g, '')).toBe(plain.replace(/<[^>]+>/g, ''))
     expect(bionic.replace(/<[^>]+>/g, '')).toContain('Reading is wonderful today.')
+  })
+})
+
+describe('reading aids while narration is paused', () => {
+  const overlay = useMediaOverlay()
+
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+  })
+
+  afterEach(() => overlay.stop())
+
+  it('follow the page she turns to while paused, and go back to the voice when it plays again', async () => {
+    const doc = document.implementation.createHTMLDocument('c')
+    doc.body.innerHTML = '<p id="a">Narrated here.</p><p id="b">Next page.</p>'
+    const { wrapper, comfort } = mountComfort([{ index: 0, doc }])
+    comfort().updateComfort({ lineFocus: true })
+    comfort().onChapterLoad(doc)
+    const mo = fakeOverlay()
+    overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'playing' } }))
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'c.xhtml#a', sentence: null, sectionIndex: 0 } }))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    const focused = () => Array.from(doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS)).map((el) => el.id)
+    expect(focused()).toEqual(['a'])
+
+    overlay.pause()
+    await nextTick()
+    const page = doc.createRange()
+    page.selectNodeContents(doc.getElementById('b')!)
+    comfort().onRelocate(page)
+    expect(focused()).toEqual(['b'])
+
+    overlay.resume()
+    mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'playing' } }))
+    await nextTick()
+    expect(focused()).toEqual(['a'])
+    wrapper.unmount()
+  })
+
+  it('follow the voice again when narration plays after she had scrolled away and paused', async () => {
+    const doc = document.implementation.createHTMLDocument('c')
+    doc.body.innerHTML = '<p id="a">Narrated here.</p><p id="b">Next page.</p>'
+    const { wrapper, comfort } = mountComfort([{ index: 0, doc }])
+    comfort().updateComfort({ lineFocus: true })
+    comfort().onChapterLoad(doc)
+    const mo = fakeOverlay()
+    overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'playing' } }))
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'c.xhtml#a', sentence: null, sectionIndex: 0 } }))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    comfort().followPaused.value = true
+    overlay.pause()
+    await nextTick()
+    const page = doc.createRange()
+    page.selectNodeContents(doc.getElementById('b')!)
+    comfort().onRelocate(page)
+    overlay.resume()
+    mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'playing' } }))
+    await nextTick()
+    await nextTick()
+    expect(comfort().followPaused.value).toBe(false)
+    expect(Array.from(doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS)).map((el) => el.id)).toEqual(['a'])
+    wrapper.unmount()
   })
 })

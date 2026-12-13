@@ -6,11 +6,13 @@ function channel(value: number): number {
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
 }
 
-export function relativeLuminance(hex: string): number {
+function channels(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16)
-  const r = (value >> 16) & 0xff
-  const g = (value >> 8) & 0xff
-  const b = value & 0xff
+  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]
+}
+
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = channels(hex)
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 }
 
@@ -23,4 +25,33 @@ export function contrastRatio(a: string, b: string): number {
 
 export function meetsTextContrast(fg: string, bg: string): boolean {
   return contrastRatio(fg, bg) >= AA_TEXT_CONTRAST
+}
+
+/** The colour seen when `color` at `alpha` is laid over `base`. */
+export function blend(color: string, base: string, alpha: number): string {
+  const top = channels(color)
+  const bottom = channels(base)
+  return `#${top
+    .map((c, i) =>
+      Math.round(c * alpha + bottom[i]! * (1 - alpha))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
+export function rgba(color: string, alpha: number): string {
+  const [r, g, b] = channels(color)
+  return `rgba(${r}, ${g}, ${b}, ${Math.round(alpha * 1000) / 1000})`
+}
+
+/**
+ * The strongest share of `color` up to `wanted` that still leaves the text readable on the page:
+ * at least AA, or the page's own contrast when that is already lower.
+ */
+export function readableAlpha(color: string, fg: string, bg: string, wanted: number): number {
+  const floor = Math.min(AA_TEXT_CONTRAST, contrastRatio(fg, bg))
+  let alpha = Math.round(wanted * 100) / 100
+  while (alpha > 0 && contrastRatio(fg, blend(color, bg, alpha)) < floor) alpha = Math.round((alpha - 0.01) * 100) / 100
+  return Math.max(0, alpha)
 }

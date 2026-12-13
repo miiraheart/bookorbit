@@ -2,6 +2,7 @@ import {
   CUSTOM_THEMES_MAX,
   MAX_LINE_CHARS_MAX,
   MAX_LINE_CHARS_MIN,
+  READ_ALONG_HIGHLIGHT_UNITS,
   READ_ALONG_LYRICS_SCALE_MAX,
   READ_ALONG_LYRICS_SCALE_MIN,
   READ_ALONG_OPACITY_MAX,
@@ -13,6 +14,7 @@ import {
   isHexColor,
   type CustomReaderTheme,
   type EpubComfortSettings,
+  type ReadAlongHighlightUnit,
 } from '@bookorbit/types'
 
 const BOOLEAN_KEYS = [
@@ -53,6 +55,8 @@ export function sanitizeEpubComfortSettings(settings: Record<string, unknown>): 
   }
   const style = settings.readAlongHighlightStyle
   if (style === 'filled' || style === 'underline' || style === 'outline' || style === 'bold') out.readAlongHighlightStyle = style
+  const unit = settings.readAlongHighlightUnit
+  if (READ_ALONG_HIGHLIGHT_UNITS.includes(unit as ReadAlongHighlightUnit)) out.readAlongHighlightUnit = unit as ReadAlongHighlightUnit
   if (inRange(settings.readAlongHighlightOpacity, READ_ALONG_OPACITY_MIN, READ_ALONG_OPACITY_MAX)) {
     out.readAlongHighlightOpacity = settings.readAlongHighlightOpacity
   }
@@ -64,7 +68,10 @@ export function sanitizeEpubComfortSettings(settings: Record<string, unknown>): 
     const value = settings[key]
     if (typeof value === 'boolean') out[key] = value
   }
-  if (settings.maxLineChars === null || (Number.isInteger(settings.maxLineChars) && inRange(settings.maxLineChars, MAX_LINE_CHARS_MIN, MAX_LINE_CHARS_MAX))) {
+  if (
+    settings.maxLineChars === null ||
+    (Number.isInteger(settings.maxLineChars) && inRange(settings.maxLineChars, MAX_LINE_CHARS_MIN, MAX_LINE_CHARS_MAX))
+  ) {
     out.maxLineChars = settings.maxLineChars as number | null
   }
   const themes = sanitizeThemes(settings.customThemes)
