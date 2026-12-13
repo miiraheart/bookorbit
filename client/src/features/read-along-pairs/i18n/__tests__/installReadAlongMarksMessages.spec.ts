@@ -17,7 +17,7 @@ describe('installReadAlongMarksMessages', () => {
     locale.value = 'fr' as Locale
     await nextTick()
 
-    expect(i18n.global.te(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.title`, 'fr')).toBe(true)
+    expect(i18n.global.te(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.title`, 'fr' as 'en')).toBe(true)
     expect(i18n.global.t(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.title`, { count: 1 })).toContain('Supprimer')
     locale.value = 'en' as Locale
   })
