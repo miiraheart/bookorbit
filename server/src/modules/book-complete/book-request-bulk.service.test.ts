@@ -1,7 +1,14 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
 
-import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BULK_RETRY_MS, BookRequestBulkService } from './book-request-bulk.service';
+import {
+  BULK_ITEM_ATTEMPTS,
+  BULK_ITEM_FAILED_MESSAGE,
+  BULK_MAX_WAIT_MS,
+  BULK_MIN_GAP_MS,
+  BULK_RETRY_MS,
+  BookRequestBulkService,
+} from './book-request-bulk.service';
 
 const USER = { id: 7 } as never;
 const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
@@ -174,20 +181,65 @@ describe('BookRequestBulkService', () => {
     expect(searches.map((search) => search.title)).toEqual(['C ebook', 'B ebook']);
   });
 
-  it('closes a book whose request fails unexpectedly as failed and goes on with the next one', async () => {
+  it('tries a book again after an unexpected failure, and keeps what it then asks for', async () => {
+    const { service, requests, items, sleeps } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new Error('connection reset'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(sleeps).toContain(BULK_RETRY_MS);
+    expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+  });
+
+  it('closes a book that keeps failing after its tries, in words that leak nothing, and goes on with the next', async () => {
     const { service, requests, items, searches } = setup({ searchMs: 1 });
-    requests.checkAvailability.mockRejectedValueOnce(new Error('indexer exploded'));
+    requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+      if (queries[0]!.title === 'A') throw new Error('secret connection string db://x');
+      return queries.map(() => none);
+    });
     service.kick = () => null;
     await service.enqueue({ action: 'both', items: [book('A'), book('B')] }, USER);
     delete (service as { kick?: unknown }).kick;
     await service.kick();
+    await vi.waitFor(() => expect(items.map((item) => item.status)).toEqual(['done', 'done']));
 
-    expect(items.map((item) => item.status)).toEqual(['done', 'done']);
-    expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.message])).toEqual([
-      ['ebook', 'failed', 'indexer exploded'],
-      ['audiobook', 'failed', 'indexer exploded'],
+    expect(requests.checkAvailability.mock.calls.filter(([queries]) => queries[0]!.title === 'A')).toHaveLength(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.message])).toEqual([
+      ['failed', BULK_ITEM_FAILED_MESSAGE],
+      ['failed', BULK_ITEM_FAILED_MESSAGE],
     ]);
     expect(searches.map((search) => search.title)).toEqual(['B pair', 'B pair audio']);
+  });
+
+  it('closes a book the request service refuses at once, with that refusal', async () => {
+    const { service, requests, items } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new BadRequestException('Title is too long'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(items[0]!.halves).toEqual([expect.objectContaining({ outcome: 'failed', message: 'Title is too long' })]);
+    expect(requests.checkAvailability).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the requests it made when following the complete book keeps failing', async () => {
+    const { service, completions, items } = setup({ searchMs: 1 });
+    completions.start.mockRejectedValue(new Error('database is gone'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'complete', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(completions.start).toHaveBeenCalledTimes(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.requestId !== null])).toEqual([
+      ['requested', true],
+      ['requested', true],
+    ]);
+    expect(items[0]!.completionId).toBeNull();
   });
 
   it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {

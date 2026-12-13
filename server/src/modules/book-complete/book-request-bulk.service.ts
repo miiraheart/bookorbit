@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
@@ -25,6 +25,25 @@ export const BULK_MAX_WAIT_MS = 180_000;
 const BULK_POLL_MS = 3_000;
 /** How long the queue rests after it stopped on an error (the database away, say) before it starts again by itself. */
 export const BULK_RETRY_MS = 60_000;
+/** How many times one book is tried after an unexpected failure before it is closed, so a bad book never holds the queue. */
+export const BULK_ITEM_ATTEMPTS = 3;
+/** What the batch owner reads for such a book: the error itself only goes to the log. */
+export const BULK_ITEM_FAILED_MESSAGE = 'This book could not be asked for. Try again later.';
+
+/** Following a "complete" failed after its requests went out: they are kept whatever happens next. */
+class CompletionTrackingError extends Error {
+  constructor(
+    readonly halves: BulkRequestHalfResult[],
+    readonly cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = cause instanceof Error ? cause.name : 'Error';
+  }
+}
+
+function requestedIds(halves: BulkRequestHalfResult[]): number[] {
+  return halves.filter((half) => half.outcome === 'requested' && half.requestId !== null).map((half) => half.requestId!);
+}
 
 interface ItemOutcome {
   halves: BulkRequestHalfResult[];
@@ -43,6 +62,8 @@ interface ItemOutcome {
 export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(BookRequestBulkService.name);
   private running: Promise<void> | null = null;
+  /** Unexpected failures per bulk item in this run of the server. */
+  private readonly attempts = new Map<number, number>();
   private stopped = false;
   /** Replaced in tests, so pacing runs on a fake clock. */
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
@@ -123,25 +144,55 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   /**
-   * One book. Anything it throws closes it as failed with the error's words, so the queue moves on
-   * instead of picking the same item first again forever.
+   * One book. A refusal from the request service closes it with that refusal. Anything else is
+   * tried again through the queue's own retry, up to a few times, then closed with a plain message
+   * and whatever requests it had already made, so a bad book never holds the queue for long. The
+   * count lives in memory: a restart gives each book its tries again.
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     await this.repository.markRunning(item.id);
     try {
-      return await this.processRunning(batch, item);
+      const requestIds = await this.processRunning(batch, item);
+      this.attempts.delete(item.id);
+      return requestIds;
     } catch (error) {
-      const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+      const cause = error instanceof CompletionTrackingError ? error.cause : error;
+      const errorClass = cause instanceof Error ? cause.name : 'Error';
+      const detail = sanitizeLogValue((cause instanceof Error ? cause.message : String(cause)).slice(0, 300));
+      if (cause instanceof HttpException && cause.getStatus() < 500 && !(error instanceof CompletionTrackingError)) {
+        this.logger.warn(
+          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} errorClass=${errorClass} error="${detail}" - bulk item refused`,
+        );
+        await this.finishFailed(batch, item, cause.message.slice(0, 300));
+        return [];
+      }
+      const tries = (this.attempts.get(item.id) ?? 0) + 1;
+      if (tries < BULK_ITEM_ATTEMPTS) {
+        this.attempts.set(item.id, tries);
+        this.logger.warn(
+          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} errorClass=${errorClass} error="${detail}" - bulk item will be tried again`,
+        );
+        throw error;
+      }
+      this.attempts.delete(item.id);
       this.logger.warn(
-        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - bulk item closed as failed`,
+        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
       );
-      await this.repository.finishItem(
-        item.id,
-        kindsFor(batch.action).map((mediaKind) => half(mediaKind, { outcome: 'failed', message })),
-        null,
-      );
+      if (error instanceof CompletionTrackingError) {
+        await this.repository.finishItem(item.id, error.halves, null);
+        return requestedIds(error.halves);
+      }
+      await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
       return [];
     }
+  }
+
+  private finishFailed(batch: BulkBatchRow, item: BulkItemRow, message: string): Promise<void> {
+    return this.repository.finishItem(
+      item.id,
+      kindsFor(batch.action).map((mediaKind) => half(mediaKind, { outcome: 'failed', message })),
+      null,
+    );
   }
 
   private async processRunning(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
@@ -160,7 +211,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       await this.repository.stopBatch(batch.id, 'selfServeLimit', () => stoppedHalves(batch.action, 'selfServeLimit'));
       this.logger.log(`[book_request.bulk] [end] batchId=${batch.id} reason=selfServeLimit - bulk request stopped at the self-serve limit`);
     }
-    return outcome.halves.filter((half) => half.outcome === 'requested' && half.requestId !== null).map((half) => half.requestId!);
+    return requestedIds(outcome.halves);
   }
 
   /** One book: what is already there is skipped, the rest is asked for, a "complete" is tracked. */
@@ -219,7 +270,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     for (const kind of kinds) if (!halves.has(kind)) halves.set(kind, half(kind, { reason: 'selfServeLimit' }));
 
     const ordered = kinds.map((kind) => halves.get(kind)!);
-    const completionId = action === 'complete' ? await this.startCompletion(payload, ordered, user) : null;
+    const completionId =
+      action === 'complete'
+        ? await this.startCompletion(payload, ordered, user).catch((error: unknown) => {
+            throw new CompletionTrackingError(ordered, error);
+          })
+        : null;
     return { halves: ordered, completionId, stop };
   }
 
