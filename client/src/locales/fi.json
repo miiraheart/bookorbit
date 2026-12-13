@@ -11717,7 +11717,8 @@
       "pause": "Keskeytä kerronta",
       "showControls": "Näytä kontrollit",
       "hideControls": "Piilota ohjaimet",
-      "stop": "Lopeta kerronta"
+      "stop": "Lopeta kerronta",
+      "error": "Virhe kertoessa soittoa"
     }
   },
   "scanner": {

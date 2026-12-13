@@ -15366,7 +15366,8 @@
       "pause": "Wstrzymaj narrację",
       "showControls": "Pokaż elementy sterujące",
       "hideControls": "Ukryj elementy sterujące",
-      "stop": "Zatrzymaj narrację"
+      "stop": "Zatrzymaj narrację",
+      "error": "Błąd odtwarzania narracji"
     },
     "bookmarkEdit": {
       "title": "Edytuj zakładkę",

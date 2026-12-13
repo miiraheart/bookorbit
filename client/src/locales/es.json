@@ -13734,7 +13734,8 @@
       "pause": "Pausar narración",
       "showControls": "Mostrar controles",
       "hideControls": "Ocultar controles",
-      "stop": "Detener narración"
+      "stop": "Detener narración",
+      "error": "Error de reproducción de narración"
     },
     "bookmarkEdit": {
       "title": "Editar marcador",

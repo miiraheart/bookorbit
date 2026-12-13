@@ -15700,7 +15700,8 @@
       "pause": "Pausa uppläsningen",
       "showControls": "Visa reglage",
       "hideControls": "Dölj reglage",
-      "stop": "Stoppa uppläsningen"
+      "stop": "Stoppa uppläsningen",
+      "error": "Fel vid uppspelning av uppläsningen"
     },
     "bookmarkEdit": {
       "title": "Redigera bokmärke",
