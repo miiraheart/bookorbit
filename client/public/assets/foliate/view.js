@@ -49,6 +49,11 @@ export class MediaOverlayMarks {
     this.#words.add(el)
     return true
   }
+  // The current item names nothing on the page: drop what is still marked rather than leave the
+  // previous sentence lit while the voice moves on. An older item's late miss changes nothing.
+  miss(generation) {
+    if (generation === this.#generation) this.clear()
+  }
   clear(gap = false) {
     this.#generation++
     this.#clearWords()
@@ -460,11 +465,14 @@ export class View extends HTMLElement {
       this.mediaOverlay.addEventListener('highlight', (e) => {
         const generation = marks.begin()
         const resolved = this.resolveNavigation(e.detail.text)
+        if (!resolved) return marks.miss(generation)
         const mark = () => {
           const content = this.renderer.getContents().find((x) => x.index === resolved.index)
-          if (!content) return null
-          const el = resolved.anchor(content.doc)
-          if (!el) return null
+          const el = content ? resolved.anchor(content.doc) : null
+          if (!el) {
+            marks.miss(generation)
+            return null
+          }
           const sentence = e.detail.sentence ? this.resolveNavigation(e.detail.sentence) : null
           const sentenceEl = sentence?.index === resolved.index ? sentence.anchor(content.doc) : null
           return marks.mark(generation, el, sentenceEl?.classList ? sentenceEl : null) ? el : null

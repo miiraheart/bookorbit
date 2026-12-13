@@ -80,6 +80,21 @@ describe('MediaOverlayMarks', () => {
     expect(marked(doc)).toEqual(['s1:bo-read-along-sentence', `s1-w0:${ACTIVE} bo-read-along-word`])
   })
 
+  it('drops the old sentence when the current item names nothing on the page, but not for an older item', () => {
+    const doc = chapter()
+    const marks = new MediaOverlayMarks(ACTIVE)
+    marks.mark(marks.begin(), doc.getElementById('s0-w0')!, null)
+    marks.clear(true)
+    const older = marks.begin()
+    const current = marks.begin()
+
+    marks.miss(older)
+    expect(marked(doc)).toEqual(['s0:bo-read-along-sentence'])
+
+    marks.miss(current)
+    expect(marked(doc)).toEqual([])
+  })
+
   it('drops a late mark after the narration stopped', () => {
     const doc = chapter()
     const marks = new MediaOverlayMarks(ACTIVE)
