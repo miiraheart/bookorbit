@@ -25,7 +25,9 @@ function resolved(audio: number, ebook: number, state: 'ok' | 'needs_attention' 
 }
 
 /** The real evaluation over the shared fixtures, with Empire of Silence paired. */
-async function evaluateFixtures(builtBookIds: number[] = []): Promise<{ evaluated: EvaluatedReadAlong[]; pairs: ResolvedReadAlongPair[] }> {
+async function evaluateFixtures(
+  builtBookIds: number[] = [],
+): Promise<{ evaluated: EvaluatedReadAlong[]; pairs: ResolvedReadAlongPair[]; narrated: number[] }> {
   const store = emptyReadAlongPairsStore();
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: NOW.toISOString(), pairedBy: 7 };
   const pairs = fakePairsRepository(store).repo;
@@ -35,7 +37,7 @@ async function evaluateFixtures(builtBookIds: number[] = []): Promise<{ evaluate
     findActiveJobIds: () => Promise.resolve(new Map<number, string>()),
   };
   const view = new ReadAlongIndexView(buildReadAlongCorpus(ROWS), new Set(ROWS.map((row) => row.id)));
-  return { evaluated: await evaluateReadAlong(pairs, files, view, view.audio), pairs: await pairs.resolvePairs() };
+  return { evaluated: await evaluateReadAlong(pairs, files, view, view.audio), pairs: await pairs.resolvePairs(), narrated: builtBookIds };
 }
 
 function candidate(ebookBookId: number, tier: ReadAlongMatchTier, flags: ReadAlongMatchFlag[] = []): ReadAlongCandidate {
@@ -65,8 +67,8 @@ function evaluatedRow(audio: number, best: ReadAlongCandidate | null, ownEpubFil
 
 describe('buildReadAlongBookStates', () => {
   it('keeps the pairs, the suggestions and the built read-alongs of the real evaluation of the fixtures', async () => {
-    const { evaluated, pairs } = await evaluateFixtures([2254]);
-    expect(buildReadAlongBookStates(pairs, evaluated, NOW)).toEqual({
+    const { evaluated, pairs, narrated } = await evaluateFixtures([2254]);
+    expect(buildReadAlongBookStates(pairs, evaluated, narrated, NOW)).toEqual({
       version: 2,
       computedAt: NOW.toISOString(),
       pairs: [[2254, 2699, true]],
@@ -75,13 +77,9 @@ describe('buildReadAlongBookStates', () => {
     });
   });
 
-  it('counts as built only a record holding a narrated EPUB: a pair or an EPUB of its own is not a read-along', () => {
-    const snapshot = buildReadAlongBookStates(
-      [resolved(1, 2), resolved(3, 4, 'needs_attention')],
-      [evaluatedRow(5, null, 51), evaluatedRow(6, null, null, true)],
-      NOW,
-    );
-    expect(snapshot.built).toEqual([6]);
+  it('counts as built every record holding a narrated EPUB, an ebook-only one too, and nothing else', () => {
+    const snapshot = buildReadAlongBookStates([resolved(1, 2), resolved(3, 4, 'needs_attention')], [evaluatedRow(5, null, 51)], [77, 6, 6], NOW);
+    expect(snapshot.built).toEqual([6, 77]);
   });
 
   it('offers only unflagged exact or likely matches with no pair and no EPUB of its own', () => {
@@ -96,6 +94,7 @@ describe('buildReadAlongBookStates', () => {
         evaluatedRow(50, candidate(2, 'exact')),
         evaluatedRow(60, candidate(61, 'exact'), 601),
       ],
+      [],
       NOW,
     );
     expect(snapshot.suggestions).toEqual([
@@ -106,7 +105,7 @@ describe('buildReadAlongBookStates', () => {
   });
 
   it('round-trips through the stored value and rejects anything else, the first version included', () => {
-    const snapshot = buildReadAlongBookStates([resolved(1, 2)], [evaluatedRow(1, null, null, true)], NOW);
+    const snapshot = buildReadAlongBookStates([resolved(1, 2)], [], [1], NOW);
     expect(parseReadAlongBookStates(JSON.stringify(snapshot))).toEqual(snapshot);
     expect(parseReadAlongBookStates(null)).toBeNull();
     expect(parseReadAlongBookStates('not json')).toBeNull();
@@ -117,9 +116,9 @@ describe('buildReadAlongBookStates', () => {
 
 describe('readAlongStatesForUser', () => {
   it('calls a pair paired, not ready, until its read-along is built', async () => {
-    const { evaluated, pairs } = await evaluateFixtures();
+    const { evaluated, pairs, narrated } = await evaluateFixtures();
     const all = new Set(ROWS.map((row) => row.id));
-    expect(readAlongStatesForUser(buildReadAlongBookStates(pairs, evaluated, NOW), all)).toEqual({
+    expect(readAlongStatesForUser(buildReadAlongBookStates(pairs, evaluated, narrated, NOW), all)).toEqual({
       states: { 2254: 'paired', 2699: 'paired', 2238: 'pairable', 2614: 'pairable' },
       both: [2238, 2254, 2614, 2699],
       pairWith: { 2238: 2238, 2614: 2238 },
@@ -127,9 +126,9 @@ describe('readAlongStatesForUser', () => {
   });
 
   it('calls ready only the record holding the built read-along, and ranks ready over paired over pairable', async () => {
-    const { evaluated, pairs } = await evaluateFixtures([2254]);
+    const { evaluated, pairs, narrated } = await evaluateFixtures([2254]);
     const all = new Set(ROWS.map((row) => row.id));
-    expect(readAlongStatesForUser(buildReadAlongBookStates(pairs, evaluated, NOW), all).states).toEqual({
+    expect(readAlongStatesForUser(buildReadAlongBookStates(pairs, evaluated, narrated, NOW), all).states).toEqual({
       2254: 'ready',
       2699: 'paired',
       2238: 'pairable',
@@ -138,21 +137,21 @@ describe('readAlongStatesForUser', () => {
   });
 
   it('never shows a side the user cannot open, nor counts it as both', async () => {
-    const { evaluated, pairs } = await evaluateFixtures();
-    const snapshot = buildReadAlongBookStates(pairs, evaluated, NOW);
+    const { evaluated, pairs, narrated } = await evaluateFixtures();
+    const snapshot = buildReadAlongBookStates(pairs, evaluated, narrated, NOW);
     const visible = new Set(ROWS.map((row) => row.id).filter((id) => id !== 2699 && id !== 2614));
     expect(readAlongStatesForUser(snapshot, visible)).toEqual({ states: { 2254: 'paired' }, both: [], pairWith: {} });
   });
 
   it('never marks the ebook of a pair whose audiobook the user cannot open', async () => {
-    const { evaluated, pairs } = await evaluateFixtures();
-    const snapshot = buildReadAlongBookStates(pairs, evaluated, NOW);
+    const { evaluated, pairs, narrated } = await evaluateFixtures();
+    const snapshot = buildReadAlongBookStates(pairs, evaluated, narrated, NOW);
     const visible = new Set(ROWS.map((row) => row.id).filter((id) => id !== 2254));
     expect(readAlongStatesForUser(snapshot, visible).states[2699]).toBeUndefined();
   });
 
   it('shows an ebook paired elsewhere as paired, not pairable', () => {
-    const snapshot = buildReadAlongBookStates([resolved(1, 2, 'needs_attention')], [evaluatedRow(3, candidate(2, 'likely'))], NOW);
+    const snapshot = buildReadAlongBookStates([resolved(1, 2, 'needs_attention')], [evaluatedRow(3, candidate(2, 'likely'))], [], NOW);
     expect(readAlongStatesForUser(snapshot, new Set([1, 2, 3]))).toEqual({
       states: { 1: 'paired', 2: 'paired', 3: 'pairable' },
       both: [1, 2],

@@ -12,12 +12,13 @@ function sortedIds(ids: Iterable<number>): number[] {
 
 /**
  * The relations a user's states are read from. Built: a record holding a narrated EPUB, whatever
- * it was made from. Pairs: every stored pair, with whether it still resolves. Suggestions: an
+ * it was made from and whether or not it holds audio too. Pairs: every stored pair, with whether it still resolves. Suggestions: an
  * unflagged exact or likely best match for an audiobook with neither a pair nor an EPUB of its own.
  */
 export function buildReadAlongBookStates(
   resolved: readonly ResolvedReadAlongPair[],
   evaluated: readonly EvaluatedReadAlong[],
+  narratedBookIds: readonly number[],
   now = new Date(),
 ): ReadAlongBookStatesSnapshot {
   const pairs = resolved.map(({ pair, state }): [number, number, boolean] => [pair.audiobookBookId, pair.ebookBookId, state === 'ok']);
@@ -33,7 +34,7 @@ export function buildReadAlongBookStates(
     computedAt: now.toISOString(),
     pairs,
     suggestions,
-    built: sortedIds(evaluated.filter(({ row }) => row.readAlong != null).map(({ audio }) => audio.bookId)),
+    built: sortedIds(narratedBookIds),
   };
 }
 
