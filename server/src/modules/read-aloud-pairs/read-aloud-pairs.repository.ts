@@ -87,11 +87,14 @@ export class ReadAloudPairsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async read(): Promise<ReadAlongPairsStore> {
+    const startedAt = Date.now();
     const row = await this.db.query.appSettings.findFirst({ where: eq(schema.appSettings.key, READ_ALOUD_PAIRS_SETTING_KEY) });
     const store = parseReadAlongPairsStore(row?.value);
     const skipped = unreadableKeys(store);
     if (skipped.length > 0) {
-      this.logger.warn(`[read_aloud.pairs] [skip] keys=${skipped.join(',')} - unreadable entries kept as stored and left out`);
+      this.logger.warn(
+        `[read_aloud.pairs.read] [end] durationMs=${Date.now() - startedAt} unreadable=${skipped.length} keys=${skipped.join(',')} - unreadable entries kept as stored and left out`,
+      );
     }
     return store;
   }
