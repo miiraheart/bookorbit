@@ -14199,7 +14199,8 @@
       "ANNOTATION_IMPORT_EMPTY": "There are no highlights in this file.",
       "ANNOTATION_IMPORT_TOO_MANY_ROWS": "The file holds too many highlights. Split it into smaller files.",
       "STORY_GUIDE_IMPORTS_FULL": "Too many imported story guides are waiting. Decide about some of them first.",
-      "STORY_GUIDE_EXPORT_UNREADABLE": "The book's file can't be read now, so its guide can't be exported."
+      "STORY_GUIDE_EXPORT_UNREADABLE": "The book's file can't be read now, so its guide can't be exported.",
+      "BOOK_FILE_MISSING": "This book's file is not on disk. It may have been moved or deleted, or its library folder is not mounted."
     }
   },
   "hardcover": {

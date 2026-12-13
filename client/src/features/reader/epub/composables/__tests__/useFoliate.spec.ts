@@ -46,6 +46,7 @@ const alignmentMock = vi.hoisted(() => ({
 vi.mock('../../lib/book-alignment', () => alignmentMock)
 
 import { api, getAccessToken } from '@/lib/api'
+import { i18n } from '@/i18n'
 import { useFoliate } from '../useFoliate'
 import type { SelectionDetail } from '../useFoliateSelection'
 
@@ -118,6 +119,29 @@ describe('useFoliate.open', () => {
 
     expect(mockGoTo).toHaveBeenCalledWith('epubcfi(/6/2!)')
     expect(mockGoToFraction).not.toHaveBeenCalled()
+  })
+
+  it("says in the reader's language that the book file is missing from disk, instead of a status number", async () => {
+    vi.mocked(api).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: vi.fn<() => Promise<unknown>>().mockResolvedValue({ errorCode: 'BOOK_FILE_MISSING', message: 'The book file is not on disk.' }),
+    } as unknown as Response)
+    const foliate = useFoliate(() => container)
+
+    await foliate.open(1, 1, 'epub', null, undefined)
+
+    expect(foliate.error.value).toBe(i18n.global.t('errors.codes.BOOK_FILE_MISSING'))
+    expect(foliate.error.value).toContain('not on disk')
+  })
+
+  it('falls back to the plain load failure for any other refusal', async () => {
+    vi.mocked(api).mockResolvedValue({ ok: false, status: 500, json: vi.fn<() => Promise<unknown>>().mockResolvedValue({}) } as unknown as Response)
+    const foliate = useFoliate(() => container)
+
+    await foliate.open(1, 1, 'epub', null, undefined)
+
+    expect(foliate.error.value).toBe(i18n.global.t('reader.failedToLoadBook'))
   })
 
   it('passes the authenticated api fetcher to the streaming book loader', async () => {
