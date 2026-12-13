@@ -35,10 +35,10 @@ const ownKeys = computed(() => (props.item.bookIds.length > 0 ? (props.item.hold
 
 const ICON = { owned: Check, partial: Contrast, absent: Circle, checking: CircleDashed }
 const TONE: Record<State, string> = {
-  owned: 'bg-emerald-600 text-white',
-  partial: 'bg-amber-500 text-white',
-  absent: 'bg-white/90 text-red-600',
-  checking: 'bg-white/90 text-zinc-500',
+  owned: 'bg-success text-success-foreground',
+  partial: 'bg-warning text-warning-foreground',
+  absent: 'bg-background/90 text-destructive',
+  checking: 'bg-background/90 text-muted-foreground',
 }
 </script>
 

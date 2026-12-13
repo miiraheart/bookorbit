@@ -130,7 +130,7 @@ function handleRemoveGoogleKey() {
               {{ dt('sources.privateUse') }}
             </p>
             <p v-if="source.slow" class="text-xs text-muted-foreground" data-testid="discover-source-slow">{{ dt('sources.slow') }}</p>
-            <p v-if="source.stoppedUntil" class="text-xs text-amber-700 dark:text-amber-400" data-testid="discover-source-stopped">
+            <p v-if="source.stoppedUntil" class="text-xs text-warning" data-testid="discover-source-stopped">
               {{ dt('sources.stopped', { date: formatDateTime(new Date(source.stoppedUntil)), reason: source.stopReason ?? '' }) }}
             </p>
             <form

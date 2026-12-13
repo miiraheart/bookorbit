@@ -11,7 +11,7 @@ const props = defineProps<{ movement: DiscoverMovement | null; comparedWith: str
 
 const { t } = useI18n()
 const ICONS = { up: ArrowUp, down: ArrowDown, same: Minus, new: Sparkles } as const
-const TONES = { up: 'text-emerald-600 dark:text-emerald-400', down: 'text-rose-600 dark:text-rose-400', same: 'text-muted-foreground', new: 'text-primary' } as const
+const TONES = { up: 'text-success', down: 'text-destructive', same: 'text-muted-foreground', new: 'text-primary' } as const
 const label = computed(() =>
   props.movement ? movementText((key, params) => t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params ?? {}), props.movement, props.comparedWith) : null,
 )

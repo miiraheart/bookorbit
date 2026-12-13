@@ -44,9 +44,9 @@ const elsewhereClass = 'outline-1 outline-dashed outline-border'
 const iconSize = 13
 const stateTextClass = 'gap-1 text-[10px] font-semibold whitespace-nowrap'
 const stateClass = computed(() => {
-  if (state.value === 'ready') return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-  if (state.value === 'paired') return 'text-sky-700 dark:text-sky-400'
-  return 'text-amber-700 outline-1 outline-dashed outline-amber-500/60 dark:text-amber-400'
+  if (state.value === 'ready') return 'bg-success/15 text-success'
+  if (state.value === 'paired') return 'text-info'
+  return 'text-warning outline-1 outline-dashed outline-warning/60'
 })
 </script>
 
