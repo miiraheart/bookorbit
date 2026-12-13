@@ -27,7 +27,8 @@ const emit = defineEmits<{ update: [patch: Partial<EpubComfortSettings>] }>()
 
 const { t, ct } = useComfortI18n()
 const { controller } = useReaderDisplayBridge()
-const lyricsOffered = computed(() => !controller.value?.isFixedLayout.value)
+/** Lyrics, follow and scrolled view move reflowable text; a fixed layout page has none. */
+const reflowable = computed(() => !controller.value?.isFixedLayout.value)
 
 const SLEEP_CHOICES = [0, 5, 10, 15, 30, 60] as const
 const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
@@ -126,7 +127,7 @@ function setHighlightUnit(value: string) {
       @update:model-value="update({ readAlongHighlightOpacity: $event })"
     />
 
-    <div>
+    <div v-if="reflowable">
       <p :class="labelClass">{{ ct('readAlong.follow') }}</p>
       <ReaderSegmentedControl
         :options="followOptions"
@@ -137,6 +138,7 @@ function setHighlightUnit(value: string) {
     </div>
 
     <ComfortToggleRow
+      v-if="reflowable"
       :model-value="comfort.readAlongScrolledView"
       :label="ct('readAlong.scrolledView')"
       :hint="ct('readAlong.scrolledViewHint')"
@@ -144,7 +146,7 @@ function setHighlightUnit(value: string) {
     />
 
     <ComfortToggleRow
-      v-if="lyricsOffered"
+      v-if="reflowable"
       :model-value="comfort.readAlongLyrics"
       :label="ct('readAlong.lyrics')"
       :hint="ct('readAlong.lyricsHint')"
@@ -152,7 +154,7 @@ function setHighlightUnit(value: string) {
     />
 
     <ReaderRangeField
-      v-if="lyricsOffered && comfort.readAlongLyrics"
+      v-if="reflowable && comfort.readAlongLyrics"
       :model-value="comfort.readAlongLyricsScale"
       :min="READ_ALONG_LYRICS_SCALE_MIN"
       :max="READ_ALONG_LYRICS_SCALE_MAX"

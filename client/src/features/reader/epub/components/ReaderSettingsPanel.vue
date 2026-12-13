@@ -643,134 +643,134 @@ const stepperButtonClass =
             @preset="emit('preset', $event)"
           />
         </div>
+      </template>
 
-        <div v-if="comfort && hasReadAlong" class="border-b border-border px-4 py-3.5" data-testid="read-along-settings">
-          <p :class="groupLabelClass">{{ ct('readAlong.title') }}</p>
-          <ReadAlongSettings :comfort="comfort" @update="emit('updateComfort', $event)" />
-        </div>
+      <div v-if="comfort && hasReadAlong" class="border-b border-border px-4 py-3.5" data-testid="read-along-settings">
+        <p :class="groupLabelClass">{{ ct('readAlong.title') }}</p>
+        <ReadAlongSettings :comfort="comfort" @update="emit('updateComfort', $event)" />
+      </div>
 
-        <details class="group/adv">
-          <summary
-            class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/55 [&::-webkit-details-marker]:hidden"
-          >
-            {{ t('reader.settings.advanced') }}
-            <ChevronDown :size="14" class="ml-auto transition-transform group-open/adv:rotate-180" />
-          </summary>
+      <details v-if="!isFixedLayout" class="group/adv">
+        <summary
+          class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/55 [&::-webkit-details-marker]:hidden"
+        >
+          {{ t('reader.settings.advanced') }}
+          <ChevronDown :size="14" class="ml-auto transition-transform group-open/adv:rotate-180" />
+        </summary>
 
-          <div class="space-y-4 px-4 pb-4">
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-[13px] font-medium text-foreground">{{ t('reader.settings.columns') }}</span>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
-                  :disabled="state.maxColumnCount <= COLUMN_MIN"
-                  :aria-label="t('reader.settings.columnsFewer')"
-                  @click="decreaseColumns"
-                >
-                  &minus;
-                </button>
-                <span class="w-6 text-center text-[13px] font-semibold tabular-nums text-foreground">{{ state.maxColumnCount }}</span>
-                <button
-                  type="button"
-                  class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
-                  :disabled="state.maxColumnCount >= COLUMN_MAX"
-                  :aria-label="t('reader.settings.columnsMore')"
-                  @click="increaseColumns"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <ReaderRangeField
-              :model-value="columnGapPercent"
-              :min="0"
-              :max="50"
-              :step="1"
-              :label="t('reader.settings.columnGap')"
-              :display-value="t('reader.settings.percent', { value: columnGapPercent })"
-              @update:model-value="setColumnGap"
-            />
-
-            <div class="space-y-2">
-              <p class="text-[13px] font-medium text-foreground">
-                {{ t('reader.settings.letterSpacing') }}
-              </p>
-              <ReaderSegmentedControl
-                :options="typographySourceOptions"
-                :model-value="letterSpacingSource"
-                :aria-label="t('reader.settings.letterSpacing')"
-                @update:model-value="setLetterSpacingSource"
-              />
-              <ReaderRangeField
-                v-if="state.letterSpacing !== null"
-                :model-value="letterSpacingValue"
-                :min="EPUB_LETTER_SPACING_MIN"
-                :max="EPUB_LETTER_SPACING_MAX"
-                :step="0.01"
-                :label="t('reader.settings.letterSpacing')"
-                :display-value="letterSpacingLabel"
-                @update:model-value="setLetterSpacing"
-              />
-            </div>
-
-            <div class="space-y-2">
-              <p class="text-[13px] font-medium text-foreground">
-                {{ t('reader.settings.wordSpacing') }}
-              </p>
-              <ReaderSegmentedControl
-                :options="typographySourceOptions"
-                :model-value="wordSpacingSource"
-                :aria-label="t('reader.settings.wordSpacing')"
-                @update:model-value="setWordSpacingSource"
-              />
-              <ReaderRangeField
-                v-if="state.wordSpacing !== null"
-                :model-value="wordSpacingValue"
-                :min="EPUB_WORD_SPACING_MIN"
-                :max="EPUB_WORD_SPACING_MAX"
-                :step="0.05"
-                :label="t('reader.settings.wordSpacing')"
-                :display-value="wordSpacingLabel"
-                @update:model-value="setWordSpacing"
-              />
-            </div>
-
-            <div class="space-y-2">
-              <p class="text-[13px] font-medium text-foreground">
-                {{ t('reader.settings.textIndent') }}
-              </p>
-              <ReaderSegmentedControl
-                :options="typographySourceOptions"
-                :model-value="textIndentSource"
-                :aria-label="t('reader.settings.textIndent')"
-                @update:model-value="setTextIndentSource"
-              />
-              <ReaderRangeField
-                v-if="state.textIndent !== null"
-                :model-value="textIndentValue"
-                :min="EPUB_TEXT_INDENT_MIN"
-                :max="EPUB_TEXT_INDENT_MAX"
-                :step="0.25"
-                :label="t('reader.settings.textIndent')"
-                :display-value="textIndentLabel"
-                @update:model-value="setTextIndent"
-              />
-            </div>
-
-            <div class="flex items-center justify-between gap-3">
-              <span :id="justifyLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.justifyText') }}</span>
-              <ToggleSwitch :model-value="state.justify" :aria-labelledby="justifyLabelId" @update:model-value="setJustify" />
-            </div>
-
-            <div class="flex items-center justify-between gap-3">
-              <span :id="hyphenationLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.hyphenation') }}</span>
-              <ToggleSwitch :model-value="state.hyphenate" :aria-labelledby="hyphenationLabelId" @update:model-value="setHyphenate" />
+        <div class="space-y-4 px-4 pb-4">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-[13px] font-medium text-foreground">{{ t('reader.settings.columns') }}</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                :disabled="state.maxColumnCount <= COLUMN_MIN"
+                :aria-label="t('reader.settings.columnsFewer')"
+                @click="decreaseColumns"
+              >
+                &minus;
+              </button>
+              <span class="w-6 text-center text-[13px] font-semibold tabular-nums text-foreground">{{ state.maxColumnCount }}</span>
+              <button
+                type="button"
+                class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                :disabled="state.maxColumnCount >= COLUMN_MAX"
+                :aria-label="t('reader.settings.columnsMore')"
+                @click="increaseColumns"
+              >
+                +
+              </button>
             </div>
           </div>
-        </details>
-      </template>
+
+          <ReaderRangeField
+            :model-value="columnGapPercent"
+            :min="0"
+            :max="50"
+            :step="1"
+            :label="t('reader.settings.columnGap')"
+            :display-value="t('reader.settings.percent', { value: columnGapPercent })"
+            @update:model-value="setColumnGap"
+          />
+
+          <div class="space-y-2">
+            <p class="text-[13px] font-medium text-foreground">
+              {{ t('reader.settings.letterSpacing') }}
+            </p>
+            <ReaderSegmentedControl
+              :options="typographySourceOptions"
+              :model-value="letterSpacingSource"
+              :aria-label="t('reader.settings.letterSpacing')"
+              @update:model-value="setLetterSpacingSource"
+            />
+            <ReaderRangeField
+              v-if="state.letterSpacing !== null"
+              :model-value="letterSpacingValue"
+              :min="EPUB_LETTER_SPACING_MIN"
+              :max="EPUB_LETTER_SPACING_MAX"
+              :step="0.01"
+              :label="t('reader.settings.letterSpacing')"
+              :display-value="letterSpacingLabel"
+              @update:model-value="setLetterSpacing"
+            />
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-[13px] font-medium text-foreground">
+              {{ t('reader.settings.wordSpacing') }}
+            </p>
+            <ReaderSegmentedControl
+              :options="typographySourceOptions"
+              :model-value="wordSpacingSource"
+              :aria-label="t('reader.settings.wordSpacing')"
+              @update:model-value="setWordSpacingSource"
+            />
+            <ReaderRangeField
+              v-if="state.wordSpacing !== null"
+              :model-value="wordSpacingValue"
+              :min="EPUB_WORD_SPACING_MIN"
+              :max="EPUB_WORD_SPACING_MAX"
+              :step="0.05"
+              :label="t('reader.settings.wordSpacing')"
+              :display-value="wordSpacingLabel"
+              @update:model-value="setWordSpacing"
+            />
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-[13px] font-medium text-foreground">
+              {{ t('reader.settings.textIndent') }}
+            </p>
+            <ReaderSegmentedControl
+              :options="typographySourceOptions"
+              :model-value="textIndentSource"
+              :aria-label="t('reader.settings.textIndent')"
+              @update:model-value="setTextIndentSource"
+            />
+            <ReaderRangeField
+              v-if="state.textIndent !== null"
+              :model-value="textIndentValue"
+              :min="EPUB_TEXT_INDENT_MIN"
+              :max="EPUB_TEXT_INDENT_MAX"
+              :step="0.25"
+              :label="t('reader.settings.textIndent')"
+              :display-value="textIndentLabel"
+              @update:model-value="setTextIndent"
+            />
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <span :id="justifyLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.justifyText') }}</span>
+            <ToggleSwitch :model-value="state.justify" :aria-labelledby="justifyLabelId" @update:model-value="setJustify" />
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <span :id="hyphenationLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.hyphenation') }}</span>
+            <ToggleSwitch :model-value="state.hyphenate" :aria-labelledby="hyphenationLabelId" @update:model-value="setHyphenate" />
+          </div>
+        </div>
+      </details>
 
       <div v-else class="px-4 py-3.5">
         <p :class="groupLabelClass">{{ t('reader.settings.pageSpreads') }}</p>
