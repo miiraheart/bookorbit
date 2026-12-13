@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { FoliateMediaOverlay } from '@/features/reader/epub/composables/useFoliate'
-import { startMediaOverlayWithFallback } from './media-overlay-start'
+import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay-start'
 
 function makeMediaOverlay(start: FoliateMediaOverlay['start']): FoliateMediaOverlay {
   const mediaOverlay = new EventTarget() as FoliateMediaOverlay
@@ -74,5 +74,15 @@ describe('startMediaOverlayWithFallback', () => {
         () => true,
       ),
     ).toBe(true)
+  })
+
+  it('closes only a new session that found no narration, never one that failed to load', () => {
+    const fresh = { started: false, continuing: false, current: true, active: true, failed: false }
+    expect(nothingToNarrate(fresh)).toBe(true)
+    expect(nothingToNarrate({ ...fresh, failed: true })).toBe(false)
+    expect(nothingToNarrate({ ...fresh, started: true })).toBe(false)
+    expect(nothingToNarrate({ ...fresh, continuing: true })).toBe(false)
+    expect(nothingToNarrate({ ...fresh, current: false })).toBe(false)
+    expect(nothingToNarrate({ ...fresh, active: false })).toBe(false)
   })
 })

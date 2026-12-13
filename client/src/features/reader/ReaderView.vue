@@ -34,7 +34,7 @@ import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import { injectMediaOverlayHighlightCss, MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from './media-overlay/lib/media-overlay-highlight'
-import { startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
+import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
 import { mediaOverlayEntriesOverlapping } from './media-overlay/lib/media-overlay-range'
 import TtsResumePrompt from '@/features/tts/components/TtsResumePrompt.vue'
 import ReaderHeader from './epub/components/ReaderHeader.vue'
@@ -663,7 +663,14 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
       chapterTitle: async (fragment) => (await getLocationContext(fragment)).chapterTitle,
     },
   )
-  if (started || continuing || startId !== mediaOverlayStartId || !mediaOverlay.isActive.value) return
+  const outcome = {
+    started,
+    continuing,
+    current: startId === mediaOverlayStartId,
+    active: mediaOverlay.isActive.value,
+    failed: mediaOverlay.errorCode.value !== null,
+  }
+  if (!nothingToNarrate(outcome)) return
   mediaOverlay.stop()
   toast.info(t('reader.narration.nothingToNarrate'))
 }
