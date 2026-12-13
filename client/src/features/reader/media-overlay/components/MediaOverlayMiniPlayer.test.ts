@@ -31,19 +31,75 @@ describe('MediaOverlayMiniPlayer', () => {
     player.setRate(1)
   })
 
-  it('shows time left in the chapter and the book, following the speed', async () => {
+  function row(wrapper: ReturnType<typeof mount>, scope: 'chapter' | 'book') {
+    const position = wrapper.get(`[data-testid="narration-${scope}-position"]`)
+    return {
+      elapsed: position.get('[data-testid="narration-elapsed"]').text(),
+      phoneLeft: position.get('[data-testid="narration-left-short"]'),
+      desktopLeft: position.get('[data-testid="narration-left-long"]'),
+    }
+  }
+
+  it('shows how far into the chapter and the book, and what is left of each, following the speed', async () => {
     const mo = fakeOverlay()
     player.start(mo, () => undefined, book, { durationSeconds: null })
     const wrapper = mount(MediaOverlayMiniPlayer)
 
     mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 1, position: 60, duration: 307, before: 300, after: 3600, total: null } }))
     await nextTick()
-    expect(wrapper.get('[data-testid="narration-time-left"]').text()).toBe('4:07 left in chapter1:04:07 left in book')
-    expect(wrapper.get('[data-testid="narration-chapter-progress"]').attributes('aria-valuenow')).toBe('19.5')
+
+    const chapter = row(wrapper, 'chapter')
+    expect(chapter.elapsed).toBe('Chapter 1:00 / 5:07 · 19%')
+    expect(chapter.phoneLeft.text()).toBe('4:07 left')
+    expect(chapter.phoneLeft.classes()).toContain('sm:hidden')
+    expect(chapter.desktopLeft.text()).toBe('4:07 left in chapter')
+    expect(chapter.desktopLeft.classes()).toContain('max-sm:hidden')
+
+    const bookRow = row(wrapper, 'book')
+    expect(bookRow.elapsed).toBe('Book 6:00 / 1:10:07 · 8%')
+    expect(bookRow.phoneLeft.text()).toBe('1:04:07 left')
+    expect(bookRow.desktopLeft.text()).toBe('1:04:07 left in book')
+
+    const chapterBar = wrapper.get('[data-testid="narration-chapter-progress"]')
+    expect(chapterBar.attributes()).toMatchObject({
+      role: 'progressbar',
+      'aria-label': 'Chapter progress',
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      'aria-valuenow': '19.5',
+      'aria-valuetext': '19%: 1 minute of 5 minutes and 7 seconds, 4 minutes and 7 seconds left',
+    })
+    const bookBar = wrapper.get('[data-testid="narration-book-progress"]')
+    expect(bookBar.attributes()).toMatchObject({
+      role: 'progressbar',
+      'aria-label': 'Book progress',
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      'aria-valuenow': '8.6',
+      'aria-valuetext': '8%: 6 minutes of 1 hour, 10 minutes, and 7 seconds, 1 hour, 4 minutes, and 7 seconds left',
+    })
 
     player.setRate(2)
     await nextTick()
-    expect(wrapper.get('[data-testid="narration-time-left"]').text()).toContain('2:04 left in chapter')
+    expect(row(wrapper, 'chapter').elapsed).toBe('Chapter 0:30 / 2:34 · 19%')
+    expect(row(wrapper, 'chapter').phoneLeft.text()).toBe('2:04 left')
+    expect(wrapper.get('[data-testid="narration-chapter-progress"]').attributes('aria-valuenow')).toBe('19.5')
+    wrapper.unmount()
+  })
+
+  it('shows the same position while the controls are open', async () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book, { durationSeconds: null })
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 1, position: 60, duration: 307, before: 300, after: 3600, total: null } }))
+    await nextTick()
+    await wrapper.get('[aria-label="Show controls"]').trigger('click')
+
+    expect(wrapper.find('[aria-label="Hide controls"]').exists()).toBe(true)
+    expect(row(wrapper, 'chapter').elapsed).toBe('Chapter 1:00 / 5:07 · 19%')
+    expect(row(wrapper, 'book').elapsed).toBe('Book 6:00 / 1:10:07 · 8%')
+    expect(wrapper.find('[data-testid="narration-book-progress"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -55,7 +111,28 @@ describe('MediaOverlayMiniPlayer', () => {
     mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 0, position: 0, duration: 60, before: null, after: null, total: null } }))
     await nextTick()
 
-    expect(wrapper.get('[data-testid="narration-time-left"]').text()).toBe('1:00 left in chapter')
+    expect(row(wrapper, 'chapter').elapsed).toBe('Chapter 0:00 / 1:00 · 0%')
+    expect(row(wrapper, 'chapter').desktopLeft.text()).toBe('1:00 left in chapter')
+    expect(wrapper.find('[data-testid="narration-book-position"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="narration-book-progress"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows the book time left without a book bar when how far in the book is unknown', async () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book)
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    mo.dispatchEvent(
+      new CustomEvent('progress', { detail: { sectionIndex: 1, position: 60, duration: 307, before: null, after: 3600, total: null } }),
+    )
+    await nextTick()
+
+    const position = wrapper.get('[data-testid="narration-book-position"]')
+    expect(position.find('[data-testid="narration-elapsed"]').exists()).toBe(false)
+    expect(position.get('[data-testid="narration-left-long"]').text()).toBe('1:04:07 left in book')
+    expect(wrapper.find('[data-testid="narration-book-progress"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="narration-chapter-progress"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

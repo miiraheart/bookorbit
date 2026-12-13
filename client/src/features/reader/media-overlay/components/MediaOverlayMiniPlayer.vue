@@ -10,7 +10,8 @@ import CoverFill from '@/features/book/components/CoverFill.vue'
 import ReadAlongDisplayPanel from '../../comfort/components/ReadAlongDisplayPanel.vue'
 import { useReaderDisplayBridge } from '../../comfort/composables/useReaderDisplayBridge'
 import { useComfortI18n } from '../../comfort/i18n'
-import { formatNarrationClock } from '../lib/media-overlay-clock'
+import { formatPercent } from '@/i18n/formatters'
+import { formatNarrationClock, formatNarrationSpoken, wholeNarrationSeconds } from '../lib/media-overlay-clock'
 
 const { t } = useI18n()
 const {
@@ -37,13 +38,56 @@ const { ct } = useComfortI18n()
 const showPanel = ref(false)
 const showDisplay = ref(false)
 
-const chapterLeft = computed(() =>
-  timeLeft.value ? t('reader.narration.chapterLeft', { time: formatNarrationClock(timeLeft.value.chapter) }) : null,
-)
-const bookLeft = computed(() =>
-  timeLeft.value?.book != null ? t('reader.narration.bookLeft', { time: formatNarrationClock(timeLeft.value.book) }) : null,
-)
-const chapterPercent = computed(() => Math.round((timeLeft.value?.chapterProgress ?? 0) * 1000) / 10)
+interface PositionRow {
+  scope: 'chapter' | 'book'
+  label: string
+  elapsed: string | null
+  shortLeft: string
+  longLeft: string
+  valueNow: number | null
+  valueText: string
+}
+
+function positionRow(scope: PositionRow['scope'], elapsed: number | null, left: number, progress: number | null): PositionRow {
+  const longLeft = t(`reader.narration.${scope}Left`, { time: formatNarrationClock(left) })
+  const row: PositionRow = {
+    scope,
+    label: t(`reader.narration.${scope}Progress`),
+    elapsed: null,
+    shortLeft: longLeft,
+    longLeft,
+    valueNow: null,
+    valueText: '',
+  }
+  if (elapsed === null || progress === null) return row
+  const whole = wholeNarrationSeconds(elapsed, left)
+  const percent = formatPercent(Math.floor(progress * 100 + 1e-9) / 100)
+  return {
+    ...row,
+    elapsed: t('reader.narration.position', {
+      scope: t(`reader.narration.${scope}Label`),
+      elapsed: formatNarrationClock(whole.elapsed),
+      total: formatNarrationClock(whole.total),
+      percent,
+    }),
+    shortLeft: t('reader.narration.left', { time: formatNarrationClock(whole.left) }),
+    valueNow: Math.round(progress * 1000) / 10,
+    valueText: t('reader.narration.progressText', {
+      percent,
+      elapsed: formatNarrationSpoken(whole.elapsed),
+      total: formatNarrationSpoken(whole.total),
+      left: formatNarrationSpoken(whole.left),
+    }),
+  }
+}
+
+const positionRows = computed(() => {
+  const time = timeLeft.value
+  if (!time) return []
+  const rows = [positionRow('chapter', time.chapterElapsed, time.chapter, time.chapterProgress)]
+  if (time.book !== null) rows.push(positionRow('book', time.bookElapsed, time.book, time.bookProgress))
+  return rows
+})
 
 const lyricsOn = computed(() => controller.value?.comfort.value.readAlongLyrics ?? false)
 
@@ -101,31 +145,33 @@ function handleStop() {
       :class="containerPositionClass"
     >
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
-        <div
-          v-if="timeLeft"
-          class="h-0.5 bg-muted"
-          role="progressbar"
-          :aria-label="t('reader.narration.chapterProgress')"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-valuenow="chapterPercent"
-          data-testid="narration-chapter-progress"
-        >
-          <div class="h-full bg-primary transition-[width] duration-300 ease-linear" :style="{ width: `${chapterPercent}%` }" />
-        </div>
         <div v-if="showPanel" class="px-3 pt-3 pb-1 space-y-3">
           <TtsSpeedControl :speed="rate" @update:speed="handleSetRate" />
           <TtsSleepTimerPicker :sleepTimer="savingSleepTimer" />
         </div>
         <ReadAlongDisplayPanel v-if="showDisplay && controller" :controller="controller" />
 
-        <div
-          v-if="chapterLeft"
-          class="flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground tabular-nums"
-          data-testid="narration-time-left"
-        >
-          <span class="min-w-0 truncate">{{ chapterLeft }}</span>
-          <span v-if="bookLeft" class="min-w-0 truncate text-right">{{ bookLeft }}</span>
+        <div v-if="positionRows.length" class="space-y-2 px-3 pt-3">
+          <div v-for="row in positionRows" :key="row.scope" :data-testid="`narration-${row.scope}-position`">
+            <div
+              v-if="row.valueNow !== null"
+              class="h-1 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              :aria-label="row.label"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-valuenow="row.valueNow"
+              :aria-valuetext="row.valueText"
+              :data-testid="`narration-${row.scope}-progress`"
+            >
+              <div class="h-full bg-primary transition-[width] duration-300 ease-linear" :style="{ width: `${row.valueNow}%` }" />
+            </div>
+            <div class="mt-1 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+              <span v-if="row.elapsed" class="min-w-0 truncate" data-testid="narration-elapsed">{{ row.elapsed }}</span>
+              <span class="ml-auto shrink-0 sm:hidden" data-testid="narration-left-short">{{ row.shortLeft }}</span>
+              <span class="ml-auto shrink-0 max-sm:hidden" data-testid="narration-left-long">{{ row.longLeft }}</span>
+            </div>
+          </div>
         </div>
 
         <div class="flex items-center gap-2 px-3 py-2.5">

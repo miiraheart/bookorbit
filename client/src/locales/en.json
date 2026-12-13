@@ -16349,6 +16349,12 @@
       "chapterLeft": "{time} left in chapter",
       "bookLeft": "{time} left in book",
       "chapterProgress": "Chapter progress",
+      "bookProgress": "Book progress",
+      "chapterLabel": "Chapter",
+      "bookLabel": "Book",
+      "position": "{scope} {elapsed} / {total} · {percent}",
+      "left": "{time} left",
+      "progressText": "{percent}: {elapsed} of {total}, {left} left",
       "ended": "You reached the end of the narration.",
       "continue": "Continue",
       "errors": {

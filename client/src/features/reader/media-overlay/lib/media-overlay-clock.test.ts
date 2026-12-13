@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatNarrationClock, narrationTimeLeft, type MediaOverlayClock } from './media-overlay-clock'
+import { formatNarrationClock, formatNarrationSpoken, narrationTimeLeft, wholeNarrationSeconds, type MediaOverlayClock } from './media-overlay-clock'
 
 const clock = (patch: Partial<MediaOverlayClock> = {}): MediaOverlayClock => ({
   sectionIndex: 3,
@@ -13,11 +13,72 @@ const clock = (patch: Partial<MediaOverlayClock> = {}): MediaOverlayClock => ({
 
 describe('narrationTimeLeft', () => {
   it('adds the chapters still to come to what is left of this one', () => {
-    expect(narrationTimeLeft(clock(), 1, null)).toEqual({ chapter: 500, book: 3500, chapterProgress: 100 / 600 })
+    expect(narrationTimeLeft(clock(), 1, null)).toEqual({
+      chapter: 500,
+      chapterElapsed: 100,
+      chapterTotal: 600,
+      chapterProgress: 100 / 600,
+      book: 3500,
+      bookElapsed: 1300,
+      bookTotal: 4800,
+      bookProgress: 1300 / 4800,
+    })
   })
 
   it('follows the playback speed', () => {
     expect(narrationTimeLeft(clock(), 2, null)).toMatchObject({ chapter: 250, book: 1750 })
+  })
+
+  it('gives elapsed and total in listening time at the current speed, so elapsed and left make the total', () => {
+    expect(narrationTimeLeft(clock(), 2, null)).toEqual({
+      chapter: 250,
+      chapterElapsed: 50,
+      chapterTotal: 300,
+      chapterProgress: 100 / 600,
+      book: 1750,
+      bookElapsed: 650,
+      bookTotal: 2400,
+      bookProgress: 1300 / 4800,
+    })
+  })
+
+  it('sums the chapters for the book total even when the book states another length', () => {
+    const left = narrationTimeLeft(clock({ total: 9999 }), 1, null)
+    expect(left).toMatchObject({ book: 3500, bookElapsed: 1300, bookTotal: 4800 })
+  })
+
+  it('places the book from the total length when the chapters after have no length', () => {
+    expect(narrationTimeLeft(clock({ after: null }), 1, null)).toMatchObject({
+      book: 3500,
+      bookElapsed: 1300,
+      bookTotal: 4800,
+      bookProgress: 1300 / 4800,
+    })
+  })
+
+  it('knows the book time left without knowing how far in the book when the chapters before have no length', () => {
+    expect(narrationTimeLeft(clock({ before: null }), 1, 5000)).toMatchObject({
+      chapter: 500,
+      chapterElapsed: 100,
+      chapterTotal: 600,
+      book: 3500,
+      bookElapsed: null,
+      bookTotal: null,
+      bookProgress: null,
+    })
+  })
+
+  it('gives no book position when the book length is unknown', () => {
+    expect(narrationTimeLeft(clock({ after: null, before: null, total: null }), 1, null)).toEqual({
+      chapter: 500,
+      chapterElapsed: 100,
+      chapterTotal: 600,
+      chapterProgress: 100 / 600,
+      book: null,
+      bookElapsed: null,
+      bookTotal: null,
+      bookProgress: null,
+    })
   })
 
   it('falls back to the total length when the chapters after have no length', () => {
@@ -43,5 +104,22 @@ describe('formatNarrationClock', () => {
     expect(formatNarrationClock(246.2)).toBe('4:07')
     expect(formatNarrationClock(3725)).toBe('1:02:05')
     expect(formatNarrationClock(48712.86)).toBe('13:31:53')
+  })
+})
+
+describe('wholeNarrationSeconds', () => {
+  it('rounds so the shown elapsed and left always add up to the shown total', () => {
+    expect(wholeNarrationSeconds(30.25, 123.5)).toEqual({ elapsed: 30, left: 124, total: 154 })
+    expect(wholeNarrationSeconds(0, 600)).toEqual({ elapsed: 0, left: 600, total: 600 })
+    expect(wholeNarrationSeconds(600, 0)).toEqual({ elapsed: 600, left: 0, total: 600 })
+  })
+})
+
+describe('formatNarrationSpoken', () => {
+  it('says a length in words for screen readers', () => {
+    expect(formatNarrationSpoken(0)).toBe('0 seconds')
+    expect(formatNarrationSpoken(60)).toBe('1 minute')
+    expect(formatNarrationSpoken(247)).toBe('4 minutes and 7 seconds')
+    expect(formatNarrationSpoken(3725)).toBe('1 hour, 2 minutes, and 5 seconds')
   })
 })
