@@ -104,6 +104,8 @@ export const EN = {
       NO_PERMISSION_READ_ALONG: 'Paused: your account can no longer make read-alongs. It carries on from where it stopped if that right comes back.',
       NO_PLAIN_EPUB: 'The ebook has no plain EPUB to make a read-along from.',
       UNSUPPORTED_LANGUAGE: 'The read-along cannot be made in this book’s language.',
+      LANGUAGE_REQUIRED:
+        'The audiobook has no language set, so the read-along was not started. Set the language on the audiobook page; it is tried again every few hours, for up to 30 days after asking.',
       WORKER_UNAVAILABLE: 'The read-along worker is not running. It will be tried again.',
       USER_UNAVAILABLE: 'Your account can no longer be used for this.',
       PAIR_REFUSED: 'The two could not be paired for read-along.',

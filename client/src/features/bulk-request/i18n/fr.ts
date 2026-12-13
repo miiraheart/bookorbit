@@ -111,6 +111,8 @@ export const FR: typeof EN = {
         'En pause : votre compte ne peut plus créer de lecture synchronisée. Cela reprendra là où c’était arrêté si ce droit revient.',
       NO_PLAIN_EPUB: 'L’ebook n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
+      LANGUAGE_REQUIRED:
+        'Le livre audio n’a pas de langue indiquée, la lecture synchronisée n’a donc pas été lancée. Indiquez la langue sur la page du livre audio ; un nouvel essai a lieu toutes les quelques heures, jusqu’à 30 jours après la demande.',
       WORKER_UNAVAILABLE: 'Le service de lecture synchronisée est arrêté. Nouvel essai plus tard.',
       USER_UNAVAILABLE: 'Votre compte ne peut plus être utilisé pour cela.',
       PAIR_REFUSED: 'Impossible d’associer les deux pour la lecture synchronisée.',

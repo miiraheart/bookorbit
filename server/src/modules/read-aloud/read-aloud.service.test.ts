@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { BadRequestException, ConflictException, ForbiddenException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { Permission, READ_ALOUD_MAX_AUDIO_FILES } from '@bookorbit/types';
+import { Permission, READ_ALOUD_LANGUAGE_REQUIRED_ERROR, READ_ALOUD_MAX_AUDIO_FILES } from '@bookorbit/types';
 
 import { FORBIDDEN_PERMISSION_KEY } from '../../common/decorators/forbid-permission.decorator';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
@@ -240,6 +240,27 @@ describe('ReadAloudService.create', () => {
     await service.create(12, Object.assign(new CreateReadAloudJobDto(), { epubFileId: 101, audioFileIds: [102] }), OWNER);
 
     expect(jobs.create).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ language: 'en' }) }));
+  });
+
+  it.each([
+    ['no language at all', ''],
+    ['a language marked undetermined', 'und'],
+    ['a language nobody can read', 'Klingon'],
+  ])('never guesses English for a book with %s: it asks for the language instead', async (_label, language) => {
+    const { service, jobs } = makeService({ book: bookDetail({ language }) });
+    const error = await service
+      .create(12, Object.assign(new CreateReadAloudJobDto(), { epubFileId: 101, audioFileIds: [102] }), OWNER)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR });
+    expect(jobs.create).not.toHaveBeenCalled();
+  });
+
+  it('builds an untagged book in the language the person chose', async () => {
+    const { service, jobs } = makeService({ book: bookDetail({ language: '' }) });
+    await service.create(12, Object.assign(new CreateReadAloudJobDto(), { epubFileId: 101, audioFileIds: [102], language: 'fr' }), OWNER);
+    expect(jobs.create).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ language: 'fr' }) }));
   });
 
   it('refuses unsupported languages, unmounted libraries, and an unavailable worker', async () => {

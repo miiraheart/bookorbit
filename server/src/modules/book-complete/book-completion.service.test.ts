@@ -3,6 +3,8 @@ import { Permission } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 
+import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR } from '@bookorbit/types';
+
 import type { CompletionRow } from './book-completion.repository';
 import { BookCompletionService } from './book-completion.service';
 import type { RequestSnapshot } from './completion-steps';
@@ -165,6 +167,14 @@ describe('BookCompletionService', () => {
     rows.set(1, { ...rows.get(1)!, updatedAt: new Date(NOW.getTime() - 7 * 60 * 60_000) });
     await service.advance(rows.get(1)!);
     expect(builds.build).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the language, in a code the page can word, when the book states none', async () => {
+    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    builds.build.mockRejectedValueOnce(new BadRequestException({ message: 'no language', errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR }));
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'LANGUAGE_REQUIRED' });
   });
 
   it('asks a person when the ebook has no plain EPUB', async () => {
