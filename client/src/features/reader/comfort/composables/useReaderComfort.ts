@@ -176,9 +176,9 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     { immediate: true },
   )
 
-  /** The voice leads the aids unless the reader scrolled away from it; then what she reads leads. */
+  /** The voice leads the aids while it plays and she has not scrolled away from it; otherwise what she reads leads. */
   function narrationLeads(): boolean {
-    return mediaOverlay.isActive.value && !follow.paused.value
+    return mediaOverlay.isActive.value && mediaOverlay.isPlaying.value && !follow.paused.value
   }
 
   watch(mediaOverlay.currentFragment, () =>
@@ -186,8 +186,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       if (narrationLeads()) aids.onSentence(narratedElement())
     }),
   )
-  watch(follow.paused, (paused) => {
-    if (!paused && mediaOverlay.isActive.value) aids.onSentence(narratedElement())
+  watch([follow.paused, mediaOverlay.isPlaying], () => {
+    if (narrationLeads()) aids.onSentence(narratedElement())
   })
 
   watch(mediaOverlay.isActive, (active, wasActive) => {
