@@ -31,6 +31,14 @@ export const EN = {
     queued: 'Waiting',
     running: 'Asking now',
     seeProgress: 'See progress on the requests page',
+    notCompleted: {
+      foreignRequest: {
+        ebook: 'Not followed to a read-along: someone else already asked for the ebook. Join their request, then get this book complete again.',
+        audiobook:
+          'Not followed to a read-along: someone else already asked for the audiobook. Join their request, then get this book complete again.',
+      },
+      other: 'Not followed to a read-along: one format is neither in your library nor requested by you. Get this book complete again once it is.',
+    },
   },
   mediaKind: { ebook: 'Ebook', audiobook: 'Audiobook' },
   outcome: { requested: 'Requested', skipped: 'Skipped', failed: 'Failed' },
@@ -45,6 +53,7 @@ export const EN = {
   getComplete: {
     action: 'Get complete',
     busy: 'Asking…',
+    needsReadAlong: 'Your account cannot make read-alongs, so it cannot get books complete. Request the ebook or the audiobook instead.',
   },
   completions: {
     title: 'Complete books',
@@ -88,6 +97,11 @@ export const EN = {
       NOT_LINKED_GROUP_FULL: 'Not linked: the book already has too many editions.',
       NOT_LINKED_UNAVAILABLE: 'Not linked: the other edition could not be read.',
       NOT_LINKED_FAILED: 'Not linked: linking failed.',
+      NOT_LINKED_LINKED_ELSEWHERE: 'Not linked: the audiobook is already linked with another work. Check its links on the book page.',
+      LINK_REFUSED: 'The editions could not be linked.',
+      LINK_SKIPPED_NO_ACCESS: 'Linking skipped: your account cannot edit one of these books or its linked editions. They were paired without it.',
+      LINK_SKIPPED_NO_PERMISSION: 'Linking skipped: your account cannot edit book details. They were paired without it.',
+      NO_PERMISSION_READ_ALONG: 'Paused: your account can no longer make read-alongs. It carries on from where it stopped if that right comes back.',
       NO_PLAIN_EPUB: 'The ebook has no plain EPUB to make a read-along from.',
       UNSUPPORTED_LANGUAGE: 'The read-along cannot be made in this book’s language.',
       WORKER_UNAVAILABLE: 'The read-along worker is not running. It will be tried again.',

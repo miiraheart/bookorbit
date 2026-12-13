@@ -1,11 +1,19 @@
-import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import { Permission } from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
 
 import type { CompletionRow } from './book-completion.repository';
 import { BookCompletionService } from './book-completion.service';
 import type { RequestSnapshot } from './completion-steps';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
-const USER = { id: 7, isSuperuser: false } as never;
+function person(permissions: Permission[]): RequestUser {
+  return { id: 7, isSuperuser: false, permissions } as unknown as RequestUser;
+}
+/** Every right each step needs when done by hand. */
+const USER = person([Permission.BookRequestAccess, Permission.LibraryEditMetadata, Permission.LibraryGenerateReadAloud]);
+const REQUEST_ONLY = person([Permission.BookRequestAccess]);
 
 function row(overrides: Partial<CompletionRow> = {}): CompletionRow {
   return {
@@ -27,7 +35,14 @@ function row(overrides: Partial<CompletionRow> = {}): CompletionRow {
 }
 
 function setup(
-  state: { requests?: Record<number, RequestSnapshot>; linked?: boolean; paired?: number | null; job?: { id: string; status: string } | null } = {},
+  state: {
+    requests?: Record<number, RequestSnapshot>;
+    linked?: boolean;
+    paired?: number | null;
+    job?: { id: string; status: string } | null;
+    user?: RequestUser | null;
+    visible?: number[];
+  } = {},
 ) {
   const rows = new Map<number, CompletionRow>();
   const repository = {
@@ -49,12 +64,23 @@ function setup(
     findOpen: vi.fn(() => [...rows.values()]),
     findRecent: vi.fn(() => [...rows.values()]),
   };
-  const auth = { findActingUser: vi.fn(() => USER) };
+  const auth = { findActingUser: vi.fn(() => (state.user === undefined ? USER : state.user)) };
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
   const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
-  const links = { linkSameWork: vi.fn(() => 'linked') };
-  const service = new BookCompletionService(repository as never, auth as never, pairs as never, pairStore as never, builds as never, links as never);
+  const links = { linkSameWorkAs: vi.fn(() => 'linked') };
+  const books = {
+    visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
+  };
+  const service = new BookCompletionService(
+    repository as never,
+    auth as never,
+    pairs as never,
+    pairStore as never,
+    builds as never,
+    links as never,
+    books as never,
+  );
   service.now = () => NOW;
   return { service, repository, pairs, builds, links, rows };
 }
@@ -100,6 +126,13 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });
     expect(builds.build).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows only a job made from the requested EPUB, never one another build made from a different file', async () => {
+    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' } });
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(repository.findLatestJob).toHaveBeenCalledWith(20, NOW, 9001);
   });
 
   it('follows a job something else started instead of failing on the conflict', async () => {
@@ -172,14 +205,14 @@ describe('BookCompletionService', () => {
     const { service, links, pairs, rows } = setup({ linked: false });
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
     await service.advance(rows.get(1)!);
-    expect(links.linkSameWork).toHaveBeenCalledWith(10, 20, 7);
+    expect(links.linkSameWorkAs).toHaveBeenCalledWith(10, 20, USER);
     expect(pairs.pair).not.toHaveBeenCalled();
     expect(rows.get(1)!.state).toBe('linking');
   });
 
   it('asks a person when the editions cannot be linked because the group is full', async () => {
     const { service, links, rows } = setup();
-    links.linkSameWork.mockReturnValueOnce('group_full');
+    links.linkSameWorkAs.mockReturnValueOnce('group_full');
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NOT_LINKED_GROUP_FULL' });
@@ -208,5 +241,113 @@ describe('BookCompletionService', () => {
     rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
+  });
+
+  describe('for a requester without every right', () => {
+    const onShelf = { ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 };
+
+    it('neither links, pairs nor builds for a requester who may only request, and says why', async () => {
+      const { service, links, pairs, builds, rows } = setup({ user: REQUEST_ONLY });
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(links.linkSameWorkAs).not.toHaveBeenCalled();
+      expect(pairs.pair).not.toHaveBeenCalled();
+      expect(builds.build).not.toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
+    });
+
+    it('stops a requested pair of editions before pairing when the requester may not make read-alongs', async () => {
+      const { service, pairs, rows } = setup({ requests: available, linked: true, user: person([Permission.LibraryEditMetadata]) });
+      rows.set(1, row({ state: 'linking' }));
+      await service.advance(rows.get(1)!);
+      expect(pairs.pair).not.toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
+    });
+
+    it('carries on once the right is granted, without waiting out the retry clock', async () => {
+      const state = { requests: available, linked: true, user: REQUEST_ONLY as RequestUser | null };
+      const { service, pairs, rows } = setup(state);
+      rows.set(1, row({ state: 'linking' }));
+      await service.advance(rows.get(1)!);
+      state.user = USER;
+      await service.advance(rows.get(1)!);
+      expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER);
+    });
+
+    it('pairs and builds without linking when the requester may not link, and keeps saying linking was skipped', async () => {
+      const state = { paired: null as number | null, user: person([Permission.LibraryGenerateReadAloud]) };
+      const { service, links, pairs, builds, rows } = setup(state);
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(links.linkSameWorkAs).not.toHaveBeenCalled();
+      expect(pairs.pair).toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'LINK_SKIPPED_NO_PERMISSION' });
+
+      state.paired = 10;
+      await service.advance(rows.get(1)!);
+      expect(builds.build).toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'building', reason: 'LINK_SKIPPED_NO_PERMISSION' });
+    });
+
+    it('never builds for a demo account, even a superuser one', async () => {
+      const demo = { id: 7, isSuperuser: true, permissions: [Permission.DemoRestricted] } as unknown as RequestUser;
+      const { service, pairs, builds, rows } = setup({ requests: available, linked: true, paired: 10, user: demo });
+      rows.set(1, row({ state: 'pairing' }));
+      await service.advance(rows.get(1)!);
+      expect(pairs.pair).not.toHaveBeenCalled();
+      expect(builds.build).not.toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
+    });
+
+    it('skips the link it may not make for a book the requester cannot edit, then pairs and builds', async () => {
+      const state = { paired: null as number | null };
+      const { service, links, pairs, rows } = setup(state);
+      links.linkSameWorkAs.mockRejectedValue(new ForbiddenException('You do not have editor access to this library'));
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'linking', reason: 'LINK_SKIPPED_NO_ACCESS' });
+
+      await service.advance(rows.get(1)!);
+      expect(links.linkSameWorkAs).toHaveBeenCalledTimes(1);
+      expect(pairs.pair).toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'LINK_SKIPPED_NO_ACCESS' });
+    });
+
+    it('still asks a person when linking fails for any other reason', async () => {
+      const { service, links, pairs, rows } = setup();
+      links.linkSameWorkAs.mockRejectedValueOnce(new Error('database is gone'));
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(pairs.pair).not.toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'LINK_REFUSED' });
+    });
+  });
+
+  it('asks a person, slowly, when the audiobook is already linked with another work', async () => {
+    const { service, links, rows } = setup();
+    links.linkSameWorkAs.mockReturnValue('linked_elsewhere');
+    rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NOT_LINKED_LINKED_ELSEWHERE' });
+
+    await service.advance(rows.get(1)!);
+    expect(links.linkSameWorkAs).toHaveBeenCalledTimes(1);
+  });
+
+  it('never names a book the viewer cannot open', async () => {
+    const { service, rows } = setup({ requests: available, paired: 10, visible: [20] });
+    rows.set(1, row({ state: 'pairing', ebookBookId: 10, audiobookBookId: 20 }));
+    const [line] = await service.list(USER);
+    expect(line).toMatchObject({ ebook: { requestId: 11, bookId: null }, audiobook: { bookId: 20 }, paired: false });
+  });
+
+  it('reads an account loaded without a permission list as one with no rights, never as a crash', async () => {
+    const bare = { id: 7, isSuperuser: false } as unknown as RequestUser;
+    const { service, links, pairs, rows } = setup({ user: bare });
+    rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
+    await service.advance(rows.get(1)!);
+    expect(links.linkSameWorkAs).not.toHaveBeenCalled();
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
   });
 });

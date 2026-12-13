@@ -12,7 +12,7 @@ import GoodreadsDetailRail from '@/features/goodreads/components/detail/Goodread
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
-import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
 import { formatNumber } from '@/i18n/formatters'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
@@ -42,9 +42,9 @@ const book = useDiscoverBook(
 )
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
-const { hasPermission } = usePermissions()
+const canGetComplete = useGetCompleteAccess()
 const { payloadFor } = useGoodreadsBulkPayloads()
-const completePayload = computed(() => (item.value && hasPermission('book_request_access') ? payloadFor(item.value) : null))
+const completePayload = computed(() => (item.value && canGetComplete.value ? payloadFor(item.value) : null))
 const { version: hiddenVersion } = useDiscoverHidden()
 const why = computed(() => {
   const current = item.value
@@ -113,14 +113,28 @@ function handleReload() {
             @reload="handleReload"
           />
           <div class="flex min-w-0 flex-col gap-3 @min-[46rem]/book-detail:col-start-2 @min-[46rem]/book-detail:row-start-1">
-            <GoodreadsDetailMain :row="item" :candidate="candidate" :looking-up="loading" :cards="cards" :series-label="series" :author-to="authorTo" hide-reading />
+            <GoodreadsDetailMain
+              :row="item"
+              :candidate="candidate"
+              :looking-up="loading"
+              :cards="cards"
+              :series-label="series"
+              :author-to="authorTo"
+              hide-reading
+            />
             <div
               v-if="notice"
               class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground"
               data-testid="discover-sheet-notice"
             >
               <span>{{ notice }}</span>
-              <button type="button" class="font-medium text-primary hover:underline disabled:opacity-50" :disabled="loading" data-testid="discover-sheet-retry" @click="handleReload">
+              <button
+                type="button"
+                class="font-medium text-primary hover:underline disabled:opacity-50"
+                :disabled="loading"
+                data-testid="discover-sheet-retry"
+                @click="handleReload"
+              >
                 {{ dt('sheet.retry') }}
               </button>
             </div>
@@ -142,12 +156,18 @@ function handleReload() {
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="card in cards" :key="card.id">
-                  <RouterLink :to="{ name: 'book-detail', params: { bookId: card.id } }" class="text-primary hover:underline">{{ card.title }}</RouterLink>
+                  <RouterLink :to="{ name: 'book-detail', params: { bookId: card.id } }" class="text-primary hover:underline">{{
+                    card.title
+                  }}</RouterLink>
                 </li>
               </ul>
               <DropdownMenu v-if="nextUpId !== null">
                 <DropdownMenuTrigger as-child>
-                  <button type="button" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted" data-testid="discover-sheet-next-up">
+                  <button
+                    type="button"
+                    class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-sm hover:bg-muted"
+                    data-testid="discover-sheet-next-up"
+                  >
                     <ListPlus class="size-4" aria-hidden="true" />{{ dt('sheet.nextUp') }}
                   </button>
                 </DropdownMenuTrigger>

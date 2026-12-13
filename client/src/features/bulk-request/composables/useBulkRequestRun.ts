@@ -1,7 +1,13 @@
 import { onUnmounted, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
-import { MAX_BULK_REQUEST_ITEMS, type BulkRequestAction, type BulkRequestBatch, type BulkRequestItemPayload } from '@bookorbit/types'
-import { errorMessage } from '@/lib/api-json'
+import {
+  GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
+  MAX_BULK_REQUEST_ITEMS,
+  type BulkRequestAction,
+  type BulkRequestBatch,
+  type BulkRequestItemPayload,
+} from '@bookorbit/types'
+import { ApiError, errorMessage } from '@/lib/api-json'
 import { i18n } from '@/i18n'
 import { createBulkRequest, fetchBulkRequest } from '../api/bulkRequest.api'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
@@ -51,7 +57,12 @@ export function useBulkRequestRun() {
       timer = setTimeout(() => void poll(), POLL_MS)
       return true
     } catch (reason) {
-      toast.error(errorMessage(reason, `${BULK_REQUEST_MESSAGE_ROOT}.failed`))
+      const needsReadAlong = reason instanceof ApiError && reason.errorCode === GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE
+      toast.error(
+        needsReadAlong
+          ? i18n.global.t(`${BULK_REQUEST_MESSAGE_ROOT}.getComplete.needsReadAlong`)
+          : errorMessage(reason, `${BULK_REQUEST_MESSAGE_ROOT}.failed`),
+      )
       return false
     } finally {
       sending.value = false

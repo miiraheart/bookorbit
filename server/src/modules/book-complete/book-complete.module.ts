@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { BookModule } from '../book/book.module';
 import { BookLinkModule } from '../book-link/book-link.module';
 import { BookRequestModule } from '../book-request/book-request.module';
 import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-data.module';
@@ -14,7 +15,7 @@ import { BookRequestBulkService } from './book-request-bulk.service';
 
 /** Bulk requests and "complete" books. Sits above the request and read-along modules, so neither imports the other. */
 @Module({
-  imports: [AuthModule, BookLinkModule, BookRequestModule, ReadAloudPairsModule, ReadAloudPairsDataModule, UserPreferencesModule],
+  imports: [AuthModule, BookModule, BookLinkModule, BookRequestModule, ReadAloudPairsModule, ReadAloudPairsDataModule, UserPreferencesModule],
   controllers: [BookRequestBatchController, BookCompletionController],
   providers: [BookRequestBulkRepository, BookRequestBulkService, BookCompletionRepository, BookCompletionService],
 })
