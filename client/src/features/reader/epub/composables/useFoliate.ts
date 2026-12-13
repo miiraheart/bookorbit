@@ -84,10 +84,26 @@ function makeFoliateFetchFile(): FoliateFetchFile {
   return fetchFile
 }
 
+/** One narrated item of a SMIL file; `sentence` is the target of its sentence `<seq>`, if any. */
+export interface FoliateMediaOverlayItem {
+  text: string
+  sentence: string | null
+  begin?: number
+  end?: number
+}
+
+/**
+ * The vendored foliate overlay. Events: `highlight` and `unhighlight` (detail: the item, plus
+ * `sectionIndex`, and `gap` on unhighlight), `statechange` (`{ state: 'playing' | 'paused' |
+ * 'blocked' | 'ended' }`), `error` (`{ code: 'blocked' | 'load' | 'playback', cause }`) and
+ * `progress` (a `MediaOverlayClock`, or null when the chapter's length is unknown; none is sent
+ * while a seek or a new audio file is under way).
+ */
 export interface FoliateMediaOverlay extends EventTarget {
-  start: (index?: number, filter?: (item: { text: string }, i: number, items: { text: string }[]) => boolean) => Promise<boolean>
+  start: (index?: number, filter?: (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean) => Promise<boolean>
+  unlock: () => void
   pause: () => void
-  resume: () => void
+  resume: () => boolean | void
   stop: () => void
   next: () => void
   prev: () => void

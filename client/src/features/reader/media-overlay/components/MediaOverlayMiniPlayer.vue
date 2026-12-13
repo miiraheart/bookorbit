@@ -10,15 +10,40 @@ import CoverFill from '@/features/book/components/CoverFill.vue'
 import ReadAlongDisplayPanel from '../../comfort/components/ReadAlongDisplayPanel.vue'
 import { useReaderDisplayBridge } from '../../comfort/composables/useReaderDisplayBridge'
 import { useComfortI18n } from '../../comfort/i18n'
+import { formatNarrationClock } from '../lib/media-overlay-clock'
 
 const { t } = useI18n()
-const { isActive, isPlaying, rate, currentBook, error, sleepTimer, toggle, nextSentence, prevSentence, setRate, stop } = useMediaOverlay()
+const {
+  isActive,
+  isPlaying,
+  hasEnded,
+  rate,
+  currentBook,
+  timeLeft,
+  error,
+  errorCode,
+  sleepTimer,
+  toggle,
+  resume,
+  nextSentence,
+  prevSentence,
+  setRate,
+  stop,
+} = useMediaOverlay()
 const { isReaderFooterVisible } = useTtsMiniPlayerUi()
 const { controller } = useReaderDisplayBridge()
 const { ct } = useComfortI18n()
 
 const showPanel = ref(false)
 const showDisplay = ref(false)
+
+const chapterLeft = computed(() =>
+  timeLeft.value ? t('reader.narration.chapterLeft', { time: formatNarrationClock(timeLeft.value.chapter) }) : null,
+)
+const bookLeft = computed(() =>
+  timeLeft.value?.book != null ? t('reader.narration.bookLeft', { time: formatNarrationClock(timeLeft.value.book) }) : null,
+)
+const chapterPercent = computed(() => Math.round((timeLeft.value?.chapterProgress ?? 0) * 1000) / 10)
 
 const lyricsOn = computed(() => controller.value?.comfort.value.readAlongLyrics ?? false)
 
@@ -57,6 +82,10 @@ function togglePanel() {
   if (showPanel.value) showDisplay.value = false
 }
 
+function handleContinue() {
+  resume()
+}
+
 function handleStop() {
   showPanel.value = false
   showDisplay.value = false
@@ -72,11 +101,32 @@ function handleStop() {
       :class="containerPositionClass"
     >
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+        <div
+          v-if="timeLeft"
+          class="h-0.5 bg-muted"
+          role="progressbar"
+          :aria-label="t('reader.narration.chapterProgress')"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="chapterPercent"
+          data-testid="narration-chapter-progress"
+        >
+          <div class="h-full bg-primary transition-[width] duration-300 ease-linear" :style="{ width: `${chapterPercent}%` }" />
+        </div>
         <div v-if="showPanel" class="px-3 pt-3 pb-1 space-y-3">
           <TtsSpeedControl :speed="rate" @update:speed="handleSetRate" />
           <TtsSleepTimerPicker :sleepTimer="savingSleepTimer" />
         </div>
         <ReadAlongDisplayPanel v-if="showDisplay && controller" :controller="controller" />
+
+        <div
+          v-if="chapterLeft"
+          class="flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground tabular-nums"
+          data-testid="narration-time-left"
+        >
+          <span class="min-w-0 truncate">{{ chapterLeft }}</span>
+          <span v-if="bookLeft" class="min-w-0 truncate text-right">{{ bookLeft }}</span>
+        </div>
 
         <div class="flex items-center gap-2 px-3 py-2.5">
           <button
@@ -102,8 +152,9 @@ function handleStop() {
             <SkipBack class="w-4 h-4" />
           </button>
           <button
-            class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
+            class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             :aria-label="isPlaying ? t('reader.narration.pause') : t('reader.narration.play')"
+            :disabled="hasEnded"
             @click="toggle"
           >
             <Pause v-if="isPlaying" class="w-4 h-4" />
@@ -153,7 +204,18 @@ function handleStop() {
           </button>
         </div>
 
-        <div v-if="error" role="alert" class="px-3 pb-2 text-xs text-destructive">{{ error }}</div>
+        <div v-if="error" role="alert" class="flex items-center gap-3 px-3 pb-2 text-xs text-destructive">
+          <span class="min-w-0 flex-1">{{ error }}</span>
+          <button
+            v-if="errorCode === 'blocked'"
+            class="flex-shrink-0 rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground hover:bg-primary/90"
+            data-testid="narration-continue"
+            @click="handleContinue"
+          >
+            {{ t('reader.narration.continue') }}
+          </button>
+        </div>
+        <div v-else-if="hasEnded" role="status" class="px-3 pb-2 text-xs text-muted-foreground">{{ t('reader.narration.ended') }}</div>
       </div>
     </div>
   </Transition>
