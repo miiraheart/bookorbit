@@ -1,7 +1,8 @@
 # Upstream tests that fail on the server's gate runner for a reason outside the fork. One per line: path, then why.
 # upstream: v3.12.0
-# Only the server runner lets a listed file fail, only while it is byte for byte the upstream file, and the failure
-# is printed every run. The pull request runner waives nothing, so it still checks every file listed here.
+# Only the server runner lets a listed file fail, only while it is byte for byte the file of the upstream tag and
+# only when it passes one of three reruns; the failure is printed every run. That runner reads this list from the
+# live branch, so a change here counts once it is merged. The pull request runner waives nothing.
 # Nothing from fork code is ever listed here: a failing fork test is a bug to fix.
 src/modules/scanner/lib/file-hasher.test.ts  rewrites a file twice within one clock tick of the server's kernel, so the file's change time stays the same and the test sees the cached hash
 src/modules/book/delivery-stream.test.ts  rewrites the file in place within one 4 ms clock tick (kernel 5.15, HZ=250) of writing it, so size, inode, mtime and ctime all stay the same and the stream cannot see the change; measured on the server with the test instrumented: the 3 failing runs of 25 had an unchanged signature, the 22 passing runs a changed one

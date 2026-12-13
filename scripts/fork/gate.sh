@@ -31,8 +31,10 @@ step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" sr
 step "server tests"            server npx vitest run --maxWorkers="$WORKERS" --exclude test/scanner-scenarios.e2e-spec.ts --exclude test/scanner-file-operations.e2e-spec.ts
 if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
   # Only the server runner sets FORK_GATE_WAIVABLE: the files of known-upstream-failures.txt that its host checked
-  # are byte for byte the upstream file in the judged commit. A failure only in those files does not fail the gate
-  # there: it is printed, every time. Everywhere else, the pull request runner included, nothing is waived.
+  # are byte for byte the upstream file in the judged commit. They fail now and then on that runner's coarse clock;
+  # a change that breaks the code they test makes them fail every time. So a failure only in those files is waived
+  # when the files pass on one of three reruns, and it is printed, every time. Everywhere else, the pull request
+  # runner included, nothing is waived.
   bad=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ FAIL ' | sed -E 's/^ FAIL +([^ ]+).*/\1/' | sort -u)
   unknown=$(for f in $bad; do
     case " $FORK_GATE_WAIVABLE " in *" $f "*) ;; *) echo "$f" ;; esac
@@ -40,8 +42,17 @@ if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
   # Errors thrown outside any test fail the run without naming a file: they are never excused.
   loose=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -cE 'Unhandled (Errors?|Rejection)|^ +Errors +[0-9]+ errors?')
   if [ -n "$bad" ] && [ -z "$unknown" ] && [ "$loose" = 0 ]; then
-    echo "[LISTED] failing on this runner, unchanged upstream tests, checked on the pull request runner instead: $(echo $bad)"
-    failed=$prior_failed
+    waived=0
+    for attempt in 1 2 3; do
+      # shellcheck disable=SC2086
+      if (cd server && npx vitest run --maxWorkers="$WORKERS" $bad) >> "$log.rerun" 2>&1; then
+        echo "[LISTED] failed on this runner, unchanged upstream tests, passed on rerun $attempt: $(echo $bad)"
+        failed=$prior_failed
+        waived=1
+        break
+      fi
+    done
+    [ "$waived" = 1 ] || echo "[FAIL] listed upstream tests failed three reruns too, so the code they test is broken: $(echo $bad)"
   fi
 fi
 step "client wording"          client node ./scripts/validate-locales.mjs

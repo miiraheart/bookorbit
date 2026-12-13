@@ -9,12 +9,17 @@
 # step log folder. Only the install mounts the shared package store, and it copies packages out of it, so the
 # checks cannot change what a later gate installs. The install itself runs the lifecycle scripts pnpm allows,
 # with the store writable.
+# The judged commit cannot choose how it is judged: gate.sh and the list of upstream failures this runner may
+# waive come from the live branch on GitHub, which only changes through a reviewed pull request. A change to
+# either takes effect once it is merged.
 set -u
 ARG="${1:?worktree path or commit}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
 STORE="$FORK_HOME/pnpm-store"
+LIVE_BRANCH=audibox/3.12.0
+TRUSTED="origin/$LIVE_BRANCH"
 if [ -d "$ARG" ]; then
   W=$(cd "$ARG" && pwd)
   SHA=$(git -C "$W" rev-parse HEAD) || { echo "cannot read the commit of $W"; exit 2; }
@@ -25,40 +30,46 @@ else
   SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
   FROM="commit $ARG"
 fi
-git -C "$REPO" cat-file -e "$SHA:scripts/fork/gate.sh" 2>/dev/null || { echo "commit $SHA has no scripts/fork/gate.sh"; exit 2; }
 SNAP="$FORK_HOME/gate-snap/$SHA"
 OUT="$LOGS/$SHA"
 LOG="$LOGS/$SHA.log"
+GATE_SH="$LOGS/$SHA.gate.sh"
+INSTALL_LOG="$LOGS/$SHA.install.log"
 mkdir -p "$OUT" "$FORK_HOME/gate-snap" "$STORE"
+exec 7>>"$LOGS/$SHA.lock"
+flock -n 7 || { echo "a gate of $SHA is already running"; exit 2; }
 
-# The listed upstream failures this runner may waive: those whose file in the judged commit is the upstream file.
-listed=$(git -C "$REPO" show "$SHA:scripts/fork/known-upstream-failures.txt" 2>/dev/null)
+git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUSTED" || { echo "cannot read $LIVE_BRANCH from GitHub"; exit 2; }
+TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
+git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
+
+# The listed upstream failures this runner may waive: those whose file in the judged commit is the file of the
+# upstream release tag.
+listed=$(git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-upstream-failures.txt" 2>/dev/null)
 upstream=$(echo "$listed" | awk '/^# upstream:/{print $3}')
 waivable=""
-waive_note="no upstream failures listed"
+waive_note="none listed on $LIVE_BRANCH"
 if [ -n "$(echo "$listed" | grep -vE '^#|^$')" ]; then
-  if [ -n "$upstream" ] && git -C "$REPO" rev-parse --verify --quiet "$upstream^{commit}" > /dev/null; then
+  if [ -n "$upstream" ] && git -C "$REPO" rev-parse --verify --quiet "refs/tags/$upstream^{commit}" > /dev/null; then
     for f in $(echo "$listed" | grep -vE '^#|^$' | awk '{print $1}'); do
-      if git -C "$REPO" diff --quiet "$upstream" "$SHA" -- "server/$f"; then waivable="$waivable $f"; fi
+      if git -C "$REPO" diff --quiet "refs/tags/$upstream" "$SHA" -- "server/$f"; then waivable="$waivable $f"; fi
     done
-    waive_note="may be waived here, unchanged since $upstream:${waivable:- none}"
+    waive_note="unchanged since tag $upstream, waived only if they pass a rerun:${waivable:- none}"
   else
-    waive_note="upstream ${upstream:-(not named)} is not in $REPO: nothing is waived"
+    waive_note="no tag ${upstream:-(not named)} in $REPO: nothing is waived"
   fi
 fi
 
-# The copy's .git pointer may have been rewritten by the code it judged: put it back from the repository's own
-# record of the copy before removing it.
+# The judged code could have turned anything in the copy into a link to a file outside it, so the copy is only
+# ever deleted, never written to: neither chmod -R nor rm -rf follows a link met inside the tree.
 drop_snapshot() {
-  local admin
-  for admin in "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)"/worktrees/*; do
-    [ "$(cat "$admin/gitdir" 2>/dev/null)" = "$SNAP/.git" ] || continue
-    [ -d "$SNAP/.git" ] || printf 'gitdir: %s\n' "$(cd "$admin" && pwd)" > "$SNAP/.git" 2>/dev/null
-  done
-  git -C "$REPO" worktree remove --force "$SNAP" > /dev/null 2>&1
+  if [ -e "$SNAP" ] || [ -L "$SNAP" ]; then
+    chmod -R u+rwX "$SNAP" 2> /dev/null
+    rm -rf -- "$SNAP"
+  fi
   git -C "$REPO" worktree prune
 }
-[ ! -e "$SNAP" ] || drop_snapshot
+drop_snapshot
 [ ! -e "$SNAP" ] || { echo "cannot clear the old copy at $SNAP"; exit 2; }
 git -C "$REPO" worktree add --detach "$SNAP" "$SHA" > /dev/null 2>&1 || { echo "cannot check out $SHA into $SNAP"; exit 2; }
 trap drop_snapshot EXIT
@@ -68,23 +79,25 @@ SNAP_GIT=$(git -C "$SNAP" rev-parse --absolute-git-dir) || { echo "cannot read t
 snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 
 # Runs in one heavy slot: the install, then the checks. $1 copy, $2 step logs, $3 store, $4 container name,
-# $5 user, $6 waivable files.
+# $5 user, $6 waivable files, $7 reviewed gate.sh, $8 install log. The install log is written by this host into a
+# folder no container mounts, so the judged code cannot turn it into a link to another file before it is read here.
 IN_SLOT='
 docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-  -v "$1:$1" -v "$2:$2" -v "$3:$3" -w "$1" node:24 \
-  bash -c "corepack pnpm install --frozen-lockfile --store-dir \"\$0\" --package-import-method copy > \"\$1/00-install.log\" 2>&1" "$3" "$2" || {
-  tail -30 "$2/00-install.log"
+  -v "$1:$1" -v "$3:$3" -w "$1" node:24 \
+  corepack pnpm install --frozen-lockfile --store-dir "$3" --package-import-method copy > "$8" 2>&1 || {
+  tail -30 "$8"
   echo "[FAIL] install from the lockfile"
   exit 1
 }
 echo "[PASS] install from the lockfile"
 docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" \
-  -v "$1:$1" -v "$2:$2" -w "$1" node:24 bash scripts/fork/gate.sh 4
+  -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
+  echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }"
+  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG"
   code=$?
   verdict=FAIL
   if [ "$code" = 0 ]; then
