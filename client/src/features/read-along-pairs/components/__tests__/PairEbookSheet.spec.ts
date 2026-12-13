@@ -112,6 +112,18 @@ describe('PairEbookSheet', () => {
     expect(api.pairEbook).toHaveBeenCalledWith(2238, { ebookBookId: 2699, ebookFileId: 12218, dismissPrevious: true, language: 'en' })
   })
 
+  it('saves a change of language alone on the paired ebook', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-testid="pair-language"]').setValue('fr')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="pair-save"]').trigger('click')
+    await flushPromises()
+    expect(api.pairEbook).toHaveBeenCalledWith(2238, { ebookBookId: 2614, ebookFileId: 11728, language: 'fr' })
+  })
+
   it('asks to regenerate when the audiobook holds a read-along from another ebook', async () => {
     api.pairEbook.mockResolvedValue({ pair: pair(), readAlongStale: true })
     const wrapper = await mountSheet()
