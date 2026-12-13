@@ -14,6 +14,8 @@ const snapshot = shallowRef<ReadAlongBookStatesResponse>(EMPTY)
 const loadedFor = shallowRef<number | null>(null)
 /** The account of the last page that asked; a fetch answered after it changed is dropped. */
 const viewer = shallowRef<number | null>(null)
+/** The account the request on its way was made for. */
+let requestedFor: number | null = null
 const both = computed(() => new Set(snapshot.value.both))
 let loadedAt = 0
 let inFlight: Promise<void> | null = null
@@ -25,6 +27,7 @@ async function fetchOnce(): Promise<void> {
   do {
     again = false
     const userId = viewer.value
+    requestedFor = userId
     try {
       const loaded = await fetchReadAlongBookStates()
       if (userId !== viewer.value) {
@@ -63,6 +66,7 @@ export function resetReadAlongBookStates(): void {
   snapshot.value = EMPTY
   loadedFor.value = null
   viewer.value = null
+  requestedFor = null
   loadedAt = 0
   inFlight = null
   again = false
@@ -87,7 +91,7 @@ export function useReadAlongBookStates() {
     users += 1
     viewer.value = me.value
     const stale = loadedFor.value !== me.value || Date.now() - loadedAt >= READ_ALONG_BOOK_STATES_REFRESH_MS
-    if (!inFlight && stale) void refreshReadAlongBookStates()
+    if (stale && (!inFlight || requestedFor !== me.value)) void refreshReadAlongBookStates()
     timer ??= setInterval(() => void refreshReadAlongBookStates(), READ_ALONG_BOOK_STATES_REFRESH_MS)
   })
 

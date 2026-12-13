@@ -66,4 +66,20 @@ describe('useReadAlongBookStates', () => {
     await flushPromises()
     expect(view.states().stateOf(10)).toBeNull()
   })
+
+  it('asks again for the new account when it arrives while the old account request is still on its way, even if that one fails', async () => {
+    let fail!: (error: Error) => void
+    api.fetch.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    const first = mountStates()
+    first.wrapper.unmount()
+
+    auth.user.value = { id: 2 }
+    api.fetch.mockResolvedValueOnce({ states: { 20: 'paired' }, both: [], pairWith: {} })
+    const second = mountStates()
+    fail(new Error('offline'))
+    await flushPromises()
+
+    expect(api.fetch).toHaveBeenCalledTimes(2)
+    expect(second.states().stateOf(20)).toBe('paired')
+  })
 })
