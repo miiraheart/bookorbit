@@ -11720,7 +11720,8 @@
       "pause": "Pauză narare",
       "showControls": "Arată comenzile",
       "hideControls": "Ascunde comenzile",
-      "stop": "Opriți nararea"
+      "stop": "Opriți nararea",
+      "error": "Eroare de redare"
     }
   },
   "scanner": {

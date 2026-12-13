@@ -11799,7 +11799,8 @@
       "pause": "Pauzeer het verhaal",
       "showControls": "Toon bedieningselementen",
       "hideControls": "Bedieningselementen verbergen",
-      "stop": "Stop het verhaal"
+      "stop": "Stop het verhaal",
+      "error": "Fout bij het afspelen van gesproken tekst"
     }
   },
   "scanner": {

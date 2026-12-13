@@ -10245,7 +10245,8 @@
       "pause": "내레이션 일시중지",
       "showControls": "컨트롤 표시",
       "hideControls": "컨트롤 숨기기",
-      "stop": "내레이션 중지"
+      "stop": "내레이션 중지",
+      "error": "내레이션 재생 오류"
     }
   },
   "scanner": {

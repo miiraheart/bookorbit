@@ -28,7 +28,12 @@ const rate = ref(1.0)
 const volume = ref(1.0)
 const currentBook = ref<TtsCurrentBook | null>(null)
 const errorCode = ref<MediaOverlayErrorCode | null>(null)
-const error = computed(() => (errorCode.value ? i18n.global.t(`reader.narration.errors.${errorCode.value}`) : null))
+const ERROR_MESSAGE_KEYS: Record<MediaOverlayErrorCode, string> = {
+  blocked: 'reader.narration.errors.blocked',
+  load: 'reader.narration.errors.load',
+  playback: 'reader.narration.error',
+}
+const error = computed(() => (errorCode.value ? i18n.global.t(ERROR_MESSAGE_KEYS[errorCode.value]) : null))
 // The SMIL text fragment being narrated, e.g. ".../chap02.xhtml#sentence14" or, for a book narrated
 // word by word, ".../chap02.xhtml#chap02-s14-w3". Used to persist + resume the exact place.
 const currentFragment = ref<string | null>(null)
@@ -44,6 +49,8 @@ let instance: FoliateMediaOverlay | null = null
 let listeners: AbortController | null = null
 let sessionOptions: MediaOverlaySessionOptions = {}
 let metadataSection: number | null = null
+// The sleep timer a session had when the book ended, so starting again after the end brings it back.
+let timerAtEnd: number | null = null
 
 const mediaSession = useTtsMediaSession()
 
@@ -80,28 +87,31 @@ function stop() {
   errorCode.value = null
   sessionOptions = {}
   metadataSection = null
-  mediaSession.clearHandlers()
+  timerAtEnd = null
   mediaSession.setPlaybackState('none')
   mediaSession.setPositionState(null)
+  mediaSession.clearHandlers()
   sleepTimer.cancelTimer()
 }
 
 const sleepTimer = useTtsSleepTimer(pause)
 
+// Another player taking the speakers pauses narration even while it is still loading, so a load
+// that finishes later cannot start it alongside that player.
 registerAudioFocusOwner('media-overlay', () => {
-  if (isPlaying.value) pause()
+  if (instance) pause()
 })
 
+// Once per section: the lookup reads the section's document again, too costly for every sentence.
 function refreshMetadata(fragment: string, section: number) {
   const book = currentBook.value
-  if (!book || section === metadataSection) return
-  metadataSection = section
   const titleOf = sessionOptions.chapterTitle
-  if (!titleOf) return
+  if (!book || !titleOf || section === metadataSection) return
+  metadataSection = section
   void titleOf(fragment)
     .catch(() => null)
     .then((title) => {
-      if (currentBook.value === book && metadataSection === section) mediaSession.setMetadata(book, title)
+      if (currentBook.value === book && metadataSection === section) mediaSession.updateMetadata(book, title)
     })
 }
 
@@ -126,8 +136,9 @@ function onStateChange(e: Event) {
   }
   isPlaying.value = false
   mediaSession.setPlaybackState('paused')
+  hasEnded.value = state === 'ended'
   if (state === 'ended') {
-    hasEnded.value = true
+    timerAtEnd = sleepTimer.activeMinutes.value
     sleepTimer.cancelTimer()
   }
 }
@@ -142,9 +153,8 @@ function onError(e: Event) {
 function onProgress(e: Event) {
   sleepTimer.checkExpiry()
   const detail = (e as CustomEvent<MediaOverlayClock | null>).detail
-  if (!detail) return
   clock.value = detail
-  mediaSession.setPositionState({ duration: detail.duration, position: detail.position, playbackRate: rate.value })
+  mediaSession.setPositionState(detail ? { duration: detail.duration, position: detail.position, playbackRate: rate.value } : null)
 }
 
 function attach(mo: FoliateMediaOverlay) {
@@ -177,8 +187,8 @@ export function useMediaOverlay() {
     if (instance === mo && isActive.value) {
       requestAudioFocus('media-overlay')
       errorCode.value = null
-      hasEnded.value = false
-      isPlaying.value = true
+      if (hasEnded.value && timerAtEnd) sleepTimer.startTimer(timerAtEnd)
+      timerAtEnd = null
       return startFn()
     }
 

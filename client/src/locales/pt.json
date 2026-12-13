@@ -15534,7 +15534,8 @@
       "pause": "Pausar narração",
       "showControls": "Mostrar controles",
       "hideControls": "Ocultar controles",
-      "stop": "Parar narração"
+      "stop": "Parar narração",
+      "error": "Erro de reprodução de Narração"
     },
     "bookmarkEdit": {
       "title": "Editar favorito",

@@ -11922,7 +11922,8 @@
       "pause": "暂停旁白",
       "showControls": "显示控制",
       "hideControls": "隐藏控制",
-      "stop": "停止旁白"
+      "stop": "停止旁白",
+      "error": "旁白播放出错"
     }
   },
   "scanner": {

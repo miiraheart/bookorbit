@@ -15777,7 +15777,8 @@
       "pause": "Erzählung pausieren",
       "showControls": "Steuerelemente anzeigen",
       "hideControls": "Steuerelemente ausblenden",
-      "stop": "Stoppen Sie die Erzählung"
+      "stop": "Stoppen Sie die Erzählung",
+      "error": "Fehler bei der Audio-Wiedergabe"
     },
     "bookmarkEdit": {
       "title": "Lesezeichen bearbeiten",
