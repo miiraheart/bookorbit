@@ -48,8 +48,7 @@ const timeLeft = computed(() => narrationTimeLeft(clock.value, rate.value, fallb
 let instance: FoliateMediaOverlay | null = null
 let listeners: AbortController | null = null
 let sessionOptions: MediaOverlaySessionOptions = {}
-let metadataFragment: string | null = null
-let metadataTitle: string | null = null
+let metadataSection: number | null = null
 // The sleep timer a session had when the book ended, so starting again after the end brings it back.
 let timerAtEnd: number | null = null
 
@@ -87,8 +86,7 @@ function stop() {
   fallbackDuration.value = null
   errorCode.value = null
   sessionOptions = {}
-  metadataFragment = null
-  metadataTitle = null
+  metadataSection = null
   timerAtEnd = null
   mediaSession.setPlaybackState('none')
   mediaSession.setPositionState(null)
@@ -104,18 +102,16 @@ registerAudioFocusOwner('media-overlay', () => {
   if (instance) pause()
 })
 
-// Looked up once per sentence, not per section: one file can hold several chapters of the contents.
-function refreshMetadata(fragment: string) {
+// Once per section: the lookup reads the section's document again, too costly for every sentence.
+function refreshMetadata(fragment: string, section: number) {
   const book = currentBook.value
   const titleOf = sessionOptions.chapterTitle
-  if (!book || !titleOf || fragment === metadataFragment) return
-  metadataFragment = fragment
+  if (!book || !titleOf || section === metadataSection) return
+  metadataSection = section
   void titleOf(fragment)
     .catch(() => null)
     .then((title) => {
-      if (currentBook.value !== book || metadataFragment !== fragment || title === metadataTitle) return
-      metadataTitle = title
-      mediaSession.updateMetadata(book, title)
+      if (currentBook.value === book && metadataSection === section) mediaSession.updateMetadata(book, title)
     })
 }
 
@@ -126,7 +122,7 @@ function onHighlight(e: Event) {
   if (typeof detail?.text !== 'string') return
   currentFragment.value = detail.text
   currentSentenceFragment.value = typeof detail.sentence === 'string' ? detail.sentence : detail.text
-  refreshMetadata(currentSentenceFragment.value)
+  if (currentSectionIndex.value !== null) refreshMetadata(detail.text, currentSectionIndex.value)
 }
 
 function onStateChange(e: Event) {

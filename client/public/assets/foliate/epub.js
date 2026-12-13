@@ -592,6 +592,7 @@ class MediaOverlay extends EventTarget {
     if (playbackId !== this.#playbackId) return
     this.#state = 'paused'
     this.#stopFrames()
+    this.#audio?.pause()
     this.#retry = retry
     this.#report('paused')
     this.#error(cause instanceof MediaOverlayLoadError ? 'load' : 'playback', cause)
@@ -852,6 +853,7 @@ class MediaOverlay extends EventTarget {
       if (entry.src !== this.#source && this.#audio && !this.#audio.paused) this.#audio.pause()
       if (!(await this.#open(entry.src, playbackId))) return false
       if (playbackId !== this.#playbackId) return false
+      this.#pauseHeld = false
       const audio = this.#audio
       const begin = item.begin ?? 0
       const t = audio.currentTime
@@ -926,6 +928,7 @@ class MediaOverlay extends EventTarget {
     })
   }
   pause() {
+    if (this.#state === 'stopped') return
     this.#state = 'paused'
     if (this.#busy) this.#pauseHeld = true
     this.#stopFrames()

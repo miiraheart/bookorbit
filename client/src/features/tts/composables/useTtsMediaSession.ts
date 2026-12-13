@@ -5,11 +5,15 @@ import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwor
 // updates (a chapter title, a position) must not show on the controls of the one playing now.
 let owner: symbol | null = null
 
+type MediaHandlers = { play: () => void; pause: () => void; previoustrack: () => void; nexttrack: () => void; stop: () => void }
+
 export function useTtsMediaSession() {
   const me = Symbol('media-session-user')
   let artworkUrl: string | null = null
   let metadataRevision = 0
   const owns = () => owner === null || owner === me
+  let shown: { book: TtsCurrentBook; chapterTitle: string | null } | null = null
+  let actions: MediaHandlers | null = null
 
   function releaseArtwork() {
     metadataRevision++
@@ -18,23 +22,29 @@ export function useTtsMediaSession() {
     artworkUrl = null
   }
 
+  function claim(): boolean {
+    if (owner === me) return false
+    owner = me
+    clearPositionState()
+    return true
+  }
+
   /** Takes over the media session for this player, with the book as its title. */
   function setMetadata(book: TtsCurrentBook) {
     if (!('mediaSession' in navigator)) return
-    if (owner !== me) {
-      owner = me
-      clearPositionState()
-    }
+    claim()
     publishMetadata(book, null)
   }
 
-  /** Shows the chapter being heard, only while this player still owns the media session. */
+  /** Shows the chapter being heard; kept for later while another player owns the media session. */
   function updateMetadata(book: TtsCurrentBook, chapterTitle: string | null) {
-    if (!('mediaSession' in navigator) || owner !== me) return
-    publishMetadata(book, chapterTitle)
+    if (!('mediaSession' in navigator)) return
+    if (owner !== me) shown = { book, chapterTitle }
+    else publishMetadata(book, chapterTitle)
   }
 
   function publishMetadata(book: TtsCurrentBook, chapterTitle: string | null) {
+    shown = { book, chapterTitle }
     releaseArtwork()
     const revision = metadataRevision
     const metadata = (artwork: MediaImage[] = []) =>
@@ -59,8 +69,15 @@ export function useTtsMediaSession() {
     })
   }
 
+  /** A player that starts playing takes the media session back; a paused one only updates its own. */
   function setPlaybackState(state: 'playing' | 'paused' | 'none') {
-    if (!('mediaSession' in navigator) || !owns()) return
+    if (!('mediaSession' in navigator)) return
+    if (state === 'playing') {
+      if (claim()) {
+        if (shown) publishMetadata(shown.book, shown.chapterTitle)
+        if (actions) applyHandlers(actions)
+      }
+    } else if (!owns()) return
     navigator.mediaSession.playbackState = state
   }
 
@@ -82,8 +99,13 @@ export function useTtsMediaSession() {
     }
   }
 
-  function registerHandlers(handlers: { play: () => void; pause: () => void; previoustrack: () => void; nexttrack: () => void; stop: () => void }) {
+  function registerHandlers(handlers: MediaHandlers) {
     if (!('mediaSession' in navigator)) return
+    actions = handlers
+    applyHandlers(handlers)
+  }
+
+  function applyHandlers(handlers: MediaHandlers) {
     navigator.mediaSession.setActionHandler('play', handlers.play)
     navigator.mediaSession.setActionHandler('pause', handlers.pause)
     navigator.mediaSession.setActionHandler('previoustrack', handlers.previoustrack)
@@ -93,6 +115,8 @@ export function useTtsMediaSession() {
 
   function clearHandlers() {
     if (!('mediaSession' in navigator)) return
+    actions = null
+    shown = null
     releaseArtwork()
     if (!owns()) return
     owner = null

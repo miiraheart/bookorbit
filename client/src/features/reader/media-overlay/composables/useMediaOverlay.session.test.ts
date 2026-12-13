@@ -80,21 +80,33 @@ describe('useMediaOverlay session', () => {
     expect(mo.resume).toHaveBeenCalledOnce()
   })
 
-  it('shows the chapter of the sentence being heard, also when one file holds two chapters', async () => {
+  it('gives each player its title and buttons back when it plays again', async () => {
     const mo = makeFakeMediaOverlay()
-    const chapterTitle = vi.fn<(fragment: string) => Promise<string | null>>(async (fragment) => (fragment.endsWith('#s9') ? 'Two' : 'One'))
-    player.start(mo, () => undefined, book, { chapterTitle })
-
+    player.start(mo, () => undefined, book, { chapterTitle: async () => 'Chapter one' })
     mo.dispatchEvent(highlight('c.xhtml#s1-w0', 'c.xhtml#s1'))
-    mo.dispatchEvent(highlight('c.xhtml#s1-w1', 'c.xhtml#s1'))
     await settle()
-    expect(session.metadata?.title).toBe('One')
+    const tts = useTtsMediaSession()
+    const ttsPlay = vi.fn<() => void>()
+    tts.setMetadata({ ...book, title: 'Spoken book' })
+    tts.registerHandlers({
+      play: ttsPlay,
+      pause: vi.fn<() => void>(),
+      previoustrack: vi.fn<() => void>(),
+      nexttrack: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+    })
+    tts.setPlaybackState('paused')
 
-    mo.dispatchEvent(highlight('c.xhtml#s9-w0', 'c.xhtml#s9'))
-    await settle()
+    mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'playing' } }))
+    expect(session.metadata?.title).toBe('Chapter one')
+    expect(session.playbackState).toBe('playing')
+    expect(session.setActionHandler).toHaveBeenLastCalledWith('stop', expect.any(Function))
+    expect(session.setActionHandler.mock.calls.filter(([action, handler]) => action === 'play' && handler === ttsPlay)).toHaveLength(1)
 
-    expect(session.metadata?.title).toBe('Two')
-    expect(chapterTitle).toHaveBeenCalledTimes(2)
+    tts.setPlaybackState('playing')
+    expect(session.metadata?.title).toBe('Spoken book')
+    expect(session.setActionHandler.mock.calls.filter(([action, handler]) => action === 'play' && handler === ttsPlay)).toHaveLength(2)
+    tts.clearHandlers()
   })
 
   it('pauses narration that is still loading when another player takes the speakers', () => {

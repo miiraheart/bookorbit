@@ -41,6 +41,7 @@ describe('foliate MediaOverlay engine: moves between places', () => {
     expect(events.state).not.toContain('ended')
     expect(events.state.at(-1)).toBe('paused')
     expect(events.error.map((e) => e.code)).toEqual(['load'])
+    expect(audio().paused).toBe(true)
 
     offline = false
     expect(overlay.resume()).toBe(true)
@@ -249,6 +250,40 @@ describe('foliate MediaOverlay engine: moves between places', () => {
 
     expect(audio().plays).toBe(plays)
     expect(audio().paused).toBe(true)
+  })
+
+  it('plays a tapped place after a pause made while the next chapter was loading', async () => {
+    const opening = deferred<Blob>()
+    const { overlay, loadBlob } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [1]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [2]) },
+    ])
+    loadBlob.mockImplementation(async (src) => (src === 'OPS/b.mp4' ? opening.promise : new Blob([src])))
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(0.45)
+    await flush()
+    overlay.pause()
+    opening.resolve(new Blob(['b']))
+    await flush()
+    expect(audio().paused).toBe(true)
+
+    await overlay.start(1)
+
+    expect(audio().paused).toBe(false)
+  })
+
+  it('stays at the end of the book when paused there, as the lock screen may do', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [2]) }])
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5)
+    await flush()
+
+    overlay.pause()
+
+    expect(events.state.at(-1)).toBe('ended')
+    expect(overlay.resume()).toBe(false)
   })
 
   it('ignores the abort of a play that a newer file replaced', async () => {
