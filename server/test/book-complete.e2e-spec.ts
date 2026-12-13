@@ -169,12 +169,12 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(byId.get(recent)).toEqual(['waiting', null]);
   });
 
-  it('never gives up on a month-old complete whose read-along job still runs, and keeps following it', async () => {
+  it('never gives up on a month-old complete whose job still runs or ended well, and keeps following it', async () => {
     const owner = await user('expire-job');
     const where = await library();
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
     // One active job per book is allowed, so each job reads its own audiobook.
-    const job = async (status: 'processing' | 'awaiting_review' | 'failed') => {
+    const job = async (status: 'processing' | 'awaiting_review' | 'completed' | 'failed') => {
       const audio = await book(where, [{ format: 'm4b' }]);
       const [row] = await db
         .insert(schema.readAloudJobs)
@@ -195,7 +195,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         .returning({ id: schema.readAloudJobs.id });
       return row!.id;
     };
-    const completion = async (state: 'building' | 'review', readAlongJobId: string) => {
+    const completion = async (state: 'building' | 'review' | 'pairing', readAlongJobId: string) => {
       const [row] = await db
         .insert(schema.bookCompletions)
         .values({ userId: owner, title: 'Old', state, readAlongJobId, createdAt: monthAgo })
@@ -204,15 +204,16 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     };
     const running = await completion('building', await job('processing'));
     const waiting = await completion('review', await job('awaiting_review'));
+    const repairing = await completion('pairing', await job('processing'));
+    const published = await completion('review', await job('completed'));
     const ended = await completion('building', await job('failed'));
 
     const expired = await completions.expireStale('EXPIRED');
 
-    expect(expired).not.toContain(running);
-    expect(expired).not.toContain(waiting);
+    for (const kept of [running, waiting, repairing, published]) expect(expired).not.toContain(kept);
     expect(expired).toContain(ended);
     const open = (await completions.findOpen()).map((row) => row.id);
-    expect(open).toEqual(expect.arrayContaining([running, waiting]));
+    expect(open).toEqual(expect.arrayContaining([running, waiting, repairing, published]));
     expect(open).not.toContain(ended);
   });
 

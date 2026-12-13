@@ -13,10 +13,16 @@ type Db = NodePgDatabase<typeof schema>;
 export type CompletionRow = typeof bookCompletions.$inferSelect;
 export type NewCompletionRow = typeof bookCompletions.$inferInsert;
 
-/** The completion's read-along job is still queued, running or waiting for review. The uuid is read as text: the column holding it is text. */
-function jobActive(): SQL {
+/**
+ * The completion's read-along job still runs, waits for review, or ended well: such a completion is
+ * followed past a month, so it reaches ready (or the job's own end) instead of being given up. The
+ * uuid is read as text: the column holding it is text.
+ */
+const FOLLOWED_JOB_STATUSES = [...READ_ALOUD_ACTIVE_JOB_STATUSES, 'completed', 'completed_with_warnings'];
+
+function jobFollowed(): SQL {
   return sql`exists (select 1 from ${schema.readAloudJobs} j where j.id::text = ${bookCompletions.readAlongJobId} and j.status in (${sql.join(
-    READ_ALOUD_ACTIVE_JOB_STATUSES.map((status) => sql`${status}`),
+    FOLLOWED_JOB_STATUSES.map((status) => sql`${status}`),
     sql`, `,
   )}))`;
 }
@@ -33,7 +39,8 @@ export class BookCompletionRepository {
   /**
    * Every "complete" not yet ready, from the last month. One that stopped is looked at again too:
    * a request retried, or editions a person linked by hand, carry it on from where it stopped.
-   * Older ones are still followed while their read-along job runs or waits for review.
+   * Older ones not yet finished are still followed while their read-along job runs, waits for
+   * review or ended well, the same rule `expireStale` spares them by.
    */
   findOpen(): Promise<CompletionRow[]> {
     return this.db
@@ -44,7 +51,7 @@ export class BookCompletionRepository {
           ne(bookCompletions.state, 'ready'),
           or(
             gt(bookCompletions.createdAt, sql`now() - interval '30 days'`),
-            and(inArray(bookCompletions.state, ['building', 'review']), jobActive()),
+            and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), jobFollowed()),
           ),
         ),
       );
@@ -53,7 +60,7 @@ export class BookCompletionRepository {
   /**
    * Ends every "complete" that is still under way a month after it was asked for, the age past
    * which `findOpen` no longer looks at it, so none is left showing as under way forever. One whose
-   * read-along job still runs or waits for review is left to that job.
+   * read-along job still runs, waits for review or ended well is left for `findOpen` to settle.
    */
   async expireStale(reason: string): Promise<number[]> {
     const rows = await this.db
@@ -63,7 +70,7 @@ export class BookCompletionRepository {
         and(
           notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]),
           sql`${bookCompletions.createdAt} <= now() - interval '30 days'`,
-          not(jobActive()),
+          not(jobFollowed()),
         ),
       )
       .returning({ id: bookCompletions.id });

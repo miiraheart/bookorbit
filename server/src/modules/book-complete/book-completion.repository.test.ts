@@ -33,4 +33,19 @@ describe('BookCompletionRepository and the read-along job of a completion', () =
       expect(where).not.toMatch(/j\.id = "book_completions"/);
     }
   });
+
+  it('follows a month-old completion by one rule in both queries: not finished, job active or done well', async () => {
+    const { db, wheres } = capturingDb();
+    const repository = new BookCompletionRepository(db as never);
+
+    await repository.expireStale('EXPIRED');
+    await repository.findOpen();
+
+    const [expire, open] = wheres as [string, string];
+    const jobClause = (where: string) => where.replace(/\$\d+/g, '$').match(/exists \(select 1 from "read_aloud_jobs" j [^)]*\)\)/)?.[0];
+    expect(jobClause(expire)).toBeDefined();
+    expect(jobClause(open)).toBe(jobClause(expire));
+    expect(open).toMatch(/"book_completions"\."state" not in/);
+    expect(open).not.toMatch(/"book_completions"\."state" in \(\$\d+, \$\d+\)/);
+  });
 });
