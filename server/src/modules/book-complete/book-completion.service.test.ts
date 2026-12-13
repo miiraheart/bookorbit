@@ -389,4 +389,13 @@ describe('BookCompletionService', () => {
     expect(repository.expireStale).toHaveBeenCalledWith('EXPIRED');
     expect(repository.findOpen).toHaveBeenCalled();
   });
+
+  it('says the account can no longer be used, not that it lost a right, when the requester is gone', async () => {
+    const { service, pairs, links, rows } = setup({ requests: available, linked: true, user: null });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(links.canLinkSameWorkAs).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'USER_UNAVAILABLE' });
+  });
 });
