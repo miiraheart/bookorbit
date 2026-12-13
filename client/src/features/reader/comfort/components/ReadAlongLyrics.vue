@@ -174,6 +174,7 @@ function handleKeydown(event: KeyboardEvent) {
   const fragment = line?.dataset.lineFragment
   if (!fragment) return
   event.preventDefault()
+  event.stopPropagation()
   followPaused.value = false
   emit('jump', fragment)
 }

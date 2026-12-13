@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
 import { allBuiltInThemes } from '../../epub/constants/themes'
 import { contrastRatio, rgba } from '../lib/contrast'
@@ -158,6 +158,20 @@ describe('lyrics lines from a book narrated word by word with no sentence seq', 
     expect(currentLineIndex(chapter, `${HREF}#w4`, `${HREF}#w4`)).toBe(0)
     expect(currentLineIndex(chapter, `${HREF}#w11`, null)).toBe(3)
     expect(chapter.lines[0]!.wordLevel).toBe(true)
+  })
+})
+
+describe('lyrics lines of a long paragraph narrated word by word with no sentence seq', () => {
+  it('reads each sentence without walking the whole paragraph again', () => {
+    const words = Array.from({ length: 2000 }, (_, w) => `<span id="u${w}">w${w}</span>${w % 10 === 9 ? '.' : ''}`).join(' ')
+    const doc = chapterDoc(`<p>${words}</p>`)
+    const items = Array.from({ length: 2000 }, (_, w) => ({ text: `${HREF}#u${w}`, sentence: null }))
+    const visits = vi.spyOn(Range.prototype, 'intersectsNode')
+    const chapter = buildLyricsChapter(0, HREF, doc, items)
+    expect(chapter.lines).toHaveLength(200)
+    expect(chapter.lines[1]!.text).toBe('w10 w11 w12 w13 w14 w15 w16 w17 w18 w19.')
+    expect(visits.mock.calls.length).toBeLessThan(20_000)
+    visits.mockRestore()
   })
 })
 

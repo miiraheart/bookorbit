@@ -171,8 +171,16 @@ export function tokensOf(piece: SentencePiece, words: Map<string, string>): Lyri
   const root = container.nodeType === 1 ? container : container.parentNode!
   const stop = blockOf(root)
   const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!range.intersectsNode(node)) continue
+  const first = range.startContainer.nodeType === 3 ? range.startContainer : range.startContainer.childNodes[range.startOffset]
+  if (first) walker.currentNode = first
+  let node: Node | null = first?.nodeType === 3 ? first : first ? walker.nextNode() : null
+  let entered = false
+  for (; node; node = walker.nextNode()) {
+    if (!range.intersectsNode(node)) {
+      if (entered) break
+      continue
+    }
+    entered = true
     let raw = node.nodeValue ?? ''
     if (node === range.endContainer) raw = raw.slice(0, range.endOffset)
     if (node === range.startContainer) raw = raw.slice(range.startOffset)
