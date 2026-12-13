@@ -88,6 +88,9 @@ export function findComfortFont(fontFamily: string | null | undefined): ComfortF
 }
 
 export type ReadAlongHighlightStyle = "filled" | "underline" | "outline" | "bold";
+/** What read-along lights: the sentence with its spoken word marked, the sentence alone, or the word alone. */
+export type ReadAlongHighlightUnit = "sentence-word" | "sentence" | "word";
+export const READ_ALONG_HIGHLIGHT_UNITS: readonly ReadAlongHighlightUnit[] = ["sentence-word", "sentence", "word"];
 export type ReadAlongFollowPosition = "middle" | "upper";
 
 export interface CustomReaderTheme {
@@ -122,6 +125,7 @@ export interface EpubComfortSettings {
   /** null = derived from the page theme. */
   readAlongHighlightColor: string | null;
   readAlongHighlightStyle: ReadAlongHighlightStyle;
+  readAlongHighlightUnit: ReadAlongHighlightUnit;
   readAlongHighlightOpacity: number;
   readAlongFollow: ReadAlongFollowPosition;
   /** Shows a paginated book scrolled while read-along plays, so the sentence can stay centred. */
@@ -143,6 +147,7 @@ export const EPUB_COMFORT_DEFAULTS: EpubComfortSettings = {
   readAlongSleepMinutes: 0,
   readAlongHighlightColor: null,
   readAlongHighlightStyle: "filled",
+  readAlongHighlightUnit: "sentence-word",
   readAlongHighlightOpacity: 0.35,
   readAlongFollow: "middle",
   readAlongScrolledView: true,

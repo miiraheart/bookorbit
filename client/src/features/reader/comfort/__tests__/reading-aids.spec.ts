@@ -1,0 +1,427 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick, ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { EPUB_COMFORT_DEFAULTS, type EpubComfortSettings } from '@bookorbit/types'
+
+const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
+vi.mock('@/lib/api', () => ({ api: apiMock }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>() } }))
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: { syncReaderPreferences: true } }) }) }))
+
+import { useReaderSettings } from '../../shared/composables/useReaderSettings'
+import { useReaderState } from '../../epub/composables/useReaderState'
+import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
+import type { FoliateRenderer } from '../../epub/composables/useFoliate'
+import { useReaderComfort } from '../composables/useReaderComfort'
+import { useReadingAids } from '../composables/useReadingAids'
+import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, markDivBlocks, setLineFocus } from '../lib/comfort-css'
+import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
+
+const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
+const opacity = (id: string) => getComputedStyle(document.getElementById(id)!).opacity
+
+function rect(left: number, top: number, width: number, height: number): DOMRect {
+  return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect
+}
+
+function withLineFocus(markup: string) {
+  document.head.innerHTML = ''
+  document.body.className = ''
+  document.body.innerHTML = markup
+  applyComfortStyle(document, comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page }))
+}
+
+describe('line focus', () => {
+  it('dims nothing while no block is current, so the whole page can never go grey', () => {
+    withLineFocus('<p id="a">One</p><p id="b">Two</p>')
+    expect(opacity('a')).toBe('1')
+    expect(opacity('b')).toBe('1')
+  })
+
+  it('keeps the current paragraph and the list item around it bright and dims the rest', () => {
+    withLineFocus('<ul><li id="item"><p id="a">One</p></li><li id="other"><p id="b">Two</p></li></ul><p id="c">Three</p>')
+    setLineFocus(document, document.getElementById('a'))
+    expect(opacity('a')).toBe('1')
+    expect(opacity('item')).toBe('1')
+    expect(opacity('other')).toBe('0.3')
+    expect(opacity('c')).toBe('0.3')
+    setLineFocus(document, null)
+    expect(opacity('c')).toBe('1')
+  })
+
+  it('finds paragraphs a book sets as plain divs', () => {
+    withLineFocus('<div id="chapter"><div id="a"><span id="word">One</span></div><div id="b">Two</div></div>')
+    markDivBlocks(document)
+    expect(focusBlockOf(document.getElementById('word'))?.id).toBe('a')
+    expect(document.getElementById('chapter')!.hasAttribute('data-bo-focus-block')).toBe(false)
+    setLineFocus(document, focusBlockOf(document.getElementById('word')))
+    expect(opacity('b')).toBe('0.3')
+  })
+
+  it('fades only when the reader allows motion', () => {
+    const css = comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page })
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[^}]*transition: opacity/)
+    expect(css.replace(/@media[^{]*\{[^}]*\}[^}]*\}/g, '')).not.toContain('transition')
+  })
+})
+
+describe('reading aids', () => {
+  let comfort: EpubComfortSettings
+  let narrated: Element | null
+  let narrating: boolean
+
+  function aids(host: HTMLElement | null = null, scrolled = false) {
+    return useReadingAids({
+      comfort: () => comfort,
+      css: () => comfortCss({ comfort, activeClass: 'x', themeHighlight: null, page }),
+      docs: () => [document],
+      host: () => host,
+      allowsBionic: () => true,
+      narrating: () => narrating,
+      narrated: () => narrated,
+      scrolled: () => scrolled,
+    })
+  }
+
+  beforeEach(() => {
+    comfort = { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }
+    narrated = null
+    narrating = false
+    document.head.innerHTML = ''
+    document.body.className = ''
+    document.body.innerHTML = '<p id="a">One</p><p id="b"><span id="w">Two</span></p><p id="c">Three</p>'
+  })
+
+  it('focuses a block as soon as line focus is switched on, with no pointer (a phone)', () => {
+    comfort = { ...EPUB_COMFORT_DEFAULTS }
+    const reading = aids()
+    reading.attach(document)
+    comfort = { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }
+    reading.refresh()
+    expect(document.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS)).toHaveLength(1)
+    expect(opacity('a')).toBe('1')
+  })
+
+  it('focuses the narrated paragraph of a chapter that loads during narration', () => {
+    narrating = true
+    narrated = document.getElementById('w')
+    aids().attach(document)
+    expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+    expect(opacity('a')).toBe('0.3')
+  })
+
+  it('finds the narrated paragraph again after a relocation when the old sentence is gone', () => {
+    narrating = true
+    const reading = aids()
+    reading.attach(document)
+    reading.onSentence(document.getElementById('a'))
+    document.getElementById('a')!.remove()
+    narrated = document.getElementById('w')
+    reading.onRelocate(null)
+    expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+  })
+
+  it('follows the paragraph at the reading line while scrolling', () => {
+    const host = document.createElement('div')
+    Object.defineProperty(host, 'clientHeight', { value: 600 })
+    host.getBoundingClientRect = () => rect(0, 0, 800, 600)
+    const tops: Record<string, number> = { a: -400, b: 100, c: 400 }
+    for (const [id, top] of Object.entries(tops)) document.getElementById(id)!.getBoundingClientRect = () => rect(0, top, 600, 150)
+    const frame = document.createElement('iframe')
+    frame.getBoundingClientRect = () => rect(0, 0, 800, 2000)
+    vi.spyOn(document.defaultView!, 'frameElement', 'get').mockReturnValue(frame)
+    const reading = aids(host, true)
+    reading.attach(document)
+    const range = document.createRange()
+    range.selectNodeContents(document.body)
+    reading.onRelocate(range)
+    expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+    vi.restoreAllMocks()
+  })
+
+  describe('ruler', () => {
+    let host: HTMLElement
+
+    beforeEach(() => {
+      comfort = { ...EPUB_COMFORT_DEFAULTS, readingRuler: true }
+      host = document.createElement('div')
+      Object.defineProperty(host, 'clientHeight', { value: 600 })
+      Object.defineProperty(host, 'clientWidth', { value: 1000 })
+      host.getBoundingClientRect = () => rect(0, 56, 1000, 600)
+      const frame = document.createElement('iframe')
+      frame.getBoundingClientRect = () => rect(20, 66, 960, 580)
+      vi.spyOn(document.defaultView!, 'frameElement', 'get').mockReturnValue(frame)
+    })
+
+    afterEach(() => vi.restoreAllMocks())
+
+    function pointAt(id: string, x: number, y: number) {
+      document.getElementById(id)!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }))
+    }
+
+    it('sits on the pointer line in the book area coordinates, whatever sits above the book area', () => {
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('a', 100, 200)
+      const band = reading.band.value!
+      expect(band.top + band.height / 2).toBe(10 + 200)
+    })
+
+    it('lights only the column the line is in on a two page spread', () => {
+      document.getElementById('b')!.getClientRects = () => [rect(0, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 600, 100)
+      expect(reading.band.value).toMatchObject({ left: 20 + 500, width: 440 })
+    })
+
+    it('finds the column for a pointer over a chapter in its own frame (another realm)', () => {
+      vi.restoreAllMocks()
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      frame.getBoundingClientRect = () => rect(20, 66, 960, 580)
+      const chapter = frame.contentDocument!
+      chapter.body.innerHTML = '<p id="b"><span id="w">Two</span></p>'
+      const word = chapter.getElementById('w')!
+      expect(word instanceof Element).toBe(false)
+      chapter.getElementById('b')!.getClientRects = () => [rect(0, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
+      const reading = useReadingAids({
+        comfort: () => comfort,
+        css: () => '',
+        docs: () => [chapter],
+        host: () => host,
+        allowsBionic: () => true,
+        narrating: () => false,
+        narrated: () => null,
+        scrolled: () => false,
+      })
+      reading.attach(chapter)
+      const PointerCtor = (chapter.defaultView as unknown as { PointerEvent?: typeof PointerEvent }).PointerEvent ?? PointerEvent
+      word.dispatchEvent(new PointerCtor('pointermove', { bubbles: true, clientX: 600, clientY: 100 }))
+      expect(reading.band.value).toMatchObject({ left: 20 + 500, width: 440 })
+      frame.remove()
+    })
+
+    it('veils nothing when the line is off screen', () => {
+      narrating = true
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getBoundingClientRect = () => rect(0, 2000, 100, 24)
+      reading.onSentence(sentence)
+      expect(reading.band.value).toBeNull()
+    })
+  })
+})
+
+describe('line length', () => {
+  /** The text column paginator.js lays out for a given `max-inline-size` (its `beforeRender`). */
+  function paginatedText(size: number, hostWidth: number, columns: number, gap: number): number {
+    const box = Math.min(hostWidth * (1 - gap), size * columns)
+    const divisor = Math.min(columns, Math.ceil(box / size))
+    return box / divisor - (gap / (1 - gap)) * box
+  }
+
+  it('turns a text width into the renderer page width, in scrolled and paginated views', () => {
+    const base = { gap: 0.05, hostWidth: 2560, pageCap: 1600 }
+    expect(inlineSizeForLine({ ...base, lineWidth: 600, flow: 'scrolled', columns: 2 })).toBe(600)
+    for (const columns of [1, 2]) {
+      const size = inlineSizeForLine({ ...base, lineWidth: 600, flow: 'paginated', columns })
+      expect(paginatedText(size, base.hostWidth, columns, base.gap)).toBeCloseTo(600, 0)
+    }
+  })
+
+  it('never lets text run past the limit when the paginator shows fewer columns than asked', () => {
+    const size = inlineSizeForLine({ lineWidth: 400, flow: 'paginated', columns: 2, gap: 0.2, hostWidth: 800, pageCap: 720 })
+    expect(paginatedText(size, 800, 2, 0.2)).toBeLessThanOrEqual(400.5)
+    for (const lineWidth of [240, 400, 560, 800])
+      for (const hostWidth of [390, 800, 1024, 1440, 2560])
+        for (const columns of [1, 2])
+          for (const gap of [0.05, 0.07, 0.2])
+            for (const pageCap of [400, 720, 1600]) {
+              const limit = inlineSizeForLine({ lineWidth, flow: 'paginated', columns, gap, hostWidth, pageCap })
+              expect(paginatedText(limit, hostWidth, columns, gap)).toBeLessThanOrEqual(lineWidth + 0.5)
+            }
+  })
+
+  it('counts the chapter letter and word spacing while the probe is still in the page', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>Text</p>'
+    const view = doc.defaultView!
+    vi.spyOn(view, 'getComputedStyle').mockImplementation((el) => {
+      const live = (value: string) => ((el as Element).isConnected ? value : '')
+      return {
+        get letterSpacing() {
+          return live('3px')
+        },
+        get wordSpacing() {
+          return live('6px')
+        },
+      } as CSSStyleDeclaration
+    })
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 240, 0))
+    expect(measureLineWidth(doc, 30)).toBe(240 + 30 * 3 + 5 * 6)
+    vi.restoreAllMocks()
+    frame.remove()
+  })
+
+  it('caps the renderer page width at the line limit, never below the large text floor', () => {
+    const state = useReaderState()
+    const attributes: Record<string, string> = {}
+    const renderer = {
+      setAttribute: (name: string, value: string) => (attributes[name] = value),
+      removeAttribute: () => {},
+    } as unknown as FoliateRenderer
+    state.applyToRenderer(renderer, { maxInlineSize: 500, minInlineSize: 200 })
+    expect(attributes['max-inline-size']).toBe('500px')
+    state.applyToRenderer(renderer, { maxInlineSize: 150, minInlineSize: 200 })
+    expect(attributes['max-inline-size']).toBe('200px')
+    state.applyToRenderer(renderer, {})
+    expect(attributes['max-inline-size']).toBe('720px')
+  })
+})
+
+describe('fixed-layout books', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+  })
+
+  function chapterStyle(isFixedLayout: boolean): Promise<string> {
+    const doc = document.implementation.createHTMLDocument('chapter')
+    doc.body.innerHTML = '<p>One</p><p>Two</p>'
+    const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [{ index: 0, doc }] })
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(30, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(isFixedLayout),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer,
+            getMediaActiveClass: () => null,
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.updateComfort({ lineFocus: true, plainAlignment: true, maxLineChars: 60, bionicReading: true, readingRuler: true })
+    return nextTick().then(() => {
+      api.onChapterLoad(doc)
+      const css = doc.getElementById('bo-reader-comfort')?.textContent ?? ''
+      const options = api.rendererOptions()
+      wrapper.unmount()
+      return `${css}\nmaxInlineSize=${options.maxInlineSize ?? 'none'}\nbold=${doc.querySelectorAll('b.bo-bionic').length}`
+    })
+  }
+
+  it('applies no aid whose switch the settings hide there, and keeps the narration highlight', async () => {
+    const fixed = await chapterStyle(true)
+    expect(fixed).not.toContain(LINE_FOCUS_CURRENT_CLASS)
+    expect(fixed).not.toContain('text-align: start')
+    expect(fixed).toContain('maxInlineSize=none')
+    expect(fixed).toContain('bold=0')
+    expect(fixed).toContain('-epub-media-overlay-active')
+
+    const flowing = await chapterStyle(false)
+    expect(flowing).toContain(LINE_FOCUS_CURRENT_CLASS)
+    expect(flowing).toContain('text-align: start')
+    expect(flowing).not.toContain('maxInlineSize=none')
+  })
+})
+
+describe('line focus during read-along', () => {
+  const overlay = useMediaOverlay()
+
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+  })
+
+  afterEach(() => {
+    overlay.stop()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the narrated paragraph bright, and lets the paragraph being read lead while the reader scrolled away', async () => {
+    const doc = document.implementation.createHTMLDocument('chapter')
+    doc.body.innerHTML = '<p id="a">One</p><p id="b"><span id="w">Two</span></p><p id="c">Three</p>'
+    const renderer = Object.assign(new EventTarget(), {
+      scrolled: true,
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      getContents: () => [{ index: 0, doc }],
+    })
+    const view = Object.assign(new EventTarget(), { renderer })
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(31, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(view),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            getMediaActiveClass: () => null,
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.updateComfort({ lineFocus: true })
+    const mo = Object.assign(new EventTarget(), {
+      start: vi.fn<() => void>(),
+      pause: vi.fn<() => void>(),
+      resume: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+      next: vi.fn<() => void>(),
+      prev: vi.fn<() => void>(),
+      setRate: vi.fn<(rate: number) => void>(),
+      setVolume: vi.fn<(volume: number) => void>(),
+    })
+    overlay.start(mo as never, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    api.onChapterLoad(doc)
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#w', sectionIndex: 0 } }))
+    await nextTick()
+    expect(doc.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+
+    view.dispatchEvent(new Event('wheel'))
+    expect(api.followPaused.value).toBe(true)
+    const range = doc.createRange()
+    range.selectNodeContents(doc.getElementById('c')!)
+    api.onRelocate(range, 'scroll')
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#w', sectionIndex: 0 } }))
+    await nextTick()
+    expect(doc.getElementById('c')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+
+    await api.resumeFollow()
+    await nextTick()
+    expect(doc.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+    wrapper.unmount()
+  })
+})

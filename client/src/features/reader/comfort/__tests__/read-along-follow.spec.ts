@@ -67,6 +67,96 @@ describe('read-along following', () => {
     expect(scrollToOffset).toHaveBeenLastCalledWith(6000 + 20 - 360, false)
   })
 
+  it('never takes the reader back to a sentence of a chapter the narration has left', async () => {
+    const { follow, view, reopenCurrent } = setup()
+    const follower = view.mediaOverlayFollower!
+    follower.follow(sentenceAt(5000), false)
+    view.dispatchEvent(new Event('wheel'))
+    follower.follow(null, false)
+    await follow.resume()
+    expect(reopenCurrent).toHaveBeenCalled()
+  })
+
+  it('holds still for the next word on the same line, and moves for a new line or sentence', () => {
+    const { view, scrollToOffset } = setup()
+    const follower = view.mediaOverlayFollower!
+    document.body.innerHTML = '<span id="s1" class="bo-read-along-sentence"></span><span id="s2" class="bo-read-along-sentence"></span>'
+    const word = (sentence: string, top: number) => {
+      const el = document.createElement('span')
+      document.getElementById(sentence)!.append(el)
+      el.getBoundingClientRect = () => ({ top, height: 20, bottom: top + 20, left: 0, right: 50, width: 50, x: 0, y: top, toJSON: () => ({}) })
+      return el
+    }
+    follower.follow(word('s1', 5000), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    follower.follow(word('s1', 5001), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    follower.follow(word('s1', 5030), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(2)
+    follower.follow(word('s2', 5030), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(3)
+  })
+
+  it('counts the top padding of the scrolled view, so the line sits where it was asked to', () => {
+    const { view, scrollToOffset } = setup()
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const renderer = view.renderer!
+    Object.assign(renderer, { start: 1000, getBoundingClientRect: () => ({ top: 60 }) as DOMRect })
+    frame.getBoundingClientRect = () => ({ top: 60 + 48 - 1000 }) as DOMRect
+    const el = frame.contentDocument!.createElement('span')
+    frame.contentDocument!.body.append(el)
+    el.getBoundingClientRect = () => ({ top: 5000, height: 40, bottom: 5040, left: 0, right: 100, width: 100, x: 0, y: 5000, toJSON: () => ({}) })
+    view.mediaOverlayFollower!.follow(el, false)
+    expect(scrollToOffset).toHaveBeenLastCalledWith(48 + 5000 + 20 - 360, true)
+  })
+
+  it('pauses when a scroll settles away from where it put the view (scrollbar, keys), not for its own or foliate moves', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    const renderer = view.renderer!
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), true)
+    const target = scrollToOffset.mock.lastCall![0]
+
+    renderer.start = target
+    now.mockReturnValue(2000)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+
+    renderer.start = 0
+    follow.onRelocate('anchor')
+    follow.onRelocate('navigation')
+    expect(follow.paused.value).toBe(false)
+
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
+  it('lets a smooth centring run without taking it for the reader', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view } = setup()
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    view.renderer!.start = 10
+    now.mockReturnValue(1500)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
+  })
+
+  it('pauses for a scrollbar drag that ends while a smooth centring could still run', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    view.renderer!.start = target + 900
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
   it('stays out of the way when read-along is not leading a scrolled view', () => {
     const { follow, view, scrollToOffset } = setup(false)
     view.dispatchEvent(new Event('wheel'))
@@ -78,13 +168,16 @@ describe('read-along following', () => {
 })
 
 describe('comfort rules', () => {
-  const base = { activeClass: '-epub-media-overlay-active', themeHighlight: null, page: { fg: '#000000', bg: '#ffffff', isDark: false } }
+  const base = { activeClass: '-epub-media-overlay-active', themeHighlight: null, page: { fg: '#000000', bg: '#ffffff', link: '#0066cc' } }
 
   it('draws the chosen highlight colour, style and strength', () => {
     const filled = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: '#22aa88', readAlongHighlightOpacity: 0.5 } })
     expect(filled).toContain('.-epub-media-overlay-active')
-    expect(filled).toContain('color-mix(in srgb, #22aa88 50%, transparent)')
-    const underline = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'underline', readAlongHighlightColor: '#22aa88' } })
+    expect(filled).toContain('rgba(34, 170, 136, 0.5)')
+    const underline = comfortCss({
+      ...base,
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'underline', readAlongHighlightColor: '#22aa88' },
+    })
     expect(underline).toContain('text-decoration: underline #22aa88')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' } })).toContain('font-weight: 700 !important')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'outline' } })).toContain('outline: 0.12em solid')
@@ -96,7 +189,9 @@ describe('comfort rules', () => {
   })
 
   it('keeps the narration highlight showing through bold word starts', () => {
-    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toMatch(/b\.bo-bionic\[data-bo-inert\] \{[^}]*background-color: transparent !important/)
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toMatch(
+      /b\.bo-bionic\[data-bo-inert\] \{[^}]*background-color: transparent !important/,
+    )
   })
 
   it('finds the first paragraph a page shows, even when the page starts between paragraphs', () => {
@@ -112,23 +207,20 @@ describe('comfort rules', () => {
     expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS, largeText: false })).not.toContain('text-align: start')
   })
 
-  it('leaves the long-standing highlight alone while its settings are untouched', () => {
-    const css = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
-    expect(css).not.toContain('.-epub-media-overlay-active')
-    expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightOpacity: 0.5 } })).toContain('.-epub-media-overlay-active')
+  it('owns the narration highlight with untouched settings too, so the sentence and word units always apply', () => {
+    expect(comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })).toContain('html:root body .-epub-media-overlay-active')
   })
 
   it('uses a custom theme highlight when none is chosen', () => {
-    expect(comfortCss({ ...base, themeHighlight: '#ffd54f', comfort: EPUB_COMFORT_DEFAULTS })).toContain('#ffd54f')
+    expect(comfortCss({ ...base, themeHighlight: '#ffd54f', comfort: EPUB_COMFORT_DEFAULTS })).toContain('rgba(255, 213, 79, 0.35)')
   })
 
-  it('adds alignment, line length and line focus only when switched on', () => {
+  it('adds alignment and line focus only when switched on, and leaves line length to the renderer', () => {
     const off = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
-    expect(off).not.toContain('max-inline-size')
     expect(off).not.toContain(LINE_FOCUS_CURRENT_CLASS)
     expect(off).not.toContain('hyphens: manual')
     const on = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, plainAlignment: true, maxLineChars: 60, lineFocus: true } })
-    expect(on).toContain('max-inline-size: 60ch')
+    expect(on).not.toContain('max-inline-size')
     expect(on).toContain('text-align: start !important')
     expect(on).toContain('hyphens: manual !important')
     expect(on).toContain(`.${LINE_FOCUS_CURRENT_CLASS}`)

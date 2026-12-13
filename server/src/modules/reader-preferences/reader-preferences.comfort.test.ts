@@ -68,6 +68,14 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     });
   });
 
+  it('keeps a stored highlight unit when an older client saves a full epub object without it', async () => {
+    repo.findAllDefaults.mockResolvedValueOnce([{ formatGroup: 'epub', settings: { ...EPUB_READER_DEFAULTS, readAlongHighlightUnit: 'word' } }]);
+    const older: Record<string, unknown> = { ...EPUB_READER_DEFAULTS, fontSize: 21 };
+    delete older.readAlongHighlightUnit;
+    await service.upsertDefault(user.id, 'epub', older);
+    expect(repo.upsertDefault.mock.calls[0]?.[2]).toMatchObject({ fontSize: 21, readAlongHighlightUnit: 'word' });
+  });
+
   it('lets a full PUT that carries the comfort keys replace them', async () => {
     await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 2 });
     expect(repo.findAllDefaults).not.toHaveBeenCalled();
@@ -105,6 +113,11 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     expect(repo.patchDefault.mock.calls[0]?.[3]).toEqual({ readAlongRate: 1.5, readAlongLyrics: true, readAlongHighlightColor: '#22aa88' });
   });
 
+  it.each(['sentence-word', 'sentence', 'word'])('accepts the highlight unit %s', async (readAlongHighlightUnit) => {
+    await service.patchDefault(user.id, 'epub', { readAlongHighlightUnit });
+    expect(repo.patchDefault.mock.calls[0]?.[3]).toEqual({ readAlongHighlightUnit });
+  });
+
   it('accepts the new 72 px maximum and refuses anything above it', async () => {
     await service.patchPreference(user, 5, { fontSize: 72 }, undefined);
     expect(repo.patchPreference).toHaveBeenCalledWith(3, 5, { fontSize: 72 }, []);
@@ -120,6 +133,7 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     ['a colour that is not hex', { readAlongHighlightColor: 'red; background:url(x)' }],
     ['a custom theme colour that could break out of the stylesheet', { customThemes: [{ ...calm, bg: '#fff}body{' }] }],
     ['an unknown highlight style', { readAlongHighlightStyle: 'blink' }],
+    ['an unknown highlight unit', { readAlongHighlightUnit: 'paragraph' }],
     ['a speed past 4x', { readAlongRate: 5 }],
     ['a line length below the minimum', { maxLineChars: 10 }],
     ['an empty custom theme name', { customThemes: [{ ...calm, name: '  ' }] }],

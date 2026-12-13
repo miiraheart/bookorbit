@@ -14,7 +14,10 @@ function font(id: ComfortFont['id']): string {
   return COMFORT_FONTS.find((candidate) => candidate.id === id)!.stack
 }
 
-/** One tap sets these values and nothing else; every one of them stays editable afterwards. */
+/**
+ * One tap sets these values and nothing else; every one of them stays editable afterwards. The page
+ * colour and the light or dark choice are the reader's own and never part of a preset.
+ */
 export function comfortPreset(id: ComfortPresetId, current: Pick<EpubReaderSettings, 'fontSize'>): ComfortPreset {
   if (id === 'dyslexia') {
     return {
@@ -29,8 +32,6 @@ export function comfortPreset(id: ComfortPresetId, current: Pick<EpubReaderSetti
         paragraphSpacing: 1,
         justify: false,
         hyphenate: false,
-        themeName: 'cream',
-        isDark: false,
       },
       comfort: { plainAlignment: true, maxLineChars: 65 },
     }
@@ -42,8 +43,6 @@ export function comfortPreset(id: ComfortPresetId, current: Pick<EpubReaderSetti
       fontStyle: 'normal',
       lineHeight: 1.7,
       justify: false,
-      themeName: 'pale-blue',
-      isDark: false,
     },
     comfort: { lineFocus: true, bionicReading: true, maxLineChars: 70 },
   }

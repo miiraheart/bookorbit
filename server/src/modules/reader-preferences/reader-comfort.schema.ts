@@ -5,6 +5,7 @@ import {
   HEX_COLOR_PATTERN,
   MAX_LINE_CHARS_MAX,
   MAX_LINE_CHARS_MIN,
+  READ_ALONG_HIGHLIGHT_UNITS,
   READ_ALONG_LYRICS_SCALE_MAX,
   READ_ALONG_LYRICS_SCALE_MIN,
   READ_ALONG_OPACITY_MAX,
@@ -12,6 +13,7 @@ import {
   READ_ALONG_RATE_MAX,
   READ_ALONG_RATE_MIN,
   READ_ALONG_SLEEP_MAX_MINUTES,
+  type ReadAlongHighlightUnit,
 } from '@bookorbit/types';
 import { z } from 'zod';
 
@@ -37,6 +39,7 @@ export const EPUB_COMFORT_SCHEMA_SHAPE = {
   readAlongSleepMinutes: z.number().int().min(0).max(READ_ALONG_SLEEP_MAX_MINUTES).optional(),
   readAlongHighlightColor: hexColor.nullable().optional(),
   readAlongHighlightStyle: z.enum(['filled', 'underline', 'outline', 'bold']).optional(),
+  readAlongHighlightUnit: z.enum(READ_ALONG_HIGHLIGHT_UNITS as [ReadAlongHighlightUnit, ...ReadAlongHighlightUnit[]]).optional(),
   readAlongHighlightOpacity: z.number().min(READ_ALONG_OPACITY_MIN).max(READ_ALONG_OPACITY_MAX).optional(),
   readAlongFollow: z.enum(['middle', 'upper']).optional(),
   readAlongScrolledView: z.boolean().optional(),
