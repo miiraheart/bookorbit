@@ -60,6 +60,18 @@ const DESTRUCTIVE_BUTTON_COLOR_OVERRIDE_PATTERN =
  */
 const ALLOWED = new Map([['views/NotFoundView.vue', 'oversized decorative 404 numeral, carries no information']])
 
+/**
+ * Tailwind palette colours (`text-emerald-700`, `bg-amber-500/15` ...) skip the theme tokens, so they
+ * keep one shade in every theme and every custom accent. New code uses the tokens (`text-success`,
+ * `bg-warning`, `text-info`, `text-destructive` ...). Upstream screens still carry several hundred,
+ * so they are frozen per file in palette-colour-baseline.json: a count may only go down, and a
+ * file not listed may have none.
+ */
+const PALETTE_COLOUR_PATTERN =
+  /(?<![\w-])(?:[\w[\]=.\-/@]+:)*(?:bg|text|border|outline|ring|fill|stroke|from|to|via|decoration|divide|accent|caret|shadow)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}\b/g
+const paletteBaseline = JSON.parse(await readFile(path.join(clientRoot, 'scripts/palette-colour-baseline.json'), 'utf8')).files
+const unseenPaletteFiles = new Set(Object.keys(paletteBaseline))
+
 async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
   const files = await Promise.all(
@@ -98,6 +110,23 @@ for (const file of await sourceFiles(sourceDirectory)) {
     )
   }
 
+  const paletteCount = [...source.matchAll(PALETTE_COLOUR_PATTERN)].length
+  const paletteAllowed = paletteBaseline[relativePath] ?? 0
+  unseenPaletteFiles.delete(relativePath)
+  if (paletteCount > paletteAllowed) {
+    for (const [index, line] of lines.entries()) {
+      for (const match of line.matchAll(PALETTE_COLOUR_PATTERN)) {
+        errors.push(
+          `${relativePath}:${index + 1}: ${match[0]} - use a theme token (text-success, bg-warning, text-info, text-destructive ...), not a palette colour.`,
+        )
+      }
+    }
+  } else if (paletteCount < paletteAllowed) {
+    errors.push(
+      `${relativePath}: now has ${paletteCount} palette colours, fewer than its ${paletteAllowed} in palette-colour-baseline.json. Lower the entry (remove it at 0).`,
+    )
+  }
+
   for (const [index, line] of lines.entries()) {
     for (const match of line.matchAll(LEGACY_SETTINGS_BUTTON_PATTERN)) {
       errors.push(`${relativePath}:${index + 1}: ${match[0]} - use the shared Button component and its variants.`)
@@ -115,6 +144,10 @@ for (const file of await sourceFiles(sourceDirectory)) {
   }
 }
 
+for (const stalePath of unseenPaletteFiles) {
+  errors.push(`${stalePath}: listed in palette-colour-baseline.json but no longer exists. Remove the entry.`)
+}
+
 for (const stalePath of unusedAllowances) {
   errors.push(`${stalePath}: listed in the validate-styles allowlist but no longer has faded text. Remove the entry.`)
 }
@@ -123,4 +156,4 @@ if (errors.length > 0) {
   throw new Error(`Style validation failed:\n${errors.join('\n')}`)
 }
 
-console.log('Validated style tokens, modal backdrops and shared settings buttons')
+console.log('Validated style tokens, palette colours, modal backdrops and shared settings buttons')
