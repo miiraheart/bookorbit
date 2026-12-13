@@ -69,6 +69,17 @@ export class BookRequestBulkRepository {
     await this.db.update(bookRequestBulkItems).set({ status: 'running', updatedAt: new Date() }).where(eq(bookRequestBulkItems.id, itemId));
   }
 
+  /**
+   * What a running item has asked for so far, saved before anything else can fail, so a retry or a
+   * restart knows these requests are its own. The item stays running.
+   */
+  async recordHalves(itemId: number, halves: BulkRequestHalfResult[]): Promise<void> {
+    await this.db
+      .update(bookRequestBulkItems)
+      .set({ halves, updatedAt: new Date() })
+      .where(and(eq(bookRequestBulkItems.id, itemId), eq(bookRequestBulkItems.status, 'running')));
+  }
+
   async finishItem(itemId: number, halves: BulkRequestHalfResult[], completionId: number | null): Promise<void> {
     await this.db
       .update(bookRequestBulkItems)

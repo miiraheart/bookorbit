@@ -60,6 +60,9 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     markRunning: vi.fn((id: number) => {
       items.find((item) => item.id === id)!.status = 'running';
     }),
+    recordHalves: vi.fn((id: number, halves: BulkRequestHalfResult[]) => {
+      items.find((item) => item.id === id)!.halves = halves;
+    }),
     finishItem: vi.fn((id: number, halves: BulkRequestHalfResult[], completionId: number | null) => {
       Object.assign(
         items.find((item) => item.id === id)!,
@@ -251,8 +254,41 @@ describe('BookRequestBulkService', () => {
 
     expect(requests.submitPair).toHaveBeenCalledTimes(1);
     expect(completions.start).toHaveBeenCalledTimes(BULK_ITEM_ATTEMPTS);
-    expect(items[0]!.halves.map((half) => half.requestId)).toEqual([made.ebook, made.audiobook]);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.requestId])).toEqual([
+      ['requested', made.ebook],
+      ['requested', made.audiobook],
+    ]);
     expect(items[0]!.completionId).toBeNull();
+  });
+
+  it('after a restart, still counts the requests it had made as its own, and waits for their search', async () => {
+    const { service, items, sleeps, requests } = setup({
+      searchMs: 1,
+      availability: (_title, kind) => ({
+        ...none,
+        existingRequestId: kind === 'ebook' ? 500 : 501,
+        existingRequestStatus: 'searching',
+        alreadySubscribed: true,
+      }),
+    });
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    Object.assign(items[0]!, {
+      status: 'running',
+      halves: [
+        { mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 500, requestVisible: true, bookId: null, message: null },
+        { mediaKind: 'audiobook', outcome: 'requested', reason: null, requestId: 501, requestVisible: true, bookId: null, message: null },
+      ],
+    });
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(requests.submitPair).not.toHaveBeenCalled();
+    expect(items[0]!.halves.map((half) => [half.outcome, half.requestId])).toEqual([
+      ['requested', 500],
+      ['requested', 501],
+    ]);
+    expect(sleeps).toContain(BULK_MIN_GAP_MS);
   });
 
   it('keeps the requests an earlier try made when a later try fails before asking', async () => {
