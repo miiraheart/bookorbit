@@ -36,8 +36,9 @@ export class BookRequestBulkRepository {
   }
 
   /**
-   * The next item to work on: one left running by a restart first, then the oldest queued one of
-   * the oldest batch that has not stopped.
+   * The next item to work on: one left running by a restart first, then, among batches that have
+   * not stopped, the earliest position of any batch (oldest batch first on a tie), so batches take
+   * turns and one long batch never holds a short one back until it ends.
    */
   async nextItem(): Promise<{ item: BulkItemRow; batch: BulkBatchRow } | null> {
     const [row] = await this.db
@@ -47,8 +48,8 @@ export class BookRequestBulkRepository {
       .where(and(inArray(bookRequestBulkItems.status, ['running', 'queued']), sql`${bookRequestBulkBatches.stoppedReason} is null`))
       .orderBy(
         sql`case when ${bookRequestBulkItems.status} = 'running' then 0 else 1 end`,
-        asc(bookRequestBulkItems.batchId),
         asc(bookRequestBulkItems.position),
+        asc(bookRequestBulkItems.batchId),
       )
       .limit(1);
     return row ?? null;

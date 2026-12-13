@@ -1,8 +1,15 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, Permission } from '@bookorbit/types';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
 
-import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BookRequestBulkService } from './book-request-bulk.service';
+import {
+  BULK_ITEM_ATTEMPTS,
+  BULK_ITEM_FAILED_MESSAGE,
+  BULK_MAX_WAIT_MS,
+  BULK_MIN_GAP_MS,
+  BULK_RETRY_MS,
+  BookRequestBulkService,
+} from './book-request-bulk.service';
 
 const USER = { id: 7 } as never;
 const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
@@ -44,7 +51,8 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     }),
     nextItem: vi.fn(() => {
       const open = items.filter((item) => item.status !== 'done' && !batches.get(item.batchId)!.stoppedReason);
-      const item = open.find((row) => row.status === 'running') ?? open[0];
+      const queued = [...open].sort((a, b) => a.position - b.position || a.batchId - b.batchId);
+      const item = open.find((row) => row.status === 'running') ?? queued[0];
       return item ? { item, batch: batches.get(item.batchId)! } : null;
     }),
     markRunning: vi.fn((id: number) => {
@@ -172,6 +180,90 @@ describe('BookRequestBulkService', () => {
     delete (service as { kick?: unknown }).kick;
     await service.kick();
     expect(searches.map((search) => search.title)).toEqual(['C ebook', 'B ebook']);
+  });
+
+  it('tries a book again after an unexpected failure, and keeps what it then asks for', async () => {
+    const { service, requests, items, sleeps } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new Error('connection reset'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(sleeps).toContain(BULK_RETRY_MS);
+    expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+  });
+
+  it('closes a book that keeps failing after its tries, in words that leak nothing, and goes on with the next', async () => {
+    const { service, requests, items, searches } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+      if (queries[0]!.title === 'A') throw new Error('secret connection string db://x');
+      return queries.map(() => none);
+    });
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items.map((item) => item.status)).toEqual(['done', 'done']));
+
+    expect(requests.checkAvailability.mock.calls.filter(([queries]) => queries[0]!.title === 'A')).toHaveLength(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.message])).toEqual([
+      ['failed', BULK_ITEM_FAILED_MESSAGE],
+      ['failed', BULK_ITEM_FAILED_MESSAGE],
+    ]);
+    expect(searches.map((search) => search.title)).toEqual(['B pair', 'B pair audio']);
+  });
+
+  it('closes a book the request service refuses at once, with that refusal', async () => {
+    const { service, requests, items } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new BadRequestException('Title is too long'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(items[0]!.halves).toEqual([expect.objectContaining({ outcome: 'failed', message: 'Title is too long' })]);
+    expect(requests.checkAvailability).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the requests it made when following the complete book keeps failing', async () => {
+    const { service, completions, items } = setup({ searchMs: 1 });
+    completions.start.mockRejectedValue(new Error('database is gone'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'complete', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(completions.start).toHaveBeenCalledTimes(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.requestId !== null])).toEqual([
+      ['requested', true],
+      ['requested', true],
+    ]);
+    expect(items[0]!.completionId).toBeNull();
+  });
+
+  it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {
+    const { service, repository, items, sleeps } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    repository.nextItem.mockImplementationOnce(() => {
+      throw new Error('connection reset');
+    });
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+    expect(sleeps).toContain(BULK_RETRY_MS);
+  });
+
+  it('takes turns between batches, so one long batch does not hold everyone else back', async () => {
+    const { service, searches } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A1'), book('A2'), book('A3')] }, USER);
+    await service.enqueue({ action: 'ebook', items: [book('B1')] }, { id: 8 } as never);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(searches.map((search) => search.title)).toEqual(['A1 ebook', 'B1 ebook', 'A2 ebook', 'A3 ebook']);
   });
 
   it('skips what is owned or requested and asks for the rest, without requestAnyway', async () => {

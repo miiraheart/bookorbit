@@ -110,6 +110,7 @@ export const EN = {
       READ_ALONG_REFUSED: 'The read-along could not be started.',
       READ_ALONG_FAILED: 'The read-along failed.',
       READ_ALONG_CANCELLED: 'The read-along was cancelled.',
+      EXPIRED: 'Given up: it was still not finished a month after it was asked for. Ask again to start over.',
     },
     openBook: 'Open book',
   },

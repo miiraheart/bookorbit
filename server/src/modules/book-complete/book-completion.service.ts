@@ -28,6 +28,8 @@ const TICK_MS = 60_000;
 const RETRY_REFUSED_MS = 6 * 60 * 60_000;
 /** Link refusals this service met itself, as opposed to import pairing's: tried again on the slow clock. */
 const LINK_REFUSALS_OF_THIS_SERVICE = new Set(['NOT_LINKED_GROUP_FULL', 'NOT_LINKED_LINKED_ELSEWHERE']);
+/** Still under way a month after it was asked for: given up, so the page stops showing it as running. */
+export const COMPLETION_EXPIRED = 'EXPIRED';
 
 export interface CompletionStart {
   userId: number;
@@ -103,6 +105,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   /** One pass over every open "complete". Runs alone: a slow pass is never overlapped by the next tick. */
   advanceAll(): Promise<void> {
     this.running ??= (async () => {
+      const expired = await this.repository.expireStale(COMPLETION_EXPIRED);
+      if (expired.length > 0) {
+        this.logger.log(
+          `[book_completion.expire] [end] count=${expired.length} completionIds=${expired.join(',')} - book completions given up after 30 days`,
+        );
+      }
       for (const row of await this.repository.findOpen()) await this.advance(row);
     })()
       .catch((error: unknown) => this.warn('advance_all', null, error))

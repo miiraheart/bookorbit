@@ -117,6 +117,7 @@ export const FR: typeof EN = {
       READ_ALONG_REFUSED: 'Impossible de lancer la lecture synchronisée.',
       READ_ALONG_FAILED: 'La lecture synchronisée a échoué.',
       READ_ALONG_CANCELLED: 'La lecture synchronisée a été annulée.',
+      EXPIRED: 'Abandonné : ce n’était toujours pas terminé un mois après la demande. Redemandez pour recommencer.',
     },
     openBook: 'Ouvrir le livre',
   },

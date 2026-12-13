@@ -98,7 +98,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     await pool.end();
   });
 
-  it('works a running item first, then queued ones by batch and position, and never a stopped batch', async () => {
+  it('works a running item first, then queued ones by position then batch, and never a stopped batch', async () => {
     const owner = await user('queue');
     const first = await bulk.createBatch(owner, 'ebook', [
       { key: 'a', title: 'A' },
@@ -121,6 +121,52 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const closed = await bulk.findBatch(stopped);
     expect(closed!.batch.stoppedReason).toBe('selfServeLimit');
     expect(closed!.items.map((item) => [item.status, item.halves[0]?.reason])).toEqual([['done', 'selfServeLimit']]);
+  });
+
+  it('takes turns between batches: the next queued item is the earliest position of any batch', async () => {
+    const owner = await user('turns');
+    const other = await user('turns-other');
+    const long = await bulk.createBatch(owner, 'ebook', [
+      { key: 'l1', title: 'L1' },
+      { key: 'l2', title: 'L2' },
+      { key: 'l3', title: 'L3' },
+    ]);
+    const short = await bulk.createBatch(other, 'ebook', [{ key: 's1', title: 'S1' }]);
+    const order: string[] = [];
+    // Items other tests left queued are worked through too, so only this test's order is compared.
+    for (let turn = 0, next = await bulk.nextItem(); next && turn < 50; turn++, next = await bulk.nextItem()) {
+      if ([long, short].includes(next.batch.id)) order.push(next.item.payload.key);
+      await bulk.finishItem(next.item.id, [], null);
+    }
+    expect(order).toEqual(['l1', 's1', 'l2', 'l3']);
+  });
+
+  it('gives up on a complete still under way after a month, and only on that one', async () => {
+    const owner = await user('expire');
+    const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
+    const insert = (state: 'building' | 'attention' | 'waiting', createdAt: Date) =>
+      db
+        .insert(schema.bookCompletions)
+        .values({ userId: owner, title: 'Old', state, createdAt })
+        .returning({ id: schema.bookCompletions.id })
+        .then(([row]) => row!.id);
+    const stale = await insert('building', monthAgo);
+    const stopped = await insert('attention', monthAgo);
+    const recent = await insert('waiting', new Date());
+
+    const expired = await completions.expireStale('EXPIRED');
+
+    expect(expired).toContain(stale);
+    expect(expired).not.toContain(stopped);
+    expect(expired).not.toContain(recent);
+    const rows = await db
+      .select()
+      .from(schema.bookCompletions)
+      .where(inArray(schema.bookCompletions.id, [stale, stopped, recent]));
+    const byId = new Map(rows.map((row) => [row.id, [row.state, row.reason]]));
+    expect(byId.get(stale)).toEqual(['failed', 'EXPIRED']);
+    expect(byId.get(stopped)).toEqual(['attention', null]);
+    expect(byId.get(recent)).toEqual(['waiting', null]);
   });
 
   it('resumes a batch after a restart, sending again the item caught mid-submit', async () => {

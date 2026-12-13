@@ -33,6 +33,21 @@ export class BookCompletionRepository {
       .where(and(ne(bookCompletions.state, 'ready'), gt(bookCompletions.createdAt, sql`now() - interval '30 days'`)));
   }
 
+  /**
+   * Ends every "complete" that is still under way a month after it was asked for, the age past
+   * which `findOpen` no longer looks at it, so none is left showing as under way forever.
+   */
+  async expireStale(reason: string): Promise<number[]> {
+    const rows = await this.db
+      .update(bookCompletions)
+      .set({ state: 'failed', reason, updatedAt: new Date() })
+      .where(
+        and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), sql`${bookCompletions.createdAt} <= now() - interval '30 days'`),
+      )
+      .returning({ id: bookCompletions.id });
+    return rows.map((row) => row.id);
+  }
+
   async findById(id: number): Promise<CompletionRow | null> {
     const [row] = await this.db.select().from(bookCompletions).where(eq(bookCompletions.id, id));
     return row ?? null;
