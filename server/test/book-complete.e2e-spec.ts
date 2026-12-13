@@ -8,6 +8,7 @@ import { randomUUID } from 'crypto';
 import { eq, inArray, ne, or } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import { Permission } from '@bookorbit/types';
 
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
@@ -144,7 +145,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const restarted = new BookRequestBulkService(
       bulk,
       requests as never,
-      { findActingUser: () => Promise.resolve({ id: owner }) } as never,
+      { findActingUser: () => Promise.resolve(requester(owner, [Permission.BookRequestAccess])) } as never,
       {} as never,
       { getBookRequestPreferences: () => Promise.resolve({ defaultLanguage: 'en' }) } as never,
     );
@@ -199,6 +200,114 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await completions.findLatestJob(audio.bookId, old!.createdAt, ebook.fileIds[3]! + 100_000)).toBeNull();
   });
 
+  /** A requester as the auth service loads one: the rights each step checks travel on it. */
+  function requester(id: number, permissions: Permission[]) {
+    return { id, isSuperuser: false, active: true, permissions, contentFilters: {} };
+  }
+  const EVERY_RIGHT = [Permission.BookRequestAccess, Permission.LibraryEditMetadata, Permission.LibraryGenerateReadAloud];
+
+  type Shelved = { bookId: number; fileIds: number[] };
+
+  /** The service as the module builds it, with the pair, build and link steps writing what the real ones write. */
+  function completionService(args: {
+    owner: number;
+    actor: ReturnType<typeof requester>;
+    ebook: Shelved;
+    audio: Shelved;
+    pairs: ReadAloudPairsRepository;
+    paired: number[];
+    linked: number[];
+    now: () => Date;
+  }) {
+    const { owner, ebook, audio, pairs, paired, linked } = args;
+    const made = new BookCompletionService(
+      completions,
+      { findActingUser: () => Promise.resolve(args.actor) } as never,
+      {
+        pair: async (audiobookBookId: number, dto: { ebookBookId: number }) => {
+          paired.push(audiobookBookId);
+          await pairs.update((store) => {
+            store.pairs[String(audiobookBookId)] = {
+              ebookBookId: dto.ebookBookId,
+              ebookFileId: ebook.fileIds[0]!,
+              fileHash: 'hash',
+              pairedAt: args.now().toISOString(),
+              pairedBy: owner,
+              source: 'manual',
+              language: 'en',
+            };
+          });
+        },
+      } as never,
+      pairs,
+      {
+        build: async () => {
+          const [job] = await db
+            .insert(schema.readAloudJobs)
+            .values({
+              bookId: audio.bookId,
+              requestedByUserId: owner,
+              input: {
+                epubFileId: ebook.fileIds[0]!,
+                audioFileIds: [audio.fileIds[0]!],
+                language: 'en',
+                granularity: 'sentence',
+                sourceBytes: 1,
+                replaceFileId: null,
+                sourceHashes: {},
+              },
+            })
+            .returning({ id: schema.readAloudJobs.id });
+          return { id: job!.id };
+        },
+        hasReadAlongFrom: () => Promise.resolve(false),
+      } as never,
+      {
+        linkSameWorkAs: (shelfBookId: number, newBookId: number) => {
+          linked.push(shelfBookId, newBookId);
+          return Promise.resolve('linked');
+        },
+      } as never,
+      { visibleBookTitles: (ids: number[]) => Promise.resolve(new Map(ids.map((bookId) => [bookId, 'Circe']))) } as never,
+    );
+    made.now = args.now;
+    return made;
+  }
+
+  it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {
+    const owner = await user('no-link');
+    const where = await library();
+    const ebook = await book(where, [{ format: 'epub' }]);
+    const audio = await book(where, [{ format: 'm4b' }]);
+    const pairs = new ReadAloudPairsRepository(db as never);
+    const paired: number[] = [];
+    const linked: number[] = [];
+    const service = completionService({
+      owner,
+      actor: requester(owner, [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud]),
+      ebook,
+      audio,
+      pairs,
+      paired,
+      linked,
+      now: () => new Date(),
+    });
+
+    const id = await service.start({
+      userId: owner,
+      title: 'Circe',
+      ebook: { requestId: null, bookId: ebook.bookId },
+      audiobook: { requestId: null, bookId: audio.bookId },
+    });
+
+    expect(linked).toEqual([]);
+    expect(paired).toEqual([audio.bookId]);
+    expect(await completions.findById(id)).toMatchObject({ state: 'pairing', reason: 'LINK_SKIPPED_NO_PERMISSION' });
+    await pairs.update((store) => {
+      delete store.pairs[String(audio.bookId)];
+    });
+  });
+
   it('carries a complete book from its requests to a ready read-along, across a restart', async () => {
     const owner = await user('complete');
     const where = await library();
@@ -209,55 +318,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
 
     const pairs = new ReadAloudPairsRepository(db as never);
     const paired: number[] = [];
+    const linked: number[] = [];
     let clock = new Date();
-    const service = () => {
-      const made = new BookCompletionService(
-        completions,
-        { findActingUser: () => Promise.resolve({ id: owner }) } as never,
-        {
-          pair: async (audiobookBookId: number, dto: { ebookBookId: number }) => {
-            paired.push(audiobookBookId);
-            await pairs.update((store) => {
-              store.pairs[String(audiobookBookId)] = {
-                ebookBookId: dto.ebookBookId,
-                ebookFileId: ebook.fileIds[0]!,
-                fileHash: 'hash',
-                pairedAt: clock.toISOString(),
-                pairedBy: owner,
-                source: 'manual',
-                language: 'en',
-              };
-            });
-          },
-        } as never,
-        pairs,
-        {
-          build: async () => {
-            const [job] = await db
-              .insert(schema.readAloudJobs)
-              .values({
-                bookId: audio.bookId,
-                requestedByUserId: owner,
-                input: {
-                  epubFileId: ebook.fileIds[0]!,
-                  audioFileIds: [audio.fileIds[0]!],
-                  language: 'en',
-                  granularity: 'sentence',
-                  sourceBytes: 1,
-                  replaceFileId: null,
-                  sourceHashes: {},
-                },
-              })
-              .returning({ id: schema.readAloudJobs.id });
-            return { id: job!.id };
-          },
-          hasReadAlongFrom: () => Promise.resolve(false),
-        } as never,
-        { linkSameWork: () => Promise.resolve('linked') } as never,
-      );
-      made.now = () => clock;
-      return made;
-    };
+    const service = () => completionService({ owner, actor: requester(owner, EVERY_RIGHT), ebook, audio, pairs, paired, linked, now: () => clock });
     const state = async () => (await completions.findById(id))!;
 
     const id = await service().start({
@@ -299,7 +362,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     await db.update(schema.readAloudJobs).set({ status: 'completed' }).where(eq(schema.readAloudJobs.id, building.readAlongJobId!));
     await service().advanceAll();
     expect((await state()).state).toBe('ready');
-    const [line] = await service().list({ id: owner } as never);
+    const [line] = await service().list(requester(owner, EVERY_RIGHT) as never);
     expect(line).toMatchObject({ id, paired: true, readAlong: 'ready', ebook: { status: 'available', bookId: ebook.bookId } });
 
     await pairs.update((store) => {
