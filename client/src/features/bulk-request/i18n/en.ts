@@ -37,6 +37,8 @@ export const EN = {
         audiobook:
           'Not followed to a read-along: someone else already asked for the audiobook. Join their request, then get this book complete again.',
       },
+      trackingFailed:
+        'Not followed to a read-along: both formats are in hand, but following them could not start. Get this book complete again to try once more.',
       other: 'Not followed to a read-along: one format is neither in your library nor requested by you. Get this book complete again once it is.',
     },
   },

@@ -29,5 +29,8 @@ export function halfLink(half: BulkRequestHalfResult): { kind: 'request'; id: nu
 export function completionNoticeKey(action: BulkRequestAction, item: BulkRequestItemState): string | null {
   if (action !== 'complete' || item.status !== 'done' || item.completionId !== null) return null
   const foreign = item.halves.find((half) => half.reason === 'requested' && !half.requestVisible)
-  return foreign ? `sheet.notCompleted.foreignRequest.${foreign.mediaKind}` : 'sheet.notCompleted.other'
+  if (foreign) return `sheet.notCompleted.foreignRequest.${foreign.mediaKind}`
+  // Every format on the shelf or asked for by this person: it was following that could not start.
+  const inHand = item.halves.every((half) => (half.reason === 'owned' && half.bookId !== null) || (half.requestId !== null && half.requestVisible))
+  return inHand ? 'sheet.notCompleted.trackingFailed' : 'sheet.notCompleted.other'
 }

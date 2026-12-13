@@ -165,6 +165,11 @@ describe('a book asked for complete that is not followed', () => {
     ).toBe('sheet.notCompleted.other')
   })
 
+  it('says following could not start, not that a format is missing, when both formats are in hand', () => {
+    const both = [half({ reason: 'owned', bookId: 3 }), half({ mediaKind: 'audiobook', outcome: 'requested', requestId: 41, requestVisible: true })]
+    expect(completionNoticeKey('complete', item({ halves: both }))).toBe('sheet.notCompleted.trackingFailed')
+  })
+
   it('says nothing for a followed book, one still waiting, or another action', () => {
     expect(completionNoticeKey('complete', item({ completionId: 5 }))).toBeNull()
     expect(completionNoticeKey('complete', item({ status: 'running' }))).toBeNull()

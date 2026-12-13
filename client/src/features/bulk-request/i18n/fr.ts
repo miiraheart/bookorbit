@@ -40,6 +40,8 @@ export const FR: typeof EN = {
         audiobook:
           'Non suivi jusqu’à la lecture synchronisée : quelqu’un d’autre a déjà demandé le livre audio. Rejoignez sa demande, puis redemandez la version complète de ce livre.',
       },
+      trackingFailed:
+        'Non suivi jusqu’à la lecture synchronisée : les deux formats sont là, mais leur suivi n’a pas pu démarrer. Redemandez la version complète de ce livre pour réessayer.',
       other:
         'Non suivi jusqu’à la lecture synchronisée : un format n’est ni dans votre bibliothèque ni demandé par vous. Redemandez la version complète quand ce sera le cas.',
     },
