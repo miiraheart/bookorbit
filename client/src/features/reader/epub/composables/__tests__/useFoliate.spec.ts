@@ -197,13 +197,16 @@ describe('useFoliate.open', () => {
     const foliate = useFoliate(() => container)
     const activeClass = computed(() => foliate.mediaActiveClass.value)
     expect(activeClass.value).toBeNull()
-    mockOpen.mockImplementation(async (opened: unknown) => {
-      expect(activeClass.value).toBeNull()
+    let seenWhileOpening: string | null | undefined
+    mockOpen.mockImplementationOnce(async (opened: unknown) => {
+      seenWhileOpening = activeClass.value
       Object.assign(viewEl!, { book: opened })
     })
 
     await foliate.open(1, 2, 'epub', null, undefined)
 
+    expect(foliate.error.value).toBeNull()
+    expect(seenWhileOpening).toBe('book-active')
     expect(activeClass.value).toBe('book-active')
   })
 
