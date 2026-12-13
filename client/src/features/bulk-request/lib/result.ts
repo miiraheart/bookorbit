@@ -1,4 +1,4 @@
-import type { BulkRequestBatch, BulkRequestHalfResult } from '@bookorbit/types'
+import type { BulkRequestAction, BulkRequestBatch, BulkRequestHalfResult, BulkRequestItemState } from '@bookorbit/types'
 
 export function batchDone(batch: BulkRequestBatch | null): boolean {
   return !!batch && batch.items.every((item) => item.status === 'done')
@@ -19,4 +19,15 @@ export function halfLink(half: BulkRequestHalfResult): { kind: 'request'; id: nu
   if (half.requestId !== null && half.requestVisible) return { kind: 'request', id: half.requestId }
   if (half.bookId !== null) return { kind: 'book', id: half.bookId }
   return null
+}
+
+/**
+ * Why a book asked for complete is not followed to a read-along, once it is done: somebody else's
+ * request for one format (never followed on their behalf), or anything else that left a format
+ * neither on the shelf nor requested by this person.
+ */
+export function completionNoticeKey(action: BulkRequestAction, item: BulkRequestItemState): string | null {
+  if (action !== 'complete' || item.status !== 'done' || item.completionId !== null) return null
+  const foreign = item.halves.find((half) => half.reason === 'requested' && !half.requestVisible)
+  return foreign ? `sheet.notCompleted.foreignRequest.${foreign.mediaKind}` : 'sheet.notCompleted.other'
 }

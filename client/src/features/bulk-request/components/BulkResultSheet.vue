@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, CircleAlert, Clock, Loader2, Minus } from '@lucide/vue'
-import type { BulkRequestBatch, BulkRequestHalfResult } from '@bookorbit/types'
+import type { BulkRequestBatch, BulkRequestHalfResult, BulkRequestItemState } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
-import { batchDone, doneCount, halfLabelKey, halfLink } from '../lib/result'
+import { batchDone, completionNoticeKey, doneCount, halfLabelKey, halfLink } from '../lib/result'
 
 installBulkRequestMessages()
 
@@ -38,6 +38,11 @@ function link(half: BulkRequestHalfResult) {
     : { to: { name: 'book-detail', params: { bookId: target.id } }, label: bt('openBook') }
 }
 
+function notice(item: BulkRequestItemState): string | null {
+  const key = props.batch ? completionNoticeKey(props.batch.action, item) : null
+  return key ? bt(key) : null
+}
+
 function handleOpenChange(value: boolean) {
   if (!value) emit('close')
 }
@@ -56,7 +61,11 @@ function handleOpenChange(value: boolean) {
         <p v-if="batch?.stoppedReason" class="rounded-md border border-destructive/40 p-2 text-sm text-destructive" data-testid="bulk-result-stopped">
           {{ bt('sheet.stopped') }}
         </p>
-        <RouterLink v-if="batch?.action === 'complete'" :to="{ name: 'book-requests' }" class="text-sm text-primary underline-offset-2 hover:underline">
+        <RouterLink
+          v-if="batch?.action === 'complete'"
+          :to="{ name: 'book-requests' }"
+          class="text-sm text-primary underline-offset-2 hover:underline"
+        >
           {{ bt('sheet.seeProgress') }}
         </RouterLink>
       </SheetHeader>
@@ -69,7 +78,12 @@ function handleOpenChange(value: boolean) {
             {{ bt(`sheet.${item.status}`) }}
           </p>
           <ul v-else class="space-y-0.5">
-            <li v-for="half in item.halves" :key="half.mediaKind" class="flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid="bulk-result-half">
+            <li
+              v-for="half in item.halves"
+              :key="half.mediaKind"
+              class="flex flex-wrap items-center gap-x-2 gap-y-0.5"
+              data-testid="bulk-result-half"
+            >
               <component
                 :is="icon(half)"
                 class="size-3.5 shrink-0"
@@ -89,6 +103,7 @@ function handleOpenChange(value: boolean) {
               </RouterLink>
             </li>
           </ul>
+          <p v-if="notice(item)" class="text-xs text-muted-foreground" data-testid="bulk-result-not-completed">{{ notice(item) }}</p>
         </li>
       </ul>
     </SheetContent>
