@@ -1,11 +1,16 @@
 import { BadRequestException, ConflictException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import type { ReadAloudJob } from '@bookorbit/types';
+import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type ReadAloudJob } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ReadAloudService } from '../read-aloud/read-aloud.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { ReadAloudMatchIndexRepository } from './read-aloud-match-index.repository';
+
+function errorCodeOf(error: BadRequestException): unknown {
+  const body = error.getResponse();
+  return typeof body === 'object' && body !== null ? (body as { errorCode?: unknown }).errorCode : undefined;
+}
 
 export interface PairBuildSource {
   audiobookBookId: number;
@@ -58,6 +63,9 @@ export class ReadAlongPairBuildService {
         `[${event}] [end] jobId=${job.id} bookId=${source.audiobookBookId} ebookBookId=${source.ebookBookId} userId=${user.id} - read-along queued for a new pair`,
       );
     } catch (error) {
+      if (error instanceof BadRequestException && errorCodeOf(error) === READ_ALOUD_LANGUAGE_REQUIRED_ERROR) {
+        await this.readAloud.reportRefusedBuild(source.audiobookBookId, READ_ALOUD_LANGUAGE_REQUIRED_ERROR, user);
+      }
       const expected = error instanceof ConflictException || error instanceof BadRequestException || error instanceof ServiceUnavailableException;
       const message = sanitizeLogValue(error instanceof Error ? error.message : String(error));
       const line = `[${event}] [fail] bookId=${source.audiobookBookId} userId=${user.id} errorClass=${error instanceof Error ? error.name : 'Error'} error="${message}" - read-along not queued for the new pair`;

@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { NotificationType } from '@bookorbit/types';
+import { NotificationType, Permission } from '@bookorbit/types';
 
 import { ReadAloudNotifier, type ReadAloudOutcome } from './read-aloud-notifier.service';
 import { JOB_ID, jobRow, OWNER } from './test-helpers';
@@ -89,6 +89,35 @@ describe('ReadAloudNotifier.notify', () => {
     const { notifier, notifications } = makeNotifier();
     notifications.notify.mockRejectedValue(new Error('database is down'));
     await expect(notifier.notify(jobRow(), 'ready')).resolves.toBeUndefined();
+  });
+});
+
+describe('ReadAloudNotifier.notifyRefused', () => {
+  it('tells the person a read-along never started, in words the client can translate, with a way to set the language', async () => {
+    const editor = { ...OWNER, permissions: [...OWNER.permissions, Permission.LibraryEditMetadata] };
+    const { notifier, notifications } = makeNotifier({ user: editor });
+    await notifier.notifyRefused(20, 'language_required', OWNER.id);
+    expect(notifications.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: NotificationType.ReadAloudFailed,
+        actionUrl: '/book/20/edit',
+        meta: { jobId: null, bookId: 20, bookTitle: 'The Hobbit', errorCode: 'language_required' },
+        scope: { kind: 'user', userId: OWNER.id },
+      }),
+    );
+  });
+
+  it('points somebody who may not edit details at the book itself', async () => {
+    const { notifier, notifications } = makeNotifier({ user: { ...OWNER, permissions: [Permission.LibraryGenerateReadAloud] } });
+    await notifier.notifyRefused(20, 'language_required', OWNER.id);
+    expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ actionUrl: '/book/20' }));
+  });
+
+  it('says nothing to somebody who can no longer reach the book', async () => {
+    const { notifier, notifications, books } = makeNotifier();
+    books.verifyBookAccess.mockRejectedValue(new NotFoundException());
+    await notifier.notifyRefused(20, 'language_required', OWNER.id);
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 });
 

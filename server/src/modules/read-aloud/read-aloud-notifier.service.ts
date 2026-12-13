@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { NotificationType, Permission } from '@bookorbit/types';
+import { NotificationType, Permission, type ReadAloudErrorCode } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -85,6 +85,32 @@ export class ReadAloudNotifier {
       });
     } catch (error) {
       this.warn('notify', row.id, error);
+    }
+  }
+
+  /**
+   * A read-along that was asked for on the person's behalf, such as the automatic build after a
+   * pair, and refused before any job existed. Sent as a failed read-along whose reason the client
+   * words; the link opens where the cause is fixed: the book's details for someone who may edit them.
+   */
+  async notifyRefused(bookId: number, errorCode: ReadAloudErrorCode, userId: number): Promise<void> {
+    try {
+      const user = await this.users.findByIdWithPermissions(userId);
+      if (!user || !(await this.maySee(user, bookId))) return;
+      const bookTitle = (await this.jobs.findBookTitle(bookId))?.trim() || null;
+      const canEdit = user.isSuperuser || user.permissions.includes(Permission.LibraryEditMetadata);
+      await this.notifications.notify({
+        type: NotificationType.ReadAloudFailed,
+        title: this.title('failed', bookTitle ?? 'Untitled book'),
+        message: `Reason: ${errorCode.replaceAll('_', ' ')}`,
+        actionUrl: canEdit ? `/book/${bookId}/edit` : `/book/${bookId}`,
+        meta: { jobId: null, bookId, bookTitle, errorCode },
+        scope: { kind: 'user', userId },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `[read_aloud.notifier] [fail] action=notify_refused bookId=${bookId} userId=${userId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - read-aloud refusal not delivered`,
+      );
     }
   }
 

@@ -167,6 +167,20 @@ describe('NotificationItem', () => {
       expect(wrapper.text()).toContain(String(en.book.detail.files.readAloud.errors.job.insufficient_storage))
     })
 
+    it('says a read-along never started for want of a language, and how to fix it', async () => {
+      const { wrapper } = await mountItem(
+        readAloud({
+          type: NotificationType.ReadAloudFailed,
+          actionUrl: '/book/20/edit',
+          meta: { jobId: null, bookId: 20, bookTitle: 'Dune', errorCode: 'language_required' },
+        }),
+      )
+
+      expect(wrapper.text()).toContain('Read-along failed: Dune')
+      expect(wrapper.text()).toContain(String(en.book.detail.files.readAloud.errors.job.language_required))
+      expect(wrapper.text()).toContain("Set the language in the book's details")
+    })
+
     it('keeps the server copy for a notification stored before the title was sent', async () => {
       const { wrapper } = await mountItem(readAloud({ meta: { jobId: 'job-1', bookId: 12, errorCode: null } }))
 
