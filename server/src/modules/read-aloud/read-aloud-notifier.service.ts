@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { NotificationType, Permission } from '@bookorbit/types';
+import { NotificationType, Permission, type ReadAloudErrorCode } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -35,7 +35,8 @@ const ACCESS_RECHECK_MS = 60_000;
 @Injectable()
 export class ReadAloudNotifier {
   private readonly logger = new Logger(ReadAloudNotifier.name);
-  private readonly visibleUntil = new Map<string, number>();
+  /** A requester who may still see a book, kept for a minute so progress pushes do not reload them. */
+  private readonly visibleUntil = new Map<string, { until: number; user: RequestUser }>();
 
   constructor(
     private readonly jobs: ReadAloudJobRepository,
@@ -56,8 +57,9 @@ export class ReadAloudNotifier {
     this.jobsChanged(row.requestedByUserId, kind === 'state');
     if (row.requestedByUserId == null) return;
     try {
-      if (!(await this.requesterStillSees(row.requestedByUserId, row.bookId))) return;
-      const job = await this.presenter.present(row, { id: row.requestedByUserId, isSuperuser: false });
+      const requester = await this.requesterStillSeeing(row.requestedByUserId, row.bookId);
+      if (!requester) return;
+      const job = await this.presenter.present(row, requester);
       this.gateway.emitJobUpdated(row.requestedByUserId, job);
     } catch (error) {
       this.warn('push', row.id, error);
@@ -89,17 +91,45 @@ export class ReadAloudNotifier {
   }
 
   /**
+   * A read-along that was asked for on the person's behalf, such as the automatic build after a
+   * pair, and refused before any job existed. Sent as a failed read-along whose reason the client
+   * words; the link opens where the cause is fixed: the book's details for someone who may edit them.
+   */
+  async notifyRefused(bookId: number, errorCode: ReadAloudErrorCode, userId: number): Promise<void> {
+    try {
+      const user = await this.users.findByIdWithPermissions(userId);
+      if (!user || !(await this.maySee(user, bookId))) return;
+      const bookTitle = (await this.jobs.findBookTitle(bookId))?.trim() || null;
+      const canEdit = user.isSuperuser || user.permissions.includes(Permission.LibraryEditMetadata);
+      await this.notifications.notify({
+        type: NotificationType.ReadAloudFailed,
+        title: this.title('failed', bookTitle ?? 'Untitled book'),
+        message: `Reason: ${errorCode.replaceAll('_', ' ')}`,
+        actionUrl: canEdit ? `/book/${bookId}/edit` : `/book/${bookId}`,
+        meta: { jobId: null, bookId, bookTitle, errorCode },
+        scope: { kind: 'user', userId },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `[read_aloud.notifier] [fail] action=notify_refused bookId=${bookId} userId=${userId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - read-aloud refusal not delivered`,
+      );
+    }
+  }
+
+  /**
    * The requester may have lost the permission, the account or the book since the job started; the
    * socket they opened before that stays connected. A positive answer is reused for a minute.
    */
-  private async requesterStillSees(userId: number, bookId: number): Promise<boolean> {
+  private async requesterStillSeeing(userId: number, bookId: number): Promise<RequestUser | null> {
     const key = `${userId}:${bookId}`;
     const now = Date.now();
-    if ((this.visibleUntil.get(key) ?? 0) > now) return true;
-    for (const [cached, until] of this.visibleUntil) if (until <= now) this.visibleUntil.delete(cached);
-    const allowed = await this.maySee(await this.users.findByIdWithPermissions(userId), bookId);
-    if (allowed) this.visibleUntil.set(key, now + ACCESS_RECHECK_MS);
-    return allowed;
+    const cached = this.visibleUntil.get(key);
+    if (cached && cached.until > now) return cached.user;
+    for (const [entry, value] of this.visibleUntil) if (value.until <= now) this.visibleUntil.delete(entry);
+    const user = await this.users.findByIdWithPermissions(userId);
+    if (!user || !(await this.maySee(user, bookId))) return null;
+    this.visibleUntil.set(key, { until: now + ACCESS_RECHECK_MS, user });
+    return user;
   }
 
   private async maySee(user: RequestUser | null, bookId: number): Promise<boolean> {

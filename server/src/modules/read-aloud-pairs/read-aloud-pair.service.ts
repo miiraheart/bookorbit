@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   isAudioFormat,
   normalizeReadAlongLanguage,
@@ -77,6 +77,8 @@ export function buildPairEntry(input: {
  */
 @Injectable()
 export class ReadAloudPairService {
+  private readonly logger = new Logger(ReadAloudPairService.name);
+
   constructor(
     private readonly pairs: ReadAloudPairsRepository,
     private readonly index: ReadAlongMatchIndex,
@@ -117,6 +119,9 @@ export class ReadAloudPairService {
       setReadAlongPair(store, bookId, entry);
     });
     this.index.invalidate();
+    this.logger.log(
+      `[read_along.pair] [end] bookId=${bookId} ebookBookId=${dto.ebookBookId} ebookFileId=${file.id} userId=${user.id} changed=${isNew} - audiobook paired with an ebook`,
+    );
 
     const outputs = await this.files.findReadAlongOutputs([bookId]);
     if (isNew && outputs.length === 0) {
@@ -134,6 +139,9 @@ export class ReadAloudPairService {
     const removed = await this.pairs.update((store) => removeReadAlongPair(store, bookId));
     this.index.invalidate();
     const outputs = removed ? await this.files.findReadAlongOutputs([bookId]) : [];
+    this.logger.log(
+      `[read_along.unpair] [end] bookId=${bookId} ebookBookId=${removed?.ebookBookId ?? 'none'} userId=${user.id} removed=${removed !== null} - audiobook unpaired`,
+    );
     return {
       removed: removed ? toReadAlongPair(bookId, removed) : null,
       readAlongs: removed ? outputs.filter((output) => madeFromPair(output, removed)).map(({ fileId, filename }) => ({ fileId, filename })) : [],

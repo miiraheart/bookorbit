@@ -22,20 +22,33 @@ export interface CompletionSnapshot {
   readAlongMade: boolean;
   /** When both books were first seen on the shelf. */
   bothLandedAt: Date | null;
+  /** The requester may link books by hand (edit book details). */
+  mayLink: boolean;
+  /** A link this service tried was refused for a book the requester cannot edit: pairing goes on without it. */
+  linkRefused: boolean;
+  /** The requester may pair books and build read-alongs by hand. */
+  mayReadAlong: boolean;
   now: Date;
 }
 
 export type CompletionStep =
   | { kind: 'wait'; state: BookCompletionState; ebookBookId: number | null; audiobookBookId: number | null }
   | { kind: 'link'; ebookBookId: number; audiobookBookId: number }
-  | { kind: 'pair'; ebookBookId: number; audiobookBookId: number }
-  | { kind: 'build'; ebookBookId: number; audiobookBookId: number }
+  | { kind: 'pair'; ebookBookId: number; audiobookBookId: number; note: string | null }
+  | { kind: 'build'; ebookBookId: number; audiobookBookId: number; note: string | null }
   | { kind: 'settle'; state: BookCompletionState; reason: string | null; jobId: string | null };
 
 /** How long both editions may sit unlinked, with nothing said why, before a person is asked. */
 export const LINK_GRACE_MS = 15 * 60_000;
 
 const ENDED = new Set(['failed', 'cancelled', 'rejected']);
+
+/** Linking was left out because the requester may not link books; pairing went on without it. */
+export const LINK_SKIPPED_NO_PERMISSION = 'LINK_SKIPPED_NO_PERMISSION';
+/** Linking was refused because the requester cannot edit one of the books or their group; pairing went on without it. */
+export const LINK_SKIPPED_NO_ACCESS = 'LINK_SKIPPED_NO_ACCESS';
+/** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
+export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
 
 function landed(bookId: number | null, request: RequestSnapshot | null): number | null {
   if (bookId !== null) return bookId;
@@ -59,11 +72,18 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   if (ebookBookId === null || audiobookBookId === null) return { kind: 'wait', state: 'waiting', ebookBookId, audiobookBookId };
 
   // The missing format landed beside the other one in the same book: nothing to link or pair.
-  if (ebookBookId === audiobookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId);
+  if (ebookBookId === audiobookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId, null);
 
-  if (!snapshot.linked) {
-    // Both were on the shelf before anything was asked, so no import will link them: this does.
-    if (!snapshot.ebookRequest && !snapshot.audiobookRequest) return { kind: 'link', ebookBookId, audiobookBookId };
+  let note: string | null = null;
+  if (!snapshot.linked && !snapshot.ebookRequest && !snapshot.audiobookRequest) {
+    if (!snapshot.mayReadAlong && snapshot.pairedEbookBookId !== ebookBookId) {
+      return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
+    }
+    // Both were on the shelf before anything was asked, so no import will link them: this does,
+    // when the requester may. Pairing never needs a link, so without that right it goes on unlinked.
+    if (snapshot.mayLink && !snapshot.linkRefused) return { kind: 'link', ebookBookId, audiobookBookId };
+    note = snapshot.linkRefused ? LINK_SKIPPED_NO_ACCESS : LINK_SKIPPED_NO_PERMISSION;
+  } else if (!snapshot.linked) {
     const refusal = [snapshot.ebookRequest?.failureCode, snapshot.audiobookRequest?.failureCode].find((code) => code?.startsWith('NOT_LINKED'));
     if (refusal) return { kind: 'settle', state: 'attention', reason: refusal, jobId: null };
     const since = snapshot.bothLandedAt ?? snapshot.now;
@@ -71,26 +91,33 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
     return { kind: 'wait', state: 'linking', ebookBookId, audiobookBookId };
   }
 
-  if (snapshot.pairedEbookBookId !== ebookBookId) return { kind: 'pair', ebookBookId, audiobookBookId };
-  return followBuild(snapshot, ebookBookId, audiobookBookId);
+  if (snapshot.pairedEbookBookId !== ebookBookId) {
+    if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
+    return { kind: 'pair', ebookBookId, audiobookBookId, note };
+  }
+  return followBuild(snapshot, ebookBookId, audiobookBookId, note);
 }
 
-/** Queue the read-along unless one is under way or already made, then follow its job. */
-function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audiobookBookId: number): CompletionStep {
+/**
+ * Queue the read-along unless one is under way or already made, then follow its job. A job
+ * someone else started is followed whatever the requester may do.
+ */
+function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audiobookBookId: number, note: string | null): CompletionStep {
   const job = snapshot.job;
   if (!job) {
-    if (snapshot.readAlongMade) return { kind: 'settle', state: 'ready', reason: null, jobId: null };
-    return { kind: 'build', ebookBookId, audiobookBookId };
+    if (snapshot.readAlongMade) return { kind: 'settle', state: 'ready', reason: note, jobId: null };
+    if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
+    return { kind: 'build', ebookBookId, audiobookBookId, note };
   }
   switch (job.status) {
     case 'completed':
     case 'completed_with_warnings':
-      return { kind: 'settle', state: 'ready', reason: null, jobId: job.id };
+      return { kind: 'settle', state: 'ready', reason: note, jobId: job.id };
     case 'awaiting_review':
-      return { kind: 'settle', state: 'review', reason: null, jobId: job.id };
+      return { kind: 'settle', state: 'review', reason: note, jobId: job.id };
     case 'queued':
     case 'processing':
-      return { kind: 'settle', state: 'building', reason: null, jobId: job.id };
+      return { kind: 'settle', state: 'building', reason: note, jobId: job.id };
     default:
       return { kind: 'settle', state: 'failed', reason: `READ_ALONG_${job.status.toUpperCase()}`, jobId: job.id };
   }

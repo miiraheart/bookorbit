@@ -7,6 +7,7 @@ import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type GoodreadsShel
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import BulkResultSheet from '@/features/bulk-request/components/BulkResultSheet.vue'
 import { useBulkRequestRun } from '@/features/bulk-request/composables/useBulkRequestRun'
+import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
 import { BULK_REQUEST_MESSAGE_ROOT } from '@/features/bulk-request/i18n'
 import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../i18n'
@@ -36,6 +37,7 @@ function gt(key: string, params: Record<string, unknown> = {}): string {
 }
 const router = useRouter()
 const completeRun = useBulkRequestRun()
+const canGetComplete = useGetCompleteAccess()
 const { payloadFor } = useGoodreadsBulkPayloads()
 
 const TRIGGER_CLASS: Record<MenuVariant, string> = {
@@ -85,7 +87,7 @@ function handleView(kind: BookRequestMediaKind) {
         {{ gt(goodreadsRequestKeys(kind).request) }}
       </DropdownMenuItem>
       <DropdownMenuItem
-        v-if="canRequest"
+        v-if="canRequest && canGetComplete"
         :disabled="busy || completeRun.sending.value"
         :title="t(`${BULK_REQUEST_MESSAGE_ROOT}.completeHint`)"
         data-testid="goodreads-menu-get-complete"

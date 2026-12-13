@@ -88,7 +88,7 @@ function setup(options: { files?: unknown[]; pair?: ReadAlongPair | null; ebookF
     books as never,
     { findByIdWithPermissions: vi.fn().mockResolvedValue(OWNER) } as never,
     { findOne: vi.fn().mockResolvedValue({ organizationMode: 'book_per_folder' }) } as never,
-    new ReadAloudPresenter(jobs as never),
+    new ReadAloudPresenter(jobs as never, pairedEpub),
     { record: vi.fn().mockResolvedValue(undefined) } as never,
     { pushUpdate: vi.fn(), notify: vi.fn(), jobsChanged: vi.fn() } as never,
     {
@@ -181,7 +181,9 @@ describe('creating a job from the paired ebook', () => {
 
   it('rejects the paired file once the requester cannot open the ebook', async () => {
     const { service, books, jobs } = setup();
-    books.verifyBookAccess.mockRejectedValue(new NotFoundException());
+    books.verifyBookAccess.mockImplementation((bookId: number) =>
+      bookId === EBOOK_ID ? Promise.reject(new NotFoundException()) : Promise.resolve(),
+    );
     await expect(service.create(12, { epubFileId: 401 }, OWNER)).rejects.toThrow('Selected EPUB is not an eligible source');
     expect(jobs.create).not.toHaveBeenCalled();
   });
@@ -254,5 +256,34 @@ describe('publishing a job that read a paired ebook', () => {
     const { service, jobs } = setup({ pair: storedPair({ ebookBookId: 41, ebookFileId: 402 }) });
     await service.publish(JOB_ID, OWNER);
     expect(jobs.claimForPublishing).toHaveBeenCalledWith(JOB_ID);
+  });
+});
+
+describe('read-aloud jobs seen by someone who cannot open the paired ebook', () => {
+  const STRANGER = { ...OWNER, id: OWNER.id + 1 } as typeof OWNER;
+  const refuseEbook = (bookId: number) => (bookId === EBOOK_ID ? Promise.reject(new NotFoundException('Book not found')) : Promise.resolve());
+
+  it('neither names the ebook nor gives its id, to anybody, the requester included once they lost it', async () => {
+    for (const viewer of [STRANGER, OWNER]) {
+      const { service, books } = setup();
+      books.verifyBookAccess.mockImplementation(refuseEbook);
+      const job = await service.get(JOB_ID, viewer);
+      expect(job.epubBookTitle).toBeNull();
+      expect(job.input.epubBookId).toBeUndefined();
+    }
+  });
+
+  it('refuses the alignment report, whose chapters quote the ebook', async () => {
+    const { service, books, jobs } = setup();
+    jobs.findById.mockResolvedValue(jobRow({ status: 'awaiting_review', stage: 'awaiting_review', input: PAIRED_INPUT, report: REPORT_TOTALS }));
+    books.verifyBookAccess.mockImplementation(refuseEbook);
+    await expect(service.report(JOB_ID, STRANGER)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('still names the ebook for someone who may open it', async () => {
+    const { service } = setup();
+    const job = await service.get(JOB_ID, STRANGER);
+    expect(job.epubBookTitle).toBe('Circe');
+    expect(job.input.epubBookId).toBe(EBOOK_ID);
   });
 });

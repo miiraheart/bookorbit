@@ -11,46 +11,39 @@ function sortedIds(ids: Iterable<number>): number[] {
 }
 
 /**
- * Paired: either side of a stored pair. Ready: a pair that resolves, or an audiobook holding its own
- * EPUB with no pair needing attention. Pairable: an unflagged exact or likely best match for an
- * audiobook with neither. Both: either side of a pair or of an unflagged exact match.
+ * The relations a user's states are read from. Built: a record holding a narrated EPUB, whatever
+ * it was made from and whether or not it holds audio too. Pairs: every stored pair, with whether it still resolves. Suggestions: an
+ * unflagged exact or likely best match for an audiobook with neither a pair nor an EPUB of its own.
  */
 export function buildReadAlongBookStates(
   resolved: readonly ResolvedReadAlongPair[],
   evaluated: readonly EvaluatedReadAlong[],
+  narratedBookIds: readonly number[],
   now = new Date(),
 ): ReadAlongBookStatesSnapshot {
   const pairs = resolved.map(({ pair, state }): [number, number, boolean] => [pair.audiobookBookId, pair.ebookBookId, state === 'ok']);
   const pairedAudio = new Set(pairs.map(([audio]) => audio));
-  const attention = new Set(pairs.filter(([, , ok]) => !ok).map(([audio]) => audio));
-  const ownEpub = evaluated.filter(({ audio }) => audio.ownEpubFileId !== null).map(({ audio }) => audio.bookId);
   const suggestions = evaluated.flatMap(({ audio, row }): [number, number, boolean][] => {
     const best = row.best;
     if (pairedAudio.has(audio.bookId) || audio.ownEpubFileId !== null || !best || best.flags.length > 0) return [];
     if (best.tier !== 'exact' && best.tier !== 'likely') return [];
     return [[audio.bookId, best.ebookBookId, best.tier === 'exact']];
   });
-
-  const paired = new Set(pairs.flatMap(([audio, ebook]) => [audio, ebook]));
   return {
     version: READ_ALONG_BOOK_STATES_VERSION,
     computedAt: now.toISOString(),
-    paired: sortedIds(paired),
-    ready: sortedIds([
-      ...pairs.filter(([, , ok]) => ok).flatMap(([audio, ebook]) => [audio, ebook]),
-      ...ownEpub.filter((audio) => !attention.has(audio)),
-    ]),
-    pairable: sortedIds(suggestions.flatMap(([audio, ebook]) => [audio, ebook]).filter((id) => !paired.has(id))),
-    both: sortedIds([...paired, ...suggestions.filter(([, , exact]) => exact).flatMap(([audio, ebook]) => [audio, ebook])]),
     pairs,
     suggestions,
-    ownEpub: sortedIds(ownEpub),
+    built: sortedIds(narratedBookIds),
   };
 }
 
 /**
- * One user's view of the snapshot. A side they cannot open is never named, and a book whose
- * counterpart they cannot open does not count as both. Ready wins over paired, paired over pairable.
+ * One user's view of the snapshot. Ready: the record holds a built read-along. Paired: an audiobook
+ * with a stored pair, or the ebook of one whose audiobook the user may open. Pairable: a suggestion
+ * whose two sides the user may open. Ready wins over paired, paired over pairable. A side they
+ * cannot open is never named, and a book whose counterpart they cannot open does not count as both.
+ * `book-media-rules.ts` reads the same relations the same way in SQL, for the filters.
  */
 export function readAlongStatesForUser(snapshot: ReadAlongBookStatesSnapshot | null, visible: ReadonlySet<number>): ReadAlongBookStatesResponse {
   const states = new Map<number, ReadAlongBookState>();
@@ -61,16 +54,14 @@ export function readAlongStatesForUser(snapshot: ReadAlongBookStatesSnapshot | n
   };
   if (!snapshot) return { states: {}, both: [], pairWith: {} };
 
-  const attention = new Set<number>();
-  for (const [audio, ebook, ok] of snapshot.pairs) {
-    if (!ok) attention.add(audio);
+  for (const id of snapshot.built) set(id, 'ready');
+  for (const [audio, ebook] of snapshot.pairs) {
     if (!visible.has(audio)) continue;
-    set(audio, ok ? 'ready' : 'paired');
+    set(audio, 'paired');
     if (!visible.has(ebook)) continue;
-    set(ebook, ok ? 'ready' : 'paired');
+    set(ebook, 'paired');
     both.add(audio).add(ebook);
   }
-  for (const audio of snapshot.ownEpub) if (!attention.has(audio)) set(audio, 'ready');
 
   const shown = snapshot.suggestions.filter(([audio, ebook]) => visible.has(audio) && visible.has(ebook));
   for (const [audio, ebook, exact] of shown) {

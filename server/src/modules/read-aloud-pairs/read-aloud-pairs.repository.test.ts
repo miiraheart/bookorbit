@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 
@@ -36,7 +37,9 @@ function makeDb(initial: string | null = null) {
       let release = () => {};
       const tx = {
         execute: vi.fn(async (query: SQL) => {
-          state.locked.push(new PgDialect().sqlToQuery(query).sql);
+          const text = new PgDialect().sqlToQuery(query).sql;
+          if (!text.includes('pg_advisory_xact_lock')) return { rows: executeResults.shift() ?? [] };
+          state.locked.push(text);
           const previous = lockChain;
           lockChain = new Promise<void>((resolve) => (release = resolve));
           await previous;
@@ -204,5 +207,60 @@ describe('pickFileByHash', () => {
     expect(pickFileByHash(rows, entry, 2238, { libraryId: 16, mergedInto: null })).toBeNull();
     expect(pickFileByHash(rows, entry, 2238, { libraryId: null, mergedInto: 9 })?.id).toBe(5);
     expect(pickFileByHash(rows, entry, 2238, { libraryId: null, mergedInto: null })).toBeNull();
+  });
+});
+
+describe('ReadAloudPairsRepository.pruneGoneAudiobooks', () => {
+  const fate = (id: number, present: boolean, mergedInto: number | null = null, targetPresent: boolean | null = null) => ({
+    id,
+    present,
+    merged_into: mergedInto,
+    target_present: targetPresent,
+  });
+
+  it('decides with the merge target read again under the pair lock, so a second merge never loses the pair', async () => {
+    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    setReadAlongPair(store, 20, entry);
+    const { db, state, executeResults } = makeDb(JSON.stringify(store));
+    executeResults.push([fate(20, false, 25, true)], [fate(20, false, 30, true)]);
+
+    const result = await new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks();
+
+    expect(result.moved).toEqual([[20, 30]]);
+    expect(JSON.parse(state.value!).pairs['30']).toMatchObject({ ebookBookId: 2614 });
+  });
+
+  it('logs every removed pair whole, one line each, before the write, however many there are', async () => {
+    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    const hash = 'f'.repeat(64);
+    setReadAlongPair(store, 20, { ...entry, fileHash: hash, language: 'fr', source: 'manual' });
+    setReadAlongPair(store, 21, { ...entry, ebookBookId: 2615, fileHash: hash, language: 'fr', source: 'accepted' });
+    const { db, executeResults } = makeDb(JSON.stringify(store));
+    executeResults.push([fate(20, false), fate(21, false)], [fate(20, false), fate(21, false)]);
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
+
+    await new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks();
+
+    const pruned = lines.filter((line) => line.startsWith('[read_aloud.pairs_prune] [start]'));
+    expect(pruned).toHaveLength(2);
+    for (const [line, ebookBookId] of [
+      [pruned[0]!, 2614],
+      [pruned[1]!, 2615],
+    ] as const) {
+      expect(line).toContain(hash);
+      expect(line).toContain(`ebookBookId=${ebookBookId}`);
+      expect(line).toContain('pairedAt=2026-11-26T10:00:00.000Z');
+      expect(line).toContain('language=fr');
+    }
+  });
+
+  it('writes nothing while every audiobook is there', async () => {
+    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    setReadAlongPair(store, 20, entry);
+    const { db, state, executeResults } = makeDb(JSON.stringify(store));
+    executeResults.push([fate(20, true)]);
+    await expect(new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks()).resolves.toEqual({ removed: [], moved: [] });
+    expect(state.writes).toBe(0);
   });
 });

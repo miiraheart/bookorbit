@@ -33,6 +33,21 @@ export class BookCompletionRepository {
       .where(and(ne(bookCompletions.state, 'ready'), gt(bookCompletions.createdAt, sql`now() - interval '30 days'`)));
   }
 
+  /**
+   * Ends every "complete" that is still under way a month after it was asked for, the age past
+   * which `findOpen` no longer looks at it, so none is left showing as under way forever.
+   */
+  async expireStale(reason: string): Promise<number[]> {
+    const rows = await this.db
+      .update(bookCompletions)
+      .set({ state: 'failed', reason, updatedAt: new Date() })
+      .where(
+        and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), sql`${bookCompletions.createdAt} <= now() - interval '30 days'`),
+      )
+      .returning({ id: bookCompletions.id });
+    return rows.map((row) => row.id);
+  }
+
   async findById(id: number): Promise<CompletionRow | null> {
     const [row] = await this.db.select().from(bookCompletions).where(eq(bookCompletions.id, id));
     return row ?? null;
@@ -120,11 +135,18 @@ export class BookCompletionRepository {
   }
 
   /** The newest read-along job for the audiobook started since `since`: an older one is another story. */
-  async findLatestJob(audiobookBookId: number, since: Date): Promise<{ id: string; status: string } | null> {
+  /** The newest job on the audiobook since then that reads this EPUB: one made from another EPUB is no proof of this request. */
+  async findLatestJob(audiobookBookId: number, since: Date, epubFileId: number): Promise<{ id: string; status: string } | null> {
     const [row] = await this.db
       .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
       .from(schema.readAloudJobs)
-      .where(and(eq(schema.readAloudJobs.bookId, audiobookBookId), gte(schema.readAloudJobs.createdAt, since)))
+      .where(
+        and(
+          eq(schema.readAloudJobs.bookId, audiobookBookId),
+          gte(schema.readAloudJobs.createdAt, since),
+          sql`${schema.readAloudJobs.input} ->> 'epubFileId' = ${String(epubFileId)}`,
+        ),
+      )
       .orderBy(desc(schema.readAloudJobs.createdAt))
       .limit(1);
     return row ?? null;

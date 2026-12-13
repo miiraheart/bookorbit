@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 import { BookOpen, Check, CircleAlert, Headphones, Library, Loader2, Users } from '@lucide/vue'
 import { Permission, type BookDetail } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
 import { useBookRequestVisibility } from '../composables/useBookRequestVisibility'
 import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
@@ -27,6 +28,7 @@ const props = defineProps<{ book: BookDetail }>()
 const { t } = useI18n()
 const router = useRouter()
 const { hasPermission } = usePermissions()
+const canGetComplete = useGetCompleteAccess()
 const { showBookRequests } = useBookRequestVisibility()
 
 const enabled = computed(() => hasPermission(Permission.BookRequestAccess) && showBookRequests.value)
@@ -86,7 +88,12 @@ async function handleRequest(requestAnyway = false) {
   const { result, failure } = await request({ requestAnyway })
   const held = possiblyOwnedRefusal(failure)
   if (held) {
-    announcePossiblyOwned(t, (bookId) => void router.push({ name: 'book-detail', params: { bookId } }), held, () => void handleRequest(true))
+    announcePossiblyOwned(
+      t,
+      (bookId) => void router.push({ name: 'book-detail', params: { bookId } }),
+      held,
+      () => void handleRequest(true),
+    )
     return
   }
   if (!result) {
@@ -103,7 +110,10 @@ async function handleRequest(requestAnyway = false) {
   if (result.subscribed) {
     const id = result.request.id
     toast.success(t('bookRequests.search.joinedExisting'), {
-      action: { label: t('bookRequests.rowMenu.open'), onClick: () => void router.push({ name: 'book-request-detail', params: { id }, query: { tab: 'mine' } }) },
+      action: {
+        label: t('bookRequests.rowMenu.open'),
+        onClick: () => void router.push({ name: 'book-request-detail', params: { id }, query: { tab: 'mine' } }),
+      },
     })
     return
   }
@@ -112,7 +122,13 @@ async function handleRequest(requestAnyway = false) {
 </script>
 
 <template>
-  <div v-if="visible" class="mt-2 rounded-md border border-dashed border-border px-2.5 py-2" data-test="missing-format" role="group" :aria-label="groupLabel">
+  <div
+    v-if="visible"
+    class="mt-2 rounded-md border border-dashed border-border px-2.5 py-2"
+    data-test="missing-format"
+    role="group"
+    :aria-label="groupLabel"
+  >
     <div v-if="state === 'checking'" class="flex h-9 items-center gap-2 text-xs text-muted-foreground" role="status">
       <Loader2 :size="13" class="motion-safe:animate-spin" aria-hidden="true" />
       {{ groupLabel }}
@@ -187,7 +203,7 @@ async function handleRequest(requestAnyway = false) {
       <p v-if="destinationText" class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="missing-format-destination">
         {{ destinationText }}
       </p>
-      <div class="mt-2">
+      <div v-if="canGetComplete" class="mt-2">
         <GetCompleteButton :payload="completePayload" />
       </div>
     </template>

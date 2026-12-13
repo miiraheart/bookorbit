@@ -1,4 +1,4 @@
-import { watch, type WritableComputedRef } from 'vue'
+import { effectScope, watch, type WritableComputedRef } from 'vue'
 import { DEFAULT_LOCALE, type Locale } from '@bookorbit/types'
 import { i18n, type MessageSchema } from '@/i18n'
 import { compileIcuCatalog } from '@/i18n/icu'
@@ -27,7 +27,10 @@ export function installReadAlongMarksMessages(): void {
   if (installed) return
   installed = true
   mergeReadAlongMarksMessages(DEFAULT_LOCALE)
-  watch(() => (i18n.global.locale as WritableComputedRef<Locale>).value, mergeReadAlongMarksMessages, { immediate: true })
+  // Detached: the first caller is often a component, and its unmount must not stop the watch for the whole app.
+  effectScope(true).run(() => {
+    watch(() => (i18n.global.locale as WritableComputedRef<Locale>).value, mergeReadAlongMarksMessages, { immediate: true })
+  })
 }
 
 export function readAlongMarkKey(key: keyof typeof MARKS_EN): string {

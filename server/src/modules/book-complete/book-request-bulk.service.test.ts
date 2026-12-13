@@ -1,9 +1,19 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, Permission } from '@bookorbit/types';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
 
-import { BULK_MAX_WAIT_MS, BULK_MIN_GAP_MS, BookRequestBulkService } from './book-request-bulk.service';
+import {
+  BULK_ITEM_ATTEMPTS,
+  BULK_ITEM_FAILED_MESSAGE,
+  BULK_MAX_WAIT_MS,
+  BULK_MIN_GAP_MS,
+  BULK_RETRY_MS,
+  BookRequestBulkService,
+} from './book-request-bulk.service';
 
 const USER = { id: 7 } as never;
+/** Allowed to get books complete: requests and read-alongs. */
+const READ_ALONG_USER = { id: 7, isSuperuser: false, permissions: [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud] } as never;
 const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
 
 interface FakeItem {
@@ -43,7 +53,8 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     }),
     nextItem: vi.fn(() => {
       const open = items.filter((item) => item.status !== 'done' && !batches.get(item.batchId)!.stoppedReason);
-      const item = open.find((row) => row.status === 'running') ?? open[0];
+      const queued = [...open].sort((a, b) => a.position - b.position || a.batchId - b.batchId);
+      const item = open.find((row) => row.status === 'running') ?? queued[0];
       return item ? { item, batch: batches.get(item.batchId)! } : null;
     }),
     markRunning: vi.fn((id: number) => {
@@ -173,6 +184,120 @@ describe('BookRequestBulkService', () => {
     expect(searches.map((search) => search.title)).toEqual(['C ebook', 'B ebook']);
   });
 
+  it('tries a book again after an unexpected failure, and keeps what it then asks for', async () => {
+    const { service, requests, items, sleeps } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new Error('connection reset'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(sleeps).toContain(BULK_RETRY_MS);
+    expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+  });
+
+  it('closes a book that keeps failing after its tries, in words that leak nothing, and goes on with the next', async () => {
+    const { service, requests, items, searches } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+      if (queries[0]!.title === 'A') throw new Error('secret connection string db://x');
+      return queries.map(() => none);
+    });
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items.map((item) => item.status)).toEqual(['done', 'done']));
+
+    expect(requests.checkAvailability.mock.calls.filter(([queries]) => queries[0]!.title === 'A')).toHaveLength(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.message])).toEqual([
+      ['failed', BULK_ITEM_FAILED_MESSAGE],
+      ['failed', BULK_ITEM_FAILED_MESSAGE],
+    ]);
+    expect(searches.map((search) => search.title)).toEqual(['B pair', 'B pair audio']);
+  });
+
+  it('closes a book the request service refuses at once, with that refusal', async () => {
+    const { service, requests, items } = setup({ searchMs: 1 });
+    requests.checkAvailability.mockRejectedValueOnce(new BadRequestException('Title is too long'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(items[0]!.halves).toEqual([expect.objectContaining({ outcome: 'failed', message: 'Title is too long' })]);
+    expect(requests.checkAvailability).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the requests it made when following the complete book keeps failing, never asking twice', async () => {
+    const made: Record<string, number> = {};
+    const { service, completions, requests, items } = setup({
+      searchMs: 1,
+      availability: (_title, kind) =>
+        made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+    });
+    const firstPair = requests.submitPair.getMockImplementation()!;
+    requests.submitPair.mockImplementation((dto: { title: string }) => {
+      const pair = firstPair(dto);
+      made.ebook = pair.ebook.request.id;
+      made.audiobook = pair.audiobook.request.id;
+      return pair;
+    });
+    completions.start.mockRejectedValue(new Error('database is gone'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'complete', items: [book('A')] }, READ_ALONG_USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(requests.submitPair).toHaveBeenCalledTimes(1);
+    expect(completions.start).toHaveBeenCalledTimes(BULK_ITEM_ATTEMPTS);
+    expect(items[0]!.halves.map((half) => half.requestId)).toEqual([made.ebook, made.audiobook]);
+    expect(items[0]!.completionId).toBeNull();
+  });
+
+  it('keeps the requests an earlier try made when a later try fails before asking', async () => {
+    const { service, completions, requests, items } = setup({ searchMs: 1 });
+    completions.start.mockRejectedValueOnce(new Error('database is gone'));
+    requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+      if (completions.start.mock.calls.length > 0) throw new Error('connection reset');
+      return queries.map(() => none);
+    });
+    service.kick = () => null;
+    await service.enqueue({ action: 'complete', items: [book('A')] }, READ_ALONG_USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(requests.submitPair).toHaveBeenCalledTimes(1);
+    expect(items[0]!.halves.map((half) => [half.outcome, half.requestId !== null])).toEqual([
+      ['requested', true],
+      ['requested', true],
+    ]);
+  });
+
+  it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {
+    const { service, repository, items, sleeps } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    repository.nextItem.mockImplementationOnce(() => {
+      throw new Error('connection reset');
+    });
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+    expect(sleeps).toContain(BULK_RETRY_MS);
+  });
+
+  it('takes turns between batches, so one long batch does not hold everyone else back', async () => {
+    const { service, searches } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A1'), book('A2'), book('A3')] }, USER);
+    await service.enqueue({ action: 'ebook', items: [book('B1')] }, { id: 8 } as never);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    expect(searches.map((search) => search.title)).toEqual(['A1 ebook', 'B1 ebook', 'A2 ebook', 'A3 ebook']);
+  });
+
   it('skips what is owned or requested and asks for the rest, without requestAnyway', async () => {
     const { service, requests } = setup({
       availability: (title, kind) =>
@@ -249,6 +374,59 @@ describe('BookRequestBulkService', () => {
     const untracked = await maybe.service.submitItem('complete', book('A'), USER);
     expect(untracked.completionId).toBeNull();
     expect(maybe.completions.start).not.toHaveBeenCalled();
+  });
+
+  it('never follows a request somebody else made and the requester has not joined', async () => {
+    const foreign = setup({
+      availability: (_title, kind) =>
+        kind === 'ebook'
+          ? { ...none, ownedBookId: 4 }
+          : { ...none, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: false },
+    });
+    const result = await foreign.service.submitItem('complete', book('A'), USER);
+    expect(result.halves[1]).toMatchObject({ reason: 'requested', requestId: 77, requestVisible: false });
+    expect(result.completionId).toBeNull();
+    expect(foreign.completions.start).not.toHaveBeenCalled();
+
+    const joined = setup({
+      availability: (_title, kind) =>
+        kind === 'ebook'
+          ? { ...none, ownedBookId: 4 }
+          : { ...none, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: true },
+    });
+    await joined.service.submitItem('complete', book('A'), USER);
+    expect(joined.completions.start).toHaveBeenCalledWith(expect.objectContaining({ audiobook: { requestId: 77, bookId: null } }));
+  });
+
+  it('refuses "complete" up front, before any request goes out, to an account that may not make read-alongs', async () => {
+    for (const permissions of [
+      [Permission.BookRequestAccess],
+      [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud, Permission.DemoRestricted],
+    ]) {
+      const { service, repository, requests } = setup();
+      const user = { id: 7, isSuperuser: false, permissions } as never;
+      const error = await service.enqueue({ action: 'complete', items: [book('A')] }, user).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({ errorCode: GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE });
+      expect(repository.createBatch).not.toHaveBeenCalled();
+      expect(requests.checkAvailability).not.toHaveBeenCalled();
+    }
+  });
+
+  it('still takes plain requests from that account, and "complete" from one that may make read-alongs', async () => {
+    const { service, repository } = setup();
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, {
+      id: 7,
+      isSuperuser: false,
+      permissions: [Permission.BookRequestAccess],
+    } as never);
+    await service.enqueue({ action: 'complete', items: [book('B')] }, {
+      id: 7,
+      isSuperuser: false,
+      permissions: [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud],
+    } as never);
+    expect(repository.createBatch).toHaveBeenCalledTimes(2);
   });
 
   it('refuses an empty or oversized batch and hides another user batch', async () => {

@@ -25,13 +25,26 @@ export const FR: typeof EN = {
       both: 'Demande des ebooks et des livres audio',
       complete: 'Livres en version complète',
     },
-    description: 'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
+    description:
+      'Les livres sont demandés un par un, pour ne pas solliciter tous les indexeurs en même temps. Vous pouvez fermer : la demande continue.',
     progress: '{done} sur {total} traités',
     finished: 'Tout est traité',
     stopped: 'Arrêt anticipé : trop de téléchargements sont en cours. Terminez-en ou annulez-en quelques-uns, puis recommencez.',
     queued: 'En attente',
     running: 'En cours',
     seeProgress: 'Voir l’avancement sur la page des demandes',
+    notCompleted: {
+      foreignRequest: {
+        ebook:
+          'Non suivi jusqu’à la lecture synchronisée : quelqu’un d’autre a déjà demandé l’ebook. Rejoignez sa demande, puis redemandez la version complète de ce livre.',
+        audiobook:
+          'Non suivi jusqu’à la lecture synchronisée : quelqu’un d’autre a déjà demandé le livre audio. Rejoignez sa demande, puis redemandez la version complète de ce livre.',
+      },
+      trackingFailed:
+        'Non suivi jusqu’à la lecture synchronisée : les deux formats sont là, mais leur suivi n’a pas pu démarrer. Redemandez la version complète de ce livre pour réessayer.',
+      other:
+        'Non suivi jusqu’à la lecture synchronisée : un format n’est ni dans votre bibliothèque ni demandé par vous. Redemandez la version complète quand ce sera le cas.',
+    },
   },
   mediaKind: { ebook: 'Ebook', audiobook: 'Livre audio' },
   outcome: { requested: 'Demandé', skipped: 'Ignoré', failed: 'Échec' },
@@ -46,6 +59,8 @@ export const FR: typeof EN = {
   getComplete: {
     action: 'Version complète',
     busy: 'Demande…',
+    needsReadAlong:
+      'Votre compte ne peut pas créer de lecture synchronisée, il ne peut donc pas compléter un livre. Demandez plutôt le livre numérique ou le livre audio.',
   },
   completions: {
     title: 'Livres complets',
@@ -89,14 +104,24 @@ export const FR: typeof EN = {
       NOT_LINKED_GROUP_FULL: 'Non reliées : le livre a déjà trop d’éditions.',
       NOT_LINKED_UNAVAILABLE: 'Non reliées : l’autre édition est illisible.',
       NOT_LINKED_FAILED: 'Non reliées : la liaison a échoué.',
+      NOT_LINKED_LINKED_ELSEWHERE: 'Non reliées : le livre audio est déjà relié à une autre œuvre. Vérifiez ses liens sur la page du livre.',
+      LINK_REFUSED: 'Impossible de relier les éditions.',
+      LINK_SKIPPED_NO_ACCESS:
+        'Liaison ignorée : votre compte ne peut pas modifier l’un de ces livres ou ses éditions liées. Ils ont été associés sans elle.',
+      LINK_SKIPPED_NO_PERMISSION: 'Liaison ignorée : votre compte ne peut pas modifier les détails des livres. Ils ont été associés sans elle.',
+      NO_PERMISSION_READ_ALONG:
+        'En pause : votre compte ne peut plus créer de lecture synchronisée. Cela reprendra là où c’était arrêté si ce droit revient.',
       NO_PLAIN_EPUB: 'L’ebook n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
+      LANGUAGE_REQUIRED:
+        'Le livre audio n’a pas de langue indiquée, la lecture synchronisée n’a donc pas été lancée. Indiquez la langue sur la page du livre audio ; un nouvel essai a lieu toutes les quelques heures, jusqu’à 30 jours après la demande.',
       WORKER_UNAVAILABLE: 'Le service de lecture synchronisée est arrêté. Nouvel essai plus tard.',
       USER_UNAVAILABLE: 'Votre compte ne peut plus être utilisé pour cela.',
       PAIR_REFUSED: 'Impossible d’associer les deux pour la lecture synchronisée.',
       READ_ALONG_REFUSED: 'Impossible de lancer la lecture synchronisée.',
       READ_ALONG_FAILED: 'La lecture synchronisée a échoué.',
       READ_ALONG_CANCELLED: 'La lecture synchronisée a été annulée.',
+      EXPIRED: 'Abandonné : ce n’était toujours pas terminé un mois après la demande. Redemandez pour recommencer.',
     },
     openBook: 'Ouvrir le livre',
   },

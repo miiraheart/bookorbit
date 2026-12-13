@@ -20,6 +20,16 @@ export function canReplaceReadAlong(user: { isSuperuser: boolean; permissions: r
   return user.isSuperuser || user.permissions.includes(Permission.LibraryDeleteBooks);
 }
 
+/**
+ * What the read-along routes require: the permission to generate, and no demo restriction (which
+ * binds superusers too). For pairing and building done on a person's behalf outside a request.
+ */
+export function canGenerateReadAlong(user: { isSuperuser: boolean; permissions?: readonly string[] | null }): boolean {
+  const permissions = user.permissions ?? [];
+  if (permissions.includes(Permission.DemoRestricted)) return false;
+  return user.isSuperuser || permissions.includes(Permission.LibraryGenerateReadAloud);
+}
+
 @Injectable()
 export class ReadAloudPresenter {
   constructor(
@@ -34,8 +44,9 @@ export class ReadAloudPresenter {
     const [positions, requesterName, epubBookTitle] = await Promise.all([
       inLine ? this.jobs.queuePositions([row.id]) : Promise.resolve(null),
       this.jobs.findRequesterName(row.requestedByUserId),
-      paired ? this.pairedEbookTitle(row, input.epubBookId!, viewer) : Promise.resolve(null),
+      paired ? this.pairedEbookTitle(input.epubBookId!, viewer) : Promise.resolve(null),
     ]);
+    const shownEbook = paired && epubBookTitle !== null;
     const queuePosition = positions?.get(row.id) ?? null;
     const stageDetail =
       row.stageCurrent != null && row.stageTotal != null && row.stageUnit != null
@@ -52,7 +63,7 @@ export class ReadAloudPresenter {
       pausedAt: row.status === 'queued' ? (row.pausedAt?.toISOString() ?? null) : null,
       input: {
         epubFileId: input.epubFileId,
-        ...(paired ? { epubBookId: input.epubBookId } : {}),
+        ...(shownEbook ? { epubBookId: input.epubBookId } : {}),
         audioFileIds: input.audioFileIds,
         language: input.language,
         granularity: input.granularity,
@@ -82,13 +93,12 @@ export class ReadAloudPresenter {
   }
 
   /**
-   * The requester chose that ebook and a job only runs while they can reach it; anyone else sees the
-   * title only when they may open the ebook themselves.
+   * The paired ebook's title, only for a viewer who may open that ebook now: the requester too, once
+   * they lost it. Null hides the ebook's title and id alike.
    */
-  private async pairedEbookTitle(row: ReadAloudJobRow, ebookBookId: number, viewer: ReadAloudViewer): Promise<string | null> {
-    const requester = row.requestedByUserId != null && row.requestedByUserId === viewer.id;
+  private async pairedEbookTitle(ebookBookId: number, viewer: ReadAloudViewer): Promise<string | null> {
     const user = 'permissions' in viewer ? (viewer as RequestUser) : null;
-    const canOpen = requester || (user !== null && this.pairedEpub ? await this.pairedEpub.canOpen(ebookBookId, user).catch(() => false) : false);
+    const canOpen = user !== null && this.pairedEpub ? await this.pairedEpub.canOpen(ebookBookId, user).catch(() => false) : false;
     return canOpen ? this.jobs.findBookTitle(ebookBookId) : null;
   }
 

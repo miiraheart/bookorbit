@@ -29,7 +29,9 @@ import {
   Permission,
   READ_ALOUD_ACTIVE_JOB_STATUSES,
   READ_ALOUD_MAX_AUDIO_FILES,
+  READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
   READ_ALOUD_QUARTZNET_LANGUAGES,
+  type ReadAloudErrorCode,
 } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -157,6 +159,11 @@ export class ReadAloudService {
     return this.presenter.present(await this.createForBook(book, dto, user), user);
   }
 
+  /** Tells the person a read-along asked for on their behalf was refused before any job existed. */
+  reportRefusedBuild(bookId: number, errorCode: ReadAloudErrorCode, user: RequestUser): Promise<void> {
+    return this.notifier.notifyRefused(bookId, errorCode, user.id);
+  }
+
   async refreshWorkerHealth(): Promise<void> {
     await this.worker.healthState(true);
   }
@@ -264,9 +271,14 @@ export class ReadAloudService {
       replaceFileId = dto.replaceFileId;
     }
 
-    const locale = this.parseLocale(
-      dto.language ?? languageSubtagOf(book.language, READ_ALOUD_QUARTZNET_LANGUAGES) ?? fromPair?.pair.language ?? 'en',
-    );
+    const language = dto.language ?? languageSubtagOf(book.language, READ_ALOUD_QUARTZNET_LANGUAGES) ?? fromPair?.pair.language ?? null;
+    if (!language) {
+      throw new BadRequestException({
+        message: "This book has no language set. Set the book's language, or choose one, to make its read-along.",
+        errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
+      });
+    }
+    const locale = this.parseLocale(language);
     if (!QUARTZNET_LANGUAGES.has(locale.language)) {
       throw new BadRequestException(`QuartzNet15x5 does not support language "${locale.language}"`);
     }
@@ -449,8 +461,12 @@ export class ReadAloudService {
     return row;
   }
 
+  /** The chapters quote the EPUB, so a paired ebook's report is only for someone who may open that ebook. */
   async report(jobId: string, user: RequestUser): Promise<ReadAloudJobReport> {
     const row = await this.findAccessible(jobId, user);
+    const epubBookId = (row.input as ReadAloudJobPayload).epubBookId;
+    if (epubBookId != null && !(await this.pairedEpub?.canOpen(epubBookId, user)))
+      throw new NotFoundException('This job has no alignment report yet');
     if (!row.report) throw new NotFoundException('This job has no alignment report yet');
     const stored = await this.jobs.findReportChapters(jobId);
     const chapters = stored ?? (await this.liveReportChapters(row));

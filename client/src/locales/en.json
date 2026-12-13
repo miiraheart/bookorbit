@@ -9141,6 +9141,7 @@
               "source_changed": "A selected file changed after the job started.",
               "invalid_source": "The selected EPUB or audiobook couldn't be read.",
               "unsupported_language": "The speech model doesn't support the selected language.",
+              "language_required": "The audiobook has no language set, so its read-along was not started. Set the language in the audiobook's details, then build the read-along again.",
               "insufficient_storage": "There isn't enough free disk space to finish.",
               "audio_processing_failed": "The audiobook couldn't be prepared.",
               "model_download_failed": "The speech model couldn't be downloaded.",

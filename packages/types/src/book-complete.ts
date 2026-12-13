@@ -11,6 +11,12 @@ export type BulkRequestAction = (typeof BULK_REQUEST_ACTIONS)[number];
 /** How many books one bulk submission may hold. A page of a list, not the whole list. */
 export const MAX_BULK_REQUEST_ITEMS = 100;
 
+/**
+ * The `errorCode` of a "complete" refused up front: its last steps pair the books and build the
+ * read-along, which this account may not do, so it would never finish. Plain requests stay open to it.
+ */
+export const GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE = "GET_COMPLETE_NEEDS_READ_ALONG";
+
 /** Where one format lands and what it prefers, as picked on the form the books were chosen from. */
 export interface BulkRequestDestination {
   targetLibraryId?: number;

@@ -10,6 +10,12 @@ export const READ_ALONG_BOOK_STATES_REFRESH_MS = 5 * 60 * 1000
 const EMPTY: ReadAlongBookStatesResponse = { states: {}, both: [], pairWith: {} }
 
 const snapshot = shallowRef<ReadAlongBookStatesResponse>(EMPTY)
+/** Whose states the snapshot holds: another account signing in in the same tab never sees them. */
+const loadedFor = shallowRef<number | null>(null)
+/** The account of the last page that asked; a fetch answered after it changed is dropped. */
+const viewer = shallowRef<number | null>(null)
+/** The account the request on its way was made for. */
+let requestedFor: number | null = null
 const both = computed(() => new Set(snapshot.value.both))
 let loadedAt = 0
 let inFlight: Promise<void> | null = null
@@ -20,9 +26,16 @@ let timer: ReturnType<typeof setInterval> | null = null
 async function fetchOnce(): Promise<void> {
   do {
     again = false
+    const userId = viewer.value
+    requestedFor = userId
     try {
       const loaded = await fetchReadAlongBookStates()
+      if (userId !== viewer.value) {
+        again = true
+        continue
+      }
       snapshot.value = { states: loaded.states ?? {}, both: loaded.both ?? [], pairWith: loaded.pairWith ?? {} }
+      loadedFor.value = userId
     } catch {
       // A failed read keeps the marks already shown; the next interval tries again.
     }
@@ -51,6 +64,9 @@ onReadAlongPairWrite(() => {
 /** Test helper: forget what was loaded. */
 export function resetReadAlongBookStates(): void {
   snapshot.value = EMPTY
+  loadedFor.value = null
+  viewer.value = null
+  requestedFor = null
   loadedAt = 0
   inFlight = null
   again = false
@@ -64,13 +80,18 @@ export function resetReadAlongBookStates(): void {
  * read-along permission; without it every book simply has no state.
  */
 export function useReadAlongBookStates() {
-  const { hasPermission, isDemoRestrictedAccount } = usePermissions()
+  const { hasPermission, isDemoRestrictedAccount, userId } = usePermissions()
+  const me = computed(() => userId?.value ?? null)
   const enabled = computed(() => hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
+  const mine = computed(() => (enabled.value && loadedFor.value === me.value ? snapshot.value : EMPTY))
+  const mineBoth = computed(() => (mine.value === snapshot.value ? both.value : new Set<number>()))
 
   onMounted(() => {
     if (!enabled.value) return
     users += 1
-    if (!inFlight && Date.now() - loadedAt >= READ_ALONG_BOOK_STATES_REFRESH_MS) void refreshReadAlongBookStates()
+    viewer.value = me.value
+    const stale = loadedFor.value !== me.value || Date.now() - loadedAt >= READ_ALONG_BOOK_STATES_REFRESH_MS
+    if (stale && (!inFlight || requestedFor !== me.value)) void refreshReadAlongBookStates()
     timer ??= setInterval(() => void refreshReadAlongBookStates(), READ_ALONG_BOOK_STATES_REFRESH_MS)
   })
 
@@ -85,8 +106,8 @@ export function useReadAlongBookStates() {
 
   return {
     enabled,
-    stateOf: (bookId: number): ReadAlongBookState | null => (enabled.value ? (snapshot.value.states[bookId] ?? null) : null),
-    hasCounterpart: (bookId: number): boolean => enabled.value && both.value.has(bookId),
-    pairTarget: (bookId: number): number | null => (enabled.value ? (snapshot.value.pairWith[bookId] ?? null) : null),
+    stateOf: (bookId: number): ReadAlongBookState | null => mine.value.states[bookId] ?? null,
+    hasCounterpart: (bookId: number): boolean => mineBoth.value.has(bookId),
+    pairTarget: (bookId: number): number | null => mine.value.pairWith[bookId] ?? null,
   }
 }

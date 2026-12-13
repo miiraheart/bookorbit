@@ -24,9 +24,10 @@ function setup(options: { visible?: number[] } = {}) {
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 7 };
   const pairs = fakePairsRepository(store);
   const view = new ReadAlongIndexView(buildReadAlongCorpus(ROWS), new Set(ROWS.map((row) => row.id)));
-  const index = { forAll: vi.fn(() => Promise.resolve(view)), onInvalidate: vi.fn(() => () => undefined) };
+  const index = { forAll: vi.fn(() => Promise.resolve(view)), onInvalidate: vi.fn(() => () => undefined), invalidate: vi.fn() };
   const files = {
     findReadAlongOutputs: vi.fn(() => Promise.resolve([])),
+    findNarratedBookIds: vi.fn(() => Promise.resolve([] as number[])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map<number, string>())),
     visibleBookIds: vi.fn(() => Promise.resolve(new Set(options.visible ?? ROWS.map((row) => row.id)))),
   };
@@ -52,7 +53,7 @@ describe('ReadAlongBookStatesService', () => {
   it('writes the snapshot for every library', async () => {
     const { service, saved } = setup();
     await service.refresh();
-    expect(saved.value).toMatchObject({ paired: [2254, 2699], ready: [2254, 2699], pairable: [2238, 2614], both: [2238, 2254, 2614, 2699] });
+    expect(saved.value).toMatchObject({ version: 2, pairs: [[2254, 2699, true]], suggestions: [[2238, 2614, true]], built: [] });
   });
 
   it('collapses refreshes asked for while one runs into a single rerun', async () => {
@@ -90,8 +91,8 @@ describe('ReadAlongBookStatesService', () => {
     });
     void service.refresh();
     const result = await service.forUser(EDITOR);
-    expect(result.states).toMatchObject({ 2238: 'ready', 2614: 'ready' });
-    expect(saved.value?.pairable).toEqual([]);
+    expect(result.states).toMatchObject({ 2238: 'paired', 2614: 'paired' });
+    expect(saved.value?.suggestions).toEqual([]);
   });
 
   it('restricts the answer to the books this user may open', async () => {
@@ -100,7 +101,7 @@ describe('ReadAlongBookStatesService', () => {
     const result = await service.forUser(EDITOR);
     expect(libraries.findAccessibleLibraryIds).toHaveBeenCalledWith(EDITOR);
     expect(files.visibleBookIds).toHaveBeenCalledWith(EDITOR, [14, 15, 16, 17, 18]);
-    expect(result).toEqual({ states: { 2254: 'ready' }, both: [], pairWith: {} });
+    expect(result).toEqual({ states: { 2254: 'paired' }, both: [], pairWith: {} });
   });
 
   it('refreshes after boot and on every pair write, without blocking startup', () => {
@@ -117,5 +118,25 @@ describe('ReadAlongBookStatesService', () => {
     service.onModuleDestroy();
     index.invalidate();
     expect(refresh).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ReadAlongBookStatesService pruning', () => {
+  it('drops the pair of an audiobook whose record was deleted before it builds the states', async () => {
+    const { service, pairs, saved, index } = setup();
+    pairs.state.fates.set(2254, { exists: false, mergedInto: null });
+
+    await service.refresh();
+
+    expect(pairs.state.store.pairs['2254']).toBeUndefined();
+    expect(saved.value!.pairs.some(([audio]) => audio === 2254)).toBe(false);
+    expect(index.invalidate).toHaveBeenCalled();
+  });
+
+  it('writes nothing when every audiobook is still there', async () => {
+    const { service, pairs } = setup();
+    await service.refresh();
+    expect(pairs.state.store.pairs['2254']).toBeDefined();
+    expect(pairs.state.writes).toBe(0);
   });
 });

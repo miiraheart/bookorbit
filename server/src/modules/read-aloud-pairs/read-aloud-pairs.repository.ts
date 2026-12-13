@@ -7,15 +7,23 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
   parseReadAlongPairsStore,
+  pruneGoneAudiobooks,
   READ_ALOUD_PAIRS_SETTING_KEY,
   serializeReadAlongPairsStore,
   toReadAlongPair,
   unreadableKeys,
+  type AudiobookRecordFate,
+  type PrunedReadAlongPair,
   type ReadAlongPairEntry,
   type ReadAlongPairsStore,
 } from './read-aloud-pairs-store';
 
 type Db = NodePgDatabase<typeof schema>;
+type PairsTx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+function storeKeys(store: ReadAlongPairsStore): number[] {
+  return [...new Set([...Object.keys(store.pairs), ...Object.keys(store.dismissed), ...Object.keys(store.suggested)].map(Number))];
+}
 
 export type ReadAlongPairFileRow = {
   id: number;
@@ -89,12 +97,12 @@ export class ReadAloudPairsRepository {
   }
 
   /** Read-modify-write under an advisory lock, which also covers the first write when the row does not exist yet. */
-  async update<T>(apply: (store: ReadAlongPairsStore) => T): Promise<T> {
+  async update<T>(apply: (store: ReadAlongPairsStore, tx: PairsTx) => T | Promise<T>): Promise<T> {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${READ_ALOUD_PAIRS_SETTING_KEY})::bigint)`);
       const row = await tx.query.appSettings.findFirst({ where: eq(schema.appSettings.key, READ_ALOUD_PAIRS_SETTING_KEY) });
       const store = parseReadAlongPairsStore(row?.value);
-      const result = apply(store);
+      const result = await apply(store, tx);
       const value = serializeReadAlongPairsStore(store);
       await tx
         .insert(schema.appSettings)
@@ -147,6 +155,49 @@ export class ReadAloudPairsRepository {
       LEFT JOIN book_merges m ON m.source_book_id = o.id
     `);
     return new Map(result.rows.map((row) => [row.id, { libraryId: row.library_id, mergedInto: row.merged_into }]));
+  }
+
+  /**
+   * Takes out the entries of audiobook records that were deleted, or moves them to the book a
+   * record was merged into. A first read without the lock writes nothing while every record is
+   * there; otherwise the fates are read again under the pair lock, in one statement, so a merge
+   * that lands meanwhile is seen whole. Each removed pair is logged in full before the write.
+   */
+  async pruneGoneAudiobooks(): Promise<{ removed: PrunedReadAlongPair[]; moved: [number, number][] }> {
+    const first = await this.findFates(storeKeys(await this.read()), this.db);
+    if (![...first.values()].some((fate) => !fate.exists)) return { removed: [], moved: [] };
+    return this.update(async (store, tx) => {
+      const result = pruneGoneAudiobooks(store, await this.findFates(storeKeys(store), tx));
+      // One line per pair, every field, so a removal can be put back by hand from the log.
+      for (const pair of result.removed) {
+        this.logger.log(
+          `[read_aloud.pairs_prune] [start] audiobookBookId=${pair.audiobookBookId} ebookBookId=${pair.ebookBookId} ebookFileId=${pair.ebookFileId} fileHash=${pair.fileHash ?? 'none'} pairedAt=${pair.pairedAt} pairedBy=${pair.pairedBy ?? 'none'} source=${pair.source ?? 'manual'} language=${pair.language ?? 'none'} - pair of a deleted audiobook being removed`,
+        );
+      }
+      return result;
+    });
+  }
+
+  /** Whether each record is there, and where a merged one went and whether that book is there, read in one statement. */
+  private async findFates(bookIds: readonly number[], runner: Pick<PairsTx, 'execute'>): Promise<Map<number, AudiobookRecordFate>> {
+    const fates = new Map<number, AudiobookRecordFate>();
+    if (bookIds.length === 0) return fates;
+    const result = await runner.execute<{ id: number; present: boolean; merged_into: number | null; target_present: boolean | null }>(sql`
+      SELECT o.id, b.id IS NOT NULL AS present, m.target_book_id AS merged_into, t.id IS NOT NULL AS target_present
+      FROM unnest(${sql.param([...new Set(bookIds)])}::int[]) AS o(id)
+      LEFT JOIN books b ON b.id = o.id
+      LEFT JOIN book_merges m ON m.source_book_id = o.id
+      LEFT JOIN books t ON t.id = m.target_book_id
+    `);
+    for (const row of result.rows) {
+      fates.set(Number(row.id), { exists: row.present, mergedInto: row.merged_into === null ? null : Number(row.merged_into) });
+    }
+    for (const row of result.rows) {
+      if (row.merged_into !== null && !fates.has(Number(row.merged_into))) {
+        fates.set(Number(row.merged_into), { exists: row.target_present === true, mergedInto: null });
+      }
+    }
+    return fates;
   }
 
   /**

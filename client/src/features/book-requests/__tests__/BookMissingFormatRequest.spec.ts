@@ -1,7 +1,7 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
-import type { BookDetail, BookRequestAvailability, LinkedBookSummary } from '@bookorbit/types'
+import { Permission, type BookDetail, type BookRequestAvailability, type LinkedBookSummary } from '@bookorbit/types'
 
 const state = vi.hoisted(() => ({
   api: vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(),
@@ -24,8 +24,13 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/lib/api', () => ({ api: state.api }))
 vi.mock('vue-sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError, warning: state.toastWarning } }))
-vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRouter: () => ({ push: state.push }) }))
-vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: state.hasPermission }) }))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRouter: () => ({ push: state.push }),
+}))
+vi.mock('@/features/auth/composables/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: state.hasPermission, isDemoRestrictedAccount: computed(() => false) }),
+}))
 vi.mock('../composables/useBookRequestVisibility', () => ({
   useBookRequestVisibility: () => ({ showBookRequests: computed(() => state.showBookRequests) }),
 }))
@@ -110,7 +115,10 @@ describe('BookMissingFormatRequest', () => {
     vi.clearAllMocks()
     state.showBookRequests = true
     state.libraries = [{ id: 1, organizationMode: 'book_per_folder', allowedFormats: [] }]
-    state.defaults = { ebook: { libraryId: 5, libraryName: 'Ebooks', folderId: 1 }, audiobook: { libraryId: 6, libraryName: 'Audiobooks', folderId: 2 } }
+    state.defaults = {
+      ebook: { libraryId: 5, libraryName: 'Ebooks', folderId: 1 },
+      audiobook: { libraryId: 6, libraryName: 'Audiobooks', folderId: 2 },
+    }
     state.hasPermission.mockReturnValue(true)
     server.availability = NOTHING
     server.failed = []
@@ -199,7 +207,13 @@ describe('BookMissingFormatRequest', () => {
     await flushPromises()
 
     const [[, init]] = state.api.mock.calls.filter(([path, call]) => path === '/api/v1/book-requests' && call?.method === 'POST')
-    expect(JSON.parse(init!.body as string)).toMatchObject({ mediaKind: 'audiobook', targetBookId: 42, fromBookPage: true, title: 'Dune', language: 'en' })
+    expect(JSON.parse(init!.body as string)).toMatchObject({
+      mediaKind: 'audiobook',
+      targetBookId: 42,
+      fromBookPage: true,
+      title: 'Dune',
+      language: 'en',
+    })
     expect(state.toastSuccess).toHaveBeenCalledWith('Request submitted')
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Pending')
     expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Joins this book in Fiction')
@@ -379,7 +393,10 @@ describe('BookMissingFormatRequest', () => {
 
   it('holds the request back beside a copy that may already be this format, with Open on it and Request anyway', async () => {
     const wrapper = await render(['epub'])
-    server.submit = json({ errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: { mediaKind: 'audiobook', bookId: 2466, title: 'A Very Large Expanse of Sea' } }, false)
+    server.submit = json(
+      { errorCode: 'SUBMIT_POSSIBLY_OWNED', errorMeta: { mediaKind: 'audiobook', bookId: 2466, title: 'A Very Large Expanse of Sea' } },
+      false,
+    )
 
     await wrapper.get('[data-test="missing-format-action"]').trigger('click')
     await flushPromises()
@@ -446,5 +463,15 @@ describe('BookMissingFormatRequest', () => {
 
     expect(wrapper.find('[role="group"]').exists()).toBe(false)
     expect(state.api).not.toHaveBeenCalled()
+  })
+
+  it('offers Get complete only to somebody who may also make read-alongs', async () => {
+    expect((await render(['epub'])).find('[data-testid="get-complete"]').exists()).toBe(true)
+
+    state.hasPermission.mockImplementation((permission) => permission === Permission.BookRequestAccess)
+    const wrapper = await render(['epub'])
+
+    expect(wrapper.get('[data-test="missing-format-action"]').text()).toBe('Get audiobook')
+    expect(wrapper.find('[data-testid="get-complete"]').exists()).toBe(false)
   })
 })

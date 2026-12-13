@@ -18,7 +18,10 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverShelf: mocks.fetchShelf,
   fetchDiscoverBook: mocks.fetchBook,
 }))
-vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }))
+vi.mock('@/features/auth/composables/usePermissions', async () => {
+  const { computed } = await import('vue')
+  return { usePermissions: () => ({ hasPermission: () => true, isDemoRestrictedAccount: computed(() => false) }) }
+})
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
   useRequestLanguageDefault: () => ({ load: async () => true, resolveLanguage: () => 'en' }),
 }))
@@ -31,7 +34,15 @@ import DiscoverShelfView from '../views/DiscoverShelfView.vue'
 
 function listPage(count: number, overrides: Partial<DiscoverListPage> = {}): DiscoverListPage {
   return {
-    list: { id: '50', title: 'The Best Epic Fantasy', bookCount: 4906, voters: 27250, covers: [], tabs: ['fantasy'], fetchedAt: '2026-12-10T03:40:00.000Z' },
+    list: {
+      id: '50',
+      title: 'The Best Epic Fantasy',
+      bookCount: 4906,
+      voters: 27250,
+      covers: [],
+      tabs: ['fantasy'],
+      fetchedAt: '2026-12-10T03:40:00.000Z',
+    },
     items: Array.from({ length: count }, (_, index) => discoverItem(String(3001 + index), { rank: index + 1, votes: 1000 - index })),
     hasMore: true,
     pages: 1,
@@ -123,7 +134,14 @@ describe('Discover See all page', () => {
   })
 
   it('shows the public lists shelf as list cards', async () => {
-    mocks.fetchShelf.mockResolvedValue(grid({ id: 'public-lists', key: 'public-lists', items: [], lists: [{ id: '9', title: 'List 9', bookCount: 1, voters: 1, covers: [], tabs: [] }] }))
+    mocks.fetchShelf.mockResolvedValue(
+      grid({
+        id: 'public-lists',
+        key: 'public-lists',
+        items: [],
+        lists: [{ id: '9', title: 'List 9', bookCount: 1, voters: 1, covers: [], tabs: [] }],
+      }),
+    )
     const { wrapper } = await renderAt(DiscoverShelfView, '/discover/shelves/public-lists')
     expect(wrapper.find('[data-testid="discover-list-card"] a').attributes('href')).toBe('/discover/lists/9')
   })

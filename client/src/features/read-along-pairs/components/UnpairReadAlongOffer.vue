@@ -5,31 +5,55 @@ import { Loader2, Trash2 } from '@lucide/vue'
 import type { UnpairEbookResponse } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { errorMessage } from '@/lib/api-json'
 import { deleteReadAlongFile } from '../api/read-along-pairs.api'
+import { installReadAlongMarksMessages, READ_ALONG_MARKS_ROOT } from '../i18n'
+
+installReadAlongMarksMessages()
 
 /**
  * Shown after an unpair that left read-alongs made from the unpaired ebook. They keep working on
- * their own, so nothing is deleted unless the person asks for it here.
+ * their own, so nothing is deleted unless the person asks for it here and confirms, since a
+ * deleted file is gone for good.
  */
 const props = defineProps<{ result: UnpairEbookResponse }>()
 const emit = defineEmits<{ done: [deleted: boolean] }>()
 
 const { t } = useI18n()
 const deleting = ref(false)
+const confirming = ref(false)
 const error = ref<string | null>(null)
+/** Files already deleted, so a retry after a partial failure only asks for the rest. */
+const deletedIds = ref(new Set<number>())
 
 const count = computed(() => props.result.readAlongs.length)
 const names = computed(() => props.result.readAlongs.map((file) => file.filename).join(', '))
+const remaining = computed(() => props.result.readAlongs.filter((file) => !deletedIds.value.has(file.fileId)))
+const remainingNames = computed(() => remaining.value.map((file) => file.filename).join(', '))
+
+function handleAskDelete(): void {
+  if (deleting.value) return
+  confirming.value = true
+}
+
+function handleCancelDelete(): void {
+  confirming.value = false
+}
 
 async function handleDelete(): Promise<void> {
   if (deleting.value) return
   deleting.value = true
   error.value = null
   try {
-    for (const file of props.result.readAlongs) await deleteReadAlongFile(file.fileId)
+    for (const file of remaining.value) {
+      await deleteReadAlongFile(file.fileId)
+      deletedIds.value = new Set([...deletedIds.value, file.fileId])
+    }
+    confirming.value = false
     emit('done', true)
   } catch (reason) {
+    confirming.value = false
     error.value = errorMessage(reason, 'tools.readAlong.errors.deleteReadAlong')
   } finally {
     deleting.value = false
@@ -53,7 +77,7 @@ function handleKeep(): void {
         variant="destructive"
         :disabled="deleting"
         data-testid="unpair-delete-read-along"
-        @click="handleDelete"
+        @click="handleAskDelete"
       >
         <Loader2 v-if="deleting" class="animate-spin" aria-hidden="true" />
         <Trash2 v-else aria-hidden="true" />
@@ -63,5 +87,15 @@ function handleKeep(): void {
         {{ t('tools.readAlong.unpair.keep', { count }) }}
       </Button>
     </div>
+    <ConfirmDialog
+      :open="confirming"
+      :title="t(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.title`, { count: remaining.length })"
+      :description="t(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.description`, { names: remainingNames })"
+      :confirm-label="t(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.confirm`, { count: remaining.length })"
+      :cancel-label="t(`${READ_ALONG_MARKS_ROOT}.unpairConfirm.cancel`, { count: remaining.length })"
+      :busy="deleting"
+      @confirm="handleDelete"
+      @cancel="handleCancelDelete"
+    />
   </div>
 </template>

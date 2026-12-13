@@ -1,6 +1,12 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
-import { BOOK_LINK_MAX_MEMBERS, LINK_GROUP_FULL_ERROR_CODE, LINK_GROUP_NOT_EDITABLE_ERROR_CODE, type BookLinkGroup } from '@bookorbit/types';
+import {
+  BOOK_LINK_MAX_MEMBERS,
+  LINK_GROUP_FULL_ERROR_CODE,
+  LINK_GROUP_NOT_EDITABLE_ERROR_CODE,
+  Permission,
+  type BookLinkGroup,
+} from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -13,6 +19,11 @@ import type { BookLinkDto, BookLinkLeadDto } from './dto/book-link.dto';
 const LINK_EVENT = 'book_link';
 
 export type SameWorkLinkOutcome = 'linked' | 'already_linked' | 'linked_elsewhere' | 'group_full';
+
+/** What the link routes require (`LibraryEditMetadata`), for work done on a person's behalf outside a request. */
+export function canEditBookLinks(user: { isSuperuser: boolean; permissions?: readonly string[] | null }): boolean {
+  return user.isSuperuser || (user.permissions ?? []).includes(Permission.LibraryEditMetadata);
+}
 
 /** One message whatever the cause and however many members, so a refusal reveals nothing about a hidden book. */
 function notEditable(): ConflictException {
@@ -92,9 +103,16 @@ export class BookLinkService {
    * for. The new book joins the shelf book's group, or a new group led by the shelf book. Nothing
    * changes when the two are already linked, when the new book is already in another group (two
    * groups are never merged without a person), or when the group is full. A null user records a
-   * link nobody asked for, such as one the scanner makes.
+   * link nobody asked for, such as one the scanner makes. `checkedMembers`, given when linking on a
+   * person's behalf, is every book that person was found able to edit: the group is read again under
+   * the link lock and a member outside that set refuses the link, as linking by hand does.
    */
-  async linkSameWork(shelfBookId: number, newBookId: number, userId: number | null): Promise<SameWorkLinkOutcome> {
+  async linkSameWork(
+    shelfBookId: number,
+    newBookId: number,
+    userId: number | null,
+    checkedMembers?: ReadonlySet<number>,
+  ): Promise<SameWorkLinkOutcome> {
     const outcome = await this.repository.transaction(async (tx): Promise<{ kind: SameWorkLinkOutcome; groupId?: number; members?: number[] }> => {
       const memberships = await this.repository.findMemberships([shelfBookId, newBookId], tx);
       const shelf = memberships.find((row) => row.bookId === shelfBookId);
@@ -103,6 +121,7 @@ export class BookLinkService {
       if (fresh) return { kind: 'linked_elsewhere' };
 
       const members = shelf ? await this.repository.findMemberIds([shelf.groupId], tx) : [shelfBookId];
+      if (checkedMembers && members.some((id) => !checkedMembers.has(id))) throw notEditable();
       if (members.length >= BOOK_LINK_MAX_MEMBERS) return { kind: 'group_full' };
       const groupId = shelf?.groupId ?? (await this.repository.createGroup(tx, shelfBookId, userId));
       await this.repository.addMembers(tx, groupId, shelf ? [newBookId] : [shelfBookId, newBookId], userId);
@@ -116,6 +135,24 @@ export class BookLinkService {
       `[${LINK_EVENT}] [end] groupId=${outcome.groupId} bookId=${newBookId} shelfBookId=${shelfBookId} userId=${userId} bookCount=${outcome.members!.length} - book linked to the same work on the shelf`,
     );
     return 'linked';
+  }
+
+  /**
+   * `linkSameWork` on a person's behalf, with the checks linking by hand has: the permission to
+   * edit book details, editor access to both books and to every edition already in the shelf
+   * book's group.
+   */
+  async linkSameWorkAs(shelfBookId: number, newBookId: number, user: RequestUser): Promise<SameWorkLinkOutcome> {
+    if (!canEditBookLinks(user)) throw new ForbiddenException(`Missing permission: ${Permission.LibraryEditMetadata}`);
+    await this.bookService.verifyBookAccess(shelfBookId, user, 'editor');
+    await this.bookService.verifyBookAccess(newBookId, user, 'editor');
+    const groupIds = [...new Set((await this.repository.findMemberships([shelfBookId])).map((row) => row.groupId))];
+    const members = groupIds.length > 0 ? await this.repository.findMemberIds(groupIds) : [];
+    await this.verifyEditable(
+      members.filter((id) => id !== shelfBookId && id !== newBookId),
+      user,
+    );
+    return this.linkSameWork(shelfBookId, newBookId, user.id, new Set([...members, shelfBookId, newBookId]));
   }
 
   async setLead(groupId: number, dto: BookLinkLeadDto, user: RequestUser): Promise<BookLinkGroup> {

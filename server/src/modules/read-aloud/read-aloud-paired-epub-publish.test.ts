@@ -101,10 +101,12 @@ describe('ReadAloudPresenter with a paired ebook', () => {
       findBookTitle: vi.fn().mockResolvedValue('Circe'),
       queuePositions: vi.fn(),
     };
-    const job = await new ReadAloudPresenter(jobs as never).present(jobRow({ status: 'completed', input: PAIRED_INPUT }), OWNER);
+    const opens = { canOpen: vi.fn().mockResolvedValue(true) };
+    const job = await new ReadAloudPresenter(jobs as never, opens as never).present(jobRow({ status: 'completed', input: PAIRED_INPUT }), OWNER);
     expect(job.input.epubBookId).toBe(40);
     expect(job.epubBookTitle).toBe('Circe');
     expect(jobs.findBookTitle).toHaveBeenCalledWith(40);
+    expect(opens.canOpen).toHaveBeenCalledWith(40, OWNER);
   });
 
   it('hides the ebook title from a viewer who cannot open that ebook', async () => {
@@ -117,6 +119,7 @@ describe('ReadAloudPresenter with a paired ebook', () => {
     const blocked = { canOpen: vi.fn().mockResolvedValue(false) };
     const hidden = await new ReadAloudPresenter(jobs as never, blocked as never).present(jobRow({ status: 'completed', input: PAIRED_INPUT }), other);
     expect(hidden.epubBookTitle).toBeNull();
+    expect(hidden.input.epubBookId).toBeUndefined();
     expect(blocked.canOpen).toHaveBeenCalledWith(40, other);
     expect(jobs.findBookTitle).not.toHaveBeenCalled();
     const allowed = { canOpen: vi.fn().mockResolvedValue(true) };

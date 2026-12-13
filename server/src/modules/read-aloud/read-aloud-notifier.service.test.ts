@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { NotificationType } from '@bookorbit/types';
+import { NotificationType, Permission } from '@bookorbit/types';
 
 import { ReadAloudNotifier, type ReadAloudOutcome } from './read-aloud-notifier.service';
 import { JOB_ID, jobRow, OWNER } from './test-helpers';
@@ -21,7 +21,7 @@ function makeNotifier(options: { bookTitle?: string | null; user?: unknown } = {
     books as never,
     jobChanges as never,
   );
-  return { notifier, notifications, users, books, gateway, jobChanges };
+  return { notifier, notifications, users, books, gateway, jobChanges, presenter };
 }
 
 describe('ReadAloudNotifier.notify', () => {
@@ -92,6 +92,35 @@ describe('ReadAloudNotifier.notify', () => {
   });
 });
 
+describe('ReadAloudNotifier.notifyRefused', () => {
+  it('tells the person a read-along never started, in words the client can translate, with a way to set the language', async () => {
+    const editor = { ...OWNER, permissions: [...OWNER.permissions, Permission.LibraryEditMetadata] };
+    const { notifier, notifications } = makeNotifier({ user: editor });
+    await notifier.notifyRefused(20, 'language_required', OWNER.id);
+    expect(notifications.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: NotificationType.ReadAloudFailed,
+        actionUrl: '/book/20/edit',
+        meta: { jobId: null, bookId: 20, bookTitle: 'The Hobbit', errorCode: 'language_required' },
+        scope: { kind: 'user', userId: OWNER.id },
+      }),
+    );
+  });
+
+  it('points somebody who may not edit details at the book itself', async () => {
+    const { notifier, notifications } = makeNotifier({ user: { ...OWNER, permissions: [Permission.LibraryGenerateReadAloud] } });
+    await notifier.notifyRefused(20, 'language_required', OWNER.id);
+    expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ actionUrl: '/book/20' }));
+  });
+
+  it('says nothing to somebody who can no longer reach the book', async () => {
+    const { notifier, notifications, books } = makeNotifier();
+    books.verifyBookAccess.mockRejectedValue(new NotFoundException());
+    await notifier.notifyRefused(20, 'language_required', OWNER.id);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+});
+
 describe('ReadAloudNotifier.pushUpdate', () => {
   it('stops pushing to a requester who lost the book, and re-checks one who has it only once a minute', async () => {
     vi.useFakeTimers();
@@ -109,6 +138,12 @@ describe('ReadAloudNotifier.pushUpdate', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows the requester the job as their own account may see it, so a paired ebook is judged by their access', async () => {
+    const { notifier, presenter } = makeNotifier();
+    await notifier.pushUpdate(jobRow());
+    expect(presenter.present).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: OWNER.id, permissions: OWNER.permissions }));
   });
 
   it('stops pushing to a requester whose permission was revoked', async () => {
