@@ -21,7 +21,7 @@ function makeNotifier(options: { bookTitle?: string | null; user?: unknown } = {
     books as never,
     jobChanges as never,
   );
-  return { notifier, notifications, users, books, gateway, jobChanges };
+  return { notifier, notifications, users, books, gateway, jobChanges, presenter };
 }
 
 describe('ReadAloudNotifier.notify', () => {
@@ -109,6 +109,12 @@ describe('ReadAloudNotifier.pushUpdate', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows the requester the job as their own account may see it, so a paired ebook is judged by their access', async () => {
+    const { notifier, presenter } = makeNotifier();
+    await notifier.pushUpdate(jobRow());
+    expect(presenter.present).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: OWNER.id, permissions: OWNER.permissions }));
   });
 
   it('stops pushing to a requester whose permission was revoked', async () => {

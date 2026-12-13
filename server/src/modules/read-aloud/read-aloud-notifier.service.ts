@@ -35,7 +35,8 @@ const ACCESS_RECHECK_MS = 60_000;
 @Injectable()
 export class ReadAloudNotifier {
   private readonly logger = new Logger(ReadAloudNotifier.name);
-  private readonly visibleUntil = new Map<string, number>();
+  /** A requester who may still see a book, kept for a minute so progress pushes do not reload them. */
+  private readonly visibleUntil = new Map<string, { until: number; user: RequestUser }>();
 
   constructor(
     private readonly jobs: ReadAloudJobRepository,
@@ -56,8 +57,9 @@ export class ReadAloudNotifier {
     this.jobsChanged(row.requestedByUserId, kind === 'state');
     if (row.requestedByUserId == null) return;
     try {
-      if (!(await this.requesterStillSees(row.requestedByUserId, row.bookId))) return;
-      const job = await this.presenter.present(row, { id: row.requestedByUserId, isSuperuser: false });
+      const requester = await this.requesterStillSeeing(row.requestedByUserId, row.bookId);
+      if (!requester) return;
+      const job = await this.presenter.present(row, requester);
       this.gateway.emitJobUpdated(row.requestedByUserId, job);
     } catch (error) {
       this.warn('push', row.id, error);
@@ -92,14 +94,16 @@ export class ReadAloudNotifier {
    * The requester may have lost the permission, the account or the book since the job started; the
    * socket they opened before that stays connected. A positive answer is reused for a minute.
    */
-  private async requesterStillSees(userId: number, bookId: number): Promise<boolean> {
+  private async requesterStillSeeing(userId: number, bookId: number): Promise<RequestUser | null> {
     const key = `${userId}:${bookId}`;
     const now = Date.now();
-    if ((this.visibleUntil.get(key) ?? 0) > now) return true;
-    for (const [cached, until] of this.visibleUntil) if (until <= now) this.visibleUntil.delete(cached);
-    const allowed = await this.maySee(await this.users.findByIdWithPermissions(userId), bookId);
-    if (allowed) this.visibleUntil.set(key, now + ACCESS_RECHECK_MS);
-    return allowed;
+    const cached = this.visibleUntil.get(key);
+    if (cached && cached.until > now) return cached.user;
+    for (const [entry, value] of this.visibleUntil) if (value.until <= now) this.visibleUntil.delete(entry);
+    const user = await this.users.findByIdWithPermissions(userId);
+    if (!user || !(await this.maySee(user, bookId))) return null;
+    this.visibleUntil.set(key, { until: now + ACCESS_RECHECK_MS, user });
+    return user;
   }
 
   private async maySee(user: RequestUser | null, bookId: number): Promise<boolean> {

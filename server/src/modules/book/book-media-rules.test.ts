@@ -1,9 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import type { SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { AUDIO_FORMAT_LIST, EBOOK_FORMAT_LIST, type GroupRule } from '@bookorbit/types';
 
-import { READ_ALONG_BOOK_STATES_SETTING_KEY } from '../read-aloud-pairs/read-along-book-states.store';
+import { books } from '../../db/schema';
+import { READ_ALONG_BOOK_STATES_SETTING_KEY, READ_ALONG_BOOK_STATES_VERSION } from '../read-aloud-pairs/read-along-book-states.store';
 import { mediaKindsRuleToSql, readAlongStateRuleToSql } from './book-media-rules';
 import { BookQueryBuilder } from './book-query-builder.service';
 import { validateGroupRule } from './utils/group-rule.validator';
@@ -15,51 +16,66 @@ function render(clause: SQL | undefined): { sql: string; params: unknown[] } {
   return { sql: query.sql.replace(/\s+/g, ' '), params: query.params };
 }
 
-const SNAPSHOT_SET =
-  /"books"\."id" = ANY\(ARRAY\( SELECT jsonb_array_elements_text\(rabs\.value::jsonb -> \$\d+\)::int FROM app_settings rabs WHERE rabs\.key = \$\d+ \)\)/;
+const VISIBLE = sql`SELECT ${books.id} FROM ${books} WHERE ${books.libraryId} in (14, 16)`;
+const VERSIONED = /rabs\.key = \$\d+ AND rabs\.value::jsonb ->> 'version' = \$\d+/;
 
 function group(field: 'mediaKinds' | 'readAlongState', operator: string, value?: string[]): GroupRule {
   return { type: 'group', join: 'AND', rules: [{ type: 'rule', field, operator, value } as never] };
 }
 
 describe('readAlongStateRuleToSql', () => {
-  it('reads the matching snapshot set once, as one array', () => {
-    const { sql, params } = render(readAlongStateRuleToSql('includesAny', ['paired']));
-    expect(sql).toMatch(SNAPSHOT_SET);
-    expect(params).toEqual(['paired', READ_ALONG_BOOK_STATES_SETTING_KEY]);
+  it('reads ready from the built set of the current snapshot version only', () => {
+    const { sql: text, params } = render(readAlongStateRuleToSql('includesAny', ['ready'], VISIBLE));
+    expect(text).toMatch(/^"books"\."id" IN \(SELECT jsonb_array_elements_text\(rabs\.value::jsonb -> 'built'\)::int/);
+    expect(text).toMatch(VERSIONED);
+    expect(params).toEqual([READ_ALONG_BOOK_STATES_SETTING_KEY, String(READ_ALONG_BOOK_STATES_VERSION)]);
+    expect(text).not.toContain('library_id');
+  });
+
+  it('names the ebook of a pair as paired only when the user may open its audiobook, and never a built one', () => {
+    const { sql: text } = render(readAlongStateRuleToSql('includesAny', ['paired'], VISIBLE));
+    expect(text).toContain('UNION SELECT p.b FROM');
+    expect(text).toMatch(/WHERE p\.a IN \( ?SELECT "books"\."id" FROM "books" WHERE "books"\."library_id" in \(14, 16\)/);
+    expect(text).toMatch(/and not "books"\."id" IN \(SELECT jsonb_array_elements_text/);
+  });
+
+  it('offers a pair only when the user may open both sides, and never for a book already paired or built', () => {
+    const { sql: text } = render(readAlongStateRuleToSql('includesAny', ['pairable'], VISIBLE));
+    expect(text).toMatch(/WHERE s\.a IN \(.*library_id.*\) AND s\.b IN \(.*library_id.*\)/);
+    expect(text.match(/not "books"\."id" IN/g)).toHaveLength(2);
   });
 
   it('ORs the chosen states and negates them for excludesAll', () => {
-    const any = render(readAlongStateRuleToSql('includesAny', ['ready', 'pairable']));
-    expect(any.params).toEqual(['ready', READ_ALONG_BOOK_STATES_SETTING_KEY, 'pairable', READ_ALONG_BOOK_STATES_SETTING_KEY]);
-    expect(any.sql).toContain(' or ');
-    expect(render(readAlongStateRuleToSql('excludesAll', ['ready'])).sql).toMatch(/^not /);
+    expect(render(readAlongStateRuleToSql('includesAny', ['ready', 'pairable'], VISIBLE)).sql).toContain(' or ');
+    expect(render(readAlongStateRuleToSql('excludesAll', ['ready'], VISIBLE)).sql).toMatch(/^not /);
   });
 
   it('matches nothing or everything for an empty list, and refuses other operators and values', () => {
-    expect(render(readAlongStateRuleToSql('includesAny', [])).sql).toBe('1 = 0');
-    expect(render(readAlongStateRuleToSql('excludesAll', [])).sql).toBe('1 = 1');
-    expect(() => readAlongStateRuleToSql('eq', ['ready'])).toThrow(BadRequestException);
-    expect(() => readAlongStateRuleToSql('includesAny', ['readAlongReady'])).toThrow(BadRequestException);
+    expect(render(readAlongStateRuleToSql('includesAny', [], VISIBLE)).sql).toBe('1 = 0');
+    expect(render(readAlongStateRuleToSql('excludesAll', [], VISIBLE)).sql).toBe('1 = 1');
+    expect(() => readAlongStateRuleToSql('eq', ['ready'], VISIBLE)).toThrow(BadRequestException);
+    expect(() => readAlongStateRuleToSql('includesAny', ['readAlongReady'], VISIBLE)).toThrow(BadRequestException);
   });
 });
 
 describe('mediaKindsRuleToSql', () => {
   it('matches ebook and audio content files by the shared format lists', () => {
-    const ebook = render(mediaKindsRuleToSql('includesAny', ['ebook']));
+    const ebook = render(mediaKindsRuleToSql('includesAny', ['ebook'], VISIBLE));
     expect(ebook.sql).toContain("media_bf.role = 'content'");
     expect(ebook.params).toEqual([[...EBOOK_FORMAT_LIST]]);
-    expect(render(mediaKindsRuleToSql('includesAny', ['audiobook'])).params).toEqual([[...AUDIO_FORMAT_LIST]]);
+    expect(render(mediaKindsRuleToSql('includesAny', ['audiobook'], VISIBLE)).params).toEqual([[...AUDIO_FORMAT_LIST]]);
   });
 
-  it('counts both from one record holding both kinds or from the cross-record snapshot set', () => {
-    const { sql, params } = render(mediaKindsRuleToSql('includesAny', ['both']));
-    expect(params).toEqual([[...EBOOK_FORMAT_LIST], [...AUDIO_FORMAT_LIST], 'both', READ_ALONG_BOOK_STATES_SETTING_KEY]);
-    expect(sql).toMatch(/^\(\(exists .* and exists .*\) or "books"\."id" = ANY/);
+  it('counts both from one record holding both kinds, or from a pair or exact match whose two sides the user may open', () => {
+    const { sql: text, params } = render(mediaKindsRuleToSql('includesAny', ['both'], VISIBLE));
+    expect(params.slice(0, 2)).toEqual([[...EBOOK_FORMAT_LIST], [...AUDIO_FORMAT_LIST]]);
+    expect(text).toMatch(/^\(\(exists .* and exists .*\) or "books"\."id" IN/);
+    expect(text).toMatch(/p\.a IN \(.*library_id.*\) AND p\.b IN \(.*library_id.*\)/);
+    expect(text).toMatch(/WHERE s\.flag AND s\.a IN/);
   });
 
   it('refuses unknown values', () => {
-    expect(() => mediaKindsRuleToSql('includesAny', ['comic'])).toThrow(BadRequestException);
+    expect(() => mediaKindsRuleToSql('includesAny', ['comic'], VISIBLE)).toThrow(BadRequestException);
   });
 });
 
@@ -67,10 +83,10 @@ describe('BookQueryBuilder with the read-along fields', () => {
   const builder = new BookQueryBuilder({} as never, {} as never);
   const ctx = { accessibleLibraryIds: [14, 16], userId: 7 };
 
-  it('builds both fields inside the library scope every caller shares', () => {
-    const where = render(builder.buildWhere(group('readAlongState', 'includesAny', ['ready']), ctx));
+  it('scopes the counterpart to every library the user may open, not only the one browsed', () => {
+    const where = render(builder.buildWhere(group('readAlongState', 'includesAny', ['paired']), { ...ctx, implicitLibraryId: 14 }));
     expect(where.sql).toContain('"books"."library_id" in');
-    expect(where.sql).toMatch(SNAPSHOT_SET);
+    expect(where.sql).toMatch(/p\.a IN \( ?SELECT "books"\."id" FROM "books" WHERE "books"\."library_id" in \(\$\d+, \$\d+\)/);
     expect(render(builder.buildWhere(group('mediaKinds', 'excludesAll', ['audiobook']), ctx)).sql).toContain('not exists');
   });
 });
