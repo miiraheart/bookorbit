@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
-# Puts a built BookOrbit image live. Refuses any image whose commit the gate did not pass.
+# Puts a built BookOrbit image live. Refuses any image whose commit the gate did not pass or that is not merged
+# into the live branch on GitHub.
 # Usage: bookorbit-deploy <image tag, for example 3.12.0-gate1> [--check]
-#   --check  runs every refusal check and stops before changing anything.
+#        bookorbit-deploy --resume
+#   --check   runs every refusal check and stops before changing anything.
+#   --resume  finishes a deploy that was interrupted after the switch: records it if the new image runs healthy on
+#             the right database, otherwise switches back to the image that was live before it.
 set -euo pipefail
-TAG="${1:?image tag}"
-CHECK="${2:-}"
+TAG="${1:?image tag, or --resume}"
+MODE="${2:-}"
+[ "$TAG" != "--resume" ] || MODE=--resume
+case "$TAG" in --resume) ;; -*) echo "REFUSED: give the image tag first"; exit 1 ;; esac
+case "$MODE" in "" | --check | --resume) ;; *) echo "REFUSED: unknown option $MODE: use --check or --resume"; exit 1 ;; esac
 APP="${BOOKORBIT_APP_DIR:-$HOME/apps/docker/bookorbit}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 LOGS="$FORK_HOME/gate-logs"
 REPO="$FORK_HOME/bookorbit"
+STATE="$LOGS/deploy.state"
 LIVE_BRANCH=audibox/3.12.0
 q() { docker exec bookorbit-db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"$1\""; }
 refuse() { echo "REFUSED: $1"; exit 1; }
@@ -20,60 +28,175 @@ running_image() { docker inspect bookorbit --format '{{.Image}}'; }
 settled_on() {
   [ "$(docker inspect bookorbit --format '{{.State.Running}} {{.State.Health.Status}}' 2>/dev/null)" = "true healthy" ] && [ "$(running_image)" = "$1" ]
 }
+wait_settled() { for _ in $(seq 1 "$2"); do settled_on "$1" && return 0; sleep 3; done; settled_on "$1"; }
+
+# Asks the running server process itself, with its own environment: which database it is connected to, or whether
+# its read-aloud worker is busy. Prints one line and never the address, the password or the token.
+ID_QUERY="select current_database() || '|' || (select oid from pg_database where datname = current_database())::text || '|' || extract(epoch from pg_postmaster_start_time())::text || '|' || (select system_identifier from pg_control_system())::text"
+app_probe() {
+  local owner
+  owner=$(docker exec bookorbit sh -c 'for p in /proc/[0-9]*; do [ "${p#/proc/}" != "$$" ] || continue; if grep -q dist/main.js "$p/cmdline" 2>/dev/null; then stat -c %u:%g "$p"; break; fi; done') || return 1
+  [ -n "$owner" ] || { echo "none: no running server process"; return 1; }
+  docker exec -i -u "$owner" -e PROBE="$1" -e ID_QUERY="$ID_QUERY" bookorbit node - <<'JS'
+const fs = require('fs');
+let env;
+for (const pid of fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
+  try {
+    if (!fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('dist/main.js')) continue;
+    env = Object.fromEntries(fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean).map((e) => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
+    break;
+  } catch {}
+}
+const fail = (why) => { console.log(`none: ${why}`); process.exit(3); };
+if (!env) fail('the environment of the server process cannot be read');
+if (process.env.PROBE === 'database') {
+  if (!env.DATABASE_URL) fail('the server process has no database address');
+  const { Client } = require('/app/node_modules/pg');
+  const client = new Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  client.connect().then(() => client.query(process.env.ID_QUERY)).then((r) => { console.log(Object.values(r.rows[0])[0]); return client.end(); }).catch((e) => fail(e.name));
+} else {
+  const url = env.READ_ALOUD_WORKER_URL?.trim().replace(/\/$/, '');
+  const token = env.READ_ALOUD_WORKER_TOKEN?.trim();
+  if (!url || !token) { console.log('idle: no worker configured'); process.exit(0); }
+  fetch(`${url}/health`, { headers: { Authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.timeout(5000) })
+    .then((r) => (r.ok ? r.json() : fail(`worker answered ${r.status}`)))
+    .then((h) => console.log(h.activeJobId ? 'busy: the worker is running a job' : 'idle'))
+    .catch((e) => fail(e.name));
+}
+JS
+}
+# The database the dump, the checks and the record use is the one in bookorbit-db. It must be the one the running
+# server uses, or a backup of the wrong database would look valid.
+same_database() {
+  local app db
+  app=$(app_probe database) || { echo "the server's database cannot be read ($app)"; return 1; }
+  db=$(q "$ID_QUERY") || { echo "bookorbit-db cannot be read"; return 1; }
+  [ -n "$db" ] && [ "$app" = "$db" ] || { echo "the server uses another database than bookorbit-db"; return 1; }
+}
+# Work that a switch would cut off. A query that fails refuses; it never counts as nothing running. Queued
+# read-aloud jobs due within the next 20 minutes count, since the server would hand one to the worker any moment.
+assert_idle() {
+  local moving running due worker
+  moving=$(q "select count(*) from book_requests where status in ('downloading','importing','searching')") || refuse "cannot read book requests"
+  [ "$moving" = 0 ] || refuse "$moving book requests are in flight"
+  running=$(q "select count(*) from read_aloud_jobs where status = 'processing'") || refuse "cannot read read-aloud jobs"
+  [ "$running" = 0 ] || refuse "$running read-aloud jobs are being processed"
+  due=$(q "select count(*) from read_aloud_jobs where status = 'queued' and paused_at is null and cancel_requested = false and next_attempt_at < now() + interval '20 minutes'") || refuse "cannot read read-aloud jobs"
+  [ "$due" = 0 ] || refuse "$due read-aloud jobs are queued and due: pause them or wait"
+  worker=$(app_probe worker) || refuse "cannot ask the read-aloud worker whether it is busy ($worker)"
+  case "$worker" in idle*) ;; *) refuse "read-aloud worker: $worker" ;; esac
+}
+record() {
+  echo "$(date -u +%FT%TZ) $1" >> "$LOGS/deploys.log"
+  tail -1 "$LOGS/deploys.log"
+}
+# The record of a deploy in progress, written before anything changes and kept until it ends one way or the other.
+# phase is forward until a rollback is decided, then rolling-back: a resume never turns a decided rollback into a
+# recorded deploy.
+write_state() {
+  printf 'phase=%s\nnew=%s\nold=%s\nsha=%s\noldsha=%s\ntag=%s\nstamp=%s\ndump=%s\nbefore=%s\n' \
+    "$1" "$NEW" "$OLD" "$SHA" "$OLDSHA" "$TAG" "$stamp" "$dump" "$before" > "$STATE.tmp"
+  mv "$STATE.tmp" "$STATE"
+}
+read_state() { sed -n "s/^$1=//p" "$STATE"; }
+close_state() { mv "$STATE" "$LOGS/deploy.state.$1-$stamp"; }
+# A previous image that already runs healthy (the switch never happened) is left as it is: only the live tag and
+# the local live branch are put back.
+roll_back() {
+  echo "NOT HEALTHY ($1): switching back to the previous image"
+  write_state rolling-back
+  docker tag "$OLD" bookorbit-custom:3.12.0
+  [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$OLDSHA"
+  settled_on "$OLD" || bring_up || echo "the compose command failed while switching back"
+  local db=""
+  if wait_settled "$OLD" 60 && db=$(same_database); then
+    record "rolled back from ${NEW:7:12} commit $SHA to ${OLD:7:12} commit $OLDSHA reason \"$1\" dump $dump"
+    close_state rolled-back
+    echo "rolled back to ${OLD:7:12}. Note: migrations that already ran are not undone; the dump is $dump"
+  else
+    echo "ROLLBACK NOT CONFIRMED: the app is not healthy on ${OLD:7:12}${db:+, or $db}. Look at it now, then run bookorbit-deploy --resume. The dump is $dump"
+  fi
+  exit 5
+}
+# The new image is watched until the first five minutes of its current run are over, and only the error lines of
+# those five minutes count: a resume days later must not roll back a release for an error logged long after it
+# started. A log that cannot be read is never taken for a clean one: the deploy stays recorded as in progress.
+STARTUP_SECONDS=300
+finish() {
+  local started stop log
+  sleep 20
+  started=$(docker inspect bookorbit --format '{{.State.StartedAt}}') && stop=$(date -u -d "$started" +%s) \
+    || { echo "LOG NOT READ: cannot read when the container started. Nothing recorded: run bookorbit-deploy --resume"; exit 6; }
+  stop=$(( stop + STARTUP_SECONDS ))
+  [ "$(date -u +%s)" -ge "$stop" ] || sleep $(( stop - $(date -u +%s) ))
+  settled_on "$NEW" || roll_back "state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null) image=$(running_image | cut -c8-19)"
+  log=$(docker logs --since "$started" --until "$stop" bookorbit 2>&1) \
+    || { echo "LOG NOT READ: the startup log of the new image cannot be read. Nothing recorded: run bookorbit-deploy --resume"; exit 6; }
+  errors=$(grep -cE '"level":(50|60)' <<< "$log" || true)
+  [ "$errors" = 0 ] || roll_back "errors=$errors in the log"
+  reason=$(same_database) || roll_back "$reason"
+  # Pointed at the new image again before the record, so it never names an image the next recreation would not start.
+  docker tag "$NEW" bookorbit-custom:3.12.0
+  [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" = "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$SHA"
+  record "live image ${NEW:7:12} tag $TAG commit $SHA replaced ${OLD:7:12} commit $OLDSHA rollback bookorbit-custom:rollback-$stamp dump $dump migrations $before->$(q "select count(*) from drizzle.__drizzle_migrations")$1"
+  close_state deployed
+  echo "DEPLOYED. $LIVE_BRANCH here at ${SHA:0:9}, merged on GitHub."
+}
+# A deploy watches the new image for up to eight minutes after the switch, so it must not start within ten minutes
+# of the nightly updater (04:15 to 05:10 UTC).
+assert_window() { t=$(date -u +%H%M); { [ "$t" -lt 0405 ] || [ "$t" -gt 0510 ]; } || refuse "too close to the nightly updater"; }
 
 # One deploy at a time, from the first check to the last line of the log.
 exec 8>>"$LOGS/deploy.lock"
 flock -n 8 || refuse "another deploy is running"
 
+if [ "$MODE" = "--resume" ]; then
+  [ -f "$STATE" ] || refuse "no interrupted deploy is recorded"
+  NEW=$(read_state new); OLD=$(read_state old); SHA=$(read_state sha); OLDSHA=$(read_state oldsha)
+  TAG=$(read_state tag); stamp=$(read_state stamp); dump=$(read_state dump); before=$(read_state before)
+  phase=$(read_state phase)
+  [ -n "$NEW" ] && [ -n "$OLD" ] && [ -n "$SHA" ] && [ -n "$stamp" ] || refuse "the record $STATE is damaged: look at it and at the running app"
+  echo "resuming the deploy of ${NEW:7:12} commit ${SHA:0:9} over ${OLD:7:12} commit ${OLDSHA:0:9} (phase ${phase:-forward})"
+  [ "$phase" != rolling-back ] || roll_back "a rollback was already decided before the interruption"
+  if wait_settled "$NEW" 20; then finish " (recorded by --resume)"; else roll_back "found after an interruption: state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null || echo none) image=$(running_image 2>/dev/null | cut -c8-19)"; fi
+  exit 0
+fi
+[ ! -f "$STATE" ] || refuse "the deploy of tag $(read_state tag) was interrupted (recorded in $STATE): run bookorbit-deploy --resume first"
+
 NEW=$(docker image inspect "bookorbit-custom:$TAG" --format '{{.Id}}' 2>/dev/null) || refuse "no image bookorbit-custom:$TAG"
 SHA=$(docker image inspect "$NEW" --format '{{index .Config.Labels "fork.commit"}}')
 [ -n "$SHA" ] || refuse "image has no commit label: build it with bookorbit-build"
 tail -1 "$LOGS/$SHA.log" 2>/dev/null | grep -q "^GATE PASS $SHA" || refuse "the gate did not pass for commit $SHA"
-OLD=$(docker inspect bookorbit --format '{{.Image}}')
+git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/origin/$LIVE_BRANCH" || refuse "cannot read $LIVE_BRANCH from GitHub, so the merge cannot be proven"
+git -C "$REPO" merge-base --is-ancestor "$SHA" "origin/$LIVE_BRANCH" || refuse "commit $SHA is not merged into $LIVE_BRANCH on GitHub: merge its pull request first"
+OLD=$(running_image)
 [ "$OLD" != "$NEW" ] || refuse "that image is already live"
 OLDSHA=$(docker image inspect "$OLD" --format '{{index .Config.Labels "fork.commit"}}' 2>/dev/null || true)
 [ -n "$OLDSHA" ] || OLDSHA=$(git -C "$REPO" rev-parse "$LIVE_BRANCH")
 git -C "$REPO" merge-base --is-ancestor "$OLDSHA" "$SHA" || refuse "commit $SHA does not contain what is live ($OLDSHA): it would drop live changes"
 [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -ge 5 ] || refuse "less than 5G free on /"
-t=$(date -u +%H%M); { [ "$t" -lt 0415 ] || [ "$t" -gt 0510 ]; } || refuse "too close to the nightly updater"
-moving=$(q "select count(*) from book_requests where status in ('downloading','importing','searching')")
-[ "$moving" = 0 ] || refuse "$moving book requests are in flight"
-reading=$(q "select count(*) from read_aloud_jobs where status in ('processing','queued')")
-[ "$reading" = 0 ] || refuse "$reading read-aloud jobs are queued or in progress"
-if [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] && git -C "$REPO" worktree list --porcelain | grep -qx "branch refs/heads/$LIVE_BRANCH"; then
+assert_window
+reason=$(same_database) || refuse "$reason"
+assert_idle
+worktrees=$(git -C "$REPO" worktree list --porcelain)
+if [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] && grep -qx "branch refs/heads/$LIVE_BRANCH" <<< "$worktrees"; then
   refuse "$LIVE_BRANCH is checked out in a worktree, so it cannot be moved to $SHA: switch that worktree to another branch first"
 fi
 echo "checks passed: image ${NEW:7:12} commit ${SHA:0:9} replaces ${OLD:7:12} commit ${OLDSHA:0:9}"
-[ "$CHECK" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
+[ "$MODE" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
 
-stamp=$(date -u +%Y%m%d%H%M)
+stamp=$(date -u +%Y%m%d%H%M%S)
 dump="$APP/backups/bookorbit-db-before-$TAG-$stamp.dump"
 docker exec bookorbit-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$dump"
 [ "$(docker exec -i bookorbit-db pg_restore -l < "$dump" | grep -c 'TABLE DATA')" -gt 100 ] || refuse "the database dump looks incomplete: $dump"
+docker exec -i bookorbit-db pg_restore -f /dev/null < "$dump" || refuse "the database dump cannot be read to the end: $dump"
 before=$(q "select count(*) from drizzle.__drizzle_migrations")
+assert_idle
+[ "$(running_image)" = "$OLD" ] || refuse "the live container changed while the dump ran"
+assert_window
 docker tag "$OLD" "bookorbit-custom:rollback-$stamp"
+write_state forward
 docker tag "$NEW" bookorbit-custom:3.12.0
-roll_back() {
-  echo "NOT HEALTHY ($1): switching back to the previous image"
-  docker tag "$OLD" bookorbit-custom:3.12.0
-  bring_up || echo "the compose command failed while switching back"
-  for i in $(seq 1 60); do settled_on "$OLD" && break; sleep 3; done
-  if settled_on "$OLD"; then
-    echo "rolled back to ${OLD:7:12}. Note: migrations that already ran are not undone; the dump is $dump"
-  else
-    echo "ROLLBACK NOT CONFIRMED: the app is not healthy on ${OLD:7:12}. Look at it now. The dump is $dump"
-  fi
-  exit 5
-}
 bring_up || roll_back "the compose command failed"
-for i in $(seq 1 60); do settled_on "$NEW" && break; sleep 3; done
-sleep 20
-settled_on "$NEW" || roll_back "state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null) image=$(running_image | cut -c8-19)"
-errors=$(docker logs bookorbit 2>&1 | grep -cE '"level":(50|60)' || true)
-[ "$errors" = 0 ] || roll_back "errors=$errors in the log"
-[ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" = "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$SHA"
-{
-  echo "$(date -u +%FT%TZ) live image ${NEW:7:12} tag $TAG commit $SHA replaced ${OLD:7:12} commit $OLDSHA rollback bookorbit-custom:rollback-$stamp dump $dump migrations $before->$(q "select count(*) from drizzle.__drizzle_migrations")"
-} >> "$LOGS/deploys.log"
-tail -1 "$LOGS/deploys.log"
-echo "DEPLOYED. $LIVE_BRANCH now at ${SHA:0:9}. Push it to the public fork from the Mac."
+wait_settled "$NEW" 60 || roll_back "state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null) image=$(running_image | cut -c8-19)"
+finish ""

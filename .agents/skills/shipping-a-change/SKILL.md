@@ -24,12 +24,13 @@ The live branch is `audibox/3.12.0`. Nothing reaches it except through a pull re
 
 The commands live in `scripts/fork/host` and are installed on the server's path:
 
-- `bookorbit-gate <worktree>`: runs the gate on that worktree's commit, writes the verdict to the gate logs.
-- `bookorbit-build <worktree> <tag>`: builds the image, only for a commit with a gate pass, and labels the image with that commit.
-- `bookorbit-deploy <tag> --check`: every refusal check, changing nothing. Without `--check` it dumps the database, keeps the previous image as a rollback tag, switches, waits for health, and switches back by itself if the app is unhealthy.
-- `bookorbit-status`: what is live, and for each branch its tip, its gate verdict and whether it is on GitHub. Generated from git, the gate logs and the running container.
+- `bookorbit-gate <worktree | commit>`: runs the gate on that commit in a container that sees only a copy of the commit and its own step logs, and writes the verdict to the gate logs. It runs `gate.sh` and reads `scripts/fork/known-upstream-failures.txt` from the live branch on GitHub, never from the judged commit, so a change to either counts once it is merged. Only this runner may waive a listed test, only while the file is the one of the upstream tag and only when it passes a rerun; the pull request runner waives nothing.
+- `bookorbit-build <worktree | commit> <tag>`: builds the image from the commit as git stores it, only for a commit with a gate pass, and labels the image with that commit.
+- `bookorbit-deploy <tag> --check`: every refusal check, changing nothing. The commit must be merged into the live branch on GitHub, the running server must use the database in `bookorbit-db`, and no book request or read-aloud job may be running or due. Without `--check` it dumps the database, keeps the previous image as a rollback tag, records the deploy in progress, switches, waits for health on that exact image, watches it until its first five minutes are over, and switches back by itself if the app is unhealthy, logs errors in those five minutes or uses another database. It does not start within ten minutes of the nightly updater.
+- `bookorbit-deploy --resume`: after an interrupted deploy (the others refuse while one is recorded): carries on a rollback that was already decided; otherwise records the deploy if the new image runs healthy on the right database, with no errors in its first five minutes, and switches back to the image that was live before it if not.
+- `bookorbit-status`: what is live, and for each branch its tip, its gate verdict and whether it is on GitHub. Generated from git, the gate logs and the running container. It also says when a deploy was interrupted.
 
-Before a deploy: verify on a copy with real data. After: check the app, then push the live branch to the public fork.
+The order is: merge the pull request on GitHub, fetch on the server, `bookorbit-gate` on the merged commit, `bookorbit-build`, then `bookorbit-deploy`. Before a deploy: verify on a copy with real data. After: check the app.
 
 ## 4. Report
 

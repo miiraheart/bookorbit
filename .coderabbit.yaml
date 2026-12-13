@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# The fork's live branches are audibox/<version>, not the default branch: review every pull request into them.
+# inheritance keeps the settings chosen in the app for every key this file does not set.
+inheritance: true
+reviews:
+  auto_review:
+    base_branches:
+      - "^audibox/.*$"
