@@ -71,7 +71,7 @@ function setup(
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
   const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
-  const links = { linkSameWorkAs: vi.fn(() => 'linked') };
+  const links = { linkSameWorkAs: vi.fn(() => 'linked'), canLinkSameWorkAs: vi.fn(() => true) };
   const books = {
     visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
   };
@@ -313,15 +313,35 @@ describe('BookCompletionService', () => {
     it('skips the link it may not make for a book the requester cannot edit, then pairs and builds', async () => {
       const state = { paired: null as number | null };
       const { service, links, pairs, rows } = setup(state);
-      links.linkSameWorkAs.mockRejectedValue(new ForbiddenException('You do not have editor access to this library'));
+      links.canLinkSameWorkAs.mockReturnValue(false);
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
-      expect(rows.get(1)).toMatchObject({ state: 'linking', reason: 'LINK_SKIPPED_NO_ACCESS' });
-
-      await service.advance(rows.get(1)!);
-      expect(links.linkSameWorkAs).toHaveBeenCalledTimes(1);
+      expect(links.linkSameWorkAs).not.toHaveBeenCalled();
       expect(pairs.pair).toHaveBeenCalled();
       expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'LINK_SKIPPED_NO_ACCESS' });
+    });
+
+    it('never walks back to linking when a later step saves another reason, such as a worker that is down', async () => {
+      const state = { paired: 10 as number | null };
+      const { service, links, builds, rows } = setup(state);
+      links.canLinkSameWorkAs.mockReturnValue(false);
+      builds.build.mockRejectedValue(new ServiceUnavailableException('down'));
+      rows.set(1, row({ ...onShelf, state: 'pairing' }));
+      const seen: string[] = [];
+      for (let pass = 0; pass < 3; pass++) {
+        await service.advance(rows.get(1)!);
+        seen.push(rows.get(1)!.state);
+      }
+      expect(seen).toEqual(['pairing', 'pairing', 'pairing']);
+      expect(links.linkSameWorkAs).not.toHaveBeenCalled();
+    });
+
+    it('lets the next pass decide when a refusal still races past the check', async () => {
+      const { service, links, rows } = setup();
+      links.linkSameWorkAs.mockRejectedValueOnce(new ForbiddenException('You do not have editor access to this library'));
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'linking', reason: null });
     });
 
     it('still asks a person when linking fails for any other reason', async () => {

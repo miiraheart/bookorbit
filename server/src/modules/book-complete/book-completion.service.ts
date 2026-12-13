@@ -21,7 +21,14 @@ import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.servic
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
 import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
-import { LINK_SKIPPED_NO_ACCESS, nextCompletionStep, NO_PERMISSION_READ_ALONG, readAlongProgress, type CompletionSnapshot } from './completion-steps';
+import {
+  LINK_SKIPPED_NO_ACCESS,
+  LINK_SKIPPED_NO_PERMISSION,
+  nextCompletionStep,
+  NO_PERMISSION_READ_ALONG,
+  readAlongProgress,
+  type CompletionSnapshot,
+} from './completion-steps';
 
 const TICK_MS = 60_000;
 
@@ -169,8 +176,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       } catch (error) {
         // A book or a group member this person cannot edit: the same refusal as linking by hand, and
         // pairing needs no link, so it is skipped and said, the rest goes on.
+        // Access changed between the check and the write: the next pass reads the skip afresh.
         if (error instanceof ForbiddenException || error instanceof NotFoundException || error instanceof ConflictException) {
-          await this.save(row, { ...ids, state: 'linking', reason: LINK_SKIPPED_NO_ACCESS });
+          await this.save(row, { ...ids, state: 'linking', reason: null });
           return;
         }
         await this.save(row, { ...ids, state: 'attention', reason: this.refusal('LINK_REFUSED', error) }, true);
@@ -243,11 +251,19 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       readAlongMade,
       epubFileId,
       bothLandedAt: row.bothLandedAt,
-      mayLink: user !== null && canEditBookLinks(user),
-      linkRefused: row.reason === LINK_SKIPPED_NO_ACCESS,
+      linkSkip:
+        both && ebookBookId !== audiobookBookId && !linked && !ebookRequest && !audiobookRequest
+          ? await this.linkSkipFor(ebookBookId, audiobookBookId, user)
+          : null,
       mayReadAlong: user !== null && canGenerateReadAlong(user),
       now: this.now(),
     };
+  }
+
+  /** Why this person cannot make the link now, decided every pass so a later reason never hides it. */
+  private async linkSkipFor(shelfBookId: number, newBookId: number, user: RequestUser | null): Promise<CompletionSnapshot['linkSkip']> {
+    if (!user || !canEditBookLinks(user)) return LINK_SKIPPED_NO_PERMISSION;
+    return (await this.links.canLinkSameWorkAs(shelfBookId, newBookId, user)) ? null : LINK_SKIPPED_NO_ACCESS;
   }
 
   /**

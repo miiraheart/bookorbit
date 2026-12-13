@@ -143,6 +143,23 @@ export class BookLinkService {
    * book's group.
    */
   async linkSameWorkAs(shelfBookId: number, newBookId: number, user: RequestUser): Promise<SameWorkLinkOutcome> {
+    const checked = await this.checkSameWorkAs(shelfBookId, newBookId, user);
+    return this.linkSameWork(shelfBookId, newBookId, user.id, checked);
+  }
+
+  /** Whether `linkSameWorkAs` would pass its checks for this person now. Writes nothing. */
+  async canLinkSameWorkAs(shelfBookId: number, newBookId: number, user: RequestUser): Promise<boolean> {
+    try {
+      await this.checkSameWorkAs(shelfBookId, newBookId, user);
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException || error instanceof ConflictException) return false;
+      throw error;
+    }
+  }
+
+  /** The checks of linking by hand; the books found editable, for the locked write to hold to. */
+  private async checkSameWorkAs(shelfBookId: number, newBookId: number, user: RequestUser): Promise<Set<number>> {
     if (!canEditBookLinks(user)) throw new ForbiddenException(`Missing permission: ${Permission.LibraryEditMetadata}`);
     await this.bookService.verifyBookAccess(shelfBookId, user, 'editor');
     await this.bookService.verifyBookAccess(newBookId, user, 'editor');
@@ -152,7 +169,7 @@ export class BookLinkService {
       members.filter((id) => id !== shelfBookId && id !== newBookId),
       user,
     );
-    return this.linkSameWork(shelfBookId, newBookId, user.id, new Set([...members, shelfBookId, newBookId]));
+    return new Set([...members, shelfBookId, newBookId]);
   }
 
   async setLead(groupId: number, dto: BookLinkLeadDto, user: RequestUser): Promise<BookLinkGroup> {

@@ -224,6 +224,21 @@ describe('BookLinkService.linkSameWorkAs', () => {
     expect(repository.addMembers).not.toHaveBeenCalled();
   });
 
+  it('answers whether the person may make that link, with the same checks and without writing', async () => {
+    const { service, repository, bookService } = makeService();
+    repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);
+    repository.findMemberIds.mockResolvedValue([5, 77]);
+    await expect(service.canLinkSameWorkAs(5, 6, EDITOR)).resolves.toBe(true);
+    await expect(service.canLinkSameWorkAs(5, 6, REQUESTER)).resolves.toBe(false);
+    bookService.verifyBookAccess.mockImplementation((bookId: number) =>
+      bookId === 77 ? Promise.reject(new NotFoundException()) : Promise.resolve(),
+    );
+    await expect(service.canLinkSameWorkAs(5, 6, EDITOR)).resolves.toBe(false);
+    bookService.verifyBookAccess.mockRejectedValue(new Error('database is gone'));
+    await expect(service.canLinkSameWorkAs(5, 6, EDITOR)).rejects.toThrow('database is gone');
+    expect(repository.addMembers).not.toHaveBeenCalled();
+  });
+
   it('refuses a member that joined the group after the check, read again under the link lock', async () => {
     const { service, repository } = makeService();
     repository.findMemberships.mockResolvedValue([{ bookId: 5, groupId: 40, leadBookId: 5 }]);
