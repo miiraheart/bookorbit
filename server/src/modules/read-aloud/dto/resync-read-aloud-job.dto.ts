@@ -2,7 +2,9 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsDefined,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   MaxLength,
@@ -68,6 +70,9 @@ export class ReadAloudDecisionsDto {
 }
 
 export class ResyncReadAloudJobDto {
+  // ValidateNested skips an undefined value, so a body without decisions needs its own refusal.
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => ReadAloudDecisionsDto)
   decisions!: ReadAloudDecisionsDto;
