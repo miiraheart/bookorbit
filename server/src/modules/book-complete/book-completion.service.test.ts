@@ -340,4 +340,14 @@ describe('BookCompletionService', () => {
     const [line] = await service.list(USER);
     expect(line).toMatchObject({ ebook: { requestId: 11, bookId: null }, audiobook: { bookId: 20 }, paired: false });
   });
+
+  it('reads an account loaded without a permission list as one with no rights, never as a crash', async () => {
+    const bare = { id: 7, isSuperuser: false } as unknown as RequestUser;
+    const { service, links, pairs, rows } = setup({ user: bare });
+    rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
+    await service.advance(rows.get(1)!);
+    expect(links.linkSameWorkAs).not.toHaveBeenCalled();
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
+  });
 });

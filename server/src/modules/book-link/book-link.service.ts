@@ -21,8 +21,8 @@ const LINK_EVENT = 'book_link';
 export type SameWorkLinkOutcome = 'linked' | 'already_linked' | 'linked_elsewhere' | 'group_full';
 
 /** What the link routes require (`LibraryEditMetadata`), for work done on a person's behalf outside a request. */
-export function canEditBookLinks(user: Pick<RequestUser, 'isSuperuser' | 'permissions'>): boolean {
-  return user.isSuperuser || user.permissions.includes(Permission.LibraryEditMetadata);
+export function canEditBookLinks(user: { isSuperuser: boolean; permissions?: readonly string[] | null }): boolean {
+  return user.isSuperuser || (user.permissions ?? []).includes(Permission.LibraryEditMetadata);
 }
 
 /** One message whatever the cause and however many members, so a refusal reveals nothing about a hidden book. */
