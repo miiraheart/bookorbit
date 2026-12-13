@@ -23,6 +23,14 @@ const canGetComplete = useGetCompleteAccess()
 const shownActions = computed(() => props.actions.filter((action) => action !== 'complete' || canGetComplete.value))
 
 const ICONS = { ebook: BookOpen, audiobook: Headphones, both: Layers, complete: Sparkles } as const
+
+function handleSelectPage() {
+  emit('selectPage')
+}
+
+function handleClear() {
+  emit('clear')
+}
 </script>
 
 <template>
@@ -35,10 +43,10 @@ const ICONS = { ebook: BookOpen, audiobook: Headphones, both: Layers, complete: 
     <span class="px-2 text-sm font-medium" aria-live="polite" data-testid="bulk-request-count">{{
       t(`${BULK_REQUEST_MESSAGE_ROOT}.selected`, { count })
     }}</span>
-    <Button v-if="canSelectPage" variant="ghost" size="sm" data-testid="bulk-select-page" @click="emit('selectPage')">{{
+    <Button v-if="canSelectPage" variant="ghost" size="sm" data-testid="bulk-select-page" @click="handleSelectPage">{{
       t(`${BULK_REQUEST_MESSAGE_ROOT}.selectPage`)
     }}</Button>
-    <Button v-if="count > 0" variant="ghost" size="sm" data-testid="bulk-clear" @click="emit('clear')">{{
+    <Button v-if="count > 0" variant="ghost" size="sm" data-testid="bulk-clear" @click="handleClear">{{
       t(`${BULK_REQUEST_MESSAGE_ROOT}.clear`)
     }}</Button>
     <span class="flex-1" />

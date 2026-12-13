@@ -11,11 +11,15 @@ const props = defineProps<{ item: Pick<DiscoverItem, 'key' | 'title' | 'authors'
 
 const { t } = useI18n()
 const hidden = useDiscoverHidden()
+
+function handleHideBook() {
+  hidden.hideBook(props.item)
+}
 </script>
 
 <template>
   <DropdownMenuSeparator />
-  <DropdownMenuItem data-testid="discover-hide-book" @click="hidden.hideBook(props.item)">
+  <DropdownMenuItem data-testid="discover-hide-book" @click="handleHideBook">
     <EyeOff class="size-4" aria-hidden="true" />
     {{ t(`${DISCOVER_MESSAGE_ROOT}.hidden.notInterested`) }}
   </DropdownMenuItem>

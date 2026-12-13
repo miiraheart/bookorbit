@@ -41,7 +41,17 @@ export default defineConfigWithVueTs(
       'src/features/book/components/DeleteBookDialog.vue',
       'src/components/browse-header/*.vue',
       'src/features/api-keys/**/*.vue',
+      'src/features/reader/comfort/**/*.vue',
+      'src/features/reader/media-overlay/**/*.vue',
+      'src/features/read-along-pairs/**/*.vue',
+      'src/features/bulk-request/**/*.vue',
+      'src/features/tools/read-along/**/*.vue',
+      'src/features/goodreads/**/*.vue',
+      'src/features/discover/**/*.vue',
+      'src/features/book-requests/components/BookMissingFormatRequest.vue',
     ],
+    // Being rewritten on the open branch BO-fork-audit-highs: they join once it is merged.
+    ignores: ['src/features/reader/comfort/components/CustomThemeEditor.vue', 'src/features/reader/comfort/components/ReadAlongSettings.vue'],
     rules: { 'vue/v-on-handler-style': ['error', ['method', 'inline']] },
   },
 

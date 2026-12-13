@@ -52,6 +52,10 @@ function handleRequest(kind: BookRequestMediaKind) {
 function handleToggle() {
   if (bulk) bulk.selection.toggle(bulk.payloadFor(props.item))
 }
+
+function handleQuickHide() {
+  hidden.hideBook(props.item)
+}
 </script>
 
 <template>
@@ -76,7 +80,7 @@ function handleToggle() {
             :aria-label="dt('hidden.notInterested')"
             :title="dt('hidden.notInterested')"
             data-testid="discover-quick-hide"
-            @click.stop="hidden.hideBook(item)"
+            @click.stop="handleQuickHide"
           >
             <EyeOff class="size-[12cqi]" aria-hidden="true" />
           </button>
@@ -112,7 +116,12 @@ function handleToggle() {
           <span class="truncate">{{ dt('ratings', { count: item.ratingsCount }) }}</span>
         </template>
       </p>
-      <p v-if="item.originalTitle" class="truncate text-[10px] leading-4 text-muted-foreground" :title="item.originalTitle" data-testid="discover-original-title">
+      <p
+        v-if="item.originalTitle"
+        class="truncate text-[10px] leading-4 text-muted-foreground"
+        :title="item.originalTitle"
+        data-testid="discover-original-title"
+      >
         {{ dt('originalTitle', { title: item.originalTitle }) }}
       </p>
       <p v-if="also" class="truncate text-[10px] leading-4 text-muted-foreground" :title="also" data-testid="discover-also">{{ also }}</p>

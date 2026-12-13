@@ -35,6 +35,10 @@ function handleDismiss(): void {
 function handleUndismiss(): void {
   emit('undismiss', props.candidate.ebookBookId)
 }
+
+function handleSelectCandidate(): void {
+  handleSelect({ ebookBookId: props.candidate.ebookBookId, ebookFileId: props.candidate.ebookFileId })
+}
 </script>
 
 <template>
@@ -52,7 +56,7 @@ function handleUndismiss(): void {
         :checked="selectedFileId === candidate.ebookFileId"
         :aria-label="t('tools.readAlong.candidate.choose', { title: candidate.title })"
         :data-testid="`pair-candidate-select-${candidate.ebookFileId}`"
-        @change="handleSelect({ ebookBookId: candidate.ebookBookId, ebookFileId: candidate.ebookFileId })"
+        @change="handleSelectCandidate"
       />
       <div class="min-w-0 flex-1 space-y-1">
         <p class="truncate text-sm font-medium text-foreground" dir="auto">{{ candidate.title }}</p>

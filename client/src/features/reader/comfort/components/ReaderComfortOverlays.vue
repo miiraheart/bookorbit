@@ -11,6 +11,10 @@ const { ct } = useComfortI18n()
 
 /** The page colour laid over the text outside the band, so the dimming matches every theme. */
 const shade = computed(() => `color-mix(in srgb, ${props.pageBg} 72%, transparent)`)
+
+function handleBackToNarration() {
+  emit('backToNarration')
+}
 </script>
 
 <template>
@@ -45,7 +49,7 @@ const shade = computed(() => `color-mix(in srgb, ${props.pageBg} 72%, transparen
       type="button"
       class="absolute bottom-28 left-1/2 z-[46] flex -translate-x-1/2 items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 focus-visible:ring-offset-2"
       data-testid="back-to-narration"
-      @click="emit('backToNarration')"
+      @click="handleBackToNarration"
     >
       <LocateFixed :size="16" aria-hidden="true" />
       {{ ct('readAlong.backToNarration') }}
