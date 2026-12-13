@@ -42,7 +42,12 @@ export function fragmentId(reference: string | null | undefined): string | null 
   if (!reference) return null
   const hash = reference.indexOf('#')
   const id = hash >= 0 ? reference.slice(hash + 1) : ''
-  return id ? decodeURIComponent(id) : null
+  if (!id) return null
+  try {
+    return decodeURIComponent(id)
+  } catch {
+    return id
+  }
 }
 
 export function blockOf(node: Node): Element | null {
