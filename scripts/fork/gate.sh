@@ -55,6 +55,50 @@ if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
     [ "$waived" = 1 ] || echo "[FAIL] listed upstream tests failed three reruns too, so the code they test is broken: $(echo $bad)"
   fi
 fi
+
+# Every server/test/*.e2e-spec.ts file against the throwaway Postgres named by FORK_GATE_DB_URL (pgvector pg18),
+# each on a freshly reset and migrated database. Without one the step fails: no commit passes untested SQL.
+# known-database-failures.txt names, with its bead and reason, a file that is not run (*) or a test that may fail;
+# each entry is printed every run. Any other failure, and any error outside a test, fails the step.
+database_cases() {
+  [ -n "${FORK_GATE_DB_URL:-}" ] || { echo "error: no database. Set FORK_GATE_DB_URL to a throwaway Postgres (pgvector pg18) whose database name ends in _e2e"; return 1; }
+  local list="${FORK_GATE_DB_LIST:-scripts/fork/known-database-failures.txt}" dir="$OUT/database-cases" f name entry ok=1 files=0 total=0 failures=0
+  mkdir -p "$dir" "$dir/data"
+  command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
+  export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
+    JWT_REFRESH_EXPIRES_IN=7d BOOKS_PATH=../local/data APP_URL=http://localhost:6263 APP_DATA_PATH="$dir/data"
+  for f in server/test/*.e2e-spec.ts; do
+    f=${f#server/}; name=$(basename "$f" .e2e-spec.ts)
+    entry=$(awk -F'\t' -v f="$f" '$1 == f && $2 == "*" {print $3 ": " $4}' "$list")
+    if [ -n "$entry" ]; then echo "[NOT RUN] $f ($entry)"; continue; fi
+    files=$((files + 1))
+    pnpm run e2e:db:prepare > "$dir/$name.prepare.log" 2>&1 || { echo "[FAIL] $f: the database could not be reset and migrated"; tail -5 "$dir/$name.prepare.log"; ok=0; continue; }
+    (cd server && npx vitest run --config vitest.config.e2e.ts "$f" --reporter=default --reporter=json --outputFile.json="$dir/$name.json") > "$dir/$name.log" 2>&1
+    # One line per failed test ("describe > test"), or "FILE <message>" for an error outside any test.
+    node -e '
+      const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      for (const t of r.testResults) {
+        const failed = t.assertionResults.filter((a) => a.status === "failed");
+        for (const a of failed) console.log([...a.ancestorTitles, a.title].join(" > "));
+        if (t.status === "failed" && failed.length === 0) console.log("FILE " + (t.message || "failed").split("\n")[0]);
+      }
+      console.error(`counted ${r.numTotalTests}`);
+    ' "$dir/$name.json" > "$dir/$name.failed" 2> "$dir/$name.count" || { echo "[FAIL] $f: no test report (see $dir/$name.log)"; tail -5 "$dir/$name.log"; ok=0; continue; }
+    total=$((total + $(sed -n 's/^counted //p' "$dir/$name.count")))
+    while IFS= read -r t; do
+      failures=$((failures + 1))
+      entry=$(awk -F'\t' -v f="$f" -v t="$t" '$1 == f && $2 == t {print $3 ": " $4}' "$list")
+      if [ -n "$entry" ]; then echo "[LISTED] $f > $t ($entry)"; else echo "[FAIL] $f > $t"; ok=0; fi
+    done < "$dir/$name.failed"
+    awk -F'\t' -v f="$f" '$1 == f && $2 != "*" {print $2}' "$list" | while IFS= read -r t; do
+      grep -qxF "$t" "$dir/$name.failed" || echo "[NOTE] $f > $t is listed but passed: remove it from $list"
+    done
+  done
+  echo "Database Test Files $files run, Tests $total, failed $failures (listed failures excepted: see above)"
+  [ "$ok" = 1 ]
+}
+step "database cases"          . database_cases
+grep -E '^\[(NOT RUN|LISTED|NOTE)\]' "$log"
 step "client wording"          client node ./scripts/validate-locales.mjs
 step "client styles"           client node ./scripts/validate-styles.mjs
 step "client lint"             client sh -c "npx oxlint src && npx eslint src --max-warnings 0"

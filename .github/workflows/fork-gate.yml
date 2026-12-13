@@ -20,7 +20,21 @@ jobs:
   gate:
     name: Fork gate
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: bookorbit
+          POSTGRES_PASSWORD: bookorbit
+          POSTGRES_DB: bookorbit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U bookorbit"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +50,7 @@ jobs:
           FORK_GATE_OUT: ${{ runner.temp }}/fork-gate
           # This run is the check that stands in for the tests the server runner waives: it waives nothing.
           FORK_GATE_WAIVABLE: ""
+          FORK_GATE_DB_URL: postgres://bookorbit:bookorbit@localhost:5432/bookorbit_e2e
         run: bash scripts/fork/gate.sh 4
 
       - name: Keep the step logs

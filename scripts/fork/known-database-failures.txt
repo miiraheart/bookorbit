@@ -1,0 +1,4 @@
+# Database cases (server/test/*.e2e-spec.ts) the gate does not run, or tests in them that may fail. Tab separated:
+# file, then "*" (the file is not run) or the failing test as "describe > test", then the bead, then the reason.
+# Every entry is printed every run; a listed test that passes again is reported so its line is removed.
+# The server runner reads this list from the live branch, so a change here counts once it is merged.
