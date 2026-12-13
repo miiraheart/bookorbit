@@ -65,7 +65,6 @@ export const FR: typeof EN = {
   completions: {
     title: 'Livres complets',
     description: 'Chaque livre demandé en version complète : son ebook et son livre audio, reliés, associés et transformés en lecture synchronisée.',
-    empty: 'Aucun livre demandé en version complète pour l’instant.',
     ebook: 'Ebook',
     audiobook: 'Livre audio',
     paired: 'Associés',
@@ -123,12 +122,10 @@ export const FR: typeof EN = {
       READ_ALONG_CANCELLED: 'La lecture synchronisée a été annulée.',
       EXPIRED: 'Abandonné : ce n’était toujours pas terminé un mois après la demande. Redemandez pour recommencer.',
     },
-    openBook: 'Ouvrir le livre',
   },
   autoBuild: {
     label: 'Créer automatiquement la lecture synchronisée des nouvelles paires ebook et livre audio',
     hint: 'À chaque association d’un ebook à un livre audio, sa lecture synchronisée est mise en file. Les paires faites avant l’activation ne sont pas touchées.',
-    saved: 'Enregistré',
     failed: 'Impossible d’enregistrer le réglage',
   },
 }
