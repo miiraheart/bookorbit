@@ -111,7 +111,7 @@ const readerState = useReaderState()
 const {
   state,
   activeMode,
-  isDark,
+  pageIsDark,
   applyToRenderer,
   setFontSize,
   setLineHeight,
@@ -1459,7 +1459,7 @@ onUnmounted(() => {
     v-else
     class="fixed inset-0 flex overflow-hidden"
     :style="
-      shouldApplyStyles ? { background: activeMode.bg, colorScheme: isDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
+      shouldApplyStyles ? { background: activeMode.bg, colorScheme: pageIsDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
     "
   >
     <div class="relative isolate flex min-w-0 flex-1 flex-col">

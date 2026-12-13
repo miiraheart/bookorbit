@@ -18,6 +18,7 @@ import {
 } from '@bookorbit/types'
 import { themes } from '../constants/themes'
 import { resolveTheme } from '../../comfort/lib/custom-themes'
+import { isDarkPage } from '../../comfort/lib/contrast'
 import type { Theme, ThemeMode } from '../constants/themes'
 import { MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE } from '../../media-overlay/lib/media-overlay-highlight'
 import { readerFontScaleDeclarations } from '../lib/publisher-font-sizes'
@@ -130,6 +131,8 @@ export function useReaderState() {
     const theme = currentTheme.value
     return isDark.value ? theme.dark : theme.light
   })
+  /** Dark by the page actually shown: a dark theme picked with the switch on light is still dark. */
+  const pageIsDark = computed(() => isDarkPage(activeMode.value.bg))
 
   function generateCSS(): string {
     const {
@@ -148,12 +151,12 @@ export function useReaderState() {
     const mode = activeMode.value
     const theme = currentTheme.value
     const lightMode = theme.light
-    const dark = isDark.value
+    const dark = pageIsDark.value
     // Force bg whenever dark mode is active OR the light theme uses a non-white background.
     // Styles are applied unconditionally (no prefers-color-scheme wrappers) so the app's
     // own light/dark toggle takes precedence over the OS-level preference. Without this,
     // iOS in Dark Mode always matches prefers-color-scheme:dark and ignores the app setting.
-    const forceBg = dark || lightMode.bg !== '#ffffff'
+    const forceBg = isDark.value || lightMode.bg !== '#ffffff'
 
     // Weight and slant are set on body alone. Descendants inherit the family so bold and
     // italic runs render from the chosen typeface, but keep their own weight and slant, so
@@ -414,6 +417,7 @@ export function useReaderState() {
     fixedLayoutSpread,
     currentTheme,
     activeMode,
+    pageIsDark,
     themes,
     generateCSS,
     applyToRenderer,

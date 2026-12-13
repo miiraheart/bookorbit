@@ -16,6 +16,13 @@ export function relativeLuminance(hex: string): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 }
 
+const DARK_PAGE_LUMINANCE = 0.2
+
+/** Whether a page of this background reads as dark, whatever light or dark switch chose it. */
+export function isDarkPage(bg: string): boolean {
+  return relativeLuminance(bg) < DARK_PAGE_LUMINANCE
+}
+
 export function contrastRatio(a: string, b: string): number {
   const la = relativeLuminance(a)
   const lb = relativeLuminance(b)

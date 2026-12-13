@@ -500,7 +500,7 @@ const stepperButtonClass =
           :custom-themes="comfort.customThemes"
           :theme-name="state.themeName"
           @save="emit('updateComfort', { customThemes: $event })"
-          @select="emit('update', { themeName: $event })"
+          @select="selectTheme"
         />
       </div>
 
