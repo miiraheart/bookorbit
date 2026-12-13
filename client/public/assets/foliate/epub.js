@@ -969,6 +969,18 @@ class MediaOverlay extends EventTarget {
     this.#release()
     this.#reported = null
   }
+  // BookOrbit: the chapter being narrated, read-only, for the lyrics view: its narrated items in
+  // order and a fresh copy of its document (the page may show another chapter, or none yet).
+  narratedChapter() {
+    const section = this.book.sections[this.#sectionIndex]
+    if (!this.#entries || !section?.createDocument || section.mediaOverlay !== this.#lastMediaOverlayItem) return null
+    return {
+      sectionIndex: this.#sectionIndex,
+      href: section.id,
+      items: this.#entries.flatMap((entry) => entry.items.map(({ text, sentence }) => ({ text, sentence }))),
+      loadDocument: () => section.createDocument(),
+    }
+  }
   // BookOrbit: where narration is, for time left: the position inside this chapter's own audio
   // span (from its SMIL clips), and the book's `media:duration` figures around it. Undefined (no
   // event) while a seek or a new file is under way, null when the chapter's length is unknown.

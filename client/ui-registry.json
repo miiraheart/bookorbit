@@ -555,6 +555,7 @@
     "src/features/reader/comfort/components/HighlightColorPicker.vue",
     "src/features/reader/comfort/components/ReadAlongDisplayPanel.vue",
     "src/features/reader/comfort/components/ReadAlongLyrics.vue",
+    "src/features/reader/comfort/components/ReadAlongLyricsLine.vue",
     "src/features/reader/comfort/components/ReadAlongSettings.vue",
     "src/features/reader/comfort/components/ReaderComfortOverlays.vue",
     "src/features/reader/comfort/components/ReaderThemeGrid.vue",

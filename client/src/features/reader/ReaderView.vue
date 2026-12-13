@@ -53,7 +53,8 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
-import { fragmentId, lyricsLines, type LyricsLine } from './comfort/lib/lyrics'
+import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
+import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
 import type { ReaderState } from './epub/composables/useReaderState'
@@ -984,21 +985,33 @@ const lyricsFontFamily = computed(() => {
   return family && isCustomFontCssFamily(family) ? `'${family}', sans-serif` : family
 })
 
-async function loadLyricsLines(section: number): Promise<LyricsLine[]> {
-  const playlist = await loadMediaOverlayPlaylist()
-  const contents = getRenderer()?.getContents?.() ?? []
-  const doc = contents.find((content) => content.index === section)?.doc ?? null
-  const fragments = (playlist?.items ?? [])
-    .filter((item) => item.sectionIndex === section && item.textFragment)
-    .map((item) => `${item.textHref}#${item.textFragment}`)
-  return lyricsLines(doc, fragments)
-}
+const lyrics = useLyricsChapter({
+  active: () => readerComfort.lyricsActive.value,
+  sectionIndex: () => mediaOverlay.currentSectionIndex.value,
+  fragment: () => mediaOverlay.currentFragment.value,
+  narratedChapter: () => getMediaOverlay()?.narratedChapter() ?? null,
+})
+const lyricsFollowPaused = ref(false)
+watch(readerComfort.lyricsActive, () => (lyricsFollowPaused.value = false))
+const showBackToNarration = computed(() => readerComfort.showBackToNarration.value || (readerComfort.lyricsActive.value && lyricsFollowPaused.value))
+const lyricsHighlight = computed(() =>
+  lyricsHighlightCss({
+    comfort: readerComfort.comfort.value,
+    themeHighlight: readerState.currentTheme.value.highlight ?? null,
+    page: { fg: activeMode.value.fg, bg: activeMode.value.bg, link: activeMode.value.link },
+  }),
+)
 
 function jumpToLyricsLine(fragment: string) {
-  const section = mediaOverlay.currentSectionIndex.value
+  const section = lyrics.chapter.value?.sectionIndex ?? null
   const id = fragmentId(fragment)
   if (section === null || !id) return
   void beginNarration(section, (item) => fragmentId(item.text) === id)
+}
+
+function handleBackToNarration() {
+  if (readerComfort.lyricsActive.value) lyricsFollowPaused.value = false
+  else void readerComfort.resumeFollow()
 }
 
 const {
@@ -1514,23 +1527,28 @@ onUnmounted(() => {
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
           :page-bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
-          :show-back-to-narration="readerComfort.showBackToNarration.value"
-          @back-to-narration="readerComfort.resumeFollow"
+          :show-back-to-narration="showBackToNarration"
+          @back-to-narration="handleBackToNarration"
         />
       </div>
       <ReadAlongLyrics
         v-if="readerComfort.lyricsActive.value"
+        v-model:follow-paused="lyricsFollowPaused"
+        :chapter="lyrics.chapter.value"
         :current-fragment="mediaOverlay.currentFragment.value"
-        :section-index="mediaOverlay.currentSectionIndex.value"
-        :load-lines="loadLyricsLines"
+        :current-sentence-fragment="mediaOverlay.currentSentenceFragment.value"
+        :position="readerComfort.comfort.value.readAlongFollow"
         :font-family="lyricsFontFamily"
         :font-size="state.fontSize"
         :scale="readerComfort.comfort.value.readAlongLyricsScale"
         :line-height="state.lineHeight"
-        :fg="shouldApplyStyles ? activeMode.fg : '#000000'"
-        :bg="shouldApplyStyles ? activeMode.bg : '#ffffff'"
+        :fg="activeMode.fg"
+        :bg="activeMode.bg"
         :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
+        :highlight-css="lyricsHighlight"
+        :mark-words="lyricsMarksWords(readerComfort.comfort.value)"
         @jump="jumpToLyricsLine"
+        @toggle-chrome="onMiddleTapHandler"
       />
       <div
         v-if="isNavigationLocked && !readerComfort.followsInScroll.value"

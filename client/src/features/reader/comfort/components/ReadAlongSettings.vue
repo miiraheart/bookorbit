@@ -16,6 +16,7 @@ import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSe
 import ComfortToggleRow from './ComfortToggleRow.vue'
 import HighlightColorPicker from './HighlightColorPicker.vue'
 import { useComfortI18n } from '../i18n'
+import { useReaderDisplayBridge } from '../composables/useReaderDisplayBridge'
 
 defineProps<{
   comfort: EpubComfortSettings
@@ -25,6 +26,8 @@ defineProps<{
 const emit = defineEmits<{ update: [patch: Partial<EpubComfortSettings>] }>()
 
 const { t, ct } = useComfortI18n()
+const { controller } = useReaderDisplayBridge()
+const lyricsOffered = computed(() => !controller.value?.isFixedLayout.value)
 
 const SLEEP_CHOICES = [0, 5, 10, 15, 30, 60] as const
 const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
@@ -141,6 +144,7 @@ function setHighlightUnit(value: string) {
     />
 
     <ComfortToggleRow
+      v-if="lyricsOffered"
       :model-value="comfort.readAlongLyrics"
       :label="ct('readAlong.lyrics')"
       :hint="ct('readAlong.lyricsHint')"
@@ -148,7 +152,7 @@ function setHighlightUnit(value: string) {
     />
 
     <ReaderRangeField
-      v-if="comfort.readAlongLyrics"
+      v-if="lyricsOffered && comfort.readAlongLyrics"
       :model-value="comfort.readAlongLyricsScale"
       :min="READ_ALONG_LYRICS_SCALE_MIN"
       :max="READ_ALONG_LYRICS_SCALE_MAX"
