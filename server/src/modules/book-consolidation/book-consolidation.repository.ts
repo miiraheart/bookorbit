@@ -696,6 +696,9 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update book_requests set source_book_id = ${k}, updated_at = now() where source_book_id = ${s} ${keep}`);
     await tx.execute(sql`update upload_sessions set target_book_id = ${k}, updated_at = now() where target_book_id = ${s}`);
     await tx.execute(sql`update upload_sessions set result_book_id = ${k}, updated_at = now() where result_book_id = ${s}`);
+    // A try of the automatic read-along build names the books of its pair; it follows them, so its Jobs row keeps its subject.
+    await tx.execute(sql`update read_along_auto_builds set audiobook_book_id = ${k} where audiobook_book_id = ${s}`);
+    await tx.execute(sql`update read_along_auto_builds set ebook_book_id = ${k} where ebook_book_id = ${s}`);
     // A kept Book Dock original follows the book its copy now belongs to.
     await tx.execute(sql`update book_dock_kept_files set book_id = ${k} where book_id = ${s}`);
     // The same guide file open on both books is one import.
