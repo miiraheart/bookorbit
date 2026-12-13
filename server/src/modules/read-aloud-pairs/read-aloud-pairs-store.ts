@@ -1,3 +1,4 @@
+import { InternalServerErrorException } from '@nestjs/common';
 import type { ReadAlongPair, ReadAlongPairSource } from '@bookorbit/types';
 
 export const READ_ALOUD_PAIRS_SETTING_KEY = 'read_aloud_pairs_v1';
@@ -50,17 +51,25 @@ function parseEntry(value: unknown): ReadAlongPairEntry | null {
   };
 }
 
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} is not valid JSON`);
+  }
+}
+
 /**
  * Throws on a value it cannot read instead of starting empty: the next write would otherwise save
  * an empty store over every pair.
  */
 export function parseReadAlongPairsStore(raw: string | null | undefined): ReadAlongPairsStore {
   if (raw === null || raw === undefined || raw.trim() === '') return emptyReadAlongPairsStore();
-  const parsed = JSON.parse(raw) as unknown;
-  if (!parsed || typeof parsed !== 'object') throw new Error(`${READ_ALOUD_PAIRS_SETTING_KEY} is not an object`);
+  const parsed = parseJson(raw);
+  if (!parsed || typeof parsed !== 'object') throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} is not an object`);
   const value = parsed as Record<string, unknown>;
   if (value.version !== READ_ALOUD_PAIRS_STORE_VERSION)
-    throw new Error(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${String(value.version)}`);
+    throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${String(value.version)}`);
 
   const store = emptyReadAlongPairsStore();
   const unreadable = { pairs: {} as Record<string, unknown>, dismissed: {} as Record<string, unknown>, suggested: {} as Record<string, unknown> };

@@ -1,3 +1,4 @@
+import { InternalServerErrorException } from '@nestjs/common';
 import {
   dismissedFor,
   dismissReadAlongCandidate,
@@ -96,6 +97,12 @@ describe('read-along pairs store', () => {
     expect(() => parseReadAlongPairsStore('{not json')).toThrow();
     expect(() => parseReadAlongPairsStore(JSON.stringify({ version: 2, pairs: {} }))).toThrow(/unsupported version/);
     expect(() => parseReadAlongPairsStore('[]')).toThrow();
+  });
+
+  it('refuses an unreadable store with an HTTP exception, never a bare error', () => {
+    for (const raw of ['{not json', JSON.stringify({ version: 2, pairs: {} }), 'null']) {
+      expect(() => parseReadAlongPairsStore(raw)).toThrow(InternalServerErrorException);
+    }
   });
 });
 
