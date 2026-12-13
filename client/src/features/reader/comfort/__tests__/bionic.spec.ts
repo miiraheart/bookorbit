@@ -156,5 +156,9 @@ describe('bionic emphasis', () => {
     same.setEnd(em.nextSibling!, 3)
     expect(CFI.fromRange(onWrappers)).toBe(CFI.fromRange(same))
     expect(CFI.toRange(plain, CFI.parse(CFI.fromRange(onWrappers))).toString()).toBe('wonderful to')
+
+    onWrappers.setEnd(today, 0)
+    same.setEnd(em.nextSibling!, 1)
+    expect(CFI.fromRange(onWrappers)).toBe(CFI.fromRange(same))
   })
 })
