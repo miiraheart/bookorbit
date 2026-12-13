@@ -449,8 +449,12 @@ export class ReadAloudService {
     return row;
   }
 
+  /** The chapters quote the EPUB, so a paired ebook's report is only for someone who may open that ebook. */
   async report(jobId: string, user: RequestUser): Promise<ReadAloudJobReport> {
     const row = await this.findAccessible(jobId, user);
+    const epubBookId = (row.input as ReadAloudJobPayload).epubBookId;
+    if (epubBookId != null && !(await this.pairedEpub?.canOpen(epubBookId, user)))
+      throw new NotFoundException('This job has no alignment report yet');
     if (!row.report) throw new NotFoundException('This job has no alignment report yet');
     const stored = await this.jobs.findReportChapters(jobId);
     const chapters = stored ?? (await this.liveReportChapters(row));
