@@ -12,6 +12,8 @@ import {
 } from './book-request-bulk.service';
 
 const USER = { id: 7 } as never;
+/** Allowed to get books complete: requests and read-alongs. */
+const READ_ALONG_USER = { id: 7, isSuperuser: false, permissions: [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud] } as never;
 const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
 
 interface FakeItem {
@@ -230,7 +232,7 @@ describe('BookRequestBulkService', () => {
     const { service, completions, items } = setup({ searchMs: 1 });
     completions.start.mockRejectedValue(new Error('database is gone'));
     service.kick = () => null;
-    await service.enqueue({ action: 'complete', items: [book('A')] }, USER);
+    await service.enqueue({ action: 'complete', items: [book('A')] }, READ_ALONG_USER);
     delete (service as { kick?: unknown }).kick;
     await service.kick();
     await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
