@@ -107,6 +107,17 @@ describe('formatNarrationClock', () => {
   })
 })
 
+describe('book total from the chapter boundaries', () => {
+  it('keeps the same book total wherever narration is in the chapter', () => {
+    const at = (position: number) => narrationTimeLeft({ sectionIndex: 0, position, duration: 60.1, before: 0, after: 2999.9, total: null }, 1, null)!
+    for (const position of [0, 0.106, 30, 60.1]) {
+      const left = at(position)
+      expect(left.bookTotal).toBe(3060)
+      expect(wholeNarrationSeconds(left.bookTotal!, left.book!).total).toBe(3060)
+    }
+  })
+})
+
 describe('wholeNarrationSeconds', () => {
   it('rounds so the shown elapsed and left always add up to the shown total', () => {
     expect(wholeNarrationSeconds(153.75, 123.5)).toEqual({ elapsed: 30, left: 124, total: 154 })

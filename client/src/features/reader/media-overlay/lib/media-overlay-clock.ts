@@ -40,7 +40,8 @@ export function narrationTimeLeft(clock: MediaOverlayClock | null, rate: number,
   if (clock.after !== null) bookLeft = chapterLeft + clock.after
   else if (total !== null && clock.before !== null) bookLeft = Math.max(chapterLeft, total - clock.before - clock.position)
   const bookElapsed = bookLeft !== null && clock.before !== null ? clock.before + chapterElapsed : null
-  const bookTotal = bookElapsed !== null && bookLeft !== null ? bookElapsed + bookLeft : null
+  const fixedBookTotal = clock.before !== null && clock.after !== null ? clock.before + clock.duration + clock.after : null
+  const bookTotal = fixedBookTotal ?? (bookElapsed !== null && bookLeft !== null ? bookElapsed + bookLeft : null)
   const chapterTotal = clock.duration / rate
   const chapterLeftAtRate = chapterLeft / rate
   const bookTotalAtRate = bookTotal === null ? null : bookTotal / rate
