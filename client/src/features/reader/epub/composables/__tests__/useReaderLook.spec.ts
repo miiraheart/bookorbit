@@ -209,6 +209,34 @@ describe('books an old preset left on a light page', () => {
     reopened.close()
   })
 
+  it('keeps the account theme when only light is picked on such a book, after reopening', async () => {
+    saved({ isDark: true, themeName: 'sepia', overrideBookFormatting: false }, imprint)
+    const reader = await open()
+    await reader.look.applyUpdate({ isDark: false })
+    reader.close()
+    expect(savedBookDelta()).not.toHaveProperty('themeName')
+
+    const reopened = await open()
+    expect(reopened.state.isDark.value).toBe(false)
+    expect(reopened.state.themeName.value).toBe('sepia')
+    reopened.close()
+  })
+
+  it('keeps the font, cream and light picked one by one on an untouched book, after reopening', async () => {
+    saved({ isDark: true, overrideBookFormatting: false })
+    const reader = await open()
+    await reader.look.applyUpdate({ fontFamily: dyslexiaFont })
+    await reader.look.applyUpdate({ themeName: 'cream' })
+    await reader.look.applyUpdate({ isDark: false })
+    reader.close()
+
+    const reopened = await open()
+    expect(reopened.state.isDark.value).toBe(false)
+    expect(reopened.state.themeName.value).toBe('cream')
+    expect(reopened.state.fontFamily.value).toBe(dyslexiaFont)
+    reopened.close()
+  })
+
   it('does not mark a preset or a typography change as a page choice', async () => {
     saved({ isDark: true, overrideBookFormatting: false }, imprint)
     const reader = await open()

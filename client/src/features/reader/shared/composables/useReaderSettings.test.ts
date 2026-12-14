@@ -375,6 +375,28 @@ describe('useReaderSettings - updateBookSettings', () => {
   })
 })
 
+describe('useReaderSettings - updateBookSettings with keys to drop', () => {
+  it('drops the keys locally and sends them as unset when sync is on', async () => {
+    useAuthMock.mockReturnValue({
+      user: ref({ settings: { syncReaderPreferences: true } }),
+    })
+    apiMock.mockResolvedValue(makeFakeResponse(false, {}))
+    localStorage.setItem(`reader:book:${BOOK_FILE_ID}`, JSON.stringify({ themeName: 'cream', isDark: false }))
+    const s = useReaderSettings(BOOK_FILE_ID, 'epub')
+    await s.load()
+    apiMock.mockClear()
+
+    s.updateBookSettings({ isDark: true } as never, ['themeName'])
+
+    expect(s.bookDelta.value).toEqual({ isDark: true })
+    expect(JSON.parse(localStorage.getItem(`reader:book:${BOOK_FILE_ID}`)!)).toEqual({ isDark: true })
+    const patch = apiMock.mock.calls.find(
+      ([url, init]) => String(url).includes(`/preferences/${BOOK_FILE_ID}`) && (init as RequestInit)?.method === 'PATCH',
+    )
+    expect(JSON.parse((patch![1] as RequestInit).body as string)).toEqual({ set: { isDark: true }, unset: ['themeName'] })
+  })
+})
+
 describe('useReaderSettings - resetBookSettings', () => {
   it('clears bookDelta, sets isCustomized false, removes from localStorage', () => {
     localStorage.setItem(`reader:book:${BOOK_FILE_ID}`, JSON.stringify({ fontSize: 20 }))
