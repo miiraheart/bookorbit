@@ -184,6 +184,60 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('keeps the line being read in view on a narrow phone, where real lines are taller than the estimate', async () => {
+    const PHONE_VIEW = 844
+    const PHONE_ROW = 226
+    const lyricsBox = (el: Element) => el.getAttribute('data-testid') === 'read-along-lyrics'
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return lyricsBox(this) ? PHONE_VIEW : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (lyricsBox(this)) return PHONE_VIEW
+      return this.hasAttribute('data-index') ? PHONE_ROW : 0
+    })
+    const nativeScrollTo = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo')
+    const offsets = new WeakMap<Element, number>()
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+      return offsets.get(this) ?? 0
+    })
+    Element.prototype.scrollTo = function (this: Element, options?: ScrollToOptions | number) {
+      const top = typeof options === 'object' ? (options.top ?? 0) : 0
+      offsets.set(this, Math.max(0, top))
+      this.dispatchEvent(new Event('scroll'))
+    } as typeof Element.prototype.scrollTo
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: HTMLElement) {
+          const height = target.offsetHeight
+          const box = [{ blockSize: height, inlineSize: 390 }]
+          const entry = { target, contentRect: { height, width: 390 }, borderBoxSize: box, contentBoxSize: box }
+          setTimeout(() => this.callback([entry as unknown as ResizeObserverEntry], this as unknown as ResizeObserver), 5)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+
+    const wrapper = mountLyrics(chapterOf(200), `${HREF}#s120-w0`)
+    try {
+      for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 30))
+      await flushPromises()
+      const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+      const current = wrapper.get('[data-testid="lyrics-current"]').element.closest('[data-index]') as HTMLElement
+      const top = Number(/translateY\((-?[\d.]+)px\)/.exec(current.style.transform)![1]) - scroller.scrollTop
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(top + PHONE_ROW).toBeLessThanOrEqual(PHONE_VIEW)
+      expect(Math.abs(top + PHONE_ROW / 2 - PHONE_VIEW * 0.45)).toBeLessThanOrEqual(2)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+      if (nativeScrollTo) Object.defineProperty(Element.prototype, 'scrollTo', nativeScrollTo)
+      else Reflect.deleteProperty(Element.prototype, 'scrollTo')
+    }
+  })
+
   it('stops following when the reader scrolls, and follows again after a tap on a line', async () => {
     const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
     await flushPromises()

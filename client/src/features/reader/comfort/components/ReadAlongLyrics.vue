@@ -112,12 +112,33 @@ function currentItem() {
   return index === null ? undefined : virtualizer.value.measurementsCache[index]
 }
 
-function scrollToCurrent(smooth: boolean) {
+/**
+ * Where the view must scroll to follow the line being read. It moves when rows are measured: on a
+ * narrow screen real lines are much taller than the estimate, so the first scroll is only a guess.
+ */
+const followTarget = computed(() => {
   const el = scroller.value
+  const content = totalSize.value
   const item = currentItem()
-  if (!el || !item) return
-  scrollTo(el, followOffset({ top: item.start, height: item.size, viewport: el.clientHeight, content: totalSize.value }, props.position), smooth)
+  if (!el || !item) return null
+  return followOffset({ top: item.start, height: item.size, viewport: viewport.value || el.clientHeight, content }, props.position)
+})
+
+function scrollToCurrent(smooth: boolean) {
+  const target = followTarget.value
+  const el = scroller.value
+  if (!el || target === null) return
+  scrollTo(el, target, smooth)
 }
+
+/** While following, the follow alone owns the scroll position: the virtualizer's anchoring would shift it a second time. */
+watch(
+  followPaused,
+  (paused) => {
+    virtualizer.value.shouldAdjustScrollPositionOnItemSizeChange = paused ? undefined : () => false
+  },
+  { immediate: true },
+)
 
 /** A sentence taller than the view is followed word by word, so the spoken word never runs off screen. */
 async function keepSpokenWordInView() {
@@ -136,12 +157,13 @@ async function keepSpokenWordInView() {
 watch(spokenId, () => void keepSpokenWordInView())
 
 watch(
-  () => [props.chapter, currentIndex.value, followPaused.value, viewport.value, props.position] as const,
-  async ([chapter, , paused], previous) => {
+  () => [props.chapter, currentIndex.value, followPaused.value, viewport.value, props.position, followTarget.value] as const,
+  async ([chapter, index, paused, height, position], previous) => {
     if (paused) return
     const sameChapter = chapter === previous?.[0]
+    const moved = index !== previous?.[1] || height !== previous?.[3] || position !== previous?.[4]
     await nextTick()
-    scrollToCurrent(sameChapter && previous?.[2] === paused)
+    scrollToCurrent(sameChapter && previous?.[2] === paused && moved)
   },
   { immediate: true },
 )
