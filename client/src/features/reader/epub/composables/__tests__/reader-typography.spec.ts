@@ -43,9 +43,15 @@ describe('reader typography on body text', () => {
     state.setLineHeight(2)
     state.setLetterSpacing(0.1)
 
-    render(state, '<section class="body"><p id="para">Text</p></section>', '.body p { line-height: 1.1 !important; letter-spacing: 0 !important; }')
+    state.setFontFamily('serif')
+    render(
+      state,
+      '<section class="body"><p id="para">Text</p></section>',
+      '.body p { line-height: 1.1 !important; letter-spacing: 0 !important; font-family: Georgia !important; }',
+    )
 
     expect(style('para').letterSpacing).toBe('1.6px')
+    expect(style('para').fontFamily).toBe('serif')
     expect(style('para').lineHeight).not.toBe('1.1')
   })
 
@@ -113,5 +119,24 @@ describe('reader typography on body text', () => {
     expect(style('code').fontFamily).toBe('monospace')
     expect(style('pre').fontFamily).toBe('monospace')
     expect(style('math').fontFamily).toBe('math')
+  })
+  it("lets a book's own no-hyphens rule stand while hyphenation is on", () => {
+    const state = useReaderState()
+    state.setHyphenate(true)
+
+    render(state, '<div class="verse"><p id="verse">Line</p></div><p id="prose">Prose</p>', '.verse p { hyphens: none; }')
+
+    expect(style('verse').getPropertyValue('hyphens')).toBe('none')
+    expect(style('prose').getPropertyValue('hyphens')).toBe('auto')
+  })
+
+  it('leaves a top margin a book sets on its paragraph class, so a smaller spacing cannot close it', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.25)
+
+    render(state, '<p id="para" class="calibre1">One</p>', '.calibre1 { margin: 1em 0; }')
+
+    expect(style('para').marginTop).toBe('16px')
+    expect(style('para').marginBottom).not.toBe('16px')
   })
 })

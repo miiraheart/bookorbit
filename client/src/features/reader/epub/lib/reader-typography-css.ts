@@ -8,9 +8,7 @@ export const HYPHENATED_TEXT = `${BODY_TEXT}:not(:is(hgroup, header) *)`
 const JOINED_SCRIPT_LANGUAGES = ['ar', 'fa', 'ur', 'ps', 'sd', 'ug', 'ckb', 'ks', 'syr', 'nqo']
 const JOINED_SCRIPT = JOINED_SCRIPT_LANGUAGES.map((lang) => `:lang(${lang})`).join(', ')
 
-export function hyphensDeclarations(value: 'auto' | 'none'): string {
-  return `hyphens: ${value} !important; -webkit-hyphens: ${value} !important;`
-}
+export const HYPHENS_OFF = 'hyphens: none !important; -webkit-hyphens: none !important;'
 
 export interface BodyTextInput {
   lineHeight: number
@@ -26,7 +24,10 @@ export interface BodyTextInput {
 export function bodyTextRules(input: BodyTextInput): string {
   const rules = [
     `${BODY_TEXT} { line-height: ${input.lineHeight} !important; }`,
-    `${HYPHENATED_TEXT} { ${hyphensDeclarations(input.hyphenate ? 'auto' : 'none')} }`,
+    // Off wins over the book (soft hyphens included); on is only a default, so verse a book sets unhyphenated stays so.
+    input.hyphenate
+      ? `p, li, blockquote, dd, div:where([${DIV_PARAGRAPH_ATTRIBUTE}]) { hyphens: auto; -webkit-hyphens: auto; }`
+      : `${HYPHENATED_TEXT} { ${HYPHENS_OFF} }`,
   ]
   if (input.paragraphSpacing !== null) {
     const outsideHeaders = ':where(:not(:is(hgroup, header) *))'

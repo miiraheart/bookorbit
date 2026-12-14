@@ -1,7 +1,7 @@
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { readerTextAlignRule } from '../../epub/lib/book-alignment'
 import { DIV_PARAGRAPH_ATTRIBUTE, SEMANTIC_BLOCKS } from '../../epub/lib/text-blocks'
-import { HYPHENATED_TEXT, hyphensDeclarations } from '../../epub/lib/reader-typography-css'
+import { HYPHENATED_TEXT, HYPHENS_OFF } from '../../epub/lib/reader-typography-css'
 import { BIONIC_CLASS, INERT_ATTRIBUTE } from './bionic'
 import { narrationHighlightCss, type NarrationHighlightInput } from './narration-highlight'
 
@@ -43,7 +43,7 @@ export function comfortCss(input: ComfortCssInput): string {
     `b.${BIONIC_CLASS}[${INERT_ATTRIBUTE}] { font-weight: bolder !important; font-style: inherit; color: inherit; background-color: transparent !important; }`,
   ]
   if (comfort.plainAlignment) {
-    rules.push(readerTextAlignRule(false), `${HYPHENATED_TEXT} { ${hyphensDeclarations('none')} }`)
+    rules.push(readerTextAlignRule(false), `${HYPHENATED_TEXT} { ${HYPHENS_OFF} }`)
   } else if (input.largeText) {
     rules.push(readerTextAlignRule(false))
   }

@@ -212,14 +212,14 @@ export function useReaderState() {
     const inheritFamilyRule =
       ff && isSafeFontFamily(ff)
         ? `
-        body *:not(code):not(pre):not(kbd):not(samp):not(tt):not(math) {
+        html:root body *:not(code):not(pre):not(kbd):not(samp):not(tt):not(math) {
             font-family: inherit !important;
         }`
         : ''
 
     const bodyFontRule = bodyDeclarations.length
       ? `
-        body {
+        html:root body {
             ${bodyDeclarations.join('\n            ')}
         }${inheritFamilyRule}`
       : ''
