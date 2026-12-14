@@ -65,7 +65,10 @@ export function readAlongBuildLanguage(audiobookLanguage: string | null | undefi
   return languageSubtagOf(audiobookLanguage, READ_ALOUD_QUARTZNET_LANGUAGES) ?? pairLanguage ?? null;
 }
 
-/** Made from another EPUB than the paired one, or in another language than a rebuild would use. Unknown provenance is never stale. */
+/**
+ * Made from another EPUB than the paired one, or in another language than a rebuild would use.
+ * Unknown provenance, or a default the model cannot read (so the build language was chosen), is never stale.
+ */
 export function readAlongStale(
   file: Pick<ReadAlongOutputFile, 'epubFileId' | 'epubHash' | 'language'>,
   pair: { ebookFileId: number; fileHash: string | null; language?: string | null },
@@ -75,9 +78,10 @@ export function readAlongStale(
   if (!madeFromPair(file, pair)) return true;
   const built = languageSubtagOf(file.language);
   const wanted = readAlongBuildLanguage(audiobookLanguage, pair.language);
-  return built !== null && wanted !== null && built !== wanted;
+  return built !== null && wanted !== null && QUARTZNET_LANGUAGES.has(wanted) && built !== wanted;
 }
 
+const QUARTZNET_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
 const AUDIO_FORMATS = sql.param([...AUDIO_FORMAT_LIST]);
 const ACTIVE_STATUSES = sql.param([...READ_ALOUD_ACTIVE_JOB_STATUSES]);
 

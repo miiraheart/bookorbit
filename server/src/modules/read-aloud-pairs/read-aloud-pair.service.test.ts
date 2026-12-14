@@ -127,6 +127,14 @@ describe('ReadAloudPairService.pair', () => {
     const { service } = setup({ outputs, files: [audioFile(1, 2494), epubFile(25350, 2535)] });
     expect((await service.pair(2494, { ebookBookId: 2535, ebookFileId: 25350, language: 'fr' }, EDITOR)).readAlongStale).toBe(false);
   });
+
+  it('keeps a read-along current when the audiobook states a language the model cannot read, so it was built by choice', async () => {
+    const outputs = [{ bookId: 2238, fileId: 900, filename: 'Circe.readaloud.epub', epubFileId: 27120, epubHash: 'hash-27120', language: 'en' }];
+    const { service, index } = setup({ outputs });
+    const view = await index.forUser();
+    vi.spyOn(view, 'findAudio').mockReturnValue({ ...view.findAudio(2238)!, language: 'nl' });
+    expect((await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120 }, EDITOR)).readAlongStale).toBe(false);
+  });
 });
 
 describe('ReadAloudPairService.unpair', () => {
