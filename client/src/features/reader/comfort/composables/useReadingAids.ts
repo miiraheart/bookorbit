@@ -68,7 +68,7 @@ const FIRST_LINE_SEARCH_LIMIT = 200
  * The first visible line box of the text in a range. A range's own rectangles can include the whole
  * box of an element it covers, so each text node is measured on its own.
  */
-function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => boolean): DOMRect | null {
+function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => boolean): { rect: DOMRect; node: Node } | null {
   const root = range.commonAncestorContainer
   const walker = doc.createTreeWalker(root.nodeType === 3 ? (root.parentNode ?? root) : root, NodeFilter.SHOW_TEXT)
   const piece = doc.createRange()
@@ -80,7 +80,7 @@ function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => 
     if (node === range.startContainer) piece.setStart(node, range.startOffset)
     if (node === range.endContainer) piece.setEnd(node, range.endOffset)
     const line = Array.from(piece.getClientRects?.() ?? []).find(visible)
-    if (line) return line
+    if (line) return { rect: line, node }
   }
   return null
 }
@@ -140,13 +140,15 @@ export function useReadingAids(options: ReadingAidsOptions) {
     if (!range || !doc || !range.startContainer.isConnected) return null
     const offset = frameOffset(doc, host)
     if (!offset) return null
-    const line = firstTextLine(
+    const found = firstTextLine(
       doc,
       range,
       (r) => r.height > 0 && offset.x + r.left >= 0 && offset.x + r.left < host.clientWidth && offset.y + r.top >= 0,
     )
-    if (!line) return null
-    const block = firstBlockIn(range)
+    if (!found) return null
+    const line = found.rect
+    // The block that line sits in, which may not be the one the range starts in (clipped above the view).
+    const block = focusBlockOf(found.node)
     const height = Math.max(line.height, lineHeightOf(block) * MIN_BAND_LINES)
     return place(doc, host, { top: line.top - (height - line.height) / 2, height, x: line.left + Math.min(line.width, 1) / 2 }, block)
   }

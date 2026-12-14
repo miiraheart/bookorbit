@@ -151,6 +151,21 @@ describe('reading aids off narration', () => {
     expect(band.top + band.height / 2).toBe(52)
   })
 
+  it('sizes the first-line band from the paragraph that line is in, not from one clipped above it', () => {
+    document.getElementById('a')!.style.lineHeight = '72px'
+    lines.set('a', [rect(0, -60, 600, 72)])
+    lines.set('c', [rect(0, 300, 600, 24)])
+    const reading = aids(bookArea())
+    reading.attach(document)
+    const page = document.createRange()
+    page.selectNodeContents(document.body)
+    reading.onRelocate(page)
+
+    const band = reading.band.value!
+    expect(band.height).toBeLessThan(50)
+    expect(band.top + band.height / 2).toBe(312)
+  })
+
   it('shows the ruler on the first line of the page before any pointer (a phone)', () => {
     const reading = aids(bookArea())
     reading.attach(document)
