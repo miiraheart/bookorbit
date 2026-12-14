@@ -34,7 +34,9 @@ jobs:
         shell: bash
         env:
           FORK_GATE_OUT: ${{ runner.temp }}/fork-gate
-          # This run is the check that stands in for the tests the server runner waives: it waives nothing.
+          # This run is the check that stands in for the tests the server runner skips or waives: it runs every
+          # listed test and waives nothing.
+          FORK_GATE_SKIP: ""
           FORK_GATE_WAIVABLE: ""
         run: bash scripts/fork/gate.sh 4
 
