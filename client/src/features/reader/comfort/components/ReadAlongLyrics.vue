@@ -187,6 +187,8 @@ function handleKeydown(event: KeyboardEvent) {
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
   if (SCROLL_KEYS.has(event.key) || (event.key === ' ' && !fragment)) {
+    // The view scrolls itself; the page's own keys would turn the book page instead (and refuse during narration).
+    event.stopPropagation()
     handleUserScroll()
     return
   }

@@ -203,13 +203,22 @@ describe('lyrics view', () => {
   })
 
   it('stops following on the scroll keys and on a drag of the scrollbar, not only on a wheel or a swipe', async () => {
-    for (const key of ['PageDown', 'ArrowDown', 'End']) {
+    const pageKeys = vi.fn<(event: KeyboardEvent) => void>()
+    document.addEventListener('keydown', pageKeys)
+    for (const key of ['PageDown', 'ArrowDown', 'End', ' ']) {
       const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
       await flushPromises()
-      await wrapper.get('[data-testid="read-along-lyrics"]').trigger('keydown', { key })
-      expect({ key, paused: wrapper.emitted('update:followPaused') }).toEqual({ key, paused: [[true]] })
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      wrapper.get('[data-testid="read-along-lyrics"]').element.dispatchEvent(event)
+      expect({ key, paused: wrapper.emitted('update:followPaused'), scrolls: !event.defaultPrevented }).toEqual({
+        key,
+        paused: [[true]],
+        scrolls: true,
+      })
       wrapper.unmount()
     }
+    document.removeEventListener('keydown', pageKeys)
+    expect(pageKeys).not.toHaveBeenCalled()
     const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
     await flushPromises()
     const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
