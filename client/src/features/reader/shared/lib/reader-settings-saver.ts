@@ -25,7 +25,7 @@ export interface ReaderSettingsSaver {
   flushBeforeRead: () => Promise<boolean>
   /** What is not yet confirmed by the server, oldest first, the request on its way included. */
   pending: () => SaveOp[]
-  /** Moves on every change and every answered save, so a server read made before it can tell it is out of date. */
+  /** Moves on every change and every answered save, in any tab, so a server read made before it can tell it is out of date. */
   revision: () => number
 }
 
@@ -100,7 +100,7 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   let revision = 0
 
   // Another tab of the same account may add to the stored queue at any time, so it is read again before every step.
-  const shared = sharedQueue(storage, key)
+  const shared = sharedQueue(storage, key, storage.savesKey(path))
   // The change on its way when the storage refused to mark it so: only this tab knows it is pending.
   let sendingUnstored: SaveOp | null = null
 
@@ -189,7 +189,7 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       const current = shared.read()
       return [current.inFlight, sendingUnstored, ...current.queue].filter((op): op is SaveOp => op !== null)
     },
-    revision: () => revision,
+    revision: () => revision + shared.saves(),
     stop: () => clearTimeout(timer),
   }
 }

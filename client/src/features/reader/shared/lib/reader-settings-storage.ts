@@ -14,6 +14,8 @@ export interface ReaderSettingsStorage {
   defaultKey: (group: ReaderFormatGroup) => string
   /** Unsent changes for one server address, kept so a reload can still send them. */
   pendingKey: (path: string) => string
+  /** Counts the writes to the unsent changes of one server address, from every tab. */
+  savesKey: (path: string) => string
   /** Server addresses that have unsent changes kept on this device. */
   pendingPaths: () => string[]
   read: <T>(key: string) => T | null
@@ -82,6 +84,7 @@ export function readerSettingsStorage(userId: number | null, syncEnabled: boolea
     bookKey: (bookFileId) => `${prefix}book:${bookFileId}`,
     defaultKey: (group) => `${prefix}default:${group}`,
     pendingKey: (path) => `${pendingPrefix}${path}`,
+    savesKey: (path) => `${prefix}saves:${path}`,
     pendingPaths: () => storedKeys().flatMap((key) => (key.startsWith(pendingPrefix) ? [key.slice(pendingPrefix.length)] : [])),
     read,
     write: (key, value) => safely(() => localStorage.setItem(key, JSON.stringify(value))),

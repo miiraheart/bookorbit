@@ -7,6 +7,7 @@ vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.
 import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
 import { mergePatches } from '../reader-settings-queue'
 import { readerSettingsStorage } from '../reader-settings-storage'
+import { readerSettingsScope } from '../reader-settings-scope'
 import { json } from './fake-reader-server'
 
 const PATH = '/api/v1/reader/preferences/5'
@@ -29,6 +30,7 @@ describe('mergePatches', () => {
       kind: 'patch',
       set: { isDark: true, themeName: 'sepia' },
       at: AT + 1,
+      keyAt: { isDark: AT },
     })
   })
 
@@ -362,5 +364,150 @@ describe('a change one tab could not store, while another tab could', () => {
     spy.mockRestore()
     expect(sentBodies()).toEqual([{ set: { fontSize: 20, lineHeight: 2 } }, { set: { themeName: 'sepia' } }])
     expect(saver.pending()).toEqual([])
+  })
+})
+
+/** Tab B: the same modules loaded again, sharing only the device storage, like a second tab. */
+async function secondTab(userId: number, path: string) {
+  vi.resetModules()
+  const tab = await import('../reader-settings-saver')
+  const storage = (await import('../reader-settings-storage')).readerSettingsStorage(userId, true)
+  return { saver: tab.readerSettingsSaver(storage, path), reset: tab.resetReaderSettingsSavers }
+}
+
+/** Refuses every write to the device storage while `full` is set. */
+function fillableStorage() {
+  const setItem = Storage.prototype.setItem
+  const state = { full: false }
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    if (state.full) throw new DOMException('Full', 'QuotaExceededError')
+    setItem.call(this, key, value)
+  })
+  return { state, restore: () => spy.mockRestore() }
+}
+
+/** What the server holds after the sent requests, applied in order like the real one does. */
+function serverAfterSends(): Record<string, unknown> {
+  let row: Record<string, unknown> = {}
+  for (const [, init] of apiMock.mock.calls) {
+    if (init?.method === 'DELETE') row = {}
+    else if (init?.body) {
+      const body = JSON.parse(String(init.body)) as { set: Record<string, unknown>; unset?: string[] }
+      row = Object.fromEntries(Object.entries(row).filter(([key]) => !body.unset?.includes(key)))
+      Object.assign(row, body.set)
+    }
+  }
+  return row
+}
+
+describe('an older change one tab could not store, and a newer one another tab stored', () => {
+  it('ends with the newer value on the server', async () => {
+    const b = await secondTab(6, DEFAULTS_PATH)
+    const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    const storage = fillableStorage()
+    apiMock.mockResolvedValue(json({}))
+
+    vi.setSystemTime(1_000)
+    storage.state.full = true
+    a.patch({ fontSize: 22 })
+    storage.state.full = false
+    vi.setSystemTime(2_000)
+    b.saver.patch({ fontSize: 26 })
+    await a.flush()
+    await b.saver.flush()
+    storage.restore()
+
+    expect(serverAfterSends()).toEqual({ fontSize: 26 })
+    b.reset()
+  })
+
+  it('does not let an older reset wipe the newer change', async () => {
+    const b = await secondTab(6, DEFAULTS_PATH)
+    const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    const storage = fillableStorage()
+    apiMock.mockResolvedValue(json({}))
+
+    vi.setSystemTime(1_000)
+    storage.state.full = true
+    a.remove()
+    storage.state.full = false
+    vi.setSystemTime(2_000)
+    b.saver.patch({ lineHeight: 2 })
+    await a.flush()
+    await b.saver.flush()
+    storage.restore()
+
+    expect(serverAfterSends()).toEqual({ lineHeight: 2 })
+    b.reset()
+  })
+
+  it('keeps the newer held value when the other tab folded its change into an older stored one', async () => {
+    const b = await secondTab(6, DEFAULTS_PATH)
+    const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    const storage = fillableStorage()
+    apiMock.mockResolvedValue(json({}))
+
+    vi.setSystemTime(1_000)
+    b.saver.patch({ fontSize: 20 })
+    vi.setSystemTime(2_000)
+    storage.state.full = true
+    a.patch({ fontSize: 22 })
+    storage.state.full = false
+    vi.setSystemTime(3_000)
+    b.saver.patch({ lineHeight: 2 })
+    await a.flush()
+    await b.saver.flush()
+    storage.restore()
+
+    expect(serverAfterSends()).toEqual({ fontSize: 22, lineHeight: 2 })
+    b.reset()
+  })
+})
+
+describe('a stored change sent while the storage refused to mark it on its way', () => {
+  it('is not sent again when another tab folds a change into it meanwhile', async () => {
+    const b = await secondTab(6, DEFAULTS_PATH)
+    const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    const storage = fillableStorage()
+    let answer!: () => void
+    apiMock.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve(json({})))))
+    apiMock.mockResolvedValue(json({}))
+
+    vi.setSystemTime(1_000)
+    a.patch({ fontSize: 20 })
+    storage.state.full = true
+    const sending = a.flush()
+    storage.state.full = false
+    vi.setSystemTime(2_000)
+    b.saver.patch({ lineHeight: 2 })
+    answer()
+    await sending
+    await b.saver.flush()
+    storage.restore()
+
+    expect(sentBodies()).toEqual([{ set: { fontSize: 20 } }, { set: { lineHeight: 2 } }])
+    b.reset()
+  })
+})
+
+describe('a server read made while another tab saved', () => {
+  it('is left unused, so it cannot bring back the value from before that save', async () => {
+    const b = await secondTab(7, PATH)
+    const storage = readerSettingsStorage(7, true)
+    const book = readerSettingsScope<Record<string, unknown>>({
+      storage,
+      key: storage.bookKey(5),
+      path: PATH,
+      sanitize: (raw) => raw as Record<string, unknown>,
+      localOnlyWins: true,
+    })
+    apiMock.mockResolvedValue(json({}))
+    const mark = book.mark()
+
+    b.saver.patch({ fontSize: 30 })
+    await b.saver.flush()
+
+    expect(book.reconcile({ fontSize: 18 }, { fontSize: 30 }, mark)).toEqual({ fontSize: 30 })
+    b.reset()
   })
 })
