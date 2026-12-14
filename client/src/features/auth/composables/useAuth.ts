@@ -30,6 +30,7 @@ import { resetNextUp } from '@/features/next-up/composables/useNextUp'
 import { resetBrowseCounts } from '@/composables/useBrowseCounts'
 import { resetBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { clearReleaseSearchCache } from '@/features/book-requests/composables/useReleasePicker'
+import { resetReaderSettingsSavers } from '@/features/reader/shared/lib/reader-settings-saver'
 
 const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
@@ -93,6 +94,7 @@ function clearAuth() {
   disconnectJobsSocket()
   disconnectScanSocket()
   resetWhatsNew()
+  resetReaderSettingsSavers()
 }
 
 setOnAuthFailure(() => {

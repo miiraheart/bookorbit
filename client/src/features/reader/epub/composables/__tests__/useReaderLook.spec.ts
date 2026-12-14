@@ -7,6 +7,7 @@ vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<unknown>>(async () => ({ 
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: {} }) }) }))
 
 import { useReaderSettings } from '../../../shared/composables/useReaderSettings'
+import { resetReaderSettingsSavers } from '../../../shared/lib/reader-settings-saver'
 import { comfortPreset } from '../../../comfort/lib/presets'
 import type { FoliateRenderer } from '../useFoliate'
 import { useReaderLook } from '../useReaderLook'
@@ -60,7 +61,10 @@ async function open() {
 }
 
 beforeEach(() => localStorage.clear())
-afterEach(() => localStorage.clear())
+afterEach(() => {
+  resetReaderSettingsSavers()
+  localStorage.clear()
+})
 
 describe('the reader keeps the account dark mode whatever "keep book formatting" says', () => {
   it('opens a book that keeps its formatting dark, with the book typography and the dark page', async () => {

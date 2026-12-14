@@ -4,10 +4,15 @@ const apiMock = vi.hoisted(() => vi.fn<(path: string, init?: RequestInit) => Pro
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 
-import { flushReaderSettingsSaves, mergePatches, readerSettingsSaver } from '../reader-settings-saver'
+import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
+import { mergePatches } from '../reader-settings-queue'
 import { readerSettingsStorage } from '../reader-settings-storage'
+import { json } from './fake-reader-server'
 
 const PATH = '/api/v1/reader/preferences/5'
+const DEFAULTS_PATH = '/api/v1/reader/defaults/epub'
+const AT = 1_000
+const failed = () => new TypeError('Failed to fetch')
 
 function sentBodies() {
   return apiMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as unknown)
@@ -15,47 +20,60 @@ function sentBodies() {
 
 describe('mergePatches', () => {
   it('lets a later set of a key cancel an earlier drop of it', () => {
-    expect(mergePatches({ kind: 'patch', set: { isDark: true }, unset: ['themeName'] }, { kind: 'patch', set: { themeName: 'sepia' } })).toEqual({
+    expect(
+      mergePatches(
+        { kind: 'patch', set: { isDark: true }, unset: ['themeName'], at: AT },
+        { kind: 'patch', set: { themeName: 'sepia' }, at: AT + 1 },
+      ),
+    ).toEqual({
       kind: 'patch',
       set: { isDark: true, themeName: 'sepia' },
+      at: AT + 1,
     })
   })
 
   it('lets a later drop of a key cancel an earlier set of it', () => {
-    expect(mergePatches({ kind: 'patch', set: { themeName: 'sepia', fontSize: 20 } }, { kind: 'patch', set: {}, unset: ['themeName'] })).toEqual({
+    expect(
+      mergePatches({ kind: 'patch', set: { themeName: 'sepia', fontSize: 20 }, at: AT }, { kind: 'patch', set: {}, unset: ['themeName'], at: AT }),
+    ).toEqual({
       kind: 'patch',
       set: { fontSize: 20 },
       unset: ['themeName'],
+      at: AT,
     })
   })
 
   it('keeps drops of different keys from both, once each', () => {
     expect(
-      mergePatches({ kind: 'patch', set: {}, unset: ['themeName', 'isDark'] }, { kind: 'patch', set: { fontSize: 18 }, unset: ['isDark'] }),
-    ).toEqual({ kind: 'patch', set: { fontSize: 18 }, unset: ['themeName', 'isDark'] })
+      mergePatches(
+        { kind: 'patch', set: {}, unset: ['themeName', 'isDark'], at: AT },
+        { kind: 'patch', set: { fontSize: 18 }, unset: ['isDark'], at: AT },
+      ),
+    ).toEqual({ kind: 'patch', set: { fontSize: 18 }, unset: ['themeName', 'isDark'], at: AT })
   })
 
   it('never leaves a key in both set and unset', () => {
-    const merged = mergePatches({ kind: 'patch', set: { a: 1 }, unset: ['b'] }, { kind: 'patch', set: { b: 2 }, unset: ['a'] })
-    expect(merged).toEqual({ kind: 'patch', set: { b: 2 }, unset: ['a'] })
+    const merged = mergePatches({ kind: 'patch', set: { a: 1 }, unset: ['b'], at: AT }, { kind: 'patch', set: { b: 2 }, unset: ['a'], at: AT })
+    expect(merged).toEqual({ kind: 'patch', set: { b: 2 }, unset: ['a'], at: AT })
   })
 })
 
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+})
+
+afterEach(async () => {
+  apiMock.mockResolvedValue(json({}))
+  await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+
 describe('a drop that has to be sent again', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    localStorage.clear()
-  })
-
-  afterEach(async () => {
-    apiMock.mockResolvedValue({ ok: true, status: 200 })
-    await flushReaderSettingsSaves()
-    vi.clearAllMocks()
-    vi.useRealTimers()
-  })
-
   it('goes back in front, under a newer set of the same key made while it was in flight', async () => {
-    const saver = readerSettingsSaver(readerSettingsStorage(3), PATH)
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
     let fail!: () => void
     apiMock.mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new TypeError('Failed to fetch')))))
     saver.patch({ isDark: true }, ['themeName'])
@@ -63,16 +81,16 @@ describe('a drop that has to be sent again', () => {
     saver.patch({ themeName: 'sepia' })
     fail()
     await expect(first).resolves.toBe(false)
-    expect(saver.pending()).toEqual([{ kind: 'patch', set: { isDark: true, themeName: 'sepia' } }])
+    expect(saver.pending()).toMatchObject([{ kind: 'patch', set: { isDark: true, themeName: 'sepia' } }])
 
     apiMock.mockClear()
-    apiMock.mockResolvedValue({ ok: true, status: 200 })
+    apiMock.mockResolvedValue(json({}))
     await expect(saver.flush()).resolves.toBe(true)
     expect(sentBodies()).toEqual([{ set: { isDark: true, themeName: 'sepia' } }])
   })
 
   it('goes back in front, under a newer drop of a key it set', async () => {
-    const saver = readerSettingsSaver(readerSettingsStorage(5), PATH)
+    const saver = readerSettingsSaver(readerSettingsStorage(5, true), PATH)
     let fail!: () => void
     apiMock.mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new TypeError('Failed to fetch')))))
     saver.patch({ themeName: 'sepia', fontSize: 20 })
@@ -80,15 +98,158 @@ describe('a drop that has to be sent again', () => {
     saver.patch({}, ['themeName'])
     fail()
     await first
-    expect(saver.pending()).toEqual([{ kind: 'patch', set: { fontSize: 20 }, unset: ['themeName'] }])
+    expect(saver.pending()).toMatchObject([{ kind: 'patch', set: { fontSize: 20 }, unset: ['themeName'] }])
   })
 
   it('is kept on the device, so a reload still sends it', async () => {
-    const storage = readerSettingsStorage(4)
+    const storage = readerSettingsStorage(4, true)
     const saver = readerSettingsSaver(storage, PATH)
     apiMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     saver.patch({}, ['themeName'])
     await saver.flush()
-    expect(storage.read(storage.pendingKey(PATH))).toEqual([{ kind: 'patch', set: {}, unset: ['themeName'] }])
+    expect(storage.read(storage.pendingKey(PATH))).toMatchObject({ inFlight: null, queue: [{ kind: 'patch', set: {}, unset: ['themeName'] }] })
+  })
+})
+
+describe('signing out', () => {
+  it('never sends a change queued by the account that left, and keeps it for that account', async () => {
+    const storage = readerSettingsStorage(3, true)
+    const saver = readerSettingsSaver(storage, PATH)
+    apiMock.mockRejectedValueOnce(failed())
+    saver.patch({ fontSize: 30 })
+    await saver.flush()
+    resetReaderSettingsSavers()
+
+    apiMock.mockClear()
+    apiMock.mockResolvedValue(json({}))
+    window.dispatchEvent(new Event('online'))
+    await expect(saver.flush()).resolves.toBe(false)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(apiMock).not.toHaveBeenCalled()
+    expect(readerSettingsSaver(storage, PATH).pending()).toMatchObject([{ set: { fontSize: 30 } }])
+  })
+
+  it('drops the wait of a change that was about to be sent', async () => {
+    readerSettingsSaver(readerSettingsStorage(3, true), PATH).patch({ fontSize: 30 })
+    resetReaderSettingsSavers()
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 10)
+    expect(apiMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('a save on its way to the server', () => {
+  it('stays on the device and in what is pending until the server answers', async () => {
+    const storage = readerSettingsStorage(3, true)
+    const saver = readerSettingsSaver(storage, PATH)
+    let answer!: () => void
+    apiMock.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve(json({})))))
+    saver.patch({ fontSize: 20 })
+    const sending = saver.flush()
+    saver.patch({ themeName: 'sepia' })
+
+    expect(saver.pending()).toMatchObject([{ set: { fontSize: 20 } }, { set: { themeName: 'sepia' } }])
+    expect(storage.read(storage.pendingKey(PATH))).toMatchObject({ inFlight: { set: { fontSize: 20 } }, queue: [{ set: { themeName: 'sepia' } }] })
+    answer()
+    apiMock.mockResolvedValue(json({}))
+    await sending
+    expect(saver.pending()).toEqual([])
+  })
+
+  it('is sent again after the tab that was sending it closed', async () => {
+    const storage = readerSettingsStorage(3, true)
+    apiMock.mockImplementationOnce(() => new Promise(() => {}))
+    const closed = readerSettingsSaver(storage, PATH)
+    closed.patch({ fontSize: 20 })
+    void closed.flush()
+    await vi.advanceTimersByTimeAsync(0)
+    resetReaderSettingsSavers()
+
+    apiMock.mockResolvedValue(json({}))
+    await readerSettingsSaver(storage, PATH).flush()
+    expect(sentBodies()).toEqual([{ set: { fontSize: 20 } }, { set: { fontSize: 20 } }])
+  })
+
+  it('is sent so that it outlives the page when the page goes away', async () => {
+    apiMock.mockResolvedValue(json({}))
+    readerSettingsSaver(readerSettingsStorage(3, true), PATH).patch({ fontSize: 20 })
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(apiMock.mock.calls[0]?.[1]).toMatchObject({ method: 'PATCH', keepalive: true })
+  })
+})
+
+describe('two tabs of one account', () => {
+  it('keep each other changes that are not sent yet', async () => {
+    vi.resetModules()
+    const tabB = await import('../reader-settings-saver')
+    const storageB = (await import('../reader-settings-storage')).readerSettingsStorage(6, true)
+    const b = tabB.readerSettingsSaver(storageB, DEFAULTS_PATH)
+    const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+
+    apiMock.mockRejectedValueOnce(failed())
+    a.patch({ readAlongRate: 1.5 })
+    await a.flush()
+    apiMock.mockClear()
+    apiMock.mockResolvedValue(json({}))
+    b.patch({ lineFocus: true })
+    await b.flush()
+
+    expect(sentBodies()).toEqual([{ set: { readAlongRate: 1.5, lineFocus: true } }])
+    expect(a.pending()).toEqual([])
+    tabB.resetReaderSettingsSavers()
+  })
+})
+
+describe('a change left unsent', () => {
+  it('is dropped once it is more than a day old', async () => {
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    apiMock.mockRejectedValueOnce(failed())
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+
+    vi.setSystemTime(new Date('2026-12-02T10:00:01Z'))
+    apiMock.mockClear()
+    apiMock.mockResolvedValue(json({}))
+    await expect(saver.flush()).resolves.toBe(true)
+    expect(apiMock).not.toHaveBeenCalled()
+    expect(saver.pending()).toEqual([])
+  })
+})
+
+describe('when the server fails for a while', () => {
+  it('tries again after 5 s, 30 s, then every 2 min, and stops once saved', async () => {
+    apiMock.mockResolvedValue(json({}, 503))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    const tries = () => apiMock.mock.calls.length
+    expect(tries()).toBe(1)
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(tries()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(tries()).toBe(2)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(tries()).toBe(3)
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(tries()).toBe(4)
+    apiMock.mockResolvedValue(json({}))
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(tries()).toBe(5)
+    expect(saver.pending()).toEqual([])
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(tries()).toBe(5)
+  })
+
+  it('waits as long as the server asks after too many requests', async () => {
+    apiMock.mockResolvedValueOnce(json({}, 429, { 'Retry-After': '60' }))
+    apiMock.mockResolvedValue(json({}))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(apiMock).toHaveBeenCalledTimes(2)
   })
 })

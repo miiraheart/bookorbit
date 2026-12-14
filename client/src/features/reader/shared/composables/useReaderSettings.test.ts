@@ -23,7 +23,7 @@ vi.mock('@/features/auth/composables/useAuth', () => ({
 }))
 
 import { useReaderSettings, useReaderDefaultSettings } from './useReaderSettings'
-import { flushReaderSettingsSaves } from '../lib/reader-settings-saver'
+import { flushReaderSettingsSaves, resetReaderSettingsSavers } from '../lib/reader-settings-saver'
 
 const BOOK_FILE_ID = 42
 const USER_ID = 7
@@ -43,6 +43,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
 })
 
 describe('useReaderSettings - load() with no localStorage', () => {

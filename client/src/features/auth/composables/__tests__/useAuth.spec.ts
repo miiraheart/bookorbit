@@ -11,6 +11,7 @@ const resetLibrariesMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetSmartScopesMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetCollectionsMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetWhatsNewMock = vi.hoisted(() => vi.fn<VoidFn>())
+const resetReaderSettingsSaversMock = vi.hoisted(() => vi.fn<VoidFn>())
 const cancelPendingThemeSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
 const forgetCustomWallpaperMock = vi.hoisted(() => vi.fn<VoidFn>())
 const cancelPendingDisplaySettingsSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
@@ -76,6 +77,10 @@ vi.mock('@/features/whats-new/composables/useWhatsNew', () => ({
   resetWhatsNew: resetWhatsNewMock,
 }))
 
+vi.mock('@/features/reader/shared/lib/reader-settings-saver', () => ({
+  resetReaderSettingsSavers: resetReaderSettingsSaversMock,
+}))
+
 vi.mock('@/features/library/composables/useLibraries', () => ({
   resetLibraries: resetLibrariesMock,
 }))
@@ -104,6 +109,7 @@ describe('useAuth', () => {
     resetSmartScopesMock.mockReset()
     resetCollectionsMock.mockReset()
     resetWhatsNewMock.mockReset()
+    resetReaderSettingsSaversMock.mockReset()
     cancelPendingThemeSyncMock.mockReset()
     cancelPendingDisplaySettingsSyncMock.mockReset()
     disconnectAuthorEnrichmentSocketMock.mockReset()
@@ -138,6 +144,14 @@ describe('useAuth', () => {
     expect(error).toBeInstanceOf(LoginError)
     expect((error as InstanceType<typeof LoginError>).errorCode).toBe('account_locked')
     expect((error as InstanceType<typeof LoginError>).retryAfterSeconds).toBe(540)
+  })
+
+  it('stops the reader settings saves of the account that signs out', async () => {
+    const { useAuth } = await import('../useAuth')
+
+    await useAuth().logout()
+
+    expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
   })
 
   it('clears user-scoped sidebar caches on logout', async () => {

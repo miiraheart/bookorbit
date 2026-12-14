@@ -8,13 +8,18 @@ vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: { syncReaderPreferences: true } }) }) }))
 
 import { useReaderSettings } from '../../shared/composables/useReaderSettings'
-import { SAVE_DELAY_MS, flushReaderSettingsSaves } from '../../shared/lib/reader-settings-saver'
+import { SAVE_DELAY_MS, flushReaderSettingsSaves, resetReaderSettingsSavers } from '../../shared/lib/reader-settings-saver'
 import { useReaderState } from '../../epub/composables/useReaderState'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { applyBionic } from '../lib/bionic'
 import { LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
+
+afterEach(async () => {
+  await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
+})
 
 function fakeOverlay(): FoliateMediaOverlay {
   return Object.assign(new EventTarget(), {

@@ -1,5 +1,6 @@
 import { api } from '@/lib/api'
-import { readerSettingsSaver, type SaveOp } from './reader-settings-saver'
+import { readerSettingsSaver } from './reader-settings-saver'
+import type { SaveOp } from './reader-settings-queue'
 import type { ReaderSettingsStorage } from './reader-settings-storage'
 
 /** A server read that never throws: `null` data means the request failed and the local copy stands. */
@@ -36,10 +37,16 @@ export interface ReaderSettingsScopeOptions<T> {
   path: string
   /** Returns the safe part of a stored value, or null when nothing usable is left. */
   sanitize: (raw: unknown) => T | null
+  /**
+   * What happens to a copy made while sync was off when the server already holds one. A book's
+   * copy only holds what the reader chose, so it is laid over the server's and sent up. A copy of
+   * the defaults holds every field, chosen or not, so the server's copy is kept.
+   */
+  localOnlyWins: boolean
 }
 
 /** One stored copy of reader settings (a book's changes, or the defaults of a format) kept in step with the server. */
-export function readerSettingsScope<T extends object>({ storage, key, path, sanitize }: ReaderSettingsScopeOptions<T>) {
+export function readerSettingsScope<T extends object>({ storage, key, path, sanitize, localOnlyWins }: ReaderSettingsScopeOptions<T>) {
   const saver = readerSettingsSaver(storage, path)
 
   function store(value: T | null, localOnly: boolean) {
@@ -57,9 +64,12 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
     return clean
   }
 
-  /** Keeps `value` on this device and, with sync on, queues `patch` and the keys to drop for the server. */
+  /**
+   * Keeps `value` on this device and, with sync on, queues `patch` and the keys to drop for the
+   * server. A copy the server has never seen stays marked so until a server read merges it.
+   */
   function change(value: T, patch: Record<string, unknown>, sync: boolean, unset: string[] = []) {
-    store(value, !sync)
+    store(value, !sync || storage.isLocalOnly(key))
     if (sync) saver.patch(patch, unset)
   }
 
@@ -71,14 +81,18 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
   /**
    * Merges what the server holds (`null` when it holds nothing) with changes not yet sent from this
    * device. Nothing on the server and nothing queued means a reset elsewhere, unless this copy was
-   * made while sync was off: then it is sent up instead of dropped.
+   * made while sync was off: then it is sent up instead of dropped (see `localOnlyWins`). When this
+   * device changed anything since `since` (from `mark()`, taken before the read), the read is older
+   * than this copy and is left unused.
    */
-  function reconcile(remote: unknown, local: T | null): T | null {
+  function reconcile(remote: unknown, local: T | null, since: number): T | null {
+    if (saver.revision() !== since) return local
     const pending = saver.pending()
-    if (remote === null && pending.length === 0 && local !== null && storage.isLocalOnly(key)) {
+    if (local !== null && storage.isLocalOnly(key) && (remote === null || localOnlyWins)) {
+      const merged = remote === null ? local : sanitize({ ...(applyPending(remote, pending) as object), ...local })
       saver.patch(local as Record<string, unknown>)
-      store(local, false)
-      return local
+      store(merged, false)
+      return merged
     }
     const merged = applyPending(remote, pending)
     const value = merged === null ? null : sanitize(merged)
@@ -86,5 +100,5 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
     return value
   }
 
-  return { readLocal, change, clear, reconcile, sendPending: saver.flush }
+  return { readLocal, change, clear, reconcile, mark: saver.revision, sendPending: () => saver.flush() }
 }

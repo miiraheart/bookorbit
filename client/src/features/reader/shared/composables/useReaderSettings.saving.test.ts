@@ -12,7 +12,8 @@ vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: 
 
 import type { EpubReaderSettings } from '@bookorbit/types'
 import { useReaderDefaultSettings, useReaderSettings } from './useReaderSettings'
-import { SAVE_DELAY_MS, flushReaderSettingsSaves } from '../lib/reader-settings-saver'
+import { SAVE_DELAY_MS, flushReaderSettingsSaves, resetReaderSettingsSavers } from '../lib/reader-settings-saver'
+import { fakeReaderServer, json, writes as recordedWrites } from '../lib/__tests__/fake-reader-server'
 
 const BOOK = 42
 const epub = (settings: { effective: { value: unknown } }) => settings.effective.value as EpubReaderSettings
@@ -22,36 +23,11 @@ function signIn(id: number, sync = true) {
   currentUser.value = { id, settings: { syncReaderPreferences: sync } }
 }
 
-function json(data: unknown, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => data }
-}
-
-/** A server that keeps what it is sent, like the real one: PATCH drops `unset` and merges `set`, DELETE clears. */
 function serverWith(server: { pref?: Record<string, unknown> | null; defaults?: Record<string, Record<string, unknown>> }) {
-  const state = { pref: server.pref ?? null, defaults: { ...server.defaults } }
-  apiMock.mockImplementation(async (path, init) => {
-    const body = init?.body ? (JSON.parse(String(init.body)) as { set?: Record<string, unknown>; unset?: string[] }) : {}
-    const set = body.set ?? {}
-    if (path === BOOK_PATH && init?.method === 'PATCH') {
-      const kept = Object.fromEntries(Object.entries(state.pref ?? {}).filter(([key]) => !body.unset?.includes(key)))
-      state.pref = { ...kept, ...set }
-    }
-    if (path === BOOK_PATH && init?.method === 'DELETE') state.pref = null
-    const group = path.startsWith('/api/v1/reader/defaults/') ? path.split('/').pop()! : null
-    if (group && init?.method === 'PATCH') state.defaults[group] = { ...state.defaults[group], ...set }
-    if (group && init?.method === 'DELETE') delete state.defaults[group]
-    if (init?.method) return json({})
-    if (path === BOOK_PATH) return json({ settings: state.pref })
-    if (path === '/api/v1/reader/defaults') return json(state.defaults)
-    return json({}, 404)
-  })
+  return fakeReaderServer(apiMock, BOOK_PATH, { pref: server.pref ?? null, defaults: server.defaults ?? {} })
 }
 
-function writes() {
-  return apiMock.mock.calls
-    .filter(([, init]) => init?.method)
-    .map(([path, init]) => ({ path, method: init!.method, body: init!.body ? JSON.parse(String(init!.body)) : null }))
-}
+const writes = () => recordedWrites(apiMock)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -63,6 +39,7 @@ beforeEach(() => {
 afterEach(async () => {
   serverWith({})
   await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
   vi.clearAllMocks()
   vi.useRealTimers()
 })

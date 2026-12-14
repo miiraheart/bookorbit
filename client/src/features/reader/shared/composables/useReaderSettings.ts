@@ -6,6 +6,7 @@ import { READER_GROUP_DEFAULTS, getFormatGroup, type ReaderFormatGroup, type Rea
 import { sanitizeBookDelta, sanitizeDefaultSettings } from '../lib/sanitize-reader-settings'
 import { readerSettingsStorage } from '../lib/reader-settings-storage'
 import { readRemote, readerSettingsScope } from '../lib/reader-settings-scope'
+import { sendLeftoverReaderSettings } from '../lib/reader-settings-saver'
 import { withoutOldPresetPage } from '../../epub/lib/book-look'
 
 const DEFAULTS_PATH = '/api/v1/reader/defaults'
@@ -14,18 +15,24 @@ function reportLoadFailure() {
   toast.error(i18n.global.t('reader.toast.settingsLoadFailed'))
 }
 
-function defaultsScope(userId: number | null, group: ReaderFormatGroup) {
-  const storage = readerSettingsStorage(userId)
+interface Account {
+  id: number | null
+  sync: boolean
+}
+
+function defaultsScope(account: Account, group: ReaderFormatGroup) {
+  const storage = readerSettingsStorage(account.id, account.sync)
   return readerSettingsScope<ReaderSettings>({
     storage,
     key: storage.defaultKey(group),
     path: `${DEFAULTS_PATH}/${group}`,
     sanitize: (raw) => sanitizeDefaultSettings(group, raw),
+    localOnlyWins: false,
   })
 }
 
-function bookScope(userId: number | null, group: ReaderFormatGroup, bookFileId: number) {
-  const storage = readerSettingsStorage(userId)
+function bookScope(account: Account, group: ReaderFormatGroup, bookFileId: number) {
+  const storage = readerSettingsStorage(account.id, account.sync)
   return readerSettingsScope<Partial<ReaderSettings>>({
     storage,
     key: storage.bookKey(bookFileId),
@@ -34,7 +41,13 @@ function bookScope(userId: number | null, group: ReaderFormatGroup, bookFileId: 
       const clean = sanitizeBookDelta(group, raw)
       return clean && Object.keys(clean).length > 0 ? clean : null
     },
+    localOnlyWins: true,
   })
+}
+
+/** Before the first read with sync on, sends what this device still holds for any book or format of the account. */
+function sendLeftovers(account: Account) {
+  if (account.sync) sendLeftoverReaderSettings(readerSettingsStorage(account.id, account.sync))
 }
 
 // -- Per-book settings (used inside the reader) --
@@ -49,9 +62,9 @@ export function useReaderSettings(bookFileId: number, format: string) {
   const isCustomized = ref(false)
 
   const syncEnabled = computed(() => user.value?.settings?.syncReaderPreferences === true)
-  const userId = () => user.value?.id ?? null
-  const book = () => bookScope(userId(), group, bookFileId)
-  const defaults = () => defaultsScope(userId(), group)
+  const account = (): Account => ({ id: user.value?.id ?? null, sync: syncEnabled.value })
+  const book = () => bookScope(account(), group, bookFileId)
+  const defaults = () => defaultsScope(account(), group)
 
   // Merge order: hardcoded fallback → format defaults → per-book delta
   const effective = computed<ReaderSettings>(
@@ -79,11 +92,13 @@ export function useReaderSettings(bookFileId: number, format: string) {
   async function syncFromDb() {
     const bookCopy = book()
     const defaultsCopy = defaults()
+    sendLeftovers(account())
     await Promise.all([bookCopy.sendPending(), defaultsCopy.sendPending()])
+    const [bookMark, defaultsMark] = [bookCopy.mark(), defaultsCopy.mark()]
     const [pref, all] = await Promise.all([readRemote(`/api/v1/reader/preferences/${bookFileId}`), readRemote(DEFAULTS_PATH)])
     if (!pref || !all) reportLoadFailure()
-    if (pref) setBookDelta(bookCopy.reconcile(pref.data.settings ?? null, bookDelta.value))
-    if (all) defaultSettings.value = defaultsCopy.reconcile(all.data[group] ?? null, defaultSettings.value)
+    if (pref) setBookDelta(bookCopy.reconcile(pref.data.settings ?? null, bookDelta.value, bookMark))
+    if (all) defaultSettings.value = defaultsCopy.reconcile(all.data[group] ?? null, defaultSettings.value, defaultsMark)
   }
 
   // Merges only the changed field(s) into the existing delta — never saves a full snapshot.
@@ -146,20 +161,23 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
   const settings = ref<T | null>(null)
   const syncEnabled = computed(() => user.value?.settings?.syncReaderPreferences === true)
   const effective = computed<T>(() => (settings.value ?? READER_GROUP_DEFAULTS[group]) as T)
-  const scope = () => defaultsScope(user.value?.id ?? null, group)
+  const account = (): Account => ({ id: user.value?.id ?? null, sync: syncEnabled.value })
+  const scope = () => defaultsScope(account(), group)
 
   /** Never throws: when the server cannot be reached the page shows what this device knows. */
   async function load() {
     const copy = scope()
     settings.value = copy.readLocal() as T | null
     if (!syncEnabled.value) return
+    sendLeftovers(account())
     await copy.sendPending()
+    const mark = copy.mark()
     const all = await readRemote(DEFAULTS_PATH)
     if (!all) {
       reportLoadFailure()
       return
     }
-    settings.value = copy.reconcile(all.data[group] ?? null, settings.value) as T | null
+    settings.value = copy.reconcile(all.data[group] ?? null, settings.value, mark) as T | null
   }
 
   function update(patch: Partial<T>) {

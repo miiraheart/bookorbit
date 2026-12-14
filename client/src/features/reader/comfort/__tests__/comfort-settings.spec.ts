@@ -9,7 +9,7 @@ const user = vi.hoisted(() => ({ value: { id: 1, settings: { syncReaderPreferenc
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref(user.value) }) }))
 
 import { useReaderSettings } from '../../shared/composables/useReaderSettings'
-import { flushReaderSettingsSaves } from '../../shared/lib/reader-settings-saver'
+import { flushReaderSettingsSaves, resetReaderSettingsSavers } from '../../shared/lib/reader-settings-saver'
 import { sanitizeEpubComfortSettings } from '../../shared/lib/sanitize-epub-comfort'
 import { useReaderState } from '../../epub/composables/useReaderState'
 import { pickComfort } from '../lib/pick-comfort'
@@ -32,6 +32,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
 })
 
 describe('read-along settings persistence', () => {

@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+
+const apiMock = vi.hoisted(() => vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>())
+vi.mock('@/lib/api', () => ({ api: apiMock }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
+
+const currentUser = vi.hoisted(() => ({ value: null as unknown }))
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref(currentUser.value) }) }))
+
+import type { EpubReaderSettings } from '@bookorbit/types'
+import { useReaderDefaultSettings, useReaderSettings } from './useReaderSettings'
+import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../lib/reader-settings-saver'
+import { readerSettingsStorage } from '../lib/reader-settings-storage'
+import { fakeReaderServer, writes } from '../lib/__tests__/fake-reader-server'
+
+const BOOK = 42
+const BOOK_PATH = `/api/v1/reader/preferences/${BOOK}`
+const epub = (settings: { effective: { value: unknown } }) => settings.effective.value as EpubReaderSettings
+
+function signIn(id: number, sync: boolean) {
+  currentUser.value = { id, settings: { syncReaderPreferences: sync } }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  signIn(7, true)
+  fakeReaderServer(apiMock, BOOK_PATH)
+})
+
+afterEach(async () => {
+  fakeReaderServer(apiMock, BOOK_PATH)
+  await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+
+describe('settings saved on this device before accounts had their own copy', () => {
+  it('are sent up, not wiped, the first time the account turns sync on', async () => {
+    localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify({ fontSize: 22 }))
+    localStorage.setItem('reader:default:epub', JSON.stringify({ lineHeight: 2 }))
+    signIn(11, false)
+    await useReaderSettings(BOOK, 'epub').load()
+
+    signIn(11, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH)
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    await flushReaderSettingsSaves()
+    expect(epub(reader)).toMatchObject({ fontSize: 22, lineHeight: 2 })
+    expect(server.pref).toEqual({ fontSize: 22 })
+    expect(server.defaults.epub).toMatchObject({ lineHeight: 2 })
+  })
+})
+
+describe('a book changed while sync was off', () => {
+  it('keeps those changes when the first save with sync on happens before the server could be read', async () => {
+    signIn(7, false)
+    const offline = useReaderSettings(BOOK, 'epub')
+    await offline.load()
+    offline.updateBookSettings({ themeName: 'sepia', fontSize: 20 })
+
+    signIn(7, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { failReads: true })
+    const unreachable = useReaderSettings(BOOK, 'epub')
+    await unreachable.load()
+    unreachable.updateBookSettings({ lineHeight: 2 })
+    await flushReaderSettingsSaves()
+    expect(server.pref).toEqual({ lineHeight: 2 })
+
+    server.failReads = false
+    const reopened = useReaderSettings(BOOK, 'epub')
+    await reopened.load()
+    await flushReaderSettingsSaves()
+    expect(reopened.bookDelta.value).toEqual({ themeName: 'sepia', fontSize: 20, lineHeight: 2 })
+    expect(server.pref).toEqual({ themeName: 'sepia', fontSize: 20, lineHeight: 2 })
+  })
+})
+
+describe('a change made while the server is being read', () => {
+  it('is not undone by the older copy the read brings back', async () => {
+    let answer!: () => void
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { pref: { fontSize: 18 }, holdReads: new Promise((resolve) => (answer = resolve)) })
+    const reader = useReaderSettings(BOOK, 'epub')
+    const loading = reader.load()
+    await vi.advanceTimersByTimeAsync(0)
+    reader.updateBookSettings({ fontSize: 30 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    expect(server.pref).toEqual({ fontSize: 30 })
+
+    answer()
+    await loading
+    expect(epub(reader).fontSize).toBe(30)
+    expect(JSON.parse(localStorage.getItem(`reader:u7:book:${BOOK}`)!)).toEqual({ fontSize: 30 })
+  })
+
+  it('on the settings page is not cleared when the server held no defaults', async () => {
+    let answer!: () => void
+    fakeReaderServer(apiMock, BOOK_PATH, { holdReads: new Promise((resolve) => (answer = resolve)) })
+    const page = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    const loading = page.load()
+    await vi.advanceTimersByTimeAsync(0)
+    page.update({ fontSize: 24 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+
+    answer()
+    await loading
+    expect(page.effective.value.fontSize).toBe(24)
+  })
+})
+
+describe('changes left unsent for a book that is not opened again', () => {
+  it('are sent when the reader starts on any book', async () => {
+    const storage = readerSettingsStorage(7, true)
+    apiMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const other = readerSettingsSaver(storage, '/api/v1/reader/preferences/123')
+    other.patch({ fontSize: 26 })
+    await other.flush()
+    resetReaderSettingsSavers()
+
+    apiMock.mockClear()
+    fakeReaderServer(apiMock, BOOK_PATH)
+    await useReaderSettings(BOOK, 'epub').load()
+    await flushReaderSettingsSaves()
+    expect(writes(apiMock)).toContainEqual({ path: '/api/v1/reader/preferences/123', method: 'PATCH', body: { set: { fontSize: 26 } } })
+  })
+})

@@ -1,34 +1,51 @@
 import { toast } from 'vue-sonner'
-import type { ReaderPreferencePatchBody } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { i18n } from '@/i18n'
+import { enqueue, readQueue, requeue, writeQueue, type PatchOp, type SaveOp } from './reader-settings-queue'
 import type { ReaderSettingsStorage } from './reader-settings-storage'
-
-/** `unset` lists keys to drop on the server; a key is never in both `set` and `unset`. */
-export type PatchOp = { kind: 'patch'; set: Record<string, unknown>; unset?: string[] }
-export type SaveOp = PatchOp | { kind: 'delete' }
 
 /** Slider drags and quick taps settle into one request sent this long after the last change. */
 export const SAVE_DELAY_MS = 300
 
-type SendResult = 'saved' | 'retry' | 'rejected'
+/** Waits before trying a failed save again: the last one repeats until the save goes through. */
+const RETRY_DELAYS_MS = [5_000, 30_000, 120_000]
+const MAX_RETRY_AFTER_MS = 10 * 60_000
+
+type SendResult = { kind: 'saved' } | { kind: 'rejected' } | { kind: 'retry'; afterMs: number | null }
 
 export interface ReaderSettingsSaver {
   patch: (set: Record<string, unknown>, unset?: string[]) => void
   remove: () => void
   /** Sends everything queued, in order. Resolves false when something is still unsent. */
-  flush: () => Promise<boolean>
-  /** What is queued and not yet confirmed by the server, oldest first. */
+  flush: (keepalive?: boolean) => Promise<boolean>
+  /** What is not yet confirmed by the server, oldest first, the request on its way included. */
   pending: () => SaveOp[]
+  /** Moves on every change, so a server read made before it can tell it is out of date. */
+  revision: () => number
 }
 
-const savers = new Map<string, ReaderSettingsSaver>()
+const savers = new Map<string, ReaderSettingsSaver & { stop: () => void }>()
+const sweptPrefixes = new Set<string>()
+let session = 0
 let failureShown = false
 
 function reportFailure() {
   if (failureShown) return
   failureShown = true
   toast.error(i18n.global.t('reader.toast.settingsSaveFailed'))
+}
+
+function retryAfterMs(res: Response): number | null {
+  const header = res.headers?.get?.('Retry-After')
+  if (!header) return null
+  const seconds = Number(header)
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now()
+  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_RETRY_AFTER_MS) : null
+}
+
+// The defaults address takes no `unset`, so it is only sent when there is something to drop.
+function patchBody(op: PatchOp) {
+  return op.unset && op.unset.length > 0 ? { set: op.set, unset: op.unset } : { set: op.set }
 }
 
 // Sends only what changed.
@@ -38,109 +55,112 @@ function reportFailure() {
 // fields and keeps the layout fields on the device, and a full snapshot from this tab silently
 // reverted whatever it had just changed. PATCH merges field by field on the server, so two
 // clients editing different fields no longer race over the whole row.
-async function send(path: string, op: SaveOp): Promise<SendResult> {
+async function send(path: string, op: SaveOp, keepalive: boolean): Promise<SendResult> {
   let res: Response
   try {
     res =
       op.kind === 'patch'
-        ? await api(path, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patchBody(op)),
-          })
-        : await api(path, { method: 'DELETE' })
+        ? await api(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patchBody(op)), keepalive })
+        : await api(path, { method: 'DELETE', keepalive })
   } catch {
-    return 'retry'
+    return { kind: 'retry', afterMs: null }
   }
-  if (res.ok || (op.kind === 'delete' && res.status === 404)) return 'saved'
-  return res.status >= 500 || res.status === 408 || res.status === 429 ? 'retry' : 'rejected'
+  if (res.ok || (op.kind === 'delete' && res.status === 404)) return { kind: 'saved' }
+  if (res.status >= 500 || res.status === 408 || res.status === 429) return { kind: 'retry', afterMs: retryAfterMs(res) }
+  return { kind: 'rejected' }
 }
 
-// The defaults address takes no `unset`, so it is only sent when there is something to drop.
-function patchBody(op: PatchOp): ReaderPreferencePatchBody {
-  return op.unset && op.unset.length > 0 ? { set: op.set, unset: op.unset } : { set: op.set }
+/** Tabs of one account share the stored queue, so only one of them sends from it at a time. */
+function exclusively<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  return locks ? locks.request(`bookorbit:${key}`, work) : work()
 }
 
-/** One patch with the effect of `older` then `newer`: the newer word on a key wins, whether it sets or drops it. */
-export function mergePatches(older: PatchOp, newer: PatchOp): PatchOp {
-  const newerUnset = newer.unset ?? []
-  const set = { ...older.set }
-  for (const key of newerUnset) delete set[key]
-  Object.assign(set, newer.set)
-  const unset = [...new Set([...(older.unset ?? []), ...newerUnset])].filter((key) => !Object.hasOwn(newer.set, key))
-  return unset.length > 0 ? { kind: 'patch', set, unset } : { kind: 'patch', set }
-}
-
-/** Puts an op that could not be sent back in front, under any newer change to the same fields. */
-function requeue(queue: SaveOp[], op: SaveOp): SaveOp[] {
-  const [next, ...rest] = queue
-  if (op.kind === 'delete' || !next) return [op, ...queue]
-  if (next.kind === 'delete') return queue
-  return [mergePatches(op, next), ...rest]
-}
-
-function createSaver(storage: ReaderSettingsStorage, path: string): ReaderSettingsSaver {
-  const pendingKey = storage.pendingKey(path)
-  let queue: SaveOp[] = storage.read<SaveOp[]>(pendingKey) ?? []
+function createSaver(storage: ReaderSettingsStorage, path: string) {
+  const key = storage.pendingKey(path)
+  const born = session
+  const alive = () => born === session
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: Promise<boolean> | null = null
+  let failures = 0
+  let changes = 0
 
-  function persist() {
-    if (queue.length > 0) storage.write(pendingKey, queue)
-    else storage.remove(pendingKey)
-  }
+  // The stored queue is the only copy: another tab of the same account may have added to it.
+  const load = () => readQueue(storage, key)
+  const save = (value: ReturnType<typeof load>) => writeQueue(storage, key, value)
 
   function schedule(delay: number) {
     clearTimeout(timer)
-    timer = setTimeout(() => void flush(), delay)
+    if (alive()) timer = setTimeout(() => void flush(false), delay)
   }
 
-  async function drain(): Promise<boolean> {
-    while (queue.length > 0) {
-      const [op, ...rest] = queue
-      queue = rest
-      const result = await send(path, op!)
-      if (result === 'retry') {
-        queue = requeue(queue, op!)
-        persist()
+  function retryLater(afterMs: number | null) {
+    const delay = afterMs ?? RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]!
+    failures++
+    schedule(delay)
+  }
+
+  async function drain(keepalive: boolean): Promise<boolean> {
+    while (alive()) {
+      const stored = load()
+      // An op stored as on its way and found here is from a tab that closed before the answer came: it is sent again.
+      const op = stored.inFlight ?? stored.queue[0]
+      if (!op) return true
+      if (!stored.inFlight) save({ inFlight: op, queue: stored.queue.slice(1) })
+      const result = await send(path, op, keepalive)
+      const after = load()
+      if (result.kind === 'retry') {
+        save({ inFlight: null, queue: requeue(after.queue, op) })
         reportFailure()
+        retryLater(result.afterMs)
         return false
       }
-      persist()
-      if (result === 'rejected') reportFailure()
+      save({ inFlight: null, queue: after.queue })
+      failures = 0
+      if (result.kind === 'rejected') reportFailure()
       else failureShown = false
     }
-    return true
+    return false
   }
 
-  function flush(): Promise<boolean> {
+  function flush(keepalive: boolean): Promise<boolean> {
+    if (!alive()) return Promise.resolve(false)
     clearTimeout(timer)
-    running ??= drain().finally(() => {
+    running ??= exclusively(key, () => drain(keepalive)).finally(() => {
       running = null
     })
     return running
   }
 
+  function change(op: SaveOp, delay: number) {
+    if (!alive()) return
+    changes++
+    const stored = load()
+    save({ inFlight: stored.inFlight, queue: enqueue(stored.queue, op) })
+    if (!running) schedule(delay)
+  }
+
   return {
-    patch(set, unset = []) {
-      if (Object.keys(set).length === 0 && unset.length === 0) return
-      const op = mergePatches({ kind: 'patch', set: {} }, { kind: 'patch', set, unset })
-      const last = queue.at(-1)
-      if (last?.kind === 'patch') queue = [...queue.slice(0, -1), mergePatches(last, op)]
-      else queue = [...queue, op]
-      persist()
-      if (!running) schedule(SAVE_DELAY_MS)
+    patch(set: Record<string, unknown>, unset: string[] = []) {
+      const dropped = unset.filter((name) => !Object.hasOwn(set, name))
+      if (Object.keys(set).length === 0 && dropped.length === 0) return
+      const op: PatchOp =
+        dropped.length > 0 ? { kind: 'patch', set: { ...set }, unset: dropped, at: Date.now() } : { kind: 'patch', set: { ...set }, at: Date.now() }
+      change(op, SAVE_DELAY_MS)
     },
     remove() {
-      queue = [{ kind: 'delete' }]
-      persist()
-      if (!running) schedule(0)
+      change({ kind: 'delete', at: Date.now() }, 0)
     },
-    async flush() {
+    async flush(keepalive = false) {
       if (running) await running
-      return flush()
+      return flush(keepalive)
     },
-    pending: () => [...queue],
+    pending() {
+      const stored = load()
+      return stored.inFlight ? [stored.inFlight, ...stored.queue] : stored.queue
+    },
+    revision: () => changes,
+    stop: () => clearTimeout(timer),
   }
 }
 
@@ -155,15 +175,36 @@ export function readerSettingsSaver(storage: ReaderSettingsStorage, path: string
   return saver
 }
 
+/** Sends the changes left on this device for every address of the account, once per sign-in. */
+export function sendLeftoverReaderSettings(storage: ReaderSettingsStorage): void {
+  const marker = storage.pendingKey('')
+  if (sweptPrefixes.has(marker)) return
+  sweptPrefixes.add(marker)
+  for (const path of storage.pendingPaths()) void readerSettingsSaver(storage, path).flush()
+}
+
 /** Sends every queued change now: before the page goes away, and when the network comes back. */
-export function flushReaderSettingsSaves(): Promise<boolean[]> {
-  return Promise.all([...savers.values()].map((saver) => saver.flush()))
+export function flushReaderSettingsSaves(keepalive = false): Promise<boolean[]> {
+  return Promise.all([...savers.values()].map((saver) => saver.flush(keepalive)))
+}
+
+/**
+ * Forgets every save line, at sign-out. What they still hold stays stored under the account that
+ * made it, for its next sign-in: a line made before this call never sends again, so nothing queued
+ * by one account goes out with the next account's session.
+ */
+export function resetReaderSettingsSavers(): void {
+  session++
+  for (const saver of savers.values()) saver.stop()
+  savers.clear()
+  sweptPrefixes.clear()
+  failureShown = false
 }
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => void flushReaderSettingsSaves())
-  window.addEventListener('pagehide', () => void flushReaderSettingsSaves())
+  window.addEventListener('pagehide', () => void flushReaderSettingsSaves(true))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushReaderSettingsSaves()
+    if (document.visibilityState === 'hidden') void flushReaderSettingsSaves(true)
   })
 }
