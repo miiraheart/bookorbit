@@ -193,6 +193,59 @@ describe('lyrics view', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps a word follow going to the spoken word when a row above remeasures mid scroll', async () => {
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        targets: Element[] = []
+        constructor(callback: ResizeObserverCallback) {
+          observers.push({ callback, targets: this.targets })
+        }
+        observe(target: Element) {
+          this.targets.push(target)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
+    })
+    const word = (el: Element) => el.classList.contains(LYRICS_WORD_CLASS)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = word(this) ? 1500 : 0
+      const height = word(this) ? 40 : VIEW_HEIGHT
+      return { x: 0, y: top, top, left: 0, right: 390, bottom: top + height, width: 390, height, toJSON: () => ({}) } as DOMRect
+    })
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    try {
+      await flushPromises()
+      const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+      const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+      scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+      await wrapper.setProps({ currentFragment: `${HREF}#s1-w2` })
+      await flushPromises()
+      const spokenWordTop = scroller.scrollTop + 1500
+      const wordFollow = scrollTo.mock.calls.at(-1)![0]
+      expect(wordFollow.behavior).toBe('smooth')
+
+      const firstRow = wrapper.get('[data-index="0"]').element
+      const observer = observers.find((entry) => entry.targets.includes(firstRow))!
+      const entry = { target: firstRow, borderBoxSize: [{ blockSize: VIEW_HEIGHT * 2 + 60, inlineSize: 390 }] } as unknown as ResizeObserverEntry
+      observer.callback([entry], {} as ResizeObserver)
+      await flushPromises()
+
+      const landing = scrollTo.mock.calls.at(-1)![0]
+      expect(landing).toEqual({ top: wordFollow.top! + 60, behavior: 'smooth' })
+      expect(spokenWordTop + 60).toBeGreaterThanOrEqual(landing.top! + VIEW_HEIGHT * 0.1)
+      expect(spokenWordTop + 60 + 40).toBeLessThanOrEqual(landing.top! + VIEW_HEIGHT * 0.8)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('follows the spoken word through a sentence taller than the screen', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
