@@ -38,9 +38,18 @@ export function withoutOldPresetPage<T extends Record<string, unknown>>(delta: T
   return Object.fromEntries(Object.entries(delta).filter(([key]) => !(stale as string[]).includes(key))) as T
 }
 
-/** A light, dark or theme choice made on the book carries the mark that tells it from an old preset's page keys. */
-export function withPageChoiceMark<T extends Record<string, unknown>>(patch: T): T & { pageChosen?: true } {
-  return patch.isDark !== undefined || patch.themeName !== undefined ? { ...patch, pageChosen: true } : patch
+/**
+ * How a change made on the book is saved. Any change drops the old preset's page keys it does not set, since the
+ * reader is already shown the account page for them and a new font would otherwise make them count again. A light,
+ * dark or theme choice also carries the mark that tells it from those old keys.
+ */
+export function bookChangeSave<T extends Record<string, unknown>>(
+  patch: T,
+  delta: Record<string, unknown> | null | undefined,
+): { set: T & { pageChosen?: true }; unset: ('themeName' | 'isDark')[] } {
+  const unset = oldPresetPageKeys(delta).filter((key) => patch[key] === undefined)
+  if (patch.isDark === undefined && patch.themeName === undefined) return { set: patch, unset }
+  return { set: { ...patch, pageChosen: true }, unset }
 }
 
 /** What the Dyslexia and ADHD presets wrote into a book before 13 Dec 2026 (commit ec1166a2a). */

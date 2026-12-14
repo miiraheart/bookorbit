@@ -23,6 +23,7 @@ import {
   type EpubReaderSettings,
   type PdfReaderSettings,
   type ReaderDefaultsPatchBody,
+  type ReaderPreferencePatchBody,
   type ReaderFormatGroup,
   type ReaderSettings,
   READER_GROUP_DEFAULTS,
@@ -344,27 +345,29 @@ export function useReaderSettings(bookFileId: number, format: string) {
   // fields and keeps the layout fields on the device, and a full snapshot from this tab silently
   // reverted whatever it had just changed. PATCH merges field by field on the server, so two
   // clients editing different fields no longer race over the whole row.
-  function patchSettings(path: string, set: Partial<ReaderSettings>) {
-    if (Object.keys(set).length === 0) return
+  function patchSettings(path: string, set: Partial<ReaderSettings>, unset: string[] = []) {
+    if (Object.keys(set).length === 0 && unset.length === 0) return
+    const body: ReaderDefaultsPatchBody | ReaderPreferencePatchBody = unset.length > 0 ? { set, unset } : { set }
     api(path, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ set } satisfies ReaderDefaultsPatchBody),
+      body: JSON.stringify(body),
     }).catch(() => {})
   }
 
   // Merges only the changed field(s) into the existing delta — never saves a full snapshot.
-  function updateBookSettings(patch: Partial<ReaderSettings>) {
+  function updateBookSettings(patch: Partial<ReaderSettings>, unset: string[] = []) {
     const next = {
       ...(bookDelta.value ?? undefined),
       ...patch,
-    } as Partial<ReaderSettings>
-    bookDelta.value = next
+    } as Record<string, unknown>
+    for (const key of unset) delete next[key]
+    bookDelta.value = next as Partial<ReaderSettings>
     isCustomized.value = Object.keys(next).length > 0
     writeLs(lsBookKey(bookFileId), next)
 
     if (syncEnabled.value) {
-      patchSettings(`/api/v1/reader/preferences/${bookFileId}`, patch)
+      patchSettings(`/api/v1/reader/preferences/${bookFileId}`, patch, unset)
     }
   }
 
