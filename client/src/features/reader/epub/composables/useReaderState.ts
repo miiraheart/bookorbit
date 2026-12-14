@@ -24,6 +24,7 @@ import { MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE } from '../../media-overlay/lib/me
 import { readerFontScaleDeclarations } from '../lib/publisher-font-sizes'
 import { readerTextAlignRule } from '../lib/book-alignment'
 import { bodyTextRules } from '../lib/reader-typography-css'
+import { OUTRANK_PUBLISHER } from '../lib/text-blocks'
 import { drawnVariant } from '../../shared/lib/font-variants'
 import type { FoliateRenderer } from './useFoliate'
 
@@ -141,10 +142,6 @@ export function useReaderState() {
    * book keeps its own formatting: the book's typography stays, its colours follow the theme.
    */
   const forcesPageColour = computed(() => isDark.value || currentTheme.value.light.bg !== '#ffffff')
-
-  // An id inside :not() lifts the text colours above a publisher's class rules marked important, which would
-  // otherwise leave black text on a dark page. Backgrounds keep the low weight so the narration highlight wins.
-  const OUTRANK_PUBLISHER = ':not(#bo-page-colour)'
 
   function pageColourRules(mode: ThemeMode, dark: boolean): string {
     return `

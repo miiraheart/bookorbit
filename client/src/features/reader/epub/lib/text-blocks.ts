@@ -1,3 +1,5 @@
+import { INERT_ATTRIBUTE } from '../../comfort/lib/bionic'
+
 /** Marks a `div` that holds running text itself, for books whose paragraphs are divs. */
 export const DIV_PARAGRAPH_ATTRIBUTE = 'data-bo-focus-block'
 /** On the root of a chapter whose running text is divs (no `p` at all): only there are div paragraphs restyled. */
@@ -17,6 +19,9 @@ export const BODY_TEXT_BLOCKS = `p, li, blockquote, dd, ${DIV_PARAGRAPHS}`
  * (`.chapter p`), as the narration highlight does.
  */
 export const READER_SCOPE = 'html:root body'
+// An id inside :not() lifts the text colours above a publisher's class rules marked important, which would
+// otherwise leave black text on a dark page. Backgrounds keep the low weight so the narration highlight wins.
+export const OUTRANK_PUBLISHER = ':not(#bo-page-colour)'
 /** Scripts with joined letters, which letter spacing pulls apart. */
 export const JOINED_SCRIPT_TEXT = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
 
@@ -47,9 +52,33 @@ export function markTextBlocks(doc: Document): void {
   if (!body) return
   markDivBlocks(doc)
   doc.documentElement.toggleAttribute(DIV_TEXT_ATTRIBUTE, !body.querySelector('p'))
-  // The element right around joined text, so spaced text around it (a quote, a sentence) keeps its spacing.
+  markJoinedText(doc, body)
+}
+
+/**
+ * Marks joined-script text so letter spacing skips it. Text wholly in such a script marks its element;
+ * a mix wraps only the joined runs, in wrappers the location code skips, so spaced words around them keep their spacing.
+ */
+function markJoinedText(doc: Document, body: HTMLElement): void {
   const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT)
+  const found: Text[] = []
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (JOINED_SCRIPT_TEXT.test(node.textContent ?? '')) node.parentElement?.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
+    if (JOINED_SCRIPT_TEXT.test(node.textContent ?? '') && !node.parentElement?.hasAttribute(JOINED_TEXT_ATTRIBUTE)) found.push(node as Text)
+  }
+  for (const node of found) {
+    const runs = scriptRuns(node.data)
+    if (runs.every((run) => run.joined || !run.text.trim())) {
+      node.parentElement?.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
+      continue
+    }
+    const pieces = runs.map((run) => {
+      if (!run.joined) return doc.createTextNode(run.text)
+      const wrapper = doc.createElement('span')
+      wrapper.setAttribute(INERT_ATTRIBUTE, '')
+      wrapper.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
+      wrapper.textContent = run.text
+      return wrapper
+    })
+    node.replaceWith(...pieces)
   }
 }

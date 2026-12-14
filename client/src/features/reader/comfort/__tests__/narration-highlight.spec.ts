@@ -274,6 +274,12 @@ describe('narration highlight', () => {
     expect(css).not.toContain('border-bottom:')
   })
 
+  it('keeps the sentence mark in the highlight colour on a page the reader colours', () => {
+    const dark = pageOf('default', true)
+    render(WORD_BOOK, dark, { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: '#ffd54f' })
+    expect(getComputedStyle(document.getElementById('s')!).borderBottomColor).toBe('rgb(255, 213, 79)')
+  })
+
   it("keeps a book's own line through the sentence (a strikethrough) while it is narrated", () => {
     const decoration = (id: string) => getComputedStyle(document.getElementById(id)!).textDecoration
     const struck = WORD_BOOK.replace('class="bo-read-along-sentence"', 'class="bo-read-along-sentence" style="text-decoration: line-through"')

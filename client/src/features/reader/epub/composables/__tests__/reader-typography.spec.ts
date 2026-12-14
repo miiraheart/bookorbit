@@ -242,4 +242,31 @@ describe('reader typography on body text', () => {
     expect(style('plain').getPropertyValue('hyphens')).toBe('auto')
     expect(style('poem').getPropertyValue('hyphens')).toBe('none')
   })
+  it('finds scene breaks among paragraphs only, whatever margins quotes have', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.25)
+
+    render(
+      state,
+      '<blockquote>Q1</blockquote><blockquote>Q2</blockquote><p>One</p><p id="break" class="space">Two</p><p>Three</p>',
+      'blockquote { margin-top: 4em; } p { margin-top: 1em; } .space { margin-top: 3em; }',
+    )
+
+    expect(style('break').marginTop).toBe('48px')
+  })
+
+  it('unspaces only the Arabic words of a mixed paragraph, keeping the English spaced and the text as it was', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+
+    render(state, '<p id="para">English نص English</p>')
+
+    const para = document.getElementById('para')!
+    expect(style('para').letterSpacing).toBe('1.6px')
+    expect(para.textContent).toBe('English نص English')
+    const joined = para.querySelector('[data-bo-joined]') as HTMLElement
+    expect(joined.textContent?.trim()).toBe('نص')
+    expect(getComputedStyle(joined).letterSpacing).not.toBe('1.6px')
+    expect(joined.hasAttribute('data-bo-inert')).toBe(true)
+  })
 })

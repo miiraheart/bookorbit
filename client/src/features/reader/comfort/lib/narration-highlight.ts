@@ -1,6 +1,7 @@
 import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
 import { BIONIC_CLASS } from './bionic'
 import { blend, readableAlpha, rgba } from './contrast'
+import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
 export const READ_ALONG_SENTENCE_CLASS = 'bo-read-along-sentence'
@@ -116,7 +117,8 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     rules.push(
       // A bottom edge, not a text decoration, so a line the book draws through the sentence stays.
       // On the block end, which is under horizontal text and beside vertical text.
-      `${at(`${sentence}:not(${active})`)} { border-block-end: 0.08em dotted ${t.color} !important; border-block-end-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+      // As heavy as the page colour rule that sets every border to the text colour.
+      `${at(`${sentence}:not(${active})${OUTRANK_PUBLISHER}`)} { border-block-end: 0.08em dotted ${t.color} !important; border-block-end-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
     )
   }
   if (unit === 'sentence') {
