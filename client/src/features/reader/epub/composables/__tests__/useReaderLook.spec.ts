@@ -17,12 +17,12 @@ const DARK_DEFAULT_BG = '#222222'
 
 /** Saved settings as the reader finds them on open: the account defaults and this book's own changes. */
 function saved(account: Partial<EpubReaderSettings>, book: Partial<EpubReaderSettings> | null = null) {
-  localStorage.setItem('reader:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, ...account }))
-  if (book) localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify(book))
+  localStorage.setItem('reader:u1:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, ...account }))
+  if (book) localStorage.setItem(`reader:u1:book:${BOOK}`, JSON.stringify(book))
 }
 
 function savedBookDelta(): Record<string, unknown> | null {
-  const raw = localStorage.getItem(`reader:book:${BOOK}`)
+  const raw = localStorage.getItem(`reader:u1:book:${BOOK}`)
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : null
 }
 
