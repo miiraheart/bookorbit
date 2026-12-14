@@ -14,7 +14,8 @@ import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { useReadingAids } from '../composables/useReadingAids'
-import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, markDivBlocks, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, setLineFocus } from '../lib/comfort-css'
+import { markDivBlocks } from '../../epub/lib/text-blocks'
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 
 const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }

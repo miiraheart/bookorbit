@@ -1,0 +1,45 @@
+import { BODY_TEXT_BLOCKS, DIV_PARAGRAPH_ATTRIBUTE, READER_SCOPE } from './text-blocks'
+
+/** Running text in the reader's scope. */
+export const BODY_TEXT = `${READER_SCOPE} :is(${BODY_TEXT_BLOCKS})`
+/** Running text outside a header, where the book's own hyphenation and margins stay. */
+export const HYPHENATED_TEXT = `${BODY_TEXT}:not(:is(hgroup, header) *)`
+/** Scripts with joined letters, which letter spacing pulls apart. */
+const JOINED_SCRIPT_LANGUAGES = ['ar', 'fa', 'ur', 'ps', 'sd', 'ug', 'ckb', 'ks', 'syr', 'nqo']
+const JOINED_SCRIPT = JOINED_SCRIPT_LANGUAGES.map((lang) => `:lang(${lang})`).join(', ')
+
+export function hyphensDeclarations(value: 'auto' | 'none'): string {
+  return `hyphens: ${value} !important; -webkit-hyphens: ${value} !important;`
+}
+
+export interface BodyTextInput {
+  lineHeight: number
+  hyphenate: boolean
+  /** Null leaves the book's own margins. */
+  paragraphSpacing: number | null
+  letterSpacing: number | null
+  wordSpacing: number | null
+  textIndent: number | null
+}
+
+/** Line height, hyphenation, spacing and indent of running text, div paragraphs included. */
+export function bodyTextRules(input: BodyTextInput): string {
+  const rules = [
+    `${BODY_TEXT} { line-height: ${input.lineHeight} !important; }`,
+    `${HYPHENATED_TEXT} { ${hyphensDeclarations(input.hyphenate ? 'auto' : 'none')} }`,
+  ]
+  if (input.paragraphSpacing !== null) {
+    rules.push(
+      `${READER_SCOPE} :is(p, [${DIV_PARAGRAPH_ATTRIBUTE}]):not(:is(hgroup, header) *) { margin-block: 0 ${input.paragraphSpacing}em !important; }`,
+    )
+  }
+  if (input.letterSpacing !== null) rules.push(`${BODY_TEXT}:not(${JOINED_SCRIPT}) { letter-spacing: ${input.letterSpacing}em !important; }`)
+  if (input.wordSpacing !== null) rules.push(`${BODY_TEXT} { word-spacing: ${input.wordSpacing}em !important; }`)
+  if (input.textIndent !== null) {
+    rules.push(
+      `${READER_SCOPE} p { text-indent: ${input.textIndent}em !important; }`,
+      `${READER_SCOPE} :is(hgroup, header, figure, figcaption, blockquote, li) > p { text-indent: unset !important; }`,
+    )
+  }
+  return rules.join('\n')
+}

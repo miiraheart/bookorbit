@@ -23,6 +23,7 @@ import type { Theme, ThemeMode } from '../constants/themes'
 import { MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE } from '../../media-overlay/lib/media-overlay-highlight'
 import { readerFontScaleDeclarations } from '../lib/publisher-font-sizes'
 import { readerTextAlignRule } from '../lib/book-alignment'
+import { bodyTextRules } from '../lib/reader-typography-css'
 import type { FoliateRenderer } from './useFoliate'
 
 export interface ReaderState {
@@ -224,36 +225,14 @@ export function useReaderState() {
       : ''
 
     const fontFaceBlock = fontFaceCSS.value
-    const paragraphSpacingRule =
-      ps === EPUB_PARAGRAPH_SPACING_MIN
-        ? ''
-        : `
-      p {
-          margin-block: 0 ${ps}em !important;
-      }
-      :is(hgroup, header) p {
-          margin-block: unset !important;
-      }`
-    const inlineSpacingDeclarations = [
-      ls === null ? '' : `letter-spacing: ${ls}em !important;`,
-      ws === null ? '' : `word-spacing: ${ws}em !important;`,
-    ].filter(Boolean)
-    const inlineSpacingRule = inlineSpacingDeclarations.length
-      ? `
-      p, li, blockquote, dd {
-          ${inlineSpacingDeclarations.join('\n          ')}
-      }`
-      : ''
-    const textIndentRule =
-      ti === null
-        ? ''
-        : `
-      p {
-          text-indent: ${ti}em !important;
-      }
-      :is(hgroup, header, figure, figcaption, blockquote, li) > p {
-          text-indent: unset !important;
-      }`
+    const bodyText = bodyTextRules({
+      lineHeight: lh,
+      hyphenate: h,
+      paragraphSpacing: ps === EPUB_PARAGRAPH_SPACING_MIN ? null : ps,
+      letterSpacing: ls,
+      wordSpacing: ws,
+      textIndent: ti,
+    })
 
     return `
       ${fontFaceBlock}
@@ -304,14 +283,8 @@ export function useReaderState() {
           tab-size: 2;
       }
       ${forceBg ? pageColourRules(mode, dark) : ''}
-      p, li, blockquote, dd {
-          line-height: ${lh} !important;
-          hyphens: ${h ? 'auto' : 'none'};
-      }
+      ${bodyText}
       ${readerTextAlignRule(j)}
-      ${paragraphSpacingRule}
-      ${inlineSpacingRule}
-      ${textIndentRule}
       ::selection {
           background-color: rgba(128, 128, 128, 0.3);
       }

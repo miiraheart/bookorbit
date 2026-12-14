@@ -119,8 +119,8 @@ describe('readerTextAlignRule', () => {
   it('applies the reader alignment only outside the measuring pass and to unmarked body text', () => {
     const rule = readerTextAlignRule(true)
 
-    expect(rule).toContain(`:where(:root:not([${PROBE_ATTRIBUTE}]))`)
-    expect(rule).toContain(`:is(p, li, blockquote, dd):where(:not([${BOOK_ALIGNMENT_ATTRIBUTE}]))`)
+    expect(rule).toContain(`html:root:not([${PROBE_ATTRIBUTE}]) body`)
+    expect(rule).toContain(`:is(p, li, blockquote, dd, [data-bo-focus-block]):not([${BOOK_ALIGNMENT_ATTRIBUTE}])`)
     expect(rule).toContain('text-align: justify !important;')
     expect(readerTextAlignRule(false)).toContain('text-align: start !important;')
   })

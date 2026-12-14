@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { useReaderState } from '../useReaderState'
+import { markBookAlignment } from '../../lib/book-alignment'
+import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
+import { applyComfortStyle, comfortCss } from '../../../comfort/lib/comfort-css'
+
+function render(state: ReturnType<typeof useReaderState>, markup: string, publisherCss = '') {
+  document.head.innerHTML = ''
+  const publisher = document.createElement('style')
+  publisher.textContent = publisherCss
+  const reader = document.createElement('style')
+  reader.textContent = state.generateCSS()
+  document.head.append(publisher, reader)
+  document.body.innerHTML = markup
+  markBookAlignment(document)
+}
+
+const style = (id: string) => getComputedStyle(document.getElementById(id)!)
+
+afterEach(() => {
+  document.head.innerHTML = ''
+  document.body.innerHTML = ''
+  document.documentElement.removeAttribute('lang')
+})
+
+describe('reader typography on body text', () => {
+  it('reaches paragraphs a book writes as plain divs', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+    state.setWordSpacing(0.2)
+    state.setJustify(false)
+
+    render(state, '<div class="chapter"><div id="para">Running text set as a div.</div><div id="title" style="text-align: center">Title</div></div>')
+
+    expect(style('para').letterSpacing).toBe('1.6px')
+    expect(style('para').wordSpacing).toBe('3.2px')
+    expect(style('para').textAlign).toBe('start')
+    expect(style('title').textAlign).toBe('center')
+  })
+
+  it('wins over a publisher class rule marked important', () => {
+    const state = useReaderState()
+    state.setLineHeight(2)
+    state.setLetterSpacing(0.1)
+
+    render(state, '<section class="body"><p id="para">Text</p></section>', '.body p { line-height: 1.1 !important; letter-spacing: 0 !important; }')
+
+    expect(style('para').letterSpacing).toBe('1.6px')
+    expect(style('para').lineHeight).not.toBe('1.1')
+  })
+
+  it('turns hyphenation off over a publisher rule, soft hyphens included', () => {
+    const state = useReaderState()
+    state.setHyphenate(false)
+
+    const css = state.generateCSS()
+
+    expect(css).toMatch(/hyphens: none !important;\s*-webkit-hyphens: none !important;/)
+    expect(css).not.toMatch(/hyphens: none;/)
+  })
+
+  it('keeps letters of Arabic-script text joined: no letter spacing there, word spacing kept', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+    state.setWordSpacing(0.2)
+
+    render(state, '<p id="latin">Latin</p><p id="arabic" lang="ar">نص</p><p id="persian" lang="fa-IR">متن</p>')
+
+    expect(style('latin').letterSpacing).toBe('1.6px')
+    expect(style('arabic').letterSpacing).not.toBe('1.6px')
+    expect(style('persian').letterSpacing).not.toBe('1.6px')
+    expect(style('arabic').wordSpacing).toBe('3.2px')
+  })
+  it('sets text without hyphens under plain alignment, even with hyphenation on', () => {
+    const state = useReaderState()
+    state.setHyphenate(true)
+
+    render(state, '<p id="para">Hyphen\u00ADated</p>')
+    const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
+    applyComfortStyle(
+      document,
+      comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, plainAlignment: true }, activeClass: 'x', themeHighlight: null, page }),
+    )
+
+    expect(style('para').getPropertyValue('hyphens')).toBe('none')
+  })
+})

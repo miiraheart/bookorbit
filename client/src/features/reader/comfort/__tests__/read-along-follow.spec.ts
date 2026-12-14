@@ -218,11 +218,11 @@ describe('comfort rules', () => {
   it('adds alignment and line focus only when switched on, and leaves line length to the renderer', () => {
     const off = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
     expect(off).not.toContain(LINE_FOCUS_CURRENT_CLASS)
-    expect(off).not.toContain('hyphens: manual')
+    expect(off).not.toContain('hyphens: none')
     const on = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, plainAlignment: true, maxLineChars: 60, lineFocus: true } })
     expect(on).not.toContain('max-inline-size')
     expect(on).toContain('text-align: start !important')
-    expect(on).toContain('hyphens: manual !important')
+    expect(on).toContain('hyphens: none !important')
     expect(on).toContain(`.${LINE_FOCUS_CURRENT_CLASS}`)
   })
 })

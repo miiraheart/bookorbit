@@ -1,5 +1,7 @@
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { readerTextAlignRule } from '../../epub/lib/book-alignment'
+import { DIV_PARAGRAPH_ATTRIBUTE, SEMANTIC_BLOCKS } from '../../epub/lib/text-blocks'
+import { HYPHENATED_TEXT, hyphensDeclarations } from '../../epub/lib/reader-typography-css'
 import { BIONIC_CLASS, INERT_ATTRIBUTE } from './bionic'
 import { narrationHighlightCss, type NarrationHighlightInput } from './narration-highlight'
 
@@ -8,11 +10,8 @@ export const LINE_FOCUS_CURRENT_CLASS = 'bo-line-focus-current'
 const LINE_FOCUS_WITHIN_CLASS = 'bo-line-focus-within'
 /** On the body only while a block is current, so the rest of the page can never be dimmed alone. */
 const LINE_FOCUS_ON_CLASS = 'bo-line-focus-on'
-/** Marks a `div` that holds running text itself, for books whose paragraphs are divs. */
-const FOCUS_BLOCK_ATTRIBUTE = 'data-bo-focus-block'
 const COMFORT_STYLE_ID = 'bo-reader-comfort'
-const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
-const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${FOCUS_BLOCK_ATTRIBUTE}]`
+const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${DIV_PARAGRAPH_ATTRIBUTE}]`
 
 export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'> {
   comfort: EpubComfortSettings
@@ -42,7 +41,7 @@ export function comfortCss(input: ComfortCssInput): string {
     `b.${BIONIC_CLASS}[${INERT_ATTRIBUTE}] { font-weight: bolder !important; font-style: inherit; color: inherit; background-color: transparent !important; }`,
   ]
   if (comfort.plainAlignment) {
-    rules.push(readerTextAlignRule(false), 'p, li, blockquote, dd { hyphens: manual !important; -webkit-hyphens: manual !important; }')
+    rules.push(readerTextAlignRule(false), `${HYPHENATED_TEXT} { ${hyphensDeclarations('none')} }`)
   } else if (input.largeText) {
     rules.push(readerTextAlignRule(false))
   }
@@ -81,14 +80,6 @@ export function firstBlockIn(range: Range): Element | null {
 export function focusBlockOf(node: Node | null): Element | null {
   const el = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null)
   return el?.closest(FOCUS_BLOCKS) ?? null
-}
-
-/** Lets the line focus work in books that set their paragraphs as plain divs. */
-export function markDivBlocks(doc: Document): void {
-  for (const div of Array.from(doc.body?.getElementsByTagName('div') ?? [])) {
-    if (div.hasAttribute(FOCUS_BLOCK_ATTRIBUTE) || div.querySelector(`${SEMANTIC_BLOCKS}, div`)) continue
-    if (div.textContent?.trim()) div.setAttribute(FOCUS_BLOCK_ATTRIBUTE, '')
-  }
 }
 
 export function hasLineFocus(doc: Document): boolean {

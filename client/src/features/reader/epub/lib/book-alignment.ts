@@ -5,13 +5,14 @@
 // parent. Each chapter is therefore measured once with the reader rule switched off, and every
 // element the book aligns that way is marked so the reader rule skips it.
 
+import { BODY_TEXT_BLOCKS, markDivBlocks } from './text-blocks'
+
 export const BOOK_ALIGNMENT_ATTRIBUTE = 'data-bookorbit-book-align'
 const ALIGNMENT_PROBE_ATTRIBUTE = 'data-bookorbit-align-probe'
-const READER_ALIGNED_SELECTOR = 'p, li, blockquote, dd'
 
-// `:where()` keeps the specificity of the plain element selector the rule had before marking.
+// Scoped like the reader's other body text rules, so a publisher class rule with `!important` does not win.
 export function readerTextAlignRule(justify: boolean): string {
-  return `:where(:root:not([${ALIGNMENT_PROBE_ATTRIBUTE}])) :is(${READER_ALIGNED_SELECTOR}):where(:not([${BOOK_ALIGNMENT_ATTRIBUTE}])) {
+  return `html:root:not([${ALIGNMENT_PROBE_ATTRIBUTE}]) body :is(${BODY_TEXT_BLOCKS}):not([${BOOK_ALIGNMENT_ATTRIBUTE}]) {
           text-align: ${justify ? 'justify' : 'start'} !important;
       }`
 }
@@ -38,9 +39,10 @@ export function markBookAlignment(doc: Document): void {
   const root = doc.documentElement
   const view = doc.defaultView
   if (!root || !view || !doc.body) return
+  markDivBlocks(doc)
   root.setAttribute(ALIGNMENT_PROBE_ATTRIBUTE, '')
   try {
-    for (const el of doc.body.querySelectorAll(READER_ALIGNED_SELECTOR)) {
+    for (const el of doc.body.querySelectorAll(BODY_TEXT_BLOCKS)) {
       const style = view.getComputedStyle(el)
       el.toggleAttribute(BOOK_ALIGNMENT_ATTRIBUTE, keepsBookAlignment(style.textAlign, style.direction))
     }

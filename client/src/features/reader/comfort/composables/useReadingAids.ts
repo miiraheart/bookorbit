@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { applyBionic, removeBionic } from '../lib/bionic'
-import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, markDivBlocks, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, setLineFocus } from '../lib/comfort-css'
+import { markDivBlocks } from '../../epub/lib/text-blocks'
 
 /** The reading ruler's band, in the coordinates of the book area it is drawn over. */
 export interface RulerBand {

@@ -199,7 +199,7 @@ describe('useReaderState', () => {
     expect(css).toContain('line-height: 1.8 !important;')
     expect(css).toContain('font-size: 20px;')
     expect(css).toContain('text-align: start !important;')
-    expect(css).toContain('hyphens: none;')
+    expect(css).toContain('hyphens: none !important;')
   })
 
   it('leaves elements marked with the book alignment out of the reader alignment rule', () => {
@@ -207,7 +207,7 @@ describe('useReaderState', () => {
 
     const css = state.generateCSS()
 
-    expect(css).toContain(':is(p, li, blockquote, dd):where(:not([data-bookorbit-book-align]))')
+    expect(css).toContain(':is(p, li, blockquote, dd, [data-bo-focus-block]):not([data-bookorbit-book-align])')
     expect(css).toContain('text-align: justify !important;')
     expect(css).not.toMatch(/p, li, blockquote, dd \{[^}]*text-align/)
   })
@@ -258,8 +258,7 @@ describe('useReaderState', () => {
     const css = state.generateCSS()
 
     expect(css).toContain('margin-block: 0 1.6em !important;')
-    expect(css).toContain(':is(hgroup, header) p')
-    expect(css).toContain('margin-block: unset !important;')
+    expect(css).toContain(':not(:is(hgroup, header) *) { margin-block:')
   })
 
   it('preserves publisher typography when nullable controls are unset', () => {
