@@ -82,6 +82,7 @@ export const FR: typeof EN = {
     display: 'Réglages d’affichage',
     closeDisplay: 'Fermer les réglages d’affichage',
     jumpTo: 'Lire à partir de : {text}',
+    lyricsView: 'Paroles',
     lyricsLoading: 'En attente de la narration',
     lyricsEmpty: 'Aucun texte à afficher pour ce passage',
     lyricsEmptyHint: 'La narration continue. Touchez ici pour afficher les commandes du lecteur.',

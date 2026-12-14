@@ -50,8 +50,12 @@ watch(
   { immediate: true },
 )
 onUnmounted(() => style.remove())
-// The view takes the keyboard as it opens, so the scroll keys move it rather than the book page under it.
-onMounted(() => scroller.value?.focus({ preventScroll: true }))
+// The view takes the keyboard as it opens, so the scroll keys move it rather than the book page under it,
+// unless she already put focus on something else while narration was starting.
+onMounted(() => {
+  const focused = document.activeElement
+  if (!focused || focused === document.body) scroller.value?.focus({ preventScroll: true })
+})
 
 const currentIndex = ref<number | null>(null)
 watch(
@@ -256,6 +260,8 @@ function handleKeydown(event: KeyboardEvent) {
   <div
     ref="scroller"
     tabindex="-1"
+    role="region"
+    :aria-label="ct('readAlong.lyricsView')"
     class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 outline-none sm:px-10"
     :style="{ background: bg, color: fg }"
     data-testid="read-along-lyrics"

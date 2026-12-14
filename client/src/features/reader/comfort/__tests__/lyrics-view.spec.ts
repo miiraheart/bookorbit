@@ -388,6 +388,24 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('names the view it focuses, and leaves focus where she put it while narration was starting', async () => {
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    expect(scroller.attributes('role')).toBe('region')
+    expect(scroller.attributes('aria-label')).toBe('Lyrics')
+    wrapper.unmount()
+
+    const button = document.createElement('button')
+    document.body.append(button)
+    button.focus()
+    const later = mountLyrics(chapterOf(3), `${HREF}#s0-w0`)
+    await flushPromises()
+    expect(document.activeElement).toBe(button)
+    later.unmount()
+    button.remove()
+  })
+
   it('keeps the letter and word spacing and the line length limit of the page', async () => {
     const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`, { letterSpacing: 0.05, wordSpacing: 0.2, maxLineChars: 60 })
     await flushPromises()
