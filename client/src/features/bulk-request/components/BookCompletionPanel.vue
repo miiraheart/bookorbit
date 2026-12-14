@@ -6,7 +6,7 @@ import type { BookCompletion, BookCompletionHalf } from '@bookorbit/types'
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
 import { fetchBookCompletions } from '../api/bulkRequest.api'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
-import { completionOpen, halfStatusKey, reasonCode, reasonDetail } from '../lib/completion'
+import { completionOpen, halfStatusKey, reasonCode, reasonDetail, serverSentence } from '../lib/completion'
 
 installBulkRequestMessages()
 
@@ -14,7 +14,7 @@ installBulkRequestMessages()
  * Every book asked for complete, newest first: where its ebook and audiobook stand, whether they are
  * paired, and the read-along. Read again every few seconds while one is still under way.
  */
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 function bt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${BULK_REQUEST_MESSAGE_ROOT}.${key}`, params)
 }
@@ -46,7 +46,7 @@ function reasonText(completion: BookCompletion): string | null {
   if (!code) return null
   const key = `${BULK_REQUEST_MESSAGE_ROOT}.completions.reasons.${code}`
   const text = te(key) ? t(key) : code
-  const detail = reasonDetail(completion.reason)
+  const detail = serverSentence(reasonDetail(completion.reason), locale.value)
   return detail ? `${text} ${detail}` : text
 }
 
@@ -84,10 +84,18 @@ onUnmounted(() => {
           <div v-for="kind in ['ebook', 'audiobook'] as const" :key="kind" class="min-w-0">
             <dt class="text-muted-foreground">{{ bt(`completions.${kind}`) }}</dt>
             <dd class="truncate">
-              <RouterLink v-if="completion[kind].bookId !== null" :to="{ name: 'book-detail', params: { bookId: completion[kind].bookId } }" class="text-primary hover:underline">
+              <RouterLink
+                v-if="completion[kind].bookId !== null"
+                :to="{ name: 'book-detail', params: { bookId: completion[kind].bookId } }"
+                class="text-primary hover:underline"
+              >
                 {{ halfText(completion[kind]) }}
               </RouterLink>
-              <RouterLink v-else-if="completion[kind].requestId !== null" :to="requestDetailRoute(completion[kind].requestId!)" class="hover:underline">
+              <RouterLink
+                v-else-if="completion[kind].requestId !== null"
+                :to="requestDetailRoute(completion[kind].requestId!)"
+                class="hover:underline"
+              >
                 {{ halfText(completion[kind]) }}
               </RouterLink>
               <span v-else>{{ halfText(completion[kind]) }}</span>
