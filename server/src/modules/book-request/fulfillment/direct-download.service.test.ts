@@ -3,6 +3,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
+ * Names resolve from this table, never from the network, so every case settles in a few event-loop
+ * turns whatever the resolver or the machine's load. The address policy itself still runs for real
+ * in `ensureSafeUrl`: only the lookup it asks is scripted, the way `ssrf.utils.test.ts` does it.
+ */
+const names = vi.hoisted(() => ({
+  table: new Map<string, string>([
+    ['archive.org', '207.241.224.2'],
+    ['files.intranet.test', '10.1.2.3'],
+  ]),
+}));
+vi.mock('dns/promises', () => ({
+  lookup: vi.fn((hostname: string) => {
+    const address = names.table.get(hostname);
+    if (!address) return Promise.reject(Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: 'ENOTFOUND' }));
+    return Promise.resolve([{ address, family: 4 }]);
+  }),
+}));
+
+/**
  * The fetcher pins the connection to the address that passed policy, and that path goes through
  * undici's fetch rather than the global one. What is under test here is the service, not the
  * dispatcher, so undici is pointed back at whatever stub each test installed.
@@ -12,6 +31,7 @@ vi.mock('undici', async (importOriginal) => ({
   fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
 }));
 
+import { lookup } from 'dns/promises';
 import { Agent } from 'undici';
 
 import { DirectDownloadService, stagedDirectFileName } from './direct-download.service';
@@ -34,6 +54,7 @@ describe('DirectDownloadService', () => {
     service = new DirectDownloadService({ appDataPath } as never, downloads as never);
     fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', fetchMock);
+    vi.mocked(lookup).mockClear();
   });
 
   afterEach(async () => {
@@ -46,17 +67,15 @@ describe('DirectDownloadService', () => {
   }
 
   /**
-   * Waits for the fire-and-forget download, which `add` deliberately does not await.
-   *
-   * The budget has to be passed: `vi.waitFor` defaults to one second, and a redirect chain pays a
-   * real `dns.lookup` per hop through `ensureSafeUrl`, so six hops on a slow resolver outlast it
-   * and the case fails in CI while passing on a warm cache.
+   * Waits for the fire-and-forget download, which `add` deliberately does not await. Nothing in it
+   * touches the network, so the budget only has to outlast event-loop turns; a case that never
+   * settles fails with the state it last saw.
    */
   async function settle() {
     return vi.waitFor(
       async () => {
         const [status] = await service.status([HASH]);
-        expect(status.state === 'completed' || status.state === 'failed').toBe(true);
+        expect(['completed', 'failed']).toContain(status?.state);
         return status;
       },
       { timeout: SETTLE_MS },
@@ -434,8 +453,34 @@ describe('DirectDownloadService', () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 302, headers: { location: 'http://127.0.0.1:8080/secret' } }));
 
     await service.add({ fileUrl: 'https://archive.org/download/x/book.epub', fileName: 'book.epub', clientKey: HASH });
+    const status = await settle();
 
-    expect((await settle()).state).toBe('failed');
+    expect(status.state).toBe('failed');
+    expect(status.errorMessage).toMatch(/private or local address/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a redirect to a name that resolves to a private address', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 302, headers: { location: 'https://files.intranet.test/secret' } }));
+
+    await service.add({ fileUrl: 'https://archive.org/download/x/book.epub', fileName: 'book.epub', clientKey: HASH });
+    const status = await settle();
+
+    expect(status.state).toBe('failed');
+    expect(status.errorMessage).toMatch(/private or local address/);
+    expect(vi.mocked(lookup)).toHaveBeenCalledWith('files.intranet.test', expect.anything());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a redirect to a name that does not resolve', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 302, headers: { location: 'https://nowhere.invalid/file' } }));
+
+    await service.add({ fileUrl: 'https://archive.org/download/x/book.epub', fileName: 'book.epub', clientKey: HASH });
+    const status = await settle();
+
+    expect(status.state).toBe('failed');
+    expect(status.errorMessage).toMatch(/Unable to resolve URL host/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   describe('operator allowlisted private hosts', () => {
@@ -476,6 +521,7 @@ describe('DirectDownloadService', () => {
 
     expect(status.state).toBe('failed');
     expect(status.errorMessage).toMatch(/redirected more than/);
+    expect(vi.mocked(lookup).mock.calls.filter(([hostname]) => hostname === 'archive.org').length).toBeGreaterThan(5);
   });
 
   /** The filename comes from an external source, so it must not be able to choose a path. */
