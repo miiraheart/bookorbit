@@ -1,0 +1,108 @@
+import { computed, ref } from 'vue'
+import type { EpubReaderSettings } from '@bookorbit/types'
+import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
+import { hasBookStyleKeys } from '../lib/book-look'
+import type { FoliateRenderer } from './useFoliate'
+import type { ApplyReaderStateOptions, ReaderState, useReaderState } from './useReaderState'
+
+export interface ReaderLookOptions {
+  readerState: ReturnType<typeof useReaderState>
+  bookSettings: ReturnType<typeof useReaderSettings>
+  getRenderer: () => FoliateRenderer | null
+  /** Lays the renderer out again for the current state. */
+  layOut: (renderer: FoliateRenderer) => void
+  /** Opens the book again at the same place, for a change of fixed-layout spread. */
+  reopen: () => Promise<void>
+}
+
+/**
+ * The look of the book being read: what the reader shows, and whether the book's own styles are
+ * replaced. The reader always holds the effective settings (account defaults, then this book's own
+ * changes), so dark mode and the page theme are known even when the book keeps its formatting.
+ * Only typography and layout changes switch the book's own styles off; page colour never does.
+ */
+export function useReaderLook(options: ReaderLookOptions) {
+  const { readerState, bookSettings } = options
+  const shouldApplyStyles = ref(true)
+  /** The reader paints the page: either it styles the book, or the page colour is not plain white. */
+  const pageColoured = computed(() => shouldApplyStyles.value || readerState.forcesPageColour.value)
+
+  const setters: Record<keyof ReaderState, (value: unknown) => void> = {
+    fontSize: (v) => readerState.setFontSize(v as number),
+    lineHeight: (v) => readerState.setLineHeight(v as number),
+    paragraphSpacing: (v) => readerState.setParagraphSpacing(v as number),
+    letterSpacing: (v) => readerState.setLetterSpacing(v as number | null),
+    wordSpacing: (v) => readerState.setWordSpacing(v as number | null),
+    textIndent: (v) => readerState.setTextIndent(v as number | null),
+    fontFamily: (v) => readerState.setFontFamily(v as string | null),
+    fontWeight: (v) => readerState.setFontWeight(v as number),
+    fontStyle: (v) => readerState.setFontStyle(v as EpubReaderSettings['fontStyle']),
+    maxColumnCount: (v) => readerState.setMaxColumnCount(v as number),
+    gap: (v) => readerState.setGap(v as number),
+    maxInlineSize: (v) => readerState.setMaxInlineSize(v as number),
+    maxBlockSize: (v) => readerState.setMaxBlockSize(v as number),
+    justify: (v) => readerState.setJustify(v as boolean),
+    hyphenate: (v) => readerState.setHyphenate(v as boolean),
+    isDark: (v) => readerState.setIsDark(v as boolean),
+    themeName: (v) => readerState.setThemeName(v as string),
+    flow: (v) => readerState.setFlow(v as ReaderState['flow']),
+    fixedLayoutSpread: (v) => readerState.setFixedLayoutSpread(v as EpubReaderSettings['fixedLayoutSpread']),
+  }
+
+  function effective(): EpubReaderSettings {
+    return bookSettings.effective.value as EpubReaderSettings
+  }
+
+  /**
+   * Gives the renderer the reader's styles, or, for a book that keeps its own formatting, only the
+   * page colours. Returns whether the reader's styles were applied.
+   */
+  function styleRenderer(renderer: FoliateRenderer, layout: ApplyReaderStateOptions): boolean {
+    if (shouldApplyStyles.value) {
+      readerState.applyToRenderer(renderer, layout)
+      return true
+    }
+    if (typeof renderer.setStyles === 'function') renderer.setStyles(readerState.generatePageColourCSS())
+    return false
+  }
+
+  /** Sets the reader state (and lays the renderer out again) without saving anything. */
+  function seedState(partial: Partial<ReaderState>) {
+    for (const [key, value] of Object.entries(partial)) setters[key as keyof ReaderState]?.(value)
+    const renderer = options.getRenderer()
+    if (renderer) options.layOut(renderer)
+  }
+
+  /** On open, after the saved settings were loaded. */
+  function loadSaved() {
+    const settings = effective()
+    shouldApplyStyles.value = settings.overrideBookFormatting || hasBookStyleKeys(bookSettings.bookDelta.value)
+    seedState(settings)
+  }
+
+  /** A change the reader made in this book: shown at once and saved on the book. */
+  async function applyUpdate(partial: Partial<ReaderState>) {
+    const reopenForSpread = partial.fixedLayoutSpread !== undefined && partial.fixedLayoutSpread !== readerState.state.value.fixedLayoutSpread
+    if (hasBookStyleKeys(partial)) shouldApplyStyles.value = true
+    seedState(partial)
+    bookSettings.updateBookSettings(partial)
+    if (reopenForSpread) await options.reopen()
+  }
+
+  /** Drops this book's own changes: the book goes back to the account settings and, if kept, its own formatting. */
+  async function resetSettings() {
+    const previousSpread = readerState.state.value.fixedLayoutSpread
+    bookSettings.resetBookSettings()
+    const settings = effective()
+    shouldApplyStyles.value = settings.overrideBookFormatting
+    seedState(settings)
+    if (readerState.state.value.fixedLayoutSpread !== previousSpread) await options.reopen()
+  }
+
+  /** Footer mode is saved on the book only when the reader changes it, never by opening the book. */
+  function saveFooterMode(mode: EpubReaderSettings['footerDisplayMode']) {
+    if (mode !== effective().footerDisplayMode) bookSettings.updateBookSettings({ footerDisplayMode: mode })
+  }
+
+  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, resetSettings, saveFooterMode }
+}

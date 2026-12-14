@@ -10,6 +10,7 @@ import { useReaderProgress, type NewerPosition } from './shared/composables/useR
 import { useReadingSession } from './shared/composables/useReadingSession'
 import { useReaderPageTitle } from './shared/composables/useReaderPageTitle'
 import { useReaderState } from './epub/composables/useReaderState'
+import { useReaderLook } from './epub/composables/useReaderLook'
 import { useReaderSettings } from './shared/composables/useReaderSettings'
 import { useCustomFonts } from './epub/composables/useCustomFonts'
 import { useVisibility } from './shared/composables/useVisibility'
@@ -57,7 +58,6 @@ import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
 import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
-import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
 import { findMatchingCfiRange } from './epub/utils'
@@ -103,37 +103,17 @@ const sidebarLocationMetaByCfi = ref<Record<string, { chapterTitle: string | nul
 let sidebarLocationResolveSeq = 0
 
 const bookSettings = useReaderSettings(fileId, fileFormat)
-// False when overrideBookFormatting is off and the book has no per-book delta.
-// Prevents injecting any CSS so the book renders with its own embedded styles.
-const shouldApplyStyles = ref(true)
 
 const readerState = useReaderState()
-const {
-  state,
-  activeMode,
-  pageIsDark,
-  applyToRenderer,
-  setFontSize,
-  setLineHeight,
-  setParagraphSpacing,
-  setLetterSpacing,
-  setWordSpacing,
-  setTextIndent,
-  setFontFamily,
-  setFontWeight,
-  setFontStyle,
-  setMaxColumnCount,
-  setGap,
-  setMaxInlineSize,
-  setMaxBlockSize,
-  setJustify,
-  setHyphenate,
-  setIsDark,
-  setThemeName,
-  setFlow,
-  setFixedLayoutSpread,
-  setFontFaceCSS,
-} = readerState
+const { state, activeMode, pageIsDark, setFontFaceCSS } = readerState
+const look = useReaderLook({
+  readerState,
+  bookSettings,
+  getRenderer: () => getRenderer(),
+  layOut: layOutRenderer,
+  reopen: reopenEpubAtCurrentLocation,
+})
+const { shouldApplyStyles, pageColoured, applyUpdate, resetSettings } = look
 
 const customFonts = useCustomFonts()
 
@@ -823,10 +803,7 @@ function onApplyStylesHandler(renderer: FoliateRenderer) {
 // the scrolled view, since that is what keeps the narrated line in place.
 function layOutRenderer(renderer: FoliateRenderer) {
   const options = readerComfort.rendererOptions()
-  if (shouldApplyStyles.value) {
-    applyToRenderer(renderer, options)
-    return
-  }
+  if (look.styleRenderer(renderer, options)) return
   if (options.maxInlineSize) renderer.setAttribute('max-inline-size', `${Math.min(state.value.maxInlineSize, options.maxInlineSize)}px`)
   else renderer.removeAttribute('max-inline-size')
   const flow = options.flow ?? 'paginated'
@@ -980,6 +957,7 @@ const readerComfort = useReaderComfort({
   readerState,
   mediaOverlay,
   shouldApplyStyles,
+  pageColoured,
   isFixedLayout,
   containerRef,
   foliateView,
@@ -1086,15 +1064,7 @@ onMounted(async () => {
   if (effective.footerDisplayMode !== undefined) {
     footerMode.value = effective.footerDisplayMode
   }
-  if (effective.overrideBookFormatting) {
-    shouldApplyStyles.value = true
-    seedState(effective)
-  } else if (bookSettings.isCustomized.value) {
-    shouldApplyStyles.value = true
-    seedState(bookSettings.bookDelta.value as Partial<ReaderState>)
-  } else {
-    shouldApplyStyles.value = false
-  }
+  look.loadSaved()
 
   const deepLinkCfi = typeof route.query.cfi === 'string' ? route.query.cfi : null
   const hadProgress = progress.percentage.value > 0
@@ -1152,38 +1122,6 @@ onMounted(async () => {
   }
 })
 
-const epubSetters: Record<string, (v: unknown) => void> = {
-  fontSize: (v) => setFontSize(v as number),
-  lineHeight: (v) => setLineHeight(v as number),
-  paragraphSpacing: (v) => setParagraphSpacing(v as number),
-  letterSpacing: (v) => setLetterSpacing(v as number | null),
-  wordSpacing: (v) => setWordSpacing(v as number | null),
-  textIndent: (v) => setTextIndent(v as number | null),
-  fontFamily: (v) => setFontFamily(v as string | null),
-  fontWeight: (v) => setFontWeight(v as number),
-  fontStyle: (v) => setFontStyle(v as EpubReaderSettings['fontStyle']),
-  maxColumnCount: (v) => setMaxColumnCount(v as number),
-  gap: (v) => setGap(v as number),
-  maxInlineSize: (v) => setMaxInlineSize(v as number),
-  maxBlockSize: (v) => setMaxBlockSize(v as number),
-  justify: (v) => setJustify(v as boolean),
-  hyphenate: (v) => setHyphenate(v as boolean),
-  isDark: (v) => setIsDark(v as boolean),
-  themeName: (v) => setThemeName(v as string),
-  flow: (v) => setFlow(v as 'paginated' | 'scrolled'),
-  fixedLayoutSpread: (v) => setFixedLayoutSpread(v as EpubReaderSettings['fixedLayoutSpread']),
-}
-
-// Applies settings to reactive refs (and renderer if open) without touching the delta.
-// Used for initial seeding on mount.
-function seedState(partial: Partial<ReaderState>) {
-  for (const [key, value] of Object.entries(partial)) {
-    epubSetters[key]?.(value)
-  }
-  const renderer = getRenderer()
-  if (renderer) layOutRenderer(renderer)
-}
-
 async function reopenEpubAtCurrentLocation() {
   const fallbackFraction = fraction.value > 0 ? fraction.value : progress.percentage.value > 0 ? progress.percentage.value / 100 : undefined
   await open(bookId, fileId, fileFormat, null, fallbackFraction, {
@@ -1193,34 +1131,10 @@ async function reopenEpubAtCurrentLocation() {
   sectionFractions.value = getSectionFractions()
 }
 
-// Applies a user-initiated change: updates reactive refs AND saves the changed field to delta.
-// Also enables style injection from this point forward (user has opted in by changing something).
-async function applyUpdate(partial: Partial<ReaderState>) {
-  const shouldReopenForSpread = partial.fixedLayoutSpread !== undefined && partial.fixedLayoutSpread !== state.value.fixedLayoutSpread
-  shouldApplyStyles.value = true
-  seedState(partial)
-  bookSettings.updateBookSettings(partial)
-  if (shouldReopenForSpread) {
-    await reopenEpubAtCurrentLocation()
-  }
-}
-
-// Drops this book's overrides and falls back to the reader defaults. The renderer keeps
-// injecting styles so the change is visible immediately rather than only after a reopen.
-async function resetSettings() {
-  const previousSpread = state.value.fixedLayoutSpread
-  bookSettings.resetBookSettings()
-  shouldApplyStyles.value = true
-  seedState(bookSettings.effective.value as EpubReaderSettings)
-  if (state.value.fixedLayoutSpread !== previousSpread) {
-    await reopenEpubAtCurrentLocation()
-  }
-}
-
 watch(
   () => footerMode.value,
   (mode) => {
-    bookSettings.updateBookSettings({ footerDisplayMode: mode })
+    look.saveFooterMode(mode)
     const renderer = getRenderer()
     if (renderer) {
       updateHeadsFeet(renderer, activeMode.value)
@@ -1455,13 +1369,7 @@ onUnmounted(() => {
   <PdfV4ReaderView v-if="isPdfFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
   <CbzReaderView v-else-if="isComicFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" :source="pageImageSource" />
   <AudiobookReaderView v-else-if="isAudioFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
-  <div
-    v-else
-    class="fixed inset-0 flex overflow-hidden"
-    :style="
-      shouldApplyStyles ? { background: activeMode.bg, colorScheme: pageIsDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
-    "
-  >
+  <div v-else class="fixed inset-0 flex overflow-hidden" :style="{ background: activeMode.bg, colorScheme: pageIsDark ? 'dark' : 'light' }">
     <div class="relative isolate flex min-w-0 flex-1 flex-col">
       <ReaderHeader
         :chapterTitle="chapterTitle"
@@ -1537,7 +1445,7 @@ onUnmounted(() => {
         </Transition>
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
-          :page-bg="shouldApplyStyles ? activeMode.bg : 'Canvas'"
+          :page-bg="activeMode.bg"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
         />

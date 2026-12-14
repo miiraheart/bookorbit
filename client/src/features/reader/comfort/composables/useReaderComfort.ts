@@ -23,6 +23,8 @@ export interface ReaderComfortOptions {
   readerState: ReturnType<typeof useReaderState>
   mediaOverlay: ReturnType<typeof useMediaOverlay>
   shouldApplyStyles: Ref<boolean>
+  /** True while the reader paints the page colours, also on a book that keeps its own formatting. */
+  pageColoured?: Ref<boolean>
   isFixedLayout: Ref<boolean>
   containerRef: Ref<HTMLElement | null>
   foliateView: Ref<unknown>
@@ -124,7 +126,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       comfort: activeComfort.value,
       activeClass: options.mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
-      page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, link: mode.link } : null,
+      page: (options.pageColoured ?? options.shouldApplyStyles).value ? { fg: mode.fg, bg: mode.bg, link: mode.link } : null,
       followRoom: following() ? height.value * 0.5 : null,
       largeText: !options.isFixedLayout.value && readerState.state.value.fontSize >= LARGE_TEXT_PX,
     })

@@ -1,0 +1,164 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { EPUB_READER_DEFAULTS, type EpubReaderSettings } from '@bookorbit/types'
+
+vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<unknown>>(async () => ({ ok: false, json: async () => ({}) })) }))
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: {} }) }) }))
+
+import { useReaderSettings } from '../../../shared/composables/useReaderSettings'
+import { comfortPreset } from '../../../comfort/lib/presets'
+import type { FoliateRenderer } from '../useFoliate'
+import { useReaderLook } from '../useReaderLook'
+import { useReaderState } from '../useReaderState'
+
+const BOOK = 77
+const DARK_DEFAULT_BG = '#222222'
+
+/** Saved settings as the reader finds them on open: the account defaults and this book's own changes. */
+function saved(account: Partial<EpubReaderSettings>, book: Partial<EpubReaderSettings> | null = null) {
+  localStorage.setItem('reader:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, ...account }))
+  if (book) localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify(book))
+}
+
+function savedBookDelta(): Record<string, unknown> | null {
+  const raw = localStorage.getItem(`reader:book:${BOOK}`)
+  return raw ? (JSON.parse(raw) as Record<string, unknown>) : null
+}
+
+/** Opens the book the way the reader does: load the saved settings, then seed and style the renderer. */
+async function open() {
+  const styles: string[] = []
+  const renderer = {
+    setAttribute: vi.fn<() => void>(),
+    removeAttribute: vi.fn<() => void>(),
+    setStyles: (css: string) => styles.push(css),
+  } as unknown as FoliateRenderer
+  let api!: { look: ReturnType<typeof useReaderLook>; state: ReturnType<typeof useReaderState>; settings: ReturnType<typeof useReaderSettings> }
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        const settings = useReaderSettings(BOOK, 'epub')
+        const state = useReaderState()
+        const look = useReaderLook({
+          readerState: state,
+          bookSettings: settings,
+          getRenderer: () => renderer,
+          layOut: (r) => void look.styleRenderer(r, {}),
+          reopen: async () => {},
+        })
+        api = { look, state, settings }
+        return () => null
+      },
+    }),
+  )
+  await api.settings.load()
+  api.look.loadSaved()
+  /** What the page shows now: the last stylesheet the renderer got. */
+  const page = () => styles.at(-1) ?? ''
+  return { ...api, page, close: () => wrapper.unmount() }
+}
+
+beforeEach(() => localStorage.clear())
+afterEach(() => localStorage.clear())
+
+describe('the reader keeps the account dark mode whatever "keep book formatting" says', () => {
+  it('opens a book that keeps its formatting dark, with the book typography and the dark page', async () => {
+    saved({ isDark: true, overrideBookFormatting: false })
+    const reader = await open()
+    expect(reader.state.isDark.value).toBe(true)
+    expect(reader.state.activeMode.value.bg).toBe(DARK_DEFAULT_BG)
+    expect(reader.look.shouldApplyStyles.value).toBe(false)
+    expect(reader.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    expect(reader.page()).not.toContain('line-height')
+    reader.close()
+  })
+
+  it.each(['dyslexia', 'adhd'] as const)('stays dark after the %s preset, and after reopening the book (case C)', async (id) => {
+    saved({ isDark: true, overrideBookFormatting: false })
+    const reader = await open()
+    await reader.look.applyUpdate(comfortPreset(id, reader.state.state.value).look)
+    expect(reader.look.shouldApplyStyles.value).toBe(true)
+    expect(reader.state.isDark.value).toBe(true)
+    expect(reader.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    expect(savedBookDelta()).not.toHaveProperty('isDark')
+    reader.close()
+
+    const reopened = await open()
+    expect(reopened.state.isDark.value).toBe(true)
+    expect(reopened.look.shouldApplyStyles.value).toBe(true)
+    expect(reopened.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    reopened.close()
+  })
+
+  it('never saves the footer mode on the book just by opening it, so the next open is not a styled light page (case F)', async () => {
+    saved({ isDark: true, overrideBookFormatting: false, footerDisplayMode: 1 })
+    const reader = await open()
+    reader.look.saveFooterMode(1)
+    expect(savedBookDelta()).toBeNull()
+    reader.look.saveFooterMode(2)
+    expect(savedBookDelta()).toEqual({ footerDisplayMode: 2 })
+    reader.close()
+
+    const reopened = await open()
+    expect(reopened.look.shouldApplyStyles.value).toBe(false)
+    expect(reopened.state.isDark.value).toBe(true)
+    expect(reopened.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    reopened.close()
+  })
+
+  it('shows a dark page chosen on this book only, also when it keeps its formatting', async () => {
+    saved({ isDark: false, overrideBookFormatting: false }, { isDark: true })
+    const reader = await open()
+    expect(reader.state.isDark.value).toBe(true)
+    expect(reader.look.shouldApplyStyles.value).toBe(false)
+    expect(reader.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    reader.close()
+  })
+
+  it('takes the account theme as well as the account dark mode', async () => {
+    saved({ isDark: true, themeName: 'sepia', overrideBookFormatting: false })
+    const reader = await open()
+    expect(reader.state.themeName.value).toBe('sepia')
+    expect(reader.state.activeMode.value.bg).toBe('#342e25')
+    reader.close()
+  })
+
+  it('leaves a light white book exactly as the publisher made it', async () => {
+    saved({ isDark: false, themeName: 'default', overrideBookFormatting: false })
+    const reader = await open()
+    expect(reader.look.shouldApplyStyles.value).toBe(false)
+    expect(reader.page()).toBe('')
+    reader.close()
+  })
+
+  it('still styles every book when "keep book formatting" is off', async () => {
+    saved({ isDark: true, overrideBookFormatting: true })
+    const reader = await open()
+    expect(reader.look.shouldApplyStyles.value).toBe(true)
+    expect(reader.page()).toContain('line-height')
+    expect(reader.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    reader.close()
+  })
+})
+
+describe('reset on a book that keeps its formatting (F-02)', () => {
+  it('gives the book its own styles back, keeps the account dark page, and does not leave the reader styles on', async () => {
+    saved({ isDark: true, overrideBookFormatting: false })
+    const reader = await open()
+    await reader.look.applyUpdate(comfortPreset('dyslexia', reader.state.state.value).look)
+    expect(reader.page()).toContain('line-height')
+
+    await reader.look.resetSettings()
+    expect(reader.look.shouldApplyStyles.value).toBe(false)
+    expect(reader.state.isDark.value).toBe(true)
+    expect(reader.page()).not.toContain('line-height')
+    expect(reader.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+    expect(savedBookDelta()).toBeNull()
+    reader.close()
+
+    const reopened = await open()
+    expect(reopened.look.shouldApplyStyles.value).toBe(false)
+    reopened.close()
+  })
+})

@@ -133,6 +133,47 @@ export function useReaderState() {
   })
   /** Dark by the page actually shown: a dark theme picked with the switch on light is still dark. */
   const pageIsDark = computed(() => isDarkPage(activeMode.value.bg))
+  /**
+   * The page colour is the reader's own whenever it is dark or not plain white, even when the
+   * book keeps its own formatting: the book's typography stays, its colours follow the theme.
+   */
+  const forcesPageColour = computed(() => isDark.value || currentTheme.value.light.bg !== '#ffffff')
+
+  function pageColourRules(mode: ThemeMode, dark: boolean): string {
+    return `
+      html, body {
+          color: ${mode.fg} !important;
+          ${MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE}: color-mix(in hsl, ${mode.fg}, ${mode.bg} ${dark ? '75%' : '85%'});
+      }
+      html {
+          background: ${mode.bg} !important;
+      }
+      body {
+          background: none !important;
+      }
+      body * {
+          color: inherit !important;
+          border-color: currentColor !important;
+          background-color: transparent !important;
+      }
+      a:any-link {
+          color: ${mode.link} !important;
+      }
+      svg, img {
+          background-color: transparent !important;
+          ${!dark ? 'mix-blend-mode: multiply;' : ''}
+      }`
+  }
+
+  /** Only the page colours, for a book that keeps its own formatting. Empty on a plain white page. */
+  function generatePageColourCSS(): string {
+    if (!forcesPageColour.value) return ''
+    return `
+      html {
+          color-scheme: ${pageIsDark.value ? 'dark' : 'light'};
+      }${pageColourRules(activeMode.value, pageIsDark.value)}
+    `
+  }
 
   function generateCSS(): string {
     const {
@@ -149,14 +190,12 @@ export function useReaderState() {
       fontStyle: fst,
     } = state.value
     const mode = activeMode.value
-    const theme = currentTheme.value
-    const lightMode = theme.light
     const dark = pageIsDark.value
     // Force bg whenever dark mode is active OR the light theme uses a non-white background.
     // Styles are applied unconditionally (no prefers-color-scheme wrappers) so the app's
     // own light/dark toggle takes precedence over the OS-level preference. Without this,
     // iOS in Dark Mode always matches prefers-color-scheme:dark and ignores the app setting.
-    const forceBg = isDark.value || lightMode.bg !== '#ffffff'
+    const forceBg = forcesPageColour.value
 
     // Weight and slant are set on body alone. Descendants inherit the family so bold and
     // italic runs render from the chosen typeface, but keep their own weight and slant, so
@@ -263,33 +302,7 @@ export function useReaderState() {
           white-space: pre-wrap !important;
           tab-size: 2;
       }
-      ${
-        forceBg
-          ? `
-      html, body {
-          color: ${mode.fg} !important;
-          ${MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE}: color-mix(in hsl, ${mode.fg}, ${mode.bg} ${dark ? '75%' : '85%'});
-      }
-      html {
-          background: ${mode.bg} !important;
-      }
-      body {
-          background: none !important;
-      }
-      body * {
-          color: inherit !important;
-          border-color: currentColor !important;
-          background-color: transparent !important;
-      }
-      a:any-link {
-          color: ${mode.link} !important;
-      }
-      svg, img {
-          background-color: transparent !important;
-          ${!dark ? 'mix-blend-mode: multiply;' : ''}
-      }`
-          : ''
-      }
+      ${forceBg ? pageColourRules(mode, dark) : ''}
       p, li, blockquote, dd {
           line-height: ${lh} !important;
           hyphens: ${h ? 'auto' : 'none'};
@@ -418,6 +431,8 @@ export function useReaderState() {
     currentTheme,
     activeMode,
     pageIsDark,
+    forcesPageColour,
+    generatePageColourCSS,
     themes,
     generateCSS,
     applyToRenderer,
