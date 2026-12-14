@@ -5,12 +5,18 @@ const apiMock = vi.hoisted(() => vi.fn<(path: string, init?: RequestInit) => Pro
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 
-const currentUser = vi.hoisted(() => ({ value: null as unknown }))
-vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref(currentUser.value) }) }))
+const auth = vi.hoisted(() => ({ user: null as { value: unknown } | null }))
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: (auth.user ??= ref(null)) }) }))
 
 import type { EpubReaderSettings } from '@bookorbit/types'
 import { useReaderDefaultSettings, useReaderSettings } from './useReaderSettings'
-import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../lib/reader-settings-saver'
+import {
+  PENDING_SAVE_WAIT_MS,
+  SAVE_DELAY_MS,
+  flushReaderSettingsSaves,
+  readerSettingsSaver,
+  resetReaderSettingsSavers,
+} from '../lib/reader-settings-saver'
 import { readerSettingsStorage } from '../lib/reader-settings-storage'
 import { fakeReaderServer, writes } from '../lib/__tests__/fake-reader-server'
 
@@ -18,8 +24,10 @@ const BOOK = 42
 const BOOK_PATH = `/api/v1/reader/preferences/${BOOK}`
 const epub = (settings: { effective: { value: unknown } }) => settings.effective.value as EpubReaderSettings
 
+/** One signed-in user shared by every screen, like the real one, so a switch shows up mid-load. */
 function signIn(id: number, sync: boolean) {
-  currentUser.value = { id, settings: { syncReaderPreferences: sync } }
+  auth.user ??= ref(null)
+  auth.user.value = { id, settings: { syncReaderPreferences: sync } }
 }
 
 beforeEach(() => {
@@ -147,5 +155,59 @@ describe('changes left unsent for a book that is not opened again', () => {
     await useReaderSettings(BOOK, 'epub').load()
     await flushReaderSettingsSaves()
     expect(writes(apiMock)).toContainEqual({ path: '/api/v1/reader/preferences/123', method: 'PATCH', body: { set: { fontSize: 26 } } })
+  })
+})
+
+describe('an earlier save that hangs', () => {
+  it('does not keep the book from opening with what this device knows', async () => {
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { pref: { fontSize: 18 } })
+    const serve = apiMock.getMockImplementation()!
+    apiMock.mockImplementation((path, init) =>
+      init?.method === 'PATCH'
+        ? new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+        : serve(path, init),
+    )
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    reader.updateBookSettings({ fontSize: 30 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+
+    let opened = false
+    const reopened = useReaderSettings(BOOK, 'epub')
+    void reopened.load().then(() => (opened = true))
+    await vi.advanceTimersByTimeAsync(PENDING_SAVE_WAIT_MS)
+    expect(opened).toBe(true)
+    expect(epub(reopened).fontSize).toBe(30)
+    expect(server.pref).toEqual({ fontSize: 18 })
+    resetReaderSettingsSavers()
+  })
+})
+
+describe('another account signing in while the reader loads', () => {
+  it('leaves the first account copy untouched', async () => {
+    let answer!: () => void
+    fakeReaderServer(apiMock, BOOK_PATH, { pref: { fontSize: 18 }, holdReads: new Promise((resolve) => (answer = resolve)) })
+    const reader = useReaderSettings(BOOK, 'epub')
+    const loading = reader.load()
+    await vi.advanceTimersByTimeAsync(0)
+
+    signIn(8, true)
+    answer()
+    await loading
+    expect(localStorage.getItem(`reader:u7:book:${BOOK}`)).toBeNull()
+    expect(localStorage.getItem('reader:u7:default:epub')).toBeNull()
+  })
+
+  it('on the settings page leaves the first account copy untouched', async () => {
+    let answer!: () => void
+    fakeReaderServer(apiMock, BOOK_PATH, { defaults: { epub: { fontSize: 26 } }, holdReads: new Promise((resolve) => (answer = resolve)) })
+    const page = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    const loading = page.load()
+    await vi.advanceTimersByTimeAsync(0)
+
+    signIn(8, true)
+    answer()
+    await loading
+    expect(localStorage.getItem('reader:u7:default:epub')).toBeNull()
   })
 })

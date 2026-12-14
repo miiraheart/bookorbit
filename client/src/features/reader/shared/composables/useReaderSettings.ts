@@ -45,6 +45,14 @@ function bookScope(account: Account, group: ReaderFormatGroup, bookFileId: numbe
   })
 }
 
+/** Takes the signed-in account now; the returned check says whether it is still the one signed in. */
+function signedInAs(currentId: () => number | null) {
+  return () => {
+    const id = currentId()
+    return () => currentId() === id
+  }
+}
+
 /** Before the first read with sync on, sends what this device still holds for any book or format of the account. */
 function sendLeftovers(account: Account) {
   if (account.sync) sendLeftoverReaderSettings(readerSettingsStorage(account.id, account.sync))
@@ -63,6 +71,7 @@ export function useReaderSettings(bookFileId: number, format: string) {
 
   const syncEnabled = computed(() => user.value?.settings?.syncReaderPreferences === true)
   const account = (): Account => ({ id: user.value?.id ?? null, sync: syncEnabled.value })
+  const sameAccount = signedInAs(() => user.value?.id ?? null)
   const book = () => bookScope(account(), group, bookFileId)
   const defaults = () => defaultsScope(account(), group)
 
@@ -92,10 +101,13 @@ export function useReaderSettings(bookFileId: number, format: string) {
   async function syncFromDb() {
     const bookCopy = book()
     const defaultsCopy = defaults()
+    const stillSignedIn = sameAccount()
     sendLeftovers(account())
     await Promise.all([bookCopy.sendPending(), defaultsCopy.sendPending()])
+    if (!stillSignedIn()) return
     const [bookMark, defaultsMark] = [bookCopy.mark(), defaultsCopy.mark()]
     const [pref, all] = await Promise.all([readRemote(`/api/v1/reader/preferences/${bookFileId}`), readRemote(DEFAULTS_PATH)])
+    if (!stillSignedIn()) return
     if (!pref || !all) reportLoadFailure()
     if (pref) setBookDelta(bookCopy.reconcile(pref.data.settings ?? null, bookDelta.value, bookMark))
     if (all) defaultSettings.value = defaultsCopy.reconcile(all.data[group] ?? null, defaultSettings.value, defaultsMark)
@@ -162,6 +174,7 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
   const syncEnabled = computed(() => user.value?.settings?.syncReaderPreferences === true)
   const effective = computed<T>(() => (settings.value ?? READER_GROUP_DEFAULTS[group]) as T)
   const account = (): Account => ({ id: user.value?.id ?? null, sync: syncEnabled.value })
+  const sameAccount = signedInAs(() => user.value?.id ?? null)
   const scope = () => defaultsScope(account(), group)
 
   /** Never throws: when the server cannot be reached the page shows what this device knows. */
@@ -169,10 +182,13 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
     const copy = scope()
     settings.value = copy.readLocal() as T | null
     if (!syncEnabled.value) return
+    const stillSignedIn = sameAccount()
     sendLeftovers(account())
     await copy.sendPending()
+    if (!stillSignedIn()) return
     const mark = copy.mark()
     const all = await readRemote(DEFAULTS_PATH)
+    if (!stillSignedIn()) return
     if (!all) {
       reportLoadFailure()
       return

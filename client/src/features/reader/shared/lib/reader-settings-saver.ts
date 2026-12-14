@@ -1,11 +1,14 @@
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
 import { i18n } from '@/i18n'
-import { enqueue, readQueue, requeue, writeQueue, type PatchOp, type SaveOp } from './reader-settings-queue'
+import { enqueue, readQueue, requeue, writeQueue, type PatchOp, type SaveOp, type StoredQueue } from './reader-settings-queue'
 import type { ReaderSettingsStorage } from './reader-settings-storage'
 
 /** Slider drags and quick taps settle into one request sent this long after the last change. */
 export const SAVE_DELAY_MS = 300
+
+/** How long opening a book waits for earlier saves before it reads the server anyway. */
+export const PENDING_SAVE_WAIT_MS = 3_000
 
 /** Waits before trying a failed save again: the last one repeats until the save goes through. */
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000]
@@ -18,6 +21,8 @@ export interface ReaderSettingsSaver {
   remove: () => void
   /** Sends everything queued, in order. Resolves false when something is still unsent. */
   flush: (keepalive?: boolean) => Promise<boolean>
+  /** Like `flush`, but gives up waiting after `PENDING_SAVE_WAIT_MS`; what is unsent stays queued. */
+  flushBeforeRead: () => Promise<boolean>
   /** What is not yet confirmed by the server, oldest first, the request on its way included. */
   pending: () => SaveOp[]
   /** Moves on every change, so a server read made before it can tell it is out of date. */
@@ -27,6 +32,8 @@ export interface ReaderSettingsSaver {
 const savers = new Map<string, ReaderSettingsSaver & { stop: () => void }>()
 const sweptPrefixes = new Set<string>()
 let session = 0
+// Aborted at sign-out, so a save still waiting inside `api()` (a token refresh, a 401 retry) never goes out with the next account's session.
+let sessionAbort = new AbortController()
 let failureShown = false
 
 function reportFailure() {
@@ -55,13 +62,19 @@ function patchBody(op: PatchOp) {
 // fields and keeps the layout fields on the device, and a full snapshot from this tab silently
 // reverted whatever it had just changed. PATCH merges field by field on the server, so two
 // clients editing different fields no longer race over the whole row.
-async function send(path: string, op: SaveOp, keepalive: boolean): Promise<SendResult> {
+async function send(path: string, op: SaveOp, keepalive: boolean, signal: AbortSignal): Promise<SendResult> {
   let res: Response
   try {
     res =
       op.kind === 'patch'
-        ? await api(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patchBody(op)), keepalive })
-        : await api(path, { method: 'DELETE', keepalive })
+        ? await api(path, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patchBody(op)),
+            keepalive,
+            signal,
+          })
+        : await api(path, { method: 'DELETE', keepalive, signal })
   } catch {
     return { kind: 'retry', afterMs: null }
   }
@@ -79,6 +92,7 @@ function exclusively(key: string, work: () => Promise<boolean>): Promise<boolean
 function createSaver(storage: ReaderSettingsStorage, path: string) {
   const key = storage.pendingKey(path)
   const born = session
+  const signal = sessionAbort.signal
   const alive = () => born === session
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: Promise<boolean> | null = null
@@ -86,8 +100,12 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   let changes = 0
 
   // The stored queue is the only copy: another tab of the same account may have added to it.
-  const load = () => readQueue(storage, key)
-  const save = (value: ReturnType<typeof load>) => writeQueue(storage, key, value)
+  // Only when the device storage refuses a write is the queue held here instead, so the change is still sent.
+  let unstored: StoredQueue | null = null
+  const load = () => unstored ?? readQueue(storage, key)
+  const save = (value: StoredQueue) => {
+    unstored = writeQueue(storage, key, value) ? null : value
+  }
 
   function schedule(delay: number) {
     clearTimeout(timer)
@@ -107,10 +125,11 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       const op = stored.inFlight ?? stored.queue[0]
       if (!op) return true
       if (!stored.inFlight) save({ inFlight: op, queue: stored.queue.slice(1) })
-      const result = await send(path, op, keepalive)
+      const result = await send(path, op, keepalive, signal)
       const after = load()
       if (result.kind === 'retry') {
         save({ inFlight: null, queue: requeue(after.queue, op) })
+        if (!alive()) return false
         reportFailure()
         retryLater(result.afterMs)
         return false
@@ -132,6 +151,11 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
     return running
   }
 
+  async function flushAfterRunning(keepalive = false): Promise<boolean> {
+    if (running) await running
+    return flush(keepalive)
+  }
+
   function change(op: SaveOp, delay: number) {
     if (!alive()) return
     changes++
@@ -151,9 +175,11 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
     remove() {
       change({ kind: 'delete', at: Date.now() }, 0)
     },
-    async flush(keepalive = false) {
-      if (running) await running
-      return flush(keepalive)
+    flush: flushAfterRunning,
+    flushBeforeRead() {
+      let wait: ReturnType<typeof setTimeout> | undefined
+      const gaveUp = new Promise<boolean>((resolve) => (wait = setTimeout(() => resolve(false), PENDING_SAVE_WAIT_MS)))
+      return Promise.race([flushAfterRunning(), gaveUp]).finally(() => clearTimeout(wait))
     },
     pending() {
       const stored = load()
@@ -195,6 +221,8 @@ export function flushReaderSettingsSaves(keepalive = false): Promise<boolean[]> 
  */
 export function resetReaderSettingsSavers(): void {
   session++
+  sessionAbort.abort()
+  sessionAbort = new AbortController()
   for (const saver of savers.values()) saver.stop()
   savers.clear()
   sweptPrefixes.clear()

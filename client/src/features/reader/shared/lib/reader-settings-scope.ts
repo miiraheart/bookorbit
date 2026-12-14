@@ -102,5 +102,5 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
     return value
   }
 
-  return { readLocal, change, clear, reconcile, mark: saver.revision, sendPending: () => saver.flush() }
+  return { readLocal, change, clear, reconcile, mark: saver.revision, sendPending: () => saver.flushBeforeRead() }
 }

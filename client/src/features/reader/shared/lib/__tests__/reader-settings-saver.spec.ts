@@ -15,7 +15,7 @@ const AT = 1_000
 const failed = () => new TypeError('Failed to fetch')
 
 function sentBodies() {
-  return apiMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as unknown)
+  return apiMock.mock.calls.map(([, init]) => (init?.body ? (JSON.parse(String(init.body)) as unknown) : null))
 }
 
 describe('mergePatches', () => {
@@ -251,5 +251,48 @@ describe('when the server fails for a while', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(apiMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('an account change while a save waits inside the request', () => {
+  it('cancels it before it can go out with the next account session, and keeps it for its own account', async () => {
+    let go!: () => void
+    const gate = new Promise<void>((resolve) => (go = resolve))
+    const abortedWhenSent: boolean[] = []
+    apiMock.mockImplementationOnce(async (_path, init) => {
+      await gate
+      abortedWhenSent.push(init?.signal?.aborted === true)
+      if (init?.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      return json({})
+    })
+    const storage = readerSettingsStorage(3, true)
+    const saver = readerSettingsSaver(storage, PATH)
+    saver.patch({ fontSize: 30 })
+    const sending = saver.flush()
+    await vi.advanceTimersByTimeAsync(0)
+
+    resetReaderSettingsSavers()
+    go()
+    await sending
+    expect(abortedWhenSent).toEqual([true])
+    expect(readerSettingsSaver(storage, PATH).pending()).toMatchObject([{ set: { fontSize: 30 } }])
+  })
+})
+
+describe('when the device storage refuses to keep a change', () => {
+  it('still sends it, and only says it is saved once it is', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    apiMock.mockRejectedValueOnce(failed())
+    apiMock.mockResolvedValue(json({}))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    saver.remove()
+    saver.patch({ lineHeight: 2 })
+    await expect(saver.flush()).resolves.toBe(false)
+    await expect(saver.flush()).resolves.toBe(true)
+    setItem.mockRestore()
+    expect(sentBodies().slice(1)).toEqual([null, { set: { lineHeight: 2 } }])
   })
 })

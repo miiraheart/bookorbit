@@ -17,18 +17,21 @@ export interface ReaderSettingsStorage {
   /** Server addresses that have unsent changes kept on this device. */
   pendingPaths: () => string[]
   read: <T>(key: string) => T | null
-  write: (key: string, value: unknown) => void
+  /** False when the device storage refused the write (private browsing, storage full). */
+  write: (key: string, value: unknown) => boolean
   remove: (key: string) => void
   /** True when the copy under `key` was written while sync was off, so the server has never seen it. */
   isLocalOnly: (key: string) => boolean
   setLocalOnly: (key: string, localOnly: boolean) => void
 }
 
-function safely(action: () => void): void {
+function safely(action: () => void): boolean {
   try {
     action()
+    return true
   } catch {
     // Private browsing or a full storage: the settings still apply for this visit.
+    return false
   }
 }
 

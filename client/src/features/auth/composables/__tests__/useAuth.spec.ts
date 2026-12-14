@@ -176,6 +176,22 @@ describe('useAuth', () => {
     expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
   })
 
+  it('stops the reader settings saves when the account switches to keeping them on this device only', async () => {
+    const signedIn = { id: 1, settings: { syncReaderPreferences: true } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => ({ ok: true, json: async () => ({ accessToken: 'token', user: signedIn }) }) as Response),
+    )
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => signedIn }) as Response)
+    const { useAuth } = await import('../useAuth')
+    await useAuth().login('ada', 'correct-horse')
+    expect(resetReaderSettingsSaversMock).not.toHaveBeenCalled()
+
+    const { user } = useAuth()
+    user.value = { ...user.value!, settings: { ...user.value!.settings, syncReaderPreferences: false } }
+    expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
+  })
+
   it('clears user-scoped sidebar caches on logout', async () => {
     const { useAuth } = await import('../useAuth')
 

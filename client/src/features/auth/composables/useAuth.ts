@@ -39,11 +39,14 @@ export type SessionOutcome = 'authenticated' | 'anonymous' | 'unreachable'
 
 const user = ref<AuthUser | null>(null)
 
-// Reader saves are queued per account: after a sign-out, or a sign-in over another account, nothing the first one left is sent.
+// Reader saves are queued per account: after a sign-out, a sign-in over another account, or a switch
+// to keeping reader settings on this device only, nothing queued before is sent. Unsent changes stay
+// stored and go out when that account syncs again.
 watch(
-  () => user.value?.id,
-  (id, previous) => {
-    if (previous !== undefined && id !== previous) resetReaderSettingsSavers()
+  () => [user.value?.id, user.value?.settings?.syncReaderPreferences === true] as const,
+  ([id, sync], [previousId, previousSync]) => {
+    const switchedAccount = previousId !== undefined && id !== previousId
+    if (switchedAccount || (previousSync && !sync)) resetReaderSettingsSavers()
   },
   { flush: 'sync' },
 )

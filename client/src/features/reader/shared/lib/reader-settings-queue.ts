@@ -41,7 +41,7 @@ export function requeue(queue: SaveOp[], op: SaveOp): SaveOp[] {
 
 function isSaveOp(value: unknown): value is SaveOp {
   if (typeof value !== 'object' || value === null) return false
-  const op = value as Partial<PatchOp> & { kind?: unknown }
+  const op = value as { kind?: unknown; at?: unknown; set?: unknown }
   if (typeof op.at !== 'number') return false
   return op.kind === 'delete' || (op.kind === 'patch' && typeof op.set === 'object' && op.set !== null)
 }
@@ -53,7 +53,9 @@ export function readQueue(storage: ReaderSettingsStorage, key: string, now = Dat
   return { inFlight: fresh(raw?.inFlight) ? raw.inFlight : null, queue }
 }
 
-export function writeQueue(storage: ReaderSettingsStorage, key: string, value: StoredQueue): void {
-  if (value.inFlight || value.queue.length > 0) storage.write(key, value)
-  else storage.remove(key)
+/** False when the device storage refused the write. */
+export function writeQueue(storage: ReaderSettingsStorage, key: string, value: StoredQueue): boolean {
+  if (value.inFlight || value.queue.length > 0) return storage.write(key, value)
+  storage.remove(key)
+  return true
 }
