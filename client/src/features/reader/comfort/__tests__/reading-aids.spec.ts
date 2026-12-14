@@ -50,6 +50,23 @@ describe('line focus', () => {
     expect(opacity('c')).toBe('1')
   })
 
+  it('dims a block inside a dimmed one only once, so a quote or a list never fades to near nothing', () => {
+    withLineFocus(
+      '<blockquote id="q"><p id="qa">One</p><p id="qb">Two</p></blockquote><ul id="list"><li id="li"><p id="lp">Three</p></li></ul><p id="c">Four</p>',
+    )
+    setLineFocus(document, document.getElementById('c'))
+    expect(opacity('q')).toBe('0.3')
+    expect(opacity('qa')).toBe('1')
+    expect(opacity('li')).toBe('0.3')
+    expect(opacity('lp')).toBe('1')
+
+    setLineFocus(document, document.getElementById('qa'))
+    expect(opacity('q')).toBe('1')
+    expect(opacity('qb')).toBe('0.3')
+    expect(opacity('li')).toBe('0.3')
+    expect(opacity('lp')).toBe('1')
+  })
+
   it('finds paragraphs a book sets as plain divs', () => {
     withLineFocus('<div id="chapter"><div id="a"><span id="word">One</span></div><div id="b">Two</div></div>')
     markDivBlocks(document)

@@ -26,8 +26,10 @@ export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'
 
 function lineFocusRules(): string[] {
   const current = `.${LINE_FOCUS_CURRENT_CLASS}`
+  const dimmed = `:is(${FOCUS_BLOCKS}):not(${current}):not(.${LINE_FOCUS_WITHIN_CLASS})`
   return [
-    `body.${LINE_FOCUS_ON_CLASS} :is(${FOCUS_BLOCKS}):not(${current}):not(.${LINE_FOCUS_WITHIN_CLASS}):not(${current} *) { opacity: 0.3; }`,
+    // Opacity multiplies down the tree, so a block inside one already dimmed is left to its parent.
+    `body.${LINE_FOCUS_ON_CLASS} ${dimmed}:not(${current} *):not(${dimmed} *) { opacity: 0.3; }`,
     `body ${current} { opacity: 1 !important; }`,
     `@media (prefers-reduced-motion: no-preference) { body :is(${FOCUS_BLOCKS}) { transition: opacity 0.2s ease; } }`,
   ]
