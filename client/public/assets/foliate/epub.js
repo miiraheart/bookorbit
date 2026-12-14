@@ -1073,6 +1073,7 @@ class MediaOverlay extends EventTarget {
       }
     })
   }
+  // BookOrbit: next steps a whole sentence when the overlay groups words, and does nothing once ended.
   next() {
     if (!this.#activeItem) return
     if (this.#reported === 'ended') return
@@ -1090,6 +1091,7 @@ class MediaOverlay extends EventTarget {
   }
   setRate(rate) {
     this.#rate = rate
+    // BookOrbit: the default rate too, so the next file of the one audio element starts at this speed.
     if (this.#audio) {
       this.#audio.defaultPlaybackRate = rate
       this.#audio.playbackRate = rate

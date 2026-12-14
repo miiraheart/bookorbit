@@ -290,6 +290,7 @@ const intoInertWrapper = (node, offset, filter) => {
 
 const nodeToParts = (node, offset, filter) => {
   ;[node, offset] = intoInertWrapper(node, offset, filter)
+  // BookOrbit: a skipped (reader inert) parent is passed through, so its children count in the parent above.
   const { id } = node
   let { parentNode } = node
   while (filter && parentNode !== node.ownerDocument.documentElement && filter(parentNode) === NodeFilter.FILTER_SKIP) {
@@ -317,6 +318,7 @@ const nodeToParts = (node, offset, filter) => {
   )
 }
 
+// BookOrbit: locations skip reader wrappers unless a caller passes its own filter.
 export const fromRange = (range, filter = skipReaderInert) => {
   const { startContainer, startOffset, endContainer, endOffset } = range
   const start = nodeToParts(startContainer, startOffset, filter)
@@ -325,6 +327,7 @@ export const fromRange = (range, filter = skipReaderInert) => {
   return buildRange([start], [end])
 }
 
+// BookOrbit: resolving a location skips reader wrappers the same way.
 export const toRange = (doc, parts, filter = skipReaderInert) => {
   const startParts = collapse(parts)
   const endParts = collapse(parts, true)
