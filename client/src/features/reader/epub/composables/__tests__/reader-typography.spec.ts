@@ -201,4 +201,13 @@ describe('reader typography on body text', () => {
     expect(style('arabic').letterSpacing).not.toBe('1.6px')
     expect(style('mongolian').letterSpacing).not.toBe('1.6px')
   })
+  it('keeps the larger gap in a chapter of two paragraphs', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.25)
+
+    render(state, '<p id="first" class="a">One</p><p id="second" class="b">Two</p>', '.a { margin-top: 1em; } .b { margin-top: 3em; }')
+
+    expect(style('first').marginTop).toBe('0px')
+    expect(style('second').marginTop).toBe('48px')
+  })
 })

@@ -51,7 +51,9 @@ export function markBookAlignment(doc: Document): void {
     for (const el of doc.body.querySelectorAll(BODY_TEXT_BLOCKS)) {
       const style = view.getComputedStyle(el)
       el.toggleAttribute(BOOK_ALIGNMENT_ATTRIBUTE, keepsBookAlignment(style.textAlign, style.direction))
-      if (el.localName !== 'li' && el.localName !== 'dd') tops.push({ el, top: Number.parseFloat(style.marginTop) || 0 })
+      // The block axis, as the reset is written: the right margin in vertical-rl text, not the top.
+      const start = style.marginBlockStart || style.marginTop
+      if (el.localName !== 'li' && el.localName !== 'dd') tops.push({ el, top: Number.parseFloat(start) || 0 })
     }
     markBreaks(tops)
   } finally {
@@ -59,9 +61,10 @@ export function markBookAlignment(doc: Document): void {
   }
 }
 
-/** Marks the paragraphs whose top margin stands out from the chapter's usual one (its median). */
+/** Marks the paragraphs whose block-start margin stands out from the chapter's usual one (its lower median). */
 function markBreaks(tops: { el: Element; top: number }[]): void {
   const sorted = tops.map(({ top }) => top).sort((a, b) => a - b)
-  const usual = sorted[Math.floor(sorted.length / 2)] ?? 0
+  // The lower middle value, so in a chapter of two paragraphs the larger gap still stands out.
+  const usual = sorted[Math.floor((sorted.length - 1) / 2)] ?? 0
   for (const { el, top } of tops) el.toggleAttribute(BOOK_BREAK_ATTRIBUTE, top > usual + BREAK_MARGIN_PX)
 }
