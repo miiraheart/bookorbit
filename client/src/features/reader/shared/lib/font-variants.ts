@@ -1,5 +1,5 @@
 import type { FontNamedInstance, FontVariant, UserFont } from '@bookorbit/types'
-import { BUILT_IN_FONT_VARIANTS, compareFontVariants, isVariableFont } from '@bookorbit/types'
+import { BUILT_IN_FONT_VARIANTS, compareFontVariants, findComfortFont, isVariableFont } from '@bookorbit/types'
 
 /** Translation keys for the standard weight names, keyed by the CSS weight they describe. */
 export const FONT_WEIGHT_LABEL_KEYS: Record<number, string> = {
@@ -55,6 +55,14 @@ export function fontVariantLabel(variant: FontNamedInstance, t: Translate): stri
 /** The styles a built-in stack offers, in the same shape as an uploaded family's. */
 export function builtInVariants(): FontNamedInstance[] {
   return BUILT_IN_FONT_VARIANTS.map((variant) => ({ ...variant, name: null }))
+}
+
+/** For an easy-reading font, the built-in styles its files really draw (no faked italic); null for any other family. */
+export function comfortFontVariants(fontFamily: string | null | undefined): FontNamedInstance[] | null {
+  const font = findComfortFont(fontFamily)
+  if (!font) return null
+  const styles = new Set(font.files.map((file) => file.style))
+  return builtInVariants().filter((variant) => styles.has(variant.style))
 }
 
 export function variantKey(variant: FontVariant): string {

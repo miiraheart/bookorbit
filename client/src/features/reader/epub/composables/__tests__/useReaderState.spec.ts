@@ -335,7 +335,7 @@ describe('useReaderState', () => {
       state.setFontWeight(700)
       state.setFontStyle('italic')
 
-      const descendantRule = state.generateCSS().match(/body \*\s*\{[^}]*\}/)?.[0] ?? ''
+      const descendantRule = state.generateCSS().match(/body \*[^{]*\{[^}]*\}/)?.[0] ?? ''
 
       expect(descendantRule).toContain('font-family: inherit !important;')
       expect(descendantRule).not.toContain('font-weight')

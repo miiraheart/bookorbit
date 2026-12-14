@@ -43,7 +43,14 @@ import { useComfortI18n } from '../../comfort/i18n'
 import { BUILTIN_READER_FONT_OPTIONS, type ReaderBuiltInFontOption } from '@/features/reader/shared/constants/font-options'
 import { formatFontFamilyLabel } from '@/features/reader/shared/lib/font-display'
 import { formatNumber } from '@/i18n/formatters'
-import { builtInVariants, closestVariant, familyVariants, fontVariantLabel, isSameVariant } from '@/features/reader/shared/lib/font-variants'
+import {
+  builtInVariants,
+  closestVariant,
+  comfortFontVariants,
+  familyVariants,
+  fontVariantLabel,
+  isSameVariant,
+} from '@/features/reader/shared/lib/font-variants'
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
 import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSegmentedControl.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
@@ -373,6 +380,8 @@ const currentVariant = computed<FontVariant>(() => ({
 const availableVariants = computed<FontNamedInstance[]>(() => {
   const customFonts = props.customFonts
   const selected = props.state.fontFamily
+  const comfort = comfortFontVariants(selected)
+  if (comfort) return comfort
   if (!customFonts || !isCustomFontCssFamily(selected)) return builtInVariants()
 
   const family = [...customFonts.visibleServerFamilies.value, ...customFonts.families.value].find((candidate) => candidate.cssFamilyName === selected)

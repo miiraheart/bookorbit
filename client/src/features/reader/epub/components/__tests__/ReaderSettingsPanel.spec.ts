@@ -331,6 +331,12 @@ describe('ReaderSettingsPanel', () => {
   })
 
   describe('font style', () => {
+    it('offers only the styles an easy-reading font ships, so Lexend gets no faked italic', () => {
+      const wrapper = mountPanel({ state: makeState({ fontFamily: 'BoComfortLexend, sans-serif' }) })
+
+      expect(styleChipLabels(wrapper)).toEqual(['Regular', 'Bold'])
+    })
+
     it('offers the four system styles while a built-in stack is selected', () => {
       const wrapper = mountPanel({ state: makeState({ fontFamily: 'serif' }) })
 

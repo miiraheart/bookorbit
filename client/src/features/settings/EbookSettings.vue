@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  COMFORT_FONTS,
   EPUB_FONT_SIZE_MAX,
   EPUB_LETTER_SPACING_MAX,
   EPUB_LETTER_SPACING_MIN,
@@ -33,6 +34,7 @@ import {
   FONT_WEIGHT_LABEL_KEYS,
   builtInVariants,
   closestVariant,
+  comfortFontVariants,
   familyVariants,
   isSameVariant,
   variantKey,
@@ -151,6 +153,8 @@ const serverFontOptions = computed(() =>
 
 /** The styles a family offers, falling back to the system four for a built-in stack. */
 function variantsForFamily(cssFamilyName: string | null): FontNamedInstance[] {
+  const comfortVariants = comfortFontVariants(cssFamilyName)
+  if (comfortVariants) return comfortVariants
   if (!isCustomFontCssFamily(cssFamilyName)) return builtInVariants()
 
   const family = [...customFonts.visibleServerFamilies.value, ...customFonts.families.value].find(
@@ -612,6 +616,11 @@ function setFixedLayoutSpreadNone() {
             <optgroup :label="t('settings.reader.ebook.builtInFonts')">
               <option v-for="f in BUILTIN_READER_FONT_OPTIONS" :key="String(f.value)" :value="f.value ?? ''">
                 {{ t(f.labelKey) }}
+              </option>
+            </optgroup>
+            <optgroup :label="ct('fonts.title')">
+              <option v-for="f in COMFORT_FONTS" :key="f.id" :value="f.stack">
+                {{ f.label }}
               </option>
             </optgroup>
             <optgroup v-if="serverFontOptions.length > 0" :label="t('reader.settings.fontServer')">

@@ -99,4 +99,19 @@ describe('reader typography on body text', () => {
     expect(style('scene').marginTop).toBe('48px')
     expect(style('head').marginBottom).toBe('32px')
   })
+  it('leaves code and maths in their own fonts under a chosen family', () => {
+    const state = useReaderState()
+    state.setFontFamily('serif')
+
+    render(
+      state,
+      '<p id="para">Text <code id="code">x = 1</code></p><pre id="pre">y</pre><math id="math"><mi>z</mi></math>',
+      'code, pre { font-family: monospace; } math { font-family: math; }',
+    )
+
+    expect(style('para').fontFamily).toBe('serif')
+    expect(style('code').fontFamily).toBe('monospace')
+    expect(style('pre').fontFamily).toBe('monospace')
+    expect(style('math').fontFamily).toBe('math')
+  })
 })
