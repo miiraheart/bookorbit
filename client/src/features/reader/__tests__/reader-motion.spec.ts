@@ -24,4 +24,15 @@ describe('reduced motion in the reader', () => {
     }
     expect(reduced).toContain('transition: none')
   })
+
+  it('stops every pulse in the reader when motion is reduced', () => {
+    const files = ['ReaderView.vue', 'epub/components/ReaderHeader.vue']
+    const unguarded = files.flatMap((file) => {
+      const source = readFileSync(join(__dirname, '..', file), 'utf8')
+      return [...source.matchAll(/class="[^"]*animate-pulse[^"]*"|'animate-pulse[^']*'/g)]
+        .filter((match) => !match[0].includes('motion-reduce:animate-none'))
+        .map((match) => `${file}: ${match[0].slice(0, 60)}`)
+    })
+    expect(unguarded).toEqual([])
+  })
 })

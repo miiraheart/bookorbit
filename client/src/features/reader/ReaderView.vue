@@ -203,6 +203,10 @@ function toggleTapZones() {
   showTapZones.value = !showTapZones.value
 }
 
+function closeTapZones() {
+  showTapZones.value = false
+}
+
 async function toggleBookmark() {
   const wasBookmarked = bookmarks.isCurrentCfiBookmarked.value
   const saved = await bookmarks.toggle(bookId, cfi.value ?? '', chapterTitle.value, fileId)
@@ -1574,9 +1578,10 @@ onUnmounted(() => {
         <div v-if="showTapZones" class="absolute inset-0 z-20 pointer-events-none flex select-none">
           <!-- Floating Exit Button -->
           <button
-            class="absolute top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-background/90 text-foreground border border-border/80 shadow-lg hover:bg-background pointer-events-auto flex items-center gap-2 text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 animate-pulse"
-            @click="showTapZones = false"
-            title="Close Guide"
+            type="button"
+            class="absolute top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-background/90 text-foreground border border-border/80 shadow-lg hover:bg-background pointer-events-auto flex items-center gap-2 text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 animate-pulse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 motion-reduce:animate-none motion-reduce:transition-none"
+            :title="t('reader.tapZones.close')"
+            @click="closeTapZones"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1593,7 +1598,7 @@ onUnmounted(() => {
               <line x1="18" x2="6" y1="6" y2="18" />
               <line x1="6" x2="18" y1="6" y2="18" />
             </svg>
-            <span>Exit Guide</span>
+            <span>{{ t('reader.tapZones.exit') }}</span>
           </button>
 
           <!-- Mobile Guide -->
@@ -1644,21 +1649,21 @@ onUnmounted(() => {
                 </span>
               </div>
               <div>
-                <h3 class="text-sm font-semibold tracking-wide uppercase text-foreground mb-1">Mobile Interactions</h3>
-                <p class="text-xs text-muted-foreground mb-4">Optimized for handheld touch reading</p>
+                <h3 class="text-sm font-semibold tracking-wide uppercase text-foreground mb-1">{{ t('reader.tapZones.mobileTitle') }}</h3>
+                <p class="text-xs text-muted-foreground mb-4">{{ t('reader.tapZones.mobileHint') }}</p>
                 <div class="space-y-3 text-left">
                   <div class="flex items-start gap-2.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-primary mt-1.5" />
                     <div>
-                      <p class="text-xs font-medium text-foreground">Tap Anywhere</p>
-                      <p class="text-[10px] text-muted-foreground">Toggles the header and footer overlays</p>
+                      <p class="text-xs font-medium text-foreground">{{ t('reader.tapZones.tapAnywhere') }}</p>
+                      <p class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.tapAnywhereHint') }}</p>
                     </div>
                   </div>
                   <div class="flex items-start gap-2.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-primary mt-1.5" />
                     <div>
-                      <p class="text-xs font-medium text-foreground">Swipe Left / Right</p>
-                      <p class="text-[10px] text-muted-foreground">Turns pages smoothly forward or backward</p>
+                      <p class="text-xs font-medium text-foreground">{{ t('reader.tapZones.swipe') }}</p>
+                      <p class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.swipeHint') }}</p>
                     </div>
                   </div>
                 </div>
@@ -1673,7 +1678,7 @@ onUnmounted(() => {
               class="h-16 w-full flex items-center justify-center border-b-2 border-dashed border-primary/40 bg-primary/[0.18] backdrop-blur-[3px] shrink-0"
             >
               <div
-                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse motion-reduce:animate-none"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -1691,8 +1696,8 @@ onUnmounted(() => {
                   <line x1="4" x2="20" y1="6" y2="6" />
                   <line x1="4" x2="20" y1="18" y2="18" />
                 </svg>
-                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Toggle Header</span>
-                <span class="text-[10px] text-muted-foreground">Click top edge (y &lt; 64px)</span>
+                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.toggleHeader') }}</span>
+                <span class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.toggleHeaderHint') }}</span>
               </div>
             </div>
 
@@ -1701,7 +1706,7 @@ onUnmounted(() => {
               <!-- Left Zone (30%) -->
               <div class="w-[30%] h-full flex flex-col items-center justify-center border-r-2 border-dashed border-primary/40 bg-primary/[0.08]">
                 <div
-                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse text-center"
+                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse motion-reduce:animate-none text-center"
                 >
                   <span class="p-2 rounded-full bg-primary/10 text-primary">
                     <svg
@@ -1719,15 +1724,15 @@ onUnmounted(() => {
                       <path d="m15 18-6-6 6-6" />
                     </svg>
                   </span>
-                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Previous Page</span>
-                  <span class="text-[10px] text-muted-foreground max-w-[120px]">Click left 30%</span>
+                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.previousPage') }}</span>
+                  <span class="text-[10px] text-muted-foreground max-w-[120px]">{{ t('reader.tapZones.previousPageHint') }}</span>
                 </div>
               </div>
 
               <!-- Middle Zone (40%) -->
               <div class="w-[40%] h-full flex flex-col items-center justify-center border-r-2 border-dashed border-primary/40 bg-transparent">
                 <div
-                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 text-muted-foreground text-center shadow-md animate-pulse"
+                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 text-muted-foreground text-center shadow-md animate-pulse motion-reduce:animate-none"
                 >
                   <span class="p-2 rounded-full bg-primary/10 text-primary">
                     <svg
@@ -1747,15 +1752,15 @@ onUnmounted(() => {
                       <line x1="4" x2="20" y1="18" y2="18" />
                     </svg>
                   </span>
-                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Toggle Header & Footer</span>
-                  <span class="text-[10px] text-muted-foreground max-w-[120px]">Click center 40%</span>
+                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.toggleChrome') }}</span>
+                  <span class="text-[10px] text-muted-foreground max-w-[120px]">{{ t('reader.tapZones.toggleChromeHint') }}</span>
                 </div>
               </div>
 
               <!-- Right Zone (30%) -->
               <div class="w-[30%] h-full flex flex-col items-center justify-center bg-primary/[0.08]">
                 <div
-                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse text-center"
+                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse motion-reduce:animate-none text-center"
                 >
                   <span class="p-2 rounded-full bg-primary/10 text-primary">
                     <svg
@@ -1773,8 +1778,8 @@ onUnmounted(() => {
                       <path d="m9 18 6-6-6-6" />
                     </svg>
                   </span>
-                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Next Page</span>
-                  <span class="text-[10px] text-muted-foreground max-w-[120px]">Click right 30%</span>
+                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.nextPage') }}</span>
+                  <span class="text-[10px] text-muted-foreground max-w-[120px]">{{ t('reader.tapZones.nextPageHint') }}</span>
                 </div>
               </div>
             </div>
@@ -1784,7 +1789,7 @@ onUnmounted(() => {
               class="h-16 w-full flex items-center justify-center border-t-2 border-dashed border-primary/40 bg-primary/[0.18] backdrop-blur-[3px] shrink-0"
             >
               <div
-                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse motion-reduce:animate-none"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -1802,8 +1807,8 @@ onUnmounted(() => {
                   <line x1="4" x2="20" y1="6" y2="6" />
                   <line x1="4" x2="20" y1="18" y2="18" />
                 </svg>
-                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Toggle Footer</span>
-                <span class="text-[10px] text-muted-foreground">Click bottom edge (y &gt; height - 64px)</span>
+                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.toggleFooter') }}</span>
+                <span class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.toggleFooterHint') }}</span>
               </div>
             </div>
           </div>

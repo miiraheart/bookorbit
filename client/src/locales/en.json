@@ -16380,6 +16380,26 @@
       "titleLabel": "Title",
       "noteLabel": "Note",
       "notePlaceholder": "Optional note"
+    },
+    "tapZones": {
+      "close": "Close guide",
+      "exit": "Exit guide",
+      "mobileTitle": "Mobile interactions",
+      "mobileHint": "Made for reading on a touch screen",
+      "tapAnywhere": "Tap anywhere",
+      "tapAnywhereHint": "Shows or hides the header and footer",
+      "swipe": "Swipe left or right",
+      "swipeHint": "Turns the page forward or back",
+      "toggleHeader": "Toggle header",
+      "toggleHeaderHint": "Click the top edge (64 px)",
+      "previousPage": "Previous page",
+      "previousPageHint": "Click the left 30%",
+      "toggleChrome": "Toggle header and footer",
+      "toggleChromeHint": "Click the middle 40%",
+      "nextPage": "Next page",
+      "nextPageHint": "Click the right 30%",
+      "toggleFooter": "Toggle footer",
+      "toggleFooterHint": "Click the bottom edge (64 px)"
     }
   },
   "readingHistory": {

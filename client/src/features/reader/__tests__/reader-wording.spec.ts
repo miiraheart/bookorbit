@@ -28,6 +28,8 @@ describe('reader wording', () => {
         ...source.matchAll(/\?\s*'[A-Z][a-z][^']*'\s*:\s*'[A-Z]/g),
         ...source.matchAll(/\saria-label="[A-Z][^"]*"/g),
         ...source.matchAll(/<TooltipContent>[A-Za-z]/g),
+        ...source.matchAll(/\stitle="[A-Z][^"]*"/g),
+        ...source.matchAll(/>\s*[A-Z][a-z]+ [^<{]*</g),
       ].map((match) => `${file}: ${match[0]}`)
     })
     expect(literals).toEqual([])
