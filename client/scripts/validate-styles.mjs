@@ -68,7 +68,7 @@ const ALLOWED = new Map([['views/NotFoundView.vue', 'oversized decorative 404 nu
  * file not listed may have none.
  */
 const PALETTE_COLOUR_PATTERN =
-  /(?<![\w-])(?:[\w[\]=.\-/@]+:)*(?:bg|text|border|outline|ring|fill|stroke|from|to|via|decoration|divide|accent|caret|shadow)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}\b/g
+  /(?<![\w-])(?:[\w[\]=.\-/@]+:)*(?:bg|text|border(?:-[xytrblse])?|outline|ring|ring-offset|fill|stroke|from|to|via|decoration|divide|accent|caret|shadow)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}\b/g
 const paletteBaseline = JSON.parse(await readFile(path.join(clientRoot, 'scripts/palette-colour-baseline.json'), 'utf8')).files
 const unseenPaletteFiles = new Set(Object.keys(paletteBaseline))
 
