@@ -165,9 +165,21 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
-  /** One line when the last item of a batch is closed, whether it ran to the end or stopped early. */
+  /**
+   * One line when the last item of a batch is closed, whether it ran to the end or stopped early.
+   * Reading the progress for it may fail without stopping the queue or its wait between searches.
+   */
   private async logBatchEnd(batch: BulkBatchRow): Promise<void> {
-    const { open, stoppedReason } = await this.repository.batchProgress(batch.id);
+    let progress: Awaited<ReturnType<BookRequestBulkRepository['batchProgress']>>;
+    try {
+      progress = await this.repository.batchProgress(batch.id);
+    } catch (error) {
+      this.logger.warn(
+        `[book_request.bulk] [fail] batchId=${batch.id} durationMs=${this.now() - batch.createdAt.getTime()} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - batch progress not read, end of batch not logged`,
+      );
+      return;
+    }
+    const { open, stoppedReason } = progress;
     if (open > 0) return;
     this.logger.log(
       `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} action=${batch.action} durationMs=${this.now() - batch.createdAt.getTime()} reason=${stoppedReason ?? 'done'} - bulk request finished`,

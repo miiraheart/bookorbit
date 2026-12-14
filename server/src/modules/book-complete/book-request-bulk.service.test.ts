@@ -160,6 +160,21 @@ describe('BookRequestBulkService', () => {
     vi.restoreAllMocks();
   });
 
+  it('still waits for a search when the batch progress cannot be read', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, repository, items, searches, sleeps } = setup({ searchMs: 40_000 });
+    repository.batchProgress.mockRejectedValue(new Error('db down'));
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(items.map((item) => item.status)).toEqual(['done', 'done']);
+    expect(searches[1]!.start).toBeGreaterThanOrEqual(searches[0]!.end);
+    expect(sleeps).not.toContain(BULK_RETRY_MS);
+    vi.restoreAllMocks();
+  });
+
   it('keeps at least the minimum gap between books even when searches end at once', async () => {
     const { service, searches } = setup({ searchMs: 1 });
     service.kick = () => null;
