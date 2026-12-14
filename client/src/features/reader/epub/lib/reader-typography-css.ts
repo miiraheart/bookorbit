@@ -1,4 +1,5 @@
-import { BODY_TEXT_BLOCKS, DIV_PARAGRAPH_ATTRIBUTE, READER_SCOPE } from './text-blocks'
+import { ALIGNMENT_PROBE_ATTRIBUTE, BOOK_BREAK_ATTRIBUTE } from './book-alignment'
+import { BODY_TEXT_BLOCKS, DIV_PARAGRAPHS, JOINED_TEXT_ATTRIBUTE, READER_SCOPE } from './text-blocks'
 
 /** Running text in the reader's scope. */
 export const BODY_TEXT = `${READER_SCOPE} :is(${BODY_TEXT_BLOCKS})`
@@ -31,19 +32,18 @@ export function bodyTextRules(input: BodyTextInput): string {
       : `${HYPHENATED_TEXT} { ${HYPHENS_OFF} }`,
   ]
   if (input.paragraphSpacing !== null) {
-    const outsideHeaders = ':where(:not(:is(hgroup, header) *))'
+    // Skipped while the chapter is measured, so the book's own top margins can be read to find its breaks.
+    const paragraphs = `html:root:not([${ALIGNMENT_PROBE_ATTRIBUTE}]) body :is(p, ${DIV_PARAGRAPHS}):not(:is(hgroup, header) *)`
     rules.push(
-      `${READER_SCOPE} :is(p, [${DIV_PARAGRAPH_ATTRIBUTE}])${outsideHeaders} { margin-block-end: ${input.paragraphSpacing}em !important; }`,
-      // As specific as a plain `p` and not important: a book's own top margin on a class (a scene
-      // break) still wins, while the plain paragraph margin that would hide the spacing does not.
-      `:is(p, div:where([${DIV_PARAGRAPH_ATTRIBUTE}]))${outsideHeaders} { margin-block-start: 0; }`,
+      `${paragraphs} { margin-block-end: ${input.paragraphSpacing}em !important; }`,
+      `${paragraphs}:not([${BOOK_BREAK_ATTRIBUTE}]) { margin-block-start: 0 !important; }`,
     )
   }
   if (input.letterSpacing !== null) {
     rules.push(
       `${BODY_TEXT} { letter-spacing: ${input.letterSpacing}em !important; }`,
       // After the rule above and as specific, and on any element, so joined text inside spaced text does not inherit it.
-      `${READER_SCOPE} :is(${JOINED_SCRIPT}) { letter-spacing: normal !important; }`,
+      `${READER_SCOPE} :is(${JOINED_SCRIPT}, [${JOINED_TEXT_ATTRIBUTE}]) { letter-spacing: normal !important; }`,
     )
   }
   if (input.wordSpacing !== null) rules.push(`${BODY_TEXT} { word-spacing: ${input.wordSpacing}em !important; }`)

@@ -146,13 +146,13 @@ describe('reader typography on body text', () => {
     expect(style('prose').getPropertyValue('hyphens')).toBe('auto')
   })
 
-  it('leaves a top margin a book sets on its paragraph class, so a smaller spacing cannot close it', () => {
+  it('lets a smaller spacing close a top margin every paragraph of the book shares through its class', () => {
     const state = useReaderState()
     state.setParagraphSpacing(0.25)
 
     render(state, '<p id="para" class="calibre1">One</p>', '.calibre1 { margin: 1em 0; }')
 
-    expect(style('para').marginTop).toBe('16px')
+    expect(style('para').marginTop).toBe('0px')
     expect(style('para').marginBottom).not.toBe('16px')
   })
   it('never fakes an italic an easy-reading font does not ship', () => {
@@ -164,5 +164,41 @@ describe('reader typography on body text', () => {
 
     state.setFontFamily('BoComfortInter, sans-serif')
     expect(state.generateCSS()).toContain('font-style: italic !important;')
+  })
+  it('leaves verse lines, captions and cell divs alone in a chapter whose running text is paragraphs', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.5)
+    state.setLetterSpacing(0.1)
+
+    render(state, '<p id="prose">Prose</p><div class="stanza"><div id="line">A verse line</div><div>Another</div></div>')
+
+    expect(style('prose').marginBottom).toBe('8px')
+    expect(style('line').marginBottom).not.toBe('8px')
+    expect(style('line').letterSpacing).not.toBe('1.6px')
+  })
+
+  it('lets the spacing go below a class top margin, keeping only a scene break the book sets apart', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.25)
+
+    render(
+      state,
+      '<p id="one" class="body">One</p><p id="two" class="body">Two</p><p id="break" class="body space">Three</p><p class="body">Four</p>',
+      '.body { margin: 0.8em 0; } .space { margin-top: 3em; }',
+    )
+
+    expect(style('two').marginTop).toBe('0px')
+    expect(style('break').marginTop).toBe('48px')
+  })
+
+  it('keeps Arabic letters joined where the book does not declare the language', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+
+    render(state, '<p id="latin">Latin</p><p id="arabic">نص عربي</p><p id="mongolian">ᠮᠣᠩᠭᠣᠯ</p>')
+
+    expect(style('latin').letterSpacing).toBe('1.6px')
+    expect(style('arabic').letterSpacing).not.toBe('1.6px')
+    expect(style('mongolian').letterSpacing).not.toBe('1.6px')
   })
 })

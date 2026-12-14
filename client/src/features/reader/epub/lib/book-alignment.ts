@@ -5,10 +5,15 @@
 // parent. Each chapter is therefore measured once with the reader rule switched off, and every
 // element the book aligns that way is marked so the reader rule skips it.
 
-import { BODY_TEXT_BLOCKS, markDivBlocks } from './text-blocks'
+import { BODY_TEXT_BLOCKS, markTextBlocks } from './text-blocks'
 
 export const BOOK_ALIGNMENT_ATTRIBUTE = 'data-bookorbit-book-align'
-const ALIGNMENT_PROBE_ATTRIBUTE = 'data-bookorbit-align-probe'
+/** On a paragraph the book sets apart with a larger top margin than the rest (a scene break): its margin stays. */
+export const BOOK_BREAK_ATTRIBUTE = 'data-bookorbit-book-break'
+/** On the root while the chapter is measured; the reader's rules that would hide the book's own values skip it. */
+export const ALIGNMENT_PROBE_ATTRIBUTE = 'data-bookorbit-align-probe'
+/** A top margin this much above the chapter's usual one marks a break, not rounding. */
+const BREAK_MARGIN_PX = 1
 
 // Scoped like the reader's other body text rules, so a publisher class rule with `!important` does not win.
 export function readerTextAlignRule(justify: boolean): string {
@@ -39,14 +44,24 @@ export function markBookAlignment(doc: Document): void {
   const root = doc.documentElement
   const view = doc.defaultView
   if (!root || !view || !doc.body) return
-  markDivBlocks(doc)
+  markTextBlocks(doc)
   root.setAttribute(ALIGNMENT_PROBE_ATTRIBUTE, '')
   try {
+    const tops: { el: Element; top: number }[] = []
     for (const el of doc.body.querySelectorAll(BODY_TEXT_BLOCKS)) {
       const style = view.getComputedStyle(el)
       el.toggleAttribute(BOOK_ALIGNMENT_ATTRIBUTE, keepsBookAlignment(style.textAlign, style.direction))
+      if (el.localName !== 'li' && el.localName !== 'dd') tops.push({ el, top: Number.parseFloat(style.marginTop) || 0 })
     }
+    markBreaks(tops)
   } finally {
     root.removeAttribute(ALIGNMENT_PROBE_ATTRIBUTE)
   }
+}
+
+/** Marks the paragraphs whose top margin stands out from the chapter's usual one (its median). */
+function markBreaks(tops: { el: Element; top: number }[]): void {
+  const sorted = tops.map(({ top }) => top).sort((a, b) => a - b)
+  const usual = sorted[Math.floor(sorted.length / 2)] ?? 0
+  for (const { el, top } of tops) el.toggleAttribute(BOOK_BREAK_ATTRIBUTE, top > usual + BREAK_MARGIN_PX)
 }

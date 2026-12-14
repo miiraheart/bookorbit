@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { JOINED_SCRIPT_TEXT, LYRICS_WORD_CLASS, type LyricsLine } from '../lib/lyrics'
+import { JOINED_SCRIPT_TEXT } from '../../epub/lib/text-blocks'
+import { LYRICS_WORD_CLASS, type LyricsLine } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 
 const props = defineProps<{

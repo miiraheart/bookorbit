@@ -1,17 +1,41 @@
 /** Marks a `div` that holds running text itself, for books whose paragraphs are divs. */
 export const DIV_PARAGRAPH_ATTRIBUTE = 'data-bo-focus-block'
+/** On the root of a chapter whose running text is divs (no `p` at all): only there are div paragraphs restyled. */
+const DIV_TEXT_ATTRIBUTE = 'data-bo-div-text'
+/** On the element around text in a script with joined letters, whatever language the book declares. */
+export const JOINED_TEXT_ATTRIBUTE = 'data-bo-joined'
 export const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
-/** The running text the reader's typography restyles, div paragraphs included. */
-export const BODY_TEXT_BLOCKS = `p, li, blockquote, dd, [${DIV_PARAGRAPH_ATTRIBUTE}]`
+/**
+ * The running text the reader's typography restyles. Divs count only in a chapter without
+ * paragraphs, so verse lines, captions and cell divs in a paragraph chapter keep their own look.
+ */
+export const DIV_PARAGRAPHS = `:where(:root[${DIV_TEXT_ATTRIBUTE}]) [${DIV_PARAGRAPH_ATTRIBUTE}]`
+export const BODY_TEXT_BLOCKS = `p, li, blockquote, dd, ${DIV_PARAGRAPHS}`
 /**
  * Puts the reader's rules above a publisher rule with a class and `!important`
  * (`.chapter p`), as the narration highlight does.
  */
 export const READER_SCOPE = 'html:root body'
+/** Scripts with joined letters, which letter spacing pulls apart. */
+export const JOINED_SCRIPT_TEXT = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
 
+/** Marks the divs that hold running text, for line focus in every chapter. */
 export function markDivBlocks(doc: Document): void {
   for (const div of Array.from(doc.body?.getElementsByTagName('div') ?? [])) {
     if (div.hasAttribute(DIV_PARAGRAPH_ATTRIBUTE) || div.querySelector(`${SEMANTIC_BLOCKS}, div`)) continue
     if (div.textContent?.trim()) div.setAttribute(DIV_PARAGRAPH_ATTRIBUTE, '')
+  }
+}
+
+/** Marks a chapter's text blocks once on load: div paragraphs, whether they are its running text, joined scripts. */
+export function markTextBlocks(doc: Document): void {
+  const body = doc.body
+  if (!body) return
+  markDivBlocks(doc)
+  doc.documentElement.toggleAttribute(DIV_TEXT_ATTRIBUTE, !body.querySelector('p'))
+  // The element right around joined text, so spaced text around it (a quote, a sentence) keeps its spacing.
+  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (JOINED_SCRIPT_TEXT.test(node.textContent ?? '')) node.parentElement?.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
   }
 }

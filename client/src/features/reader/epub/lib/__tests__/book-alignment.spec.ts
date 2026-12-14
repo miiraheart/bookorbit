@@ -120,7 +120,7 @@ describe('readerTextAlignRule', () => {
     const rule = readerTextAlignRule(true)
 
     expect(rule).toContain(`html:root:not([${PROBE_ATTRIBUTE}]) body`)
-    expect(rule).toContain(`:is(p, li, blockquote, dd, [data-bo-focus-block]):not([${BOOK_ALIGNMENT_ATTRIBUTE}])`)
+    expect(rule).toContain(`:is(p, li, blockquote, dd, :where(:root[data-bo-div-text]) [data-bo-focus-block]):not([${BOOK_ALIGNMENT_ATTRIBUTE}])`)
     expect(rule).toContain('text-align: justify !important;')
     expect(readerTextAlignRule(false)).toContain('text-align: start !important;')
   })

@@ -207,7 +207,7 @@ describe('useReaderState', () => {
 
     const css = state.generateCSS()
 
-    expect(css).toContain(':is(p, li, blockquote, dd, [data-bo-focus-block]):not([data-bookorbit-book-align])')
+    expect(css).toContain(':is(p, li, blockquote, dd, :where(:root[data-bo-div-text]) [data-bo-focus-block]):not([data-bookorbit-book-align])')
     expect(css).toContain('text-align: justify !important;')
     expect(css).not.toMatch(/p, li, blockquote, dd \{[^}]*text-align/)
   })
@@ -258,7 +258,7 @@ describe('useReaderState', () => {
     const css = state.generateCSS()
 
     expect(css).toContain('margin-block-end: 1.6em !important;')
-    expect(css).toContain('margin-block-start: 0;')
+    expect(css).toContain('margin-block-start: 0 !important;')
   })
 
   it('preserves publisher typography when nullable controls are unset', () => {
