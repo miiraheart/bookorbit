@@ -31,6 +31,7 @@ export const FR: typeof EN = {
     lineFocusHint: 'Atténue tous les paragraphes sauf celui en cours',
     plainAlignment: 'Aligné à gauche, sans césure',
     plainAlignmentHint: 'Remplace la mise en page du livre : marge droite libre et mots entiers',
+    plainAlignmentHolds: 'Désactivé tant que « Aligné à gauche, sans césure » est activé dans les aides à la lecture',
     spacing: 'Espacement des lettres et des mots',
     spacingOff: 'Livre',
     spacingWide: 'Large',

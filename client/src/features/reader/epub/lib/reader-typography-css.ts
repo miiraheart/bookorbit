@@ -29,8 +29,12 @@ export function bodyTextRules(input: BodyTextInput): string {
     `${HYPHENATED_TEXT} { ${hyphensDeclarations(input.hyphenate ? 'auto' : 'none')} }`,
   ]
   if (input.paragraphSpacing !== null) {
+    const outsideHeaders = ':where(:not(:is(hgroup, header) *))'
     rules.push(
-      `${READER_SCOPE} :is(p, [${DIV_PARAGRAPH_ATTRIBUTE}]):not(:is(hgroup, header) *) { margin-block: 0 ${input.paragraphSpacing}em !important; }`,
+      `${READER_SCOPE} :is(p, [${DIV_PARAGRAPH_ATTRIBUTE}])${outsideHeaders} { margin-block-end: ${input.paragraphSpacing}em !important; }`,
+      // As specific as a plain `p` and not important: a book's own top margin on a class (a scene
+      // break) still wins, while the plain paragraph margin that would hide the spacing does not.
+      `:is(p, div:where([${DIV_PARAGRAPH_ATTRIBUTE}]))${outsideHeaders} { margin-block-start: 0; }`,
     )
   }
   if (input.letterSpacing !== null) rules.push(`${BODY_TEXT}:not(${JOINED_SCRIPT}) { letter-spacing: ${input.letterSpacing}em !important; }`)

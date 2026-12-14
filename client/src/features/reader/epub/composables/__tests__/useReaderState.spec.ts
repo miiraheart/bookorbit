@@ -248,7 +248,7 @@ describe('useReaderState', () => {
     const state = useReaderState()
 
     expect(state.paragraphSpacing.value).toBe(0)
-    expect(state.generateCSS()).not.toContain('margin-block:')
+    expect(state.generateCSS()).not.toContain('margin-block')
   })
 
   it('generates logical paragraph margins for positive spacing', () => {
@@ -257,8 +257,8 @@ describe('useReaderState', () => {
 
     const css = state.generateCSS()
 
-    expect(css).toContain('margin-block: 0 1.6em !important;')
-    expect(css).toContain(':not(:is(hgroup, header) *) { margin-block:')
+    expect(css).toContain('margin-block-end: 1.6em !important;')
+    expect(css).toContain('margin-block-start: 0;')
   })
 
   it('preserves publisher typography when nullable controls are unset', () => {

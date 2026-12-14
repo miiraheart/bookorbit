@@ -99,6 +99,9 @@ function setDark(isDark: boolean) {
   update({ isDark })
 }
 
+/** Plain alignment from the reading aids sets text ragged and unhyphenated, whatever these two say. */
+const plainAlignmentHolds = computed(() => comfort.value.plainAlignment)
+
 function setJustify(justify: boolean) {
   update({ justify })
 }
@@ -727,8 +730,14 @@ function setFixedLayoutSpreadNone() {
             <p class="settings-hint">
               {{ t('settings.reader.ebook.justifyHint') }}
             </p>
+            <p v-if="plainAlignmentHolds" class="settings-hint">{{ ct('aids.plainAlignmentHolds') }}</p>
           </div>
-          <ToggleSwitch class="self-start" :model-value="effective.justify" @update:model-value="setJustify" />
+          <ToggleSwitch
+            class="self-start"
+            :model-value="effective.justify && !plainAlignmentHolds"
+            :disabled="plainAlignmentHolds"
+            @update:model-value="setJustify"
+          />
         </div>
 
         <!-- Hyphenation -->
@@ -740,8 +749,14 @@ function setFixedLayoutSpreadNone() {
             <p class="settings-hint">
               {{ t('settings.reader.ebook.hyphenationHint') }}
             </p>
+            <p v-if="plainAlignmentHolds" class="settings-hint">{{ ct('aids.plainAlignmentHolds') }}</p>
           </div>
-          <ToggleSwitch class="self-start" :model-value="effective.hyphenate" @update:model-value="setHyphenate" />
+          <ToggleSwitch
+            class="self-start"
+            :model-value="effective.hyphenate && !plainAlignmentHolds"
+            :disabled="plainAlignmentHolds"
+            @update:model-value="setHyphenate"
+          />
         </div>
       </div>
     </div>

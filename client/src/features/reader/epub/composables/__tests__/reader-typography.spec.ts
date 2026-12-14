@@ -84,4 +84,19 @@ describe('reader typography on body text', () => {
 
     expect(style('para').getPropertyValue('hyphens')).toBe('none')
   })
+  it('spaces paragraphs from the end, keeping a top margin the book gives a scene break', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.5)
+
+    render(
+      state,
+      '<p id="first">One</p><p id="scene" class="scene">Two</p><header><p id="head">Title</p></header>',
+      'p { margin: 1em 0; } p.scene { margin-top: 3em; } header p { margin-bottom: 2em; }',
+    )
+
+    expect(style('first').marginTop).toBe('0px')
+    expect(style('first').marginBottom).toBe('8px')
+    expect(style('scene').marginTop).toBe('48px')
+    expect(style('head').marginBottom).toBe('32px')
+  })
 })

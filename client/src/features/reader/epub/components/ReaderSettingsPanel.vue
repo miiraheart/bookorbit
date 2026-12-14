@@ -276,6 +276,9 @@ function setColumnGap(value: number) {
   emit('update', { gap: Math.round(value) / 100 })
 }
 
+/** Plain alignment from the reading aids sets text ragged and unhyphenated, whatever these two say. */
+const plainAlignmentHolds = computed(() => props.comfort?.plainAlignment === true)
+
 function setJustify(value: boolean) {
   emit('update', { justify: value })
 }
@@ -768,13 +771,24 @@ const stepperButtonClass =
 
           <div class="flex items-center justify-between gap-3">
             <span :id="justifyLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.justifyText') }}</span>
-            <ToggleSwitch :model-value="state.justify" :aria-labelledby="justifyLabelId" @update:model-value="setJustify" />
+            <ToggleSwitch
+              :model-value="state.justify && !plainAlignmentHolds"
+              :disabled="plainAlignmentHolds"
+              :aria-labelledby="justifyLabelId"
+              @update:model-value="setJustify"
+            />
           </div>
 
           <div class="flex items-center justify-between gap-3">
             <span :id="hyphenationLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.hyphenation') }}</span>
-            <ToggleSwitch :model-value="state.hyphenate" :aria-labelledby="hyphenationLabelId" @update:model-value="setHyphenate" />
+            <ToggleSwitch
+              :model-value="state.hyphenate && !plainAlignmentHolds"
+              :disabled="plainAlignmentHolds"
+              :aria-labelledby="hyphenationLabelId"
+              @update:model-value="setHyphenate"
+            />
           </div>
+          <p v-if="plainAlignmentHolds" class="text-xs leading-snug text-muted-foreground">{{ ct('aids.plainAlignmentHolds') }}</p>
         </div>
       </details>
 

@@ -30,6 +30,7 @@ export const EN = {
     lineFocusHint: 'Dims every paragraph except the one you are on',
     plainAlignment: 'Left aligned, no hyphens',
     plainAlignmentHint: 'Overrides the book: ragged right edge and whole words',
+    plainAlignmentHolds: 'Off while "Left aligned, no hyphens" is on in Reading aids',
     spacing: 'Letter and word spacing',
     spacingOff: 'Book',
     spacingWide: 'Wide',
