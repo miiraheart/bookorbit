@@ -448,6 +448,22 @@ describe('ReaderPreferencesService', () => {
       });
     });
 
+    it('accepts the page choice mark on partial epub per-book settings', async () => {
+      const user = makeUser();
+      mockBookService.verifyFileAccess.mockResolvedValueOnce({ format: 'epub' });
+
+      await service.patchPreference(user, 23, { isDark: false, pageChosen: true });
+
+      expect(mockRepo.patchPreference).toHaveBeenCalledWith(7, 23, { isDark: false, pageChosen: true }, []);
+    });
+
+    it('rejects a page choice mark that is not true', async () => {
+      const user = makeUser();
+      mockBookService.verifyFileAccess.mockResolvedValueOnce({ format: 'epub' });
+
+      await expect(service.patchPreference(user, 23, { pageChosen: false })).rejects.toThrow(BadRequestException);
+    });
+
     it('accepts partial epub per-book settings with fixedLayoutSpread', async () => {
       const user = makeUser();
       mockBookService.verifyFileAccess.mockResolvedValueOnce({

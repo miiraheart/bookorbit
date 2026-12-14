@@ -57,7 +57,8 @@ export interface ApplyReaderStateOptions {
   maxInlineSize?: number
 }
 
-const defaults: ReaderState = {
+/** The reader's own starting look, before any account or book setting. */
+export const READER_STATE_DEFAULTS: ReaderState = {
   fontSize: 16,
   lineHeight: 1.5,
   paragraphSpacing: EPUB_READER_DEFAULTS.paragraphSpacing,
@@ -80,25 +81,25 @@ const defaults: ReaderState = {
 }
 
 export function useReaderState() {
-  const fontSize = ref(defaults.fontSize)
-  const lineHeight = ref(defaults.lineHeight)
-  const paragraphSpacing = ref(defaults.paragraphSpacing)
-  const letterSpacing = ref<number | null>(defaults.letterSpacing)
-  const wordSpacing = ref<number | null>(defaults.wordSpacing)
-  const textIndent = ref<number | null>(defaults.textIndent)
-  const fontFamily = ref<string | null>(defaults.fontFamily)
-  const fontWeight = ref(defaults.fontWeight)
-  const fontStyle = ref<FontStyle>(defaults.fontStyle)
-  const maxColumnCount = ref(defaults.maxColumnCount)
-  const gap = ref(defaults.gap)
-  const maxInlineSize = ref(defaults.maxInlineSize)
-  const maxBlockSize = ref(defaults.maxBlockSize)
-  const justify = ref(defaults.justify)
-  const hyphenate = ref(defaults.hyphenate)
-  const isDark = ref(defaults.isDark)
-  const themeName = ref(defaults.themeName)
-  const flow = ref<'paginated' | 'scrolled'>(defaults.flow)
-  const fixedLayoutSpread = ref<EpubReaderSettings['fixedLayoutSpread']>(defaults.fixedLayoutSpread)
+  const fontSize = ref(READER_STATE_DEFAULTS.fontSize)
+  const lineHeight = ref(READER_STATE_DEFAULTS.lineHeight)
+  const paragraphSpacing = ref(READER_STATE_DEFAULTS.paragraphSpacing)
+  const letterSpacing = ref<number | null>(READER_STATE_DEFAULTS.letterSpacing)
+  const wordSpacing = ref<number | null>(READER_STATE_DEFAULTS.wordSpacing)
+  const textIndent = ref<number | null>(READER_STATE_DEFAULTS.textIndent)
+  const fontFamily = ref<string | null>(READER_STATE_DEFAULTS.fontFamily)
+  const fontWeight = ref(READER_STATE_DEFAULTS.fontWeight)
+  const fontStyle = ref<FontStyle>(READER_STATE_DEFAULTS.fontStyle)
+  const maxColumnCount = ref(READER_STATE_DEFAULTS.maxColumnCount)
+  const gap = ref(READER_STATE_DEFAULTS.gap)
+  const maxInlineSize = ref(READER_STATE_DEFAULTS.maxInlineSize)
+  const maxBlockSize = ref(READER_STATE_DEFAULTS.maxBlockSize)
+  const justify = ref(READER_STATE_DEFAULTS.justify)
+  const hyphenate = ref(READER_STATE_DEFAULTS.hyphenate)
+  const isDark = ref(READER_STATE_DEFAULTS.isDark)
+  const themeName = ref(READER_STATE_DEFAULTS.themeName)
+  const flow = ref<'paginated' | 'scrolled'>(READER_STATE_DEFAULTS.flow)
+  const fixedLayoutSpread = ref<EpubReaderSettings['fixedLayoutSpread']>(READER_STATE_DEFAULTS.fixedLayoutSpread)
 
   const fontFaceCSS = ref('')
   const customThemes = ref<CustomReaderTheme[]>([])
@@ -133,6 +134,53 @@ export function useReaderState() {
   })
   /** Dark by the page actually shown: a dark theme picked with the switch on light is still dark. */
   const pageIsDark = computed(() => isDarkPage(activeMode.value.bg))
+  /**
+   * The page colour is the reader's own whenever it is dark or not plain white, even when the
+   * book keeps its own formatting: the book's typography stays, its colours follow the theme.
+   */
+  const forcesPageColour = computed(() => isDark.value || currentTheme.value.light.bg !== '#ffffff')
+
+  // An id inside :not() lifts the text colours above a publisher's class rules marked important, which would
+  // otherwise leave black text on a dark page. Backgrounds keep the low weight so the narration highlight wins.
+  const OUTRANK_PUBLISHER = ':not(#bo-page-colour)'
+
+  function pageColourRules(mode: ThemeMode, dark: boolean): string {
+    return `
+      html, body {
+          color: ${mode.fg} !important;
+          ${MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE}: color-mix(in hsl, ${mode.fg}, ${mode.bg} ${dark ? '75%' : '85%'});
+      }
+      html {
+          background: ${mode.bg} !important;
+      }
+      body {
+          background: none !important;
+      }
+      body * {
+          background-color: transparent !important;
+      }
+      body *${OUTRANK_PUBLISHER} {
+          color: inherit !important;
+          border-color: currentColor !important;
+      }
+      a:any-link${OUTRANK_PUBLISHER} {
+          color: ${mode.link} !important;
+      }
+      svg, img {
+          background-color: transparent !important;
+          ${!dark ? 'mix-blend-mode: multiply;' : ''}
+      }`
+  }
+
+  /** Only the page colours, for a book that keeps its own formatting. Empty on a plain white page. */
+  function generatePageColourCSS(): string {
+    if (!forcesPageColour.value) return ''
+    return `
+      html {
+          color-scheme: ${pageIsDark.value ? 'dark' : 'light'};
+      }${pageColourRules(activeMode.value, pageIsDark.value)}
+    `
+  }
 
   function generateCSS(): string {
     const {
@@ -149,14 +197,12 @@ export function useReaderState() {
       fontStyle: fst,
     } = state.value
     const mode = activeMode.value
-    const theme = currentTheme.value
-    const lightMode = theme.light
     const dark = pageIsDark.value
     // Force bg whenever dark mode is active OR the light theme uses a non-white background.
     // Styles are applied unconditionally (no prefers-color-scheme wrappers) so the app's
     // own light/dark toggle takes precedence over the OS-level preference. Without this,
     // iOS in Dark Mode always matches prefers-color-scheme:dark and ignores the app setting.
-    const forceBg = isDark.value || lightMode.bg !== '#ffffff'
+    const forceBg = forcesPageColour.value
 
     // Weight and slant are set on body alone. Descendants inherit the family so bold and
     // italic runs render from the chosen typeface, but keep their own weight and slant, so
@@ -164,8 +210,8 @@ export function useReaderState() {
     // Both are emitted only when moved off the default, leaving untouched books as they were.
     const bodyDeclarations = [
       ff && isSafeFontFamily(ff) ? `font-family: ${ff} !important;` : '',
-      fw === defaults.fontWeight ? '' : `font-weight: ${fw} !important;`,
-      fst === defaults.fontStyle ? '' : `font-style: ${fst} !important;`,
+      fw === READER_STATE_DEFAULTS.fontWeight ? '' : `font-weight: ${fw} !important;`,
+      fst === READER_STATE_DEFAULTS.fontStyle ? '' : `font-style: ${fst} !important;`,
     ].filter(Boolean)
 
     const inheritFamilyRule =
@@ -263,33 +309,7 @@ export function useReaderState() {
           white-space: pre-wrap !important;
           tab-size: 2;
       }
-      ${
-        forceBg
-          ? `
-      html, body {
-          color: ${mode.fg} !important;
-          ${MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE}: color-mix(in hsl, ${mode.fg}, ${mode.bg} ${dark ? '75%' : '85%'});
-      }
-      html {
-          background: ${mode.bg} !important;
-      }
-      body {
-          background: none !important;
-      }
-      body * {
-          color: inherit !important;
-          border-color: currentColor !important;
-          background-color: transparent !important;
-      }
-      a:any-link {
-          color: ${mode.link} !important;
-      }
-      svg, img {
-          background-color: transparent !important;
-          ${!dark ? 'mix-blend-mode: multiply;' : ''}
-      }`
-          : ''
-      }
+      ${forceBg ? pageColourRules(mode, dark) : ''}
       p, li, blockquote, dd {
           line-height: ${lh} !important;
           hyphens: ${h ? 'auto' : 'none'};
@@ -418,6 +438,8 @@ export function useReaderState() {
     currentTheme,
     activeMode,
     pageIsDark,
+    forcesPageColour,
+    generatePageColourCSS,
     themes,
     generateCSS,
     applyToRenderer,

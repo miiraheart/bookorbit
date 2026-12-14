@@ -113,6 +113,9 @@ export interface EpubReaderSettings extends EpubComfortSettings {
   footerDisplayMode: 0 | 1 | 2;
   // Fixed-layout EPUB spread handling. auto = respect book metadata; none = force one spine item per page.
   fixedLayoutSpread: "auto" | "none";
+  // Set on a book's own settings when the reader picks light, dark or a theme there, so that choice is
+  // never mistaken for the page keys an old Dyslexia or ADHD preset left on the book.
+  pageChosen?: true;
 }
 
 export interface PdfReaderSettings {

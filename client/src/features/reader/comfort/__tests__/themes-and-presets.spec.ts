@@ -75,7 +75,7 @@ describe('presets and sizes', () => {
   it('sets the dyslexia values: OpenDyslexic, larger text, spacing, left aligned', () => {
     const preset = comfortPreset('dyslexia', { fontSize: 16 })
     expect(findComfortFont(preset.look.fontFamily)?.id).toBe('opendyslexic')
-    expect(preset.look).toMatchObject({ fontSize: 20, justify: false, hyphenate: false, letterSpacing: 0.05, wordSpacing: 0.2 })
+    expect(preset.look).toMatchObject({ fontSize: 20, justify: false, hyphenate: false, letterSpacing: 0.05, wordSpacing: 0.15 })
     expect(preset.comfort).toMatchObject({ plainAlignment: true })
     expect(comfortPreset('dyslexia', { fontSize: 40 }).look.fontSize).toBe(40)
   })
