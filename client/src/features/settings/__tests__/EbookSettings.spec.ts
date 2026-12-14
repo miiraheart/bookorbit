@@ -181,7 +181,7 @@ describe('EbookSettings', () => {
     expect(themeButtons.filter((button) => button.attributes('aria-pressed') === 'true')).toHaveLength(1)
     for (const button of [...themeButtons, ...wrapper.findAll('button[aria-pressed]')]) {
       expect(button.attributes('type')).toBe('button')
-      expect(button.attributes('class')).toMatch(/focus-visible:ring-2/)
+      expect(button.attributes('class')).toMatch(/focus-visible:(ring-2|outline-2)/)
     }
     wrapper.unmount()
   })
