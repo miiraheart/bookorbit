@@ -524,6 +524,16 @@ describe('useReaderSettings - syncFromDb (via load() when syncEnabled)', () => {
     })
   })
 
+  it('keeps the page choice mark of an epub book loaded from the server', async () => {
+    const delta = { themeName: 'cream', isDark: false, pageChosen: true }
+    apiMock.mockResolvedValueOnce(makeFakeResponse(true, { settings: delta })).mockResolvedValueOnce(makeFakeResponse(false, {}))
+
+    const s = useReaderSettings(BOOK_FILE_ID, 'epub')
+    await s.load()
+
+    expect(s.bookDelta.value).toEqual(delta)
+  })
+
   it('updates bookDelta when api returns valid settings', async () => {
     apiMock.mockResolvedValueOnce(makeFakeResponse(true, { settings: { fitMode: 'fit-page' } })).mockResolvedValueOnce(makeFakeResponse(false, {}))
 

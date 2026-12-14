@@ -38,6 +38,11 @@ export function withoutOldPresetPage<T extends Record<string, unknown>>(delta: T
   return Object.fromEntries(Object.entries(delta).filter(([key]) => !(stale as string[]).includes(key))) as T
 }
 
+/** A light, dark or theme choice made on the book carries the mark that tells it from an old preset's page keys. */
+export function withPageChoiceMark<T extends Record<string, unknown>>(patch: T): T & { pageChosen?: true } {
+  return patch.isDark !== undefined || patch.themeName !== undefined ? { ...patch, pageChosen: true } : patch
+}
+
 /** What the Dyslexia and ADHD presets wrote into a book before 13 Dec 2026 (commit ec1166a2a). */
 const OLD_PRESET_IMPRINTS: { font: ComfortFont['id']; themeName: string }[] = [
   { font: 'opendyslexic', themeName: 'cream' },
@@ -47,10 +52,11 @@ const OLD_PRESET_IMPRINTS: { font: ComfortFont['id']; themeName: string }[] = [
 /**
  * The page keys an old preset left in a book delta, which keep that book light whatever the
  * account says. Only an exact imprint counts: the preset's theme, `isDark` false and that preset's
- * font together. Anything else is treated as the reader's own choice and returns nothing.
+ * font together, on a book the reader never picked a page on. Anything else is treated as the reader's own
+ * choice and returns nothing.
  */
 export function oldPresetPageKeys(delta: Record<string, unknown> | null | undefined): ('themeName' | 'isDark')[] {
-  if (!delta || delta.isDark !== false) return []
+  if (!delta || delta.isDark !== false || delta.pageChosen === true) return []
   const font = findComfortFont(typeof delta.fontFamily === 'string' ? delta.fontFamily : null)?.id
   const imprint = OLD_PRESET_IMPRINTS.find((preset) => preset.themeName === delta.themeName && preset.font === font)
   return imprint ? ['themeName', 'isDark'] : []

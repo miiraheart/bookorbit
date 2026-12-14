@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import type { EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
-import { BOOK_STYLE_KEYS, hasBookStyleKeys } from '../lib/book-look'
+import { BOOK_STYLE_KEYS, hasBookStyleKeys, withPageChoiceMark } from '../lib/book-look'
 import type { FoliateRenderer } from './useFoliate'
 import { READER_STATE_DEFAULTS, type ApplyReaderStateOptions, type ReaderState, type useReaderState } from './useReaderState'
 
@@ -108,7 +108,7 @@ export function useReaderLook(options: ReaderLookOptions) {
     const reopenForSpread = partial.fixedLayoutSpread !== undefined && partial.fixedLayoutSpread !== readerState.state.value.fixedLayoutSpread
     if (hasBookStyleKeys(partial)) shouldApplyStyles.value = true
     seedState(partial)
-    bookSettings.updateBookSettings(partial)
+    bookSettings.updateBookSettings(withPageChoiceMark(partial))
     if (reopenForSpread) await options.reopen()
   }
 

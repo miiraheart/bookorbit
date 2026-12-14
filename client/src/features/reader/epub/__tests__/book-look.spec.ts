@@ -29,6 +29,7 @@ describe('page keys an old preset left on a book', () => {
     ['cream with another font', { themeName: 'cream', isDark: false, fontFamily: 'Georgia, serif' }],
     ['a light page without a theme', { isDark: false, fontFamily: stack('opendyslexic') }],
     ['nothing saved', null],
+    ['the imprint marked as picked by the reader', { themeName: 'cream', isDark: false, fontFamily: stack('opendyslexic'), pageChosen: true }],
   ])('leaves %s alone, as the reader may have chosen it', (_label, delta) => {
     expect(oldPresetPageKeys(delta)).toEqual([])
   })

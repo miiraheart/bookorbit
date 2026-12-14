@@ -142,6 +142,9 @@ function sanitizeEpubPartialSettings(settings: unknown): Partial<EpubReaderSetti
   if (settings.fixedLayoutSpread === 'auto' || settings.fixedLayoutSpread === 'none') {
     out.fixedLayoutSpread = settings.fixedLayoutSpread
   }
+  if (settings.pageChosen === true) {
+    out.pageChosen = true
+  }
 
   return { ...out, ...sanitizeEpubComfortSettings(settings) }
 }
