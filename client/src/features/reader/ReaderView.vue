@@ -1447,7 +1447,7 @@ onUnmounted(() => {
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
           :page-bg="readerComfort.veilColour.value"
-          :page-fg="activeMode.fg"
+          :page-fg="readerComfort.veilInk.value"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
         />

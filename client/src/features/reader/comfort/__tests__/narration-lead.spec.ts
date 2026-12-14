@@ -332,6 +332,7 @@ describe('ruler veil on a book that keeps its own colours', () => {
     const doc = frame.contentDocument!
     doc.body.innerHTML = '<p>One</p>'
     doc.body.style.backgroundColor = '#333333'
+    doc.body.style.color = '#eeeeee'
     const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [{ index: 0, doc }] })
     const pageColoured = ref(false)
     let api!: ReturnType<typeof useReaderComfort>
@@ -360,9 +361,11 @@ describe('ruler veil on a book that keeps its own colours', () => {
     )
     api.onChapterLoad(doc)
     expect(api.veilColour.value).toBe('rgb(51, 51, 51)')
+    expect(api.veilInk.value).toBe('rgb(238, 238, 238)')
     pageColoured.value = true
     await nextTick()
     expect(api.veilColour.value).toBe('#ffffff')
+    expect(api.veilInk.value).not.toBe('rgb(238, 238, 238)')
 
     // Loaded while the reader painted the page, then given back to the book: the book's own colour, not the reader's.
     api.onChapterLoad(doc)

@@ -217,6 +217,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const veil = useChapterVeil({
     pageColoured: () => (options.pageColoured ?? options.shouldApplyStyles).value,
     pageBg: () => readerState.activeMode.value.bg,
+    pageFg: () => readerState.activeMode.value.fg,
     docs: loadedDocs,
   })
 
@@ -281,6 +282,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     onRelocate,
     rulerBand: aids.band,
     veilColour: veil.colour,
+    veilInk: veil.ink,
     followPaused: follow.paused,
     resumeFollow: follow.resume,
     showBackToNarration,
