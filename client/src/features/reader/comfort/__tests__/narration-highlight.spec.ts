@@ -5,6 +5,8 @@ import { useReaderState } from '../../epub/composables/useReaderState'
 import { allBuiltInThemes as themes } from '../../epub/constants/themes'
 import { comfortCss, applyComfortStyle } from '../lib/comfort-css'
 import { blend, contrastRatio, readableAlpha } from '../lib/contrast'
+import { HIGHLIGHT_SWATCHES } from '../lib/narration-highlight'
+import { narratedElementIn } from '../lib/lyrics'
 
 const ACTIVE = '-epub-media-overlay-active'
 const CLEAR = 'rgba(0, 0, 0, 0)'
@@ -47,6 +49,12 @@ function render(markup: string, page: Page, comfort: Partial<EpubComfortSettings
 }
 
 const bg = (id: string) => getComputedStyle(document.getElementById(id)!).backgroundColor
+/** The fill strength a rule declares, as written (jsdom keeps only two decimals of a computed alpha). */
+function declaredAlpha(css: string, selector: string): number {
+  const rule = css.split('\n').find((line) => line.includes(`${selector} {`))
+  return Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(rule ?? '')?.[1] ?? Number.NaN)
+}
+const rgbaOf = (id: string) => /rgba?\(([^)]*)\)/.exec(bg(id))![1]!.split(',').map(Number)
 const alphaOf = (id: string) => Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(bg(id))?.[1] ?? 1)
 const lit = (id: string) => bg(id) !== CLEAR && bg(id) !== 'rgb(255, 255, 255)' && bg(id) !== 'rgb(255, 255, 0)'
 
@@ -141,7 +149,7 @@ describe('narration highlight', () => {
   })
 
   it.each([
-    { unit: 'sentence-word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: true },
+    { unit: 'sentence-word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: false },
     { unit: 'sentence', strong: 's', otherWordBold: true, wordOutlined: false, sentenceTinted: false },
     { unit: 'word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: false },
   ] as const)('draws each style for the $unit unit on the right element', ({ unit, strong, otherWordBold, wordOutlined, sentenceTinted }) => {
@@ -205,5 +213,46 @@ describe('narration highlight', () => {
     const cream = themes.find((t) => t.name === 'cream')!.light
     const alpha = readableAlpha(cream.link, cream.fg, cream.bg, EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity)
     expect(contrastRatio(cream.bg, blend(cream.link, cream.bg, alpha))).toBeGreaterThan(1.6)
+  })
+
+  it('keeps text readable on every swatch at the default strength, the word over its sentence included', () => {
+    for (const theme of themes) {
+      for (const [mode, isDark] of [
+        [theme.light, false],
+        [theme.dark, true],
+      ] as const) {
+        for (const swatch of HIGHLIGHT_SWATCHES) {
+          const css = comfortCss({
+            comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: swatch },
+            activeClass: ACTIVE,
+            themeHighlight: null,
+            page: mode,
+          })
+          const sentence = blend(swatch, mode.bg, declaredAlpha(css, `.bo-read-along-sentence:not(.${ACTIVE})`))
+          const stacked = declaredAlpha(css, `.bo-read-along-sentence .${ACTIVE}`)
+          const word = blend(swatch, sentence, Number.isNaN(stacked) ? declaredAlpha(css, `html:root body .${ACTIVE}`) : stacked)
+          const floor = Math.min(4.5, contrastRatio(mode.fg, mode.bg))
+          expect(contrastRatio(mode.fg, word), `${swatch} on ${theme.name} ${isDark ? 'dark' : 'light'}`).toBeGreaterThanOrEqual(floor)
+        }
+      }
+    }
+  })
+
+  it('never stacks a chosen colour past its strength where the word sits in its sentence', () => {
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightColor: '#22aa88', readAlongHighlightOpacity: 0.6 })
+    const combined = 1 - (1 - alphaOf('s')) * (1 - alphaOf('w0'))
+    expect(combined).toBeCloseTo(0.6, 2)
+    expect(rgbaOf('w0').slice(0, 3)).toEqual([34, 170, 136])
+  })
+
+  it.each(['bold', 'underline', 'outline'] as const)('paints no fill behind the sentence in the %s style, whose strength cannot be set', (style) => {
+    render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word' })
+    expect(bg('s')).toBe(CLEAR)
+  })
+
+  it('finds the resume sentence of a non-ASCII id written percent-encoded', () => {
+    document.body.innerHTML = '<p><span id="phrase-été">Été</span></p>'
+    expect(narratedElementIn(document, 'chapitre.xhtml#phrase-%C3%A9t%C3%A9')?.textContent).toBe('Été')
+    expect(narratedElementIn(document, null)).toBeNull()
   })
 })

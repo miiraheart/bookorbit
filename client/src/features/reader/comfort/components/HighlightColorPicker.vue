@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { isHexColor } from '@bookorbit/types'
+import { HIGHLIGHT_SWATCHES } from '../lib/narration-highlight'
 import { useComfortI18n } from '../i18n'
 
 defineProps<{ modelValue: string | null }>()
@@ -8,9 +9,6 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 
 const { ct } = useComfortI18n()
 const inputId = useId()
-
-/** Calm, high-visibility tints that read on light and dark pages alike. */
-const SWATCHES = ['#ffd54f', '#81d4fa', '#a5d6a7', '#f48fb1', '#ffab91', '#ce93d8'] as const
 
 function onPick(event: Event) {
   const value = (event.target as HTMLInputElement).value.toLowerCase()
@@ -36,7 +34,7 @@ function handleThemeColor() {
         {{ ct('readAlong.highlightThemeColor') }}
       </button>
       <button
-        v-for="swatch in SWATCHES"
+        v-for="swatch in HIGHLIGHT_SWATCHES"
         :key="swatch"
         type="button"
         class="size-8 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-none focus-visible:ring-primary"

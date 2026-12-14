@@ -11,7 +11,7 @@ import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
 import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
-import { fragmentId } from '../lib/lyrics'
+import { narratedElementIn } from '../lib/lyrics'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
@@ -145,10 +145,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   })
 
   function narratedElement(only?: Document): Element | null {
-    const id = fragmentId(mediaOverlay.currentFragment.value)
-    if (!id) return null
     for (const doc of only ? [only] : loadedDocs()) {
-      const el = doc.getElementById(id)
+      const el = narratedElementIn(doc, mediaOverlay.currentFragment.value)
       if (el) return el
     }
     return null

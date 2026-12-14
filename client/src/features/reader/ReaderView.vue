@@ -55,7 +55,7 @@ import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
 import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
-import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
+import { fragmentId, lyricsHighlightCss, lyricsMarksWords, narratedElementIn } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
@@ -371,10 +371,7 @@ function clearResumeNarrationHighlight() {
 function showResumeNarrationHighlight(doc: Document) {
   clearResumeNarrationHighlight()
   if (mediaOverlay.isActive.value) return
-  const saved = getCurrentNarrationPos()
-  const id = saved?.fragment.split('#')[1]
-  if (!id) return
-  const el = doc.getElementById(id)
+  const el = narratedElementIn(doc, getCurrentNarrationPos()?.fragment)
   if (!el) return
   const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
