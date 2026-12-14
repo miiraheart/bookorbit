@@ -5,6 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS } from '@bookorbit/types'
 import ReadAlongLyrics from '../components/ReadAlongLyrics.vue'
+import ReadAlongLyricsLine from '../components/ReadAlongLyricsLine.vue'
 import ReadAlongSettings from '../components/ReadAlongSettings.vue'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
@@ -237,6 +238,21 @@ describe('lyrics view', () => {
     expect(column.style.wordSpacing).toBe('0.2em')
     expect(column.style.maxWidth).toBe('min(60ch, 100%)')
     wrapper.unmount()
+  })
+
+  it('keeps Arabic-script words joined: they never take the letter spacing of the page', () => {
+    const token = (text: string) => ({ text, fragment: null, id: null, italic: false, bold: false })
+    const wrapper = mount(ReadAlongLyricsLine, {
+      props: {
+        line: { fragment: `${HREF}#s0`, text: 'Word نص', tokens: [token('Word '), token('نص')], wordLevel: false, paragraphStart: true } as never,
+        current: true,
+        spokenId: null,
+        color: '#000000',
+      },
+    })
+    const [latin, arabic] = wrapper.findAll('.lyrics-text > span').map((span) => (span.element as HTMLElement).style.letterSpacing)
+    expect(latin).toBe('')
+    expect(arabic).toBe('normal')
   })
 
   it('uses the page colours of the reader, dark included, with readable lines around the one being read', async () => {

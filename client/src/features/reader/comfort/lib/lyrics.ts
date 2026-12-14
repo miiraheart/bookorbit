@@ -6,6 +6,9 @@ import { blockOf, fragmentId, narratedElementIn, sentencePieces, tokensOf, type 
 export { fragmentId, narratedElementIn, type LyricsToken, type NarratedItem }
 
 /** One line of the lyrics view: one sentence of the book, exactly as printed. */
+/** Scripts with joined letters, which letter spacing pulls apart (the page leaves them unspaced too). */
+export const JOINED_SCRIPT_TEXT = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
+
 export interface LyricsLine {
   index: number
   /** Its first narrated item: where playback starts when the line is tapped. */

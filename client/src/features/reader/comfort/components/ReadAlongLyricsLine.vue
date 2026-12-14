@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { LYRICS_WORD_CLASS, type LyricsLine } from '../lib/lyrics'
+import { JOINED_SCRIPT_TEXT, LYRICS_WORD_CLASS, type LyricsLine } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 
 const props = defineProps<{
@@ -12,6 +12,8 @@ const props = defineProps<{
 }>()
 
 const { ct } = useComfortI18n()
+
+const tokenStyles = computed(() => props.line.tokens.map((token) => (JOINED_SCRIPT_TEXT.test(token.text) ? { letterSpacing: 'normal' } : undefined)))
 
 const tokenClasses = computed(() =>
   props.line.tokens.map((token) => [
@@ -32,9 +34,14 @@ const tokenClasses = computed(() =>
       :data-testid="current ? 'lyrics-current' : undefined"
       :aria-current="current ? 'true' : undefined"
       :aria-label="ct('readAlong.jumpTo', { text: line.text })"
-      ><span v-for="(token, index) in line.tokens" :key="index" :class="tokenClasses[index]" :data-fragment="token.fragment ?? undefined">{{
-        token.text
-      }}</span></span
+      ><span
+        v-for="(token, index) in line.tokens"
+        :key="index"
+        :class="tokenClasses[index]"
+        :style="tokenStyles[index]"
+        :data-fragment="token.fragment ?? undefined"
+        >{{ token.text }}</span
+      ></span
     >
   </p>
 </template>
