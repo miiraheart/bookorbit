@@ -14,6 +14,10 @@ export function sameLine(a: number, b: number): boolean {
 const TALL_SENTENCE_SHARE = 0.8
 const TALL_SENTENCE_TOP_MARGIN = 0.06
 
+export function isTallSentence(height: number, viewport: number): boolean {
+  return height > viewport * TALL_SENTENCE_SHARE
+}
+
 export interface FollowGeometry {
   /** Top of the sentence in content coordinates (0 = top of the chapter). */
   top: number
@@ -26,8 +30,7 @@ export interface FollowGeometry {
 
 /** The scroll offset that puts the sentence at the chosen height, clamped to what can scroll. */
 export function followOffset({ top, height, viewport, content }: FollowGeometry, position: ReadAlongFollowPosition): number {
-  const wanted =
-    height > viewport * TALL_SENTENCE_SHARE ? top - viewport * TALL_SENTENCE_TOP_MARGIN : top + height / 2 - viewport * FOLLOW_RATIOS[position]
+  const wanted = isTallSentence(height, viewport) ? top - viewport * TALL_SENTENCE_TOP_MARGIN : top + height / 2 - viewport * FOLLOW_RATIOS[position]
   const max = Math.max(0, content - viewport)
   return Math.round(Math.max(0, Math.min(max, wanted)))
 }
