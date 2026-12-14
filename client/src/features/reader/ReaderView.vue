@@ -348,7 +348,7 @@ watch(mediaOverlay.isPlaying, (playing) => {
 
 function ensureTtsAvailable(): boolean {
   if (isTtsAvailable) return true
-  toast.error('TTS currently supports EPUB files only')
+  toast.error(t('reader.toast.ttsEpubOnly'))
   return false
 }
 
@@ -491,7 +491,7 @@ async function buildTtsBook(): Promise<{
   totalChapters: number
 } | null> {
   if (!bookMeta.value) {
-    toast.error('Book metadata not loaded yet')
+    toast.error(t('reader.toast.metadataNotLoaded'))
     return null
   }
   return {
@@ -641,7 +641,7 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
   const startId = ++mediaOverlayStartId
   const mo = getMediaOverlay()
   if (!mo) {
-    toast.error('This book has no embedded narration')
+    toast.error(t('reader.toast.noEmbeddedNarration'))
     return
   }
   mediaOverlay.prime(mo)
@@ -719,7 +719,7 @@ async function handleReadFromHere() {
   try {
     const { providerId, voiceId, speed } = await resolveProviderAndVoice()
     if (!voiceId.trim()) {
-      toast.error('No TTS voices are available for the selected provider')
+      toast.error(t('reader.toast.noTtsVoices'))
       return
     }
     const chapterIdx = sectionIndex.value
@@ -730,7 +730,7 @@ async function handleReadFromHere() {
     const startBlock = blockIndex >= 0 ? blockIndex : 0
     await startPlayback(book, providerId, voiceId, speed, (chapterIndex) => getServerTextBlocks(fileId, chapterIndex), chapterIdx, startBlock)
   } catch {
-    toast.error('Failed to start TTS playback')
+    toast.error(t('reader.toast.ttsStartFailed'))
   }
 }
 
@@ -751,12 +751,12 @@ async function handleResumeTts() {
   try {
     const { providerId, voiceId, speed } = await resolveProviderAndVoice()
     if (!voiceId.trim()) {
-      toast.error('No TTS voices are available for the selected provider')
+      toast.error(t('reader.toast.noTtsVoices'))
       return
     }
     await startPlayback(book, providerId, voiceId, speed, (chapterIndex) => getServerTextBlocks(fileId, chapterIndex), chapterIdx, blockIdx)
   } catch {
-    toast.error('Failed to resume TTS playback')
+    toast.error(t('reader.toast.ttsResumeFailed'))
   }
 }
 
@@ -773,7 +773,7 @@ async function handleClearSavedTtsPosition() {
     showTtsResumePrompt.value = false
     clearHighlight()
   } catch {
-    toast.error('Failed to clear saved TTS position')
+    toast.error(t('reader.toast.ttsClearPositionFailed'))
   } finally {
     clearingSavedTtsPosition.value = false
   }
@@ -788,7 +788,7 @@ async function handlePlayFromCurrentPage() {
   try {
     const { providerId, voiceId, speed } = await resolveProviderAndVoice()
     if (!voiceId.trim()) {
-      toast.error('No TTS voices are available for the selected provider')
+      toast.error(t('reader.toast.noTtsVoices'))
       return
     }
     const chapterIdx = sectionIndex.value
@@ -798,7 +798,7 @@ async function handlePlayFromCurrentPage() {
     const startBlock = blockIndex >= 0 ? blockIndex : 0
     await startPlayback(book, providerId, voiceId, speed, (chapterIndex) => getServerTextBlocks(fileId, chapterIndex), chapterIdx, startBlock)
   } catch {
-    toast.error('Failed to start TTS playback')
+    toast.error(t('reader.toast.ttsStartFailed'))
   }
 }
 
@@ -938,7 +938,7 @@ function canRunManualNavigation(): boolean {
   const now = Date.now()
   if (now - lastNavigationBlockedToastAt.value >= 1200) {
     lastNavigationBlockedToastAt.value = now
-    toast.info(mediaOverlay.isActive.value ? 'Pause narration to navigate pages.' : 'Pause TTS playback to navigate pages.')
+    toast.info(t(mediaOverlay.isActive.value ? 'reader.toast.pauseNarrationToNavigate' : 'reader.toast.pauseTtsToNavigate'))
   }
 
   return false

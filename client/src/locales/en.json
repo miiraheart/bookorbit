@@ -16001,7 +16001,17 @@
       "bookmarkDeleteFailed": "Could not remove the bookmark",
       "bookmarkUpdateFailed": "Could not save the bookmark",
       "marksLoadFailed": "Could not load your highlights and bookmarks",
-      "noteDeleteFailed": "Could not delete the note"
+      "noteDeleteFailed": "Could not delete the note",
+      "ttsEpubOnly": "TTS currently supports EPUB files only",
+      "metadataNotLoaded": "Book metadata not loaded yet",
+      "noEmbeddedNarration": "This book has no embedded narration",
+      "noTtsVoices": "No TTS voices are available for the selected provider",
+      "ttsStartFailed": "Failed to start TTS playback",
+      "ttsResumeFailed": "Failed to resume TTS playback",
+      "ttsClearPositionFailed": "Failed to clear saved TTS position",
+      "pauseNarrationToNavigate": "Pause narration to navigate pages.",
+      "pauseTtsToNavigate": "Pause TTS playback to navigate pages.",
+      "settingsReset": "Settings reset to defaults"
     },
     "newerPositionDialog": {
       "title": "Continue from another device?",
@@ -16019,6 +16029,8 @@
       "unpinToolbar": "Unpin toolbar",
       "enterFullscreen": "Enter fullscreen",
       "exitFullscreen": "Exit fullscreen",
+      "toggleTapZones": "Toggle tap zones",
+      "showTapZones": "Show tap zones",
       "narrationPlaying": "Narration playing",
       "ttsPlaying": "TTS playing",
       "listenWithNarrationShort": "Listen (narration)",
