@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick, ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
+
+const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
+vi.mock('@/lib/api', () => ({ api: apiMock }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>() } }))
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: { syncReaderPreferences: true } }) }) }))
+
+import { useReaderSettings } from '../../shared/composables/useReaderSettings'
+import { useReaderState } from '../../epub/composables/useReaderState'
+import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
+import type { FoliateRenderer } from '../../epub/composables/useFoliate'
+import { useReaderComfort } from '../composables/useReaderComfort'
+import { useReadAlongFollow, type FollowRenderer, type FollowView } from '../composables/useReadAlongFollow'
+import { applyComfortStyle, comfortCss, setLineFocus } from '../lib/comfort-css'
+
+/**
+ * The three aids proven broken in a browser on 2026-12-12 (highlight under `body *`, a line length
+ * limit that changed nothing, line focus dimming the whole page) all passed the suite of the day,
+ * which checked strings. These tests check outcomes: computed style of the generated CSS in a real
+ * document, and the attribute the renderer actually receives. The highlight case lives in
+ * narration-highlight.spec.ts; line focus geometry in reading-aids.spec.ts.
+ */
+
+function sentenceAt(top: number): Element {
+  const el = document.createElement('span')
+  document.body.append(el)
+  el.getBoundingClientRect = () => ({ top, height: 40, bottom: top + 40, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => ({}) })
+  return el
+}
+
+function follower(reducedMotion?: () => boolean) {
+  const scrollToOffset = vi.fn<(offset: number, smooth?: boolean) => boolean>(() => true)
+  const renderer: FollowRenderer = { scrolled: true, size: 800, viewSize: 20_000, getContents: () => [{ index: 3, doc: document }], scrollToOffset }
+  const view = Object.assign(new EventTarget(), { renderer }) as EventTarget & FollowView
+  const follow = useReadAlongFollow({ active: () => true, position: () => 'middle', reopenCurrent: async () => null, reducedMotion })
+  follow.install(view)
+  return { view, scrollToOffset }
+}
+
+describe('reduced motion, switched on', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('moves to the next sentence without animation when the option says motion is reduced', () => {
+    const { view, scrollToOffset } = follower(() => true)
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    expect(scrollToOffset).toHaveBeenLastCalledWith(expect.any(Number), false)
+  })
+
+  it('reads the reader system setting when no option is given', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
+    const reduced = follower()
+    reduced.view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    expect(reduced.scrollToOffset).toHaveBeenLastCalledWith(expect.any(Number), false)
+
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const moving = follower()
+    moving.view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    expect(moving.scrollToOffset).toHaveBeenLastCalledWith(expect.any(Number), true)
+  })
+
+  it('fades line focus only inside a no-preference media rule, and the fade does apply there', () => {
+    document.head.innerHTML = ''
+    document.body.className = ''
+    document.body.innerHTML = '<p id="a">One</p><p id="b">Two</p>'
+    applyComfortStyle(
+      document,
+      comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page: null }),
+    )
+    const sheet = (document.getElementById('bo-reader-comfort') as HTMLStyleElement).sheet!
+    const rules = Array.from(sheet.cssRules)
+    const fades = rules.filter((rule) => rule.cssText.includes('transition'))
+    expect(fades.length).toBeGreaterThan(0)
+    for (const rule of fades) {
+      expect(rule).toBeInstanceOf(CSSMediaRule)
+      expect((rule as CSSMediaRule).conditionText).toBe('(prefers-reduced-motion: no-preference)')
+    }
+    setLineFocus(document, document.getElementById('a'))
+    expect(getComputedStyle(document.getElementById('b')!).transition).toContain('opacity')
+  })
+})
+
+describe('line length limit reaches the renderer', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+  })
+
+  async function pageWidth(maxLineChars: number | null, flow: 'paginated' | 'scrolled'): Promise<string | undefined> {
+    const readerState = useReaderState()
+    readerState.setFlow(flow)
+    const attributes: Record<string, string> = {}
+    const renderer = Object.assign(new EventTarget(), {
+      setAttribute: (name: string, value: string) => (attributes[name] = value),
+      removeAttribute: (name: string) => delete attributes[name],
+      getContents: () => [],
+    }) as unknown as FoliateRenderer
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(40, 'epub'),
+            readerState,
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer,
+            getMediaActiveClass: () => null,
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => readerState.applyToRenderer(renderer, api.rendererOptions()),
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.updateComfort({ maxLineChars })
+    await nextTick()
+    readerState.applyToRenderer(renderer, api.rendererOptions())
+    wrapper.unmount()
+    return attributes['max-inline-size']
+  }
+
+  it('gives the renderer the widths measured in the browser for 30 characters at 16 px', async () => {
+    expect(await pageWidth(30, 'scrolled')).toBe('240px')
+    expect(await pageWidth(30, 'paginated')).toBe('268px')
+  })
+
+  it('leaves the page width setting alone when no limit is set', async () => {
+    expect(await pageWidth(null, 'paginated')).toBe('720px')
+  })
+})
