@@ -166,6 +166,18 @@ describe('reading aids off narration', () => {
     expect(band.top + band.height / 2).toBe(312)
   })
 
+  it('stops looking for the first line at the end of the page, however long the chapter runs on', () => {
+    document.body.insertAdjacentHTML('beforeend', Array.from({ length: 400 }, (_, i) => `<p>Later ${i}</p>`).join(''))
+    const reading = aids(bookArea())
+    reading.attach(document)
+    const page = document.createRange()
+    page.setStart(document.getElementById('a')!, 0)
+    page.setEnd(document.getElementById('b')!, 1)
+    const checked = vi.spyOn(Range.prototype, 'intersectsNode')
+    reading.onRelocate(page)
+    expect(checked.mock.calls.length).toBeLessThan(20)
+  })
+
   it('shows the ruler on the first line of the page before any pointer (a phone)', () => {
     const reading = aids(bookArea())
     reading.attach(document)

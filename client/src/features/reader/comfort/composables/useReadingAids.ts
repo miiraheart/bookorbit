@@ -77,6 +77,8 @@ function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => 
   walker.currentNode = range.startContainer
   const first = range.startContainer.nodeType === 3 ? range.startContainer : walker.nextNode()
   for (let node = first; node && searched < FIRST_LINE_SEARCH_LIMIT; node = walker.nextNode()) {
+    // Past the end of the page: nothing further can be on it.
+    if (range.comparePoint(node, 0) > 0) break
     if (!node.textContent?.trim() || !range.intersectsNode(node)) continue
     searched++
     piece.selectNodeContents(node)
