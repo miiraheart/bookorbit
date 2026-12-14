@@ -56,8 +56,28 @@ if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
   fi
 fi
 
+# Copies the e2e database to its template (save) or the template back over it (restore), on the server's pg client.
+database_copy() {
+  (cd server && node -e '
+    const { Client } = require("pg");
+    const url = new URL(process.env.E2E_DATABASE_URL);
+    const work = decodeURIComponent(url.pathname.slice(1)), template = "tpl_" + work;
+    if (!/^[A-Za-z0-9_]+_e2e$/.test(work)) throw new Error(`refusing to copy over "${work}": the name must end in _e2e`);
+    const [from, to] = process.argv[1] === "save" ? [work, template] : [template, work];
+    url.pathname = "/postgres";
+    const admin = new Client({ connectionString: url.toString() });
+    (async () => {
+      await admin.connect();
+      await admin.query(`DROP DATABASE IF EXISTS "${to}" WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE "${to}" TEMPLATE "${from}"`);
+      await admin.end();
+    })().catch((e) => { console.error(e.message); process.exit(1); });
+  ' "$1")
+}
+
 # Every server/test/*.e2e-spec.ts file against the throwaway Postgres named by FORK_GATE_DB_URL (pgvector pg18),
-# each on a freshly reset and migrated database. Without one the step fails: no commit passes untested SQL.
+# each on a fresh copy of a database reset and migrated once by the commit's own e2e:db:prepare. Without one the
+# step fails: no commit passes untested SQL.
 # known-database-failures.txt names, with its bead and reason, a file that is not run (*) or a test that may fail;
 # each entry is printed every run. Any other failure, and any error outside a test, fails the step.
 database_cases() {
@@ -67,12 +87,14 @@ database_cases() {
   command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
   export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
     JWT_REFRESH_EXPIRES_IN=7d BOOKS_PATH=../local/data APP_URL=http://localhost:6263 APP_DATA_PATH="$dir/data"
+  { pnpm run e2e:db:prepare && database_copy save; } > "$dir/prepare.log" 2>&1 \
+    || { echo "[FAIL] the database could not be reset, migrated and saved as the template"; tail -5 "$dir/prepare.log"; return 1; }
   for f in server/test/*.e2e-spec.ts; do
     f=${f#server/}; name=$(basename "$f" .e2e-spec.ts)
     entry=$(awk -F'\t' -v f="$f" '$1 == f && $2 == "*" {print $3 ": " $4}' "$list")
     if [ -n "$entry" ]; then echo "[NOT RUN] $f ($entry)"; continue; fi
     files=$((files + 1))
-    pnpm run e2e:db:prepare > "$dir/$name.prepare.log" 2>&1 || { echo "[FAIL] $f: the database could not be reset and migrated"; tail -5 "$dir/$name.prepare.log"; ok=0; continue; }
+    database_copy restore > "$dir/$name.prepare.log" 2>&1 || { echo "[FAIL] $f: the database could not be restored from the template"; tail -5 "$dir/$name.prepare.log"; ok=0; continue; }
     (cd server && npx vitest run --config vitest.config.e2e.ts "$f" --reporter=default --reporter=json --outputFile.json="$dir/$name.json") > "$dir/$name.log" 2>&1
     # One line per failed test ("describe > test"), or "FILE <message>" for an error outside any test.
     node -e '
