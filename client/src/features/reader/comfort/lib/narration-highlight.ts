@@ -115,7 +115,8 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
   } else if (unit === 'sentence-word') {
     rules.push(
       // A bottom edge, not a text decoration, so a line the book draws through the sentence stays.
-      `${at(`${sentence}:not(${active})`)} { border-bottom: 0.08em dotted ${t.color} !important; border-bottom-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+      // On the block end, which is under horizontal text and beside vertical text.
+      `${at(`${sentence}:not(${active})`)} { border-block-end: 0.08em dotted ${t.color} !important; border-block-end-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
     )
   }
   if (unit === 'sentence') {

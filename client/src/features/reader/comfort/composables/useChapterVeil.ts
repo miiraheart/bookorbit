@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue'
+import { BODY_TEXT_BLOCKS } from '../../epub/lib/text-blocks'
 
 export interface ChapterVeilOptions {
   /** True while the reader paints the page colours. */
@@ -26,9 +27,12 @@ export function useChapterVeil(options: ChapterVeilOptions) {
 
   function sample(doc: Document) {
     const view = doc.defaultView
-    const styles = [doc.body, doc.documentElement].map((el) => (el && view ? view.getComputedStyle(el) : null))
-    chapterBackground.value = styles.map((style) => style?.backgroundColor).find(painted) ?? null
-    chapterInk.value = styles.map((style) => style?.color).find(painted) ?? null
+    const style = (el: Element | null | undefined) => (el && view ? view.getComputedStyle(el) : null)
+    const page = [doc.body, doc.documentElement].map(style)
+    chapterBackground.value = page.map((s) => s?.backgroundColor).find(painted) ?? null
+    // The prose's own colour, which may differ from the body's.
+    const prose = style(doc.body?.querySelector(BODY_TEXT_BLOCKS))
+    chapterInk.value = [prose, ...page].map((s) => s?.color).find(painted) ?? null
   }
 
   // Sampled while the reader painted the page, the colours are the reader's; read them again once the book's own show.

@@ -263,6 +263,17 @@ describe('narration highlight', () => {
     },
   )
 
+  it('draws the sentence mark on the block end, so it runs alongside vertical text too', () => {
+    const css = comfortCss({
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' },
+      activeClass: ACTIVE,
+      themeHighlight: null,
+      page: pageOf('default', true),
+    })
+    expect(css).toContain('border-block-end:')
+    expect(css).not.toContain('border-bottom:')
+  })
+
   it("keeps a book's own line through the sentence (a strikethrough) while it is narrated", () => {
     const decoration = (id: string) => getComputedStyle(document.getElementById(id)!).textDecoration
     const struck = WORD_BOOK.replace('class="bo-read-along-sentence"', 'class="bo-read-along-sentence" style="text-decoration: line-through"')

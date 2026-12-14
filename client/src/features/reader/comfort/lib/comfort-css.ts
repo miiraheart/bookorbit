@@ -86,11 +86,15 @@ export function focusBlockOf(node: Node | null): Element | null {
 
 /**
  * The block a spoken range starts in, for the aids to follow: the nearest block around it, or the
- * element itself when it holds the text directly (a section with text before its first paragraph).
+ * element itself when it holds the text directly and no paragraph of its own.
  */
 export function spokenBlockOf(node: Node | null): Element | null {
   if (!node) return null
-  return focusBlockOf(node) ?? (node.nodeType === 1 ? (node as Element) : node.parentElement)
+  const block = focusBlockOf(node)
+  if (block) return block
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement
+  // An element that also holds paragraphs would light them too: then nothing is better than too much.
+  return el && !el.querySelector(FOCUS_BLOCKS) ? el : null
 }
 
 export function hasLineFocus(doc: Document): boolean {

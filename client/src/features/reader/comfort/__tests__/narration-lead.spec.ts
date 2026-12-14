@@ -332,7 +332,8 @@ describe('ruler veil on a book that keeps its own colours', () => {
     const doc = frame.contentDocument!
     doc.body.innerHTML = '<p>One</p>'
     doc.body.style.backgroundColor = '#333333'
-    doc.body.style.color = '#eeeeee'
+    doc.body.style.color = '#333333'
+    doc.body.innerHTML = '<h1>Title</h1><p style="color: #eeeeee">One</p>'
     const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [{ index: 0, doc }] })
     const pageColoured = ref(false)
     let api!: ReturnType<typeof useReaderComfort>
@@ -380,8 +381,9 @@ describe('ruler veil on a book that keeps its own colours', () => {
 
 describe('blocks generated speech reads', () => {
   it('finds a target for a spoken block that starts at a section holding its text itself', () => {
-    document.body.innerHTML = '<section id="sec">Intro text<p id="next">Next</p></section>'
+    document.body.innerHTML = '<section id="sec">Intro text</section><section id="mixed">Intro<p id="next">Next</p></section>'
     expect(spokenBlockOf(document.getElementById('sec'))?.id).toBe('sec')
+    expect(spokenBlockOf(document.getElementById('mixed'))).toBeNull()
     expect(spokenBlockOf(document.getElementById('next')!.firstChild)?.id).toBe('next')
     expect(spokenBlockOf(null)).toBeNull()
   })
