@@ -57,6 +57,38 @@ const update = (patch: Partial<EpubComfortSettings>) => emit('update', patch)
 function setHighlightUnit(value: string) {
   update({ readAlongHighlightUnit: value as ReadAlongHighlightUnit })
 }
+
+function setRate(readAlongRate: number) {
+  update({ readAlongRate })
+}
+
+function setHighlightColor(readAlongHighlightColor: string | null) {
+  update({ readAlongHighlightColor })
+}
+
+function setHighlightStyle(value: string) {
+  update({ readAlongHighlightStyle: value as EpubComfortSettings['readAlongHighlightStyle'] })
+}
+
+function setHighlightOpacity(readAlongHighlightOpacity: number) {
+  update({ readAlongHighlightOpacity })
+}
+
+function setFollow(value: string) {
+  update({ readAlongFollow: value as EpubComfortSettings['readAlongFollow'] })
+}
+
+function setScrolledView(readAlongScrolledView: boolean) {
+  update({ readAlongScrolledView })
+}
+
+function setLyrics(readAlongLyrics: boolean) {
+  update({ readAlongLyrics })
+}
+
+function setLyricsScale(scale: number) {
+  update({ readAlongLyricsScale: Math.round(scale * 10) / 10 })
+}
 </script>
 
 <template>
@@ -69,7 +101,7 @@ function setHighlightUnit(value: string) {
       :step="0.25"
       :label="ct('readAlong.speed')"
       :display-value="ct('readAlong.speedValue', { value: decimal(comfort.readAlongRate) })"
-      @update:model-value="update({ readAlongRate: $event })"
+      @update:model-value="setRate"
     />
 
     <div>
@@ -93,7 +125,7 @@ function setHighlightUnit(value: string) {
       </div>
     </div>
 
-    <HighlightColorPicker :model-value="comfort.readAlongHighlightColor" @update:model-value="update({ readAlongHighlightColor: $event })" />
+    <HighlightColorPicker :model-value="comfort.readAlongHighlightColor" @update:model-value="setHighlightColor" />
 
     <div>
       <p :class="labelClass">{{ ct('readAlong.highlightUnit') }}</p>
@@ -112,7 +144,7 @@ function setHighlightUnit(value: string) {
         :options="styleOptions"
         :model-value="comfort.readAlongHighlightStyle"
         :aria-label="ct('readAlong.highlightStyle')"
-        @update:model-value="update({ readAlongHighlightStyle: $event as EpubComfortSettings['readAlongHighlightStyle'] })"
+        @update:model-value="setHighlightStyle"
       />
     </div>
 
@@ -124,7 +156,7 @@ function setHighlightUnit(value: string) {
       :step="0.05"
       :label="ct('readAlong.opacity')"
       :display-value="t('reader.settings.percent', { value: Math.round(comfort.readAlongHighlightOpacity * 100) })"
-      @update:model-value="update({ readAlongHighlightOpacity: $event })"
+      @update:model-value="setHighlightOpacity"
     />
 
     <div v-if="reflowable">
@@ -133,7 +165,7 @@ function setHighlightUnit(value: string) {
         :options="followOptions"
         :model-value="comfort.readAlongFollow"
         :aria-label="ct('readAlong.follow')"
-        @update:model-value="update({ readAlongFollow: $event as EpubComfortSettings['readAlongFollow'] })"
+        @update:model-value="setFollow"
       />
     </div>
 
@@ -142,7 +174,7 @@ function setHighlightUnit(value: string) {
       :model-value="comfort.readAlongScrolledView"
       :label="ct('readAlong.scrolledView')"
       :hint="ct('readAlong.scrolledViewHint')"
-      @update:model-value="update({ readAlongScrolledView: $event })"
+      @update:model-value="setScrolledView"
     />
 
     <ComfortToggleRow
@@ -150,7 +182,7 @@ function setHighlightUnit(value: string) {
       :model-value="comfort.readAlongLyrics"
       :label="ct('readAlong.lyrics')"
       :hint="ct('readAlong.lyricsHint')"
-      @update:model-value="update({ readAlongLyrics: $event })"
+      @update:model-value="setLyrics"
     />
 
     <ReaderRangeField
@@ -161,7 +193,7 @@ function setHighlightUnit(value: string) {
       :step="0.1"
       :label="ct('readAlong.lyricsSize')"
       :display-value="ct('readAlong.lyricsSizeValue', { value: decimal(comfort.readAlongLyricsScale) })"
-      @update:model-value="update({ readAlongLyricsScale: Math.round($event * 10) / 10 })"
+      @update:model-value="setLyricsScale"
     />
   </div>
 </template>

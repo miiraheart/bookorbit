@@ -168,6 +168,18 @@ function selectTheme(patch: Partial<ReaderState>) {
   emit('update', patch)
 }
 
+function updateComfort(patch: Partial<EpubComfortSettings>) {
+  emit('updateComfort', patch)
+}
+
+function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
+  updateComfort({ customThemes })
+}
+
+function applyPreset(id: ComfortPresetId) {
+  emit('preset', id)
+}
+
 function decreaseTextSize() {
   emit('update', { fontSize: nextFontSize(props.state.fontSize, -1, EPUB_FONT_SIZE_MIN, EPUB_FONT_SIZE_MAX) })
 }
@@ -499,7 +511,7 @@ const stepperButtonClass =
           class="mt-3"
           :custom-themes="comfort.customThemes"
           :theme-name="state.themeName"
-          @save="emit('updateComfort', { customThemes: $event })"
+          @save="saveCustomThemes"
           @select="selectTheme"
         />
       </div>
@@ -635,19 +647,13 @@ const stepperButtonClass =
         </div>
 
         <div v-if="comfort" class="border-b border-border px-4 py-3.5" data-testid="reader-comfort-settings">
-          <ComfortAidsSettings
-            :comfort="comfort"
-            :look="state"
-            @update-comfort="emit('updateComfort', $event)"
-            @update-look="emit('update', $event as Partial<ReaderState>)"
-            @preset="emit('preset', $event)"
-          />
+          <ComfortAidsSettings :comfort="comfort" :look="state" @update-comfort="updateComfort" @update-look="selectTheme" @preset="applyPreset" />
         </div>
       </template>
 
       <div v-if="comfort && hasReadAlong" class="border-b border-border px-4 py-3.5" data-testid="read-along-settings">
         <p :class="groupLabelClass">{{ ct('readAlong.title') }}</p>
-        <ReadAlongSettings :comfort="comfort" @update="emit('updateComfort', $event)" />
+        <ReadAlongSettings :comfort="comfort" @update="updateComfort" />
       </div>
 
       <details v-if="!isFixedLayout" class="group/adv">

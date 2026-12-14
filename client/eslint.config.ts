@@ -49,9 +49,9 @@ export default defineConfigWithVueTs(
       'src/features/goodreads/**/*.vue',
       'src/features/discover/**/*.vue',
       'src/features/book-requests/components/BookMissingFormatRequest.vue',
+      'src/features/reader/epub/components/ReaderSettingsPanel.vue',
+      'src/features/settings/EbookSettings.vue',
     ],
-    // Being rewritten on the open branch BO-fork-audit-highs: they join once it is merged.
-    ignores: ['src/features/reader/comfort/components/CustomThemeEditor.vue', 'src/features/reader/comfort/components/ReadAlongSettings.vue'],
     rules: { 'vue/v-on-handler-style': ['error', ['method', 'inline']] },
   },
 
