@@ -22,7 +22,7 @@ import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
 import { useReaderComfort, type SpokenText } from '../composables/useReaderComfort'
 import { useReadingAids } from '../composables/useReadingAids'
-import { blockAtLine, comfortCss, LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
+import { blockAtLine, comfortCss, LINE_FOCUS_CURRENT_CLASS, spokenBlockOf } from '../lib/comfort-css'
 import ReaderComfortOverlays from '../components/ReaderComfortOverlays.vue'
 
 const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
@@ -375,5 +375,14 @@ describe('ruler veil on a book that keeps its own colours', () => {
     expect(api.veilColour.value).toBe('rgb(250, 250, 250)')
     wrapper.unmount()
     frame.remove()
+  })
+})
+
+describe('blocks generated speech reads', () => {
+  it('finds a target for a spoken block that starts at a section holding its text itself', () => {
+    document.body.innerHTML = '<section id="sec">Intro text<p id="next">Next</p></section>'
+    expect(spokenBlockOf(document.getElementById('sec'))?.id).toBe('sec')
+    expect(spokenBlockOf(document.getElementById('next')!.firstChild)?.id).toBe('next')
+    expect(spokenBlockOf(null)).toBeNull()
   })
 })

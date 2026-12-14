@@ -114,7 +114,8 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     )
   } else if (unit === 'sentence-word') {
     rules.push(
-      `${at(`${sentence}:not(${active})`)} { text-decoration: underline dotted ${t.color} 0.08em !important; text-underline-offset: 0.3em !important; text-decoration-skip-ink: none; }`,
+      // A bottom edge, not a text decoration, so a line the book draws through the sentence stays.
+      `${at(`${sentence}:not(${active})`)} { border-bottom: 0.08em dotted ${t.color} !important; border-bottom-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
     )
   }
   if (unit === 'sentence') {

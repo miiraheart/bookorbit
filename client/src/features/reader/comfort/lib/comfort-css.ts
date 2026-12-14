@@ -84,6 +84,15 @@ export function focusBlockOf(node: Node | null): Element | null {
   return el?.closest(FOCUS_BLOCKS) ?? null
 }
 
+/**
+ * The block a spoken range starts in, for the aids to follow: the nearest block around it, or the
+ * element itself when it holds the text directly (a section with text before its first paragraph).
+ */
+export function spokenBlockOf(node: Node | null): Element | null {
+  if (!node) return null
+  return focusBlockOf(node) ?? (node.nodeType === 1 ? (node as Element) : node.parentElement)
+}
+
 export function hasLineFocus(doc: Document): boolean {
   return doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS).length > 0
 }

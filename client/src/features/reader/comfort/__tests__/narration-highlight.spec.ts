@@ -253,15 +253,22 @@ describe('narration highlight', () => {
   it.each(['bold', 'underline', 'outline'] as const)(
     'still marks the sentence in the %s style, with a faint dotted line instead of a fill',
     (style) => {
-      const decoration = (id: string) => getComputedStyle(document.getElementById(id)!).textDecoration
+      const edge = (id: string) => getComputedStyle(document.getElementById(id)!).borderBottomStyle
       render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word' })
-      expect(decoration('s')).toContain('dotted')
+      expect(edge('s')).toBe('dotted')
       expect(bg('s')).toBe(CLEAR)
 
       render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'word' })
-      expect(decoration('s')).not.toContain('dotted')
+      expect(edge('s')).not.toBe('dotted')
     },
   )
+
+  it("keeps a book's own line through the sentence (a strikethrough) while it is narrated", () => {
+    const decoration = (id: string) => getComputedStyle(document.getElementById(id)!).textDecoration
+    const struck = WORD_BOOK.replace('class="bo-read-along-sentence"', 'class="bo-read-along-sentence" style="text-decoration: line-through"')
+    render(struck, pageOf('default', true), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence-word' })
+    expect(decoration('s')).toContain('line-through')
+  })
 
   it('finds the resume sentence of a non-ASCII id written percent-encoded', () => {
     document.body.innerHTML = '<p><span id="phrase-été">Été</span></p>'
