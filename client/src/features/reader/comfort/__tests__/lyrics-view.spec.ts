@@ -349,7 +349,7 @@ describe('lyrics view', () => {
   it('stops following on the scroll keys and on a drag of the scrollbar, not only on a wheel or a swipe', async () => {
     const pageKeys = vi.fn<(event: KeyboardEvent) => void>()
     document.addEventListener('keydown', pageKeys)
-    for (const key of ['PageDown', 'ArrowDown', 'End', ' ']) {
+    for (const key of ['PageDown', 'ArrowDown', 'End']) {
       const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
       await flushPromises()
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
@@ -370,6 +370,21 @@ describe('lyrics view', () => {
     expect(wrapper.emitted('update:followPaused')).toBeUndefined()
     await scroller.trigger('pointerdown', { clientX: 395 })
     expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  it('takes the scroll keys from the moment it opens, and leaves Space to play and pause', async () => {
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+    expect(scroller.getAttribute('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(scroller)
+
+    const playPause = vi.fn<(event: KeyboardEvent) => void>()
+    window.addEventListener('keydown', playPause)
+    scroller.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    window.removeEventListener('keydown', playPause)
+    expect(playPause).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 

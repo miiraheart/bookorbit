@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/vue-virtual'
 import { useElementSize } from '@vueuse/core'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
@@ -50,6 +50,8 @@ watch(
   { immediate: true },
 )
 onUnmounted(() => style.remove())
+// The view takes the keyboard as it opens, so the scroll keys move it rather than the book page under it.
+onMounted(() => scroller.value?.focus({ preventScroll: true }))
 
 const currentIndex = ref<number | null>(null)
 watch(
@@ -234,8 +236,9 @@ function handleClick(event: MouseEvent) {
 function handleKeydown(event: KeyboardEvent) {
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
-  if (SCROLL_KEYS.has(event.key) || (event.key === ' ' && !fragment)) {
+  if (SCROLL_KEYS.has(event.key)) {
     // The view scrolls itself; the page's own keys would turn the book page instead (and refuse during narration).
+    // Space is not one of them: it plays and pauses, as everywhere in the reader.
     event.stopPropagation()
     handleUserScroll()
     return
@@ -252,7 +255,8 @@ function handleKeydown(event: KeyboardEvent) {
 <template>
   <div
     ref="scroller"
-    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 sm:px-10"
+    tabindex="-1"
+    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 outline-none sm:px-10"
     :style="{ background: bg, color: fg }"
     data-testid="read-along-lyrics"
     @click="handleClick"
