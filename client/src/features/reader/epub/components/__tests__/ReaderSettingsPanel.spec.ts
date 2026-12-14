@@ -337,6 +337,12 @@ describe('ReaderSettingsPanel', () => {
       expect(styleChipLabels(wrapper)).toEqual(['Regular', 'Bold'])
     })
 
+    it('moves a saved italic the easy-reading font cannot draw to its nearest style', () => {
+      const wrapper = mountPanel({ state: makeState({ fontFamily: 'BoComfortLexend, sans-serif', fontStyle: 'italic' }) })
+
+      expect(wrapper.emitted('update')).toContainEqual([{ fontWeight: 400, fontStyle: 'normal' }])
+    })
+
     it('offers the four system styles while a built-in stack is selected', () => {
       const wrapper = mountPanel({ state: makeState({ fontFamily: 'serif' }) })
 
