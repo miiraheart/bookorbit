@@ -161,13 +161,15 @@ describe('EbookSettings', () => {
     expect((select.element as HTMLSelectElement).value).toBe('BoComfortLexend, sans-serif')
   })
 
-  it('moves a saved style an easy-reading font cannot draw to the nearest one it can', async () => {
+  it('shows a saved style an easy-reading font cannot draw as the nearest one it can, without saving anything', async () => {
     readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
     readerSettingsMock.effective.value.fontStyle = 'italic'
-    mount(EbookSettings, { props: { embedded: true } })
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
     await flushPromises()
 
-    expect(readerSettingsMock.update).toHaveBeenCalledWith({ fontWeight: 400, fontStyle: 'normal' })
+    expect(readerSettingsMock.update).not.toHaveBeenCalled()
+    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for')).element as HTMLSelectElement
+    expect(styles.selectedOptions[0]?.textContent?.trim()).toBe('Regular')
   })
 
   it('offers no italic for an easy-reading font that ships none', async () => {

@@ -57,6 +57,16 @@ export function builtInVariants(): FontNamedInstance[] {
   return BUILT_IN_FONT_VARIANTS.map((variant) => ({ ...variant, name: null }))
 }
 
+/**
+ * The style a family really draws for a saved one: an easy-reading font without the saved style
+ * draws its nearest; any other family draws what was saved. Nothing is written back.
+ */
+export function drawnVariant(fontFamily: string | null | undefined, saved: FontVariant): FontVariant {
+  const variants = comfortFontVariants(fontFamily)
+  if (!variants || variants.some((variant) => isSameVariant(variant, saved))) return saved
+  return closestVariant(variants, saved) ?? saved
+}
+
 /** For an easy-reading font, the built-in styles its files really draw (no faked italic); null for any other family. */
 export function comfortFontVariants(fontFamily: string | null | undefined): FontNamedInstance[] | null {
   const font = findComfortFont(fontFamily)

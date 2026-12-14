@@ -155,4 +155,14 @@ describe('reader typography on body text', () => {
     expect(style('para').marginTop).toBe('16px')
     expect(style('para').marginBottom).not.toBe('16px')
   })
+  it('never fakes an italic an easy-reading font does not ship', () => {
+    const state = useReaderState()
+    state.setFontFamily('BoComfortLexend, sans-serif')
+    state.setFontStyle('italic')
+
+    expect(state.generateCSS()).not.toContain('font-style: italic')
+
+    state.setFontFamily('BoComfortInter, sans-serif')
+    expect(state.generateCSS()).toContain('font-style: italic !important;')
+  })
 })

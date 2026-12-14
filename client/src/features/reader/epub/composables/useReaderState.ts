@@ -24,6 +24,7 @@ import { MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE } from '../../media-overlay/lib/me
 import { readerFontScaleDeclarations } from '../lib/publisher-font-sizes'
 import { readerTextAlignRule } from '../lib/book-alignment'
 import { bodyTextRules } from '../lib/reader-typography-css'
+import { drawnVariant } from '../../shared/lib/font-variants'
 import type { FoliateRenderer } from './useFoliate'
 
 export interface ReaderState {
@@ -203,10 +204,12 @@ export function useReaderState() {
     // italic runs render from the chosen typeface, but keep their own weight and slant, so
     // a bold or italic base style does not flatten the emphasis the book marked up.
     // Both are emitted only when moved off the default, leaving untouched books as they were.
+    // An easy-reading font draws only the styles it ships; the browser would otherwise fake the rest.
+    const drawn = drawnVariant(ff, { weight: fw, style: fst })
     const bodyDeclarations = [
       ff && isSafeFontFamily(ff) ? `font-family: ${ff} !important;` : '',
-      fw === READER_STATE_DEFAULTS.fontWeight ? '' : `font-weight: ${fw} !important;`,
-      fst === READER_STATE_DEFAULTS.fontStyle ? '' : `font-style: ${fst} !important;`,
+      drawn.weight === READER_STATE_DEFAULTS.fontWeight ? '' : `font-weight: ${drawn.weight} !important;`,
+      drawn.style === READER_STATE_DEFAULTS.fontStyle ? '' : `font-style: ${drawn.style} !important;`,
     ].filter(Boolean)
 
     const inheritFamilyRule =

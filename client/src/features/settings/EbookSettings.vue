@@ -35,6 +35,7 @@ import {
   builtInVariants,
   closestVariant,
   comfortFontVariants,
+  drawnVariant,
   familyVariants,
   isSameVariant,
   variantKey,
@@ -180,10 +181,7 @@ function fontStyleLabel(variant: FontNamedInstance): string {
 }
 
 const selectedFontStyle = computed(() =>
-  variantKey({
-    weight: effective.value.fontWeight,
-    style: effective.value.fontStyle,
-  }),
+  variantKey(drawnVariant(effective.value.fontFamily, { weight: effective.value.fontWeight, style: effective.value.fontStyle })),
 )
 const paragraphSpacingLabel = computed(() =>
   effective.value.paragraphSpacing === EPUB_PARAGRAPH_SPACING_MIN
@@ -286,15 +284,6 @@ function selectFontFamily(event: Event) {
   update(fallback ? { fontFamily, fontWeight: fallback.weight, fontStyle: fallback.style } : { fontFamily })
 }
 
-/** A style saved before an easy-reading font was limited to the styles its files draw moves to the nearest one. */
-function reconcileComfortStyle() {
-  const variants = comfortFontVariants(effective.value.fontFamily)
-  const current = { weight: effective.value.fontWeight, style: effective.value.fontStyle }
-  if (!variants || variants.some((variant) => isSameVariant(variant, current))) return
-  const nearest = closestVariant(variants, current)
-  if (nearest) update({ fontWeight: nearest.weight, fontStyle: nearest.style })
-}
-
 const previewStyleEl = ref<HTMLStyleElement | null>(null)
 const fontCatalogLoaded = ref(false)
 
@@ -312,7 +301,6 @@ function injectPreviewStyles(css: string) {
 }
 
 function reconcileSavedFont() {
-  reconcileComfortStyle()
   if (!fontCatalogLoaded.value) return
 
   const saved = effective.value.fontFamily

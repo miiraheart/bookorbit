@@ -47,6 +47,7 @@ import {
   builtInVariants,
   closestVariant,
   comfortFontVariants,
+  drawnVariant,
   familyVariants,
   fontVariantLabel,
   isSameVariant,
@@ -368,10 +369,9 @@ function isCustomFontSelected(family: FontFamily): boolean {
   return props.customFonts.isFontFamilySelected(family.name, props.state.fontFamily, family.scope)
 }
 
-const currentVariant = computed<FontVariant>(() => ({
-  weight: props.state.fontWeight,
-  style: props.state.fontStyle,
-}))
+const currentVariant = computed<FontVariant>(() =>
+  drawnVariant(props.state.fontFamily, { weight: props.state.fontWeight, style: props.state.fontStyle }),
+)
 
 /**
  * The styles the selected family offers. Built-in stacks have no file list to read, so
@@ -387,18 +387,6 @@ const availableVariants = computed<FontNamedInstance[]>(() => {
   const family = [...customFonts.visibleServerFamilies.value, ...customFonts.families.value].find((candidate) => candidate.cssFamilyName === selected)
   return family ? familyVariants(family.variants) : builtInVariants()
 })
-
-/** A style saved before an easy-reading font was limited to the styles its files draw moves to the nearest one. */
-watch(
-  () => [props.state.fontFamily, props.state.fontWeight, props.state.fontStyle] as const,
-  () => {
-    const comfortVariants = comfortFontVariants(props.state.fontFamily)
-    if (!comfortVariants || comfortVariants.some((variant) => isSameVariant(variant, currentVariant.value))) return
-    const nearest = closestVariant(comfortVariants, currentVariant.value)
-    if (nearest) emit('update', { fontWeight: nearest.weight, fontStyle: nearest.style })
-  },
-  { immediate: true },
-)
 
 /** A single style is not a choice, so the row only appears once there is one to make. */
 const showVariantPicker = computed(() => availableVariants.value.length > 1)
