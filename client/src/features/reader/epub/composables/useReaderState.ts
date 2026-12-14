@@ -140,6 +140,10 @@ export function useReaderState() {
    */
   const forcesPageColour = computed(() => isDark.value || currentTheme.value.light.bg !== '#ffffff')
 
+  // An id inside :not() lifts the text colours above a publisher's class rules marked important, which would
+  // otherwise leave black text on a dark page. Backgrounds keep the low weight so the narration highlight wins.
+  const OUTRANK_PUBLISHER = ':not(#bo-page-colour)'
+
   function pageColourRules(mode: ThemeMode, dark: boolean): string {
     return `
       html, body {
@@ -153,11 +157,13 @@ export function useReaderState() {
           background: none !important;
       }
       body * {
-          color: inherit !important;
-          border-color: currentColor !important;
           background-color: transparent !important;
       }
-      a:any-link {
+      body *${OUTRANK_PUBLISHER} {
+          color: inherit !important;
+          border-color: currentColor !important;
+      }
+      a:any-link${OUTRANK_PUBLISHER} {
           color: ${mode.link} !important;
       }
       svg, img {

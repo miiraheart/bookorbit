@@ -307,6 +307,46 @@ describe('useReaderState', () => {
     expect(css).toContain(':is(hgroup, header, figure, figcaption, blockquote, li) > p')
   })
 
+  describe('page colours over a publisher colour marked important', () => {
+    function shownColours(css: string) {
+      const frame = document.createElement('iframe')
+      document.body.appendChild(frame)
+      const doc = frame.contentDocument!
+      const publisher = doc.createElement('style')
+      publisher.textContent = '.bodytext { color: #000000 !important; border-color: #000000 !important; } a.note { color: #000000 !important; }'
+      doc.head.appendChild(publisher)
+      const ours = doc.createElement('style')
+      ours.textContent = css
+      doc.head.appendChild(ours)
+      doc.body.innerHTML = '<p class="bodytext">text <a class="note" href="#n1">1</a></p><span class="book-active">spoken</span>'
+      const view = frame.contentWindow!
+      const shown = {
+        text: view.getComputedStyle(doc.querySelector('.bodytext')!).color,
+        border: view.getComputedStyle(doc.querySelector('.bodytext')!).borderTopColor,
+        link: view.getComputedStyle(doc.querySelector('a')!).color,
+      }
+      frame.remove()
+      return shown
+    }
+
+    it.each([
+      ['a book that keeps its formatting', (state: ReturnType<typeof useReaderState>) => state.generatePageColourCSS()],
+      ['a styled book', (state: ReturnType<typeof useReaderState>) => state.generateCSS()],
+    ])('shows the theme text and link colours on a dark page for %s', (_label, css) => {
+      const state = useReaderState()
+      state.setIsDark(true)
+      const mode = state.activeMode.value
+      const shown = shownColours(css(state))
+      const rgb = (hex: string) => {
+        const n = Number.parseInt(hex.slice(1), 16)
+        return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+      }
+      expect(shown.text).toBe(rgb(mode.fg))
+      expect(shown.border).toBe(rgb(mode.fg))
+      expect(shown.link).toBe(rgb(mode.link))
+    })
+  })
+
   describe('font style', () => {
     it('leaves weight and slant out of the CSS while they sit at their defaults', () => {
       const state = useReaderState()
