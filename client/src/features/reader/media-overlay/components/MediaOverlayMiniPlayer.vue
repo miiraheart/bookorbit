@@ -48,7 +48,7 @@ interface PositionRow {
   valueText: string
 }
 
-function positionRow(scope: PositionRow['scope'], elapsed: number | null, left: number, progress: number | null): PositionRow {
+function positionRow(scope: PositionRow['scope'], total: number | null, left: number, progress: number | null): PositionRow {
   const longLeft = t(`reader.narration.${scope}Left`, { time: formatNarrationClock(left) })
   const row: PositionRow = {
     scope,
@@ -59,8 +59,8 @@ function positionRow(scope: PositionRow['scope'], elapsed: number | null, left: 
     valueNow: null,
     valueText: '',
   }
-  if (elapsed === null || progress === null) return row
-  const whole = wholeNarrationSeconds(elapsed, left)
+  if (total === null || progress === null) return row
+  const whole = wholeNarrationSeconds(total, left)
   const percent = formatPercent(Math.floor(progress * 100 + 1e-9) / 100)
   return {
     ...row,
@@ -84,8 +84,8 @@ function positionRow(scope: PositionRow['scope'], elapsed: number | null, left: 
 const positionRows = computed(() => {
   const time = timeLeft.value
   if (!time) return []
-  const rows = [positionRow('chapter', time.chapterElapsed, time.chapter, time.chapterProgress)]
-  if (time.book !== null) rows.push(positionRow('book', time.bookElapsed, time.book, time.bookProgress))
+  const rows = [positionRow('chapter', time.chapterTotal, time.chapter, time.chapterProgress)]
+  if (time.book !== null) rows.push(positionRow('book', time.bookTotal, time.book, time.bookProgress))
   return rows
 })
 
@@ -166,10 +166,10 @@ function handleStop() {
             >
               <div class="h-full bg-primary transition-[width] duration-300 ease-linear" :style="{ width: `${row.valueNow}%` }" />
             </div>
-            <div class="mt-1 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
-              <span v-if="row.elapsed" class="min-w-0 truncate" data-testid="narration-elapsed">{{ row.elapsed }}</span>
-              <span class="ml-auto shrink-0 sm:hidden" data-testid="narration-left-short">{{ row.shortLeft }}</span>
-              <span class="ml-auto shrink-0 max-sm:hidden" data-testid="narration-left-long">{{ row.longLeft }}</span>
+            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+              <span v-if="row.elapsed" class="whitespace-nowrap" data-testid="narration-elapsed">{{ row.elapsed }}</span>
+              <span class="ml-auto whitespace-nowrap sm:hidden" data-testid="narration-left-short">{{ row.shortLeft }}</span>
+              <span class="ml-auto whitespace-nowrap max-sm:hidden" data-testid="narration-left-long">{{ row.longLeft }}</span>
             </div>
           </div>
         </div>

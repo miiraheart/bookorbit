@@ -109,9 +109,10 @@ describe('formatNarrationClock', () => {
 
 describe('wholeNarrationSeconds', () => {
   it('rounds so the shown elapsed and left always add up to the shown total', () => {
-    expect(wholeNarrationSeconds(30.25, 123.5)).toEqual({ elapsed: 30, left: 124, total: 154 })
-    expect(wholeNarrationSeconds(0, 600)).toEqual({ elapsed: 0, left: 600, total: 600 })
+    expect(wholeNarrationSeconds(153.75, 123.5)).toEqual({ elapsed: 30, left: 124, total: 154 })
+    expect(wholeNarrationSeconds(600, 600)).toEqual({ elapsed: 0, left: 600, total: 600 })
     expect(wholeNarrationSeconds(600, 0)).toEqual({ elapsed: 600, left: 0, total: 600 })
+    expect(wholeNarrationSeconds(800, 800.0000000000001)).toEqual({ elapsed: 0, left: 800, total: 800 })
   })
 })
 

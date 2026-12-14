@@ -41,25 +41,30 @@ export function narrationTimeLeft(clock: MediaOverlayClock | null, rate: number,
   else if (total !== null && clock.before !== null) bookLeft = Math.max(chapterLeft, total - clock.before - clock.position)
   const bookElapsed = bookLeft !== null && clock.before !== null ? clock.before + chapterElapsed : null
   const bookTotal = bookElapsed !== null && bookLeft !== null ? bookElapsed + bookLeft : null
+  const chapterTotal = clock.duration / rate
+  const chapterLeftAtRate = chapterLeft / rate
+  const bookTotalAtRate = bookTotal === null ? null : bookTotal / rate
+  const bookLeftAtRate = bookLeft === null ? null : bookLeft / rate
   return {
-    chapter: chapterLeft / rate,
-    chapterElapsed: chapterElapsed / rate,
-    chapterTotal: clock.duration / rate,
+    chapter: chapterLeftAtRate,
+    chapterElapsed: chapterTotal - chapterLeftAtRate,
+    chapterTotal,
     chapterProgress: chapterElapsed / clock.duration,
-    book: bookLeft === null ? null : bookLeft / rate,
-    bookElapsed: bookElapsed === null ? null : bookElapsed / rate,
-    bookTotal: bookTotal === null ? null : bookTotal / rate,
+    book: bookLeftAtRate,
+    bookElapsed: bookTotalAtRate === null || bookLeftAtRate === null ? null : bookTotalAtRate - bookLeftAtRate,
+    bookTotal: bookTotalAtRate,
     bookProgress: bookElapsed !== null && bookTotal ? bookElapsed / bookTotal : null,
   }
 }
 
 /**
- * Whole seconds to show. Left and total round up like `formatNarrationClock`, and elapsed is what
- * remains between them, so the three figures on screen always add up.
+ * Whole seconds to show, from the one total and the time left. Both round up like
+ * `formatNarrationClock`, and elapsed is what remains between them, so the three figures on screen
+ * always add up.
  */
-export function wholeNarrationSeconds(elapsed: number, left: number): { elapsed: number; left: number; total: number } {
-  const wholeLeft = Math.max(0, Math.ceil(left))
-  const wholeTotal = Math.max(wholeLeft, Math.ceil(elapsed + left))
+export function wholeNarrationSeconds(total: number, left: number): { elapsed: number; left: number; total: number } {
+  const wholeTotal = Math.max(0, Math.ceil(total))
+  const wholeLeft = Math.min(wholeTotal, Math.max(0, Math.ceil(left)))
   return { elapsed: wholeTotal - wholeLeft, left: wholeLeft, total: wholeTotal }
 }
 

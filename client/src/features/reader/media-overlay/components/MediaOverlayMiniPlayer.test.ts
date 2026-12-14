@@ -40,6 +40,40 @@ describe('MediaOverlayMiniPlayer', () => {
     }
   }
 
+  it('shows a total that elapsed and left add up to, however the speed divides them', async () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book, { durationSeconds: null })
+    player.setRate(1.2)
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 0, position: 0.07, duration: 600, before: null, after: null, total: null } }))
+    await nextTick()
+
+    expect(row(wrapper, 'chapter').elapsed).toBe('Chapter 0:00 / 8:20 · 0%')
+    expect(row(wrapper, 'chapter').phoneLeft.text()).toBe('8:20 left')
+  })
+
+  it('never cuts the position on a phone: the row wraps and each figure stays whole', async () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book, { durationSeconds: null })
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 9, position: 60, duration: 4313, before: 41600, after: 0, total: null } }))
+    await nextTick()
+
+    for (const scope of ['chapter', 'book'] as const) {
+      const block = wrapper.get(`[data-testid="narration-${scope}-position"]`)
+      const elapsed = block.get('[data-testid="narration-elapsed"]')
+      const line = elapsed.element.parentElement!
+      expect(line.className).toContain('flex-wrap')
+      for (const part of [elapsed, block.get('[data-testid="narration-left-short"]'), block.get('[data-testid="narration-left-long"]')]) {
+        expect(part.classes()).toContain('whitespace-nowrap')
+        expect(part.classes()).not.toContain('truncate')
+      }
+      expect(block.findAll('.truncate, .overflow-hidden, .text-ellipsis').filter((el) => el.attributes('role') !== 'progressbar')).toEqual([])
+    }
+  })
+
   it('shows how far into the chapter and the book, and what is left of each, following the speed', async () => {
     const mo = fakeOverlay()
     player.start(mo, () => undefined, book, { durationSeconds: null })
