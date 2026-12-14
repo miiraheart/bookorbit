@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { JOINED_SCRIPT_TEXT } from '../../epub/lib/text-blocks'
+import { scriptRuns } from '../../epub/lib/text-blocks'
 import { LYRICS_WORD_CLASS, type LyricsLine } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 
@@ -14,7 +14,9 @@ const props = defineProps<{
 
 const { ct } = useComfortI18n()
 
-const tokenStyles = computed(() => props.line.tokens.map((token) => (JOINED_SCRIPT_TEXT.test(token.text) ? { letterSpacing: 'normal' } : undefined)))
+/** Each token cut into script runs: text in a joined script never takes the page's letter spacing. */
+const tokenRuns = computed(() => props.line.tokens.map((token) => scriptRuns(token.text)))
+const JOINED_RUN_STYLE = { letterSpacing: 'normal' }
 
 const tokenClasses = computed(() =>
   props.line.tokens.map((token) => [
@@ -35,13 +37,10 @@ const tokenClasses = computed(() =>
       :data-testid="current ? 'lyrics-current' : undefined"
       :aria-current="current ? 'true' : undefined"
       :aria-label="ct('readAlong.jumpTo', { text: line.text })"
-      ><span
-        v-for="(token, index) in line.tokens"
-        :key="index"
-        :class="tokenClasses[index]"
-        :style="tokenStyles[index]"
-        :data-fragment="token.fragment ?? undefined"
-        >{{ token.text }}</span
+      ><span v-for="(token, index) in line.tokens" :key="index" :class="tokenClasses[index]" :data-fragment="token.fragment ?? undefined"
+        ><span v-for="(run, runIndex) in tokenRuns[index]" :key="runIndex" :style="run.joined ? JOINED_RUN_STYLE : undefined">{{
+          run.text
+        }}</span></span
       ></span
     >
   </p>

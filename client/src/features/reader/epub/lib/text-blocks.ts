@@ -9,7 +9,8 @@ export const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h
  * The running text the reader's typography restyles. Divs count only in a chapter without
  * paragraphs, so verse lines, captions and cell divs in a paragraph chapter keep their own look.
  */
-export const DIV_PARAGRAPHS = `:where(:root[${DIV_TEXT_ATTRIBUTE}]) [${DIV_PARAGRAPH_ATTRIBUTE}]`
+export const DIV_TEXT_ROOT = `:root[${DIV_TEXT_ATTRIBUTE}]`
+export const DIV_PARAGRAPHS = `:where(${DIV_TEXT_ROOT}) [${DIV_PARAGRAPH_ATTRIBUTE}]`
 export const BODY_TEXT_BLOCKS = `p, li, blockquote, dd, ${DIV_PARAGRAPHS}`
 /**
  * Puts the reader's rules above a publisher rule with a class and `!important`
@@ -18,6 +19,19 @@ export const BODY_TEXT_BLOCKS = `p, li, blockquote, dd, ${DIV_PARAGRAPHS}`
 export const READER_SCOPE = 'html:root body'
 /** Scripts with joined letters, which letter spacing pulls apart. */
 export const JOINED_SCRIPT_TEXT = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
+
+/** Text cut where it moves into or out of a joined script, spaces kept with the run before them. */
+export function scriptRuns(text: string): { text: string; joined: boolean }[] {
+  const runs: { text: string; joined: boolean }[] = []
+  for (const piece of text.split(/(\s+)/)) {
+    if (!piece) continue
+    const last = runs.at(-1)
+    const joined = /^\s+$/.test(piece) ? (last?.joined ?? false) : JOINED_SCRIPT_TEXT.test(piece)
+    if (last && last.joined === joined) last.text += piece
+    else runs.push({ text: piece, joined })
+  }
+  return runs
+}
 
 /** Marks the divs that hold running text, for line focus in every chapter. */
 export function markDivBlocks(doc: Document): void {

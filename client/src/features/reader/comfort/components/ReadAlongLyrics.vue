@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/vue-virtual'
 import { useElementSize } from '@vueuse/core'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
@@ -10,6 +10,7 @@ import { decideFollow, followCause, type FollowAction, type WordBox } from '../l
 import { currentLineIndex, fragmentId, LYRICS_WORD_CLASS, mutedLyricsColor, type LyricsChapter } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 import ReadAlongLyricsLine from './ReadAlongLyricsLine.vue'
+import { useLyricsOwnInput } from '../composables/useLyricsOwnInput'
 
 const props = defineProps<{
   chapter: LyricsChapter | null
@@ -39,6 +40,7 @@ const followPaused = defineModel<boolean>('followPaused', { default: false })
 const { ct } = useComfortI18n()
 
 const scroller = ref<HTMLElement | null>(null)
+const ownInput = useLyricsOwnInput(scroller, followPaused)
 const { height: viewport } = useElementSize(scroller)
 
 const style = document.createElement('style')
@@ -50,12 +52,6 @@ watch(
   { immediate: true },
 )
 onUnmounted(() => style.remove())
-// The view takes the keyboard as it opens, so the scroll keys move it rather than the book page under it,
-// unless she already put focus on something else while narration was starting.
-onMounted(() => {
-  const focused = document.activeElement
-  if (!focused || focused === document.body) scroller.value?.focus({ preventScroll: true })
-})
 
 const currentIndex = ref<number | null>(null)
 watch(
@@ -124,6 +120,7 @@ function scrollTo(el: HTMLElement, top: number, smooth: boolean) {
 
 function handleScroll() {
   if (pendingTop !== null && scroller.value && Math.abs(scroller.value.scrollTop - pendingTop) <= 1) pendingTop = null
+  ownInput.onScroll()
 }
 
 function handleScrollEnd() {
@@ -212,15 +209,11 @@ function rowClass(index: number): string {
 }
 
 function handleUserScroll() {
-  if (!followPaused.value) followPaused.value = true
+  ownInput.pauseFollow()
 }
 
-const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
-
-/** A press on the scrollbar, which sits past the content width of the scrolling area. */
 function handlePointerDown(event: PointerEvent) {
-  const el = scroller.value
-  if (el && event.clientX - el.getBoundingClientRect().left >= el.clientWidth) handleUserScroll()
+  ownInput.onPointerDown(event)
 }
 
 function handleClick(event: MouseEvent) {
@@ -240,12 +233,7 @@ function handleClick(event: MouseEvent) {
 function handleKeydown(event: KeyboardEvent) {
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
-  if (SCROLL_KEYS.has(event.key)) {
-    // The view scrolls itself. Space is not one of them: it plays and pauses, as everywhere in the reader.
-    event.stopPropagation()
-    handleUserScroll()
-    return
-  }
+  if (ownInput.onScrollKey(event)) return
   if (event.key !== 'Enter' && event.key !== ' ') return
   if (!fragment) return
   event.preventDefault()

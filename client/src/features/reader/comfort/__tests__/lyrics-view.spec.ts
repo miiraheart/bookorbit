@@ -408,6 +408,30 @@ describe('lyrics view', () => {
     button.remove()
   })
 
+  it('takes focus when opened from its own button, so the scroll keys reach it at once', async () => {
+    const opener = document.createElement('button')
+    opener.setAttribute('data-opens-lyrics', '')
+    document.body.append(opener)
+    opener.focus()
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s0-w0`)
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="read-along-lyrics"]').element)
+    wrapper.unmount()
+    opener.remove()
+  })
+
+  it('stops following when she drags a scrollbar that lies over the text (a phone or a trackpad)', async () => {
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toBeUndefined()
+    await scroller.trigger('pointerdown', { clientX: 380 })
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
   it('keeps the letter and word spacing and the line length limit of the page', async () => {
     const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`, { letterSpacing: 0.05, wordSpacing: 0.2, maxLineChars: 60 })
     await flushPromises()
@@ -428,9 +452,33 @@ describe('lyrics view', () => {
         color: '#000000',
       },
     })
-    const [latin, arabic] = wrapper.findAll('.lyrics-text > span').map((span) => (span.element as HTMLElement).style.letterSpacing)
-    expect(latin).toBe('')
-    expect(arabic).toBe('normal')
+    const [latin, arabic] = wrapper.findAll('.lyrics-text > span').map((span) => span.find('[style*="letter-spacing"]').exists())
+    expect(latin).toBe(false)
+    expect(arabic).toBe(true)
+  })
+
+  it('keeps the Latin words of a token that mixes scripts spaced, unspacing only the joined ones', () => {
+    const wrapper = mount(ReadAlongLyricsLine, {
+      props: {
+        line: {
+          fragment: `${HREF}#s0`,
+          text: 'Hello مرحبا world',
+          tokens: [{ text: 'Hello مرحبا world', fragment: null, id: null, italic: false, bold: false }],
+          wordLevel: false,
+          paragraphStart: true,
+        } as never,
+        current: true,
+        spokenId: null,
+        color: '#000000',
+      },
+    })
+    const runs = wrapper.findAll('.lyrics-text > span > span').map((span) => [span.text(), (span.element as HTMLElement).style.letterSpacing])
+    expect(runs).toEqual([
+      ['Hello', ''],
+      ['مرحبا', 'normal'],
+      ['world', ''],
+    ])
+    expect(wrapper.get('.lyrics-text').text()).toBe('Hello مرحبا world')
   })
 
   it('uses the page colours of the reader, dark included, with readable lines around the one being read', async () => {
