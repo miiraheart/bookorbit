@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { EPUB_READER_DEFAULTS, type EpubReaderSettings } from '@bookorbit/types'
+import { COMFORT_FONTS, EPUB_READER_DEFAULTS, type EpubReaderSettings } from '@bookorbit/types'
 
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<unknown>>(async () => ({ ok: false, json: async () => ({}) })) }))
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: {} }) }) }))
@@ -56,7 +56,7 @@ async function open() {
   api.look.loadSaved()
   /** What the page shows now: the last stylesheet the renderer got. */
   const page = () => styles.at(-1) ?? ''
-  return { ...api, page, close: () => wrapper.unmount() }
+  return { ...api, page, renderer, close: () => wrapper.unmount() }
 }
 
 beforeEach(() => localStorage.clear())
@@ -160,5 +160,79 @@ describe('reset on a book that keeps its formatting (F-02)', () => {
     const reopened = await open()
     expect(reopened.look.shouldApplyStyles.value).toBe(false)
     reopened.close()
+  })
+})
+
+describe('books an old preset left on a light page', () => {
+  const dyslexiaFont = COMFORT_FONTS.find((font) => font.id === 'opendyslexic')!.stack
+  const imprint = { themeName: 'cream', isDark: false, fontFamily: dyslexiaFont, fontSize: 20 }
+
+  it.each([false, true])(
+    'open dark with the account dark (keep book formatting: %s), also after reload, and nothing saved is rewritten',
+    async (keep) => {
+      saved({ isDark: true, overrideBookFormatting: !keep }, imprint)
+      const reader = await open()
+      expect(reader.state.isDark.value).toBe(true)
+      expect(reader.state.fontFamily.value).toBe(dyslexiaFont)
+      expect(reader.page()).toContain(`background: ${DARK_DEFAULT_BG} !important`)
+      reader.close()
+      expect(savedBookDelta()).toEqual(imprint)
+
+      const reopened = await open()
+      expect(reopened.state.isDark.value).toBe(true)
+      reopened.close()
+    },
+  )
+
+  it('leaves a cream light page with another font as the reader chose it', async () => {
+    saved({ isDark: true, overrideBookFormatting: false }, { themeName: 'cream', isDark: false, fontFamily: 'Georgia, serif' })
+    const reader = await open()
+    expect(reader.state.isDark.value).toBe(false)
+    expect(reader.state.themeName.value).toBe('cream')
+    reader.close()
+  })
+})
+
+describe('a book that keeps its formatting looks as before for a light reader', () => {
+  it('takes no account layout or typography: flow, size, page width and spread stay the reader defaults', async () => {
+    saved({
+      isDark: false,
+      overrideBookFormatting: false,
+      flow: 'scrolled',
+      fontSize: 44,
+      maxInlineSize: 1000,
+      fixedLayoutSpread: 'none',
+      fontFamily: 'Georgia, serif',
+    })
+    const reader = await open()
+    expect(reader.state.state.value).toMatchObject({
+      flow: 'paginated',
+      fontSize: 16,
+      maxInlineSize: 720,
+      fixedLayoutSpread: 'auto',
+      fontFamily: null,
+    })
+    expect(reader.page()).toBe('')
+    reader.close()
+  })
+
+  it('takes the layout the reader set on this book, as before', async () => {
+    saved({ isDark: false, overrideBookFormatting: false, fontSize: 30 }, { fontSize: 22, flow: 'scrolled' })
+    const reader = await open()
+    expect(reader.state.state.value).toMatchObject({ fontSize: 22, flow: 'scrolled' })
+    reader.close()
+  })
+
+  it('takes the reader layout off the renderer after a reset, so the book shows its own layout again', async () => {
+    saved({ isDark: false, overrideBookFormatting: false })
+    const reader = await open()
+    await reader.look.applyUpdate(comfortPreset('dyslexia', reader.state.state.value).look)
+    expect(reader.renderer.setAttribute).toHaveBeenCalledWith('gap', expect.any(String))
+    const removed = vi.mocked(reader.renderer.removeAttribute)
+    removed.mockClear()
+    await reader.look.resetSettings()
+    for (const name of ['gap', 'max-column-count', 'max-block-size']) expect(removed).toHaveBeenCalledWith(name)
+    expect(reader.state.state.value).toMatchObject({ fontSize: 16, fontFamily: null })
+    reader.close()
   })
 })

@@ -57,7 +57,8 @@ export interface ApplyReaderStateOptions {
   maxInlineSize?: number
 }
 
-const defaults: ReaderState = {
+/** The reader's own starting look, before any account or book setting. */
+export const READER_STATE_DEFAULTS: ReaderState = {
   fontSize: 16,
   lineHeight: 1.5,
   paragraphSpacing: EPUB_READER_DEFAULTS.paragraphSpacing,
@@ -80,25 +81,25 @@ const defaults: ReaderState = {
 }
 
 export function useReaderState() {
-  const fontSize = ref(defaults.fontSize)
-  const lineHeight = ref(defaults.lineHeight)
-  const paragraphSpacing = ref(defaults.paragraphSpacing)
-  const letterSpacing = ref<number | null>(defaults.letterSpacing)
-  const wordSpacing = ref<number | null>(defaults.wordSpacing)
-  const textIndent = ref<number | null>(defaults.textIndent)
-  const fontFamily = ref<string | null>(defaults.fontFamily)
-  const fontWeight = ref(defaults.fontWeight)
-  const fontStyle = ref<FontStyle>(defaults.fontStyle)
-  const maxColumnCount = ref(defaults.maxColumnCount)
-  const gap = ref(defaults.gap)
-  const maxInlineSize = ref(defaults.maxInlineSize)
-  const maxBlockSize = ref(defaults.maxBlockSize)
-  const justify = ref(defaults.justify)
-  const hyphenate = ref(defaults.hyphenate)
-  const isDark = ref(defaults.isDark)
-  const themeName = ref(defaults.themeName)
-  const flow = ref<'paginated' | 'scrolled'>(defaults.flow)
-  const fixedLayoutSpread = ref<EpubReaderSettings['fixedLayoutSpread']>(defaults.fixedLayoutSpread)
+  const fontSize = ref(READER_STATE_DEFAULTS.fontSize)
+  const lineHeight = ref(READER_STATE_DEFAULTS.lineHeight)
+  const paragraphSpacing = ref(READER_STATE_DEFAULTS.paragraphSpacing)
+  const letterSpacing = ref<number | null>(READER_STATE_DEFAULTS.letterSpacing)
+  const wordSpacing = ref<number | null>(READER_STATE_DEFAULTS.wordSpacing)
+  const textIndent = ref<number | null>(READER_STATE_DEFAULTS.textIndent)
+  const fontFamily = ref<string | null>(READER_STATE_DEFAULTS.fontFamily)
+  const fontWeight = ref(READER_STATE_DEFAULTS.fontWeight)
+  const fontStyle = ref<FontStyle>(READER_STATE_DEFAULTS.fontStyle)
+  const maxColumnCount = ref(READER_STATE_DEFAULTS.maxColumnCount)
+  const gap = ref(READER_STATE_DEFAULTS.gap)
+  const maxInlineSize = ref(READER_STATE_DEFAULTS.maxInlineSize)
+  const maxBlockSize = ref(READER_STATE_DEFAULTS.maxBlockSize)
+  const justify = ref(READER_STATE_DEFAULTS.justify)
+  const hyphenate = ref(READER_STATE_DEFAULTS.hyphenate)
+  const isDark = ref(READER_STATE_DEFAULTS.isDark)
+  const themeName = ref(READER_STATE_DEFAULTS.themeName)
+  const flow = ref<'paginated' | 'scrolled'>(READER_STATE_DEFAULTS.flow)
+  const fixedLayoutSpread = ref<EpubReaderSettings['fixedLayoutSpread']>(READER_STATE_DEFAULTS.fixedLayoutSpread)
 
   const fontFaceCSS = ref('')
   const customThemes = ref<CustomReaderTheme[]>([])
@@ -203,8 +204,8 @@ export function useReaderState() {
     // Both are emitted only when moved off the default, leaving untouched books as they were.
     const bodyDeclarations = [
       ff && isSafeFontFamily(ff) ? `font-family: ${ff} !important;` : '',
-      fw === defaults.fontWeight ? '' : `font-weight: ${fw} !important;`,
-      fst === defaults.fontStyle ? '' : `font-style: ${fst} !important;`,
+      fw === READER_STATE_DEFAULTS.fontWeight ? '' : `font-weight: ${fw} !important;`,
+      fst === READER_STATE_DEFAULTS.fontStyle ? '' : `font-style: ${fst} !important;`,
     ].filter(Boolean)
 
     const inheritFamilyRule =

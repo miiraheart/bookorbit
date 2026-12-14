@@ -30,6 +30,7 @@ import {
   isSafeFontFamily,
 } from '@bookorbit/types'
 import { sanitizeEpubComfortSettings } from '../lib/sanitize-epub-comfort'
+import { withoutOldPresetPage } from '../../epub/lib/book-look'
 
 // -- Shared localStorage helpers --
 
@@ -265,7 +266,8 @@ export function useReaderSettings(bookFileId: number, format: string) {
       ({
         ...(READER_GROUP_DEFAULTS[group] as ReaderSettings),
         ...(defaultSettings.value ?? undefined),
-        ...(bookDelta.value ?? undefined),
+        // An old Dyslexia or ADHD preset left a light page on some books: it is not the reader's choice.
+        ...((group === 'epub' ? withoutOldPresetPage(bookDelta.value) : bookDelta.value) ?? undefined),
       }) as ReaderSettings,
   )
 

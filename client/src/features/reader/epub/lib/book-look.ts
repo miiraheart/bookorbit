@@ -31,6 +31,13 @@ export function hasBookStyleKeys(settings: Record<string, unknown> | null | unde
   return BOOK_STYLE_KEYS.some((key) => settings[key] !== undefined)
 }
 
+/** The book's own settings without the page keys an old preset left there (read time only, nothing is rewritten). */
+export function withoutOldPresetPage<T extends Record<string, unknown>>(delta: T | null): T | null {
+  const stale = oldPresetPageKeys(delta)
+  if (!delta || stale.length === 0) return delta
+  return Object.fromEntries(Object.entries(delta).filter(([key]) => !(stale as string[]).includes(key))) as T
+}
+
 /** What the Dyslexia and ADHD presets wrote into a book before 13 Dec 2026 (commit ec1166a2a). */
 const OLD_PRESET_IMPRINTS: { font: ComfortFont['id']; themeName: string }[] = [
   { font: 'opendyslexic', themeName: 'cream' },

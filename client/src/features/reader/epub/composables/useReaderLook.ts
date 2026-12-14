@@ -1,9 +1,12 @@
 import { computed, ref } from 'vue'
 import type { EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
-import { hasBookStyleKeys } from '../lib/book-look'
+import { BOOK_STYLE_KEYS, hasBookStyleKeys } from '../lib/book-look'
 import type { FoliateRenderer } from './useFoliate'
-import type { ApplyReaderStateOptions, ReaderState, useReaderState } from './useReaderState'
+import { READER_STATE_DEFAULTS, type ApplyReaderStateOptions, type ReaderState, type useReaderState } from './useReaderState'
+
+/** Renderer attributes only the reader's styles set; `flow`, `margin` and `max-inline-size` are laid out by the caller. */
+const READER_LAYOUT_ATTRIBUTES = ['gap', 'max-column-count', 'max-block-size'] as const
 
 export interface ReaderLookOptions {
   readerState: ReturnType<typeof useReaderState>
@@ -62,6 +65,8 @@ export function useReaderLook(options: ReaderLookOptions) {
       readerState.applyToRenderer(renderer, layout)
       return true
     }
+    // The book's own layout: what the reader's styles set is taken back, so foliate's defaults apply.
+    for (const name of READER_LAYOUT_ATTRIBUTES) renderer.removeAttribute(name)
     if (typeof renderer.setStyles === 'function') renderer.setStyles(readerState.generatePageColourCSS())
     return false
   }
@@ -73,11 +78,25 @@ export function useReaderLook(options: ReaderLookOptions) {
     if (renderer) options.layOut(renderer)
   }
 
+  /**
+   * Seeds what the saved settings mean for this book. A book that keeps its formatting takes only its
+   * page colour from the account; its look is the reader's own defaults plus what was changed on it.
+   */
+  function seedSaved() {
+    const settings = effective()
+    if (settings.overrideBookFormatting) {
+      seedState(settings)
+      return
+    }
+    const delta = (bookSettings.bookDelta.value ?? {}) as Record<string, unknown>
+    const bookStyles = Object.fromEntries(BOOK_STYLE_KEYS.filter((key) => delta[key] !== undefined).map((key) => [key, delta[key]]))
+    seedState({ ...READER_STATE_DEFAULTS, ...bookStyles, isDark: settings.isDark, themeName: settings.themeName })
+  }
+
   /** On open, after the saved settings were loaded. */
   function loadSaved() {
-    const settings = effective()
-    shouldApplyStyles.value = settings.overrideBookFormatting || hasBookStyleKeys(bookSettings.bookDelta.value)
-    seedState(settings)
+    shouldApplyStyles.value = effective().overrideBookFormatting || hasBookStyleKeys(bookSettings.bookDelta.value)
+    seedSaved()
   }
 
   /** A change the reader made in this book: shown at once and saved on the book. */
@@ -93,9 +112,8 @@ export function useReaderLook(options: ReaderLookOptions) {
   async function resetSettings() {
     const previousSpread = readerState.state.value.fixedLayoutSpread
     bookSettings.resetBookSettings()
-    const settings = effective()
-    shouldApplyStyles.value = settings.overrideBookFormatting
-    seedState(settings)
+    shouldApplyStyles.value = effective().overrideBookFormatting
+    seedSaved()
     if (readerState.state.value.fixedLayoutSpread !== previousSpread) await options.reopen()
   }
 
