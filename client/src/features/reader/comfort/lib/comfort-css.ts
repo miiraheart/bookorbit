@@ -107,6 +107,12 @@ export function blockAtLine(range: Range, y: number): Element | null {
 }
 
 export function setLineFocus(doc: Document, block: Element | null): void {
+  const unchanged =
+    block?.isConnected &&
+    block.ownerDocument === doc &&
+    block.classList.contains(LINE_FOCUS_CURRENT_CLASS) &&
+    doc.body?.classList.contains(LINE_FOCUS_ON_CLASS)
+  if (unchanged) return
   for (const cls of [LINE_FOCUS_CURRENT_CLASS, LINE_FOCUS_WITHIN_CLASS]) {
     for (const el of Array.from(doc.getElementsByClassName(cls))) el.classList.remove(cls)
   }

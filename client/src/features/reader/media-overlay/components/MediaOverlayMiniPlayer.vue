@@ -141,7 +141,7 @@ function handleStop() {
   <Transition name="slide-up">
     <div
       v-if="isActive"
-      class="fixed z-50 left-1/2 -translate-x-1/2 w-[min(480px,calc(100vw-16px))] transition-[bottom] duration-300"
+      class="fixed z-50 left-1/2 -translate-x-1/2 w-[min(480px,calc(100vw-16px))] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
     >
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
@@ -164,7 +164,10 @@ function handleStop() {
               :aria-valuetext="row.valueText"
               :data-testid="`narration-${row.scope}-progress`"
             >
-              <div class="h-full bg-primary transition-[width] duration-300 ease-linear" :style="{ width: `${row.valueNow}%` }" />
+              <div
+                class="h-full bg-primary transition-[width] duration-300 ease-linear motion-reduce:transition-none"
+                :style="{ width: `${row.valueNow}%` }"
+              />
             </div>
             <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
               <span v-if="row.elapsed" class="whitespace-nowrap" data-testid="narration-elapsed">{{ row.elapsed }}</span>
@@ -176,85 +179,104 @@ function handleStop() {
 
         <div class="flex items-center gap-2 px-3 py-2.5">
           <button
-            class="flex-shrink-0 w-8 h-10 rounded-xs bg-muted overflow-hidden flex items-center justify-center"
+            type="button"
+            class="flex-shrink-0 w-8 h-10 rounded-xs bg-muted overflow-hidden flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :aria-label="t('reader.narration.openControls')"
             :aria-expanded="showPanel"
             @click="togglePanel"
           >
             <CoverFill v-if="currentBook?.coverUrl" :src="currentBook.coverUrl" />
-            <Headphones v-else class="w-4 h-4 text-muted-foreground" />
+            <Headphones v-else class="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           </button>
 
-          <button class="flex-1 min-w-0 text-left" :aria-label="t('reader.narration.openControls')" :aria-expanded="showPanel" @click="togglePanel">
+          <button
+            type="button"
+            class="flex-1 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            :aria-label="t('reader.narration.openControls')"
+            :aria-expanded="showPanel"
+            @click="togglePanel"
+          >
             <div class="text-sm font-medium truncate text-foreground">{{ currentBook?.title ?? t('reader.narration.fallbackTitle') }}</div>
             <div class="text-xs text-muted-foreground truncate">{{ t('reader.narration.meta', { speed: rate }) }}</div>
           </button>
 
           <button
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground"
+            type="button"
+            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :aria-label="t('reader.narration.previousSentence')"
             @click="prevSentence"
           >
-            <SkipBack class="w-4 h-4" />
+            <SkipBack class="w-4 h-4" aria-hidden="true" />
           </button>
           <button
-            class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            type="button"
+            class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :aria-label="isPlaying ? t('reader.narration.pause') : t('reader.narration.play')"
             :disabled="hasEnded"
             @click="toggle"
           >
-            <Pause v-if="isPlaying" class="w-4 h-4" />
-            <Play v-else class="w-4 h-4" />
+            <Pause v-if="isPlaying" class="w-4 h-4" aria-hidden="true" />
+            <Play v-else class="w-4 h-4" aria-hidden="true" />
           </button>
           <button
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground"
+            type="button"
+            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :aria-label="t('reader.narration.nextSentence')"
             @click="nextSentence"
           >
-            <SkipForward class="w-4 h-4" />
+            <SkipForward class="w-4 h-4" aria-hidden="true" />
           </button>
 
           <button
+            type="button"
             v-if="controller && !controller.isFixedLayout.value"
-            class="p-1.5 rounded-md hover:bg-accent"
+            class="p-1.5 rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :class="lyricsOn ? 'text-primary' : 'text-muted-foreground'"
             :aria-label="ct('readAlong.lyrics')"
             :aria-pressed="lyricsOn"
             data-testid="mini-player-lyrics"
             @click="toggleLyrics"
           >
-            <MicVocal class="w-4 h-4" />
+            <MicVocal class="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             v-if="controller"
-            class="p-1.5 rounded-md hover:bg-accent"
+            class="p-1.5 rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :class="showDisplay ? 'text-primary' : 'text-muted-foreground'"
             :aria-label="showDisplay ? ct('readAlong.closeDisplay') : ct('readAlong.display')"
             :aria-expanded="showDisplay"
             data-testid="mini-player-display"
             @click="toggleDisplay"
           >
-            <SlidersHorizontal class="w-4 h-4" />
+            <SlidersHorizontal class="w-4 h-4" aria-hidden="true" />
           </button>
           <button
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground"
+            type="button"
+            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :class="controller ? 'max-sm:hidden' : undefined"
             :aria-label="showPanel ? t('reader.narration.hideControls') : t('reader.narration.showControls')"
             @click="togglePanel"
           >
-            <ChevronDown v-if="showPanel" class="w-4 h-4" />
-            <ChevronUp v-else class="w-4 h-4" />
+            <ChevronDown v-if="showPanel" class="w-4 h-4" aria-hidden="true" />
+            <ChevronUp v-else class="w-4 h-4" aria-hidden="true" />
           </button>
-          <button class="p-1.5 rounded-md hover:bg-accent text-muted-foreground" :aria-label="t('reader.narration.stop')" @click="handleStop">
-            <X class="w-4 h-4" />
+          <button
+            type="button"
+            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            :aria-label="t('reader.narration.stop')"
+            @click="handleStop"
+          >
+            <X class="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <div v-if="error" role="alert" class="flex items-center gap-3 px-3 pb-2 text-xs text-destructive">
           <span class="min-w-0 flex-1">{{ error }}</span>
           <button
+            type="button"
             v-if="errorCode === 'blocked'"
-            class="flex-shrink-0 rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground hover:bg-primary/90"
+            class="flex-shrink-0 rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             data-testid="narration-continue"
             @click="handleContinue"
           >
@@ -278,5 +300,11 @@ function handleStop() {
 .slide-up-leave-to {
   translate: 0 100%;
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-up-enter-active,
+  .slide-up-leave-active {
+    transition: none;
+  }
 }
 </style>
