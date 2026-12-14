@@ -54,6 +54,7 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
+import { focusBlockOf } from './comfort/lib/comfort-css'
 import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
 import { fragmentId, lyricsHighlightCss, lyricsMarksWords, narratedElementIn } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
@@ -285,6 +286,7 @@ const {
   getVisibleRange,
   getBlockIndexForRange,
   highlightBlock,
+  blockStart,
   showResumeHighlightFromCfi,
   showResumeHighlightFromBlock,
   clearHighlight,
@@ -956,6 +958,12 @@ const readerComfort = useReaderComfort({
   applyLook: (partial) => void applyUpdate(partial),
   reapplyRenderer,
   goTo: (target) => goTo(target),
+  speech: {
+    active: () => isTtsActive.value,
+    playing: () => isTtsActive.value && playbackState.value === 'playing',
+    element: () =>
+      foliateReady.value && currentChapterIndex.value === sectionIndex.value ? focusBlockOf(blockStart(currentBlockIndex.value)) : null,
+  },
 })
 
 const lyricsFontFamily = computed(() => {
@@ -1435,6 +1443,7 @@ onUnmounted(() => {
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
           :page-bg="activeMode.bg"
+          :page-fg="activeMode.fg"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
         />

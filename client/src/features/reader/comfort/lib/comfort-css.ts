@@ -88,13 +88,21 @@ export function hasLineFocus(doc: Document): boolean {
   return doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS).length > 0
 }
 
-/** In a scrolled view, the innermost block in the range that reaches the reading line at `y`. */
-export function blockAtLine(range: Range, y: number): Element | null {
+/**
+ * In a scrolled view, the innermost block in the range that reaches the reading line: a height `y`
+ * in horizontal text, a distance `x` from the right (vertical-rl) or the left (vertical-lr) in vertical text.
+ */
+export function blockAtLine(range: Range, line: { x: number; y: number }, writingMode = 'horizontal-tb'): Element | null {
   const root = range.commonAncestorContainer
   const doc = root.nodeType === 9 ? (root as Document) : root.ownerDocument
+  const reaches = (box: DOMRect) => {
+    if (writingMode === 'vertical-rl') return box.left <= line.x
+    if (writingMode === 'vertical-lr') return box.right >= line.x
+    return box.bottom >= line.y
+  }
   for (const el of Array.from(doc?.body?.querySelectorAll(FOCUS_BLOCKS) ?? [])) {
     if (el.querySelector(FOCUS_BLOCKS) || !range.intersectsNode(el)) continue
-    if (el.getBoundingClientRect().bottom >= y) return el
+    if (reaches(el.getBoundingClientRect())) return el
   }
   return firstBlockIn(range)
 }
