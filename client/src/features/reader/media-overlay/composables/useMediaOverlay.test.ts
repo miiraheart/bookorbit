@@ -188,7 +188,16 @@ describe('useMediaOverlay', () => {
 
     mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 1, position: 60, duration: 600, before: 600, after: 1200, total: null } }))
 
-    expect(player.timeLeft.value).toEqual({ chapter: 270, book: 870, chapterProgress: 0.1 })
+    expect(player.timeLeft.value).toEqual({
+      chapter: 270,
+      chapterElapsed: 30,
+      chapterTotal: 300,
+      chapterProgress: 0.1,
+      book: 870,
+      bookElapsed: 330,
+      bookTotal: 1200,
+      bookProgress: 0.275,
+    })
     player.setRate(1)
   })
 
