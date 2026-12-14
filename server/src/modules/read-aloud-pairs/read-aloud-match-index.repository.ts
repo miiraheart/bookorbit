@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { AUDIO_FORMAT_LIST, READ_ALOUD_ACTIVE_JOB_STATUSES } from '@bookorbit/types';
+import { AUDIO_FORMAT_LIST, languageSubtagOf, READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_QUARTZNET_LANGUAGES } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { DB } from '../../db';
@@ -43,13 +43,14 @@ export type ReadAlongBookFile = {
   mediaOverlayAvailable: boolean;
 };
 
-/** A read-along EPUB in an audiobook record and the EPUB its newest completed job was made from, when known. */
+/** A read-along EPUB in an audiobook record and the EPUB and language its newest completed job was made with, when known. */
 export type ReadAlongOutputFile = {
   bookId: number;
   fileId: number;
   filename: string;
   epubFileId: number | null;
   epubHash: string | null;
+  language: string | null;
 };
 
 export function madeFromPair(
@@ -59,6 +60,28 @@ export function madeFromPair(
   return file.epubFileId === pair.ebookFileId || (pair.fileHash !== null && file.epubHash === pair.fileHash);
 }
 
+/** The language a read-along is built in unless one is chosen: the audiobook's own, else the pair's. */
+export function readAlongBuildLanguage(audiobookLanguage: string | null | undefined, pairLanguage: string | null | undefined): string | null {
+  return languageSubtagOf(audiobookLanguage, READ_ALOUD_QUARTZNET_LANGUAGES) ?? pairLanguage ?? null;
+}
+
+/**
+ * Made from another EPUB than the paired one, or in another language than a rebuild would use.
+ * Unknown provenance, or a default the model cannot read (so the build language was chosen), is never stale.
+ */
+export function readAlongStale(
+  file: Pick<ReadAlongOutputFile, 'epubFileId' | 'epubHash' | 'language'>,
+  pair: { ebookFileId: number; fileHash: string | null; language?: string | null },
+  audiobookLanguage: string | null | undefined,
+): boolean {
+  if (file.epubFileId === null) return false;
+  if (!madeFromPair(file, pair)) return true;
+  const built = languageSubtagOf(file.language);
+  const wanted = readAlongBuildLanguage(audiobookLanguage, pair.language);
+  return built !== null && wanted !== null && QUARTZNET_LANGUAGES.has(wanted) && built !== wanted;
+}
+
+const QUARTZNET_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
 const AUDIO_FORMATS = sql.param([...AUDIO_FORMAT_LIST]);
 const ACTIVE_STATUSES = sql.param([...READ_ALOUD_ACTIVE_JOB_STATUSES]);
 
@@ -151,10 +174,12 @@ export class ReadAloudMatchIndexRepository {
       filename: string;
       epub_file_id: string | null;
       epub_hash: string | null;
+      language: string | null;
     }>(sql`
       SELECT f.book_id, f.id AS file_id, regexp_replace(f.absolute_path, '^.*/', '') AS filename,
         j.input ->> 'epubFileId' AS epub_file_id,
-        j.input -> 'sourceHashes' ->> (j.input ->> 'epubFileId') AS epub_hash
+        j.input -> 'sourceHashes' ->> (j.input ->> 'epubFileId') AS epub_hash,
+        j.input ->> 'language' AS language
       FROM book_files f
       LEFT JOIN LATERAL (
         SELECT rj.input FROM read_aloud_jobs rj
@@ -171,6 +196,7 @@ export class ReadAloudMatchIndexRepository {
       filename: row.filename,
       epubFileId: row.epub_file_id === null ? null : Number(row.epub_file_id),
       epubHash: row.epub_hash,
+      language: row.language,
     }));
   }
 

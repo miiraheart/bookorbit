@@ -7,6 +7,7 @@ import { customThemeToTheme, newCustomThemeId, resolveTheme } from '../lib/custo
 import { activeSpacingPreset, comfortPreset, nextFontSize, SPACING_PRESETS } from '../lib/presets'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import CustomThemeEditor from '../components/CustomThemeEditor.vue'
+import ReaderThemeGrid from '../components/ReaderThemeGrid.vue'
 
 describe('contrast check', () => {
   it('measures WCAG contrast', () => {
@@ -37,7 +38,7 @@ describe('contrast check', () => {
     const saved = wrapper.emitted('save')![0]![0] as { id: string; fg: string }[]
     expect(saved).toHaveLength(1)
     expect(saved[0]!.fg).toBe('#1a1a1a')
-    expect(wrapper.emitted('select')![0]![0]).toBe(`custom:${saved[0]!.id}`)
+    expect(wrapper.emitted('select')![0]![0]).toEqual({ themeName: `custom:${saved[0]!.id}` })
   })
 })
 
@@ -53,6 +54,20 @@ describe('custom themes', () => {
   it('switches a dark custom page to dark mode and keeps its highlight', () => {
     expect(customThemeToTheme(calm)).toMatchObject({ forceDark: true, highlight: '#ffd54f', label: 'Calm' })
     expect(newCustomThemeId([{ ...calm, id: 't-a' }], 10)).toBe('t-a-1')
+  })
+
+  it('turns the reader dark when a dark custom page is saved in the editor, as picking it in the grid does', async () => {
+    const wrapper = mount(CustomThemeEditor, { props: { customThemes: [], themeName: 'default' } })
+    await wrapper.get('button').trigger('click')
+    await wrapper.findAll('input[type="color"]')[0]!.setValue('#101820')
+    await wrapper.findAll('input[type="color"]')[1]!.setValue('#e8e2d0')
+    await wrapper.get('form').trigger('submit')
+
+    const saved = wrapper.emitted('save')![0]![0] as { id: string }[]
+    expect(wrapper.emitted('select')![0]![0]).toEqual({ themeName: `custom:${saved[0]!.id}`, isDark: true })
+    const grid = mount(ReaderThemeGrid, { props: { themeName: 'default', isDark: false, customThemes: [{ ...calm, id: saved[0]!.id }] } })
+    await grid.get(`[data-theme-name="custom:${saved[0]!.id}"]`).trigger('click')
+    expect(grid.emitted('select')![0]![0]).toEqual(wrapper.emitted('select')![0]![0])
   })
 })
 

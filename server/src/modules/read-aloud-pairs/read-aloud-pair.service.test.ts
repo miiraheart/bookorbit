@@ -109,9 +109,30 @@ describe('ReadAloudPairService.pair', () => {
   });
 
   it('reports a read-along made from another EPUB as stale', async () => {
-    const outputs = [{ bookId: 2238, fileId: 900, filename: 'Circe.readaloud.epub', epubFileId: 27120, epubHash: 'hash-27120' }];
+    const outputs = [{ bookId: 2238, fileId: 900, filename: 'Circe.readaloud.epub', epubFileId: 27120, epubHash: 'hash-27120', language: null }];
     const { service } = setup({ outputs });
     expect((await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR)).readAlongStale).toBe(true);
+    expect((await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120 }, EDITOR)).readAlongStale).toBe(false);
+  });
+
+  it('reports a read-along built in another language than the one now saved as stale', async () => {
+    const outputs = [{ bookId: 2238, fileId: 900, filename: 'Circe.readaloud.epub', epubFileId: 27120, epubHash: 'hash-27120', language: 'en-US' }];
+    const { service } = setup({ outputs, pairs: { '2238': circeEntry } });
+    expect((await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120, language: 'fr' }, EDITOR)).readAlongStale).toBe(true);
+    expect((await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120, language: 'en' }, EDITOR)).readAlongStale).toBe(false);
+  });
+
+  it('keeps a read-along current when the audiobook states its own language, which a rebuild would use', async () => {
+    const outputs = [{ bookId: 2494, fileId: 901, filename: 'Vicious.readaloud.epub', epubFileId: 25350, epubHash: 'hash-25350', language: 'en' }];
+    const { service } = setup({ outputs, files: [audioFile(1, 2494), epubFile(25350, 2535)] });
+    expect((await service.pair(2494, { ebookBookId: 2535, ebookFileId: 25350, language: 'fr' }, EDITOR)).readAlongStale).toBe(false);
+  });
+
+  it('keeps a read-along current when the audiobook states a language the model cannot read, so it was built by choice', async () => {
+    const outputs = [{ bookId: 2238, fileId: 900, filename: 'Circe.readaloud.epub', epubFileId: 27120, epubHash: 'hash-27120', language: 'en' }];
+    const { service, index } = setup({ outputs });
+    const view = await index.forUser();
+    vi.spyOn(view, 'findAudio').mockReturnValue({ ...view.findAudio(2238)!, language: 'nl' });
     expect((await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120 }, EDITOR)).readAlongStale).toBe(false);
   });
 });
@@ -119,9 +140,9 @@ describe('ReadAloudPairService.pair', () => {
 describe('ReadAloudPairService.unpair', () => {
   it('removes the pair and reports read-alongs made from that EPUB, matched by file id or hash, without deleting', async () => {
     const outputs = [
-      { bookId: 2238, fileId: 900, filename: 'a.readaloud.epub', epubFileId: 27120, epubHash: null },
-      { bookId: 2238, fileId: 901, filename: 'b.readaloud.epub', epubFileId: 5, epubHash: 'hash-27120' },
-      { bookId: 2238, fileId: 902, filename: 'c.readaloud.epub', epubFileId: 6, epubHash: 'other' },
+      { bookId: 2238, fileId: 900, filename: 'a.readaloud.epub', epubFileId: 27120, epubHash: null, language: null },
+      { bookId: 2238, fileId: 901, filename: 'b.readaloud.epub', epubFileId: 5, epubHash: 'hash-27120', language: null },
+      { bookId: 2238, fileId: 902, filename: 'c.readaloud.epub', epubFileId: 6, epubHash: 'other', language: null },
     ];
     const { service, pairs, books } = setup({ pairs: { '2238': circeEntry }, outputs });
     const result = await service.unpair(2238, DELETER);

@@ -19,7 +19,7 @@ import {
 import { useReaderDefaultSettings } from '@/features/reader/shared/composables/useReaderSettings'
 import { useCustomFonts } from '@/features/reader/epub/composables/useCustomFonts'
 import { allBuiltInThemes, type Theme } from '@/features/reader/epub/constants/themes'
-import { customThemeToTheme } from '@/features/reader/comfort/lib/custom-themes'
+import { customThemeToTheme, themeSelection } from '@/features/reader/comfort/lib/custom-themes'
 import { comfortPreset, type ComfortPresetId } from '@/features/reader/comfort/lib/presets'
 import { pickComfort } from '@/features/reader/comfort/lib/pick-comfort'
 import { useComfortI18n } from '@/features/reader/comfort/i18n'
@@ -70,7 +70,7 @@ const comfort = computed(() => pickComfort(effective.value))
 const themes = computed<Theme[]>(() => [...allBuiltInThemes, ...comfort.value.customThemes.map(customThemeToTheme)])
 
 function selectTheme(theme: Theme) {
-  update(theme.forceDark ? { themeName: theme.name, isDark: true } : { themeName: theme.name })
+  update(themeSelection(theme))
 }
 
 function updateComfort(patch: Partial<EpubComfortSettings>) {
@@ -440,12 +440,7 @@ function setFixedLayoutSpreadNone() {
         </div>
         <!-- Theme swatches -->
         <div class="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-3">
-          <button
-            v-for="theme in themes"
-            :key="theme.name"
-            class="flex flex-col items-center gap-1.5 group"
-            @click="selectTheme(theme)"
-          >
+          <button v-for="theme in themes" :key="theme.name" class="flex flex-col items-center gap-1.5 group" @click="selectTheme(theme)">
             <div
               class="relative w-full aspect-[4/3] rounded-lg overflow-hidden transition-all ring-2 ring-offset-2 ring-offset-card"
               :class="effective.themeName === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
@@ -525,7 +520,7 @@ function setFixedLayoutSpreadNone() {
           :custom-themes="comfort.customThemes"
           :theme-name="effective.themeName"
           @save="updateComfort({ customThemes: $event })"
-          @select="update({ themeName: $event })"
+          @select="update"
         />
       </div>
     </div>

@@ -38,6 +38,18 @@ describe('ReadAlongRow', () => {
     expect(wrapper.find('[data-testid="read-along-unpair"]').exists()).toBe(false)
   })
 
+  it('shows no pairing control to somebody who may not edit the audiobook library, and still lets them open and create', async () => {
+    const suggested = await mountRow({ canEdit: false })
+    expect(suggested.find('[data-testid="read-along-pair"]').exists()).toBe(false)
+    expect(suggested.find('[data-testid="read-along-choose"]').exists()).toBe(false)
+    expect(suggested.find('[data-testid="read-along-create"]').exists()).toBe(true)
+
+    const paired = await mountRow({ canEdit: false, status: 'paired', pair: pair(), readAlong: { fileId: 9001, stale: false } })
+    expect(paired.find('[data-testid="read-along-choose"]').exists()).toBe(false)
+    expect(paired.find('[data-testid="read-along-unpair"]').exists()).toBe(false)
+    expect(paired.find('[data-testid="read-along-open"]').exists()).toBe(true)
+  })
+
   it('sends ambiguous and flagged rows through the sheet instead of one click', async () => {
     const flagged = await mountRow({ status: 'flagged', best: candidate({ tier: 'maybe', flags: ['part_of', 'dramatized'] }) })
 

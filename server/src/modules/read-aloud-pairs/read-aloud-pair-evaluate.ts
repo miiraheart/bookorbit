@@ -1,12 +1,13 @@
 import type { ReadAlongCandidate, ReadAlongPair, ReadAlongPairStatus, ReadAlongRow } from '@bookorbit/types';
 
 import type { ReadAlongIndexedAudio, ReadAlongIndexView } from './read-aloud-match-index';
-import { madeFromPair, type ReadAloudMatchIndexRepository, type ReadAlongOutputFile } from './read-aloud-match-index.repository';
+import { readAlongStale, type ReadAloudMatchIndexRepository, type ReadAlongOutputFile } from './read-aloud-match-index.repository';
 import { readAlongStatus } from './read-aloud-match-score';
 import { dismissedFor, suggestedFor } from './read-aloud-pairs-store';
 import type { ReadAloudPairsRepository, ResolvedReadAlongPair } from './read-aloud-pairs.repository';
 
-export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: ReadAlongRow };
+/** A row before it is read for one user: whether that user may edit it is added by the list. */
+export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: Omit<ReadAlongRow, 'canEdit'> };
 
 type EvaluatePairs = Pick<ReadAloudPairsRepository, 'read' | 'resolvePairs'>;
 type EvaluateFiles = Pick<ReadAloudMatchIndexRepository, 'findReadAlongOutputs' | 'findActiveJobIds'>;
@@ -53,7 +54,7 @@ export async function evaluateReadAlong(
         ...(resolvedPair && !pair ? { pairHidden: true } : {}),
         best: candidates[0] ?? null,
         candidateCount: candidates.length,
-        readAlong: readAlongOf(outputsById.get(book.bookId) ?? [], resolvedPair),
+        readAlong: readAlongOf(outputsById.get(book.bookId) ?? [], resolvedPair, book.language),
         activeJobId: activeJobs.get(book.bookId) ?? null,
       },
     };
@@ -70,10 +71,14 @@ function statusOf(resolved: ResolvedReadAlongPair | undefined, candidates: reado
   return readAlongStatus(candidates);
 }
 
-/** The newest read-along; stale when a pair exists and that read-along is known to come from another EPUB. */
-function readAlongOf(outputs: readonly ReadAlongOutputFile[], resolved: ResolvedReadAlongPair | undefined): ReadAlongRow['readAlong'] {
+/** The newest read-along; stale when a pair exists and that read-along is known to come from another EPUB or language. */
+function readAlongOf(
+  outputs: readonly ReadAlongOutputFile[],
+  resolved: ResolvedReadAlongPair | undefined,
+  audiobookLanguage: string | null | undefined,
+): ReadAlongRow['readAlong'] {
   const latest = outputs.at(-1);
   if (!latest) return null;
-  const stale = resolved !== undefined && latest.epubFileId !== null && !madeFromPair(latest, resolved.pair);
+  const stale = resolved !== undefined && readAlongStale(latest, resolved.pair, audiobookLanguage);
   return { fileId: latest.fileId, stale };
 }

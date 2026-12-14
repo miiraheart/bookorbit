@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 
 vi.mock('@/lib/api', () => ({
   api: vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(),
@@ -188,6 +189,25 @@ describe('useFoliate.open', () => {
 
     expect(book.media.activeClass).toBe('book-active')
     expect(mockOpen).toHaveBeenCalledWith(book)
+  })
+
+  it("lets a computed that read the active class while the book was opening see the book's own class", async () => {
+    const book = { media: { activeClass: 'book-active' }, sections: [{ mediaOverlay: { id: 'overlay' } }] }
+    ;(window as unknown as { makeStreamingBook: ReturnType<typeof vi.fn> }).makeStreamingBook.mockResolvedValueOnce(book)
+    const foliate = useFoliate(() => container)
+    const activeClass = computed(() => foliate.mediaActiveClass.value)
+    expect(activeClass.value).toBeNull()
+    let seenWhileOpening: string | null | undefined
+    mockOpen.mockImplementationOnce(async (opened: unknown) => {
+      seenWhileOpening = activeClass.value
+      Object.assign(viewEl!, { book: opened })
+    })
+
+    await foliate.open(1, 2, 'epub', null, undefined)
+
+    expect(foliate.error.value).toBeNull()
+    expect(seenWhileOpening).toBe('book-active')
+    expect(activeClass.value).toBe('book-active')
   })
 
   it('forces fixed-layout EPUB spreads off before opening when requested', async () => {

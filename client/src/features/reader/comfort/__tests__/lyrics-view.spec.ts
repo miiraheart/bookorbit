@@ -259,7 +259,7 @@ describe('lyrics controls on a fixed layout book', () => {
   it.each([
     [true, false],
     [false, true],
-  ])('fixed layout %s: lyrics button and switch shown %s', (fixedLayout, shown) => {
+  ])('fixed layout %s: lyrics, follow and scrolled view controls shown %s', (fixedLayout, shown) => {
     register(fixedLayout)
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const player = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -267,6 +267,8 @@ describe('lyrics controls on a fixed layout book', () => {
     const settings = mount(ReadAlongSettings, { props: { comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongLyrics: true } } })
     expect(settings.text().includes('Lyrics mode')).toBe(shown)
     expect(settings.text().includes('Lyrics size')).toBe(shown)
+    expect(settings.text().includes('Keep the narrated line')).toBe(shown)
+    expect(settings.text().includes('Use scrolled view while reading along')).toBe(shown)
     player.unmount()
     settings.unmount()
   })

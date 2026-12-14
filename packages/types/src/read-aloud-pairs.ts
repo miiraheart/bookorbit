@@ -66,6 +66,8 @@ export type ReadAlongRow = {
   activeJobId: string | null;
   /** Paired with an ebook this user cannot open; `pair` is then null. */
   pairHidden?: boolean;
+  /** Whether this user may edit the audiobook's library, which pairing, changing and unpairing need. */
+  canEdit: boolean;
 };
 
 export type ReadAlongListSummary = Record<ReadAlongPairStatus, number> & { readAlongReady: number };
@@ -88,6 +90,8 @@ export type ReadAlongCandidatesResponse = {
   /** Paired with an ebook this user cannot open; `pair` is then null. */
   pairHidden?: boolean;
   pairState: "ok" | "needs_attention" | null;
+  /** The language the pair would store if Auto were chosen for its current ebook; null without a pair. */
+  pairAutoLanguage: string | null;
   candidates: ReadAlongCandidate[];
   /** Ebook records dismissed for this audiobook. Their candidates are listed only when asked for. */
   dismissedEbookBookIds: number[];
@@ -96,7 +100,7 @@ export type ReadAlongCandidatesResponse = {
 
 export type PairEbookResponse = {
   pair: ReadAlongPair;
-  /** A read-along in the audiobook record was made from another ebook than the one now paired. */
+  /** A read-along in the audiobook record was made from another ebook than the one now paired, or in another language than a rebuild would use. */
   readAlongStale: boolean;
 };
 

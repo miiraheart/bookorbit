@@ -27,7 +27,7 @@ export interface ReaderComfortOptions {
   containerRef: Ref<HTMLElement | null>
   foliateView: Ref<unknown>
   getRenderer: () => FoliateRenderer | null
-  getMediaActiveClass: () => string | null
+  mediaActiveClass: Readonly<Ref<string | null>>
   /** Saves a look change on the book, as the settings panel does. */
   applyLook: (partial: Partial<ReaderState>) => void
   /** Draws the saved highlights again after the chapter text was rewrapped. */
@@ -122,7 +122,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     const mode = readerState.activeMode.value
     return comfortCss({
       comfort: activeComfort.value,
-      activeClass: options.getMediaActiveClass() ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
+      activeClass: options.mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
       page: options.shouldApplyStyles.value ? { fg: mode.fg, bg: mode.bg, link: mode.link } : null,
       followRoom: following() ? height.value * 0.5 : null,
@@ -227,11 +227,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     measureFrame = requestAnimationFrame(() => aids.measure())
   }
   const scrollWatched = new WeakSet<object>()
+  const fontWatch = new AbortController()
 
   function onChapterLoad(doc: Document) {
     aids.attach(doc)
     measureLine()
     void doc.fonts?.ready.then(measureLine)
+    // A font picked later loads in this document after it was measured with the fallback.
+    doc.fonts?.addEventListener('loadingdone', measureLine, { signal: fontWatch.signal })
     follow.listen(doc)
     const renderer = options.getRenderer() as (FoliateRenderer & EventTarget) | null
     if (renderer && !scrollWatched.has(renderer)) {
@@ -268,6 +271,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
   onUnmounted(() => {
+    fontWatch.abort()
     clearTimeout(rateSave)
     unregister?.()
     cancelAnimationFrame(measureFrame)

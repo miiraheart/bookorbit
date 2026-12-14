@@ -18,7 +18,7 @@ const audiobook = computed(() => props.row.audiobook)
 const paired = computed(() => props.row.pair !== null || props.row.pairHidden === true)
 const best = computed(() => props.row.best)
 /** One click is only offered where the match stands alone; anything less certain goes through the sheet. */
-const canQuickPair = computed(() => !paired.value && props.row.status === 'suggested' && best.value !== null)
+const canQuickPair = computed(() => props.row.canEdit && !paired.value && props.row.status === 'suggested' && best.value !== null)
 const meta = computed(() => {
   const parts = [audiobook.value.authors.join(', ')]
   if (audiobook.value.libraryName) parts.push(audiobook.value.libraryName)
@@ -124,10 +124,10 @@ function handleCreate(): void {
       <Button v-if="canQuickPair" size="sm" :disabled="busy" data-testid="read-along-pair" @click="handlePair">
         <Link2 aria-hidden="true" />{{ t('tools.readAlong.actions.pair') }}
       </Button>
-      <Button size="sm" variant="outline" :disabled="busy" data-testid="read-along-choose" @click="handleChoose">
+      <Button v-if="row.canEdit" size="sm" variant="outline" :disabled="busy" data-testid="read-along-choose" @click="handleChoose">
         {{ paired || row.status === 'needs_attention' ? t('tools.readAlong.actions.change') : t('tools.readAlong.actions.choose') }}
       </Button>
-      <Button v-if="paired" size="sm" variant="ghost" :disabled="busy" data-testid="read-along-unpair" @click="handleUnpair">
+      <Button v-if="row.canEdit && paired" size="sm" variant="ghost" :disabled="busy" data-testid="read-along-unpair" @click="handleUnpair">
         {{ t('tools.readAlong.actions.unpair') }}
       </Button>
       <Button v-if="!row.activeJobId" size="sm" variant="ghost" :disabled="busy || creating" data-testid="read-along-create" @click="handleCreate">

@@ -1,8 +1,6 @@
 import { CUSTOM_THEME_PREFIX, CUSTOM_THEMES_MAX, type CustomReaderTheme } from '@bookorbit/types'
 import { allBuiltInThemes, themes, type Theme } from '../../epub/constants/themes'
-import { relativeLuminance } from './contrast'
-
-const DARK_PAGE_LUMINANCE = 0.2
+import { isDarkPage } from './contrast'
 
 export function customThemeName(id: string): string {
   return `${CUSTOM_THEME_PREFIX}${id}`
@@ -17,8 +15,13 @@ export function customThemeToTheme(custom: CustomReaderTheme): Theme {
     light: mode,
     dark: mode,
     highlight: custom.highlight,
-    forceDark: relativeLuminance(custom.bg) < DARK_PAGE_LUMINANCE,
+    forceDark: isDarkPage(custom.bg),
   }
+}
+
+/** What picking a theme changes: a dark-only palette also flips the reader to dark, so the switch and the chrome match the page. */
+export function themeSelection(theme: Theme): { themeName: string; isDark?: boolean } {
+  return theme.forceDark ? { themeName: theme.name, isDark: true } : { themeName: theme.name }
 }
 
 /** The theme a stored name points at: built-in, comfort or one of the reader's own. */

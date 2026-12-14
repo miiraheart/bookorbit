@@ -89,6 +89,31 @@ describe('useReaderState', () => {
     }
   })
 
+  it.each([
+    ['warm-night', '#1f1a16'],
+    ['custom:night', '#101010'],
+  ])('treats the %s page as dark whatever the light or dark switch says', (themeName, bg) => {
+    const state = useReaderState()
+    state.setCustomThemes([{ id: 'night', name: 'Night', fg: '#e0e0e0', bg: '#101010', link: '#8ab4f8', highlight: '#4fc3f7' }])
+    state.setThemeName(themeName)
+    state.setIsDark(false)
+    const css = state.generateCSS()
+
+    expect(css).not.toContain('mix-blend-mode: multiply')
+    expect(css).toContain('color-scheme: dark')
+    expect(css).toContain(`${bg} 75%`)
+  })
+
+  it('keeps images multiplied on a light page and the light colour scheme', () => {
+    const state = useReaderState()
+    state.setThemeName('sepia')
+    state.setIsDark(false)
+    const css = state.generateCSS()
+
+    expect(css).toContain('mix-blend-mode: multiply')
+    expect(css).toContain('color-scheme: light')
+  })
+
   it('does not couple media-overlay highlighting to a hard-coded active class', () => {
     const state = useReaderState()
     state.setThemeName('sepia')

@@ -112,6 +112,56 @@ describe('PairEbookSheet', () => {
     expect(api.pairEbook).toHaveBeenCalledWith(2238, { ebookBookId: 2699, ebookFileId: 12218, dismissPrevious: true, language: 'en' })
   })
 
+  it('saves a change of language alone on the paired ebook', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-testid="pair-language"]').setValue('fr')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="pair-save"]').trigger('click')
+    await flushPromises()
+    expect(api.pairEbook).toHaveBeenCalledWith(2238, { ebookBookId: 2614, ebookFileId: 11728, language: 'fr' })
+  })
+
+  it('keeps Save off when Auto would store the language the pair already has', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', pairAutoLanguage: 'en', candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+
+    await wrapper.get('[data-testid="pair-language"]').setValue('')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="pair-language"]').setValue('fr')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="pair-language"]').setValue('')
+    await wrapper.get('[data-testid="pair-save"]').trigger('click')
+    await flushPromises()
+    expect(api.pairEbook).not.toHaveBeenCalled()
+  })
+
+  it('saves Auto when it would clear the stored language', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', pairAutoLanguage: null, candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+
+    await wrapper.get('[data-testid="pair-language"]').setValue('')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="pair-save"]').trigger('click')
+    await flushPromises()
+    expect(api.pairEbook).toHaveBeenCalledWith(2238, { ebookBookId: 2614, ebookFileId: 11728 })
+  })
+
+  it('offers to regenerate after a change of language alone', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', pairAutoLanguage: 'en', candidates: [candidate(), other()] }))
+    api.pairEbook.mockResolvedValue({ pair: pair({ language: 'fr' }), readAlongStale: true })
+    const wrapper = await mountSheet()
+
+    await wrapper.get('[data-testid="pair-language"]').setValue('fr')
+    await wrapper.get('[data-testid="pair-save"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pair-stale"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="pair-regenerate"]').trigger('click')
+    expect(wrapper.emitted('regenerate')).toEqual([[2238]])
+  })
+
   it('asks to regenerate when the audiobook holds a read-along from another ebook', async () => {
     api.pairEbook.mockResolvedValue({ pair: pair(), readAlongStale: true })
     const wrapper = await mountSheet()

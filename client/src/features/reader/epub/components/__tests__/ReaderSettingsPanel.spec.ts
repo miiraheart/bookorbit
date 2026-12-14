@@ -2,7 +2,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { computed, ref } from 'vue'
 import type { UserFont } from '@bookorbit/types'
-import { fontCssFamilyGroupName } from '@bookorbit/types'
+import { EPUB_COMFORT_DEFAULTS, fontCssFamilyGroupName } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import ReaderSettingsPanel from '../ReaderSettingsPanel.vue'
 import type { ReaderState } from '../../composables/useReaderState'
@@ -314,6 +314,13 @@ describe('ReaderSettingsPanel', () => {
 
     await buttonByText(wrapper, 'Single page')?.trigger('click')
     expect(wrapper.emitted('update')?.[0]).toEqual([{ fixedLayoutSpread: 'none' }])
+  })
+
+  it('keeps the read-along settings for a fixed-layout read-along book', () => {
+    const wrapper = mountPanel({ isFixedLayout: true, hasReadAlong: true, comfort: { ...EPUB_COMFORT_DEFAULTS } })
+
+    expect(wrapper.find('[data-testid="read-along-settings"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="reader-comfort-settings"]').exists()).toBe(false)
   })
 
   it('hides fixed-layout spread controls for reflowable books', () => {

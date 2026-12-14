@@ -316,6 +316,69 @@ describe('line length', () => {
   })
 })
 
+describe('line limit and late fonts', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('measures the line again once a font chosen later finishes loading, and stops when the reader closes', async () => {
+    let glyphs = 300
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>One</p>'
+    const measure = vi.spyOn(doc.defaultView!.Element.prototype, 'getBoundingClientRect').mockImplementation(() => rect(0, 0, glyphs, 0))
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() })
+    Object.defineProperty(doc, 'fonts', { value: fonts })
+    const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [{ index: 0, doc }] })
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(32, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.updateComfort({ maxLineChars: 40 })
+    await nextTick()
+    api.onChapterLoad(doc)
+    await Promise.resolve()
+    const before = api.rendererOptions().maxInlineSize
+
+    glyphs = 360
+    fonts.dispatchEvent(new Event('loadingdone'))
+    const after = api.rendererOptions().maxInlineSize
+    expect(after).not.toBe(before)
+
+    wrapper.unmount()
+    const calls = measure.mock.calls.length
+    fonts.dispatchEvent(new Event('loadingdone'))
+    expect(measure.mock.calls.length).toBe(calls)
+    frame.remove()
+  })
+})
+
 describe('fixed-layout books', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -340,7 +403,7 @@ describe('fixed-layout books', () => {
             containerRef: ref(null),
             foliateView: ref(null),
             getRenderer: () => renderer,
-            getMediaActiveClass: () => null,
+            mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
             reapplyRenderer: () => {},
@@ -416,7 +479,7 @@ describe('line focus during read-along', () => {
             containerRef: ref(null),
             foliateView: ref(view),
             getRenderer: () => renderer as unknown as FoliateRenderer,
-            getMediaActiveClass: () => null,
+            mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
             reapplyRenderer: () => {},

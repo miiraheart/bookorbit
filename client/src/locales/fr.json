@@ -17374,7 +17374,7 @@
       },
       "row": {
         "ready": "Lecture synchronisée prête",
-        "stale": "Lecture synchronisée faite avec un autre livre numérique",
+        "stale": "Lecture synchronisée faite avec un autre livre numérique ou dans une autre langue",
         "moreCandidates": "{count, plural, one {# autre candidat} other {# autres candidats}}",
         "pairedWith": "Associé à {title}",
         "noCandidate": "Aucun livre numérique correspondant"
@@ -17399,7 +17399,7 @@
         "empty": "Pas encore de livre numérique correspondant. Cherchez par titre pour en trouver un.",
         "preselected": "Le livre numérique de cette ligne est sélectionné.",
         "showDismissed": "{count, plural, one {Afficher # livre numérique écarté} other {Afficher # livres numériques écartés}}",
-        "stale": "Ce livre audio a une lecture synchronisée faite avec un autre livre numérique. La refaire ?",
+        "stale": "Ce livre audio a une lecture synchronisée faite avec un autre livre numérique ou dans une autre langue. La refaire ?",
         "dismissPrevious": "Ne plus suggérer le livre numérique précédent",
         "language": "Langue",
         "languageAuto": "Automatique",

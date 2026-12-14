@@ -138,4 +138,27 @@ describe('bionic emphasis', () => {
       expect(CFI.toRange(bionic, CFI.parse(cfi)).toString()).toBe(expected)
     }
   })
+
+  it('keeps the place of a range that starts or ends on an emphasis wrapper itself, as the visible page range does', () => {
+    const plain = chapter()
+    const bionic = chapter()
+    applyBionic(bionic)
+    const wrappers = [...bionic.getElementById('p1')!.querySelectorAll(`b.${BIONIC_CLASS}`)]
+    const wonderful = wrappers.find((b) => b.parentElement?.localName === 'em')!
+    const today = wrappers.find((b) => b.textContent === 'to')!
+
+    const onWrappers = bionic.createRange()
+    onWrappers.setStart(wonderful, 0)
+    onWrappers.setEnd(today, today.childNodes.length)
+    const em = plain.querySelector('#p1 em')!
+    const same = plain.createRange()
+    same.setStart(em.firstChild!, 0)
+    same.setEnd(em.nextSibling!, 3)
+    expect(CFI.fromRange(onWrappers)).toBe(CFI.fromRange(same))
+    expect(CFI.toRange(plain, CFI.parse(CFI.fromRange(onWrappers))).toString()).toBe('wonderful to')
+
+    onWrappers.setEnd(today, 0)
+    same.setEnd(em.nextSibling!, 1)
+    expect(CFI.fromRange(onWrappers)).toBe(CFI.fromRange(same))
+  })
 })

@@ -17946,7 +17946,7 @@
       },
       "row": {
         "ready": "Read-along ready",
-        "stale": "Read-along made from another ebook",
+        "stale": "Read-along made from another ebook or in another language",
         "moreCandidates": "{count, plural, one {# more candidate} other {# more candidates}}",
         "pairedWith": "Paired with {title}",
         "noCandidate": "No matching ebook found"
@@ -17971,7 +17971,7 @@
         "empty": "No matching ebook yet. Search by title to find one.",
         "preselected": "The ebook from this row is selected.",
         "showDismissed": "{count, plural, one {Show # dismissed ebook} other {Show # dismissed ebooks}}",
-        "stale": "This audiobook has a read-along made from another ebook. Regenerate it?",
+        "stale": "This audiobook has a read-along made from another ebook or in another language. Regenerate it?",
         "dismissPrevious": "Don't suggest the previous ebook again",
         "language": "Language",
         "languageAuto": "Automatic",

@@ -80,10 +80,34 @@ describe('ReadAloudPairListService.list', () => {
   });
 
   it('marks a read-along made from another EPUB than the paired one as stale', async () => {
-    const outputs = [{ bookId: 2254, fileId: 900, filename: 'x.readaloud.epub', epubFileId: 1, epubHash: 'old' }];
+    const outputs = [{ bookId: 2254, fileId: 900, filename: 'x.readaloud.epub', epubFileId: 1, epubHash: 'old', language: null }];
     const { service } = setup({ outputs });
     const empire = (await service.list({ status: 'paired' }, EDITOR)).items[0]!;
     expect(empire.readAlong).toEqual({ fileId: 900, stale: true });
+  });
+
+  it('marks a read-along built in another language than the paired one as stale', async () => {
+    const built = (language: string) => [
+      { bookId: 2254, fileId: 900, filename: 'x.readaloud.epub', epubFileId: 26990, epubHash: 'hash-26990', language },
+    ];
+    const french = setup({ outputs: built('en') });
+    french.pairs.state.store.pairs['2254'] = { ...empirePair, language: 'fr' };
+    expect((await french.service.list({ status: 'paired' }, EDITOR)).items[0]!.readAlong).toEqual({ fileId: 900, stale: true });
+    const same = setup({ outputs: built('fr-FR') });
+    same.pairs.state.store.pairs['2254'] = { ...empirePair, language: 'fr' };
+    expect((await same.service.list({ status: 'paired' }, EDITOR)).items[0]!.readAlong).toEqual({ fileId: 900, stale: false });
+  });
+});
+
+describe('ReadAloudPairListService.list edit rights', () => {
+  it('tells for each audiobook whether this user may edit its library, and so pair it', async () => {
+    const rows = [...ROWS, audioRow(2900, 'Piranesi', ['Susanna Clarke'], { library_id: 21 })];
+    const { service, libraries } = setup({ rows, editable: [14] });
+    const result = await service.list({}, EDITOR);
+    expect(libraries.findEditableLibraryIds).toHaveBeenCalledWith(EDITOR);
+    const canEdit = new Map(result.items.map((row) => [row.audiobook.bookId, row.canEdit]));
+    expect(canEdit.get(2238)).toBe(true);
+    expect(canEdit.get(2900)).toBe(false);
   });
 });
 
@@ -125,6 +149,14 @@ describe('ReadAloudPairListService.candidates', () => {
   it('reports the stored pair', async () => {
     const { service } = setup();
     expect(await service.candidates(2254, {}, EDITOR)).toMatchObject({ pair: { ebookBookId: 2699 }, pairState: 'ok' });
+  });
+
+  it('tells the language Auto would store for the paired ebook, none when the audiobook states its own', async () => {
+    const { service, pairs } = setup();
+    expect((await service.candidates(2254, {}, EDITOR)).pairAutoLanguage).toBe('en');
+    pairs.state.store.pairs['2494'] = { ...empirePair, ebookBookId: 2535, ebookFileId: 25350 };
+    expect((await service.candidates(2494, {}, EDITOR)).pairAutoLanguage).toBeNull();
+    expect((await service.candidates(2238, {}, EDITOR)).pairAutoLanguage).toBeNull();
   });
 
   it('rejects a book that is not an audiobook', async () => {
@@ -186,6 +218,7 @@ describe('ReadAloudPairListService.pairedAudiobooks', () => {
     filename: 'Empire.readaloud.epub',
     epubFileId,
     epubHash: null,
+    language: null,
   });
 
   it('lists the audiobooks paired with an ebook and the read-along made from it', async () => {
