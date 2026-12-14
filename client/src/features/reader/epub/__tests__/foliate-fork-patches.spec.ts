@@ -60,6 +60,11 @@ const PATCHES: Patch[] = [
   },
   {
     file: 'epubcfi.js',
+    marker: 'a range boundary set on a reader-inert wrapper itself',
+    anchors: ['const intoInertWrapper = (node, offset, filter) => {', ';[node, offset] = intoInertWrapper(node, offset, filter)'],
+  },
+  {
+    file: 'epubcfi.js',
     marker: 'a skipped (reader inert) parent is passed through',
     anchors: ['let { parentNode } = node', 'filter(parentNode) === NodeFilter.FILTER_SKIP'],
   },

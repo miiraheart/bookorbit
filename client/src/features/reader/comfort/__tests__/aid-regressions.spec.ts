@@ -113,7 +113,7 @@ describe('line length limit reaches the renderer', () => {
             containerRef: ref(null),
             foliateView: ref(null),
             getRenderer: () => renderer,
-            getMediaActiveClass: () => null,
+            mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
             reapplyRenderer: () => readerState.applyToRenderer(renderer, api.rendererOptions()),
