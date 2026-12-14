@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount, type DOMWrapper } from '@vue/test-utils'
-import { setActivePinia, createPinia } from 'pinia'
+import { mount } from '@vue/test-utils'
 import type { CustomReaderTheme } from '@bookorbit/types'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
@@ -10,7 +9,7 @@ import HighlightColorPicker from '../components/HighlightColorPicker.vue'
 
 const FOCUS_RING = /focus-visible:ring-2|focus-within:ring-2/
 
-function hasFocusRing(el: DOMWrapper<Element>) {
+function hasFocusRing(el: { attributes: (name: string) => string | undefined }) {
   return FOCUS_RING.test(el.attributes('class') ?? '')
 }
 
@@ -55,7 +54,6 @@ describe('narration mini player', () => {
   afterEach(() => overlay.stop())
 
   it('gives every button a type, a name and a focus ring, and moves only when motion is allowed', () => {
-    setActivePinia(createPinia())
     const mo = Object.assign(new EventTarget(), {
       start: vi.fn<() => Promise<boolean>>(async () => true),
       pause: vi.fn<() => void>(),
@@ -65,7 +63,9 @@ describe('narration mini player', () => {
       prev: vi.fn<() => void>(),
       setRate: vi.fn<(rate: number) => void>(),
       setVolume: vi.fn<(volume: number) => void>(),
-    }) as FoliateMediaOverlay
+      unlock: vi.fn<() => void>(),
+      narratedChapter: vi.fn<() => null>(() => null),
+    }) satisfies FoliateMediaOverlay
     overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
     const buttons = wrapper.findAll('button')
