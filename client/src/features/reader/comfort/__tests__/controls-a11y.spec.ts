@@ -7,7 +7,7 @@ import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import CustomThemeEditor from '../components/CustomThemeEditor.vue'
 import HighlightColorPicker from '../components/HighlightColorPicker.vue'
 
-const FOCUS_RING = /focus-visible:ring-2|focus-within:ring-2/
+const FOCUS_RING = /focus-(visible|within):(ring-2|outline-2)/
 
 function hasFocusRing(el: { attributes: (name: string) => string | undefined }) {
   return FOCUS_RING.test(el.attributes('class') ?? '')
@@ -32,6 +32,16 @@ describe('highlight colour picker', () => {
     const picked = chosen.get('[data-testid="highlight-custom"]')
     expect(picked.attributes('data-selected')).toBe('true')
     expect(picked.attributes('style')).toContain('rgb(18, 52, 86)')
+  })
+
+  it('draws keyboard focus differently from the chosen ring', () => {
+    const wrapper = mount(HighlightColorPicker, { props: { modelValue: '#123456' } })
+    const custom = wrapper.get('[data-testid="highlight-custom"]').attributes('class') ?? ''
+    expect(custom).toMatch(/focus-within:outline-2/)
+    expect(custom).not.toMatch(/focus-within:ring-/)
+    const chosenSwatch = mount(HighlightColorPicker, { props: { modelValue: '#ffd54f' } }).get('button[aria-label="Yellow"]')
+    expect(chosenSwatch.attributes('class')).toMatch(/focus-visible:outline-2/)
+    expect(chosenSwatch.attributes('class')).not.toMatch(/focus-visible:ring-/)
   })
 })
 
