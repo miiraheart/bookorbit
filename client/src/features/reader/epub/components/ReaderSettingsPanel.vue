@@ -412,7 +412,7 @@ function variantLabel(variant: FontNamedInstance): string {
 
 const groupLabelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 const stepperButtonClass =
-  'flex h-10 flex-1 items-center justify-center rounded-lg border border-border font-serif text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent'
+  'flex h-10 flex-1 items-center justify-center rounded-lg border border-border font-serif text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55'
 </script>
 
 <template>
@@ -670,7 +670,7 @@ const stepperButtonClass =
             <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
                 :disabled="state.maxColumnCount <= COLUMN_MIN"
                 :aria-label="t('reader.settings.columnsFewer')"
                 @click="decreaseColumns"
@@ -680,7 +680,7 @@ const stepperButtonClass =
               <span class="w-6 text-center text-[13px] font-semibold tabular-nums text-foreground">{{ state.maxColumnCount }}</span>
               <button
                 type="button"
-                class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
                 :disabled="state.maxColumnCount >= COLUMN_MAX"
                 :aria-label="t('reader.settings.columnsMore')"
                 @click="increaseColumns"

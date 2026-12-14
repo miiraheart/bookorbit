@@ -416,3 +416,15 @@ describe('ReaderSettingsPanel', () => {
     })
   })
 })
+
+describe('ReaderSettingsPanel keyboard focus', () => {
+  it('shows a focus ring on every button, steppers included', () => {
+    const wrapper = mountPanel()
+    const buttons = wrapper.findAll('button')
+    expect(buttons.length).toBeGreaterThan(0)
+    const missing = buttons
+      .filter((button) => !/focus(-visible)?:(ring-2|ring-\[3px\]|outline-2)/.test(button.attributes('class') ?? ''))
+      .map((button) => button.attributes('aria-label') ?? button.attributes('role') ?? button.text())
+    expect(missing).toEqual([])
+  })
+})

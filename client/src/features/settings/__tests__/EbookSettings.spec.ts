@@ -185,4 +185,18 @@ describe('EbookSettings', () => {
     }
     wrapper.unmount()
   })
+
+  it('gives every button a type and a visible keyboard focus', async () => {
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+    const buttons = wrapper.findAll('button')
+    expect(buttons.length).toBeGreaterThan(4)
+    const missing = buttons
+      .filter(
+        (button) =>
+          button.attributes('type') !== 'button' || !/focus(-visible)?:(ring-2|ring-\[3px\]|outline-2)/.test(button.attributes('class') ?? ''),
+      )
+      .map((button) => button.attributes('aria-label') ?? (button.text() || button.html().slice(0, 120)))
+    expect(missing).toEqual([])
+  })
 })
