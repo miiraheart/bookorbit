@@ -59,13 +59,22 @@ export function narrationTimeLeft(clock: MediaOverlayClock | null, rate: number,
 }
 
 /**
+ * The one place a time becomes whole seconds on screen. Clock values are binary fractions, so a sum
+ * meant to be 600 can arrive as 600.0000000000001: settling to whole milliseconds first keeps that
+ * noise from adding a second.
+ */
+export function wholeSecondsUp(seconds: number): number {
+  return Math.max(0, Math.ceil(Math.round(seconds * 1000) / 1000))
+}
+
+/**
  * Whole seconds to show, from the one total and the time left. Both round up like
  * `formatNarrationClock`, and elapsed is what remains between them, so the three figures on screen
  * always add up.
  */
 export function wholeNarrationSeconds(total: number, left: number): { elapsed: number; left: number; total: number } {
-  const wholeTotal = Math.max(0, Math.ceil(total))
-  const wholeLeft = Math.min(wholeTotal, Math.max(0, Math.ceil(left)))
+  const wholeTotal = wholeSecondsUp(total)
+  const wholeLeft = Math.min(wholeTotal, wholeSecondsUp(left))
   return { elapsed: wholeTotal - wholeLeft, left: wholeLeft, total: wholeTotal }
 }
 
@@ -77,7 +86,7 @@ const SPOKEN_UNITS = [
 
 /** "1 hour, 2 minutes, and 5 seconds" in the reader's language, for screen readers. */
 export function formatNarrationSpoken(seconds: number): string {
-  let rest = Math.max(0, Math.ceil(seconds))
+  let rest = wholeSecondsUp(seconds)
   const parts: string[] = []
   for (const { unit, seconds: size } of SPOKEN_UNITS) {
     const count = Math.floor(rest / size)
@@ -89,7 +98,7 @@ export function formatNarrationSpoken(seconds: number): string {
 
 /** `1:02:05` or `4:07`, rounded up so the figure reaches 0:00 only when the audio does. */
 export function formatNarrationClock(seconds: number): string {
-  const whole = Math.max(0, Math.ceil(seconds))
+  const whole = wholeSecondsUp(seconds)
   const h = Math.floor(whole / 3600)
   const m = Math.floor((whole % 3600) / 60)
   const s = String(whole % 60).padStart(2, '0')

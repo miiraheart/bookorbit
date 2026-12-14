@@ -118,6 +118,41 @@ describe('book total from the chapter boundaries', () => {
   })
 })
 
+describe('figures shown never depend on float noise', () => {
+  const shown = (clock: MediaOverlayClock, rate: number) => {
+    const left = narrationTimeLeft(clock, rate, null)!
+    const book = wholeNarrationSeconds(left.bookTotal!, left.book!)
+    return { book, text: formatNarrationClock(book.total), left: formatNarrationClock(left.book!) }
+  }
+
+  it('shows the reported totals as whole minutes', () => {
+    expect(shown({ sectionIndex: 0, position: 0, duration: 348.81, before: 243.36, after: 7.83, total: null }, 1).text).toBe('10:00')
+    expect(shown({ sectionIndex: 0, position: 0.106, duration: 60.1, before: 0, after: 2999.9, total: null }, 1).text).toBe('51:00')
+  })
+
+  it('shows the exact total, wherever narration is, when the book lasts whole seconds at the speed', () => {
+    let seed = 7
+    const next = (max: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      return seed % max
+    }
+    for (let run = 0; run < 40000; run++) {
+      const speed = 25 * (2 + next(11))
+      const centiseconds = (1 + next(20000)) * speed
+      const duration = 1 + next(centiseconds - 1)
+      const before = next(centiseconds - duration + 1)
+      const after = centiseconds - duration - before
+      const position = next(duration + 1)
+      const clock = { sectionIndex: 0, position: position / 100, duration: duration / 100, before: before / 100, after: after / 100, total: null }
+      const result = shown(clock, speed / 100)
+      const expected = Math.ceil((before + duration + after) / speed)
+      expect(result.book.total).toBe(expected)
+      expect(result.book.elapsed + result.book.left).toBe(result.book.total)
+      expect(result.left).toBe(formatNarrationClock(result.book.left))
+    }
+  })
+})
+
 describe('wholeNarrationSeconds', () => {
   it('rounds so the shown elapsed and left always add up to the shown total', () => {
     expect(wholeNarrationSeconds(153.75, 123.5)).toEqual({ elapsed: 30, left: 124, total: 154 })
