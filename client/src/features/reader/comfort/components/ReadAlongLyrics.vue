@@ -158,12 +158,19 @@ watch(spokenId, () => void keepSpokenWordInView())
 
 watch(
   () => [props.chapter, currentIndex.value, followPaused.value, viewport.value, props.position, followTarget.value] as const,
-  async ([chapter, index, paused, height, position], previous) => {
+  async ([chapter, index, paused, height, position, target], previous) => {
     if (paused) return
     const sameChapter = chapter === previous?.[0]
     const moved = index !== previous?.[1] || height !== previous?.[3] || position !== previous?.[4]
+    const before = previous?.[5]
+    const measuredOnly = sameChapter && previous?.[2] === paused && !moved && target !== null && before !== null && before !== undefined
     await nextTick()
-    scrollToCurrent(sameChapter && previous?.[2] === paused && moved)
+    const el = scroller.value
+    const item = currentItem()
+    const tall = !!el && !!item && item.size > el.clientHeight * TALL_LINE_SHARE
+    // A tall sentence is followed word by word: when only a row measurement moved it, shift by the same amount so the spoken word stays where she sees it.
+    if (measuredOnly && tall && el) scrollTo(el, Math.max(0, el.scrollTop + target - before), false)
+    else scrollToCurrent(sameChapter && previous?.[2] === paused && moved)
   },
   { immediate: true },
 )

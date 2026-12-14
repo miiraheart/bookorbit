@@ -157,6 +157,42 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('keeps what she sees, spoken word included, when a row above a tall sentence grows after measuring', async () => {
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = []
+    class FakeResizeObserver {
+      targets: Element[] = []
+      constructor(callback: ResizeObserverCallback) {
+        observers.push({ callback, targets: this.targets })
+      }
+      observe(target: Element) {
+        this.targets.push(target)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
+    })
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+    scroller.scrollTop = 2100
+
+    const firstRow = wrapper.get('[data-index="0"]').element
+    const observer = observers.find((entry) => entry.targets.includes(firstRow))!
+    const entry = { target: firstRow, borderBoxSize: [{ blockSize: VIEW_HEIGHT * 2 + 60, inlineSize: 390 }] } as unknown as ResizeObserverEntry
+    observer.callback([entry], {} as ResizeObserver)
+    await flushPromises()
+
+    expect(scrollTo).toHaveBeenCalled()
+    expect(scrollTo.mock.calls.at(-1)![0].top).toBe(2160)
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('follows the spoken word through a sentence taller than the screen', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
