@@ -237,6 +237,20 @@ describe('books an old preset left on a light page', () => {
     reopened.close()
   })
 
+  it('keeps the account page after only the font is changed on such a book, after reopening', async () => {
+    saved({ isDark: true, themeName: 'sepia', overrideBookFormatting: false }, imprint)
+    const reader = await open()
+    await reader.look.applyUpdate({ fontFamily: 'Georgia, serif' })
+    reader.close()
+    expect(savedBookDelta()).not.toHaveProperty('themeName')
+    expect(savedBookDelta()).not.toHaveProperty('isDark')
+
+    const reopened = await open()
+    expect(reopened.state.isDark.value).toBe(true)
+    expect(reopened.state.themeName.value).toBe('sepia')
+    reopened.close()
+  })
+
   it('does not mark a preset or a typography change as a page choice', async () => {
     saved({ isDark: true, overrideBookFormatting: false }, imprint)
     const reader = await open()
