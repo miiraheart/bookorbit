@@ -424,9 +424,43 @@ describe('lyrics view', () => {
     const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
     await flushPromises()
     const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    let top = 0
+    Object.defineProperty(scroller.element, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = value
+      },
+    })
+    top = 300
     await scroller.trigger('scroll')
     expect(wrapper.emitted('update:followPaused')).toBeUndefined()
     await scroller.trigger('pointerdown', { clientX: 380 })
+    top = 600
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  it('keeps following while she only holds the pointer on the view and the voice moves it', async () => {
+    const wrapper = mountLyrics(chapterOf(20), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    let top = 0
+    Object.defineProperty(scroller.element, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = value
+      },
+    })
+    await scroller.trigger('pointerdown', { clientX: 10 })
+    await wrapper.setProps({ currentFragment: `${HREF}#s12-w0` })
+    await flushPromises()
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toBeUndefined()
+
+    top += 400
     await scroller.trigger('scroll')
     expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
     wrapper.unmount()

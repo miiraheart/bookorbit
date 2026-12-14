@@ -109,18 +109,23 @@ function prefersReducedMotion(): boolean {
 }
 
 let pendingTop: number | null = null
+/** Where the view last moved itself to: a scroll that lands there is the voice's, not her drag. */
+let ownTop: number | null = null
 
 function scrollTo(el: HTMLElement, top: number, smooth: boolean) {
   const behavior = smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
   const native = typeof el.scrollTo === 'function'
   pendingTop = native && behavior === 'smooth' ? top : null
+  ownTop = top
   if (native) el.scrollTo({ top, behavior })
   else el.scrollTop = top
 }
 
 function handleScroll() {
-  if (pendingTop !== null && scroller.value && Math.abs(scroller.value.scrollTop - pendingTop) <= 1) pendingTop = null
-  ownInput.onScroll()
+  const position = scroller.value?.scrollTop ?? 0
+  const ours = pendingTop !== null || (ownTop !== null && Math.abs(position - ownTop) <= 1)
+  if (pendingTop !== null && Math.abs(position - pendingTop) <= 1) pendingTop = null
+  if (!ours) ownInput.onScroll()
 }
 
 function handleScrollEnd() {
