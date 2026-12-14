@@ -73,7 +73,10 @@ function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => 
   const walker = doc.createTreeWalker(root.nodeType === 3 ? (root.parentNode ?? root) : root, NodeFilter.SHOW_TEXT)
   const piece = doc.createRange()
   let searched = 0
-  for (let node = walker.nextNode(); node && searched < FIRST_LINE_SEARCH_LIMIT; node = walker.nextNode()) {
+  // Start where the range does: far into a long chapter, the text before it is never measured.
+  walker.currentNode = range.startContainer
+  const first = range.startContainer.nodeType === 3 ? range.startContainer : walker.nextNode()
+  for (let node = first; node && searched < FIRST_LINE_SEARCH_LIMIT; node = walker.nextNode()) {
     if (!node.textContent?.trim() || !range.intersectsNode(node)) continue
     searched++
     piece.selectNodeContents(node)
