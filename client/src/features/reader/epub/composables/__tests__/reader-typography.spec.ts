@@ -223,4 +223,23 @@ describe('reader typography on body text', () => {
     expect(style('one').marginTop).toBe('0px')
     expect(style('two').marginTop).toBe('0px')
   })
+  it('draws the upright style an easy-reading font falls back to, over a publisher italic body', () => {
+    const state = useReaderState()
+    state.setFontFamily('BoComfortLexend, sans-serif')
+    state.setFontStyle('italic')
+
+    render(state, '<p id="para">Text</p>', 'body { font-style: italic; }')
+
+    expect(style('para').fontStyle).toBe('normal')
+  })
+
+  it('hyphenates unstyled div paragraphs when hyphenation is on, and leaves a section the book sets unhyphenated', () => {
+    const state = useReaderState()
+    state.setHyphenate(true)
+
+    render(state, '<div id="plain">Running text</div><section class="poem"><div id="poem">Verse</div></section>', '.poem { hyphens: none; }')
+
+    expect(style('plain').getPropertyValue('hyphens')).toBe('auto')
+    expect(style('poem').getPropertyValue('hyphens')).toBe('none')
+  })
 })

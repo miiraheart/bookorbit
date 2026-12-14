@@ -412,7 +412,9 @@ function selectVariant(variant: FontVariant) {
  * style it does offer takes over.
  */
 function variantUpdateFor(variants: FontVariant[]): Partial<ReaderState> {
-  if (variants.some((variant) => isSameVariant(variant, currentVariant.value))) return {}
+  // The saved style, not the one shown: an easy-reading font may show a saved italic as upright.
+  const saved: FontVariant = { weight: props.state.fontWeight, style: props.state.fontStyle }
+  if (variants.some((variant) => isSameVariant(variant, saved))) return {}
 
   const fallback = closestVariant(variants, currentVariant.value)
   return fallback ? { fontWeight: fallback.weight, fontStyle: fallback.style } : {}

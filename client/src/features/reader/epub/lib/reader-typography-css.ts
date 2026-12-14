@@ -1,5 +1,5 @@
 import { ALIGNMENT_PROBE_ATTRIBUTE, BOOK_BREAK_ATTRIBUTE } from './book-alignment'
-import { BODY_TEXT_BLOCKS, DIV_PARAGRAPHS, JOINED_TEXT_ATTRIBUTE, READER_SCOPE } from './text-blocks'
+import { BODY_TEXT_BLOCKS, DIV_PARAGRAPHS, DIV_TEXT_ROOT, JOINED_TEXT_ATTRIBUTE, READER_SCOPE } from './text-blocks'
 
 /** Running text in the reader's scope. */
 export const BODY_TEXT = `${READER_SCOPE} :is(${BODY_TEXT_BLOCKS})`
@@ -27,8 +27,8 @@ export function bodyTextRules(input: BodyTextInput): string {
     `${BODY_TEXT} { line-height: ${input.lineHeight} !important; }`,
     // Off wins over the book (soft hyphens included); on is only a default, so verse a book sets unhyphenated stays so.
     input.hyphenate
-      ? // Div paragraphs are left to inherit, so a section the book sets unhyphenated stays so.
-        'p, li, blockquote, dd { hyphens: auto; -webkit-hyphens: auto; }'
+      ? // Div paragraphs inherit it from the body, so a section the book sets unhyphenated stays so.
+        `p, li, blockquote, dd, :where(${DIV_TEXT_ROOT}) body { hyphens: auto; -webkit-hyphens: auto; }`
       : `${HYPHENATED_TEXT} { ${HYPHENS_OFF} }`,
   ]
   if (input.paragraphSpacing !== null) {

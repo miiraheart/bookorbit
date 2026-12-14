@@ -214,8 +214,9 @@ export function useReaderState() {
     const drawn = drawnVariant(ff, { weight: fw, style: fst })
     const bodyDeclarations = [
       ff && isSafeFontFamily(ff) ? `font-family: ${ff} !important;` : '',
-      drawn.weight === READER_STATE_DEFAULTS.fontWeight ? '' : `font-weight: ${drawn.weight} !important;`,
-      drawn.style === READER_STATE_DEFAULTS.fontStyle ? '' : `font-style: ${drawn.style} !important;`,
+      // Also written when the font's fallback differs from what was saved, so a publisher's body style cannot stand in.
+      drawn.weight === READER_STATE_DEFAULTS.fontWeight && drawn.weight === fw ? '' : `font-weight: ${drawn.weight} !important;`,
+      drawn.style === READER_STATE_DEFAULTS.fontStyle && drawn.style === fst ? '' : `font-style: ${drawn.style} !important;`,
     ].filter(Boolean)
 
     const inheritFamilyRule =

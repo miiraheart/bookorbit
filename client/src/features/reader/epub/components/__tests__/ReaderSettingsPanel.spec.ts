@@ -337,6 +337,15 @@ describe('ReaderSettingsPanel', () => {
       expect(styleChipLabels(wrapper)).toEqual(['Regular', 'Bold'])
     })
 
+    it('drops a saved italic it showed as upright when she picks a family that has no italic either', async () => {
+      const customFonts = makeCustomFonts([makeFamily('Plain', [makeFont({ weight: 400 }), makeFont({ id: 2, weight: 700 })])])
+      const wrapper = mountPanel({ state: makeState({ fontFamily: 'BoComfortLexend, sans-serif', fontStyle: 'italic' }), customFonts })
+
+      await buttonByText(wrapper, 'Plain')?.trigger('click')
+
+      expect(wrapper.emitted('update')?.[0]).toEqual([{ fontFamily: userCss('Plain'), fontWeight: 400, fontStyle: 'normal' }])
+    })
+
     it('shows a saved italic the easy-reading font cannot draw as its nearest style, without saving anything', () => {
       const wrapper = mountPanel({ state: makeState({ fontFamily: 'BoComfortLexend, sans-serif', fontStyle: 'italic' }) })
 
