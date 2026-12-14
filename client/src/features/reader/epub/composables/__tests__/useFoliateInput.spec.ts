@@ -101,6 +101,21 @@ describe('useFoliateInput', () => {
     input.cleanup()
   })
 
+  it('leaves the keys of a view laid over the page (the lyrics view) to that view', () => {
+    const next = vi.fn<() => void>()
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>())
+    const overlay = document.createElement('div')
+    overlay.setAttribute('data-reader-own-keys', '')
+    document.body.appendChild(overlay)
+
+    overlay.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+
+    expect(next).not.toHaveBeenCalled()
+    overlay.remove()
+    input.cleanup()
+  })
+
   it('ignores keyboard navigation while typing in editable inputs', () => {
     const prev = vi.fn<() => void>()
     const next = vi.fn<() => void>()

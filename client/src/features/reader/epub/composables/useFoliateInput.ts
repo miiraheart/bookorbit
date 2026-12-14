@@ -358,6 +358,8 @@ export function useFoliateInput(
   function handleKeydown(e: KeyboardEvent) {
     const target = (e.composedPath?.()[0] || e.target) as HTMLElement | null
     if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) return
+    // A view laid over the page (the lyrics view) handles its own keys; the page under it must not turn.
+    if (target?.closest?.('[data-reader-own-keys]')) return
     const view = getViewEl()
     if (!view) return
     if (e.key === 'ArrowLeft') {

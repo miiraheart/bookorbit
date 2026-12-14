@@ -241,8 +241,7 @@ function handleKeydown(event: KeyboardEvent) {
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
   if (SCROLL_KEYS.has(event.key)) {
-    // The view scrolls itself; the page's own keys would turn the book page instead (and refuse during narration).
-    // Space is not one of them: it plays and pauses, as everywhere in the reader.
+    // The view scrolls itself. Space is not one of them: it plays and pauses, as everywhere in the reader.
     event.stopPropagation()
     handleUserScroll()
     return
@@ -262,7 +261,8 @@ function handleKeydown(event: KeyboardEvent) {
     tabindex="-1"
     role="region"
     :aria-label="ct('readAlong.lyricsView')"
-    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 outline-none sm:px-10"
+    data-reader-own-keys
+    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/55 sm:px-10"
     :style="{ background: bg, color: fg }"
     data-testid="read-along-lyrics"
     @click="handleClick"

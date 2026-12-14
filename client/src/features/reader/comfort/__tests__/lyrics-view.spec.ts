@@ -378,6 +378,8 @@ describe('lyrics view', () => {
     await flushPromises()
     const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
     expect(scroller.getAttribute('tabindex')).toBe('-1')
+    expect(scroller.hasAttribute('data-reader-own-keys')).toBe(true)
+    expect(scroller.className).toMatch(/focus-visible:ring-2/)
     expect(document.activeElement).toBe(scroller)
 
     const playPause = vi.fn<(event: KeyboardEvent) => void>()
