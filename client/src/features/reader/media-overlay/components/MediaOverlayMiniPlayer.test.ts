@@ -46,7 +46,9 @@ describe('MediaOverlayMiniPlayer', () => {
     player.setRate(1.2)
     const wrapper = mount(MediaOverlayMiniPlayer)
 
-    mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 0, position: 0.07, duration: 600, before: null, after: null, total: null } }))
+    mo.dispatchEvent(
+      new CustomEvent('progress', { detail: { sectionIndex: 0, position: 0.07, duration: 600, before: null, after: null, total: null } }),
+    )
     await nextTick()
 
     expect(row(wrapper, 'chapter').elapsed).toBe('Chapter 0:00 / 8:20 · 0%')
