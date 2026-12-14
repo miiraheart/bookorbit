@@ -1962,4 +1962,14 @@ onUnmounted(() => {
 .fade-leave-to {
   opacity: 0;
 }
+@media (prefers-reduced-motion: reduce) {
+  .bookmark-fade-enter-active,
+  .bookmark-fade-leave-active,
+  .tts-resume-fade-enter-active,
+  .tts-resume-fade-leave-active,
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: none;
+  }
+}
 </style>

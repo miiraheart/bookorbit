@@ -158,7 +158,7 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
             :aria-label="props.isMediaOverlay ? t('reader.header.listenWithNarration') : t('reader.header.listenWithTts')"
             @click="emit('startTts')"
           >
-            <Headphones :size="18" :class="{ 'animate-pulse': props.isTtsActive }" />
+            <Headphones :size="18" :class="{ 'animate-pulse motion-reduce:animate-none': props.isTtsActive }" />
           </button>
         </TooltipTrigger>
         <TooltipContent>{{ ttsTooltip }}</TooltipContent>
