@@ -250,6 +250,19 @@ describe('narration highlight', () => {
     expect(bg('s')).toBe(CLEAR)
   })
 
+  it.each(['bold', 'underline', 'outline'] as const)(
+    'still marks the sentence in the %s style, with a faint dotted line instead of a fill',
+    (style) => {
+      const decoration = (id: string) => getComputedStyle(document.getElementById(id)!).textDecoration
+      render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word' })
+      expect(decoration('s')).toContain('dotted')
+      expect(bg('s')).toBe(CLEAR)
+
+      render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'word' })
+      expect(decoration('s')).not.toContain('dotted')
+    },
+  )
+
   it('finds the resume sentence of a non-ASCII id written percent-encoded', () => {
     document.body.innerHTML = '<p><span id="phrase-été">Été</span></p>'
     expect(narratedElementIn(document, 'chapitre.xhtml#phrase-%C3%A9t%C3%A9')?.textContent).toBe('Été')

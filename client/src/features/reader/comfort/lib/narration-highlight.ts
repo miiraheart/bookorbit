@@ -105,11 +105,16 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     `${strong.join(', ')} { ${strongDeclarations(style, t.color, t.strong)} }`,
   ]
   if (style === 'bold') rules.push(`${strong.map((s) => `${s} *:not(b.${BIONIC_CLASS})`).join(', ')} { font-weight: 700 !important; }`)
-  // Only the filled style has a strength to set, so only it tints the sentence around the word.
+  // Only the filled style has a strength to set, so only it tints the sentence around the word. The
+  // other styles mark the sentence with a faint dotted line: no fill, so the text keeps its contrast.
   if (unit === 'sentence-word' && style === 'filled') {
     rules.push(
       `${at(`${sentence}:not(${active})`)} { background-color: ${t.soft} !important; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
       `${at(`${sentence} ${active}`)} { background-color: ${t.strongOnSoft} !important; }`,
+    )
+  } else if (unit === 'sentence-word') {
+    rules.push(
+      `${at(`${sentence}:not(${active})`)} { text-decoration: underline dotted ${t.color} 0.08em !important; text-underline-offset: 0.3em !important; text-decoration-skip-ink: none; }`,
     )
   }
   if (unit === 'sentence') {
