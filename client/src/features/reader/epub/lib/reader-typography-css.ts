@@ -26,7 +26,8 @@ export function bodyTextRules(input: BodyTextInput): string {
     `${BODY_TEXT} { line-height: ${input.lineHeight} !important; }`,
     // Off wins over the book (soft hyphens included); on is only a default, so verse a book sets unhyphenated stays so.
     input.hyphenate
-      ? `p, li, blockquote, dd, div:where([${DIV_PARAGRAPH_ATTRIBUTE}]) { hyphens: auto; -webkit-hyphens: auto; }`
+      ? // Div paragraphs are left to inherit, so a section the book sets unhyphenated stays so.
+        'p, li, blockquote, dd { hyphens: auto; -webkit-hyphens: auto; }'
       : `${HYPHENATED_TEXT} { ${HYPHENS_OFF} }`,
   ]
   if (input.paragraphSpacing !== null) {
@@ -38,7 +39,13 @@ export function bodyTextRules(input: BodyTextInput): string {
       `:is(p, div:where([${DIV_PARAGRAPH_ATTRIBUTE}]))${outsideHeaders} { margin-block-start: 0; }`,
     )
   }
-  if (input.letterSpacing !== null) rules.push(`${BODY_TEXT}:not(${JOINED_SCRIPT}) { letter-spacing: ${input.letterSpacing}em !important; }`)
+  if (input.letterSpacing !== null) {
+    rules.push(
+      `${BODY_TEXT} { letter-spacing: ${input.letterSpacing}em !important; }`,
+      // After the rule above and as specific, and on any element, so joined text inside spaced text does not inherit it.
+      `${READER_SCOPE} :is(${JOINED_SCRIPT}) { letter-spacing: normal !important; }`,
+    )
+  }
   if (input.wordSpacing !== null) rules.push(`${BODY_TEXT} { word-spacing: ${input.wordSpacing}em !important; }`)
   if (input.textIndent !== null) {
     rules.push(

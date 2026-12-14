@@ -77,6 +77,17 @@ describe('reader typography on body text', () => {
     expect(style('persian').letterSpacing).not.toBe('1.6px')
     expect(style('arabic').wordSpacing).toBe('3.2px')
   })
+
+  it('keeps Arabic inside spaced English text joined too, where it would inherit the spacing', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+
+    render(state, '<blockquote id="quote"><p id="inner" lang="ar">نص</p></blockquote><p id="para">Word <span id="word" lang="ar">نص</span></p>')
+
+    expect(style('quote').letterSpacing).toBe('1.6px')
+    expect(style('inner').letterSpacing).not.toBe('1.6px')
+    expect(style('word').letterSpacing).not.toBe('1.6px')
+  })
   it('sets text without hyphens under plain alignment, even with hyphenation on', () => {
     const state = useReaderState()
     state.setHyphenate(true)
@@ -124,9 +135,14 @@ describe('reader typography on body text', () => {
     const state = useReaderState()
     state.setHyphenate(true)
 
-    render(state, '<div class="verse"><p id="verse">Line</p></div><p id="prose">Prose</p>', '.verse p { hyphens: none; }')
+    render(
+      state,
+      '<div class="verse"><p id="verse">Line</p></div><section class="poem"><div id="poem">Verse set as a div</div></section><p id="prose">Prose</p>',
+      '.verse p { hyphens: none; } .poem { hyphens: none; }',
+    )
 
     expect(style('verse').getPropertyValue('hyphens')).toBe('none')
+    expect(style('poem').getPropertyValue('hyphens')).toBe('none')
     expect(style('prose').getPropertyValue('hyphens')).toBe('auto')
   })
 
