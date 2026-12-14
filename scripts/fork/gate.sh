@@ -112,8 +112,8 @@ database_cases() {
       entry=$(awk -F'\t' -v f="$f" -v t="$t" '$1 == f && $2 == t {print $3 ": " $4}' "$list")
       if [ -n "$entry" ]; then echo "[LISTED] $f > $t ($entry)"; else echo "[FAIL] $f > $t"; ok=0; fi
     done < "$dir/$name.failed"
-    awk -F'\t' -v f="$f" '$1 == f && $2 != "*" {print $2}' "$list" | while IFS= read -r t; do
-      grep -qxF "$t" "$dir/$name.failed" || echo "[NOTE] $f > $t is listed but passed: remove it from $list"
+    awk -F'\t' -v f="$f" '$1 == f && $2 != "*" {print $2 "\t" $3 ": " $4}' "$list" | while IFS=$'\t' read -r t why; do
+      grep -qxF "$t" "$dir/$name.failed" || echo "[NOTE] $f > $t is listed and passed this run ($why): remove the entry once it passes every run"
     done
   done
   echo "Database Test Files $files run, Tests $total, failed $failures (listed failures excepted: see above)"
