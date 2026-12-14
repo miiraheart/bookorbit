@@ -123,6 +123,27 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(closed!.items.map((item) => [item.status, item.halves[0]?.reason])).toEqual([['done', 'selfServeLimit']]);
   });
 
+  it('counts the items of a batch still open, and tells a stopped batch from a finished one', async () => {
+    const owner = await user('progress');
+    const batch = await bulk.createBatch(owner, 'ebook', [
+      { key: 'p1', title: 'P1' },
+      { key: 'p2', title: 'P2' },
+    ]);
+    const [p1, p2] = (await bulk.findBatch(batch))!.items;
+    expect(await bulk.batchProgress(batch)).toEqual({ open: 2, stoppedReason: null });
+
+    await bulk.markRunning(p1!.id);
+    await bulk.finishItem(p1!.id, [], null);
+    expect(await bulk.batchProgress(batch)).toEqual({ open: 1, stoppedReason: null });
+
+    await bulk.finishItem(p2!.id, [], null);
+    expect(await bulk.batchProgress(batch)).toEqual({ open: 0, stoppedReason: null });
+
+    const stopped = await bulk.createBatch(owner, 'ebook', [{ key: 'p3', title: 'P3' }]);
+    await bulk.stopBatch(stopped, 'selfServeLimit', () => []);
+    expect(await bulk.batchProgress(stopped)).toEqual({ open: 0, stoppedReason: 'selfServeLimit' });
+  });
+
   it('takes turns between batches: the next queued item is the earliest position of any batch', async () => {
     const owner = await user('turns');
     const other = await user('turns-other');

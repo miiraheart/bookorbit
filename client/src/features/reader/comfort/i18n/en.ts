@@ -6,7 +6,6 @@ export const EN = {
     paleBlue: 'Pale blue',
     softGrey: 'Soft grey',
     warmNight: 'Warm night',
-    custom: 'Your themes',
   },
   fonts: {
     title: 'Easy-reading fonts',
@@ -36,7 +35,6 @@ export const EN = {
     spacingWide: 'Wide',
     spacingWider: 'Wider',
     lineLength: 'Maximum line length',
-    lineLengthOff: 'No limit',
     lineLengthValue: '{count} characters',
     lineLengthLimit: 'Limit line length',
   },
@@ -47,7 +45,6 @@ export const EN = {
     sleep: 'Sleep timer when read-along starts',
     sleepOff: 'Off',
     sleepValue: '{count} min',
-    highlight: 'Highlight',
     highlightColor: 'Highlight colour',
     highlightThemeColor: 'Theme',
     highlightCustomColor: 'Pick a colour',

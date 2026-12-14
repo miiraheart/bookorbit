@@ -7,19 +7,18 @@ import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
 installBulkRequestMessages()
 
 /** Enters or leaves select mode on a page of books. */
-defineProps<{ selecting: boolean }>()
+const props = defineProps<{ selecting: boolean }>()
 const emit = defineEmits<{ start: []; stop: [] }>()
 const { t } = useI18n()
+
+function handleClick() {
+  if (props.selecting) emit('stop')
+  else emit('start')
+}
 </script>
 
 <template>
-  <Button
-    variant="outline"
-    size="sm"
-    :aria-pressed="selecting"
-    data-testid="bulk-select-toggle"
-    @click="selecting ? emit('stop') : emit('start')"
-  >
+  <Button variant="outline" size="sm" :aria-pressed="selecting" data-testid="bulk-select-toggle" @click="handleClick">
     <component :is="selecting ? X : ListChecks" class="size-4" aria-hidden="true" />
     {{ selecting ? t(`${BULK_REQUEST_MESSAGE_ROOT}.done`) : t(`${BULK_REQUEST_MESSAGE_ROOT}.select`) }}
   </Button>

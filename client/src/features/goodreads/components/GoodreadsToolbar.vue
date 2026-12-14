@@ -27,6 +27,22 @@ const {
 function handleCancelRemove() {
   removeTarget.value = null
 }
+
+function handleGridView() {
+  props.page.setViewMode('grid')
+}
+
+function handleListView() {
+  props.page.setViewMode('list')
+}
+
+function handleBulkRequest() {
+  props.page.handleBulkRequest()
+}
+
+function handleOpenCancelConfirm() {
+  props.page.setCancelConfirmOpen(true)
+}
 </script>
 
 <template>
@@ -116,7 +132,7 @@ function handleCancelRemove() {
           :title="gt('viewGrid')"
           :class="page.viewMode === 'grid' ? 'bg-accent' : ''"
           data-testid="goodreads-view-grid"
-          @click="page.setViewMode('grid')"
+          @click="handleGridView"
         >
           <LayoutGrid class="size-3.5" aria-hidden="true" />
         </Button>
@@ -128,7 +144,7 @@ function handleCancelRemove() {
           :title="gt('viewList')"
           :class="page.viewMode === 'list' ? 'bg-accent' : ''"
           data-testid="goodreads-view-list"
-          @click="page.setViewMode('list')"
+          @click="handleListView"
         >
           <List class="size-3.5" aria-hidden="true" />
         </Button>
@@ -150,7 +166,7 @@ function handleCancelRemove() {
       </label>
       <span class="text-xs text-muted-foreground">{{ gt('selected', { count: page.selectedRows.length }) }}</span>
       <div class="ml-auto flex items-center gap-2">
-        <Button size="sm" :disabled="page.bulkBusy || !page.canBulkRequest" data-testid="goodreads-bulk-request" @click="page.handleBulkRequest()">
+        <Button size="sm" :disabled="page.bulkBusy || !page.canBulkRequest" data-testid="goodreads-bulk-request" @click="handleBulkRequest">
           <BookPlus class="size-3.5" aria-hidden="true" />{{ gt('bulkRequest') }}
         </Button>
         <Button
@@ -158,7 +174,7 @@ function handleCancelRemove() {
           variant="outline"
           :disabled="page.bulkBusy || page.bulkCancelIds.length === 0"
           data-testid="goodreads-bulk-cancel"
-          @click="page.setCancelConfirmOpen(true)"
+          @click="handleOpenCancelConfirm"
         >
           <XCircle class="size-3.5" aria-hidden="true" />{{ gt('bulkCancel') }}
         </Button>

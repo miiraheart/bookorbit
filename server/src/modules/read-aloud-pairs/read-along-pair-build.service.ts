@@ -55,12 +55,13 @@ export class ReadAlongPairBuildService {
    */
   async buildIfAutomatic(source: PairBuildSource, user: RequestUser): Promise<void> {
     const event = 'read_along.auto_build';
+    const startedAt = Date.now();
     try {
       const { autoBuildPairs } = await this.preferences.getReadAloudPreferences(user.id);
       if (autoBuildPairs !== true) return;
       const job = await this.build(source, user);
       this.logger.log(
-        `[${event}] [end] jobId=${job.id} bookId=${source.audiobookBookId} ebookBookId=${source.ebookBookId} userId=${user.id} - read-along queued for a new pair`,
+        `[${event}] [end] jobId=${job.id} bookId=${source.audiobookBookId} ebookBookId=${source.ebookBookId} userId=${user.id} durationMs=${Date.now() - startedAt} - read-along queued for a new pair`,
       );
     } catch (error) {
       if (error instanceof BadRequestException && errorCodeOf(error) === READ_ALOUD_LANGUAGE_REQUIRED_ERROR) {
@@ -68,7 +69,7 @@ export class ReadAlongPairBuildService {
       }
       const expected = error instanceof ConflictException || error instanceof BadRequestException || error instanceof ServiceUnavailableException;
       const message = sanitizeLogValue(error instanceof Error ? error.message : String(error));
-      const line = `[${event}] [fail] bookId=${source.audiobookBookId} userId=${user.id} errorClass=${error instanceof Error ? error.name : 'Error'} error="${message}" - read-along not queued for the new pair`;
+      const line = `[${event}] [fail] bookId=${source.audiobookBookId} userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${message}" - read-along not queued for the new pair`;
       if (expected) this.logger.log(line);
       else this.logger.warn(line);
     }

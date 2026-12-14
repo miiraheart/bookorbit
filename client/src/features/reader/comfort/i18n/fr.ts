@@ -7,7 +7,6 @@ export const FR: typeof EN = {
     paleBlue: 'Bleu pâle',
     softGrey: 'Gris doux',
     warmNight: 'Nuit chaude',
-    custom: 'Vos thèmes',
   },
   fonts: {
     title: 'Polices faciles à lire',
@@ -37,7 +36,6 @@ export const FR: typeof EN = {
     spacingWide: 'Large',
     spacingWider: 'Très large',
     lineLength: 'Longueur de ligne maximale',
-    lineLengthOff: 'Sans limite',
     lineLengthValue: '{count} caractères',
     lineLengthLimit: 'Limiter la longueur des lignes',
   },
@@ -48,7 +46,6 @@ export const FR: typeof EN = {
     sleep: 'Minuteur au lancement de la lecture accompagnée',
     sleepOff: 'Désactivé',
     sleepValue: '{count} min',
-    highlight: 'Surlignage',
     highlightColor: 'Couleur du surlignage',
     highlightThemeColor: 'Thème',
     highlightCustomColor: 'Choisir une couleur',

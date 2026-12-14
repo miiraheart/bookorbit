@@ -44,9 +44,4 @@ export class BookCompletionController {
   list(@CurrentUser() user: RequestUser) {
     return this.completions.list(user);
   }
-
-  @Get(':id')
-  get(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: RequestUser) {
-    return this.completions.get(id, user);
-  }
 }

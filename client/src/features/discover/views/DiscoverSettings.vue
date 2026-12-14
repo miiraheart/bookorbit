@@ -83,7 +83,11 @@ function stats(source: DiscoverSourceStatus): string {
   if (!source.available) return dt('sources.notConnected')
   if (source.needsKey) return dt('sources.needsKey')
   const read = source.lastSuccessAt ? dt('sources.lastRead', { date: formatDate(new Date(source.lastSuccessAt)) }) : dt('sources.neverRead')
-  return [read, dt('sources.items', { items: formatNumber(source.items), feeds: source.feeds }), dt('sources.requests', { count: source.requestsPerNight })].join(' · ')
+  return [
+    read,
+    dt('sources.items', { items: formatNumber(source.items), feeds: source.feeds }),
+    dt('sources.requests', { count: source.requestsPerNight }),
+  ].join(' · ')
 }
 
 function entriesOf(kind: HiddenKind): DiscoverHiddenEntry[] {
@@ -92,6 +96,14 @@ function entriesOf(kind: HiddenKind): DiscoverHiddenEntry[] {
 
 function unhide(kind: HiddenKind, key: string): void {
   void hidden.unhide(kind, key).catch((reason: unknown) => toast.error(errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.hidden.failed`)))
+}
+
+function handleSaveGoogleKey() {
+  void save(sources.value, googleKey.value)
+}
+
+function handleRemoveGoogleKey() {
+  void save(sources.value, '')
 }
 </script>
 
@@ -104,17 +116,29 @@ function unhide(kind: HiddenKind, key: string): void {
         <p class="settings-hint">{{ dt('sources.hint') }}</p>
       </div>
       <ol class="divide-y divide-border">
-        <li v-for="(source, index) in sources" :key="source.key" class="flex items-start gap-3 px-4 py-3 md:px-5" :data-testid="`discover-source-${source.key}`">
+        <li
+          v-for="(source, index) in sources"
+          :key="source.key"
+          class="flex items-start gap-3 px-4 py-3 md:px-5"
+          :data-testid="`discover-source-${source.key}`"
+        >
           <span class="w-5 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{{ source.priority }}</span>
           <div class="min-w-0 flex-1">
             <p class="text-sm font-medium">{{ dt(`sources.names.${source.key}`) }}</p>
             <p class="text-xs text-muted-foreground">{{ stats(source) }}</p>
-            <p v-if="source.key === 'apple-fr'" class="text-xs text-muted-foreground" data-testid="discover-source-private">{{ dt('sources.privateUse') }}</p>
+            <p v-if="source.key === 'apple-fr'" class="text-xs text-muted-foreground" data-testid="discover-source-private">
+              {{ dt('sources.privateUse') }}
+            </p>
             <p v-if="source.slow" class="text-xs text-muted-foreground" data-testid="discover-source-slow">{{ dt('sources.slow') }}</p>
-            <p v-if="source.stoppedUntil" class="text-xs text-amber-700 dark:text-amber-400" data-testid="discover-source-stopped">
+            <p v-if="source.stoppedUntil" class="text-xs text-warning" data-testid="discover-source-stopped">
               {{ dt('sources.stopped', { date: formatDateTime(new Date(source.stoppedUntil)), reason: source.stopReason ?? '' }) }}
             </p>
-            <form v-if="source.key === 'google-books' && source.needsKey" class="mt-1.5 flex gap-2" data-testid="discover-google-key" @submit.prevent="save(sources, googleKey)">
+            <form
+              v-if="source.key === 'google-books' && source.needsKey"
+              class="mt-1.5 flex gap-2"
+              data-testid="discover-google-key"
+              @submit.prevent="handleSaveGoogleKey"
+            >
               <input
                 v-model="googleKey"
                 type="text"
@@ -123,31 +147,58 @@ function unhide(kind: HiddenKind, key: string): void {
                 :placeholder="dt('sources.keyPlaceholder')"
                 :aria-label="dt('sources.keyLabel')"
               />
-              <button type="submit" class="h-8 rounded-md border border-input px-3 text-sm hover:bg-muted disabled:opacity-50" :disabled="saving || !googleKey.trim()">
+              <button
+                type="submit"
+                class="h-8 rounded-md border border-input px-3 text-sm hover:bg-muted disabled:opacity-50"
+                :disabled="saving || !googleKey.trim()"
+              >
                 {{ dt('sources.keySave') }}
               </button>
             </form>
             <p v-else-if="source.key === 'google-books'" class="text-xs text-muted-foreground" data-testid="discover-google-key-set">
               {{ dt('sources.keySet') }}
-              <button type="button" class="ml-1 underline hover:text-foreground" :disabled="saving" @click="save(sources, '')">{{ dt('sources.keyRemove') }}</button>
+              <button type="button" class="ml-1 underline hover:text-foreground" :disabled="saving" @click="handleRemoveGoogleKey">
+                {{ dt('sources.keyRemove') }}
+              </button>
             </p>
-            <p v-if="source.lastError" class="text-xs text-destructive" data-testid="discover-source-error">{{ dt('sources.lastError', { error: source.lastError }) }}</p>
+            <p v-if="source.lastError" class="text-xs text-destructive" data-testid="discover-source-error">
+              {{ dt('sources.lastError', { error: source.lastError }) }}
+            </p>
           </div>
           <div class="flex shrink-0 items-center gap-1">
-            <button type="button" class="rounded p-1 hover:bg-muted disabled:opacity-40" :disabled="saving || index === 0" :aria-label="dt('sources.up')" @click="move(index, -1)">
+            <button
+              type="button"
+              class="rounded p-1 hover:bg-muted disabled:opacity-40"
+              :disabled="saving || index === 0"
+              :aria-label="dt('sources.up')"
+              @click="move(index, -1)"
+            >
               <ArrowUp class="size-4" aria-hidden="true" />
             </button>
-            <button type="button" class="rounded p-1 hover:bg-muted disabled:opacity-40" :disabled="saving || index === sources.length - 1" :aria-label="dt('sources.down')" @click="move(index, 1)">
+            <button
+              type="button"
+              class="rounded p-1 hover:bg-muted disabled:opacity-40"
+              :disabled="saving || index === sources.length - 1"
+              :aria-label="dt('sources.down')"
+              @click="move(index, 1)"
+            >
               <ArrowDown class="size-4" aria-hidden="true" />
             </button>
-            <ToggleSwitch :model-value="source.enabled" :disabled="saving || !source.available" :aria-label="dt(`sources.names.${source.key}`)" @update:model-value="toggle(index, $event)" />
+            <ToggleSwitch
+              :model-value="source.enabled"
+              :disabled="saving || !source.available"
+              :aria-label="dt(`sources.names.${source.key}`)"
+              @update:model-value="toggle(index, $event)"
+            />
           </div>
         </li>
       </ol>
-      <p v-if="saving" class="flex items-center gap-1.5 px-4 pb-3 text-xs text-muted-foreground md:px-5"><Loader2 class="size-3 animate-spin" aria-hidden="true" />{{ dt('sources.saving') }}</p>
+      <p v-if="saving" class="flex items-center gap-1.5 px-4 pb-3 text-xs text-muted-foreground md:px-5">
+        <Loader2 class="size-3 animate-spin" aria-hidden="true" />{{ dt('sources.saving') }}
+      </p>
     </section>
 
-    <section v-for="kind in (['authors', 'books', 'lists'] as const)" :key="kind" class="settings-card" :data-testid="`discover-hidden-${kind}`">
+    <section v-for="kind in ['authors', 'books', 'lists'] as const" :key="kind" class="settings-card" :data-testid="`discover-hidden-${kind}`">
       <div class="px-4 py-3.5 md:px-5 md:py-4">
         <p class="settings-label">{{ dt(`hidden.${kind}Title`) }}</p>
         <p class="settings-hint">{{ dt(`hidden.${kind}Hint`) }}</p>
@@ -159,7 +210,12 @@ function unhide(kind: HiddenKind, key: string): void {
             <p class="truncate text-sm">{{ entry.label }}</p>
             <p class="text-xs text-muted-foreground">{{ dt('hidden.since', { date: formatDate(new Date(entry.hiddenAt)) }) }}</p>
           </div>
-          <button type="button" class="h-8 shrink-0 rounded-md border border-input px-3 text-sm hover:bg-muted" data-testid="discover-unhide" @click="unhide(kind, entry.key)">
+          <button
+            type="button"
+            class="h-8 shrink-0 rounded-md border border-input px-3 text-sm hover:bg-muted"
+            data-testid="discover-unhide"
+            @click="unhide(kind, entry.key)"
+          >
             {{ dt('hidden.unhide') }}
           </button>
         </li>

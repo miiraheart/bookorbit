@@ -123,6 +123,3 @@ export interface BookCompletion {
   reason: string | null;
   updatedAt: string;
 }
-
-/** The read-along setting: build one for every new ebook and audiobook pair. */
-export const READ_ALONG_AUTO_BUILD_SETTING_KEY = "read_along_auto_build_pairs";

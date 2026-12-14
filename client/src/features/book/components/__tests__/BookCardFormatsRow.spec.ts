@@ -45,12 +45,12 @@ describe('BookCardFormatsRow', () => {
     expect(label).toContain('English')
   })
 
-  it('leads with the green read-along icon when the pair is built', () => {
+  it('leads with the read-along icon in the success colour when the pair is built', () => {
     const wrapper = mountRow({ ownKeys: ['epub', 'm4b'], readAlongReady: true })
 
     const badges = wrapper.findAll('[data-testid="card-badge"]')
     expect(badges[0]!.attributes('aria-label')).toBe('Read-along ready')
-    expect(badges[0]!.find('[data-testid="card-read-along"]').classes()).toContain('bg-emerald-600')
+    expect(badges[0]!.find('[data-testid="card-read-along"]').classes()).toContain('bg-success')
     expect(badges[0]!.find('svg[data-icon="read-along"]').exists()).toBe(true)
     expect(chips(wrapper)).toEqual([
       ['ebook', 'EPUB'],

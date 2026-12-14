@@ -12,6 +12,11 @@ export function reasonCode(reason: string | null): string | null {
   return reason.split(':')[0]!.trim() || null
 }
 
+/** The services write their own sentences in English: one is shown only on a page read in English, never inside translated text. */
+export function serverSentence(sentence: string | null, locale: string): string | null {
+  return sentence && locale.toLowerCase().startsWith('en') ? sentence : null
+}
+
 export function reasonDetail(reason: string | null): string | null {
   if (!reason) return null
   const at = reason.indexOf(':')

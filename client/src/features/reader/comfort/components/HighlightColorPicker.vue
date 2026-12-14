@@ -16,6 +16,10 @@ function onPick(event: Event) {
   const value = (event.target as HTMLInputElement).value.toLowerCase()
   if (isHexColor(value)) emit('update:modelValue', value)
 }
+
+function handleThemeColor() {
+  emit('update:modelValue', null)
+}
 </script>
 
 <template>
@@ -27,7 +31,7 @@ function onPick(event: Event) {
         class="h-8 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
         :class="modelValue === null ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-foreground hover:bg-muted'"
         :aria-pressed="modelValue === null"
-        @click="emit('update:modelValue', null)"
+        @click="handleThemeColor"
       >
         {{ ct('readAlong.highlightThemeColor') }}
       </button>

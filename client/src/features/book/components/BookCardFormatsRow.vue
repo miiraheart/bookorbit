@@ -47,7 +47,7 @@ function kindTooltip(entry: CardFormatKind): string {
     data-testid="card-formats-row"
   >
     <CardBadgeTip v-if="readAlongReady" :label="t(readAlongMarkKey('ready'))">
-      <span class="flex h-4 items-center justify-center rounded-xs bg-emerald-600 px-1 text-white shadow-sm" data-testid="card-read-along">
+      <span class="flex h-4 items-center justify-center rounded-xs bg-success px-1 text-success-foreground shadow-sm" data-testid="card-read-along">
         <ReadAlongIcon :size="13" />
       </span>
     </CardBadgeTip>
@@ -60,7 +60,9 @@ function kindTooltip(entry: CardFormatKind): string {
       >
         <component :is="KIND_ICONS[entry.kind]" class="size-2.5 shrink-0" :stroke-width="2.5" aria-hidden="true" />
         <span>{{ formatKeyCode(entry.lead) }}</span>
-        <span v-if="entry.extra > 0" class="opacity-90" data-testid="card-format-more">{{ t('book.card.badges.more', { count: formatNumber(entry.extra) }) }}</span>
+        <span v-if="entry.extra > 0" class="opacity-90" data-testid="card-format-more">{{
+          t('book.card.badges.more', { count: formatNumber(entry.extra) })
+        }}</span>
       </span>
     </CardBadgeTip>
   </span>

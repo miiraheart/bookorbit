@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { COMFORT_FONTS, MAX_LINE_CHARS_MAX, MAX_LINE_CHARS_MIN, findComfortFont, type EpubComfortSettings, type EpubReaderSettings } from '@bookorbit/types'
+import {
+  COMFORT_FONTS,
+  MAX_LINE_CHARS_MAX,
+  MAX_LINE_CHARS_MIN,
+  findComfortFont,
+  type EpubComfortSettings,
+  type EpubReaderSettings,
+} from '@bookorbit/types'
 import { Brain, Glasses } from '@lucide/vue'
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
 import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSegmentedControl.vue'
@@ -43,6 +50,26 @@ function setSpacing(id: string) {
 
 function setLineLimit(on: boolean) {
   emit('updateComfort', { maxLineChars: on ? DEFAULT_LINE_CHARS : null })
+}
+
+function setMaxLineChars(maxLineChars: number) {
+  emit('updateComfort', { maxLineChars })
+}
+
+function setBionicReading(bionicReading: boolean) {
+  emit('updateComfort', { bionicReading })
+}
+
+function setReadingRuler(readingRuler: boolean) {
+  emit('updateComfort', { readingRuler })
+}
+
+function setLineFocus(lineFocus: boolean) {
+  emit('updateComfort', { lineFocus })
+}
+
+function setPlainAlignment(plainAlignment: boolean) {
+  emit('updateComfort', { plainAlignment })
 }
 
 const presets = computed(() => [
@@ -98,25 +125,25 @@ const presets = computed(() => [
         :model-value="comfort.bionicReading"
         :label="ct('aids.bionic')"
         :hint="ct('aids.bionicHint')"
-        @update:model-value="emit('updateComfort', { bionicReading: $event })"
+        @update:model-value="setBionicReading"
       />
       <ComfortToggleRow
         :model-value="comfort.readingRuler"
         :label="ct('aids.ruler')"
         :hint="ct('aids.rulerHint')"
-        @update:model-value="emit('updateComfort', { readingRuler: $event })"
+        @update:model-value="setReadingRuler"
       />
       <ComfortToggleRow
         :model-value="comfort.lineFocus"
         :label="ct('aids.lineFocus')"
         :hint="ct('aids.lineFocusHint')"
-        @update:model-value="emit('updateComfort', { lineFocus: $event })"
+        @update:model-value="setLineFocus"
       />
       <ComfortToggleRow
         :model-value="comfort.plainAlignment"
         :label="ct('aids.plainAlignment')"
         :hint="ct('aids.plainAlignmentHint')"
-        @update:model-value="emit('updateComfort', { plainAlignment: $event })"
+        @update:model-value="setPlainAlignment"
       />
     </div>
 
@@ -135,7 +162,7 @@ const presets = computed(() => [
         :step="5"
         :label="ct('aids.lineLength')"
         :display-value="ct('aids.lineLengthValue', { count: comfort.maxLineChars })"
-        @update:model-value="emit('updateComfort', { maxLineChars: $event })"
+        @update:model-value="setMaxLineChars"
       />
     </div>
   </div>

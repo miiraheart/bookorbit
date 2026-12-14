@@ -10,6 +10,10 @@ import { BULK_REQUEST_MESSAGE_ROOT } from '../i18n'
 defineProps<{ selecting: boolean; selected: boolean; title: string }>()
 const emit = defineEmits<{ toggle: [] }>()
 const { t } = useI18n()
+
+function handleToggle() {
+  emit('toggle')
+}
 </script>
 
 <template>
@@ -24,7 +28,7 @@ const { t } = useI18n()
       class="absolute inset-0 z-10 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       :class="selected ? 'bg-primary/10 ring-2 ring-primary' : 'hover:bg-muted/50'"
       data-testid="bulk-selectable"
-      @click.stop.prevent="emit('toggle')"
+      @click.stop.prevent="handleToggle"
     >
       <span
         class="absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-md border shadow-sm"

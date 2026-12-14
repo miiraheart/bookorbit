@@ -60,7 +60,6 @@ export const EN = {
   completions: {
     title: 'Complete books',
     description: 'Each book asked for complete: its ebook and audiobook, linked, paired and made into a read-along.',
-    empty: 'Nothing asked for complete yet.',
     ebook: 'Ebook',
     audiobook: 'Audiobook',
     paired: 'Paired',
@@ -116,12 +115,10 @@ export const EN = {
       READ_ALONG_CANCELLED: 'The read-along was cancelled.',
       EXPIRED: 'Given up: it was still not finished a month after it was asked for. Ask again to start over.',
     },
-    openBook: 'Open book',
   },
   autoBuild: {
     label: 'Build read-along automatically for new ebook+audiobook pairs',
     hint: 'Every time you pair an ebook with an audiobook, its read-along is queued. Pairs made before you turn this on are left alone.',
-    saved: 'Saved',
     failed: 'Could not save the setting',
   },
 }

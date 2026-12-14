@@ -35,6 +35,18 @@ const flowOptions = computed(() => [
 function look(patch: Partial<ReaderState>) {
   props.controller.updateLook(patch)
 }
+
+function setFontSize(size: number) {
+  look({ fontSize: Math.round(size) })
+}
+
+function setPages(value: string) {
+  look({ maxColumnCount: Number(value) })
+}
+
+function setFlow(value: string) {
+  look({ flow: value as ReaderState['flow'] })
+}
 </script>
 
 <template>
@@ -47,7 +59,7 @@ function look(patch: Partial<ReaderState>) {
         :step="1"
         :label="ct('textSizeSlider')"
         :display-value="t('reader.settings.pixels', { value: state.fontSize })"
-        @update:model-value="look({ fontSize: Math.round($event) })"
+        @update:model-value="setFontSize"
       />
 
       <div>
@@ -57,13 +69,13 @@ function look(patch: Partial<ReaderState>) {
             :options="pagesOptions"
             :model-value="state.maxColumnCount >= 2 ? '2' : '1'"
             :aria-label="ct('readAlong.pageLayout')"
-            @update:model-value="look({ maxColumnCount: Number($event) })"
+            @update:model-value="setPages"
           />
           <ReaderSegmentedControl
             :options="flowOptions"
             :model-value="state.flow"
             :aria-label="t('reader.settings.readingFlow')"
-            @update:model-value="look({ flow: $event as ReaderState['flow'] })"
+            @update:model-value="setFlow"
           />
         </div>
       </div>
@@ -84,7 +96,7 @@ function look(patch: Partial<ReaderState>) {
       :comfort="comfort"
       :look="state"
       @update-comfort="controller.updateComfort"
-      @update-look="look($event as Partial<ReaderState>)"
+      @update-look="look"
       @preset="controller.applyPreset"
     />
   </div>

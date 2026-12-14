@@ -2311,18 +2311,5 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
-  },
-  {
-    "file": "server/src/modules/book-complete/book-complete.controller.ts",
-    "className": "BookCompletionController",
-    "methodName": "get",
-    "httpMethod": "GET",
-    "path": "/book-completions/:id",
-    "permissions": ["Permission.BookRequestAccess"],
-    "libraryAccess": [],
-    "isPublic": false,
-    "allowDefault": false,
-    "useGuards": [],
-    "apiKey": "read"
   }
 ]

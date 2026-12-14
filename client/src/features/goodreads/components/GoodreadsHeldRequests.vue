@@ -22,6 +22,10 @@ function copyText(entry: HeldRequest): string {
 
 const LINK_CLASS =
   'shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60'
+
+function handleDismiss() {
+  emit('dismiss')
+}
 </script>
 
 <template>
@@ -31,7 +35,13 @@ const LINK_CLASS =
         <p class="text-sm font-medium text-foreground">{{ t(`${GOODREADS_MESSAGE_ROOT}.heldTitle`, { count: held.length }) }}</p>
         <p class="text-sm text-muted-foreground">{{ t(`${GOODREADS_MESSAGE_ROOT}.heldDescription`) }}</p>
       </div>
-      <Button variant="ghost" size="sm" :aria-label="t(`${GOODREADS_MESSAGE_ROOT}.heldDismiss`)" data-testid="goodreads-held-dismiss" @click="emit('dismiss')">
+      <Button
+        variant="ghost"
+        size="sm"
+        :aria-label="t(`${GOODREADS_MESSAGE_ROOT}.heldDismiss`)"
+        data-testid="goodreads-held-dismiss"
+        @click="handleDismiss"
+      >
         <X class="size-4" aria-hidden="true" />
       </Button>
     </div>

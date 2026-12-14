@@ -75,11 +75,12 @@ export class ReadAloudPairedEpub {
 
   /** Null when there is no usable pair, its file is gone or not a plain EPUB, or the user cannot open the ebook. */
   async resolve(audiobookBookId: number, user: RequestUser): Promise<PairedEpub | null> {
+    const startedAt = Date.now();
     try {
       return await this.lookup(audiobookBookId, user);
     } catch (error) {
       this.logger.warn(
-        `[read_aloud.paired_epub] [fail] bookId=${audiobookBookId} error="${sanitizeLogValue(errorMessage(error))}" - paired ebook could not be resolved`,
+        `[read_aloud.paired_epub] [fail] bookId=${audiobookBookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(errorMessage(error))}" - paired ebook could not be resolved`,
       );
       return null;
     }
@@ -105,12 +106,13 @@ export class ReadAloudPairedEpub {
   async pairChanged(row: Pick<ReadAloudJobRow, 'bookId' | 'input'>): Promise<boolean> {
     const input = row.input as ReadAloudJobPayload;
     if (input.epubBookId == null) return false;
+    const startedAt = Date.now();
     try {
       const [stored] = await this.pairs.resolvePairs([row.bookId]);
       return !jobMatchesPair(input, stored?.pair ?? null);
     } catch (error) {
       this.logger.warn(
-        `[read_aloud.paired_epub] [fail] bookId=${row.bookId} error="${sanitizeLogValue(errorMessage(error))}" - pairs unreadable, treated as changed`,
+        `[read_aloud.paired_epub] [fail] bookId=${row.bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(errorMessage(error))}" - pairs unreadable, treated as changed`,
       );
       return true;
     }

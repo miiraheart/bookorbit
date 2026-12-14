@@ -83,7 +83,15 @@ const possiblyOwnedText = computed(() =>
   audio.value ? t('bookRequests.missingFormat.possiblyOwnedAudiobook') : t('bookRequests.missingFormat.possiblyOwnedEbook'),
 )
 
-async function handleRequest(requestAnyway = false) {
+function handleRequestOnce() {
+  void handleRequest(false)
+}
+
+function handleRequestAnyway() {
+  void handleRequest(true)
+}
+
+async function handleRequest(requestAnyway: boolean) {
   if (submitting.value) return
   const { result, failure } = await request({ requestAnyway })
   const held = possiblyOwnedRefusal(failure)
@@ -164,7 +172,7 @@ async function handleRequest(requestAnyway = false) {
         class="mt-1.5 rounded-xs text-[11px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
         :disabled="submitting"
         :aria-label="anotherCopyAriaLabel"
-        @click="handleRequest(true)"
+        @click="handleRequestAnyway"
       >
         {{ t('bookRequests.missingFormat.getAnotherCopy') }}
       </button>
@@ -193,7 +201,7 @@ async function handleRequest(requestAnyway = false) {
         :class="[BOOK_SUGGESTED_ACTION_CLASS, statusText || possiblyOwnedBookId !== null ? 'mt-2' : '']"
         :disabled="submitting"
         :aria-label="actionAriaLabel"
-        @click="handleRequest()"
+        @click="handleRequestOnce"
       >
         <Loader2 v-if="submitting" :size="15" class="relative z-10 motion-safe:animate-spin" aria-hidden="true" />
         <component :is="icon" v-else :size="15" class="relative z-10 text-primary" aria-hidden="true" />

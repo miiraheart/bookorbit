@@ -6,6 +6,7 @@ import type { BulkRequestBatch, BulkRequestHalfResult, BulkRequestItemState } fr
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
+import { serverSentence } from '../lib/completion'
 import { batchDone, completionNoticeKey, doneCount, halfLabelKey, halfLink } from '../lib/result'
 
 installBulkRequestMessages()
@@ -16,7 +17,7 @@ installBulkRequestMessages()
  */
 const props = defineProps<{ batch: BulkRequestBatch | null; open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 function bt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${BULK_REQUEST_MESSAGE_ROOT}.${key}`, params)
 }
@@ -36,6 +37,10 @@ function link(half: BulkRequestHalfResult) {
   return target.kind === 'request'
     ? { to: requestDetailRoute(target.id), label: bt('openRequest') }
     : { to: { name: 'book-detail', params: { bookId: target.id } }, label: bt('openBook') }
+}
+
+function failure(half: BulkRequestHalfResult): string | null {
+  return half.outcome === 'failed' ? serverSentence(half.message, locale.value) : null
 }
 
 function notice(item: BulkRequestItemState): string | null {
@@ -92,7 +97,7 @@ function handleOpenChange(value: boolean) {
               />
               <span class="text-muted-foreground">{{ bt(`mediaKind.${half.mediaKind}`) }}:</span>
               <span>{{ bt(halfLabelKey(half)) }}</span>
-              <span v-if="half.outcome === 'failed' && half.message" class="w-full pl-5 text-xs text-muted-foreground">{{ half.message }}</span>
+              <span v-if="failure(half)" class="w-full pl-5 text-xs text-muted-foreground">{{ failure(half) }}</span>
               <RouterLink
                 v-if="link(half)"
                 :to="link(half)!.to"

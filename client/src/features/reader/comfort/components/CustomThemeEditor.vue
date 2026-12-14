@@ -65,6 +65,10 @@ function save() {
   draft.value = null
 }
 
+function cancel() {
+  draft.value = null
+}
+
 function remove(theme: CustomReaderTheme) {
   emit(
     'save',
@@ -145,7 +149,7 @@ const iconButtonClass =
         {{ readable ? ct('customThemes.contrastOk', { ratio: ratioLabel }) : ct('customThemes.contrastLow', { ratio: ratioLabel }) }}
       </p>
       <div class="flex justify-end gap-2">
-        <button type="button" class="h-9 rounded-lg px-3 text-sm text-foreground hover:bg-muted" @click="draft = null">
+        <button type="button" class="h-9 rounded-lg px-3 text-sm text-foreground hover:bg-muted" @click="cancel">
           {{ ct('customThemes.cancel') }}
         </button>
         <button type="submit" class="h-9 rounded-lg bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50" :disabled="!canSave">

@@ -267,6 +267,14 @@ watch(
   { immediate: true },
 )
 
+function openPairSheet() {
+  pairSheetOpen.value = true
+}
+
+function reloadReadAloud() {
+  void readAloud.reload()
+}
+
 function regenerateFromPair() {
   pendingReadAloudCreate = true
   void readAloud.reload()
@@ -416,9 +424,9 @@ async function confirmDelete() {
       @add-file="openAddFileModal"
       @generate-read-aloud="openReadAloudDialog"
       @retry-read-aloud="retryReadAloudCheck"
-      @pair-ebook="pairSheetOpen = true"
+      @pair-ebook="openPairSheet"
     />
-    <PairEbookSheet v-model:open="pairSheetOpen" :book-id="book.id" :title="book.title" @changed="readAloud.reload()" @regenerate="regenerateFromPair" />
+    <PairEbookSheet v-model:open="pairSheetOpen" :book-id="book.id" :title="book.title" @changed="reloadReadAloud" @regenerate="regenerateFromPair" />
 
     <ReadAloudJobCard
       v-if="readAloudCardJob"

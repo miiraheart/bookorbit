@@ -11974,6 +11974,7 @@
     },
     "nextStep": {
       "needsRelease": "Release à trouver",
+      "alreadyOwned": "Vous l’avez déjà dans votre bibliothèque",
       "approve": "Approuver",
       "approveBoth": "Approuver les deux",
       "pick": "Choisir une release",
@@ -12999,6 +13000,8 @@
         "continueReading": "Aucun livre en cours pour le moment. Commencez à en lire un pour le voir ici.",
         "continueListening": "Aucun livre audio en cours pour le moment. Commencez à en écouter un pour le voir ici.",
         "wantToRead": "Aucun livre marqué « Je veux lire » pour l'instant.",
+        "finished": "Aucun livre terminé pour l’instant.",
+        "nextUp": "Rien dans la file de lecture pour l’instant. Ajoutez des livres depuis le menu de n’importe quel livre.",
         "upNextInSeries": "Pas encore de choix pour la prochaine série. Terminez un volume pour faire surface le suivant.",
         "recentlyAdded": "Aucun livre dans votre bibliothèque pour l'instant.",
         "smartScope": "Aucun livre ne correspond à cette liste intelligente.",
@@ -13031,6 +13034,8 @@
         "continueReading": "Poursuivre la lecture",
         "continueListening": "Poursuivre l'écoute",
         "wantToRead": "À lire",
+        "finished": "Terminés",
+        "nextUp": "File de lecture",
         "upNextInSeries": "Suite de la série",
         "random": "Découvrez quelque chose de nouveau",
         "smartScope": "Liste intelligente"
@@ -15825,7 +15830,7 @@
     },
     "narration": {
       "fallbackTitle": "Narration",
-      "meta": "Narration audio – {speed}x",
+      "meta": "Narration audio - {speed}x",
       "openControls": "Ouvrir les commandes de narration",
       "previousSentence": "Phrase précédente",
       "nextSentence": "Phrase suivante",

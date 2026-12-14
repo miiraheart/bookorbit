@@ -142,6 +142,10 @@ function handleRegenerate(): void {
   if (props.bookId !== null) emit('regenerate', props.bookId)
   emit('update:open', false)
 }
+
+function handleClose(): void {
+  handleOpenChange(false)
+}
 </script>
 
 <template>
@@ -227,7 +231,7 @@ function handleRegenerate(): void {
         <div v-if="staleNotice" class="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="pair-stale">
           <p class="min-w-0 flex-1">{{ t('tools.readAlong.sheet.stale') }}</p>
           <Button size="sm" data-testid="pair-regenerate" @click="handleRegenerate">{{ t('tools.readAlong.actions.regenerate') }}</Button>
-          <Button size="sm" variant="outline" @click="handleOpenChange(false)">{{ t('common.close') }}</Button>
+          <Button size="sm" variant="outline" @click="handleClose">{{ t('common.close') }}</Button>
         </div>
         <template v-else>
           <p v-if="candidates.error.value" class="text-sm text-destructive" role="alert">{{ candidates.error.value }}</p>

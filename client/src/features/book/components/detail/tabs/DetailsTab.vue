@@ -1810,7 +1810,7 @@ watch(
                   <Unlink class="size-3.5 shrink-0" aria-hidden="true" />
                   {{ t('book.editions.remove') }}
                 </button>
-                <PairedAudiobookMenu :book-id="book.id" @navigate="moreMenuOpen = false" />
+                <PairedAudiobookMenu :book-id="book.id" @navigate="closeMoreMenus" />
                 <button
                   v-if="canDeleteBook"
                   class="flex w-full items-center gap-2 px-2 py-1.5 text-start rounded-xs text-sm text-destructive hover:bg-destructive/10 transition-colors"

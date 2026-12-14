@@ -77,6 +77,56 @@ function updateComfort(patch: Partial<EpubComfortSettings>) {
   update(patch)
 }
 
+function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
+  updateComfort({ customThemes })
+}
+
+const inputNumber = (event: Event) => Number((event.target as HTMLInputElement).value)
+
+function setOverrideBookFormatting(overrideBookFormatting: boolean) {
+  update({ overrideBookFormatting })
+}
+
+function setPaginated() {
+  update({ flow: 'paginated' })
+}
+
+function setScrolled() {
+  update({ flow: 'scrolled' })
+}
+
+function setDark(isDark: boolean) {
+  update({ isDark })
+}
+
+function setJustify(justify: boolean) {
+  update({ justify })
+}
+
+function setHyphenate(hyphenate: boolean) {
+  update({ hyphenate })
+}
+
+function setMaxColumnCount(event: Event) {
+  update({ maxColumnCount: inputNumber(event) })
+}
+
+function setFontSize(event: Event) {
+  update({ fontSize: inputNumber(event) })
+}
+
+function setLineHeight(event: Event) {
+  update({ lineHeight: inputNumber(event) })
+}
+
+function setMaxInlineSize(event: Event) {
+  update({ maxInlineSize: inputNumber(event) })
+}
+
+function setGap(event: Event) {
+  update({ gap: inputNumber(event) })
+}
+
 function applyPreset(id: ComfortPresetId) {
   const preset = comfortPreset(id, effective.value)
   update({ ...preset.look, ...preset.comfort })
@@ -320,7 +370,7 @@ function setFixedLayoutSpreadNone() {
           <ToggleSwitch
             class="self-start md:mt-0.5"
             :model-value="effective.overrideBookFormatting"
-            @update:model-value="update({ overrideBookFormatting: $event })"
+            @update:model-value="setOverrideBookFormatting"
           />
         </div>
       </div>
@@ -346,14 +396,14 @@ function setFixedLayoutSpreadNone() {
             <button
               class="h-8 px-3 rounded-md text-xs font-medium transition-colors"
               :class="effective.flow === 'paginated' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
-              @click="update({ flow: 'paginated' })"
+              @click="setPaginated"
             >
               {{ t('settings.reader.ebook.paginated') }}
             </button>
             <button
               class="h-8 px-3 rounded-md text-xs font-medium transition-colors"
               :class="effective.flow === 'scrolled' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
-              @click="update({ flow: 'scrolled' })"
+              @click="setScrolled"
             >
               {{ t('settings.reader.ebook.scrolled') }}
             </button>
@@ -412,11 +462,7 @@ function setFixedLayoutSpreadNone() {
             step="1"
             class="w-full accent-primary cursor-pointer"
             :value="effective.maxColumnCount"
-            @input="
-              update({
-                maxColumnCount: Number(($event.target as HTMLInputElement).value),
-              })
-            "
+            @input="setMaxColumnCount"
           />
         </div>
       </div>
@@ -436,7 +482,7 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.darkModeHint') }}
             </p>
           </div>
-          <ToggleSwitch class="self-start" :model-value="effective.isDark" @update:model-value="update({ isDark: $event })" />
+          <ToggleSwitch class="self-start" :model-value="effective.isDark" @update:model-value="setDark" />
         </div>
         <!-- Theme swatches -->
         <div class="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-3">
@@ -519,7 +565,7 @@ function setFixedLayoutSpreadNone() {
           class="mt-4"
           :custom-themes="comfort.customThemes"
           :theme-name="effective.themeName"
-          @save="updateComfort({ customThemes: $event })"
+          @save="saveCustomThemes"
           @select="update"
         />
       </div>
@@ -618,11 +664,7 @@ function setFixedLayoutSpreadNone() {
             step="1"
             class="w-full accent-primary cursor-pointer"
             :value="effective.fontSize"
-            @input="
-              update({
-                fontSize: Number(($event.target as HTMLInputElement).value),
-              })
-            "
+            @input="setFontSize"
           />
         </div>
 
@@ -646,11 +688,7 @@ function setFixedLayoutSpreadNone() {
             step="0.1"
             class="w-full accent-primary cursor-pointer"
             :value="effective.lineHeight"
-            @input="
-              update({
-                lineHeight: Number(($event.target as HTMLInputElement).value),
-              })
-            "
+            @input="setLineHeight"
           />
         </div>
 
@@ -690,7 +728,7 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.justifyHint') }}
             </p>
           </div>
-          <ToggleSwitch class="self-start" :model-value="effective.justify" @update:model-value="update({ justify: $event })" />
+          <ToggleSwitch class="self-start" :model-value="effective.justify" @update:model-value="setJustify" />
         </div>
 
         <!-- Hyphenation -->
@@ -703,7 +741,7 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.hyphenationHint') }}
             </p>
           </div>
-          <ToggleSwitch class="self-start" :model-value="effective.hyphenate" @update:model-value="update({ hyphenate: $event })" />
+          <ToggleSwitch class="self-start" :model-value="effective.hyphenate" @update:model-value="setHyphenate" />
         </div>
       </div>
     </div>
@@ -851,11 +889,7 @@ function setFixedLayoutSpreadNone() {
             step="40"
             class="w-full accent-primary cursor-pointer"
             :value="effective.maxInlineSize"
-            @input="
-              update({
-                maxInlineSize: Number(($event.target as HTMLInputElement).value),
-              })
-            "
+            @input="setMaxInlineSize"
           />
         </div>
 
@@ -872,15 +906,7 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.columnGapHint') }}
             </p>
           </div>
-          <input
-            type="range"
-            min="0"
-            max="0.5"
-            step="0.01"
-            class="w-full accent-primary cursor-pointer"
-            :value="effective.gap"
-            @input="update({ gap: Number(($event.target as HTMLInputElement).value) })"
-          />
+          <input type="range" min="0" max="0.5" step="0.01" class="w-full accent-primary cursor-pointer" :value="effective.gap" @input="setGap" />
         </div>
       </div>
     </div>

@@ -59,6 +59,18 @@ function handleView(kind: BookRequestMediaKind) {
   const state = props.row.requests[kind]
   if (state) void router.push({ name: 'book-request-detail', params: { id: state.id } })
 }
+
+function handleReadAlong() {
+  emit('readAlong')
+}
+
+function handleInfo() {
+  emit('info')
+}
+
+function handleToggle() {
+  emit('toggle')
+}
 </script>
 
 <template>
@@ -96,7 +108,7 @@ function handleView(kind: BookRequestMediaKind) {
         <Sparkles class="size-4 mr-2" aria-hidden="true" />
         {{ t(`${BULK_REQUEST_MESSAGE_ROOT}.getComplete.action`) }}
       </DropdownMenuItem>
-      <DropdownMenuItem v-if="readAlong !== 'none'" :disabled="busy" data-testid="goodreads-menu-read-along" @click="emit('readAlong')">
+      <DropdownMenuItem v-if="readAlong !== 'none'" :disabled="busy" data-testid="goodreads-menu-read-along" @click="handleReadAlong">
         <Download class="size-4 mr-2" aria-hidden="true" />
         {{ gt(readAlong === 'resume' ? 'readAlongResume' : 'readAlongStart') }}
       </DropdownMenuItem>
@@ -111,11 +123,11 @@ function handleView(kind: BookRequestMediaKind) {
           {{ gt('detail.openGoodreads') }}
         </a>
       </DropdownMenuItem>
-      <DropdownMenuItem data-testid="goodreads-menu-info" @click="emit('info')">
+      <DropdownMenuItem data-testid="goodreads-menu-info" @click="handleInfo">
         <Info class="size-4 mr-2" aria-hidden="true" />
         {{ gt('bookInfo') }}
       </DropdownMenuItem>
-      <DropdownMenuItem v-if="!plain" data-testid="goodreads-menu-select" @click="emit('toggle')">
+      <DropdownMenuItem v-if="!plain" data-testid="goodreads-menu-select" @click="handleToggle">
         <ListChecks class="size-4 mr-2" aria-hidden="true" />
         {{ gt(selected ? 'deselect' : 'select') }}
       </DropdownMenuItem>
