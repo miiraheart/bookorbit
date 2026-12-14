@@ -53,7 +53,8 @@ export function markBookAlignment(doc: Document): void {
       el.toggleAttribute(BOOK_ALIGNMENT_ATTRIBUTE, keepsBookAlignment(style.textAlign, style.direction))
       // The block axis, as the reset is written: the right margin in vertical-rl text, not the top.
       const start = style.marginBlockStart || style.marginTop
-      if (el.localName !== 'li' && el.localName !== 'dd') tops.push({ el, top: Number.parseFloat(start) || 0 })
+      // Running paragraphs only: list items, definitions and header lines have margins of their own.
+      if (el.localName !== 'li' && el.localName !== 'dd' && !el.closest('hgroup, header')) tops.push({ el, top: Number.parseFloat(start) || 0 })
     }
     markBreaks(tops)
   } finally {

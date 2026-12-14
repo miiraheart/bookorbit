@@ -210,4 +210,17 @@ describe('reader typography on body text', () => {
     expect(style('first').marginTop).toBe('0px')
     expect(style('second').marginTop).toBe('48px')
   })
+  it('leaves header paragraphs out when finding scene breaks', () => {
+    const state = useReaderState()
+    state.setParagraphSpacing(0.25)
+
+    render(
+      state,
+      '<header><p>Title</p><p>Subtitle</p></header><p id="one" class="body">One</p><p id="two" class="body">Two</p>',
+      'header p { margin: 0; } .body { margin-top: 0.8em; }',
+    )
+
+    expect(style('one').marginTop).toBe('0px')
+    expect(style('two').marginTop).toBe('0px')
+  })
 })
