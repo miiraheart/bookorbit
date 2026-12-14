@@ -296,3 +296,71 @@ describe('when the device storage refuses to keep a change', () => {
     expect(sentBodies().slice(1)).toEqual([null, { set: { lineHeight: 2 } }])
   })
 })
+
+describe('a change the device storage refused, left unsent', () => {
+  it('is dropped once it is more than a day old, like a stored one', async () => {
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    apiMock.mockRejectedValueOnce(failed())
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+
+    vi.setSystemTime(new Date('2026-12-02T10:00:01Z'))
+    apiMock.mockClear()
+    apiMock.mockResolvedValue(json({}))
+    expect(saver.pending()).toEqual([])
+    await expect(saver.flush()).resolves.toBe(true)
+    setItem.mockRestore()
+    expect(apiMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('a change one tab could not store, while another tab could', () => {
+  it('reaches the server with the other tab change, neither one lost', async () => {
+    vi.resetModules()
+    const tabB = await import('../reader-settings-saver')
+    const storageB = (await import('../reader-settings-storage')).readerSettingsStorage(6, true)
+    const b = tabB.readerSettingsSaver(storageB, DEFAULTS_PATH)
+    const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    const setItem = Storage.prototype.setItem
+    let full = true
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (full) throw new DOMException('Full', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    apiMock.mockResolvedValue(json({}))
+
+    a.patch({ fontSize: 30 })
+    full = false
+    b.patch({ lineHeight: 2 })
+    await a.flush()
+    await b.flush()
+    spy.mockRestore()
+
+    const sent = Object.assign({}, ...sentBodies().map((body) => (body as { set: object }).set)) as Record<string, unknown>
+    expect(sent).toEqual({ fontSize: 30, lineHeight: 2 })
+    expect(a.pending()).toEqual([])
+    expect(b.pending()).toEqual([])
+    tabB.resetReaderSettingsSavers()
+  })
+
+  it('is not sent twice when the storage refuses to drop it after it was saved', async () => {
+    const storage = readerSettingsStorage(3, true)
+    const saver = readerSettingsSaver(storage, PATH)
+    saver.patch({ fontSize: 20 })
+    saver.patch({ lineHeight: 2 })
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    apiMock.mockResolvedValue(json({}))
+    saver.patch({ themeName: 'sepia' })
+
+    await expect(saver.flush()).resolves.toBe(true)
+    spy.mockRestore()
+    expect(sentBodies()).toEqual([{ set: { fontSize: 20, lineHeight: 2 } }, { set: { themeName: 'sepia' } }])
+    expect(saver.pending()).toEqual([])
+  })
+})

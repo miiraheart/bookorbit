@@ -6,7 +6,7 @@ import { READER_GROUP_DEFAULTS, getFormatGroup, type ReaderFormatGroup, type Rea
 import { sanitizeBookDelta, sanitizeDefaultSettings } from '../lib/sanitize-reader-settings'
 import { readerSettingsStorage } from '../lib/reader-settings-storage'
 import { readRemote, readerSettingsScope } from '../lib/reader-settings-scope'
-import { sendLeftoverReaderSettings } from '../lib/reader-settings-saver'
+import { readerSettingsGeneration, sendLeftoverReaderSettings } from '../lib/reader-settings-saver'
 import { withoutOldPresetPage } from '../../epub/lib/book-look'
 
 const DEFAULTS_PATH = '/api/v1/reader/defaults'
@@ -45,11 +45,15 @@ function bookScope(account: Account, group: ReaderFormatGroup, bookFileId: numbe
   })
 }
 
-/** Takes the signed-in account now; the returned check says whether it is still the one signed in. */
+/**
+ * Takes the signed-in account and its save lines now; the returned check says whether both are still
+ * current. Turning sync off and on again keeps the account but resets its save lines.
+ */
 function signedInAs(currentId: () => number | null) {
   return () => {
     const id = currentId()
-    return () => currentId() === id
+    const generation = readerSettingsGeneration()
+    return () => currentId() === id && readerSettingsGeneration() === generation
   }
 }
 

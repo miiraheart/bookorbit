@@ -1,7 +1,7 @@
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
 import { i18n } from '@/i18n'
-import { enqueue, readQueue, requeue, writeQueue, type PatchOp, type SaveOp, type StoredQueue } from './reader-settings-queue'
+import { sharedQueue, type PatchOp, type SaveOp } from './reader-settings-queue'
 import type { ReaderSettingsStorage } from './reader-settings-storage'
 
 /** Slider drags and quick taps settle into one request sent this long after the last change. */
@@ -25,7 +25,7 @@ export interface ReaderSettingsSaver {
   flushBeforeRead: () => Promise<boolean>
   /** What is not yet confirmed by the server, oldest first, the request on its way included. */
   pending: () => SaveOp[]
-  /** Moves on every change, so a server read made before it can tell it is out of date. */
+  /** Moves on every change and every answered save, so a server read made before it can tell it is out of date. */
   revision: () => number
 }
 
@@ -97,15 +97,12 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: Promise<boolean> | null = null
   let failures = 0
-  let changes = 0
+  let revision = 0
 
-  // The stored queue is the only copy: another tab of the same account may have added to it.
-  // Only when the device storage refuses a write is the queue held here instead, so the change is still sent.
-  let unstored: StoredQueue | null = null
-  const load = () => unstored ?? readQueue(storage, key)
-  const save = (value: StoredQueue) => {
-    unstored = writeQueue(storage, key, value) ? null : value
-  }
+  // Another tab of the same account may add to the stored queue at any time, so it is read again before every step.
+  const shared = sharedQueue(storage, key)
+  // The change on its way when the storage refused to mark it so: only this tab knows it is pending.
+  let sendingUnstored: SaveOp | null = null
 
   function schedule(delay: number) {
     clearTimeout(timer)
@@ -120,21 +117,29 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
 
   async function drain(keepalive: boolean): Promise<boolean> {
     while (alive()) {
-      const stored = load()
+      const current = shared.read()
       // An op stored as on its way and found here is from a tab that closed before the answer came: it is sent again.
-      const op = stored.inFlight ?? stored.queue[0]
+      const op = current.inFlight ?? current.queue[0]
       if (!op) return true
-      if (!stored.inFlight) save({ inFlight: op, queue: stored.queue.slice(1) })
+      const marked = current.inFlight !== null || shared.write({ inFlight: op, queue: current.queue.slice(1) })
+      const wasUnstored = !marked && current.stored === 0
+      if (wasUnstored) {
+        shared.takeUnstored()
+        sendingUnstored = op
+      }
       const result = await send(path, op, keepalive, signal)
-      const after = load()
+      sendingUnstored = null
       if (result.kind === 'retry') {
-        save({ inFlight: null, queue: requeue(after.queue, op) })
+        // Unmarked and still stored, it is first in the stored queue already.
+        if (marked || wasUnstored) shared.putBack(op, wasUnstored)
         if (!alive()) return false
         reportFailure()
         retryLater(result.afterMs)
         return false
       }
-      save({ inFlight: null, queue: after.queue })
+      shared.settle(op)
+      // A read made while this was on its way may hold the value from before it.
+      revision++
       failures = 0
       if (result.kind === 'rejected') reportFailure()
       else failureShown = false
@@ -158,9 +163,8 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
 
   function change(op: SaveOp, delay: number) {
     if (!alive()) return
-    changes++
-    const stored = load()
-    save({ inFlight: stored.inFlight, queue: enqueue(stored.queue, op) })
+    revision++
+    shared.add(op)
     if (!running) schedule(delay)
   }
 
@@ -182,12 +186,17 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       return Promise.race([flushAfterRunning(), gaveUp]).finally(() => clearTimeout(wait))
     },
     pending() {
-      const stored = load()
-      return stored.inFlight ? [stored.inFlight, ...stored.queue] : stored.queue
+      const current = shared.read()
+      return [current.inFlight, sendingUnstored, ...current.queue].filter((op): op is SaveOp => op !== null)
     },
-    revision: () => changes,
+    revision: () => revision,
     stop: () => clearTimeout(timer),
   }
+}
+
+/** Moves when the save lines are reset, so a read started before cannot settle into a line made after. */
+export function readerSettingsGeneration(): number {
+  return session
 }
 
 /** One ordered save line per account and server address, shared by every screen that saves there. */

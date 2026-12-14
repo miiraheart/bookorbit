@@ -211,3 +211,69 @@ describe('another account signing in while the reader loads', () => {
     expect(localStorage.getItem('reader:u7:default:epub')).toBeNull()
   })
 })
+
+describe('sync turned off and on again while the reader loads', () => {
+  it('does not let the abandoned read undo a change saved since', async () => {
+    let answer!: () => void
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { pref: { fontSize: 18 }, holdReads: new Promise((resolve) => (answer = resolve)) })
+    const reader = useReaderSettings(BOOK, 'epub')
+    const loading = reader.load()
+    await vi.advanceTimersByTimeAsync(0)
+
+    resetReaderSettingsSavers()
+    reader.updateBookSettings({ fontSize: 30 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    expect(server.pref).toEqual({ fontSize: 30 })
+
+    answer()
+    await loading
+    expect(epub(reader).fontSize).toBe(30)
+    expect(JSON.parse(localStorage.getItem(`reader:u7:book:${BOOK}`)!)).toEqual({ fontSize: 30 })
+  })
+
+  it('on the settings page does not let the abandoned read undo a change saved since', async () => {
+    let answer!: () => void
+    fakeReaderServer(apiMock, BOOK_PATH, { defaults: { epub: { fontSize: 26 } }, holdReads: new Promise((resolve) => (answer = resolve)) })
+    const page = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    const loading = page.load()
+    await vi.advanceTimersByTimeAsync(0)
+
+    resetReaderSettingsSavers()
+    page.update({ fontSize: 24 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+
+    answer()
+    await loading
+    expect(page.effective.value.fontSize).toBe(24)
+  })
+})
+
+describe('a save that ends after the reader gave up waiting for it', () => {
+  it('does not let the read made meanwhile bring back the older value', async () => {
+    let answerRead!: () => void
+    let answerSave!: () => void
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { pref: { fontSize: 18 } })
+    const serve = apiMock.getMockImplementation()!
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    apiMock.mockImplementation((path, init) => {
+      if (init?.method !== 'PATCH') return serve(path, init)
+      return new Promise((resolve) => (answerSave = () => void serve(path, init).then(resolve)))
+    })
+    reader.updateBookSettings({ fontSize: 30 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+
+    server.holdReads = new Promise((resolve) => (answerRead = resolve))
+    const reopened = useReaderSettings(BOOK, 'epub')
+    const loading = reopened.load()
+    await vi.advanceTimersByTimeAsync(PENDING_SAVE_WAIT_MS)
+    answerSave()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.pref).toEqual({ fontSize: 30 })
+
+    answerRead()
+    await loading
+    expect(epub(reopened).fontSize).toBe(30)
+    expect(JSON.parse(localStorage.getItem(`reader:u7:book:${BOOK}`)!)).toEqual({ fontSize: 30 })
+  })
+})
