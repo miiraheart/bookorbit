@@ -461,6 +461,8 @@ export class View extends HTMLElement {
       const activeClass = book.media.activeClass
       const playbackActiveClass = book.media.playbackActiveClass
       this.mediaOverlay = book.getMediaOverlay()
+      // BookOrbit: marking goes through MediaOverlayMarks (top of this file): a late mark is dropped,
+      // a missing item clears the marks, and a pause between words keeps the sentence lit.
       const marks = new MediaOverlayMarks(activeClass, playbackActiveClass)
       this.mediaOverlay.addEventListener('highlight', (e) => {
         const generation = marks.begin()

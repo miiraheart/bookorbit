@@ -386,6 +386,7 @@ function setFixedLayoutSpreadNone() {
           </div>
           <ToggleSwitch
             class="self-start md:mt-0.5"
+            :aria-label="t('settings.reader.ebook.applySettings')"
             :model-value="effective.overrideBookFormatting"
             @update:model-value="setOverrideBookFormatting"
           />
@@ -411,14 +412,18 @@ function setFixedLayoutSpreadNone() {
           </div>
           <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-lg border border-border bg-muted/50 self-start">
             <button
-              class="h-8 px-3 rounded-md text-xs font-medium transition-colors"
+              type="button"
+              class="h-8 px-3 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-pressed="effective.flow === 'paginated'"
               :class="effective.flow === 'paginated' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
               @click="setPaginated"
             >
               {{ t('settings.reader.ebook.paginated') }}
             </button>
             <button
-              class="h-8 px-3 rounded-md text-xs font-medium transition-colors"
+              type="button"
+              class="h-8 px-3 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-pressed="effective.flow === 'scrolled'"
               :class="effective.flow === 'scrolled' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
               @click="setScrolled"
             >
@@ -439,7 +444,9 @@ function setFixedLayoutSpreadNone() {
           </div>
           <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-lg border border-border bg-muted/50 self-start">
             <button
-              class="h-8 px-3 rounded-md text-xs font-medium transition-colors"
+              type="button"
+              class="h-8 px-3 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-pressed="effective.fixedLayoutSpread === 'auto'"
               :class="
                 effective.fixedLayoutSpread === 'auto' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'
               "
@@ -448,7 +455,9 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.bookDefault') }}
             </button>
             <button
-              class="h-8 px-3 rounded-md text-xs font-medium transition-colors"
+              type="button"
+              class="h-8 px-3 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-pressed="effective.fixedLayoutSpread === 'none'"
               :class="
                 effective.fixedLayoutSpread === 'none' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'
               "
@@ -478,6 +487,7 @@ function setFixedLayoutSpreadNone() {
             max="4"
             step="1"
             class="w-full accent-primary cursor-pointer"
+            :aria-label="t('settings.reader.ebook.columns')"
             :value="effective.maxColumnCount"
             @input="setMaxColumnCount"
           />
@@ -499,11 +509,24 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.darkModeHint') }}
             </p>
           </div>
-          <ToggleSwitch class="self-start" :model-value="effective.isDark" @update:model-value="setDark" />
+          <ToggleSwitch
+            class="self-start"
+            :aria-label="t('settings.reader.ebook.darkMode')"
+            :model-value="effective.isDark"
+            @update:model-value="setDark"
+          />
         </div>
         <!-- Theme swatches -->
         <div class="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-3">
-          <button v-for="theme in themes" :key="theme.name" class="flex flex-col items-center gap-1.5 group" @click="selectTheme(theme)">
+          <button
+            type="button"
+            v-for="theme in themes"
+            :key="theme.name"
+            class="flex flex-col items-center gap-1.5 group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            :aria-pressed="effective.themeName === theme.name"
+            data-theme-option
+            @click="selectTheme(theme)"
+          >
             <div
               class="relative w-full aspect-[4/3] rounded-lg overflow-hidden transition-all ring-2 ring-offset-2 ring-offset-card"
               :class="effective.themeName === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
@@ -685,6 +708,7 @@ function setFixedLayoutSpreadNone() {
             :max="EPUB_FONT_SIZE_MAX"
             step="1"
             class="w-full accent-primary cursor-pointer"
+            :aria-label="t('settings.reader.ebook.fontSize')"
             :value="effective.fontSize"
             @input="setFontSize"
           />
@@ -709,6 +733,7 @@ function setFixedLayoutSpreadNone() {
             max="3"
             step="0.1"
             class="w-full accent-primary cursor-pointer"
+            :aria-label="t('settings.reader.ebook.lineHeight')"
             :value="effective.lineHeight"
             @input="setLineHeight"
           />
@@ -753,6 +778,7 @@ function setFixedLayoutSpreadNone() {
           </div>
           <ToggleSwitch
             class="self-start"
+            :aria-label="t('settings.reader.ebook.justify')"
             :model-value="effective.justify && !plainAlignmentHolds"
             :disabled="plainAlignmentHolds"
             @update:model-value="setJustify"
@@ -772,6 +798,7 @@ function setFixedLayoutSpreadNone() {
           </div>
           <ToggleSwitch
             class="self-start"
+            :aria-label="t('settings.reader.ebook.hyphenation')"
             :model-value="effective.hyphenate && !plainAlignmentHolds"
             :disabled="plainAlignmentHolds"
             @update:model-value="setHyphenate"
@@ -922,6 +949,7 @@ function setFixedLayoutSpreadNone() {
             max="1600"
             step="40"
             class="w-full accent-primary cursor-pointer"
+            :aria-label="t('settings.reader.ebook.maxContentWidth')"
             :value="effective.maxInlineSize"
             @input="setMaxInlineSize"
           />
@@ -940,7 +968,16 @@ function setFixedLayoutSpreadNone() {
               {{ t('settings.reader.ebook.columnGapHint') }}
             </p>
           </div>
-          <input type="range" min="0" max="0.5" step="0.01" class="w-full accent-primary cursor-pointer" :value="effective.gap" @input="setGap" />
+          <input
+            type="range"
+            min="0"
+            max="0.5"
+            step="0.01"
+            class="w-full accent-primary cursor-pointer"
+            :aria-label="t('settings.reader.ebook.columnGap')"
+            :value="effective.gap"
+            @input="setGap"
+          />
         </div>
       </div>
     </div>

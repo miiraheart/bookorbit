@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
+import { i18n } from '@/i18n'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import {
   CBX_SPREAD_GAP_MAX,
@@ -484,7 +485,7 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
     if (syncEnabled.value) {
       api(`/api/v1/reader/defaults/${group}`, { method: 'DELETE' }).catch(() => {})
     }
-    toast.success('Settings reset to defaults')
+    toast.success(i18n.global.t('reader.toast.settingsReset'))
   }
 
   return { effective, load, update, reset }

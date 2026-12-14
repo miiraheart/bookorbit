@@ -19,7 +19,7 @@ export const FR: typeof EN = {
     dyslexiaHint: 'OpenDyslexic, texte plus grand, espacement accru, aligné à gauche',
     adhd: 'Concentration TDAH',
     adhdHint: 'Atkinson Hyperlegible, focus sur la ligne, début des mots en gras',
-    applied: '{name} appliqué',
+    applied: 'Réglage « {name} » appliqué',
   },
   aids: {
     title: 'Aides à la lecture',
@@ -50,6 +50,14 @@ export const FR: typeof EN = {
     highlightColor: 'Couleur du surlignage',
     highlightThemeColor: 'Thème',
     highlightCustomColor: 'Choisir une couleur',
+    swatches: {
+      yellow: 'Jaune',
+      skyBlue: 'Bleu ciel',
+      mint: 'Menthe',
+      pink: 'Rose',
+      peach: 'Pêche',
+      lavender: 'Lavande',
+    },
     highlightUnit: 'Ce qui est surligné',
     unitSentenceWord: 'Phrase et mot',
     unitSentence: 'Phrase',

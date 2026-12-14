@@ -76,6 +76,19 @@ describe('line focus', () => {
     expect(opacity('b')).toBe('0.3')
   })
 
+  it('leaves the page untouched when the next spoken word is in the same paragraph', () => {
+    withLineFocus('<ul><li id="item"><p id="a">One two</p></li></ul><p id="b">Three</p>')
+    setLineFocus(document, document.getElementById('a'))
+    const observer = new MutationObserver(() => {})
+    observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] })
+    setLineFocus(document, document.getElementById('a'))
+    expect(observer.takeRecords()).toEqual([])
+    setLineFocus(document, document.getElementById('b'))
+    expect(observer.takeRecords().length).toBeGreaterThan(0)
+    observer.disconnect()
+    expect(opacity('item')).toBe('0.3')
+  })
+
   it('fades only when the reader allows motion', () => {
     const css = comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page })
     expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[^}]*transition: opacity/)

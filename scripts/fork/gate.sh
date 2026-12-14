@@ -2,7 +2,7 @@
 # The fork's gate: every check, on the tree as it stands. Nothing goes live unless this passed on that commit.
 # Run inside a Node 24 environment with dependencies installed, as an ordinary user, with name resolution:
 # some tests check file permissions and resolve host names. FORK_GATE_OUT names the folder for the step logs.
-# FORK_GATE_WAIVABLE is set by the server runner only (bookorbit-gate); see the server tests step.
+# FORK_GATE_SKIP and FORK_GATE_WAIVABLE are set by the server runner only (bookorbit-gate); see the server tests step.
 # Usage: scripts/fork/gate.sh [max test workers, default 4]
 set -u
 cd "$(dirname "$0")/../.."
@@ -28,13 +28,28 @@ step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
-step "server tests"            server npx vitest run --maxWorkers="$WORKERS" --exclude test/scanner-scenarios.e2e-spec.ts --exclude test/scanner-file-operations.e2e-spec.ts
+# Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
+# checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
+# Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every
+# run. A name that is not listed in mode skip is not skipped and fails the gate.
+skip_args=()
+for f in ${FORK_GATE_SKIP:-}; do
+  why=$(awk -v f="$f" '$1 == f && $2 == "skip" { $1 = ""; $2 = ""; sub(/^ +/, ""); print; exit }' scripts/fork/known-upstream-failures.txt)
+  if [ -n "$why" ]; then
+    skip_args+=(--exclude "$f")
+    echo "[SKIPPED] server tests: $f not run on this runner (listed upstream test, unchanged): $why"
+  else
+    echo "[FAIL] server tests: $f was passed to skip but is not listed in mode skip in known-upstream-failures.txt"
+    failed=1
+  fi
+done
+step "server tests"            server npx vitest run --maxWorkers="$WORKERS" --exclude test/scanner-scenarios.e2e-spec.ts --exclude test/scanner-file-operations.e2e-spec.ts ${skip_args[@]+"${skip_args[@]}"}
 if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
-  # Only the server runner sets FORK_GATE_WAIVABLE: the files of known-upstream-failures.txt that its host checked
-  # are byte for byte the upstream file in the judged commit. They fail now and then on that runner's coarse clock;
-  # a change that breaks the code they test makes them fail every time. So a failure only in those files is waived
+  # Only the server runner sets FORK_GATE_WAIVABLE: the files of known-upstream-failures.txt in mode rerun that its
+  # host checked are byte for byte the upstream file in the judged commit. They fail now and then on that runner's
+  # coarse clock; a change that breaks the code they test makes them fail every time. So a failure only in those files is waived
   # when the files pass on one of three reruns, and it is printed, every time. Everywhere else, the pull request
-  # runner included, nothing is waived.
+  # runner included, nothing is waived and nothing is skipped.
   bad=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ FAIL ' | sed -E 's/^ FAIL +([^ ]+).*/\1/' | sort -u)
   unknown=$(for f in $bad; do
     case " $FORK_GATE_WAIVABLE " in *" $f "*) ;; *) echo "$f" ;; esac

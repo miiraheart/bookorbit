@@ -88,7 +88,7 @@ const iconButtonClass =
       <button
         v-if="!draft && canAddCustomTheme(customThemes)"
         type="button"
-        class="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs text-foreground hover:bg-muted"
+        class="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
         @click="startNew"
       >
         <Plus :size="14" aria-hidden="true" />
@@ -104,10 +104,10 @@ const iconButtonClass =
         <span class="size-5 shrink-0 rounded border border-border" :style="{ background: theme.bg }" aria-hidden="true" />
         <span class="min-w-0 flex-1 truncate text-[13px] text-foreground">{{ theme.name }}</span>
         <button type="button" :class="iconButtonClass" :aria-label="ct('customThemes.edit', { name: theme.name })" @click="startEdit(theme)">
-          <Pencil :size="14" />
+          <Pencil :size="14" aria-hidden="true" />
         </button>
         <button type="button" :class="iconButtonClass" :aria-label="ct('customThemes.remove', { name: theme.name })" @click="remove(theme)">
-          <Trash2 :size="14" />
+          <Trash2 :size="14" aria-hidden="true" />
         </button>
       </li>
     </ul>
@@ -119,14 +119,14 @@ const iconButtonClass =
           v-model="draft.name"
           type="text"
           :maxlength="CUSTOM_THEME_NAME_MAX"
-          class="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
+          class="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
         />
       </label>
       <div class="grid grid-cols-2 gap-2">
         <label v-for="field in COLOR_FIELDS" :key="field.key" class="flex items-center gap-2 text-xs text-foreground">
           <input
             type="color"
-            class="h-8 w-10 shrink-0 cursor-pointer rounded border border-border bg-transparent"
+            class="h-8 w-10 shrink-0 cursor-pointer rounded border border-border bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :value="draft[field.key]"
             @input="setColor(field.key, $event)"
           />
@@ -149,10 +149,18 @@ const iconButtonClass =
         {{ readable ? ct('customThemes.contrastOk', { ratio: ratioLabel }) : ct('customThemes.contrastLow', { ratio: ratioLabel }) }}
       </p>
       <div class="flex justify-end gap-2">
-        <button type="button" class="h-9 rounded-lg px-3 text-sm text-foreground hover:bg-muted" @click="cancel">
+        <button
+          type="button"
+          class="h-9 rounded-lg px-3 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+          @click="cancel"
+        >
           {{ ct('customThemes.cancel') }}
         </button>
-        <button type="submit" class="h-9 rounded-lg bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50" :disabled="!canSave">
+        <button
+          type="submit"
+          class="h-9 rounded-lg bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          :disabled="!canSave"
+        >
           {{ ct('customThemes.save') }}
         </button>
       </div>

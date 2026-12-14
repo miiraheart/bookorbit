@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import { isHexColor } from '@bookorbit/types'
 import { HIGHLIGHT_SWATCHES } from '../lib/narration-highlight'
 import { useComfortI18n } from '../i18n'
 
-defineProps<{ modelValue: string | null }>()
+const props = defineProps<{ modelValue: string | null }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 
 const { ct } = useComfortI18n()
 const inputId = useId()
+
+const customColor = computed(() =>
+  props.modelValue && !HIGHLIGHT_SWATCHES.some((swatch) => swatch.value === props.modelValue) ? props.modelValue : null,
+)
 
 function onPick(event: Event) {
   const value = (event.target as HTMLInputElement).value.toLowerCase()
@@ -35,21 +39,25 @@ function handleThemeColor() {
       </button>
       <button
         v-for="swatch in HIGHLIGHT_SWATCHES"
-        :key="swatch"
+        :key="swatch.value"
         type="button"
-        class="size-8 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-none focus-visible:ring-primary"
-        :class="modelValue === swatch ? 'ring-primary' : 'ring-transparent hover:ring-border'"
-        :style="{ background: swatch }"
-        :aria-pressed="modelValue === swatch"
-        :aria-label="swatch"
-        @click="emit('update:modelValue', swatch)"
+        class="size-8 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground motion-reduce:transition-none"
+        :class="modelValue === swatch.value ? 'ring-primary' : 'ring-transparent hover:ring-border'"
+        :style="{ background: swatch.value }"
+        :aria-pressed="modelValue === swatch.value"
+        :aria-label="ct(`readAlong.swatches.${swatch.name}`)"
+        @click="emit('update:modelValue', swatch.value)"
       />
       <label
         :for="inputId"
-        class="relative flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-border text-xs text-muted-foreground hover:bg-muted"
+        class="relative flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-full text-xs text-muted-foreground ring-offset-2 ring-offset-card focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground"
+        :class="customColor ? 'ring-2 ring-primary' : 'border border-dashed border-border hover:bg-muted'"
+        :style="customColor ? { background: customColor } : undefined"
         :title="ct('readAlong.highlightCustomColor')"
+        :data-selected="customColor ? 'true' : undefined"
+        data-testid="highlight-custom"
       >
-        <span aria-hidden="true">+</span>
+        <span v-if="!customColor" aria-hidden="true">+</span>
         <input
           :id="inputId"
           type="color"

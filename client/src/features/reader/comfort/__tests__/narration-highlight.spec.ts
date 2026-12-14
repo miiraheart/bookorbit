@@ -221,7 +221,7 @@ describe('narration highlight', () => {
         [theme.light, false],
         [theme.dark, true],
       ] as const) {
-        for (const swatch of HIGHLIGHT_SWATCHES) {
+        for (const { value: swatch } of HIGHLIGHT_SWATCHES) {
           const css = comfortCss({
             comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: swatch },
             activeClass: ACTIVE,

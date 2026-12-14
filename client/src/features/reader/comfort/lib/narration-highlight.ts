@@ -8,8 +8,15 @@ export const READ_ALONG_SENTENCE_CLASS = 'bo-read-along-sentence'
 export const READ_ALONG_WORD_CLASS = 'bo-read-along-word'
 
 const LEGACY_HIGHLIGHT = '#4fc3f7'
-/** Calm, high-visibility tints offered in the colour picker. */
-export const HIGHLIGHT_SWATCHES = ['#ffd54f', '#81d4fa', '#a5d6a7', '#f48fb1', '#ffab91', '#ce93d8'] as const
+/** Calm, high-visibility tints offered in the colour picker, with the key of their spoken name. */
+export const HIGHLIGHT_SWATCHES = [
+  { value: '#ffd54f', name: 'yellow' },
+  { value: '#81d4fa', name: 'skyBlue' },
+  { value: '#a5d6a7', name: 'mint' },
+  { value: '#f48fb1', name: 'pink' },
+  { value: '#ffab91', name: 'peach' },
+  { value: '#ce93d8', name: 'lavender' },
+] as const
 /** Share of the chosen strength the sentence gets while its spoken word is marked on top. */
 const SOFT_SHARE = 0.45
 /**
