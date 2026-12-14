@@ -100,7 +100,7 @@ describe('read-along pairs store', () => {
   });
 
   it('refuses an unreadable store with an HTTP exception, never a bare error', () => {
-    for (const raw of ['{not json', JSON.stringify({ version: 2, pairs: {} }), 'null']) {
+    for (const raw of ['{not json', JSON.stringify({ version: 2, pairs: {} }), 'null', '{"version":{"toString":null},"pairs":{}}']) {
       expect(() => parseReadAlongPairsStore(raw)).toThrow(InternalServerErrorException);
     }
   });

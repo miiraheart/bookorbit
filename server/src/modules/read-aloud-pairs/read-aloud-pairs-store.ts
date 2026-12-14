@@ -51,6 +51,11 @@ function parseEntry(value: unknown): ReadAlongPairEntry | null {
   };
 }
 
+/** Names a stored version without converting an unknown object, which could itself throw. */
+function describeVersion(version: unknown): string {
+  return typeof version === 'number' || typeof version === 'string' ? String(version) : typeof version;
+}
+
 function parseJson(raw: string): unknown {
   try {
     return JSON.parse(raw) as unknown;
@@ -69,7 +74,7 @@ export function parseReadAlongPairsStore(raw: string | null | undefined): ReadAl
   if (!parsed || typeof parsed !== 'object') throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} is not an object`);
   const value = parsed as Record<string, unknown>;
   if (value.version !== READ_ALOUD_PAIRS_STORE_VERSION)
-    throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${String(value.version)}`);
+    throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${describeVersion(value.version)}`);
 
   const store = emptyReadAlongPairsStore();
   const unreadable = { pairs: {} as Record<string, unknown>, dismissed: {} as Record<string, unknown>, suggested: {} as Record<string, unknown> };
