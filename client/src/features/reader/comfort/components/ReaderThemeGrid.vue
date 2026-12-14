@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CustomReaderTheme } from '@bookorbit/types'
 import { allBuiltInThemes, type Theme } from '../../epub/constants/themes'
-import { customThemeToTheme } from '../lib/custom-themes'
+import { customThemeToTheme, themeSelection } from '../lib/custom-themes'
 import { useComfortI18n } from '../i18n'
 
 const props = defineProps<{ themeName: string; isDark: boolean; customThemes: readonly CustomReaderTheme[] }>()
@@ -16,9 +16,8 @@ function label(theme: Theme): string {
   return theme.label ?? t(theme.labelKey)
 }
 
-/** A dark-only palette flips the reader to dark, so images and the page chrome match it. */
 function select(theme: Theme) {
-  emit('select', theme.forceDark ? { themeName: theme.name, isDark: true } : { themeName: theme.name })
+  emit('select', themeSelection(theme))
 }
 
 const cardClass =

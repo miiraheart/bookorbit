@@ -41,9 +41,13 @@ const pairedTitle = computed(() => {
   return match?.title ?? t('tools.readAlong.sheet.ebookNumber', { id: current.ebookBookId })
 })
 const changing = computed(() => pair.value !== null && selected.value !== null && selected.value.ebookBookId !== pair.value.ebookBookId)
-const canSave = computed(
-  () => selected.value !== null && !candidates.busy.value && (pair.value === null || selected.value.ebookFileId !== pair.value.ebookFileId),
-)
+const storedLanguage = computed(() => language.value || (result.value?.pairAutoLanguage ?? null))
+const dirty = computed(() => {
+  const current = pair.value
+  if (current === null) return true
+  return selected.value?.ebookFileId !== current.ebookFileId || storedLanguage.value !== (current.language ?? null)
+})
+const canSave = computed(() => selected.value !== null && !candidates.busy.value && dirty.value)
 const preselectListed = computed(() => {
   const target = props.preselect
   if (!target) return true

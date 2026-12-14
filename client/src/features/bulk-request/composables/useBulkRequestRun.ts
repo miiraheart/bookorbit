@@ -26,21 +26,32 @@ export function useBulkRequestRun() {
   const open = ref(false)
   const sending = ref(false)
   let timer: ReturnType<typeof setTimeout> | null = null
+  let run = 0
+  let disposed = false
 
   function stopPolling(): void {
     if (timer !== null) clearTimeout(timer)
     timer = null
+    run += 1
   }
 
-  async function poll(): Promise<void> {
+  function schedulePoll(): void {
+    const owner = run
+    timer = setTimeout(() => void poll(owner), POLL_MS)
+  }
+
+  async function poll(owner: number): Promise<void> {
     const current = batch.value
     if (!current || batchDone(current)) return
+    let next = current
     try {
-      batch.value = await fetchBulkRequest(current.id)
+      next = await fetchBulkRequest(current.id)
     } catch {
       // A missed read is caught up by the next one.
     }
-    if (!batchDone(batch.value)) timer = setTimeout(() => void poll(), POLL_MS)
+    if (disposed || owner !== run) return
+    batch.value = next
+    if (!batchDone(next)) schedulePoll()
   }
 
   async function send(action: BulkRequestAction, items: BulkRequestItemPayload[]): Promise<boolean> {
@@ -52,9 +63,11 @@ export function useBulkRequestRun() {
     sending.value = true
     stopPolling()
     try {
-      batch.value = await createBulkRequest(action, items)
+      const created = await createBulkRequest(action, items)
+      if (disposed) return false
+      batch.value = created
       open.value = true
-      timer = setTimeout(() => void poll(), POLL_MS)
+      schedulePoll()
       return true
     } catch (reason) {
       const needsReadAlong = reason instanceof ApiError && reason.errorCode === GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE
@@ -73,7 +86,10 @@ export function useBulkRequestRun() {
     open.value = false
   }
 
-  onUnmounted(stopPolling)
+  onUnmounted(() => {
+    disposed = true
+    stopPolling()
+  })
 
   return { batch, open, sending, send, close }
 }

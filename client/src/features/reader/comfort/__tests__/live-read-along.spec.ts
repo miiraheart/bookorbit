@@ -50,7 +50,7 @@ function mountComfort(contents: { index: number; doc: Document }[] = []) {
           containerRef: ref(null),
           foliateView: ref(null),
           getRenderer: () => Object.assign(new EventTarget(), { getContents: () => contents }) as never,
-          getMediaActiveClass: () => null,
+          mediaActiveClass: ref(null),
           redrawAnnotations: () => {},
           applyLook: () => {},
           reapplyRenderer: () => {},

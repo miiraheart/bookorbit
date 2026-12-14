@@ -39,6 +39,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import type { ReadAloudJobRow } from '../../db/schema';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
+import { readAlongBuildLanguage } from '../read-aloud-pairs/read-aloud-match-index.repository';
 import { UserService } from '../user/user.service';
 import { CreateReadAloudJobDto } from './dto/create-read-aloud-job.dto';
 import { ResyncReadAloudJobDto } from './dto/resync-read-aloud-job.dto';
@@ -271,7 +272,7 @@ export class ReadAloudService {
       replaceFileId = dto.replaceFileId;
     }
 
-    const language = dto.language ?? languageSubtagOf(book.language, READ_ALOUD_QUARTZNET_LANGUAGES) ?? fromPair?.pair.language ?? null;
+    const language = dto.language ?? readAlongBuildLanguage(book.language, fromPair?.pair.language);
     if (!language) {
       throw new BadRequestException({
         message: "This book has no language set. Set the book's language, or choose one, to make its read-along.",

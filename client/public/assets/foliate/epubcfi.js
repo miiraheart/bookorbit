@@ -275,7 +275,21 @@ export const READER_INERT_ATTRIBUTE = 'data-bo-inert'
 const skipReaderInert = (node) =>
   isElementNode(node) && node.hasAttribute(READER_INERT_ATTRIBUTE) ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT
 
+// BookOrbit: a range boundary set on a reader-inert wrapper itself (the visible range of a page
+// that starts on a bold word start) is moved into the wrapped text, which keeps the same place.
+const intoInertWrapper = (node, offset, filter) => {
+  while (filter && offset !== null && isElementNode(node) && filter(node) === NodeFilter.FILTER_SKIP) {
+    const atEnd = offset >= node.childNodes.length
+    const child = atEnd ? node.lastChild : node.childNodes[offset]
+    if (!child) break
+    node = child
+    offset = atEnd ? (isTextNode(child) ? child.nodeValue.length : child.childNodes.length) : 0
+  }
+  return [node, offset]
+}
+
 const nodeToParts = (node, offset, filter) => {
+  ;[node, offset] = intoInertWrapper(node, offset, filter)
   const { id } = node
   let { parentNode } = node
   while (filter && parentNode !== node.ownerDocument.documentElement && filter(parentNode) === NodeFilter.FILTER_SKIP) {

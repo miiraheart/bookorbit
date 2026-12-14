@@ -14,7 +14,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { canReplaceReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { ReadAlongMatchIndex, type ReadAlongIndexView } from './read-aloud-match-index';
-import { madeFromPair, ReadAloudMatchIndexRepository, type ReadAlongBookFile } from './read-aloud-match-index.repository';
+import { madeFromPair, ReadAloudMatchIndexRepository, readAlongStale, type ReadAlongBookFile } from './read-aloud-match-index.repository';
 import { resolveReadAlongLanguage } from './read-aloud-match-keys';
 import {
   dismissedFor,
@@ -129,7 +129,7 @@ export class ReadAloudPairService {
     }
     return {
       pair: toReadAlongPair(bookId, entry),
-      readAlongStale: outputs.some((output) => output.epubFileId !== null && !madeFromPair(output, entry)),
+      readAlongStale: outputs.some((output) => readAlongStale(output, entry, view.findAudio(bookId)?.language)),
     };
   }
 

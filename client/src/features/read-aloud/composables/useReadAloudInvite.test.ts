@@ -8,11 +8,19 @@ const mocks = vi.hoisted(() => ({
   api: vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(),
   hasPermission: vi.fn<(name: string) => boolean>(),
   demo: { value: false },
+  pairWrites: new Set<() => void>(),
 }))
 
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: mocks.hasPermission, isDemoRestrictedAccount: mocks.demo }),
+}))
+
+vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', () => ({
+  onReadAlongPairWrite: (listener: () => void) => {
+    mocks.pairWrites.add(listener)
+    return () => mocks.pairWrites.delete(listener)
+  },
 }))
 
 import { useReadAloudInvite } from './useReadAloudInvite'
@@ -41,6 +49,23 @@ afterEach(() => {
 })
 
 describe('useReadAloudInvite', () => {
+  it('asks again after an audiobook is paired with an ebook, and stops listening once disposed', async () => {
+    mocks.api.mockResolvedValueOnce(jsonResponse(makeCapability({ eligible: false, reason: 'no_epub' })))
+    const { invite } = setup()
+    await flushPromises()
+    expect(invite.value).toBe(false)
+
+    mocks.api.mockResolvedValueOnce(jsonResponse(makeCapability()))
+    for (const listener of mocks.pairWrites) listener()
+    await flushPromises()
+    expect(mocks.api).toHaveBeenCalledTimes(2)
+    expect(invite.value).toBe(true)
+
+    scope?.stop()
+    scope = null
+    expect(mocks.pairWrites.size).toBe(0)
+  })
+
   it('invites when the book can be made into a read-aloud and has none yet', async () => {
     mocks.api.mockResolvedValue(jsonResponse(makeCapability()))
     const { invite } = setup()

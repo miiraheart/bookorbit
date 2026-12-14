@@ -181,6 +181,17 @@ describe('fragment ids', () => {
     expect(fragmentId('chap.xhtml')).toBeNull()
     expect(fragmentId(null)).toBeNull()
   })
+
+  it('keeps an id with a malformed percent sequence as written instead of throwing', () => {
+    expect(fragmentId('chap.xhtml#a%zz')).toBe('a%zz')
+    expect(fragmentId('chap.xhtml#100%')).toBe('100%')
+  })
+
+  it('still finds the sentence of an item whose id holds a stray percent sign', () => {
+    const doc = chapterDoc('<p><span id="a%zz">Hello there.</span></p>')
+    const chapter = buildLyricsChapter(0, HREF, doc, [{ text: `${HREF}#a%zz`, sentence: null }])
+    expect(chapter.lines.map((line) => line.text)).toEqual(['Hello there.'])
+  })
 })
 
 describe('lyrics colours', () => {
