@@ -111,6 +111,7 @@ export class ReadAloudPairListService {
       pair,
       ...(resolved && !pair ? { pairHidden: true } : {}),
       pairState: resolved?.state ?? null,
+      pairAutoLanguage: pair ? pairLanguage(view, bookId, pair.ebookBookId, null) : null,
       candidates,
       dismissedEbookBookIds: dismissed,
       dismissed: options.showDismissed ? view.scoreDismissed(audio, dismissed) : [],

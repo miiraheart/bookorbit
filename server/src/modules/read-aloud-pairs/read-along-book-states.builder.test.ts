@@ -31,7 +31,14 @@ async function evaluateFixtures(
   const store = emptyReadAlongPairsStore();
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: NOW.toISOString(), pairedBy: 7 };
   const pairs = fakePairsRepository(store).repo;
-  const outputs = builtBookIds.map((bookId) => ({ bookId, fileId: bookId * 100, filename: 'narrated.epub', epubFileId: null, epubHash: null }));
+  const outputs = builtBookIds.map((bookId) => ({
+    bookId,
+    fileId: bookId * 100,
+    filename: 'narrated.epub',
+    epubFileId: null,
+    epubHash: null,
+    language: null,
+  }));
   const files = {
     findReadAlongOutputs: (ids: readonly number[]) => Promise.resolve(outputs.filter((output) => ids.includes(output.bookId))),
     findActiveJobIds: () => Promise.resolve(new Map<number, string>()),
