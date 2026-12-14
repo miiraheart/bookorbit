@@ -802,15 +802,7 @@ function onApplyStylesHandler(renderer: FoliateRenderer) {
 // layout only: the saved settings stay as they are. A book shown with its own styles still gets
 // the scrolled view, since that is what keeps the narrated line in place.
 function layOutRenderer(renderer: FoliateRenderer) {
-  const options = readerComfort.rendererOptions()
-  if (look.styleRenderer(renderer, options)) return
-  if (options.maxInlineSize) renderer.setAttribute('max-inline-size', `${Math.min(state.value.maxInlineSize, options.maxInlineSize)}px`)
-  else renderer.removeAttribute('max-inline-size')
-  const flow = options.flow ?? 'paginated'
-  if (flow !== 'scrolled' && renderer.getAttribute?.('flow') !== 'scrolled') return
-  if (flow === 'paginated') renderer.setAttribute('margin', '40px')
-  else renderer.removeAttribute('margin')
-  renderer.setAttribute('flow', flow)
+  look.styleRenderer(renderer, readerComfort.rendererOptions())
 }
 
 function reapplyRenderer() {

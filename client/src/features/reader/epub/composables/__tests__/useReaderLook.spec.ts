@@ -235,4 +235,31 @@ describe('a book that keeps its formatting looks as before for a light reader', 
     expect(reader.state.state.value).toMatchObject({ fontSize: 16, fontFamily: null })
     reader.close()
   })
+  it('ends a reset with the same renderer layout as a fresh open of the untouched book', async () => {
+    saved({ isDark: false, overrideBookFormatting: false })
+    const fresh = await open()
+    const freshLayout = rendererAttributes(fresh.renderer)
+    fresh.close()
+    const reader = await open()
+    await reader.look.applyUpdate(comfortPreset('dyslexia', reader.state.state.value).look)
+    await reader.look.resetSettings()
+    expect(rendererAttributes(reader.renderer)).toEqual(freshLayout)
+    reader.close()
+  })
 })
+
+/** The attributes the renderer holds after every call made on it so far, in call order. */
+function rendererAttributes(renderer: FoliateRenderer): Record<string, string> {
+  const set = vi.mocked(renderer.setAttribute)
+  const removed = vi.mocked(renderer.removeAttribute)
+  const calls = [
+    ...set.mock.calls.map((args, i) => ({ order: set.mock.invocationCallOrder[i], name: args[0], value: args[1] as string | undefined })),
+    ...removed.mock.calls.map((args, i) => ({ order: removed.mock.invocationCallOrder[i], name: args[0], value: undefined })),
+  ].sort((a, b) => a.order - b.order)
+  const attributes: Record<string, string> = {}
+  for (const call of calls) {
+    if (call.value === undefined) delete attributes[call.name]
+    else attributes[call.name] = call.value
+  }
+  return attributes
+}

@@ -5,8 +5,8 @@ import { BOOK_STYLE_KEYS, hasBookStyleKeys } from '../lib/book-look'
 import type { FoliateRenderer } from './useFoliate'
 import { READER_STATE_DEFAULTS, type ApplyReaderStateOptions, type ReaderState, type useReaderState } from './useReaderState'
 
-/** Renderer attributes only the reader's styles set; `flow`, `margin` and `max-inline-size` are laid out by the caller. */
-const READER_LAYOUT_ATTRIBUTES = ['gap', 'max-column-count', 'max-block-size'] as const
+/** Renderer attributes the reader's styles set and a book keeping its own layout leaves to foliate. */
+const READER_LAYOUT_ATTRIBUTES = ['gap', 'max-column-count', 'max-block-size', 'margin'] as const
 
 export interface ReaderLookOptions {
   readerState: ReturnType<typeof useReaderState>
@@ -58,17 +58,21 @@ export function useReaderLook(options: ReaderLookOptions) {
 
   /**
    * Gives the renderer the reader's styles, or, for a book that keeps its own formatting, only the
-   * page colours. Returns whether the reader's styles were applied.
+   * page colours and the layout read-along or large text ask for. The latter leaves the renderer
+   * exactly as a fresh open does, whatever was shown before.
    */
-  function styleRenderer(renderer: FoliateRenderer, layout: ApplyReaderStateOptions): boolean {
+  function styleRenderer(renderer: FoliateRenderer, layout: ApplyReaderStateOptions) {
     if (shouldApplyStyles.value) {
       readerState.applyToRenderer(renderer, layout)
-      return true
+      return
     }
     // The book's own layout: what the reader's styles set is taken back, so foliate's defaults apply.
     for (const name of READER_LAYOUT_ATTRIBUTES) renderer.removeAttribute(name)
+    if (layout.maxInlineSize) renderer.setAttribute('max-inline-size', `${Math.min(readerState.state.value.maxInlineSize, layout.maxInlineSize)}px`)
+    else renderer.removeAttribute('max-inline-size')
+    if (layout.flow === 'scrolled') renderer.setAttribute('flow', 'scrolled')
+    else renderer.removeAttribute('flow')
     if (typeof renderer.setStyles === 'function') renderer.setStyles(readerState.generatePageColourCSS())
-    return false
   }
 
   /** Sets the reader state (and lays the renderer out again) without saving anything. */
