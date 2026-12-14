@@ -61,6 +61,30 @@ function columnAt(block: Element | null, x: number, y: number): { left: number; 
   return hit ? { left: hit.left, right: hit.right } : null
 }
 
+/** How many text nodes the first-line search looks through before giving up. */
+const FIRST_LINE_SEARCH_LIMIT = 200
+
+/**
+ * The first visible line box of the text in a range. A range's own rectangles can include the whole
+ * box of an element it covers, so each text node is measured on its own.
+ */
+function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => boolean): DOMRect | null {
+  const root = range.commonAncestorContainer
+  const walker = doc.createTreeWalker(root.nodeType === 3 ? (root.parentNode ?? root) : root, NodeFilter.SHOW_TEXT)
+  const piece = doc.createRange()
+  let searched = 0
+  for (let node = walker.nextNode(); node && searched < FIRST_LINE_SEARCH_LIMIT; node = walker.nextNode()) {
+    if (!node.textContent?.trim() || !range.intersectsNode(node)) continue
+    searched++
+    piece.selectNodeContents(node)
+    if (node === range.startContainer) piece.setStart(node, range.startOffset)
+    if (node === range.endContainer) piece.setEnd(node, range.endOffset)
+    const line = Array.from(piece.getClientRects?.() ?? []).find(visible)
+    if (line) return line
+  }
+  return null
+}
+
 export function useReadingAids(options: ReadingAidsOptions) {
   const band = ref<RulerBand | null>(null)
   let sentence: Element | null = null
@@ -116,7 +140,9 @@ export function useReadingAids(options: ReadingAidsOptions) {
     if (!range || !doc || !range.startContainer.isConnected) return null
     const offset = frameOffset(doc, host)
     if (!offset) return null
-    const line = Array.from(range.getClientRects?.() ?? []).find(
+    const line = firstTextLine(
+      doc,
+      range,
       (r) => r.height > 0 && offset.x + r.left >= 0 && offset.x + r.left < host.clientWidth && offset.y + r.top >= 0,
     )
     if (!line) return null

@@ -32,10 +32,13 @@ function rect(left: number, top: number, width: number, height: number): DOMRect
   return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect
 }
 
+/** The line boxes of each paragraph's text, by paragraph id, as the page would lay them out. */
+const lines = new Map<string, DOMRect[]>()
+
 function rangeOver(doc: Document, id: string, rects: DOMRect[] = []): Range {
+  lines.set(id, rects)
   const range = doc.createRange()
   range.selectNodeContents(doc.getElementById(id)!)
-  range.getClientRects = () => rects as unknown as DOMRectList
   return range
 }
 
@@ -51,6 +54,14 @@ function bookArea(): HTMLElement {
 }
 
 beforeEach(() => {
+  lines.clear()
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value(this: Range) {
+      return (lines.get(this.startContainer.parentElement?.closest('p')?.id ?? '') ?? []) as unknown as DOMRectList
+    },
+  })
   document.head.innerHTML = ''
   document.body.className = ''
   document.body.innerHTML = '<p id="a">One</p><p id="b"><span id="w">Two</span></p><p id="c">Three</p>'
@@ -59,7 +70,10 @@ beforeEach(() => {
   document.getElementById('c')!.getBoundingClientRect = () => rect(0, 300, 600, 24)
 })
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  delete (Range.prototype as { getClientRects?: unknown }).getClientRects
+})
 
 describe('reading aids off narration', () => {
   let comfort: EpubComfortSettings
@@ -121,6 +135,20 @@ describe('reading aids off narration', () => {
     const band = reading.band.value!
     expect(band.left).toBeGreaterThanOrEqual(0)
     expect(band.top + band.height / 2).toBe(12)
+  })
+
+  it('measures the first line from the text, never from a whole paragraph box the range also reports', () => {
+    lines.set('a', [rect(0, 40, 300, 24)])
+    const reading = aids(bookArea())
+    reading.attach(document)
+    const page = document.createRange()
+    page.selectNodeContents(document.body)
+    page.getClientRects = () => [rect(0, 40, 600, 300), rect(0, 40, 300, 24)] as unknown as DOMRectList
+    reading.onRelocate(page)
+
+    const band = reading.band.value!
+    expect(band.height).toBeLessThan(100)
+    expect(band.top + band.height / 2).toBe(52)
   })
 
   it('shows the ruler on the first line of the page before any pointer (a phone)', () => {
@@ -268,6 +296,10 @@ describe('ruler veil on a book that keeps its own colours', () => {
   })
 
   it("veils with the chapter's own background when the reader does not colour the page", async () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
     const frame = document.createElement('iframe')
     document.body.append(frame)
     const doc = frame.contentDocument!
@@ -302,7 +334,15 @@ describe('ruler veil on a book that keeps its own colours', () => {
     api.onChapterLoad(doc)
     expect(api.veilColour.value).toBe('rgb(51, 51, 51)')
     pageColoured.value = true
+    await nextTick()
     expect(api.veilColour.value).toBe('#ffffff')
+
+    // Loaded while the reader painted the page, then given back to the book: the book's own colour, not the reader's.
+    api.onChapterLoad(doc)
+    doc.body.style.backgroundColor = '#fafafa'
+    pageColoured.value = false
+    await nextTick()
+    expect(api.veilColour.value).toBe('rgb(250, 250, 250)')
     wrapper.unmount()
     frame.remove()
   })
