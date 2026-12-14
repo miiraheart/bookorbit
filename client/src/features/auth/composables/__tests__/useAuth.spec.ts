@@ -147,10 +147,32 @@ describe('useAuth', () => {
   })
 
   it('stops the reader settings saves of the account that signs out', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => ({ ok: true, json: async () => ({ accessToken: 'token', user: { id: 1 } }) }) as Response),
+    )
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => ({ id: 1 }) }) as Response)
     const { useAuth } = await import('../useAuth')
+    await useAuth().login('ada', 'correct-horse')
 
     await useAuth().logout()
 
+    expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the reader settings saves of one account when another signs in over it', async () => {
+    let signedIn = { id: 1 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => ({ ok: true, json: async () => ({ accessToken: 'token', user: signedIn }) }) as Response),
+    )
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => signedIn }) as Response)
+    const { useAuth } = await import('../useAuth')
+
+    await useAuth().login('ada', 'correct-horse')
+    expect(resetReaderSettingsSaversMock).not.toHaveBeenCalled()
+    signedIn = { id: 2 }
+    await useAuth().login('grace', 'battery-staple')
     expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
   })
 

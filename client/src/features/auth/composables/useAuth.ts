@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { AuthUser, AuthResponse } from '@bookorbit/types'
 import {
   api,
@@ -38,6 +38,15 @@ const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 export type SessionOutcome = 'authenticated' | 'anonymous' | 'unreachable'
 
 const user = ref<AuthUser | null>(null)
+
+// Reader saves are queued per account: after a sign-out, or a sign-in over another account, nothing the first one left is sent.
+watch(
+  () => user.value?.id,
+  (id, previous) => {
+    if (previous !== undefined && id !== previous) resetReaderSettingsSavers()
+  },
+  { flush: 'sync' },
+)
 const isLoading = ref(false)
 let sessionRefreshTimer: number | null = null
 
@@ -94,7 +103,6 @@ function clearAuth() {
   disconnectJobsSocket()
   disconnectScanSocket()
   resetWhatsNew()
-  resetReaderSettingsSavers()
 }
 
 setOnAuthFailure(() => {

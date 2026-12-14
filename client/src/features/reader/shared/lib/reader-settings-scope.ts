@@ -66,11 +66,13 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
 
   /**
    * Keeps `value` on this device and, with sync on, queues `patch` and the keys to drop for the
-   * server. A copy the server has never seen stays marked so until a server read merges it.
+   * server. A copy the server has never seen is sent whole, or the row this change creates there
+   * would later replace it, and stays marked so until a server read merges it.
    */
   function change(value: T, patch: Record<string, unknown>, sync: boolean, unset: string[] = []) {
-    store(value, !sync || storage.isLocalOnly(key))
-    if (sync) saver.patch(patch, unset)
+    const unseen = storage.isLocalOnly(key)
+    store(value, !sync || unseen)
+    if (sync) saver.patch(unseen ? (value as Record<string, unknown>) : patch, unset)
   }
 
   function clear(sync: boolean) {

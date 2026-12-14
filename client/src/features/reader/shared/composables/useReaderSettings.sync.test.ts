@@ -68,7 +68,7 @@ describe('a book changed while sync was off', () => {
     await unreachable.load()
     unreachable.updateBookSettings({ lineHeight: 2 })
     await flushReaderSettingsSaves()
-    expect(server.pref).toEqual({ lineHeight: 2 })
+    expect(server.pref).toEqual({ themeName: 'sepia', fontSize: 20, lineHeight: 2 })
 
     server.failReads = false
     const reopened = useReaderSettings(BOOK, 'epub')
@@ -76,6 +76,28 @@ describe('a book changed while sync was off', () => {
     await flushReaderSettingsSaves()
     expect(reopened.bookDelta.value).toEqual({ themeName: 'sepia', fontSize: 20, lineHeight: 2 })
     expect(server.pref).toEqual({ themeName: 'sepia', fontSize: 20, lineHeight: 2 })
+  })
+})
+
+describe('defaults changed while sync was off', () => {
+  it('keep those changes when the first save with sync on happens before the server could be read', async () => {
+    signIn(7, false)
+    const offline = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    await offline.load()
+    offline.update({ lineHeight: 2, fontSize: 20 })
+
+    signIn(7, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { failReads: true })
+    const unreachable = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    await unreachable.load()
+    unreachable.update({ fontSize: 24 })
+    await flushReaderSettingsSaves()
+
+    server.failReads = false
+    const reopened = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    await reopened.load()
+    expect(reopened.effective.value).toMatchObject({ lineHeight: 2, fontSize: 24 })
+    expect(server.defaults.epub).toMatchObject({ lineHeight: 2, fontSize: 24 })
   })
 })
 

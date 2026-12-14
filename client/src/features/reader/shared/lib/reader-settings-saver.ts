@@ -71,7 +71,7 @@ async function send(path: string, op: SaveOp, keepalive: boolean): Promise<SendR
 }
 
 /** Tabs of one account share the stored queue, so only one of them sends from it at a time. */
-function exclusively<T>(key: string, work: () => Promise<T>): Promise<T> {
+function exclusively(key: string, work: () => Promise<boolean>): Promise<boolean> {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
   return locks ? locks.request(`bookorbit:${key}`, work) : work()
 }
