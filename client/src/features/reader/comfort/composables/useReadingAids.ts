@@ -79,7 +79,10 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const column = columnAt(block, line.x, line.top + line.height / 2)
     const width = host.clientWidth
     if (!column) return { top, height: line.height, left: 0, width }
-    return { top, height: line.height, left: offset.x + column.left, width: column.right - column.left }
+    const left = offset.x + column.left
+    // A column of the page just turned away sits beside the view: no band there, or the whole page is veiled.
+    if (left + column.right - column.left <= 0 || (width > 0 && left >= width)) return null
+    return { top, height: line.height, left, width: column.right - column.left }
   }
 
   function measure() {

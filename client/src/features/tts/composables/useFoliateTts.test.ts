@@ -148,6 +148,14 @@ describe('getBlockIndexForRange', () => {
 
 // ─── highlightBlock ─────────────────────────────────────────────────────────
 
+describe('blockStart', () => {
+  it('gives where a spoken block starts in the chapter, and nothing past the last block', async () => {
+    const { composable, doc } = await setup(['First paragraph.', 'Second paragraph.'])
+    expect(composable.blockStart(1)).toBe(doc.body.children[1])
+    expect(composable.blockStart(2)).toBeNull()
+  })
+})
+
 describe('highlightBlock', () => {
   it('highlights the whole paragraph range for the given block index', async () => {
     const { composable, overlayer } = await setup(['First paragraph.', 'Second paragraph.'])

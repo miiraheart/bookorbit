@@ -213,7 +213,24 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const scrollWatched = new WeakSet<object>()
   const fontWatch = new AbortController()
 
+  /** The background a chapter paints itself, for a book whose page colours the reader leaves alone. */
+  const chapterBackground = ref<string | null>(null)
+  const veilColour = computed(() =>
+    (options.pageColoured ?? options.shouldApplyStyles).value
+      ? readerState.activeMode.value.bg
+      : (chapterBackground.value ?? readerState.activeMode.value.bg),
+  )
+
+  function readChapterBackground(doc: Document) {
+    const view = doc.defaultView
+    const painted = [doc.body, doc.documentElement]
+      .map((el) => (el && view ? view.getComputedStyle(el).backgroundColor : ''))
+      .find((colour) => colour && colour !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(colour))
+    chapterBackground.value = painted ?? null
+  }
+
   function onChapterLoad(doc: Document) {
+    readChapterBackground(doc)
     aids.attach(doc)
     measureLine()
     void doc.fonts?.ready.then(measureLine)
@@ -272,6 +289,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     onChapterLoad,
     onRelocate,
     rulerBand: aids.band,
+    veilColour,
     followPaused: follow.paused,
     resumeFollow: follow.resume,
     showBackToNarration,

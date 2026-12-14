@@ -110,6 +110,19 @@ describe('reading aids off narration', () => {
     expect(band.top + band.height / 2).toBe(312)
   })
 
+  it('leaves the column of a paragraph that runs on from the turned page, instead of veiling the new page', () => {
+    document.getElementById('b')!.getClientRects = () => [rect(-900, 100, 440, 24), rect(0, 0, 440, 24)] as unknown as DOMRectList
+    const reading = aids(bookArea())
+    reading.attach(document)
+    document.getElementById('w')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: -800, clientY: 112 }))
+
+    reading.onRelocate(rangeOver(document, 'b', [rect(-900, 100, 440, 24), rect(0, 0, 440, 24)]))
+
+    const band = reading.band.value!
+    expect(band.left).toBeGreaterThanOrEqual(0)
+    expect(band.top + band.height / 2).toBe(12)
+  })
+
   it('shows the ruler on the first line of the page before any pointer (a phone)', () => {
     const reading = aids(bookArea())
     reading.attach(document)
@@ -244,5 +257,53 @@ describe('ruler colours', () => {
       props: { band: { top: 10, height: 30, left: 0, width: 500 }, pageBg: '#222222', pageFg: '#e0e0e0', showBackToNarration: false },
     })
     expect(wrapper.get('[data-testid="reading-ruler"]').attributes('style')).toContain('color: rgb(224, 224, 224)')
+  })
+})
+
+describe('ruler veil on a book that keeps its own colours', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+  })
+
+  it("veils with the chapter's own background when the reader does not colour the page", async () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>One</p>'
+    doc.body.style.backgroundColor = '#333333'
+    const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [{ index: 0, doc }] })
+    const pageColoured = ref(false)
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(41, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(false),
+            pageColoured,
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.onChapterLoad(doc)
+    expect(api.veilColour.value).toBe('rgb(51, 51, 51)')
+    pageColoured.value = true
+    expect(api.veilColour.value).toBe('#ffffff')
+    wrapper.unmount()
+    frame.remove()
   })
 })
