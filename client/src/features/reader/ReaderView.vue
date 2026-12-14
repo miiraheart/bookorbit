@@ -1464,6 +1464,9 @@ onUnmounted(() => {
         :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
         :highlight-css="lyricsHighlight"
         :mark-words="lyricsMarksWords(readerComfort.comfort.value)"
+        :letter-spacing="state.letterSpacing"
+        :word-spacing="state.wordSpacing"
+        :max-line-chars="readerComfort.comfort.value.maxLineChars"
         @jump="jumpToLyricsLine"
         @toggle-chrome="onMiddleTapHandler"
       />

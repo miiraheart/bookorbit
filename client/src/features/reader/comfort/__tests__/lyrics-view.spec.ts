@@ -35,7 +35,11 @@ function chapterOf(sentences: number): LyricsChapter {
 
 const DARK = { fg: '#e0e0e0', bg: '#222222' }
 
-function mountLyrics(chapter: LyricsChapter | null, fragment: string | null) {
+function mountLyrics(
+  chapter: LyricsChapter | null,
+  fragment: string | null,
+  spacing: { letterSpacing?: number; wordSpacing?: number; maxLineChars?: number } = {},
+) {
   return mount(ReadAlongLyrics, {
     attachTo: document.body,
     props: {
@@ -53,6 +57,9 @@ function mountLyrics(chapter: LyricsChapter | null, fragment: string | null) {
       highlightCss: `.${LYRICS_WORD_CLASS} { outline: 1px solid red; }`,
       markWords: true,
       followPaused: false,
+      letterSpacing: spacing.letterSpacing ?? null,
+      wordSpacing: spacing.wordSpacing ?? null,
+      maxLineChars: spacing.maxLineChars ?? null,
     },
   })
 }
@@ -192,6 +199,34 @@ describe('lyrics view', () => {
     await wrapper.setProps({ followPaused: true })
     await wrapper.get(`[data-line-fragment="${HREF}#s3-w0"]`).trigger('click')
     expect(wrapper.emitted('update:followPaused')).toEqual([[true], [false]])
+    wrapper.unmount()
+  })
+
+  it('stops following on the scroll keys and on a drag of the scrollbar, not only on a wheel or a swipe', async () => {
+    for (const key of ['PageDown', 'ArrowDown', 'End']) {
+      const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+      await flushPromises()
+      await wrapper.get('[data-testid="read-along-lyrics"]').trigger('keydown', { key })
+      expect({ key, paused: wrapper.emitted('update:followPaused') }).toEqual({ key, paused: [[true]] })
+      wrapper.unmount()
+    }
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    await scroller.trigger('pointerdown', { clientX: 200 })
+    expect(wrapper.emitted('update:followPaused')).toBeUndefined()
+    await scroller.trigger('pointerdown', { clientX: 395 })
+    expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  it('keeps the letter and word spacing and the line length limit of the page', async () => {
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`, { letterSpacing: 0.05, wordSpacing: 0.2, maxLineChars: 60 })
+    await flushPromises()
+    const column = wrapper.get('[data-testid="read-along-lyrics"] > div').element as HTMLElement
+    expect(column.style.letterSpacing).toBe('0.05em')
+    expect(column.style.wordSpacing).toBe('0.2em')
+    expect(column.style.maxWidth).toBe('min(60ch, 100%)')
     wrapper.unmount()
   })
 

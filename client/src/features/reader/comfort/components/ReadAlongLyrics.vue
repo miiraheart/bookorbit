@@ -27,6 +27,10 @@ const props = defineProps<{
   highlightCss: string
   /** False when she lights whole sentences: the line is the sentence and no word is marked. */
   markWords: boolean
+  /** The page's own spacing and line limit, in em and characters; null keeps the font's own. */
+  letterSpacing: number | null
+  wordSpacing: number | null
+  maxLineChars: number | null
 }>()
 const emit = defineEmits<{ jump: [fragment: string]; toggleChrome: [] }>()
 const followPaused = defineModel<boolean>('followPaused', { default: false })
@@ -66,6 +70,9 @@ const textStyle = computed(() => ({
   fontFamily: props.fontFamily ?? 'serif',
   fontSize: `clamp(16px, ${fontPx.value}px, 8vw)`,
   lineHeight: String(props.lineHeight),
+  ...(props.letterSpacing === null ? {} : { letterSpacing: `${props.letterSpacing}em` }),
+  ...(props.wordSpacing === null ? {} : { wordSpacing: `${props.wordSpacing}em` }),
+  ...(props.maxLineChars === null ? {} : { maxWidth: `min(${props.maxLineChars}ch, 100%)` }),
 }))
 const muted = computed(() => mutedLyricsColor(props.fg, props.bg))
 
@@ -154,6 +161,14 @@ function handleUserScroll() {
   if (!followPaused.value) followPaused.value = true
 }
 
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
+
+/** A press on the scrollbar, which sits past the content width of the scrolling area. */
+function handlePointerDown(event: PointerEvent) {
+  const el = scroller.value
+  if (el && event.clientX - el.getBoundingClientRect().left >= el.clientWidth) handleUserScroll()
+}
+
 function handleClick(event: MouseEvent) {
   const target = event.target instanceof Element ? event.target : null
   const line = target?.closest<HTMLElement>('[data-line-fragment]')
@@ -169,9 +184,13 @@ function handleClick(event: MouseEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter' && event.key !== ' ') return
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
+  if (SCROLL_KEYS.has(event.key) || (event.key === ' ' && !fragment)) {
+    handleUserScroll()
+    return
+  }
+  if (event.key !== 'Enter' && event.key !== ' ') return
   if (!fragment) return
   event.preventDefault()
   event.stopPropagation()
@@ -190,6 +209,7 @@ function handleKeydown(event: KeyboardEvent) {
     @keydown="handleKeydown"
     @wheel.passive="handleUserScroll"
     @touchmove.passive="handleUserScroll"
+    @pointerdown="handlePointerDown"
   >
     <div
       v-if="!chapter"
