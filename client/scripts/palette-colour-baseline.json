@@ -1,75 +1,616 @@
 {
-  "why": "Upstream screens that used Tailwind palette colours when the palette check was added (2026-12-14). Counts only go down; validate-styles.mjs fails on any new one.",
+  "why": "Palette utilities of upstream v3.12.0, per file, made by palette-colour-baseline.mjs. A count only goes down; validate-styles.mjs fails on any other.",
   "files": {
-    "components/browse-header/BrowseRuleChips.vue": 4,
-    "features/admin/ResetLinkModal.vue": 2,
-    "features/auth/ChangePasswordDialog.vue": 4,
-    "features/book-dock/components/BookDockAttention.vue": 18,
-    "features/book-dock/components/BookDockBulkEditDialog.vue": 3,
-    "features/book-dock/components/BookDockCoverPeek.vue": 14,
-    "features/book-dock/components/BookDockFacts.vue": 21,
-    "features/book-dock/components/BookDockFileRow.vue": 37,
-    "features/book-dock/components/BookDockFileSheet.vue": 26,
-    "features/book-dock/components/BookDockFilterBar.vue": 4,
-    "features/book-dock/components/BookDockFinalizeDialog.vue": 51,
-    "features/book-dock/components/BookDockListBar.vue": 22,
-    "features/book-dock/components/BookDockSetDestinationDialog.vue": 3,
-    "features/book-dock/components/BookDockStatusBadge.vue": 15,
-    "features/book-dock/components/BookDockSwitcher.vue": 6,
-    "features/book-dock/components/LibraryDockEditSheet.vue": 6,
-    "features/book-dock/components/LibraryDockTurnOnDialog.vue": 4,
-    "features/book-dock/components/LibraryDocksTable.vue": 22,
-    "features/book-dock/lib/file-display.ts": 28,
-    "features/book-dock/lib/hold-reason.ts": 36,
-    "features/book-metadata-fetch/components/AuthorEnrichmentExpanded.vue": 4,
-    "features/book-metadata-fetch/components/BookMetadataFetchExpanded.vue": 3,
-    "features/book-metadata-fetch/components/BookMetadataFetchWidget.vue": 8,
-    "features/book/components/BookCoverCard.vue": 5,
-    "features/book/components/BookListRow.vue": 3,
-    "features/book/components/BookQuickView.vue": 4,
-    "features/book/components/FilterSummary.vue": 4,
-    "features/book/components/MetadataExportDialog.vue": 2,
-    "features/book/components/VirtualBookTable.vue": 10,
-    "features/book/components/detail/WriteAndRenameResultPanel.vue": 6,
-    "features/book/components/detail/details/BookEditionsCard.vue": 1,
-    "features/book/components/detail/files/FileRoleBadge.vue": 6,
-    "features/book/components/detail/reading-log/ReadingLogLedger.vue": 3,
-    "features/book/components/detail/reading-log/ReadingLogVitals.vue": 1,
-    "features/book/components/detail/tabs/AddBookFileModal.vue": 33,
-    "features/book/components/detail/tabs/CoverSearchDrawer.vue": 1,
-    "features/book/components/detail/tabs/DetailsTab.vue": 9,
-    "features/book/components/table/BookTableCellDispatcher.vue": 4,
-    "features/book/components/table/BookTableProgressCell.vue": 2,
-    "features/book/components/table/BookTableReadButtonCell.vue": 4,
-    "features/book/composables/useBookStatus.ts": 7,
-    "features/book/lib/rating-stars.ts": 12,
-    "features/custom-icons/components/IconUploadDialog.vue": 3,
-    "features/dashboard/components/widgets/MonthlyChallengeWidget.vue": 2,
-    "features/dashboard/components/widgets/NeglectedGemsWidget.vue": 5,
-    "features/dashboard/components/widgets/ReadingDnaWidget.vue": 5,
-    "features/dashboard/components/widgets/ReadingStreakWidget.vue": 1,
-    "features/dashboard/components/widgets/YearProjectionWidget.vue": 2,
-    "features/hardcover/components/HardcoverConnectionCard.vue": 2,
-    "features/library/components/BookUploadModal.vue": 30,
-    "features/metadata-score/components/MetadataScoreBreakdown.vue": 1,
-    "features/migration/components/MigrationModal.vue": 76,
-    "features/migration/components/MigrationSourceFields.vue": 10,
-    "features/migration/components/MigrationStepper.vue": 7,
-    "features/reader/audiobook/AudiobookReaderView.vue": 4,
-    "features/reader/epub/components/ReaderSearchPanel.vue": 2,
-    "features/reader/epub/components/ReaderSidebar.vue": 1,
-    "features/reader/epub/components/SelectionPopup.vue": 3,
-    "features/series/components/SeriesOwnershipBar.vue": 1,
-    "features/settings/KoboSettings.vue": 6,
-    "features/settings/MaintenanceSettings.vue": 10,
-    "features/settings/MigrationSettings.vue": 72,
-    "features/settings/OidcSettings.vue": 6,
-    "features/settings/metadata-preferences/components/ExternalProvidersPanel.vue": 4,
-    "features/settings/metadata-preferences/components/ProviderRow.vue": 16,
-    "features/statistics/components/user/ProgressFunnelChart.vue": 2,
-    "features/storygraph/components/StorygraphConnectionCard.vue": 6,
-    "features/storygraph/components/StorygraphLinkedBooks.vue": 1,
-    "features/tts/components/TtsMiniPlayerExpanded.vue": 5,
-    "views/BookDockView.vue": 15
+    "components/browse-header/BrowseRuleChips.vue": {
+      "bg-amber-500": 1,
+      "bg-sky-500": 1,
+      "text-amber-500": 1,
+      "text-sky-500": 1
+    },
+    "features/admin/ResetLinkModal.vue": {
+      "dark:text-amber-400": 1,
+      "text-amber-600": 1
+    },
+    "features/auth/ChangePasswordDialog.vue": {
+      "bg-amber-500": 1,
+      "border-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-700": 1
+    },
+    "features/book-dock/components/BookDockAttention.vue": {
+      "bg-amber-500": 2,
+      "bg-red-500": 1,
+      "bg-violet-500": 1,
+      "dark:text-amber-300": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-red-300": 1,
+      "dark:text-red-400": 2,
+      "dark:text-violet-300": 1,
+      "hover:bg-red-500": 1,
+      "text-amber-500": 1,
+      "text-amber-600": 1,
+      "text-amber-700": 1,
+      "text-red-600": 2,
+      "text-red-700": 1,
+      "text-violet-700": 1
+    },
+    "features/book-dock/components/BookDockBulkEditDialog.vue": {
+      "bg-emerald-500": 1,
+      "bg-red-500": 1,
+      "text-red-500": 1
+    },
+    "features/book-dock/components/BookDockCoverPeek.vue": {
+      "bg-amber-500": 3,
+      "bg-emerald-500": 3,
+      "border-amber-500": 2,
+      "border-emerald-500": 2,
+      "dark:text-amber-400": 1,
+      "dark:text-emerald-400": 1,
+      "text-amber-600": 1,
+      "text-emerald-600": 1
+    },
+    "features/book-dock/components/BookDockFacts.vue": {
+      "bg-amber-500": 2,
+      "bg-emerald-500": 1,
+      "bg-sky-500": 1,
+      "bg-teal-500": 1,
+      "bg-violet-500": 1,
+      "border-amber-500": 1,
+      "dark:text-amber-300": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-emerald-300": 1,
+      "dark:text-red-400": 1,
+      "dark:text-sky-300": 1,
+      "dark:text-teal-300": 1,
+      "dark:text-violet-300": 1,
+      "text-amber-600": 1,
+      "text-amber-700": 1,
+      "text-emerald-700": 1,
+      "text-red-600": 1,
+      "text-sky-700": 1,
+      "text-teal-700": 1,
+      "text-violet-700": 1
+    },
+    "features/book-dock/components/BookDockFileRow.vue": {
+      "bg-amber-500": 2,
+      "bg-emerald-500": 1,
+      "bg-red-500": 2,
+      "border-amber-500": 1,
+      "border-l-amber-500": 1,
+      "border-l-red-500": 1,
+      "border-red-500": 1,
+      "dark:hover:text-red-400": 1,
+      "dark:text-amber-300": 2,
+      "dark:text-amber-400": 1,
+      "dark:text-emerald-400": 2,
+      "dark:text-red-300": 1,
+      "dark:text-red-400": 4,
+      "dark:text-sky-400": 1,
+      "hover:bg-amber-500": 1,
+      "hover:bg-red-500": 3,
+      "hover:text-red-600": 1,
+      "text-amber-600": 1,
+      "text-amber-700": 2,
+      "text-emerald-600": 2,
+      "text-red-600": 4,
+      "text-red-700": 1,
+      "text-sky-600": 1
+    },
+    "features/book-dock/components/BookDockFileSheet.vue": {
+      "bg-amber-500": 2,
+      "bg-red-500": 3,
+      "border-amber-500": 2,
+      "border-red-500": 1,
+      "dark:text-amber-300": 1,
+      "dark:text-amber-400": 2,
+      "dark:text-emerald-400": 1,
+      "dark:text-red-400": 2,
+      "hover:bg-amber-500": 1,
+      "hover:bg-red-500": 1,
+      "hover:text-red-600": 1,
+      "text-amber-600": 2,
+      "text-amber-700": 1,
+      "text-emerald-600": 1,
+      "text-red-400": 1,
+      "text-red-500": 2,
+      "text-red-600": 2
+    },
+    "features/book-dock/components/BookDockFilterBar.vue": {
+      "dark:text-amber-400": 1,
+      "dark:text-red-400": 1,
+      "text-amber-600": 1,
+      "text-red-600": 1
+    },
+    "features/book-dock/components/BookDockFinalizeDialog.vue": {
+      "bg-amber-500": 4,
+      "bg-emerald-500": 2,
+      "bg-red-500": 9,
+      "border-amber-500": 1,
+      "dark:text-amber-300": 1,
+      "dark:text-amber-400": 3,
+      "dark:text-emerald-300": 1,
+      "dark:text-emerald-400": 2,
+      "dark:text-red-400": 5,
+      "divide-amber-500": 1,
+      "hover:bg-red-500": 2,
+      "hover:text-red-600": 1,
+      "text-amber-500": 2,
+      "text-amber-600": 3,
+      "text-amber-700": 1,
+      "text-emerald-600": 2,
+      "text-emerald-700": 1,
+      "text-red-500": 5,
+      "text-red-600": 5
+    },
+    "features/book-dock/components/BookDockListBar.vue": {
+      "bg-amber-500": 1,
+      "bg-emerald-500": 1,
+      "bg-red-500": 1,
+      "bg-sky-500": 1,
+      "bg-violet-500": 1,
+      "dark:text-amber-300": 1,
+      "dark:text-blue-400": 1,
+      "dark:text-emerald-300": 1,
+      "dark:text-red-400": 1,
+      "dark:text-sky-300": 1,
+      "dark:text-violet-300": 1,
+      "hover:bg-amber-500": 1,
+      "hover:bg-emerald-500": 1,
+      "hover:bg-red-500": 1,
+      "hover:bg-sky-500": 1,
+      "hover:bg-violet-500": 1,
+      "text-amber-700": 1,
+      "text-blue-600": 1,
+      "text-emerald-700": 1,
+      "text-red-600": 1,
+      "text-sky-700": 1,
+      "text-violet-700": 1
+    },
+    "features/book-dock/components/BookDockSetDestinationDialog.vue": {
+      "bg-emerald-500": 1,
+      "bg-red-500": 1,
+      "text-red-500": 1
+    },
+    "features/book-dock/components/BookDockStatusBadge.vue": {
+      "bg-amber-500": 1,
+      "bg-blue-500": 2,
+      "bg-emerald-500": 1,
+      "bg-red-500": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-blue-400": 2,
+      "dark:text-emerald-400": 1,
+      "dark:text-red-400": 1,
+      "text-amber-600": 1,
+      "text-blue-600": 2,
+      "text-emerald-600": 1,
+      "text-red-600": 1
+    },
+    "features/book-dock/components/BookDockSwitcher.vue": {
+      "bg-amber-500": 1,
+      "bg-red-500": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-red-400": 1,
+      "text-amber-600": 1,
+      "text-red-600": 1
+    },
+    "features/book-dock/components/LibraryDockEditSheet.vue": {
+      "bg-amber-500": 1,
+      "border-amber-500": 1,
+      "dark:text-amber-400": 2,
+      "text-amber-600": 2
+    },
+    "features/book-dock/components/LibraryDockTurnOnDialog.vue": {
+      "bg-sky-500": 1,
+      "border-sky-500": 1,
+      "dark:text-sky-400": 1,
+      "text-sky-600": 1
+    },
+    "features/book-dock/components/LibraryDocksTable.vue": {
+      "bg-amber-500": 1,
+      "bg-sky-500": 1,
+      "bg-teal-500": 2,
+      "bg-violet-500": 2,
+      "dark:text-amber-300": 1,
+      "dark:text-amber-400": 2,
+      "dark:text-sky-300": 1,
+      "dark:text-teal-300": 2,
+      "dark:text-violet-300": 2,
+      "text-amber-600": 2,
+      "text-amber-700": 1,
+      "text-sky-700": 1,
+      "text-teal-700": 2,
+      "text-violet-700": 2
+    },
+    "features/book-dock/lib/file-display.ts": {
+      "bg-amber-500": 3,
+      "bg-blue-500": 2,
+      "bg-emerald-500": 3,
+      "bg-red-500": 3,
+      "border-l-amber-500": 1,
+      "border-l-blue-500": 2,
+      "border-l-emerald-500": 1,
+      "border-l-red-500": 1,
+      "dark:text-amber-400": 2,
+      "dark:text-emerald-400": 2,
+      "dark:text-red-400": 2,
+      "text-amber-600": 2,
+      "text-emerald-600": 2,
+      "text-red-600": 2
+    },
+    "features/book-dock/lib/hold-reason.ts": {
+      "bg-amber-500": 3,
+      "bg-red-500": 3,
+      "bg-sky-500": 3,
+      "bg-violet-500": 3,
+      "border-amber-500": 1,
+      "border-l-amber-500": 1,
+      "border-l-red-500": 1,
+      "border-l-sky-500": 1,
+      "border-l-violet-500": 1,
+      "border-red-500": 1,
+      "border-sky-500": 1,
+      "border-violet-500": 1,
+      "dark:text-amber-300": 2,
+      "dark:text-red-300": 2,
+      "dark:text-sky-300": 2,
+      "dark:text-violet-300": 2,
+      "text-amber-700": 2,
+      "text-red-700": 2,
+      "text-sky-700": 2,
+      "text-violet-700": 2
+    },
+    "features/book-metadata-fetch/components/AuthorEnrichmentExpanded.vue": {
+      "text-amber-500": 2,
+      "text-emerald-500": 2
+    },
+    "features/book-metadata-fetch/components/BookMetadataFetchExpanded.vue": {
+      "text-amber-500": 1,
+      "text-violet-500": 2
+    },
+    "features/book-metadata-fetch/components/BookMetadataFetchWidget.vue": {
+      "bg-amber-500": 2,
+      "bg-emerald-500": 2,
+      "bg-violet-500": 2,
+      "text-emerald-500": 1,
+      "text-violet-500": 1
+    },
+    "features/book/components/BookCoverCard.vue": {
+      "bg-amber-600": 1,
+      "bg-green-500": 1,
+      "ring-amber-500": 1,
+      "text-amber-400": 1,
+      "text-emerald-400": 1
+    },
+    "features/book/components/BookListRow.vue": {
+      "bg-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-600": 1
+    },
+    "features/book/components/BookQuickView.vue": {
+      "bg-sky-600": 1,
+      "dark:bg-sky-500": 1,
+      "dark:hover:bg-sky-600": 1,
+      "hover:bg-sky-700": 1
+    },
+    "features/book/components/FilterSummary.vue": {
+      "bg-amber-500": 1,
+      "bg-sky-500": 1,
+      "text-amber-500": 1,
+      "text-sky-500": 1
+    },
+    "features/book/components/MetadataExportDialog.vue": {
+      "text-amber-600": 1,
+      "text-emerald-600": 1
+    },
+    "features/book/components/VirtualBookTable.vue": {
+      "bg-amber-500": 2,
+      "bg-emerald-500": 1,
+      "border-emerald-500": 1,
+      "dark:text-amber-300": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-emerald-300": 1,
+      "text-amber-700": 2,
+      "text-emerald-700": 1
+    },
+    "features/book/components/detail/WriteAndRenameResultPanel.vue": {
+      "dark:text-amber-400": 1,
+      "dark:text-green-400": 2,
+      "text-amber-600": 1,
+      "text-green-600": 2
+    },
+    "features/book/components/detail/details/BookEditionsCard.vue": {
+      "bg-emerald-500": 1
+    },
+    "features/book/components/detail/files/FileRoleBadge.vue": {
+      "bg-amber-500": 1,
+      "bg-sky-500": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-sky-400": 1,
+      "text-amber-600": 1,
+      "text-sky-600": 1
+    },
+    "features/book/components/detail/reading-log/ReadingLogLedger.vue": {
+      "bg-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-600": 1
+    },
+    "features/book/components/detail/reading-log/ReadingLogVitals.vue": {
+      "text-amber-500": 1
+    },
+    "features/book/components/detail/tabs/AddBookFileModal.vue": {
+      "bg-amber-500": 1,
+      "bg-emerald-500": 1,
+      "bg-orange-500": 1,
+      "bg-red-500": 1,
+      "bg-sky-500": 3,
+      "bg-teal-500": 1,
+      "bg-violet-500": 2,
+      "border-emerald-500": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-emerald-400": 1,
+      "dark:text-orange-400": 1,
+      "dark:text-red-400": 1,
+      "dark:text-sky-400": 3,
+      "dark:text-teal-400": 1,
+      "dark:text-violet-400": 2,
+      "text-amber-600": 1,
+      "text-emerald-500": 2,
+      "text-emerald-600": 1,
+      "text-orange-600": 1,
+      "text-red-600": 1,
+      "text-sky-600": 3,
+      "text-teal-600": 1,
+      "text-violet-600": 2
+    },
+    "features/book/components/detail/tabs/CoverSearchDrawer.vue": {
+      "bg-green-500": 1
+    },
+    "features/book/components/detail/tabs/DetailsTab.vue": {
+      "bg-amber-500": 1,
+      "border-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-500": 3,
+      "text-amber-600": 1,
+      "text-rose-500": 2
+    },
+    "features/book/components/table/BookTableCellDispatcher.vue": {
+      "dark:hover:text-amber-300": 1,
+      "dark:text-amber-400": 1,
+      "hover:text-amber-700": 1,
+      "text-amber-600": 1
+    },
+    "features/book/components/table/BookTableProgressCell.vue": {
+      "bg-amber-400": 1,
+      "bg-green-500": 1
+    },
+    "features/book/components/table/BookTableReadButtonCell.vue": {
+      "text-emerald-500": 2,
+      "text-sky-500": 2
+    },
+    "features/book/composables/useBookStatus.ts": {
+      "text-amber-500": 1,
+      "text-blue-500": 1,
+      "text-cyan-500": 1,
+      "text-emerald-500": 1,
+      "text-fuchsia-500": 1,
+      "text-rose-400": 1,
+      "text-violet-500": 1
+    },
+    "features/book/lib/rating-stars.ts": {
+      "fill-amber-400": 1,
+      "fill-green-600": 1,
+      "fill-lime-400": 1,
+      "fill-orange-400": 1,
+      "fill-red-500": 1,
+      "fill-yellow-400": 1,
+      "text-amber-400": 1,
+      "text-green-600": 1,
+      "text-lime-400": 1,
+      "text-orange-400": 1,
+      "text-red-500": 1,
+      "text-yellow-400": 1
+    },
+    "features/custom-icons/components/IconUploadDialog.vue": {
+      "bg-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-600": 1
+    },
+    "features/dashboard/components/widgets/MonthlyChallengeWidget.vue": {
+      "bg-green-500": 1,
+      "text-green-500": 1
+    },
+    "features/dashboard/components/widgets/NeglectedGemsWidget.vue": {
+      "bg-emerald-500": 1,
+      "border-emerald-500": 1,
+      "fill-amber-400": 1,
+      "text-amber-400": 1,
+      "text-emerald-600": 1
+    },
+    "features/dashboard/components/widgets/ReadingDnaWidget.vue": {
+      "bg-amber-500": 1,
+      "bg-blue-500": 1,
+      "bg-emerald-500": 1,
+      "bg-purple-500": 1,
+      "bg-rose-500": 1
+    },
+    "features/dashboard/components/widgets/ReadingStreakWidget.vue": {
+      "text-orange-500": 1
+    },
+    "features/dashboard/components/widgets/YearProjectionWidget.vue": {
+      "text-green-500": 1,
+      "text-red-400": 1
+    },
+    "features/hardcover/components/HardcoverConnectionCard.vue": {
+      "text-green-600": 2
+    },
+    "features/library/components/BookUploadModal.vue": {
+      "bg-amber-500": 1,
+      "bg-emerald-500": 1,
+      "bg-orange-500": 1,
+      "bg-red-500": 1,
+      "bg-sky-500": 3,
+      "bg-teal-500": 1,
+      "bg-violet-500": 1,
+      "border-emerald-500": 1,
+      "dark:text-amber-400": 1,
+      "dark:text-emerald-400": 1,
+      "dark:text-orange-400": 1,
+      "dark:text-red-400": 1,
+      "dark:text-sky-400": 3,
+      "dark:text-teal-400": 1,
+      "dark:text-violet-400": 1,
+      "text-amber-600": 1,
+      "text-emerald-500": 2,
+      "text-emerald-600": 1,
+      "text-orange-600": 1,
+      "text-red-600": 1,
+      "text-sky-600": 3,
+      "text-teal-600": 1,
+      "text-violet-600": 1
+    },
+    "features/metadata-score/components/MetadataScoreBreakdown.vue": {
+      "text-green-500": 1
+    },
+    "features/migration/components/MigrationModal.vue": {
+      "bg-amber-500": 5,
+      "bg-emerald-500": 11,
+      "bg-red-500": 5,
+      "bg-sky-500": 3,
+      "border-amber-500": 4,
+      "border-emerald-500": 7,
+      "border-red-500": 4,
+      "border-sky-500": 2,
+      "text-amber-600": 11,
+      "text-amber-700": 3,
+      "text-emerald-600": 6,
+      "text-emerald-700": 7,
+      "text-red-600": 2,
+      "text-red-700": 4,
+      "text-sky-700": 2
+    },
+    "features/migration/components/MigrationSourceFields.vue": {
+      "bg-amber-500": 1,
+      "bg-emerald-500": 1,
+      "border-amber-500": 1,
+      "border-emerald-500": 1,
+      "hover:bg-amber-500": 1,
+      "hover:bg-emerald-500": 1,
+      "text-amber-700": 2,
+      "text-emerald-700": 2
+    },
+    "features/migration/components/MigrationStepper.vue": {
+      "bg-emerald-500": 1,
+      "bg-red-500": 1,
+      "bg-sky-500": 1,
+      "text-amber-600": 1,
+      "text-emerald-600": 1,
+      "text-red-600": 1,
+      "text-sky-600": 1
+    },
+    "features/reader/audiobook/AudiobookReaderView.vue": {
+      "bg-amber-400": 1,
+      "hover:text-red-400": 1,
+      "text-amber-400": 1,
+      "text-red-400": 1
+    },
+    "features/reader/epub/components/ReaderSearchPanel.vue": {
+      "bg-yellow-300": 1,
+      "text-yellow-900": 1
+    },
+    "features/reader/epub/components/ReaderSidebar.vue": {
+      "text-amber-500": 1
+    },
+    "features/reader/epub/components/SelectionPopup.vue": {
+      "bg-yellow-100": 1,
+      "text-green-500": 1,
+      "text-yellow-600": 1
+    },
+    "features/series/components/SeriesOwnershipBar.vue": {
+      "bg-green-500": 1
+    },
+    "features/settings/KoboSettings.vue": {
+      "bg-amber-50": 1,
+      "border-amber-200": 1,
+      "dark:bg-amber-950": 1,
+      "dark:border-amber-900": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-600": 1
+    },
+    "features/settings/MaintenanceSettings.vue": {
+      "bg-emerald-500": 1,
+      "bg-red-500": 1,
+      "bg-sky-500": 1,
+      "dark:text-green-400": 2,
+      "text-emerald-600": 1,
+      "text-green-600": 2,
+      "text-red-600": 1,
+      "text-sky-600": 1
+    },
+    "features/settings/MigrationSettings.vue": {
+      "bg-amber-500": 4,
+      "bg-emerald-500": 11,
+      "bg-red-500": 4,
+      "bg-sky-500": 2,
+      "border-amber-500": 4,
+      "border-emerald-500": 7,
+      "border-red-500": 4,
+      "border-sky-500": 2,
+      "text-amber-600": 10,
+      "text-amber-700": 3,
+      "text-emerald-600": 6,
+      "text-emerald-700": 7,
+      "text-red-600": 2,
+      "text-red-700": 4,
+      "text-sky-700": 2
+    },
+    "features/settings/OidcSettings.vue": {
+      "bg-green-500": 2,
+      "border-green-500": 2,
+      "text-green-600": 2
+    },
+    "features/settings/metadata-preferences/components/ExternalProvidersPanel.vue": {
+      "bg-amber-500": 1,
+      "border-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "text-amber-600": 1
+    },
+    "features/settings/metadata-preferences/components/ProviderRow.vue": {
+      "bg-amber-500": 4,
+      "border-amber-500": 4,
+      "dark:text-amber-400": 4,
+      "text-amber-600": 4
+    },
+    "features/statistics/components/user/ProgressFunnelChart.vue": {
+      "text-emerald-400": 1,
+      "text-rose-400": 1
+    },
+    "features/storygraph/components/StorygraphConnectionCard.vue": {
+      "bg-amber-500": 1,
+      "border-amber-500": 1,
+      "text-amber-600": 1,
+      "text-amber-700": 1,
+      "text-green-600": 2
+    },
+    "features/storygraph/components/StorygraphLinkedBooks.vue": {
+      "text-green-600": 1
+    },
+    "features/tts/components/TtsMiniPlayerExpanded.vue": {
+      "bg-amber-500": 1,
+      "border-amber-500": 1,
+      "dark:text-amber-400": 1,
+      "hover:bg-amber-500": 1,
+      "text-amber-600": 1
+    },
+    "views/BookDockView.vue": {
+      "bg-amber-500": 2,
+      "bg-emerald-500": 1,
+      "bg-red-500": 2,
+      "dark:text-amber-400": 2,
+      "dark:text-emerald-400": 1,
+      "dark:text-red-400": 2,
+      "text-amber-600": 2,
+      "text-emerald-600": 1,
+      "text-red-600": 2
+    }
   }
 }

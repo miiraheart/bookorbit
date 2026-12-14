@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { installedPaletteNames, palettePattern, paletteUtilities } from './palette-colours.mjs'
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url))
 const sourceDirectory = path.join(clientRoot, 'src')
@@ -63,12 +64,12 @@ const ALLOWED = new Map([['views/NotFoundView.vue', 'oversized decorative 404 nu
 /**
  * Tailwind palette colours (`text-emerald-700`, `bg-amber-500/15` ...) skip the theme tokens, so they
  * keep one shade in every theme and every custom accent. New code uses the tokens (`text-success`,
- * `bg-warning`, `text-info`, `text-destructive` ...). Upstream screens still carry several hundred,
- * so they are frozen per file in palette-colour-baseline.json: a count may only go down, and a
- * file not listed may have none.
+ * `bg-warning`, `text-info`, `text-destructive` ...). Upstream screens still carry several hundred:
+ * palette-colour-baseline.json freezes, per file, each utility they use and how often (made by
+ * palette-colour-baseline.mjs from the upstream release). A utility may only become rarer, so
+ * swapping one for another fails, and a file not listed may have none.
  */
-const PALETTE_COLOUR_PATTERN =
-  /(?<![\w-])(?:[\w[\]=.\-/@]+:)*(?:bg|text|border(?:-[xytrblse])?|outline|ring|ring-offset|fill|stroke|from|to|via|decoration|divide|accent|caret|shadow)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}\b/g
+const PALETTE_COLOUR_PATTERN = palettePattern(await installedPaletteNames(clientRoot))
 const paletteBaseline = JSON.parse(await readFile(path.join(clientRoot, 'scripts/palette-colour-baseline.json'), 'utf8')).files
 const unseenPaletteFiles = new Set(Object.keys(paletteBaseline))
 
@@ -110,21 +111,24 @@ for (const file of await sourceFiles(sourceDirectory)) {
     )
   }
 
-  const paletteCount = [...source.matchAll(PALETTE_COLOUR_PATTERN)].length
-  const paletteAllowed = paletteBaseline[relativePath] ?? 0
+  const paletteFound = paletteUtilities(source, PALETTE_COLOUR_PATTERN)
+  const paletteAllowed = paletteBaseline[relativePath] ?? {}
   unseenPaletteFiles.delete(relativePath)
-  if (paletteCount > paletteAllowed) {
-    for (const [index, line] of lines.entries()) {
-      for (const match of line.matchAll(PALETTE_COLOUR_PATTERN)) {
+  for (const utility of new Set([...Object.keys(paletteFound), ...Object.keys(paletteAllowed)])) {
+    const found = paletteFound[utility] ?? 0
+    const allowed = paletteAllowed[utility] ?? 0
+    if (found > allowed) {
+      for (const [index, line] of lines.entries()) {
+        if (!line.includes(utility)) continue
         errors.push(
-          `${relativePath}:${index + 1}: ${match[0]} - use a theme token (text-success, bg-warning, text-info, text-destructive ...), not a palette colour.`,
+          `${relativePath}:${index + 1}: ${utility} - use a theme token (text-success, bg-warning, text-info, text-destructive ...), not a palette colour.`,
         )
       }
+    } else if (found < allowed) {
+      errors.push(
+        `${relativePath}: ${utility} now appears ${found} times, fewer than its ${allowed} in palette-colour-baseline.json. Lower the entry (remove it at 0).`,
+      )
     }
-  } else if (paletteCount < paletteAllowed) {
-    errors.push(
-      `${relativePath}: now has ${paletteCount} palette colours, fewer than its ${paletteAllowed} in palette-colour-baseline.json. Lower the entry (remove it at 0).`,
-    )
   }
 
   for (const [index, line] of lines.entries()) {
