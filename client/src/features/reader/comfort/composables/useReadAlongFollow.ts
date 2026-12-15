@@ -165,6 +165,10 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     centre(lastSentence, false)
   }
 
+  function release() {
+    paused.value = false
+  }
+
   function reset() {
     paused.value = false
     lastSentence = null
@@ -172,5 +176,5 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     ownScroll = null
   }
 
-  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll, onRelocate }
+  return { paused, follower, install, listen, resume, release, recentre, reset, handleUserScroll, onRelocate }
 }

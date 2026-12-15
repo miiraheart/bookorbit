@@ -28,3 +28,20 @@ export function mediaOverlayEntriesOverlapping(range: Range): (item: MediaOverla
     }
   }
 }
+
+type SentenceItem = { text: string; sentence?: string | null }
+
+// For a tap: accepts the first item of the first sentence any of whose items `range` touches, so
+// a book narrated word by word plays the tapped sentence from its start (a fingertip covers two or
+// three words). Items without a sentence are taken on their own.
+export function mediaOverlaySentenceTouching(range: Range): (item: SentenceItem, index: number, items: SentenceItem[]) => boolean {
+  const touches = mediaOverlayEntriesOverlapping(range)
+  return (item, index, items) => {
+    if (!item.sentence) return touches(item)
+    if (index > 0 && items[index - 1]?.sentence === item.sentence) return false
+    for (let i = index; i < items.length && items[i]?.sentence === item.sentence; i++) {
+      if (touches(items[i]!)) return true
+    }
+    return false
+  }
+}

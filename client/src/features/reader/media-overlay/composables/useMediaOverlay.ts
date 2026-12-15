@@ -10,6 +10,7 @@ import { narrationTimeLeft, type MediaOverlayClock } from '../lib/media-overlay-
 const MIN_RATE = 0.5
 const MAX_RATE = 4.0
 const RATE_STEP = 0.25
+const SKIP_SECONDS = 10
 
 export type MediaOverlayErrorCode = 'blocked' | 'load' | 'playback'
 const ERROR_CODES: readonly MediaOverlayErrorCode[] = ['blocked', 'load', 'playback']
@@ -51,6 +52,8 @@ let sessionOptions: MediaOverlaySessionOptions = {}
 let metadataSection: number | null = null
 // The sleep timer a session had when the book ended, so starting again after the end brings it back.
 let timerAtEnd: number | null = null
+// Grows with every command from the player, so a tap on the text made before one can be dropped.
+let transportCount = 0
 
 const mediaSession = useTtsMediaSession()
 
@@ -166,13 +169,49 @@ function attach(mo: FoliateMediaOverlay) {
   mo.addEventListener('progress', onProgress, { signal })
 }
 
+// A move of the open session: it keeps its audio, speed, lock screen controls and sleep timer.
+function continueAt<T>(moveFn: () => T): T {
+  requestAudioFocus('media-overlay')
+  errorCode.value = null
+  if (hasEnded.value && timerAtEnd) sleepTimer.startTimer(timerAtEnd)
+  timerAtEnd = null
+  return moveFn()
+}
+
+function skipBy(seconds: number) {
+  transportCount++
+  const mo = instance
+  if (!mo || (hasEnded.value && seconds > 0)) return
+  void continueAt(() => mo.seekBy(seconds))
+}
+
 export function useMediaOverlay() {
   function nextSentence() {
+    transportCount++
     instance?.next()
   }
 
   function prevSentence() {
+    transportCount++
     instance?.prev()
+  }
+
+  function skipBack() {
+    skipBy(-SKIP_SECONDS)
+  }
+
+  function skipForward() {
+    skipBy(SKIP_SECONDS)
+  }
+
+  /** Moves the open session to a place on the page; null when no session is open. */
+  function moveTo(moveFn: () => Promise<boolean>): Promise<boolean> | null {
+    if (!instance || !isActive.value) return null
+    return continueAt(moveFn)
+  }
+
+  function transportMark() {
+    return transportCount
   }
 
   /** Lets `mo` play later without a tap. Call it synchronously from the tap, before anything is awaited. */
@@ -184,13 +223,7 @@ export function useMediaOverlay() {
   // A session already running on `mo` moves to the new place and keeps its audio, speed, lock
   // screen controls and sleep timer; anything else starts a new session.
   function start<T>(mo: FoliateMediaOverlay, startFn: () => T, book: TtsCurrentBook, options: MediaOverlaySessionOptions = {}): T {
-    if (instance === mo && isActive.value) {
-      requestAudioFocus('media-overlay')
-      errorCode.value = null
-      if (hasEnded.value && timerAtEnd) sleepTimer.startTimer(timerAtEnd)
-      timerAtEnd = null
-      return startFn()
-    }
+    if (instance === mo && isActive.value) return continueAt(startFn)
 
     stop()
     requestAudioFocus('media-overlay')
@@ -218,6 +251,7 @@ export function useMediaOverlay() {
   }
 
   function toggle() {
+    transportCount++
     if (!instance) return
     if (isPlaying.value) pause()
     else resume()
@@ -265,6 +299,10 @@ export function useMediaOverlay() {
     stop,
     nextSentence,
     prevSentence,
+    skipBack,
+    skipForward,
+    moveTo,
+    transportMark,
     setRate,
     setVolume,
     increaseRate,

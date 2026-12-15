@@ -97,7 +97,7 @@ export interface FoliateMediaOverlayItem {
  * `sectionIndex`, and `gap` on unhighlight), `statechange` (`{ state: 'playing' | 'paused' |
  * 'blocked' | 'ended' }`), `error` (`{ code: 'blocked' | 'load' | 'playback', cause }`) and
  * `progress` (a `MediaOverlayClock`, or null when the chapter's length is unknown; none is sent
- * while a seek or a new audio file is under way).
+ * while a new audio file is under way).
  */
 export interface FoliateMediaOverlay extends EventTarget {
   start: (index?: number, filter?: (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean) => Promise<boolean>
@@ -107,6 +107,13 @@ export interface FoliateMediaOverlay extends EventTarget {
   stop: () => void
   next: () => void
   prev: () => void
+  /** Moves narration by seconds of its audio, across chapters, after any move still under way. */
+  seekBy: (seconds: number) => Promise<void>
+  /** Whether `filter` accepts a narrated item of the section, without moving narration. */
+  narrates: (
+    sectionIndex: number,
+    filter: (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean,
+  ) => Promise<boolean>
   setRate: (rate: number) => void
   setVolume: (volume: number) => void
   narratedChapter: () => FoliateNarratedChapter | null
@@ -456,5 +463,6 @@ export function useFoliate(
     setTextSelectedHandler: selection.setHandler,
     setSelectionInteractionStartHandler: selection.setInteractionStartHandler,
     setAnnotationClickHandler,
+    setTextTapHandler: input.setTextTapHandler,
   }
 }
