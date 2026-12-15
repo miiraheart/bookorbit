@@ -6,6 +6,7 @@ export const DIV_PARAGRAPH_ATTRIBUTE = 'data-bo-focus-block'
 const DIV_TEXT_ATTRIBUTE = 'data-bo-div-text'
 /** On the element around text in a script with joined letters, whatever language the book declares. */
 export const JOINED_TEXT_ATTRIBUTE = 'data-bo-joined'
+const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
 export const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
 /**
  * The running text the reader's typography restyles. Divs count only in a chapter without
@@ -67,7 +68,9 @@ function markJoinedText(doc: Document, body: HTMLElement): void {
   }
   for (const node of found) {
     const runs = scriptRuns(node.data)
-    if (runs.every((run) => run.joined || !run.text.trim())) {
+    // An HTML wrapper inside SVG or MathML text is not drawn, so there the whole element is marked.
+    const inHtml = node.parentElement?.namespaceURI === XHTML_NAMESPACE
+    if (!inHtml || runs.every((run) => run.joined || !run.text.trim())) {
       node.parentElement?.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
       continue
     }

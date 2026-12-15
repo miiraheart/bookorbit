@@ -269,4 +269,16 @@ describe('reader typography on body text', () => {
     expect(getComputedStyle(joined).letterSpacing).not.toBe('1.6px')
     expect(joined.hasAttribute('data-bo-inert')).toBe(true)
   })
+
+  it('never puts an HTML wrapper inside picture text, where it would not be drawn', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+
+    render(state, '<p>Intro</p><svg><text id="label">English نص English</text></svg>')
+
+    const label = document.getElementById('label')!
+    expect(label.children).toHaveLength(0)
+    expect(label.textContent).toBe('English نص English')
+    expect(label.hasAttribute('data-bo-joined')).toBe(true)
+  })
 })
