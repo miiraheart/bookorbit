@@ -883,6 +883,20 @@ describe('useFoliateInput', () => {
       restore()
     })
 
+    it('gives the handler the height in the window of a tap on a scaled page', () => {
+      const restore = touchDevice()
+      const { capture, tap, doc, done } = setup(async () => true)
+      const frame = doc.defaultView!.frameElement as HTMLIFrameElement
+      frame.getBoundingClientRect = () => ({ left: 0, top: 20, width: 400, height: 500 }) as DOMRect
+      Object.defineProperty(frame, 'offsetHeight', { value: 1000 })
+
+      tap(30, 800)
+
+      expect(capture).toHaveBeenCalledWith(doc, 30, 800, 420)
+      done()
+      restore()
+    })
+
     it('lets the handler take the tap instead of toggling the reader controls', async () => {
       const restore = touchDevice()
       const { take, onMiddleTap, tap, done } = setup(async () => true)

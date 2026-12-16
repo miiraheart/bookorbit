@@ -14,6 +14,8 @@ export interface ReadAlongTap {
   filter: (item: FoliateMediaOverlayItem, index: number, items: FoliateMediaOverlayItem[]) => boolean
   /** The player's command count at the tap: a command pressed since then drops the tap. */
   mark: number
+  /** Which tap this is: a later tap drops it. */
+  generation: number
 }
 
 export interface ReadAlongTapOptions {
@@ -33,6 +35,7 @@ export function useReadAlongTap(options: ReadAlongTapOptions) {
   let popupClosedAt = -Infinity
   let scrolledAt = -Infinity
   let layerDown: { x: number; y: number; at: number } | null = null
+  let taps = 0
   const watched = new WeakSet<object>()
 
   function onScroll() {
@@ -73,16 +76,20 @@ export function useReadAlongTap(options: ReadAlongTapOptions) {
     if (sectionIndex === undefined) return null
     const range = textTapRange(doc, x, y)
     if (!range) return null
-    return { sectionIndex, filter: mediaOverlaySentenceTouching(range), mark: mediaOverlay.transportMark() }
+    return { sectionIndex, filter: mediaOverlaySentenceTouching(range), mark: mediaOverlay.transportMark(), generation: ++taps }
   }
 
-  /** True when the tap moved narration, or a player command made since then dropped it. */
+  function superseded(tap: ReadAlongTap): boolean {
+    return tap.mark !== mediaOverlay.transportMark() || tap.generation !== taps
+  }
+
+  /** True when the tap moved narration, or a player command or a later tap made since dropped it. */
   async function take(tap: ReadAlongTap): Promise<boolean> {
     const mo = options.getMediaOverlay()
     if (!mo) return false
-    if (tap.mark !== mediaOverlay.transportMark()) return true
+    if (superseded(tap)) return true
     if (!(await mo.narrates(tap.sectionIndex, tap.filter))) return false
-    if (tap.mark !== mediaOverlay.transportMark()) return true
+    if (superseded(tap)) return true
     const moving = mediaOverlay.moveTo(() => mo.start(tap.sectionIndex, tap.filter))
     if (!moving) return false
     options.onMove()

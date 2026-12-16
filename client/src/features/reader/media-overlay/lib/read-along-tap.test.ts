@@ -57,29 +57,24 @@ describe('textTapRange', () => {
   const body =
     '<div id="wrap"><p id="p1"><span id="s1">The keeper climbed. </span><span id="s2">Salt crusted the rail.</span></p><p id="p2"><span id="s3">Gulls circled.</span></p></div>'
 
-  it('starts at the tapped character and runs to the end of its paragraph', () => {
+  it('is the character drawn under the point, and nothing around it', () => {
     const doc = page(body)
     const text = doc.getElementById('s2')!.firstChild as Text
     hitTest(doc, doc.getElementById('s2'), { text, offset: 5 }, rect(100, 100, 8, 20))
 
     const range = textTapRange(doc, 104, 110)!
 
-    expect(range.startContainer).toBe(text)
-    expect(range.startOffset).toBe(5)
-    expect(range.endContainer).toBe(doc.getElementById('p1'))
+    expect([range.startContainer, range.startOffset, range.endOffset]).toEqual([text, 5, 6])
     expect(range.intersectsNode(doc.getElementById('s1')!)).toBe(false)
     expect(range.intersectsNode(doc.getElementById('s3')!)).toBe(false)
   })
 
-  it('starts at the tapped element when the caret snapped to text away from the point', () => {
-    const doc = page(body)
-    const text = doc.getElementById('s1')!.firstChild as Text
-    hitTest(doc, doc.getElementById('s2'), { text, offset: 2 }, rect(10, 10, 8, 20))
+  it('is null when the caret snapped to text away from the point, even in an element with text of its own', () => {
+    const doc = page('<p id="p">Plain text in a paragraph.</p>')
+    const text = doc.getElementById('p')!.firstChild as Text
+    hitTest(doc, doc.getElementById('p'), { text, offset: 25 }, rect(10, 10, 8, 20))
 
-    const range = textTapRange(doc, 300, 110)!
-
-    expect(range.intersectsNode(doc.getElementById('s1')!)).toBe(false)
-    expect(range.intersectsNode(doc.getElementById('s2')!)).toBe(true)
+    expect(textTapRange(doc, 300, 110)).toBeNull()
   })
 
   it.each([
@@ -121,6 +116,28 @@ describe('mediaOverlaySentenceTouching', () => {
     const filter = mediaOverlaySentenceTouching(range)
 
     expect(items.findIndex((item, i) => filter(item, i, items))).toBe(2)
+  })
+
+  it('plays the sentence when the tap lands on a space between its words', () => {
+    const doc = page(words)
+    const range = doc.createRange()
+    const space = doc.getElementById('s1-w0')!.nextSibling!
+    range.setStart(space, 0)
+    range.setEnd(space, 1)
+    const filter = mediaOverlaySentenceTouching(range)
+
+    expect(items.findIndex((item, i) => filter(item, i, items))).toBe(2)
+  })
+
+  it('accepts nothing for a tap on text that is not narrated, even beside narrated text', () => {
+    const doc = page('<p><span id="u">Unnarrated.</span><span id="s">Narrated.</span></p>')
+    const range = doc.createRange()
+    range.setStart(doc.getElementById('u')!.firstChild!, 2)
+    range.setEnd(doc.getElementById('u')!.firstChild!, 3)
+    const filter = mediaOverlaySentenceTouching(range)
+    const narrated = [{ text: 'c.xhtml#s', sentence: null }]
+
+    expect(narrated.some((item, i) => filter(item, i, narrated))).toBe(false)
   })
 
   it('takes an item without a sentence on its own', () => {

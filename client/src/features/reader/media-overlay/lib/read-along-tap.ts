@@ -31,7 +31,6 @@ export function readAlongMayTakeTap(context: ReadAlongTapContext): boolean {
   return context.viewportY >= TAP_EDGE_BAND_PX && context.viewportY <= context.viewportHeight - TAP_EDGE_BAND_PX
 }
 
-const BLOCK_SELECTOR = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dd, dt, figcaption, td, th, pre, div, section, article, aside'
 const NOT_TEXT_SELECTOR = 'a[href], img, svg, video, audio, button, input, select, textarea'
 const CARET_SLACK_PX = 4
 
@@ -53,45 +52,32 @@ function rectHolds(rect: DOMRect, x: number, y: number): boolean {
   return x >= rect.left - CARET_SLACK_PX && x <= rect.right + CARET_SLACK_PX && y >= rect.top - CARET_SLACK_PX && y <= rect.bottom + CARET_SLACK_PX
 }
 
-// Browsers snap the caret to the nearest text even for a tap on empty space, so the caret only
-// counts when the character beside it is drawn under the point.
-function caretUnderPoint(doc: Document, caret: Caret, x: number, y: number): boolean {
-  if (caret.node.nodeType !== Node.TEXT_NODE) return false
+// Browsers snap the caret to the nearest text even for a tap on empty space, so a character only
+// counts when it is drawn under the point: the one after the caret, or the one before it.
+function characterUnderPoint(doc: Document, caret: Caret, x: number, y: number): Range | null {
+  if (caret.node.nodeType !== Node.TEXT_NODE) return null
   const length = (caret.node as Text).length
   for (const start of [caret.offset, caret.offset - 1]) {
     if (start < 0 || start >= length) continue
     const char = doc.createRange()
     char.setStart(caret.node, start)
     char.setEnd(caret.node, start + 1)
-    if (Array.from(char.getClientRects()).some((rect) => rectHolds(rect, x, y))) return true
+    if (Array.from(char.getClientRects()).some((rect) => rectHolds(rect, x, y))) return char
   }
-  return false
-}
-
-function hasOwnText(element: Element): boolean {
-  return Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+  return null
 }
 
 /**
- * The text a tap at (`x`, `y`) of the chapter document points at: from the tapped character, or the
- * tapped element, to the end of its block, so the first narrated item in it is the one tapped (or
- * the next one after a word that is not narrated). Null for empty space, a link, a picture or a
- * control: the tap then does what a tap does.
+ * The character a tap at (`x`, `y`) of the chapter document lands on, so only narration that holds
+ * that very character (its word, or its sentence) can take the tap. Null for empty space, a link, a
+ * picture or a control: the tap then does what a tap does.
  */
 export function textTapRange(doc: Document, x: number, y: number): Range | null {
   const hit = doc.elementFromPoint?.(x, y)
   const body = doc.body
   if (!hit || !body || hit === body || !body.contains(hit)) return null
   if (hit.closest(NOT_TEXT_SELECTOR)) return null
-  const block = hit.closest(BLOCK_SELECTOR) ?? hit
-  const range = doc.createRange()
-  range.selectNodeContents(block)
   const caret = caretAt(doc, x, y)
-  if (caret && block.contains(caret.node) && caretUnderPoint(doc, caret, x, y)) {
-    range.setStart(caret.node, caret.offset)
-    return range
-  }
-  if (!hasOwnText(hit)) return null
-  if (hit !== block) range.setStartBefore(hit)
-  return range
+  if (!caret || !hit.contains(caret.node)) return null
+  return characterUnderPoint(doc, caret, x, y)
 }

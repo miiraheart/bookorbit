@@ -87,6 +87,23 @@ describe('useReadAlongTap', () => {
     expect(mo.start).not.toHaveBeenCalled()
   })
 
+  it('lets a later tap win when the check of an earlier one answers last', async () => {
+    const { doc, mo, tap } = setup()
+    useMediaOverlay().start(mo, vi.fn<() => void>(), book)
+    mo.start.mockClear()
+    let answerFirst!: (narrated: boolean) => void
+    mo.narrates.mockImplementationOnce(() => new Promise<boolean>((resolve) => (answerFirst = resolve)))
+
+    const first = tap.capture(doc, 10, 10, 400)!
+    const firstTaken = tap.take(first)
+    const second = tap.capture(doc, 10, 10, 400)!
+    expect(await tap.take(second)).toBe(true)
+    answerFirst(true)
+
+    expect(await firstTaken).toBe(true)
+    expect(mo.start).toHaveBeenCalledExactlyOnceWith(4, second.filter)
+  })
+
   it('leaves taps to the lyrics view, and taps right after a scroll alone', () => {
     const { doc, mo, tap, renderer, openLyrics } = setup()
     useMediaOverlay().start(mo, vi.fn<() => void>(), book)

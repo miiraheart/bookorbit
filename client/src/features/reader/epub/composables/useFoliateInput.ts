@@ -58,6 +58,12 @@ export function useFoliateInput(
     textTap = handler as TextTapHandler | null
   }
 
+  // A fixed layout page is scaled with a transform: its own coordinates are not the window's.
+  function windowY(iframe: HTMLIFrameElement, rect: DOMRect, y: number): number {
+    const scale = iframe.offsetHeight ? rect.height / iframe.offsetHeight : 1
+    return rect.top + y * (scale || 1)
+  }
+
   // Only an id travels in the message: a posted message cannot carry the document or a range.
   function recordTap(doc: Document, x: number, y: number, viewportY: number): number {
     const id = ++tapCount
@@ -188,7 +194,7 @@ export function useFoliateInput(
         if (!iframe) return
         const iframeRect = iframe.getBoundingClientRect()
         const viewportX = iframeRect.left + touch.clientX
-        const tapId = recordTap(doc, touch.clientX, touch.clientY, iframeRect.top + touch.clientY)
+        const tapId = recordTap(doc, touch.clientX, touch.clientY, windowY(iframe, iframeRect, touch.clientY))
         window.postMessage(
           {
             type: 'foliate-click',
@@ -242,7 +248,7 @@ export function useFoliateInput(
         const rect = iframe.getBoundingClientRect()
         const viewportX = rect.left + e.clientX
         const viewportY = rect.top + e.clientY
-        const tapId = recordTap(doc, e.clientX, e.clientY, viewportY)
+        const tapId = recordTap(doc, e.clientX, e.clientY, windowY(iframe, rect, e.clientY))
         window.postMessage(
           {
             type: 'foliate-click',
