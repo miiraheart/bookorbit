@@ -238,6 +238,78 @@ describe('foliate MediaOverlay engine: skipping by seconds', () => {
     expect(audio().currentTime).toBe(6.5)
     expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w13')
   })
+
+  it('keeps the last chapter as the place of an end reached by a skip, so back 10 s goes from there', async () => {
+    const { overlay, events } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [20]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [10]) },
+    ])
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(9)
+
+    await overlay.seekBy(10)
+    expect(events.state.at(-1)).toBe('ended')
+
+    await overlay.seekBy(-10)
+    audio().loaded()
+
+    // The book ends at 4.9 s into c2: 10 s before is 5.1 s before the end of c1 (9.9 s), 4.8 s.
+    expect(audio().currentTime).toBeCloseTo(4.8)
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w9')
+  })
+
+  it('retries a skip whose audio could not be read at the time it was going to, not at its word', async () => {
+    const { overlay, loadBlob, events } = twoChapters()
+    let offline = true
+    loadBlob.mockImplementation(async (src) => (offline && src === 'OPS/b.mp4' ? (null as unknown as Blob) : new Blob([src])))
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5.2)
+
+    await overlay.seekBy(10)
+    expect(events.error.map((e) => e.code)).toEqual(['load'])
+
+    offline = false
+    overlay.resume()
+    await flush()
+    audio().loaded()
+
+    expect(audio().currentTime).toBeCloseTo(5.3)
+  })
+
+  it('replays an audio file that failed to decode at the time it was going to', async () => {
+    const { overlay } = twoChapters()
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5.2)
+
+    await overlay.seekBy(10)
+    audio().dispatchEvent(new Event('error'))
+    overlay.resume()
+    await flush()
+    audio().loaded()
+
+    expect(audio().currentTime).toBeCloseTo(5.3)
+  })
+
+  it('measures a chapter whose clip has no end from the length the book gives it', async () => {
+    const open = `<?xml version="1.0"?><smil xmlns="http://www.w3.org/ns/SMIL"><body><par><text src="c1.xhtml#p0"/><audio src="a.mp4" clipBegin="0s"/></par></body></smil>`
+    const { book, overlay, events } = makeBook([
+      { name: 'c1', smil: open },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [10]) },
+    ])
+    book.media = { durations: { c1_overlay: 30 } }
+    await overlay.start(1)
+    audio().loaded()
+    audio().playTo(3)
+
+    await overlay.seekBy(-10)
+    audio().loaded()
+
+    expect(audio().currentTime).toBeCloseTo(23)
+    expect(fragment(events.highlight.at(-1))).toBe('p0')
+  })
 })
 
 describe('foliate MediaOverlay engine: whether a section narrates a place', () => {
