@@ -270,6 +270,18 @@ describe('reader typography on body text', () => {
     expect(joined.hasAttribute('data-bo-inert')).toBe(true)
   })
 
+  it('leaves text that is not drawn as text untouched: a form field, a style sheet', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+
+    render(state, '<p>Intro</p><textarea id="field">English نص English</textarea><style id="sheet">p::after { content: "English نص" }</style>')
+
+    const field = document.getElementById('field') as HTMLTextAreaElement
+    expect(field.value).toBe('English نص English')
+    expect(field.children).toHaveLength(0)
+    expect(document.getElementById('sheet')!.children).toHaveLength(0)
+  })
+
   it('never puts an HTML wrapper inside picture text, where it would not be drawn', () => {
     const state = useReaderState()
     state.setLetterSpacing(0.1)

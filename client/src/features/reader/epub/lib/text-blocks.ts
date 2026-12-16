@@ -7,6 +7,8 @@ const DIV_TEXT_ATTRIBUTE = 'data-bo-div-text'
 /** On the element around text in a script with joined letters, whatever language the book declares. */
 export const JOINED_TEXT_ATTRIBUTE = 'data-bo-joined'
 const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
+/** Elements whose text is a value, code or a style sheet, not drawn as text: an element put inside changes it. */
+const RAW_TEXT = 'script, style, textarea, title, noscript, template, xmp, iframe, noembed, noframes'
 export const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
 /**
  * The running text the reader's typography restyles. Divs count only in a chapter without
@@ -64,7 +66,9 @@ function markJoinedText(doc: Document, body: HTMLElement): void {
   const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT)
   const found: Text[] = []
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (JOINED_SCRIPT_TEXT.test(node.textContent ?? '') && !node.parentElement?.hasAttribute(JOINED_TEXT_ATTRIBUTE)) found.push(node as Text)
+    const parent = node.parentElement
+    if (!parent || parent.closest(RAW_TEXT) || parent.hasAttribute(JOINED_TEXT_ATTRIBUTE)) continue
+    if (JOINED_SCRIPT_TEXT.test(node.textContent ?? '')) found.push(node as Text)
   }
   for (const node of found) {
     const runs = scriptRuns(node.data)
