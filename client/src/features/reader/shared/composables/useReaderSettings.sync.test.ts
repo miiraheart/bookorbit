@@ -277,3 +277,26 @@ describe('a save that ends after the reader gave up waiting for it', () => {
     expect(JSON.parse(localStorage.getItem(`reader:u7:book:${BOOK}`)!)).toEqual({ fontSize: 30 })
   })
 })
+
+describe('another tab saving while the reader reads the server', () => {
+  it('opens with what that tab saved, not the built-in settings', async () => {
+    let answer!: () => void
+    fakeReaderServer(apiMock, BOOK_PATH, { holdReads: new Promise((resolve) => (answer = resolve)) })
+    const reader = useReaderSettings(BOOK, 'epub')
+    const loading = reader.load()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.resetModules()
+    const otherTab = await import('../lib/reader-settings-saver')
+    const otherStorage = (await import('../lib/reader-settings-storage')).readerSettingsStorage(7, true)
+    otherStorage.write(otherStorage.bookKey(BOOK), { fontSize: 30 })
+    const saver = otherTab.readerSettingsSaver(otherStorage, BOOK_PATH)
+    saver.patch({ fontSize: 30 })
+    await saver.flush()
+
+    answer()
+    await loading
+    expect(epub(reader).fontSize).toBe(30)
+    otherTab.resetReaderSettingsSavers()
+  })
+})

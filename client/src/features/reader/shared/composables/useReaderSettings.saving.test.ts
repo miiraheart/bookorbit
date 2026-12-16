@@ -238,4 +238,23 @@ describe('settings kept per account on a shared browser', () => {
     await other.load()
     expect(other.bookDelta.value).toBeNull()
   })
+
+  it('keeps the old settings to hand over again when they could not be marked as never sent', async () => {
+    localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify({ fontSize: 22 }))
+    const setItem = Storage.prototype.setItem
+    const refuseMarks = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key.endsWith(':local-only')) throw new DOMException('Full', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+    vi.resetModules()
+    ;(await import('../lib/reader-settings-storage')).readerSettingsStorage(9, false)
+    refuseMarks.mockRestore()
+    expect(localStorage.getItem(`reader:book:${BOOK}`)).not.toBeNull()
+
+    vi.resetModules()
+    const storage = (await import('../lib/reader-settings-storage')).readerSettingsStorage(9, false)
+    expect(storage.read(storage.bookKey(BOOK))).toEqual({ fontSize: 22 })
+    expect(storage.isLocalOnly(storage.bookKey(BOOK))).toBe(true)
+    expect(localStorage.getItem(`reader:book:${BOOK}`)).toBeNull()
+  })
 })

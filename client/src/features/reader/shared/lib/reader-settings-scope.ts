@@ -29,6 +29,12 @@ function applyPending(base: unknown, ops: SaveOp[]): unknown {
   return value
 }
 
+/** Taken before a server read, to tell later whether anything was saved meanwhile. */
+interface ReadMark {
+  revision: number
+  saves: number
+}
+
 export interface ReaderSettingsScopeOptions<T> {
   storage: ReaderSettingsStorage
   /** Local storage key of this copy. */
@@ -83,12 +89,14 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
   /**
    * Merges what the server holds (`null` when it holds nothing) with changes not yet sent from this
    * device. Nothing on the server and nothing queued means a reset elsewhere, unless this copy was
-   * made while sync was off: then it is sent up instead of dropped (see `localOnlyWins`). When this
-   * device changed anything since `since` (from `mark()`, taken before the read), the read is older
-   * than this copy and is left unused.
+   * made while sync was off: then it is sent up instead of dropped (see `localOnlyWins`). When anything
+   * was saved since `since` (from `mark()`, taken before the read), the read may be older than this
+   * device and is left unused: a change made here keeps `local`, a save from another tab brings the
+   * copy that tab stored.
    */
-  function reconcile(remote: unknown, local: T | null, since: number): T | null {
-    if (saver.revision() !== since) return local
+  function reconcile(remote: unknown, local: T | null, since: ReadMark): T | null {
+    if (saver.revision() !== since.revision) return local
+    if (saver.saves() !== since.saves) return readLocal()
     const pending = saver.pending()
     if (local !== null && storage.isLocalOnly(key) && (remote === null || localOnlyWins)) {
       const merged = remote === null ? local : sanitize({ ...(applyPending(remote, pending) as object), ...local })
@@ -102,5 +110,7 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
     return value
   }
 
-  return { readLocal, change, clear, reconcile, mark: saver.revision, sendPending: () => saver.flushBeforeRead() }
+  const mark = (): ReadMark => ({ revision: saver.revision(), saves: saver.saves() })
+
+  return { readLocal, change, clear, reconcile, mark, sendPending: () => saver.flushBeforeRead() }
 }

@@ -19,14 +19,16 @@ type SendResult = { kind: 'saved' } | { kind: 'rejected' } | { kind: 'retry'; af
 export interface ReaderSettingsSaver {
   patch: (set: Record<string, unknown>, unset?: string[]) => void
   remove: () => void
-  /** Sends everything queued, in order. Resolves false when something is still unsent. */
+  /** Sends everything queued, in order. Resolves false when something is still unsent or the server refused it. */
   flush: (keepalive?: boolean) => Promise<boolean>
   /** Like `flush`, but gives up waiting after `PENDING_SAVE_WAIT_MS`; what is unsent stays queued. */
   flushBeforeRead: () => Promise<boolean>
   /** What is not yet confirmed by the server, oldest first, the request on its way included. */
   pending: () => SaveOp[]
-  /** Moves on every change and every answered save, in any tab, so a server read made before it can tell it is out of date. */
+  /** Moves on every change and every answered save in this tab, so a server read made before it can tell it is out of date. */
   revision: () => number
+  /** Moves on every write to the stored queue, from any tab. */
+  saves: () => number
 }
 
 const savers = new Map<string, ReaderSettingsSaver & { stop: () => void }>()
@@ -116,11 +118,12 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   }
 
   async function drain(keepalive: boolean): Promise<boolean> {
+    let refused = false
     while (alive()) {
       const current = shared.read()
       // An op stored as on its way and found here is from a tab that closed before the answer came: it is sent again.
       const op = current.inFlight ?? current.queue[0]
-      if (!op) return true
+      if (!op) return !refused
       const marked = current.inFlight !== null || shared.write({ inFlight: op, queue: current.queue.slice(1) })
       const wasUnstored = !marked && current.stored === 0
       if (wasUnstored) {
@@ -141,8 +144,10 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       // A read made while this was on its way may hold the value from before it.
       revision++
       failures = 0
-      if (result.kind === 'rejected') reportFailure()
-      else failureShown = false
+      if (result.kind === 'rejected') {
+        refused = true
+        reportFailure()
+      } else failureShown = false
     }
     return false
   }
@@ -189,7 +194,8 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       const current = shared.read()
       return [current.inFlight, sendingUnstored, ...current.queue].filter((op): op is SaveOp => op !== null)
     },
-    revision: () => revision + shared.saves(),
+    revision: () => revision,
+    saves: shared.saves,
     stop: () => clearTimeout(timer),
   }
 }

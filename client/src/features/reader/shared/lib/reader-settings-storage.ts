@@ -50,6 +50,16 @@ function storedKeys(): string[] {
   return keys
 }
 
+/** Copies an old value with its never-sent mark, both or neither, so a refused write is tried again on the next load. */
+function copyLegacy(scoped: string, value: string, localOnly: boolean): boolean {
+  const copied = safely(() => {
+    localStorage.setItem(scoped, value)
+    if (localOnly) localStorage.setItem(localOnlyKey(scoped), 'true')
+  })
+  if (!copied) safely(() => localStorage.removeItem(scoped))
+  return copied
+}
+
 function claimLegacyKeys(userId: number, prefix: string, syncEnabled: boolean): void {
   if (claimedBy.has(userId)) return
   claimedBy.add(userId)
@@ -57,10 +67,7 @@ function claimLegacyKeys(userId: number, prefix: string, syncEnabled: boolean): 
     for (const key of storedKeys().filter((stored) => LEGACY_KEY.test(stored))) {
       const scoped = `${prefix}${key.slice('reader:'.length)}`
       const value = localStorage.getItem(key)
-      if (value !== null && localStorage.getItem(scoped) === null) {
-        localStorage.setItem(scoped, value)
-        if (!syncEnabled) localStorage.setItem(localOnlyKey(scoped), 'true')
-      }
+      if (value !== null && localStorage.getItem(scoped) === null && !copyLegacy(scoped, value, !syncEnabled)) continue
       localStorage.removeItem(key)
     }
   })

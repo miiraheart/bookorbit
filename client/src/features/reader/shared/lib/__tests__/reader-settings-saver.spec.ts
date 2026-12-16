@@ -504,10 +504,22 @@ describe('a server read made while another tab saved', () => {
     apiMock.mockResolvedValue(json({}))
     const mark = book.mark()
 
+    // Like a real tab, B keeps its copy on the device before it queues the save.
+    storage.write(storage.bookKey(5), { fontSize: 30 })
     b.saver.patch({ fontSize: 30 })
     await b.saver.flush()
 
     expect(book.reconcile({ fontSize: 18 }, { fontSize: 30 }, mark)).toEqual({ fontSize: 30 })
     b.reset()
+  })
+})
+
+describe('a save the server refuses', () => {
+  it('is dropped, and the flush says it did not save it', async () => {
+    apiMock.mockResolvedValue(json({ message: 'bad' }, 400))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    await expect(saver.flush()).resolves.toBe(false)
+    expect(saver.pending()).toEqual([])
   })
 })
