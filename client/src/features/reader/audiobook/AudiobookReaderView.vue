@@ -1018,6 +1018,7 @@ onMounted(async () => {
             <!-- Skip back with seconds overlay -->
             <button
               ref="skipBackBtnRef"
+              :aria-label="t('reader.skip.back', { count: settings.skipBackSeconds.value })"
               class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
               @click="skipBack"
             >
@@ -1039,6 +1040,7 @@ onMounted(async () => {
             <!-- Skip forward with seconds overlay -->
             <button
               ref="skipForwardBtnRef"
+              :aria-label="t('reader.skip.forward', { count: settings.skipForwardSeconds.value })"
               class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
               @click="skipForward"
             >

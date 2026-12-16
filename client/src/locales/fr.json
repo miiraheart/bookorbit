@@ -15898,6 +15898,10 @@
       "nextPageHint": "Cliquez sur les 30 % de droite",
       "toggleFooter": "Afficher ou masquer le pied de page",
       "toggleFooterHint": "Cliquez sur le bord du bas (64 px)"
+    },
+    "skip": {
+      "back": "Reculer de {count} secondes",
+      "forward": "Avancer de {count} secondes"
     }
   },
   "readingHistory": {

@@ -213,7 +213,7 @@ function handleStop() {
             <button
               type="button"
               class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
-              :aria-label="ct('readAlong.skipBack', { count: SKIP_SECONDS })"
+              :aria-label="t('reader.skip.back', { count: SKIP_SECONDS })"
               data-testid="narration-skip-back"
               @click="skipBack"
             >
@@ -248,7 +248,7 @@ function handleStop() {
             <button
               type="button"
               class="p-1.5 rounded-md hover:bg-accent text-muted-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
-              :aria-label="ct('readAlong.skipForward', { count: SKIP_SECONDS })"
+              :aria-label="t('reader.skip.forward', { count: SKIP_SECONDS })"
               :disabled="hasEnded"
               data-testid="narration-skip-forward"
               @click="skipForward"

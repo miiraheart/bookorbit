@@ -82,8 +82,6 @@ export const FR: typeof EN = {
     display: 'Réglages d’affichage',
     closeDisplay: 'Fermer les réglages d’affichage',
     jumpTo: 'Lire à partir de : {text}',
-    skipBack: 'Reculer de {count} secondes',
-    skipForward: 'Avancer de {count} secondes',
     transport: 'Lecture',
     lyricsView: 'Paroles',
     lyricsLoading: 'En attente de la narration',

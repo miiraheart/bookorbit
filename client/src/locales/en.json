@@ -16400,6 +16400,10 @@
       "nextPageHint": "Click the right 30%",
       "toggleFooter": "Toggle footer",
       "toggleFooterHint": "Click the bottom edge (64 px)"
+    },
+    "skip": {
+      "back": "Back {count} seconds",
+      "forward": "Forward {count} seconds"
     }
   },
   "readingHistory": {
