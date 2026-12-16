@@ -216,11 +216,11 @@ describe('aids following the voice', () => {
 
   afterEach(() => overlay.stop())
 
-  function mountComfort(speech?: SpokenText, host: HTMLElement | null = null) {
+  function mountComfort(speech?: SpokenText, host: HTMLElement | null = null, contents = () => [{ index: 0, doc: document }]) {
     const renderer = Object.assign(new EventTarget(), {
       setAttribute: () => {},
       removeAttribute: () => {},
-      getContents: () => [{ index: 0, doc: document }],
+      getContents: contents,
     })
     let api!: ReturnType<typeof useReaderComfort>
     const wrapper = mount(
@@ -270,6 +270,62 @@ describe('aids following the voice', () => {
     mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#c', sectionIndex: 0 } }))
     await nextTick()
     expect(isCurrent(document, 'c')).toBe(true)
+    wrapper.unmount()
+  })
+
+  function startOverlay() {
+    const mo = Object.assign(new EventTarget(), {
+      start: vi.fn<() => void>(),
+      pause: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+      setRate: vi.fn<() => void>(),
+      setVolume: vi.fn<() => void>(),
+    })
+    overlay.start(mo as never, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    return mo
+  }
+
+  function chapter(html: string): Document {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = html
+    return doc
+  }
+
+  it('moves line focus to a sentence stepped to while paused in a chapter still loading, once it loads', async () => {
+    const loaded = [{ index: 0, doc: document }]
+    const { api, wrapper } = mountComfort(undefined, null, () => loaded)
+    api.updateComfort({ lineFocus: true })
+    const mo = startOverlay()
+    api.onChapterLoad(document)
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#w', sectionIndex: 0 } }))
+    await nextTick()
+    overlay.pause()
+    await nextTick()
+
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch2.xhtml#n', sectionIndex: 1 } }))
+    await nextTick()
+    const next = chapter('<p id="first">First</p><p id="n">Next</p>')
+    loaded.push({ index: 1, doc: next })
+    api.onChapterLoad(next, 1)
+    await nextTick()
+    expect(isCurrent(next, 'n')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('finds the narrated sentence in its own chapter when another loaded chapter uses the same id', async () => {
+    const other = chapter('<p id="top">Top</p><p id="b"><span id="w">Elsewhere</span></p>')
+    const { api, wrapper } = mountComfort(undefined, null, () => [
+      { index: 3, doc: other },
+      { index: 0, doc: document },
+    ])
+    api.updateComfort({ lineFocus: true })
+    const mo = startOverlay()
+    api.onChapterLoad(other, 3)
+    api.onChapterLoad(document, 0)
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch.xhtml#w', sectionIndex: 0 } }))
+    await nextTick()
+    expect(isCurrent(document, 'b')).toBe(true)
+    expect(isCurrent(other, 'b')).toBe(false)
     wrapper.unmount()
   })
 
@@ -374,6 +430,54 @@ describe('ruler veil on a book that keeps its own colours', () => {
     pageColoured.value = false
     await nextTick()
     expect(api.veilColour.value).toBe('rgb(250, 250, 250)')
+    wrapper.unmount()
+    frame.remove()
+  })
+
+  it('reads the chapter colours once the frame is shown, as a browser that has no styles for a hidden frame needs', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>One</p>'
+    doc.body.style.backgroundColor = '#333333'
+    const view = doc.defaultView!
+    const computed = view.getComputedStyle.bind(view)
+    vi.spyOn(view, 'getComputedStyle').mockImplementation((el) =>
+      frame.style.display === 'none' ? ({ backgroundColor: '', color: '' } as CSSStyleDeclaration) : computed(el),
+    )
+    const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [{ index: 0, doc }] })
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(42, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(false),
+            pageColoured: ref(false),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+
+    frame.style.display = 'none'
+    api.onChapterLoad(doc)
+    frame.style.display = 'block'
+    for (const callback of frames.splice(0)) callback(0)
+    expect(api.veilColour.value).toBe('rgb(51, 51, 51)')
     wrapper.unmount()
     frame.remove()
   })

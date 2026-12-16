@@ -238,6 +238,29 @@ describe('narration highlight', () => {
     }
   })
 
+  it('keeps text readable with any chosen colour at the default strength, checked on the alphas the page is given', () => {
+    const steps = ['00', '33', '66', '99', 'cc', 'ff']
+    const colours = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)))
+    const unreadable: string[] = []
+    for (const theme of themes) {
+      for (const mode of [theme.light, theme.dark]) {
+        const floor = Math.min(4.5, contrastRatio(mode.fg, mode.bg))
+        for (const colour of colours) {
+          const css = comfortCss({
+            comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: colour },
+            activeClass: ACTIVE,
+            themeHighlight: null,
+            page: mode,
+          })
+          const sentence = blend(colour, mode.bg, declaredAlpha(css, `.bo-read-along-sentence:not(.${ACTIVE})`))
+          const word = blend(colour, sentence, declaredAlpha(css, `.bo-read-along-sentence .${ACTIVE}`))
+          if (contrastRatio(mode.fg, word) < floor) unreadable.push(`${colour} on ${theme.name}`)
+        }
+      }
+    }
+    expect(unreadable).toEqual([])
+  })
+
   it('never stacks a chosen colour past its strength where the word sits in its sentence', () => {
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightColor: '#22aa88', readAlongHighlightOpacity: 0.6 })
     const combined = 1 - (1 - alphaOf('s')) * (1 - alphaOf('w0'))
@@ -291,5 +314,11 @@ describe('narration highlight', () => {
     document.body.innerHTML = '<p><span id="phrase-été">Été</span></p>'
     expect(narratedElementIn(document, 'chapitre.xhtml#phrase-%C3%A9t%C3%A9')?.textContent).toBe('Été')
     expect(narratedElementIn(document, null)).toBeNull()
+  })
+
+  it('marks the resume sentence only in its own chapter, never one in another chapter with the same id', () => {
+    document.body.innerHTML = '<p><span id="s1">Elsewhere</span></p>'
+    expect(narratedElementIn(document, 'ch5.xhtml#s1', { docSection: 2, section: 5 })).toBeNull()
+    expect(narratedElementIn(document, 'ch5.xhtml#s1', { docSection: 5, section: 5 })?.textContent).toBe('Elsewhere')
   })
 })
