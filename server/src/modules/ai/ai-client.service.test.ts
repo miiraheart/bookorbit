@@ -327,8 +327,8 @@ describe('AiClient', () => {
       expect(rows.map((row) => row.outcome)).toEqual(['length', 'length']);
     });
 
-    const thinking = (reasoning: number, output = 800) =>
-      reply('', 'length', { prompt_tokens: 1000, completion_tokens: output, completion_tokens_details: { reasoning_tokens: reasoning } } as never);
+    const thinking = (reasoning: number, output = 800, text = '') =>
+      reply(text, 'length', { prompt_tokens: 1000, completion_tokens: output, completion_tokens_details: { reasoning_tokens: reasoning } } as never);
     const DEEPSEEK: AiEffort[] = ['none', 'low', 'high', 'max'];
 
     it('retries a reply its thinking filled once, a level lower and with the same allowance', async () => {
@@ -348,22 +348,50 @@ describe('AiClient', () => {
       expect(sent).toHaveLength(2);
     });
 
-    it('never pays for the same thinking twice when no lower level is known', async () => {
+    it('gives the thinking twice the room once when no lower level is known or the slot chose the level, then fails without splitting', async () => {
       const unknown = setup();
       unknown.respond(() => thinking(790));
       await expect(errorOf(unknown.client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
-      expect(unknown.sent).toHaveLength(1);
+      expect(unknown.sent.map((entry) => bodyOf(entry).max_tokens)).toEqual([800, 1600]);
 
       const chosen = setup({ levels: DEEPSEEK });
       chosen.snapshot.slots.fast.effort = 'high';
-      chosen.respond(() => thinking(790));
-      await expect(errorOf(chosen.client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
-      expect(chosen.sent).toHaveLength(1);
+      chosen.respondInOrder(thinking(790), reply(VALID_JSON));
+      await chosen.client.complete(request({ effort: 'medium' }));
+      expect(chosen.sent.map((entry) => [bodyOf(entry).max_tokens, bodyOf(entry).reasoning_effort])).toEqual([
+        [800, 'high'],
+        [1600, 'high'],
+      ]);
+
+      const capped = setup({ maxOutputTokens: 800 });
+      capped.respond(() => thinking(790));
+      await expect(errorOf(capped.client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
+      expect(capped.sent).toHaveLength(1);
+    });
+
+    it('treats a cut reply with no answer at all as thinking that filled it', async () => {
+      const { client, respondInOrder, sent } = setup({ levels: DEEPSEEK });
+      respondInOrder(thinking(500), reply(VALID_JSON));
+      await client.complete(request({ effort: 'medium' }));
+      expect(sent.map((entry) => bodyOf(entry).reasoning_effort)).toEqual(['low', 'none']);
+    });
+
+    it('doubles and then splits as before when a reasoning model thought its usual share and the answer ran long', async () => {
+      const { client, respond, sent } = setup();
+      respond(() =>
+        reply('{"names":[{"name":"A","kind":"person"},', 'length', {
+          prompt_tokens: 1000,
+          completion_tokens: 800,
+          completion_tokens_details: { reasoning_tokens: 640 },
+        } as never),
+      );
+      await expect(errorOf(client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'too-long' });
+      expect(sent.map((entry) => bodyOf(entry).max_tokens)).toEqual([800, 1600]);
     });
 
     it('doubles the allowance as before when the answer, not the thinking, filled it', async () => {
       const { client, respondInOrder, sent } = setup({ levels: DEEPSEEK });
-      respondInOrder(thinking(100), reply(VALID_JSON));
+      respondInOrder(thinking(100, 800, '{"names":['), reply(VALID_JSON));
       await client.complete(request({ effort: 'medium' }));
       expect(sent.map((entry) => bodyOf(entry).max_tokens)).toEqual([800, 1600]);
     });

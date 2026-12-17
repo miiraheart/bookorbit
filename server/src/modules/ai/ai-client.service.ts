@@ -84,7 +84,6 @@ interface Run {
   effortListed: boolean;
   /** The model's levels, lowest first, or null when unknown or not needed. */
   levels: AiEffort[] | null;
-  effortLowered: boolean;
   /** Every attempt the provider billed for, so retries count toward the job as well as the ledger. */
   spent: { usage: AiAdapterUsage; cost: number | null };
   lengthRetried: boolean;
@@ -217,7 +216,6 @@ export class AiClient {
       effort: fitted.effort,
       effortListed: fitted.listed,
       levels,
-      effortLowered: false,
       spent: { usage: { input: 0, output: 0, reasoning: 0, cached: 0 }, cost: null },
       lengthRetried: false,
       repaired: false,
@@ -472,7 +470,7 @@ export class AiClient {
 
     if (reply.finish === 'length') {
       await this.record(run, attempt, 'length', reply.usage, cost, response.durationMs);
-      if (thinkingFilled(reply.usage)) return this.onThinkingCut(run);
+      if (thinkingFilled(reply)) return this.onThinkingCut(run);
       const next = Math.min(run.maxOutputTokens * 2, choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
       if (run.lengthRetried || next <= run.maxOutputTokens) {
         throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', { connectionId: run.connection.id });
@@ -507,21 +505,27 @@ export class AiClient {
   }
 
   /**
-   * A reply whose thinking used up the allowance. More room only invites longer thinking and a
-   * shorter input does not shorten it, so it is tried once more a level lower with the same room,
-   * where the model lists one and the slot did not choose the level; otherwise it fails at once.
+   * A reply whose thinking left the answer no room. A shorter input does not shorten thinking, so it
+   * is never split: it is tried once more, a level lower with the same room where the model lists
+   * one and the slot did not choose the level, else with twice the room, and then it fails.
    */
   private onThinkingCut(run: Run): Step {
-    const lower = !run.choice.effort && !run.effortLowered && run.effort ? lowerEffort(run.effort, run.levels) : null;
+    const failed = () =>
+      new AiError('reasoning-overrun', "The model's thinking used the whole output allowance", { connectionId: run.connection.id });
+    if (run.lengthRetried) throw failed();
+    run.lengthRetried = true;
+    const lower = !run.choice.effort && run.effort ? lowerEffort(run.effort, run.levels) : null;
     if (lower) {
       this.logger.log(
         `[ai-client] [thinking] host=${sanitizeLogValue(run.host)} model=${sanitizeLogValue(run.choice.model)} from=${run.effort} to=${lower} - Retrying a reply its thinking cut short at a lower level`,
       );
       run.effort = lower;
-      run.effortLowered = true;
       return { retry: true };
     }
-    throw new AiError('reasoning-overrun', "The model's thinking used the whole output allowance", { connectionId: run.connection.id });
+    const next = Math.min(run.maxOutputTokens * 2, run.choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
+    if (next <= run.maxOutputTokens) throw failed();
+    run.maxOutputTokens = next;
+    return { retry: true };
   }
 
   private async onProviderError(run: Run, attempt: Attempt, error: AiProviderError, response: AiHttpResponse): Promise<Step> {
@@ -803,9 +807,14 @@ function isEnabled(settings: AiSettingsSnapshot, feature: string): boolean {
 }
 
 /** Dollars: the provider's own figure when it sends one, else from the slot's prices. */
-/** The thinking, not the answer, took at least half of what a cut reply wrote. */
-function thinkingFilled(usage: AiAdapterUsage): boolean {
-  return usage.reasoning > 0 && usage.reasoning * 2 >= usage.output;
+/**
+ * The thinking left the answer no room: nine tenths of what a cut reply wrote, or no answer at all.
+ * Reasoning models think about four fifths of their output on a healthy reply, so a lower share is
+ * an answer that ran long.
+ */
+function thinkingFilled(reply: AiAdapterResult): boolean {
+  const { reasoning, output } = reply.usage;
+  return reasoning > 0 && (reasoning * 10 >= output * 9 || reply.text.trim() === '');
 }
 
 function costOf(usage: AiAdapterUsage, prices: AiModelPrices | null): number | null {
