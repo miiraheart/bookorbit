@@ -1,0 +1,132 @@
+import { NotFoundException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { StoryGuideStatus } from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { StoryGuidesService } from '../story-guides/story-guides.service';
+import { CompanionPositionService } from './companion-position.service';
+import { companionEntityId } from './cut/companion-cut';
+import { StoryCompanionController } from './story-companion.controller';
+import { StoryCompanionRepository } from './story-companion.repository';
+import { StoryCompanionService } from './story-companion.service';
+import { CUT_AT, PLANTED, PLANTED_GUIDE } from './test-fixtures/planted-guide';
+
+const user = { id: 5 } as RequestUser;
+const BOOK = 7;
+
+const readyStatus: StoryGuideStatus = {
+  fileId: 70,
+  textKey: PLANTED_GUIDE.textKey,
+  canManage: false,
+  build: { allowed: true },
+  guide: { builtAt: PLANTED_GUIDE.builtAt, coverage: 1, format: 1, outdated: false, modelsChanged: false },
+  job: null,
+};
+
+async function setup(override: { s: number } | null, status: StoryGuideStatus = readyStatus) {
+  const guides = {
+    status: vi.fn().mockResolvedValue({ status, etag: '"x"' }),
+    content: vi.fn().mockResolvedValue({ kind: 'found', body: structuredClone(PLANTED_GUIDE), etag: '"g"' }),
+  };
+  const repository = {
+    readStatus: vi.fn().mockResolvedValue({ status: 'reading', updatedAt: new Date('2026-12-01'), origin: 'bookorbit' }),
+    position: vi
+      .fn()
+      .mockResolvedValue(
+        override ? { userId: user.id, bookId: BOOK, overrideS: override.s, overrideWhole: false, overrideSetAt: new Date('2026-12-02') } : null,
+      ),
+    setOverride: vi.fn().mockResolvedValue(undefined),
+    clearOverride: vi.fn().mockResolvedValue(undefined),
+    contentFormats: vi.fn().mockResolvedValue(['m4b', 'mp3']),
+    bookTitle: vi.fn().mockResolvedValue('A Planted Tale'),
+  };
+  const module = await Test.createTestingModule({
+    controllers: [StoryCompanionController],
+    providers: [
+      StoryCompanionService,
+      CompanionPositionService,
+      { provide: StoryGuidesService, useValue: guides },
+      { provide: StoryCompanionRepository, useValue: repository },
+    ],
+  }).compile();
+  return { controller: module.get(StoryCompanionController), guides, repository };
+}
+
+async function caught(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+    return null;
+  } catch (error) {
+    return error instanceof NotFoundException ? error.getResponse() : error;
+  }
+}
+
+function planted(value: unknown): string[] {
+  const json = JSON.stringify(value);
+  return [...PLANTED, '"fixed"', '"count"', '"h"', '"chars"', '"key"', 'queen-ysolde', 'the-stranger'].filter((text) => json.includes(text));
+}
+
+describe('StoryCompanionController', () => {
+  it('sends no planted string past the cut on any route', async () => {
+    const { controller } = await setup({ s: CUT_AT });
+    const sent: unknown[] = [];
+    sent.push(await controller.entry(BOOK, user));
+    sent.push(await controller.overview(BOOK, {}, user));
+    for (const sort of ['weight', 'name'] as const) {
+      const page = await controller.entities(BOOK, { sort }, user);
+      sent.push(page);
+      for (const item of page.items) sent.push(await controller.entity(BOOK, item.id, {}, user));
+    }
+    for (const kind of ['character', 'place', 'group', 'event', 'object', 'idea'] as const)
+      sent.push(await controller.entities(BOOK, { kind }, user));
+    sent.push(await controller.setPosition(BOOK, { mode: 'section', s: CUT_AT }, user));
+    for (const key of PLANTED_GUIDE.entities.flatMap((entity) => [entity.key, ...entity.joins.map((join) => join.key)])) {
+      sent.push(await caught(controller.entity(BOOK, companionEntityId(PLANTED_GUIDE.textKey, key), {}, user)));
+    }
+    expect(planted(sent)).toEqual([]);
+  });
+
+  it('answers an entity met later exactly like an unknown id', async () => {
+    const { controller } = await setup({ s: CUT_AT });
+    const later = await caught(controller.entity(BOOK, companionEntityId(PLANTED_GUIDE.textKey, 'mirelle'), {}, user));
+    const unknown = await caught(controller.entity(BOOK, 'no-such-id', {}, user));
+    expect(later).toEqual(unknown);
+  });
+
+  it('opens nothing while her place is unknown', async () => {
+    const { controller } = await setup(null);
+    const overview = await controller.overview(BOOK, {}, user);
+    expect(overview.cut).toEqual({ kind: 'none', reason: 'position-unknown' });
+    expect(overview.summaries).toEqual([]);
+    expect(overview.sections.every((section) => section.title === undefined)).toBe(true);
+    expect((await controller.entities(BOOK, {}, user)).total).toBe(0);
+  });
+
+  it('refuses a section the guide does not have, and stores a known one', async () => {
+    const { controller, repository } = await setup(null);
+    await expect(controller.setPosition(BOOK, { mode: 'section', s: 99 }, user)).rejects.toThrow('Unknown section');
+    await controller.setPosition(BOOK, { mode: 'section', s: 3 }, user);
+    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, { whole: false, s: 3 });
+    await controller.setPosition(BOOK, { mode: 'whole' }, user);
+    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, { whole: true });
+    await controller.setPosition(BOOK, { mode: 'clear' }, user);
+    expect(repository.clearOverride).toHaveBeenCalledWith(user.id, BOOK);
+  });
+
+  it('says a book has only audio, without reading any guide', async () => {
+    const { controller, guides } = await setup(null, { ...readyStatus, fileId: null, textKey: null, guide: null, build: { allowed: false } });
+    expect((await controller.entry(BOOK, user)).state).toBe('audio-only');
+    expect((await controller.overview(BOOK, {}, user)).state).toBe('audio-only');
+    expect(guides.content).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ guide: null, job: null }, 'no-guide'],
+    [{ guide: null, job: { kind: 'build', state: 'running' } }, 'building'],
+    [{ guide: null, job: { kind: 'build', state: 'failed' } }, 'no-guide'],
+    [{ guide: null, job: null, textKey: null }, 'preparing'],
+  ] as const)('tells the state %o as %s', async (change, state) => {
+    const { controller } = await setup(null, { ...readyStatus, ...change } as StoryGuideStatus);
+    expect((await controller.entry(BOOK, user)).state).toBe(state);
+  });
+});

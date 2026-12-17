@@ -106,6 +106,7 @@ import PersonalReviewToggle from '@/features/book/components/detail/details/Pers
 import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAloudSyncMeter.vue'
 import PublicRatingsLine from '@/features/book/components/detail/details/PublicRatingsLine.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
+import CompanionEntry from '@/features/companion/components/CompanionEntry.vue'
 import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
 import { useBookReadingLog } from '@/features/book/composables/useBookReadingLog'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
@@ -1839,6 +1840,7 @@ watch(
       </div>
 
       <StoryGuideCard v-if="storyGuideBesideCover === true" :book-id="book.id" :book-title="book.title" />
+      <CompanionEntry v-if="storyGuideBesideCover === true" class="mt-3" :book-id="book.id" />
     </div>
 
     <!-- Main column -->
@@ -2530,6 +2532,7 @@ watch(
       <BookEditionsCard :book="book" :progress="editionProgress" :resetting-file-ids="resettingFileIds" @reset-progress="handleEditionReset" />
 
       <StoryGuideCard v-if="storyGuideBesideCover === false" :book-id="book.id" :book-title="book.title" />
+      <CompanionEntry v-if="storyGuideBesideCover === false" class="mt-3" :book-id="book.id" />
 
       <div v-if="filledCustomMetadata.length > 0" class="mt-6 pt-5 border-t border-border">
         <p class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">{{ t('book.detail.details.customMetadata') }}</p>

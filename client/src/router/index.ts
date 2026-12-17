@@ -878,6 +878,18 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: '/book/:bookId/constellations',
+        name: 'book-constellations',
+        component: () => import('@/features/companion/views/CompanionBookView.vue'),
+        meta: { titleRow: true },
+      },
+      {
+        path: '/book/:bookId/constellations/:entityId',
+        name: 'book-constellation-entity',
+        component: () => import('@/features/companion/views/CompanionEntityView.vue'),
+        meta: { titleRow: true },
+      },
+      {
         path: '/book/:bookId/files',
         redirect: (to) => ({
           name: 'book-detail',

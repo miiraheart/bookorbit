@@ -5,6 +5,7 @@ import { BookPlus, ExternalLink, Headphones, Library, Loader2 } from '@lucide/vu
 import type { BookCard, BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
+import CompanionEntry from '@/features/companion/components/CompanionEntry.vue'
 import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../../i18n'
 
 /**
@@ -88,6 +89,7 @@ function handleReload() {
       >
         <Library class="size-4" aria-hidden="true" />{{ gt('openDetails') }}
       </RouterLink>
+      <CompanionEntry v-if="libraryCopy" :book-id="libraryCopy.id" />
       <a
         v-if="goodreadsUrl"
         :href="goodreadsUrl"
