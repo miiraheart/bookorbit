@@ -2,7 +2,13 @@ import 'reflect-metadata';
 import { BadRequestException, ConflictException, ForbiddenException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { Permission, READ_ALOUD_LANGUAGE_REQUIRED_ERROR, READ_ALOUD_LANGUAGES, READ_ALOUD_MAX_AUDIO_FILES, READ_ALOUD_QUARTZNET_LANGUAGES } from '@bookorbit/types';
+import {
+  Permission,
+  READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
+  READ_ALOUD_LANGUAGES,
+  READ_ALOUD_MAX_AUDIO_FILES,
+  READ_ALOUD_QUARTZNET_LANGUAGES,
+} from '@bookorbit/types';
 
 import { FORBIDDEN_PERMISSION_KEY } from '../../common/decorators/forbid-permission.decorator';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';

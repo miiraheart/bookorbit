@@ -212,14 +212,7 @@ function openSendDialog() {
   showSendDialog.value = true
 }
 
-const {
-  cardOverlays: chosenOverlays,
-  formatBadgeStyle,
-  bookCoverDisplayMode,
-  gridCardPrimaryLabel,
-  gridCardSecondaryLabel,
-  cardInfoMode,
-} = useDisplaySettings()
+const { cardOverlays: chosenOverlays, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
 const cardOverlays = computed(() => (props.quiet ? chosenOverlays.value.filter((overlay) => overlay === 'progress-bar') : chosenOverlays.value))
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const effectiveCoverAspectRatio = computed<CoverAspectRatio>(() => props.coverAspectRatio ?? injectedCoverAspectRatio.value)
@@ -554,7 +547,9 @@ const { stateOf: readAlongStateOf } = useReadAlongBookStates()
 const readAlongReady = computed(() => readAlongStateOf(props.book.id) === 'ready' || hasBuiltInReadAlong(ownFormatKeys.value))
 const seriesPositionTooltip = computed(() => {
   const name = props.book.seriesName?.trim()
-  return name ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex) : seriesPositionLabel.value
+  return name
+    ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex)
+    : seriesPositionLabel.value
 })
 const ratingTooltip = computed(() =>
   props.book.rating != null

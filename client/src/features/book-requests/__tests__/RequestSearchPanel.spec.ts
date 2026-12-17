@@ -315,7 +315,12 @@ describe('RequestSearchPanel provider sources', () => {
     state.routeQuery = { tab: 'search', findTitle: 'Un printemps de sang', findAuthor: 'Fabien Cerutti' }
     const wrapper = await render()
     expect((wrapper.find('#request-author').element as HTMLInputElement).value).toBe('Fabien Cerutti')
-    expect(state.search).toHaveBeenLastCalledWith({ title: 'Un printemps de sang', author: 'Fabien Cerutti', mediaKind: 'ebook', resultsPerProvider: 20 })
+    expect(state.search).toHaveBeenLastCalledWith({
+      title: 'Un printemps de sang',
+      author: 'Fabien Cerutti',
+      mediaKind: 'ebook',
+      resultsPerProvider: 20,
+    })
   })
 
   it('asks every provider for a browsing page of results', async () => {
@@ -1107,7 +1112,13 @@ describe('RequestSearchPanel free-text fallback', () => {
     })
 
     it('names the possible copy and keeps a single Request anyway for it', async () => {
-      state.checkFreeText.mockResolvedValue({ ownedBookId: null, possiblyOwnedBookId: 5120, possiblyOwnedTitle: 'Gallant', existingRequestId: null, alreadySubscribed: false })
+      state.checkFreeText.mockResolvedValue({
+        ownedBookId: null,
+        possiblyOwnedBookId: 5120,
+        possiblyOwnedTitle: 'Gallant',
+        existingRequestId: null,
+        alreadySubscribed: false,
+      })
 
       const wrapper = await typeTitle(await render(), 'Gallant')
       await settleHint(wrapper)
@@ -1118,14 +1129,23 @@ describe('RequestSearchPanel free-text fallback', () => {
     })
 
     it('asks past the copy it named, for that format only, when Request anyway is pressed beside it', async () => {
-      state.checkFreeText.mockResolvedValue({ ownedBookId: null, possiblyOwnedBookId: 5120, possiblyOwnedTitle: 'Gallant', existingRequestId: null, alreadySubscribed: false })
+      state.checkFreeText.mockResolvedValue({
+        ownedBookId: null,
+        possiblyOwnedBookId: 5120,
+        possiblyOwnedTitle: 'Gallant',
+        existingRequestId: null,
+        alreadySubscribed: false,
+      })
       state.submitFreeText.mockResolvedValue({ request: { id: 37, userId: 7, status: 'pending' }, subscribed: false })
 
       const wrapper = await typeTitle(await render(), 'Gallant')
       await settleHint(wrapper)
       await requestAnyway(wrapper)
 
-      expect(state.submitFreeText).toHaveBeenCalledWith(expect.objectContaining({ title: 'Gallant' }), expect.objectContaining({ requestAnyway: true }))
+      expect(state.submitFreeText).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Gallant' }),
+        expect.objectContaining({ requestAnyway: true }),
+      )
       expect(state.toastWarning).not.toHaveBeenCalled()
     })
 
@@ -1147,7 +1167,12 @@ describe('RequestSearchPanel free-text fallback', () => {
 
       const link = wrapper.get('[data-test="free-text-open-request"]')
       expect(link.text()).toBe('Open request')
-      expect(wrapper.findAllComponents(RouterLinkStub).find((item) => item.attributes('data-test') === 'free-text-open-request')?.props('to')).toEqual({
+      expect(
+        wrapper
+          .findAllComponents(RouterLinkStub)
+          .find((item) => item.attributes('data-test') === 'free-text-open-request')
+          ?.props('to'),
+      ).toEqual({
         name: 'book-request-detail',
         params: { id: 151 },
         query: { tab: 'mine' },
@@ -1199,12 +1224,10 @@ describe('RequestSearchPanel free-text fallback', () => {
       onTestFinished(() => {
         state.pairMode.value = false
       })
-      state.submitPairFreeText
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({
-          ebook: { request: { id: 35, userId: 7, status: 'pending' }, subscribed: false },
-          audiobook: { request: { id: 36, userId: 7, status: 'pending' }, subscribed: false },
-        })
+      state.submitPairFreeText.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        ebook: { request: { id: 35, userId: 7, status: 'pending' }, subscribed: false },
+        audiobook: { request: { id: 36, userId: 7, status: 'pending' }, subscribed: false },
+      })
       heldBeside('audiobook')
 
       const wrapper = await typeTitle(await render(), 'Gallant')

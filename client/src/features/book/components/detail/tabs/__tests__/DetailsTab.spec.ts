@@ -8,7 +8,6 @@ import ReadAloudSyncMeter from '../../details/ReadAloudSyncMeter.vue'
 import BookCoverStack from '../../details/BookCoverStack.vue'
 import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
 import BookReadAlongAction from '@/features/read-along-pairs/components/BookReadAlongAction.vue'
-import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
@@ -1132,7 +1131,7 @@ describe('DetailsTab cover surface', () => {
     await vi.advanceTimersByTimeAsync(300)
 
     const syncPanel = wrapper.get('[data-test="read-aloud-sync"]')
-    expect(syncPanel.get('[role="status"]').text()).toBe('Could not check read-aloud progress sync.')
+    expect(syncPanel.get('[role="status"]').text()).toBe('Could not check read-along progress sync.')
     await syncPanel.get('button').trigger('click')
     expect(syncPanel.get('[role="status"]').text()).toBe('Checking sync…')
     await vi.advanceTimersByTimeAsync(300)

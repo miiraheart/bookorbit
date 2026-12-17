@@ -61,7 +61,14 @@ export class ReadAloudPublisher {
     // Text from an ebook the audiobook is no longer paired with waits for someone to choose it.
     const pairChanged = (await this.pairedEpub?.pairChanged(row)) ?? false;
     await this.jobs.saveReportChapters(row.id, chapters);
-    return { report: parsed.totals, coverage, warnings, requiresReview: requiresReview || pairChanged, outputBytes: output.size, sourceTracks: parsed.sourceTracks };
+    return {
+      report: parsed.totals,
+      coverage,
+      warnings,
+      requiresReview: requiresReview || pairChanged,
+      outputBytes: output.size,
+      sourceTracks: parsed.sourceTracks,
+    };
   }
 
   /** Keeps the job's lease alive while `fn` runs; validating and copying a large audiobook takes minutes. */

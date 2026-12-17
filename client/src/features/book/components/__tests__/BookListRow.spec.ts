@@ -263,7 +263,11 @@ describe('BookListRow - present state', () => {
     const publicRating = wrapper.get('[data-test="list-public-rating"]')
     expect(publicRating.text()).toBe('4.1')
     expect(publicRating.attributes('title')).toBe('Public rating 4.1 on Goodreads')
-    expect(mount(BookListRow, { props: { book: presentBook }, global: globalStubs }).find('[data-test="list-public-rating"]').exists()).toBe(false)
+    expect(
+      mount(BookListRow, { props: { book: presentBook }, global: globalStubs })
+        .find('[data-test="list-public-rating"]')
+        .exists(),
+    ).toBe(false)
   })
 
   it('forces spine overlay off for audiobook rows even when global spine mode is enabled', () => {

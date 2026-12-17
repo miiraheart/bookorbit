@@ -182,7 +182,6 @@ const hiddenLeadGenres = computed(() => {
   const totalGenres = leadBook.value?.genres.length ?? 0
   return Math.max(0, totalGenres - displayedLeadGenres.value.length)
 })
-const SERIES_SQUARE_COVER_SCALE = 1.25
 const GROUP_BY_MEDIA_STORAGE_KEY = 'bookorbit:series-detail:group-by-media'
 const seriesBooksCoverSize = computed(() => Math.max(125, portraitCoverSize.value - 20))
 const leadMetaItems = computed(() => {
