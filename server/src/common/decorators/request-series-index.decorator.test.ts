@@ -13,18 +13,18 @@ const dtos = [
 
 describe.each(dtos)('%s seriesIndex', (_name, build) => {
   it.each([
-    ['3.5', '3.5'],
-    ['0', '0'],
-    ['12', '12'],
-    [3, '3'],
-    [3.5, '3.5'],
-  ])('keeps %j as the position %s', async (input, stored) => {
+    [3.5, 3.5],
+    [3, 3],
+    [0, 0],
+    ['3.5', 3.5],
+    ['02', 2],
+  ])('reads %j as the position %j', async (input, stored) => {
     const dto = build(input);
     expect(await validate(dto)).toEqual([]);
     expect(dto.seriesIndex).toBe(stored);
   });
 
-  it.each(['1-2', '-1', -1, 'one', '1.', '123456789012345678901'])('refuses %j', async (input) => {
+  it.each(['1-2', '-1', -1, 'one', '1.', 1e21, Number.NaN, true])('refuses %j', async (input) => {
     expect(await validate(build(input))).not.toEqual([]);
   });
 

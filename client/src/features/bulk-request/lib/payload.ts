@@ -1,5 +1,5 @@
 import {
-  parseSeriesIndex,
+  seriesIndexAsNumber,
   type BookRequestMediaKind,
   type BulkRequestDestination,
   type BulkRequestItemPayload,
@@ -40,7 +40,7 @@ export interface LibraryBookLike {
 
 export function libraryBookPayload(book: LibraryBookLike): BulkRequestItemPayload {
   const authors = (book.authors ?? []).map((author) => (typeof author === 'string' ? author : author.name)).filter(Boolean)
-  const seriesIndex = parseSeriesIndex(book.seriesIndex)
+  const seriesIndex = seriesIndexAsNumber(book.seriesIndex)
   return {
     key: `book-${book.id}`,
     title: book.title?.trim() || `#${book.id}`,
@@ -67,7 +67,7 @@ export function candidatePayload(
     destinations?: Partial<Record<BookRequestMediaKind, BulkRequestDestination>>
   },
 ): BulkRequestItemPayload {
-  const seriesIndex = parseSeriesIndex(candidate.seriesIndex)
+  const seriesIndex = seriesIndexAsNumber(candidate.seriesIndex)
   const coverUrl = normalizeCoverUrl(extra.coverUrl)
   return {
     key,

@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { api } from '@/lib/api'
-import { BOOK_REQUEST_MEDIA_KINDS, bookRequestSubmitErrorCode, parseSeriesIndex } from '@bookorbit/types'
+import { BOOK_REQUEST_MEDIA_KINDS, bookRequestSubmitErrorCode, seriesIndexAsNumber } from '@bookorbit/types'
 import type {
   BookRequestAvailability,
   BookRequestFailureMeta,
@@ -251,8 +251,8 @@ export function useRequestSubmission() {
       subtitle: candidate.subtitle ?? null,
       authors: candidate.authors ?? [],
       seriesName: candidate.seriesName ?? null,
-      // Kept as written ("01", "1.5"); a range such as "1-2" names no single book and is left out.
-      seriesIndex: parseSeriesIndex(candidate.seriesIndex),
+      // "1.5" keeps its fraction; a range such as "1-2" names no single book and is left out.
+      seriesIndex: seriesIndexAsNumber(candidate.seriesIndex),
       isbn10: extra.isbn10 !== undefined ? extra.isbn10 : (candidate.isbn10 ?? null),
       isbn13: extra.isbn13 !== undefined ? extra.isbn13 : (candidate.isbn13 ?? null),
       publishedYear: candidate.publishedYear ?? null,

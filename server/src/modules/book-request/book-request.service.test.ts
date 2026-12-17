@@ -584,6 +584,14 @@ describe('BookRequestService.submit', () => {
     expect(repo.createWithinSelfServeCap).not.toHaveBeenCalled();
   });
 
+  it('stores a half-numbered series position as written and hands it back as a number', async () => {
+    const { service, repo } = makeService();
+
+    await service.submit({ ...dto, seriesName: 'The Empyrean', seriesIndex: 3.5 }, user());
+
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ seriesIndex: '3.5' }), expect.any(Array));
+  });
+
   it('refuses an auto-approved request with no destination library', async () => {
     const { service, repo } = makeService();
     const autoApprover = user({ permissions: [Permission.BookRequestAccess, Permission.BookRequestAutoApprove] });

@@ -65,7 +65,7 @@ describe('useRequestSubmission', () => {
     scope.stop()
 
     const bodies = api.mock.calls.filter(([url]) => url === '/api/v1/book-requests').map(([, init]) => JSON.parse(init!.body as string))
-    expect(bodies[0]).toEqual(expect.objectContaining({ seriesName: 'The Empyrean', seriesIndex: '3.5' }))
+    expect(bodies[0]).toEqual(expect.objectContaining({ seriesName: 'The Empyrean', seriesIndex: 3.5 }))
     expect(bodies[1]).toEqual(expect.objectContaining({ seriesIndex: null }))
   })
 
