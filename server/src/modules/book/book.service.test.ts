@@ -628,6 +628,21 @@ describe('BookService', () => {
       expect(bookRepo.findAllFilesByBookIds).not.toHaveBeenCalled();
     });
 
+    it('refuses a book in a library the user cannot open the same way whether or not the filters hide it', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      const contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      const user = makeUser();
+      user.contentFilters = contentFilters;
+      bookRepo.findLibraryIdsByBookIds.mockImplementation((ids: number[], filters?: typeof contentFilters) =>
+        Promise.resolve(filters ? [] : ids.map((id) => ({ id, libraryId: 88 }))),
+      );
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to library 88'));
+
+      await expect(service.getExportFiles([3], user, 'primary')).rejects.toThrow(new ForbiddenException('No access to library 88'));
+
+      expect(bookRepo.findPrimaryFilesByBookIds).not.toHaveBeenCalled();
+    });
+
     it('exports a book the content filters would hide for a superuser', async () => {
       const { service, bookRepo, appSettings } = makeService();
       const user = makeUser({ isSuperuser: true });
@@ -639,7 +654,8 @@ describe('BookService', () => {
 
       const plan = await service.getExportFiles([2], user, 'primary');
 
-      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledWith([2], undefined);
+      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledTimes(1);
+      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledWith([2]);
       expect(plan.files).toEqual([{ absolutePath: '/books/b.epub', zipPath: 'Hidden.epub', sizeBytes: 200 }]);
     });
 
