@@ -3827,7 +3827,7 @@ export class BookService {
         throw new BadRequestException(`Too many books selected. Limit is ${EXPORT_LIMITS.MAX_BOOKS}.`);
       }
 
-      const rows = await this.bookRepo.findLibraryIdsByBookIds(uniqueBookIds);
+      const rows = await this.bookRepo.findLibraryIdsByBookIds(uniqueBookIds, this.isSuperuser(user) ? undefined : user.contentFilters);
       const foundBookIds = new Set(rows.map((row) => row.id));
       const missingBookIds = uniqueBookIds.filter((id) => !foundBookIds.has(id));
       if (missingBookIds.length > 0) {
