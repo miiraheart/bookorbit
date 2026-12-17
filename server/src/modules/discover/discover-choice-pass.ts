@@ -10,11 +10,21 @@ export interface ChoiceRun {
   fail: (feedKey: string, err: unknown) => Promise<void>;
 }
 
+const CHOICE_KEY_RE = /^gr:choice:(\d{4})/;
+
+function yearOf(feedKey: string): number {
+  return Number(CHOICE_KEY_RE.exec(feedKey)?.[1] ?? 0);
+}
+
 /**
- * The newest Choice years Goodreads has, as many as kept. Once they are known, older years' feeds are dropped.
- * Finding none is noted on this year's index, which also dates the pass.
+ * The newest Choice years Goodreads has, as many as kept. Once they are known, feeds of years older than
+ * all kept ones are dropped; a newer year is never dropped, so a current year whose index lists no
+ * categories (a changed page, not a missing year) keeps its feeds and is noted as failed.
+ * Finding none is noted on this year's index, which also dates the pass. An index is marked read only
+ * once its categories were read, so a pass stopped half way is retried.
  */
 export async function readChoiceAwards(fetcher: DiscoverFetcher, currentYear: number, run: ChoiceRun): Promise<void> {
+  const stored = (await run.repo.listFeeds()).map((feed) => feed.feedKey).filter((key) => CHOICE_KEY_RE.test(key));
   const kept: number[] = [];
   for (
     let year = currentYear;
@@ -29,17 +39,19 @@ export async function readChoiceAwards(fetcher: DiscoverFetcher, currentYear: nu
       await run.fail(choiceIndexKey(year), err);
       return;
     }
-    if (!links) continue;
+    if (!links) {
+      if (stored.some((key) => yearOf(key) === year))
+        await run.fail(choiceIndexKey(year), new Error('Choice index listed no categories; its stored feeds are kept'));
+      continue;
+    }
     kept.push(year);
-    await run.repo.markFeedOk(choiceIndexKey(year), links.length);
     for (const link of links) {
       await run.feed(choiceFeedKey(year, link.category), () => fetchChoiceFeed(fetcher, year, link, DISCOVER_OPTIONS.choiceNominees));
     }
+    await run.repo.markFeedOk(choiceIndexKey(year), links.length);
   }
   if (kept.length === 0) await run.fail(choiceIndexKey(currentYear), new Error('no Choice Awards index found'));
   if (kept.length < DISCOVER_OPTIONS.choiceYearsKept) return;
-  const stale = (await run.repo.listFeeds())
-    .map((feed) => feed.feedKey)
-    .filter((key) => /^gr:choice:\d{4}/.test(key) && !kept.some((year) => key.startsWith(choiceIndexKey(year))));
-  await run.repo.deleteFeeds(stale);
+  const oldestKept = Math.min(...kept);
+  await run.repo.deleteFeeds(stored.filter((key) => yearOf(key) < oldestKept));
 }

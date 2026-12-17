@@ -241,6 +241,24 @@ describe('DiscoverRefreshService', () => {
     expect(calls.deleteFeeds).toContainEqual(['gr:choice:2024:fantasy']);
   });
 
+  it('keeps the current Choice year when its index lists no categories, notes it, and drops only years older than those kept', async () => {
+    const page2025 = PAGES['/choiceawards/best-books-2025']!;
+    const { service, calls, failed, replaced } = setup({
+      feeds: [{ feedKey: 'gr:choice:2026' }, { feedKey: 'gr:choice:2026:fantasy' }, { feedKey: 'gr:choice:2023:fantasy' }],
+      override: (path) => {
+        if (path === '/choiceawards/best-books-2026') return { status: 200, body: '<html><body>A changed page</body></html>' };
+        if (path === '/choiceawards/best-books-2024') return { status: 200, body: page2025.replaceAll('2025', '2024') };
+        return null;
+      },
+    });
+    await service.run(true);
+    expect(replaced.some((feed) => feed.feedKey.startsWith('gr:choice:2024:'))).toBe(true);
+    expect(calls.deleteFeeds.flat()).toContain('gr:choice:2023:fantasy');
+    expect(calls.deleteFeeds.flat()).not.toContain('gr:choice:2026:fantasy');
+    expect(calls.deleteFeeds.flat()).not.toContain('gr:choice:2026');
+    expect(failed).toContainEqual(['gr:choice:2026', 'Choice index listed no categories; its stored feeds are kept']);
+  });
+
   it('stays running until the orphan cleanup is done, and stops running even if it fails', async () => {
     const { service, repo } = setup({ feeds: quietNight });
     const seen: boolean[] = [];
