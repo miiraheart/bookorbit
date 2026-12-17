@@ -12983,9 +12983,46 @@
     "uploadFailedEntry": "Échec de l'envoi"
   },
   "dashboard": {
+    "arrange": {
+      "title": "Modifier votre tableau de bord",
+      "hint": "Faites glisser les cartes et les étagères à leur place. Ajoutez-en d'autres ci-dessous.",
+      "add": "Ajouter au tableau de bord",
+      "addNamed": "Ajouter {name}",
+      "full": "Le tableau de bord est plein. Retirez une étagère pour en ajouter une autre.",
+      "complete": "Tout est déjà sur votre tableau de bord.",
+      "options": "Options",
+      "optionsDescription": "Ces réglages s'appliquent à tout le tableau de bord.",
+      "reset": "Rétablir la disposition par défaut",
+      "wasReset": "La disposition par défaut est rétablie. Sélectionnez Terminé pour la conserver.",
+      "done": "Terminé",
+      "move": "Déplacer {name}",
+      "moveHint": "Faites glisser pour déplacer. Les flèches du clavier fonctionnent aussi.",
+      "moveUp": "Monter {name}",
+      "moveDown": "Descendre {name}",
+      "moved": "{name} : position {position} sur {total}",
+      "remove": "Retirer {name}",
+      "removed": "{name} retiré",
+      "emptyPage": "Votre tableau de bord est vide. Ajoutez quelque chose ci-dessous.",
+      "nothingShown": "Votre tableau de bord est vide. Personnalisez-le pour ajouter des cartes et des étagères.",
+      "waiting": {
+        "openBook": "Apparaît dès que vous ouvrez un livre.",
+        "readingDay": "Apparaît après votre premier jour de lecture.",
+        "highlight": "Apparaît avec votre premier passage surligné.",
+        "series": "Apparaît quand vous possédez deux livres d'une même série.",
+        "request": "Apparaît tant qu'un livre que vous avez demandé est en route.",
+        "other": "Apparaît dès qu'il y a quelque chose à afficher."
+      },
+      "leave": {
+        "title": "Quitter sans enregistrer ?",
+        "description": "Les modifications de votre tableau de bord n'ont pas été enregistrées.",
+        "confirm": "Quitter",
+        "stay": "Continuer la modification"
+      }
+    },
     "common": {
       "failedToLoad": "Échec du chargement",
       "retry": "Réessayer",
+      "position": "{current} sur {total}",
       "untitled": "Sans titre"
     },
     "libraryLoad": {
@@ -12994,6 +13031,9 @@
     },
     "scroller": {
       "failedToLoad": "Échec du chargement.",
+      "seeAll": "Tout voir",
+      "showLess": "Voir moins",
+      "newIssues": "{count, plural, one {# nouveau numéro} other {# nouveaux numéros}}",
       "empty": {
         "continueReading": "Aucun livre en cours pour le moment. Commencez à en lire un pour le voir ici.",
         "continueListening": "Aucun livre audio en cours pour le moment. Commencez à en écouter un pour le voir ici.",
@@ -13012,7 +13052,28 @@
         "currentlyReading": "En cours de lecture",
         "readingGoal": "Objectif de lecture",
         "monthlyChallenge": "Défi mensuel",
-        "highlightOfTheDay": "Passage surligné du jour"
+        "highlightOfTheDay": "Passage surligné du jour",
+        "timeToRead": "Temps de lecture",
+        "pickForMe": "Choisissez pour moi",
+        "yourWeek": "Votre semaine",
+        "yourSeries": "Vos séries",
+        "yourAuthors": "Vos auteurs",
+        "whereWereWe": "Où en étions-nous",
+        "onItsWay": "En route"
+      },
+      "widgetDescriptions": {
+        "currentlyReading": "Vos livres en cours, et le jour où chacun sera terminé.",
+        "readingGoal": "Votre objectif de l'année, sous forme de mur de couvertures.",
+        "timeToRead": "Jusqu'où vous mène une heure, ou 15 minutes.",
+        "pickForMe": "Un livre non lu, et pourquoi celui-là.",
+        "yourWeek": "Ce que vous lisez chaque jour, comparé à la semaine dernière.",
+        "readingStreak": "Les jours d'affilée, et cinq mois de lecture.",
+        "yourSeries": "Où vous en êtes dans une série, et ce qui manque.",
+        "highlightOfTheDay": "Un passage que vous avez surligné, un nouveau chaque jour.",
+        "monthlyChallenge": "Un petit objectif, et des livres pour l'atteindre.",
+        "yourAuthors": "Vos livres des auteurs que vous lisez le plus.",
+        "whereWereWe": "L'histoire jusqu'à votre page, pas plus loin. Nécessite l'IA.",
+        "onItsWay": "Les livres que vous avez demandés, pendant qu'ils arrivent."
       },
       "shelfNames": {
         "recentlyAdded": "Ajouté récemment",
@@ -13047,6 +13108,15 @@
       "shelfRows": {
         "label": "Rangées de livres",
         "option": "{count, plural, one {Une rangée de livres} other {# rangées de livres} many {# rangées de livres}}"
+      },
+      "shelfDescriptions": {
+        "recentlyAdded": "Les livres les plus récents de vos bibliothèques.",
+        "continueReading": "Les livres que vous avez en cours.",
+        "continueListening": "Les livres audio que vous avez en cours.",
+        "wantToRead": "Les livres que vous avez marqués à lire.",
+        "upNextInSeries": "Le livre suivant de chaque série que vous lisez.",
+        "random": "Une sélection au hasard dans vos bibliothèques.",
+        "smartScope": "Les livres trouvés par l'une de vos listes intelligentes."
       }
     },
     "welcome": {
@@ -13059,16 +13129,163 @@
     "widgets": {
       "currentlyReading": {
         "title": "Lecture en cours",
-        "empty": "Aucun livre en cours. Commencez à en lire un pour le voir ici."
+        "empty": "Aucun livre en cours. Commencez à en lire un pour le voir ici.",
+        "continue": "Reprendre",
+        "listen": "Écouter",
+        "timeLeft": "{time} restant",
+        "percentRead": "{percent} lu",
+        "doneBy": "Terminé d'ici {day}",
+        "doneByPace": "Terminé d'ici {day} au rythme de cette semaine",
+        "aboutDays": "{count, plural, one {Environ # jour} other {Environ # jours}}",
+        "aboutDaysPace": "{count, plural, one {Environ # jour au rythme de cette semaine} other {Environ # jours au rythme de cette semaine}}",
+        "others": "Autres livres en cours",
+        "switchTo": "Afficher {title}"
+      },
+      "getStarted": {
+        "title": "Premiers pas",
+        "progress": "{done} sur {total}",
+        "close": "Fermer Premiers pas",
+        "done": "Terminé",
+        "steps": {
+          "openBook": "Ouvrir votre premier livre",
+          "setGoal": "Définir un objectif de lecture",
+          "connectDevice": "Connecter votre liseuse",
+          "getMobileApp": "Installer l'application mobile"
+        }
       },
       "highlightOfTheDay": {
         "title": "Le moment fort de la journée",
-        "empty": "Surlignez des passages pendant la lecture pour les voir ici"
+        "empty": "Surlignez des passages pendant la lecture pour les voir ici",
+        "readFull": "Lire tout le passage",
+        "another": "Un autre passage"
+      },
+      "monthlyChallenge": {
+        "monthTitle": "Défi de {month}",
+        "shortTitle": "Défi",
+        "done": "Terminé",
+        "progress": "{done} sur {target}",
+        "goals": {
+          "shortRead": "Moins de 200 pages",
+          "genreExplorer": "Un genre nouveau pour vous",
+          "finishOldest": "Votre plus ancien livre en cours",
+          "streakBuilder": "Cinq jours d'affilée",
+          "newAuthor": "Un auteur nouveau pour vous",
+          "pageMilestone": "500 pages"
+        },
+        "startBook": "{title}, {time}"
+      },
+      "onItsWay": {
+        "title": "En route",
+        "count": "{count, plural, one {# demande} other {# demandes}}",
+        "status": {
+          "ready": "Prêt à lire",
+          "downloading": "Téléchargement en cours",
+          "looking": "Recherche d'un exemplaire",
+          "filing": "Ajout à la bibliothèque",
+          "waiting": "En attente d'approbation",
+          "review": "En attente de vérification"
+        },
+        "read": "Lire"
+      },
+      "pickForMe": {
+        "title": "Choisissez pour moi",
+        "start": "Commencer",
+        "again": "Un autre",
+        "reasons": {
+          "longestWait": "{count, plural, one {# jour sur votre étagère, plus que tous les autres} other {# jours sur votre étagère, plus que tous les autres}}",
+          "rated": "Noté {rating} sur 5 et toujours en attente",
+          "short": "Assez court pour une soirée",
+          "nextInSeries": "Le suivant dans {series}",
+          "wantToRead": "Dans votre liste Envie de lire"
+        },
+        "pagesAndTime": "{count, plural, one {# page, environ {time}} other {# pages, environ {time}}}",
+        "pages": "{count, plural, one {# page} other {# pages}}",
+        "time": "Environ {time}",
+        "empty": "Tous les livres ici ont déjà été ouverts."
       },
       "readingGoal": {
         "setGoal": "Fixer un objectif",
         "booksPerYear": "Livres par an",
-        "editGoal": "Modifier l'objectif"
+        "editGoal": "Modifier l'objectif",
+        "yearTitle": "Objectif {year}",
+        "booksFinished": "{count, plural, one {livre lu} other {livres lus}}",
+        "goalMet": "Objectif de {goal} atteint",
+        "toGo": "{count, plural, one {Encore # pour atteindre {goal}} other {Encore # pour atteindre {goal}}}",
+        "byNewYear": "{count} d'ici le Nouvel An",
+        "history": "Livres lus en {year}"
+      },
+      "readingStreak": {
+        "shortTitle": "Série",
+        "daysInARow": "{count, plural, one {jour d'affilée} other {jours d'affilée}}",
+        "bestDays": "{count, plural, one {Record : # jour} other {Record : # jours}}",
+        "readToday": "Lisez aujourd'hui pour passer à {count}",
+        "startToday": "Lisez aujourd'hui pour en commencer une",
+        "doneToday": "Aujourd'hui est compté",
+        "calendar": "{count, plural, one {Lecture de chaque jour de la dernière semaine} other {Lecture de chaque jour des # dernières semaines}}",
+        "dayRead": "{date} : {time}",
+        "dayNone": "{date} : aucune lecture"
+      },
+      "timeToRead": {
+        "title": "Temps de lecture",
+        "sitting": "Le temps dont vous disposez",
+        "finish": "Le terminer",
+        "toTheEnd": "{time} jusqu'à la fin",
+        "leftAfter": "{time} restant ensuite",
+        "empty": "Ouvrez un livre pour voir jusqu'où chaque séance de lecture vous mène."
+      },
+      "whereWereWe": {
+        "title": "Où en étions-nous",
+        "lastRead": "Lu pour la dernière fois {when}",
+        "chapter": "Ch. {number}",
+        "place": "{percent}, {time} restant",
+        "writing": "Retour sur les derniers chapitres...",
+        "off": "Le résumé de l'histoire nécessite l'IA, qu'un administrateur peut activer.",
+        "unavailable": "Pas encore de résumé pour ce passage du livre.",
+        "empty": "Ouvrez un livre pour voir ici le résumé de l'histoire jusqu'à présent."
+      },
+      "yourAuthors": {
+        "title": "Vos auteurs",
+        "unread": "{unread} non lus sur {total}",
+        "allOpened": "{count, plural, one {# livre, ouvert} other {Les # ouverts}}",
+        "unreadTag": "Non lu",
+        "authors": "Auteurs",
+        "empty": "Les auteurs que vous lisez le plus apparaissent ici."
+      },
+      "yourSeries": {
+        "title": "Vos séries",
+        "reading": {
+          "book": "Lecture du livre {index}",
+          "volume": "Lecture du volume {index}",
+          "chapter": "Lecture du chapitre {index}",
+          "issue": "Lecture du numéro {index}"
+        },
+        "next": {
+          "book": "Prochain : livre {index}",
+          "volume": "Prochain : volume {index}",
+          "chapter": "Prochain : chapitre {index}",
+          "issue": "Prochain : numéro {index}"
+        },
+        "missing": "{count, plural, one {# manquant} other {# manquants}}",
+        "finished": "{count, plural, one {# lu} other {Les # lus}}",
+        "slotMissing": "Le numéro {index} n'est pas dans votre bibliothèque",
+        "empty": "Lisez un livre d'une série pour la suivre ici.",
+        "readOf": "{read} lus sur {total}",
+        "continue": "Reprendre",
+        "start": "Commencer",
+        "open": "Ouvrir la série"
+      },
+      "yourWeek": {
+        "title": "Votre semaine",
+        "more": "{total}, {difference} de plus que la semaine dernière",
+        "moreShort": "{total}, +{difference}",
+        "less": "{total}, {difference} de moins que la semaine dernière",
+        "lessShort": "{total}, -{difference}",
+        "same": "{total}, comme la semaine dernière",
+        "sameShort": "{total}, comme avant",
+        "today": "Aujourd'hui",
+        "day": "{day} : {time}, {titles}",
+        "dayTime": "{day} : {time}",
+        "dayNone": "{day} : aucune lecture"
       }
     }
   },
