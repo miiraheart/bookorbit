@@ -152,7 +152,7 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
     seriesIds.lone = await createSeries('Lone');
     await seedBook(shelf, seriesIds.lone, 'Lone 2', '2');
 
-    seriesIds.prequelGapped = await createSeries('Prequel gapped');
+    seriesIds.prequelGapped = await createSeries('Prequel gapped', 4);
     for (const index of ['0', '1', '2', '4']) await seedBook(shelf, seriesIds.prequelGapped, `Prequel gapped ${index}`, index);
 
     seriesIds.prequelComplete = await createSeries('Prequel complete', 3);

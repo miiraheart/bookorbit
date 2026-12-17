@@ -23,6 +23,7 @@ describe('computeSeriesGaps', () => {
   it('does not trust a provider total that may count the prequel', () => {
     expect(computeSeriesGaps(['0', '1', '2'], 3, 5)).toEqual([]);
     expect(computeSeriesGaps(['0', '1', '3'], 3, 5)).toEqual([2]);
+    expect(computeSeriesGaps(['0', '1', '2', '4'], 4, 4)).toEqual([3]);
   });
 
   it('applies the same rule to each run of chapters', () => {
