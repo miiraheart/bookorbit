@@ -1,5 +1,5 @@
 import fastifyCompress from '@fastify/compress';
-import { CanActivate, ExecutionContext, Injectable, Module } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Module, NotFoundException } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -12,7 +12,7 @@ import type { EpubMediaOverlayPlaylist } from '@bookorbit/types';
 import type { RequestUser } from '../../../common/types/request-user';
 import { registerDeclaredCompressionOptOuts } from '../../../common/utils/bootstrap.utils';
 import { BookReadService } from '../../book/book-read.service';
-import { LibraryService } from '../../library/library.service';
+import { BookService } from '../../book/book.service';
 import { EpubController } from './epub.controller';
 import { EpubService } from './epub.service';
 
@@ -26,8 +26,9 @@ class StubAuthGuard implements CanActivate {
   }
 }
 
+const bookService = { verifyBookAccess: vi.fn().mockResolvedValue(undefined) };
+
 const bookReadService = {
-  findLibraryIdByBookId: vi.fn(),
   findFileById: vi.fn(),
   findPrimaryFilesByBookIds: vi.fn(),
 };
@@ -37,7 +38,7 @@ const bookReadService = {
   providers: [
     EpubService,
     { provide: BookReadService, useValue: bookReadService },
-    { provide: LibraryService, useValue: { verifyAccess: vi.fn().mockResolvedValue(undefined) } },
+    { provide: BookService, useValue: bookService },
     { provide: APP_GUARD, useClass: StubAuthGuard },
   ],
 })
@@ -114,7 +115,6 @@ describe('media-overlay audio over HTTP', () => {
     root = await mkdtemp(join(tmpdir(), 'bookorbit-overlay-http-'));
     const epubPath = join(root, 'narrated.epub');
     await writeNarratedEpub(epubPath);
-    bookReadService.findLibraryIdByBookId.mockResolvedValue(3);
     bookReadService.findPrimaryFilesByBookIds.mockResolvedValue([{ format: 'epub', absolutePath: epubPath, sizeBytes: null }]);
 
     const moduleFixture = await Test.createTestingModule({ imports: [EpubAudioTestModule] }).compile();
@@ -163,6 +163,16 @@ describe('media-overlay audio over HTTP', () => {
     expect(response.headers['content-length']).toBe('4000');
     expect(response.headers['x-content-length-full']).toBeUndefined();
     expect(response.rawPayload.equals(audio.bytes.subarray(12000, 16000))).toBe(true);
+  });
+
+  it('answers 404 with no audio for a book the content filters hide', async () => {
+    bookService.verifyBookAccess.mockRejectedValueOnce(new NotFoundException('Book 1 not found'));
+
+    const response = await app.inject({ method: 'GET', url: requestPath(AUDIO[0].entry) });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.headers['content-type']).toContain('application/json');
+    expect(bookService.verifyBookAccess).toHaveBeenLastCalledWith(1, reader);
   });
 
   it('answers a range past the end with 416', async () => {
