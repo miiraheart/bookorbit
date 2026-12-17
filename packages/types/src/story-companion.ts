@@ -20,6 +20,10 @@ export const COMPANION_CUT_REASONS = [
   "not-started",
   /** She is reading it, and where she is is not known yet. */
   "position-unknown",
+  /** From the exact place her reader last saved: the web reader, Kobo, KOReader or the narration. */
+  "reader-position",
+  /** Her reader only reports a percentage, which cannot say which chapter she finished. */
+  "percentage-only",
 ] as const;
 export type CompanionCutReason = (typeof COMPANION_CUT_REASONS)[number];
 
@@ -80,6 +84,11 @@ export interface CompanionEntry {
   bookId: number;
   state: CompanionState;
   cut: CompanionCut;
+  /**
+   * Her reader moved far ahead of the place she last confirmed, with little reading logged since: the
+   * section it points to, which opens only once she says yes. Sent as a number, never with its title.
+   */
+  pendingJump: CompanionJump | null;
   /** She may build or import a guide for this book. */
   canManage: boolean;
 }
@@ -93,6 +102,7 @@ export interface CompanionBookOverview {
   fileId: number | null;
   state: CompanionState;
   cut: CompanionCut;
+  pendingJump: CompanionJump | null;
   /** The book's language as the guide names it; null without a guide. */
   language: string | null;
   /** She may build or import a guide for this book. */
@@ -144,7 +154,13 @@ export interface CompanionEntityDetail extends CompanionPerson {
   appearances: number[];
 }
 
-export const COMPANION_POSITION_MODES = ["section", "whole", "clear"] as const;
+/** A jump her reader made, as the bar asks about it: the section, and its place in the book counted from 1. */
+export interface CompanionJump {
+  s: number;
+  number: number;
+}
+
+export const COMPANION_POSITION_MODES = ["section", "whole", "clear", "accept-jump", "refuse-jump"] as const;
 export type CompanionPositionMode = (typeof COMPANION_POSITION_MODES)[number];
 
 /** `PUT companion/position/:bookId`: set where she is, or go back to what her reading says. */

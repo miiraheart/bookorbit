@@ -4,7 +4,8 @@ import type { StoryGuideStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { StoryGuidesService } from '../story-guides/story-guides.service';
-import { CompanionPositionService } from './companion-position.service';
+import { CompanionPositionRepository } from '../companion-position/companion-position.repository';
+import { CompanionPositionService } from '../companion-position/companion-position.service';
 import { companionEntityId } from './cut/companion-cut';
 import { StoryCompanionController } from './story-companion.controller';
 import { StoryCompanionRepository } from './story-companion.repository';
@@ -23,18 +24,39 @@ const readyStatus: StoryGuideStatus = {
   job: null,
 };
 
-async function setup(override: { s: number } | null, status: StoryGuideStatus = readyStatus) {
+interface ReaderPlace {
+  cfi: string;
+  confirmedS?: number;
+}
+
+async function setup(override: { s: number } | null, status: StoryGuideStatus = readyStatus, reader: ReaderPlace | null = null) {
   const guides = {
     status: vi.fn().mockResolvedValue({ status, etag: '"x"' }),
     content: vi.fn().mockResolvedValue({ kind: 'found', body: structuredClone(PLANTED_GUIDE), etag: '"g"' }),
   };
   const repository = {
     readStatus: vi.fn().mockResolvedValue({ status: 'reading', finishedAt: null, origin: 'bookorbit' }),
-    position: vi
+    position: vi.fn().mockResolvedValue({
+      userId: user.id,
+      bookId: BOOK,
+      overrideS: override?.s ?? null,
+      overrideWhole: false,
+      overrideSetAt: override ? new Date('2026-12-02') : null,
+      confirmedS: reader?.confirmedS ?? null,
+      confirmedAt: reader?.confirmedS === undefined ? null : new Date('2026-12-01'),
+      pendingJumpS: 3,
+      refusedJumpS: null,
+    }),
+    progress: vi
       .fn()
       .mockResolvedValue(
-        override ? { userId: user.id, bookId: BOOK, overrideS: override.s, overrideWhole: false, overrideSetAt: new Date('2026-12-02') } : null,
+        reader ? { percentage: 50, cfi: reader.cfi, textUpdatedAt: new Date('2026-12-03'), narrationSection: null, narrationUpdatedAt: null } : null,
       ),
+    storySections: vi.fn().mockResolvedValue(PLANTED_GUIDE.sections.map((section) => section.s)),
+    readingSeconds: vi.fn().mockResolvedValue(0),
+    confirm: vi.fn().mockResolvedValue(undefined),
+    setPending: vi.fn().mockResolvedValue(undefined),
+    refusePending: vi.fn().mockResolvedValue(undefined),
     setOverride: vi.fn().mockResolvedValue(undefined),
     clearOverride: vi.fn().mockResolvedValue(undefined),
     contentFormats: vi.fn().mockResolvedValue(['m4b', 'mp3']),
@@ -47,6 +69,7 @@ async function setup(override: { s: number } | null, status: StoryGuideStatus = 
       CompanionPositionService,
       { provide: StoryGuidesService, useValue: guides },
       { provide: StoryCompanionRepository, useValue: repository },
+      { provide: CompanionPositionRepository, useValue: repository },
     ],
   }).compile();
   return { controller: module.get(StoryCompanionController), guides, repository };
@@ -92,6 +115,26 @@ describe('StoryCompanionController', () => {
     expect(overview.coverage).toBe(1);
     expect(overview.fromCopy).toBe(true);
     expect((await (await setup({ s: CUT_AT })).controller.overview(BOOK, {}, user)).fromCopy).toBe(false);
+  });
+
+  it('sends nothing past a reader position, and names a pending jump by number only', async () => {
+    const { controller } = await setup(null, readyStatus, { cfi: 'epubcfi(/6/10!/4/2/1:0)', confirmedS: 1 });
+    const sent: unknown[] = [await controller.entry(BOOK, user), await controller.overview(BOOK, {}, user)];
+    const page = await controller.entities(BOOK, {}, user);
+    sent.push(page);
+    for (const item of page.items) sent.push(await controller.entity(BOOK, item.id, {}, user));
+    const overview = sent[1] as Awaited<ReturnType<StoryCompanionController['overview']>>;
+    expect(overview.cut).toEqual({ kind: 'section', s: 1, reason: 'reader-position' });
+    expect(overview.pendingJump).toEqual({ s: 3, number: 3 });
+    expect(planted(sent)).toEqual([]);
+  });
+
+  it('answers a jump either way', async () => {
+    const { controller, repository } = await setup(null);
+    await controller.setPosition(BOOK, { mode: 'accept-jump' }, user);
+    expect(repository.confirm).toHaveBeenCalledWith(user.id, BOOK, 3);
+    await controller.setPosition(BOOK, { mode: 'refuse-jump' }, user);
+    expect(repository.refusePending).toHaveBeenCalledWith(user.id, BOOK, 3);
   });
 
   it('answers an entity met later exactly like an unknown id', async () => {

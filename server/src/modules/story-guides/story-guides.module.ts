@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { STORY_GUIDE_FEATURE } from '@bookorbit/types';
 
+import { CompanionPositionModule } from '../companion-position/companion-position.module';
 import { AiModule } from '../ai/ai.module';
 import { AiJobsBridge } from '../ai/ai-jobs-bridge.service';
 import { AiFeatureRegistry } from '../ai-jobs/ai-feature.registry';
@@ -58,6 +59,7 @@ import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types
     AppAttestModule,
     AuditModule,
     BookModule,
+    CompanionPositionModule,
     JobsModule,
     LibraryModule,
     NotificationModule,

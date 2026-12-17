@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Bookmark } from '@lucide/vue'
-import type { CompanionCut, CompanionPositionRequest, CompanionSection } from '@bookorbit/types'
+import type { CompanionCut, CompanionJump, CompanionPositionRequest, CompanionSection } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { useCompanionText } from '../composables/useCompanionText'
 import CompanionPositionSheet from './CompanionPositionSheet.vue'
 
 /** Where she is in the book, why, and the way to change it. */
-const props = defineProps<{ cut: CompanionCut; sections: CompanionSection[]; saving: boolean }>()
+const props = defineProps<{ cut: CompanionCut; pendingJump: CompanionJump | null; sections: CompanionSection[]; saving: boolean }>()
 const emit = defineEmits<{ set: [request: CompanionPositionRequest] }>()
 
 const { ct, positionLabel } = useCompanionText()
@@ -27,6 +27,14 @@ function handlePickingChange(value: boolean) {
 function handlePick(s: number | 'whole') {
   picking.value = false
   emit('set', s === 'whole' ? { mode: 'whole' } : { mode: 'section', s })
+}
+
+function handleJumpYes() {
+  emit('set', { mode: 'accept-jump' })
+}
+
+function handleJumpNo() {
+  emit('set', { mode: 'refuse-jump' })
 }
 
 function handleReset() {
@@ -59,6 +67,16 @@ function handleReset() {
       <Button v-if="canPick" variant="outline" size="sm" :disabled="saving" data-testid="companion-position-change" @click="handleOpen">
         {{ ct('position.change') }}
       </Button>
+    </div>
+    <div
+      v-if="pendingJump"
+      class="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/30 bg-primary/8 px-3 py-2"
+      role="status"
+      data-testid="companion-position-jump"
+    >
+      <p class="min-w-0 flex-1 text-[13px] text-foreground">{{ ct('position.jump', { number: pendingJump.number }) }}</p>
+      <Button variant="ghost" size="sm" :disabled="saving" data-testid="companion-jump-no" @click="handleJumpNo">{{ ct('position.jumpNo') }}</Button>
+      <Button size="sm" :disabled="saving" data-testid="companion-jump-yes" @click="handleJumpYes">{{ ct('position.jumpYes') }}</Button>
     </div>
     <CompanionPositionSheet :open="picking" :sections="sections" :cut="cut" :saving="saving" @update:open="handlePickingChange" @pick="handlePick" />
   </section>

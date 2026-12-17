@@ -9,9 +9,7 @@ import { DB } from '../../../db';
 import * as schema from '../../../db/schema';
 import {
   aiArtifacts,
-  bookFiles,
   books,
-  readingProgress,
   storyGuideImportBatches,
   storyGuideImports,
   storyGuidePrevious,
@@ -473,16 +471,6 @@ export class StoryGuideSharingRepository {
   async remove(id: number, userId: number): Promise<boolean> {
     const rows = await this.db.delete(storyGuideImports).where(own(id, userId)).returning({ id: storyGuideImports.id });
     return rows.length > 0;
-  }
-
-  /** How far an account has read a book, over all its files, in percent. */
-  async percentRead(userId: number, bookId: number): Promise<number> {
-    const [row] = await this.db
-      .select({ percent: sql<number | null>`max(${readingProgress.percentage})` })
-      .from(readingProgress)
-      .innerJoin(bookFiles, eq(bookFiles.id, readingProgress.bookFileId))
-      .where(and(eq(readingProgress.userId, userId), eq(bookFiles.bookId, bookId)));
-    return Number(row?.percent ?? 0);
   }
 
   // Guides to export

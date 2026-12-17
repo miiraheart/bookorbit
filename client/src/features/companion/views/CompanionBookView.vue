@@ -89,7 +89,13 @@ function handleRetry() {
       <CompanionStatePanel v-if="waiting" :book-id="bookId" :state="waiting" :can-manage="overview.canManage" />
 
       <template v-else>
-        <CompanionPositionBar :cut="overview.cut" :sections="overview.sections" :saving="saving" @set="handleSet" />
+        <CompanionPositionBar
+          :cut="overview.cut"
+          :pending-jump="overview.pendingJump"
+          :sections="overview.sections"
+          :saving="saving"
+          @set="handleSet"
+        />
         <p v-for="note in notes" :key="note" class="text-[12px] text-muted-foreground" data-testid="companion-note">{{ note }}</p>
 
         <EmptyState

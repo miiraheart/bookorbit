@@ -5,8 +5,11 @@ import { users } from './auth';
 import { books } from './books';
 
 /**
- * Where somebody said she is in a book, for Constellations: a section (the guide's spine index) or
- * the whole book. It holds until her reading marks the book finished after it was set.
+ * Where somebody is in a book, for Constellations. Sections are the guide's spine indexes.
+ * `override_*` is where she said she is, holding until a read of the book finishes on a later day.
+ * `confirmed_s` is the last story section her reader has shown she finished; it only moves forward.
+ * A reader position far past it with little reading time logged waits in `pending_jump_s` for her
+ * yes; one she said no to is kept in `refused_jump_s`, so the same jump is not asked again.
  */
 export const companionPositions = pgTable(
   'companion_positions',
@@ -19,13 +22,22 @@ export const companionPositions = pgTable(
       .references(() => books.id, { onDelete: 'cascade' }),
     overrideS: smallint('override_s'),
     overrideWhole: boolean('override_whole').notNull().default(false),
-    overrideSetAt: timestamp('override_set_at', { withTimezone: true }).notNull().defaultNow(),
+    overrideSetAt: timestamp('override_set_at', { withTimezone: true }),
+    confirmedS: smallint('confirmed_s'),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    pendingJumpS: smallint('pending_jump_s'),
+    refusedJumpS: smallint('refused_jump_s'),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.bookId] }),
     index('companion_positions_book_id_idx').on(t.bookId),
-    check('companion_positions_override_chk', sql`(${t.overrideS} is null) = ${t.overrideWhole}`),
-    check('companion_positions_override_s_chk', sql`${t.overrideS} is null or ${t.overrideS} >= 0`),
+    check('companion_positions_override_chk', sql`not (${t.overrideWhole} and ${t.overrideS} is not null)`),
+    check('companion_positions_override_set_chk', sql`(${t.overrideWhole} or ${t.overrideS} is not null) = (${t.overrideSetAt} is not null)`),
+    check(
+      'companion_positions_sections_chk',
+      sql`coalesce(${t.overrideS}, 0) >= 0 and coalesce(${t.confirmedS}, 0) >= 0 and coalesce(${t.pendingJumpS}, 0) >= 0 and coalesce(${t.refusedJumpS}, 0) >= 0`,
+    ),
+    check('companion_positions_confirmed_chk', sql`(${t.confirmedS} is null) = (${t.confirmedAt} is null)`),
   ],
 );
 

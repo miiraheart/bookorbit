@@ -443,18 +443,34 @@ describe('Story guide files (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
       expect(asked.fit).toEqual({ located: 1, gap: false, missing: [] });
       expect(await harness.artifact(epubKey)).toEqual(before);
 
-      const progress = (percentage: number) =>
+      const progress = (percentage: number, cfi: string | null) =>
         ctx.db
           .insert(schema.readingProgress)
-          .values({ bookFileId: epub.bookFileId, userId: builder.userId, percentage })
-          .onConflictDoUpdate({ target: [schema.readingProgress.bookFileId, schema.readingProgress.userId], set: { percentage } });
+          .values({ bookFileId: epub.bookFileId, userId: builder.userId, percentage, cfi, textUpdatedAt: new Date() })
+          .onConflictDoUpdate({ target: [schema.readingProgress.bookFileId, schema.readingProgress.userId], set: { percentage, cfi } });
+      // A percentage alone cannot say which chapter was finished, so it shows nobody.
+      await progress(50, null);
+      expect((await importGuide(builder, epub, pack({ ...unpack(better), exportedOn: '2026-11-30' }))).compare!.people).toEqual([]);
+      // An exact place halfway, with the reading time it took to get there.
+      const middle = guide.sections[Math.floor(guide.sections.length / 2)].s;
+      await progress(50, `epubcfi(/6/${(middle + 1) * 2}!/4/2/1:0)`);
+      const endedAt = new Date();
+      await ctx.db.insert(schema.readingSessions).values({
+        userId: builder.userId,
+        bookFileId: epub.bookFileId,
+        bookId: epub.bookId,
+        sessionId: 'e2e-halfway',
+        startedAt: new Date(endedAt.getTime() - 10 * 3600_000),
+        endedAt,
+        durationSeconds: 10 * 3600,
+      });
       const half = pack({ ...unpack(better), exportedOn: '2026-12-01' });
-      await progress(50);
       const people = (await importGuide(builder, epub, half)).compare!.people;
       expect(people.length).toBeGreaterThan(1);
       const last = guide.entities.find((entity) => entity.name === people[0].name)!.lines.at(-1)!.text;
       expect(people.map((person) => person.current)).not.toContain(last);
       await ctx.db.delete(schema.readingProgress);
+      await ctx.db.delete(schema.readingSessions).where(eq(schema.readingSessions.sessionId, 'e2e-halfway'));
 
       expect((await decide(builder, asked.id, { use: false, tag: before!.sha256 })).body.status).toBe('kept');
       expect(await harness.artifact(epubKey)).toEqual(before);

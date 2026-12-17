@@ -1,67 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { ReadingAttemptOrigin, ReadStatus } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookFiles, bookMetadata, companionPositions, readingAttempts, userBookStatus, type CompanionPositionRow } from '../../db/schema';
+import { bookFiles, bookMetadata } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
-
-export interface CompanionReadStatus {
-  status: ReadStatus;
-  /**
-   * The day the latest finished read ended, as the status keeps it. Unlike `updated_at` it moves
-   * only when a read is finished, so a sync that rewrites the row does not reset her place.
-   */
-  finishedAt: Date | null;
-  /** Where her latest read of the book came from; null when the status has no read behind it. */
-  origin: ReadingAttemptOrigin | null;
-}
-
-export type CompanionOverride = { whole: true } | { whole: false; s: number };
 
 @Injectable()
 export class StoryCompanionRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
-
-  async position(userId: number, bookId: number): Promise<CompanionPositionRow | null> {
-    const [row] = await this.db
-      .select()
-      .from(companionPositions)
-      .where(and(eq(companionPositions.userId, userId), eq(companionPositions.bookId, bookId)))
-      .limit(1);
-    return row ?? null;
-  }
-
-  async readStatus(userId: number, bookId: number): Promise<CompanionReadStatus | null> {
-    const [status] = await this.db
-      .select({ status: userBookStatus.status, finishedAt: userBookStatus.finishedAt })
-      .from(userBookStatus)
-      .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
-      .limit(1);
-    if (!status) return null;
-    const [attempt] = await this.db
-      .select({ origin: readingAttempts.origin })
-      .from(readingAttempts)
-      .where(and(eq(readingAttempts.userId, userId), eq(readingAttempts.bookId, bookId), isNull(readingAttempts.deletedAt)))
-      .orderBy(desc(readingAttempts.id))
-      .limit(1);
-    return { ...status, origin: attempt?.origin ?? null };
-  }
-
-  async setOverride(userId: number, bookId: number, override: CompanionOverride): Promise<void> {
-    const values = { overrideS: override.whole ? null : override.s, overrideWhole: override.whole, overrideSetAt: new Date() };
-    await this.db
-      .insert(companionPositions)
-      .values({ userId, bookId, ...values })
-      .onConflictDoUpdate({ target: [companionPositions.userId, companionPositions.bookId], set: values });
-  }
-
-  async clearOverride(userId: number, bookId: number): Promise<void> {
-    await this.db.delete(companionPositions).where(and(eq(companionPositions.userId, userId), eq(companionPositions.bookId, bookId)));
-  }
 
   async bookTitle(bookId: number): Promise<string | null> {
     const [row] = await this.db.select({ title: bookMetadata.title }).from(bookMetadata).where(eq(bookMetadata.bookId, bookId)).limit(1);
