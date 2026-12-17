@@ -98,7 +98,7 @@ function handleRetry() {
         <section v-if="history.length > 1" class="flex flex-col gap-3" data-testid="companion-entity-history">
           <h2 class="text-base font-semibold tracking-tight">{{ ct('entity.history') }}</h2>
           <ol class="flex flex-col gap-3 border-s border-border ps-4">
-            <li v-for="said in history" :key="said.s">
+            <li v-for="(said, index) in history" :key="index">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ said.title }}</p>
               <p class="mt-0.5 text-sm leading-relaxed text-foreground">{{ said.text }}</p>
             </li>

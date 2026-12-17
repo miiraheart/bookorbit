@@ -97,6 +97,10 @@ export interface CompanionBookOverview {
   language: string | null;
   /** She may build or import a guide for this book. */
   canManage: boolean;
+  /** Share of the book the guide covers, 0 to 1; null without a guide. Under 1, parts of the book are not in it. */
+  coverage: number | null;
+  /** The guide was carried over from another copy of the book, whose text differs from this one. */
+  fromCopy: boolean;
   sections: CompanionSection[];
   /** How many entities of each kind are met inside the cut. */
   kinds: Partial<Record<StoryGuideEntityKind, number>>;

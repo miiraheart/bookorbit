@@ -12,16 +12,18 @@ export function useCompanionText() {
     return t(`${COMPANION_MESSAGE_ROOT}.${key}`, params)
   }
 
-  /** A section's title when it is inside her place, else its number. */
+  /** A section's title when it is inside her place, else its place in the book counted from 1. */
   function sectionName(sections: readonly CompanionSection[], s: number): string {
-    return sections.find((section) => section.s === s)?.title || ct('position.untitled', { number: s })
+    const index = sections.findIndex((section) => section.s === s)
+    return sections[index]?.title || ct('position.untitled', { number: index + 1 })
   }
 
   function positionLabel(cut: CompanionCut, sections: readonly CompanionSection[]): string {
     if (cut.kind === 'whole') return ct('position.whole')
     if (cut.kind === 'none') return ct('position.notSet')
-    const title = sections.find((section) => section.s === cut.s)?.title
-    return title ? ct('position.section', { title }) : ct('position.sectionNumber', { number: cut.s })
+    const index = sections.findIndex((section) => section.s === cut.s)
+    const title = sections[index]?.title
+    return title ? ct('position.section', { title }) : ct('position.sectionNumber', { number: index + 1 })
   }
 
   function tieLabel(tie: CompanionTie): string {

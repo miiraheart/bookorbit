@@ -11,8 +11,11 @@ type Db = NodePgDatabase<typeof schema>;
 
 export interface CompanionReadStatus {
   status: ReadStatus;
-  /** When the status last changed. */
-  updatedAt: Date;
+  /**
+   * The day the latest finished read ended, as the status keeps it. Unlike `updated_at` it moves
+   * only when a read is finished, so a sync that rewrites the row does not reset her place.
+   */
+  finishedAt: Date | null;
   /** Where her latest read of the book came from; null when the status has no read behind it. */
   origin: ReadingAttemptOrigin | null;
 }
@@ -34,7 +37,7 @@ export class StoryCompanionRepository {
 
   async readStatus(userId: number, bookId: number): Promise<CompanionReadStatus | null> {
     const [status] = await this.db
-      .select({ status: userBookStatus.status, updatedAt: userBookStatus.updatedAt })
+      .select({ status: userBookStatus.status, finishedAt: userBookStatus.finishedAt })
       .from(userBookStatus)
       .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
       .limit(1);

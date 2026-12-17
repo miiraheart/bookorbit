@@ -17,9 +17,9 @@ import CompanionEntry from './CompanionEntry.vue'
 
 const stubs = { RouterLink: { props: ['to'], template: '<a data-testid="companion-entry" :data-to="JSON.stringify(to)"><slot /></a>' } }
 
-async function mountEntry(entry: Entry | null) {
+async function mountEntry(entry: Entry | null, linkOnly = false) {
   vi.mocked(getCompanionEntry).mockResolvedValue(entry)
-  const wrapper = mount(CompanionEntry, { props: { bookId: 7 }, global: { stubs } })
+  const wrapper = mount(CompanionEntry, { props: { bookId: 7, linkOnly }, global: { stubs } })
   await flushPromises()
   return wrapper
 }
@@ -49,6 +49,12 @@ describe('CompanionEntry', () => {
   it('shows a book without a guide only to someone who can make one', async () => {
     expect((await mountEntry(entry({ state: 'no-guide' }))).find('[data-testid="companion-entry"]').exists()).toBe(false)
     expect((await mountEntry(entry({ state: 'no-guide', canManage: true }))).text()).toContain('Needs a story guide first')
+  })
+
+  it('is only a link to what is there on surfaces outside the library', async () => {
+    expect((await mountEntry(entry({ state: 'no-guide', canManage: true }), true)).find('[data-testid="companion-entry"]').exists()).toBe(false)
+    expect((await mountEntry(entry({ state: 'building', canManage: true }), true)).find('[data-testid="companion-entry"]').exists()).toBe(false)
+    expect((await mountEntry(entry({}), true)).find('[data-testid="companion-entry"]').exists()).toBe(true)
   })
 
   it('stays away for audio only books and when the server serves no guides', async () => {

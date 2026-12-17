@@ -62,6 +62,8 @@ export class StoryCompanionService {
       cut: book.cut,
       language: seen?.language ?? null,
       canManage: book.status.canManage,
+      coverage: book.guide ? book.guide.coverage : null,
+      fromCopy: book.status.guide?.origin === 'copy',
       sections: seen?.sections ?? [],
       kinds: seen?.kinds ?? {},
       summaries: seen?.summaries ?? [],

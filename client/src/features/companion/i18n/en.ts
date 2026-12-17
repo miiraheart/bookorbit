@@ -55,6 +55,8 @@ export const EN = {
     openBook: 'Open the book page',
     loadFailed: 'Could not load Constellations',
     language: 'Written in {language}, the language of the book.',
+    partial: 'The story guide covers {percent} of the book, so some parts are missing.',
+    fromCopy: 'The story guide was made from another copy of this book, so a few parts may not line up.',
   },
   overview: {
     storySoFar: 'The story so far',

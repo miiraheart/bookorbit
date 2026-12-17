@@ -15,7 +15,7 @@ function finishedReason(origin: ReadingAttemptOrigin | null): CompanionCutReason
 
 /**
  * How far one person's Constellations open in one book. The one place that decides it: where she
- * said she is, unless the book was marked finished after she said it; then a finished status, which
+ * said she is, unless a read of the book finished on a later day than she said it; then a finished status, which
  * opens the whole book with its reason; otherwise nothing. It fails closed.
  */
 @Injectable()
@@ -25,7 +25,7 @@ export class CompanionPositionService {
   async cutFor(userId: number, bookId: number): Promise<CompanionCut> {
     const [status, position] = await Promise.all([this.repository.readStatus(userId, bookId), this.repository.position(userId, bookId)]);
     const finished = !!status && FINISHED.includes(status.status);
-    if (position && !(finished && status.updatedAt > position.overrideSetAt)) {
+    if (position && !(finished && status.finishedAt !== null && status.finishedAt > position.overrideSetAt)) {
       return position.overrideWhole || position.overrideS === null
         ? { kind: 'whole', reason: 'set-by-you' }
         : { kind: 'section', s: position.overrideS, reason: 'set-by-you' };

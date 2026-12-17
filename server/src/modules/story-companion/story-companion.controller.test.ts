@@ -29,7 +29,7 @@ async function setup(override: { s: number } | null, status: StoryGuideStatus = 
     content: vi.fn().mockResolvedValue({ kind: 'found', body: structuredClone(PLANTED_GUIDE), etag: '"g"' }),
   };
   const repository = {
-    readStatus: vi.fn().mockResolvedValue({ status: 'reading', updatedAt: new Date('2026-12-01'), origin: 'bookorbit' }),
+    readStatus: vi.fn().mockResolvedValue({ status: 'reading', finishedAt: null, origin: 'bookorbit' }),
     position: vi
       .fn()
       .mockResolvedValue(
@@ -84,6 +84,14 @@ describe('StoryCompanionController', () => {
       sent.push(await caught(controller.entity(BOOK, companionEntityId(PLANTED_GUIDE.textKey, key), {}, user)));
     }
     expect(planted(sent)).toEqual([]);
+  });
+
+  it('says how much of the book the guide covers, and when it came from another copy', async () => {
+    const { controller } = await setup({ s: CUT_AT }, { ...readyStatus, guide: { ...readyStatus.guide!, origin: 'copy' } });
+    const overview = await controller.overview(BOOK, {}, user);
+    expect(overview.coverage).toBe(1);
+    expect(overview.fromCopy).toBe(true);
+    expect((await (await setup({ s: CUT_AT })).controller.overview(BOOK, {}, user)).fromCopy).toBe(false);
   });
 
   it('answers an entity met later exactly like an unknown id', async () => {

@@ -8,7 +8,11 @@ import { useCompanionText } from '../composables/useCompanionText'
  * A book's link to its Constellations, the same on every surface that shows a book. It shows once a
  * guide is there, and before that only to someone who can build or import one.
  */
-const props = defineProps<{ bookId: number | null }>()
+const props = defineProps<{
+  bookId: number | null
+  /** Only a link to Constellations that are there: for surfaces about a book that is not this library's own page. */
+  linkOnly?: boolean
+}>()
 const emit = defineEmits<{ open: [] }>()
 
 const { ct } = useCompanionText()
@@ -39,7 +43,7 @@ function handleOpen() {
 const shown = computed(() => {
   const current = entry.value
   if (!current || line.value === null) return false
-  return current.state === 'ready' || current.canManage
+  return current.state === 'ready' || (current.canManage && !props.linkOnly)
 })
 </script>
 

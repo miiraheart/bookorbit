@@ -9,7 +9,7 @@ import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePageTitle } from '@/composables/usePageTitle'
-import { formatLanguageName } from '@/i18n/formatters'
+import { formatLanguageName, formatPercent } from '@/i18n/formatters'
 import CompanionEntityList from '../components/CompanionEntityList.vue'
 import CompanionPositionBar from '../components/CompanionPositionBar.vue'
 import CompanionStatePanel from '../components/CompanionStatePanel.vue'
@@ -39,6 +39,16 @@ const summaries = computed(() =>
   })),
 )
 const metCount = computed(() => Object.values(overview.value?.kinds ?? {}).reduce((sum, count) => sum + (count ?? 0), 0))
+const notes = computed(() => {
+  const current = overview.value
+  if (!current) return []
+  const lines = [languageNote.value]
+  if (current.coverage !== null && current.coverage < 1) {
+    lines.push(ct('states.partial', { percent: formatPercent(current.coverage) }))
+  }
+  if (current.fromCopy) lines.push(ct('states.fromCopy'))
+  return lines.filter((line): line is string => line !== null)
+})
 const languageNote = computed(() => {
   const language = overview.value?.language
   if (!language || locale.value.toLowerCase().startsWith(language.toLowerCase())) return null
@@ -80,7 +90,7 @@ function handleRetry() {
 
       <template v-else>
         <CompanionPositionBar :cut="overview.cut" :sections="overview.sections" :saving="saving" @set="handleSet" />
-        <p v-if="languageNote" class="text-[12px] text-muted-foreground">{{ languageNote }}</p>
+        <p v-for="note in notes" :key="note" class="text-[12px] text-muted-foreground" data-testid="companion-note">{{ note }}</p>
 
         <EmptyState
           v-if="!ready"
@@ -99,7 +109,7 @@ function handleRetry() {
               </div>
               <p v-if="summaries.length === 0" class="text-sm text-muted-foreground">{{ ct('overview.noSummaries') }}</p>
               <ol v-else class="flex flex-col gap-3">
-                <li v-for="summary in summaries" :key="summary.s" class="rounded-xl border border-border bg-card px-3.5 py-3">
+                <li v-for="(summary, index) in summaries" :key="index" class="rounded-xl border border-border bg-card px-3.5 py-3">
                   <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ summary.title }}</p>
                   <p class="mt-1 text-sm leading-relaxed text-foreground">{{ summary.text }}</p>
                 </li>

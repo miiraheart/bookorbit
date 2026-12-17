@@ -89,7 +89,7 @@ function handleReload() {
       >
         <Library class="size-4" aria-hidden="true" />{{ gt('openDetails') }}
       </RouterLink>
-      <CompanionEntry v-if="libraryCopy" :book-id="libraryCopy.id" />
+      <CompanionEntry v-if="libraryCopy" :book-id="libraryCopy.id" link-only />
       <a
         v-if="goodreadsUrl"
         :href="goodreadsUrl"

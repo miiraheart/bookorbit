@@ -53,6 +53,8 @@ export const FR: CompanionMessages = {
     openBook: 'Ouvrir la page du livre',
     loadFailed: 'Impossible de charger les Constellations',
     language: 'Rédigé en {language}, la langue du livre.',
+    partial: 'Le guide de lecture couvre {percent} du livre, certaines parties manquent donc.',
+    fromCopy: 'Le guide de lecture a été fait à partir d’un autre exemplaire de ce livre, quelques parties peuvent donc ne pas correspondre.',
   },
   overview: {
     storySoFar: 'L’histoire jusqu’ici',
