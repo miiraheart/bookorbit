@@ -154,6 +154,15 @@ describe('DiscoverView', () => {
     expect(mocks.fetchTab).toHaveBeenCalledTimes(2)
   })
 
+  it('offers no request from the hero for a prize winner known by title only, which has no Goodreads book to ask for', async () => {
+    const winner = discoverItem('t:abc', { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'] })
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [{ reason: 'top-week', params: { rank: 1 }, item: winner }] }))
+    const { wrapper } = await render()
+    expect(wrapper.find('[data-testid="discover-hero-open"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="discover-hero-request-ebook"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discover-hero-request-audiobook"]').exists()).toBe(false)
+  })
+
   it('offers to open the request a press joined', async () => {
     mocks.request.mockResolvedValue({ request: { id: 151, status: 'pending' }, subscribed: true })
     const { wrapper, router } = await render()
