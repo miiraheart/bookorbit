@@ -11,12 +11,15 @@ import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
 import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
-import { fragmentId } from '../lib/lyrics'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
+import { useVoiceLead, type SpokenText } from './useVoiceLead'
+import { useChapterVeil } from './useChapterVeil'
+
+export type { SpokenText }
 
 export interface ReaderComfortOptions {
   bookSettings: ReturnType<typeof useReaderSettings>
@@ -37,6 +40,8 @@ export interface ReaderComfortOptions {
   /** Lays the renderer out again with `rendererOptions()`. */
   reapplyRenderer: () => void
   goTo: (target: string) => Promise<unknown> | undefined
+  /** Generated speech of a book without narration, followed by the aids like narration. */
+  speech?: SpokenText
 }
 
 const LARGE_TEXT_PX = 40
@@ -132,27 +137,18 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
 
+  const voice = useVoiceLead({ mediaOverlay, speech: options.speech, followPaused: () => follow.paused.value, docs: loadedDocs })
   const aids = useReadingAids({
     comfort: () => activeComfort.value,
     css: () => css.value,
     docs: loadedDocs,
     host: () => options.containerRef.value,
     allowsBionic: () => !options.isFixedLayout.value,
-    narrating: narrationLeads,
-    narrated: (doc) => narratedElement(doc),
+    narrating: () => voice.leads(),
+    narrated: (doc) => voice.current(doc),
     scrolled: () => rendererFlow.value === 'scrolled',
     onTextChanged: options.redrawAnnotations,
   })
-
-  function narratedElement(only?: Document): Element | null {
-    const id = fragmentId(mediaOverlay.currentFragment.value)
-    if (!id) return null
-    for (const doc of only ? [only] : loadedDocs()) {
-      const el = doc.getElementById(id)
-      if (el) return el
-    }
-    return null
-  }
 
   const follow = useReadAlongFollow({
     active: following,
@@ -161,7 +157,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       const fragment = mediaOverlay.currentFragment.value
       if (!fragment) return null
       await options.goTo(fragment)
-      return narratedElement()
+      return voice.current()
     },
   })
 
@@ -178,19 +174,9 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     { immediate: true },
   )
 
-  /** The voice leads the aids while it plays and she has not scrolled away from it; otherwise what she reads leads. */
-  function narrationLeads(): boolean {
-    return mediaOverlay.isActive.value && mediaOverlay.isPlaying.value && !follow.paused.value
-  }
-
-  watch(mediaOverlay.currentFragment, () =>
-    requestAnimationFrame(() => {
-      if (narrationLeads()) aids.onSentence(narratedElement())
-    }),
-  )
-  watch([follow.paused, mediaOverlay.isPlaying], () => {
-    if (narrationLeads()) aids.onSentence(narratedElement())
-  })
+  voice.connect(aids)
+  // A resized or turned screen moves the lines under the ruler.
+  watch([width, height], () => requestAnimationFrame(() => aids.measure()))
   // Pressing play is a return to the voice, like Back to narration: a scroll before the pause no longer holds the view.
   watch(mediaOverlay.isPlaying, (playing, was) => {
     if (playing && !was && follow.paused.value) void follow.resume()
@@ -201,10 +187,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       const minutes = comfort.value.readAlongSleepMinutes
       if (minutes > 0) mediaOverlay.sleepTimer.startTimer(minutes)
     }
-    if (!active) {
-      follow.reset()
-      aids.onSentence(null)
-    }
+    if (!active) follow.reset()
   })
 
   // Speed keys and the slider move in quick steps; only where the reader settles is saved.
@@ -231,7 +214,15 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const scrollWatched = new WeakSet<object>()
   const fontWatch = new AbortController()
 
+  const veil = useChapterVeil({
+    pageColoured: () => (options.pageColoured ?? options.shouldApplyStyles).value,
+    pageBg: () => readerState.activeMode.value.bg,
+    pageFg: () => readerState.activeMode.value.fg,
+    docs: loadedDocs,
+  })
+
   function onChapterLoad(doc: Document) {
+    veil.sample(doc)
     aids.attach(doc)
     measureLine()
     void doc.fonts?.ready.then(measureLine)
@@ -290,6 +281,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     onChapterLoad,
     onRelocate,
     rulerBand: aids.band,
+    veilColour: veil.colour,
+    veilInk: veil.ink,
     followPaused: follow.paused,
     resumeFollow: follow.resume,
     showBackToNarration,

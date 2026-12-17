@@ -14,7 +14,8 @@ import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { useReadingAids } from '../composables/useReadingAids'
-import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, markDivBlocks, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, setLineFocus } from '../lib/comfort-css'
+import { markDivBlocks } from '../../epub/lib/text-blocks'
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 
 const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
@@ -49,6 +50,23 @@ describe('line focus', () => {
     expect(opacity('c')).toBe('1')
   })
 
+  it('dims a block inside a dimmed one only once, so a quote or a list never fades to near nothing', () => {
+    withLineFocus(
+      '<blockquote id="q"><p id="qa">One</p><p id="qb">Two</p></blockquote><ul id="list"><li id="li"><p id="lp">Three</p></li></ul><p id="c">Four</p>',
+    )
+    setLineFocus(document, document.getElementById('c'))
+    expect(opacity('q')).toBe('0.3')
+    expect(opacity('qa')).toBe('1')
+    expect(opacity('li')).toBe('0.3')
+    expect(opacity('lp')).toBe('1')
+
+    setLineFocus(document, document.getElementById('qa'))
+    expect(opacity('q')).toBe('1')
+    expect(opacity('qb')).toBe('0.3')
+    expect(opacity('li')).toBe('0.3')
+    expect(opacity('lp')).toBe('1')
+  })
+
   it('finds paragraphs a book sets as plain divs', () => {
     withLineFocus('<div id="chapter"><div id="a"><span id="word">One</span></div><div id="b">Two</div></div>')
     markDivBlocks(document)
@@ -59,7 +77,7 @@ describe('line focus', () => {
   })
 
   it('leaves the page untouched when the next spoken word is in the same paragraph', () => {
-    withLineFocus('<ul><li><p id="a">One two</p></li></ul><p id="b">Three</p>')
+    withLineFocus('<ul><li id="item"><p id="a">One two</p></li></ul><p id="b">Three</p>')
     setLineFocus(document, document.getElementById('a'))
     const observer = new MutationObserver(() => {})
     observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] })
@@ -68,7 +86,7 @@ describe('line focus', () => {
     setLineFocus(document, document.getElementById('b'))
     expect(observer.takeRecords().length).toBeGreaterThan(0)
     observer.disconnect()
-    expect(opacity('a')).toBe('0.3')
+    expect(opacity('item')).toBe('0.3')
   })
 
   it('fades only when the reader allows motion', () => {

@@ -235,6 +235,7 @@ function handleStop() {
             :aria-label="ct('readAlong.lyrics')"
             :aria-pressed="lyricsOn"
             data-testid="mini-player-lyrics"
+            data-opens-lyrics
             @click="toggleLyrics"
           >
             <MicVocal class="w-4 h-4" aria-hidden="true" />

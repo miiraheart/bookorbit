@@ -54,8 +54,9 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
+import { spokenBlockOf } from './comfort/lib/comfort-css'
 import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
-import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
+import { fragmentId, lyricsHighlightCss, lyricsMarksWords, narratedElementIn } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
@@ -289,6 +290,7 @@ const {
   getVisibleRange,
   getBlockIndexForRange,
   highlightBlock,
+  blockStart,
   showResumeHighlightFromCfi,
   showResumeHighlightFromBlock,
   clearHighlight,
@@ -375,10 +377,7 @@ function clearResumeNarrationHighlight() {
 function showResumeNarrationHighlight(doc: Document) {
   clearResumeNarrationHighlight()
   if (mediaOverlay.isActive.value) return
-  const saved = getCurrentNarrationPos()
-  const id = saved?.fragment.split('#')[1]
-  if (!id) return
-  const el = doc.getElementById(id)
+  const el = narratedElementIn(doc, getCurrentNarrationPos()?.fragment)
   if (!el) return
   const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
@@ -963,6 +962,12 @@ const readerComfort = useReaderComfort({
   applyLook: (partial) => void applyUpdate(partial),
   reapplyRenderer,
   goTo: (target) => goTo(target),
+  speech: {
+    active: () => isTtsActive.value,
+    playing: () => isTtsActive.value && playbackState.value === 'playing',
+    element: () =>
+      foliateReady.value && currentChapterIndex.value === sectionIndex.value ? spokenBlockOf(blockStart(currentBlockIndex.value)) : null,
+  },
 })
 
 const lyricsFontFamily = computed(() => {
@@ -1441,7 +1446,8 @@ onUnmounted(() => {
         </Transition>
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
-          :page-bg="activeMode.bg"
+          :page-bg="readerComfort.veilColour.value"
+          :page-fg="readerComfort.veilInk.value"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
         />
@@ -1462,6 +1468,9 @@ onUnmounted(() => {
         :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
         :highlight-css="lyricsHighlight"
         :mark-words="lyricsMarksWords(readerComfort.comfort.value)"
+        :letter-spacing="state.letterSpacing"
+        :word-spacing="state.wordSpacing"
+        :max-line-chars="readerComfort.comfort.value.maxLineChars"
         @jump="jumpToLyricsLine"
         @toggle-chrome="onMiddleTapHandler"
       />

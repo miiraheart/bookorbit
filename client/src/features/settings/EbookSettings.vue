@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  COMFORT_FONTS,
   EPUB_FONT_SIZE_MAX,
   EPUB_LETTER_SPACING_MAX,
   EPUB_LETTER_SPACING_MIN,
@@ -33,6 +34,8 @@ import {
   FONT_WEIGHT_LABEL_KEYS,
   builtInVariants,
   closestVariant,
+  comfortFontVariants,
+  drawnVariant,
   familyVariants,
   isSameVariant,
   variantKey,
@@ -99,6 +102,9 @@ function setDark(isDark: boolean) {
   update({ isDark })
 }
 
+/** Plain alignment from the reading aids sets text ragged and unhyphenated, whatever these two say. */
+const plainAlignmentHolds = computed(() => comfort.value.plainAlignment)
+
 function setJustify(justify: boolean) {
   update({ justify })
 }
@@ -148,6 +154,8 @@ const serverFontOptions = computed(() =>
 
 /** The styles a family offers, falling back to the system four for a built-in stack. */
 function variantsForFamily(cssFamilyName: string | null): FontNamedInstance[] {
+  const comfortVariants = comfortFontVariants(cssFamilyName)
+  if (comfortVariants) return comfortVariants
   if (!isCustomFontCssFamily(cssFamilyName)) return builtInVariants()
 
   const family = [...customFonts.visibleServerFamilies.value, ...customFonts.families.value].find(
@@ -173,10 +181,7 @@ function fontStyleLabel(variant: FontNamedInstance): string {
 }
 
 const selectedFontStyle = computed(() =>
-  variantKey({
-    weight: effective.value.fontWeight,
-    style: effective.value.fontStyle,
-  }),
+  variantKey(drawnVariant(effective.value.fontFamily, { weight: effective.value.fontWeight, style: effective.value.fontStyle })),
 )
 const paragraphSpacingLabel = computed(() =>
   effective.value.paragraphSpacing === EPUB_PARAGRAPH_SPACING_MIN
@@ -634,6 +639,11 @@ function setFixedLayoutSpreadNone() {
                 {{ t(f.labelKey) }}
               </option>
             </optgroup>
+            <optgroup :label="ct('fonts.title')">
+              <option v-for="f in COMFORT_FONTS" :key="f.id" :value="f.stack">
+                {{ f.label }}
+              </option>
+            </optgroup>
             <optgroup v-if="serverFontOptions.length > 0" :label="t('reader.settings.fontServer')">
               <option v-for="f in serverFontOptions" :key="f.id" :value="f.id">
                 {{ f.label }}
@@ -752,11 +762,13 @@ function setFixedLayoutSpreadNone() {
             <p class="settings-hint">
               {{ t('settings.reader.ebook.justifyHint') }}
             </p>
+            <p v-if="plainAlignmentHolds" class="settings-hint">{{ ct('aids.plainAlignmentHolds') }}</p>
           </div>
           <ToggleSwitch
             class="self-start"
             :aria-label="t('settings.reader.ebook.justify')"
-            :model-value="effective.justify"
+            :model-value="effective.justify && !plainAlignmentHolds"
+            :disabled="plainAlignmentHolds"
             @update:model-value="setJustify"
           />
         </div>
@@ -770,11 +782,13 @@ function setFixedLayoutSpreadNone() {
             <p class="settings-hint">
               {{ t('settings.reader.ebook.hyphenationHint') }}
             </p>
+            <p v-if="plainAlignmentHolds" class="settings-hint">{{ ct('aids.plainAlignmentHolds') }}</p>
           </div>
           <ToggleSwitch
             class="self-start"
             :aria-label="t('settings.reader.ebook.hyphenation')"
-            :model-value="effective.hyphenate"
+            :model-value="effective.hyphenate && !plainAlignmentHolds"
+            :disabled="plainAlignmentHolds"
             @update:model-value="setHyphenate"
           />
         </div>

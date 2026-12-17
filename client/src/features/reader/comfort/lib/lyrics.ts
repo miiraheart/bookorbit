@@ -1,9 +1,9 @@
 import { isHexColor, type EpubComfortSettings } from '@bookorbit/types'
 import { narrationHighlightCss } from './narration-highlight'
 import { contrastRatio } from './contrast'
-import { blockOf, fragmentId, sentencePieces, tokensOf, type LyricsToken, type NarratedItem } from './lyrics-sentences'
+import { blockOf, fragmentId, narratedElementIn, sentencePieces, tokensOf, type LyricsToken, type NarratedItem } from './lyrics-sentences'
 
-export { fragmentId, type LyricsToken, type NarratedItem }
+export { fragmentId, narratedElementIn, type LyricsToken, type NarratedItem }
 
 /** One line of the lyrics view: one sentence of the book, exactly as printed. */
 export interface LyricsLine {

@@ -150,6 +150,39 @@ describe('EbookSettings', () => {
     })
   })
 
+  it('lists the easy-reading fonts, so a preset font shows as picked', async () => {
+    readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    const select = wrapper.findAll('select').find((candidate) => candidate.find('optgroup').exists())!
+    const group = select.findAll('optgroup').find((candidate) => candidate.attributes('label') === 'Easy-reading fonts')
+    expect(group?.findAll('option').map((option) => option.text())).toEqual(['OpenDyslexic', 'Atkinson Hyperlegible Next', 'Lexend', 'Inter'])
+    expect((select.element as HTMLSelectElement).value).toBe('BoComfortLexend, sans-serif')
+  })
+
+  it('shows a saved style an easy-reading font cannot draw as the nearest one it can, without saving anything', async () => {
+    readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
+    readerSettingsMock.effective.value.fontStyle = 'italic'
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    expect(readerSettingsMock.update).not.toHaveBeenCalled()
+    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for')).element as HTMLSelectElement
+    expect(styles.selectedOptions[0]?.textContent?.trim()).toBe('Regular')
+  })
+
+  it('offers no italic for an easy-reading font that ships none', async () => {
+    readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for'))
+    const labels = styles.findAll('option').map((option) => option.text())
+    expect(labels.length).toBeGreaterThan(0)
+    expect(labels.some((label) => /italic/i.test(label))).toBe(false)
+  })
+
   it('names every switch and slider, and marks the chosen flow, spread and theme', async () => {
     const wrapper = mount(EbookSettings, { props: { embedded: true }, attachTo: document.body })
     await flushPromises()

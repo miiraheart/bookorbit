@@ -222,6 +222,11 @@ export function useFoliateTts() {
     return -1
   }
 
+  /** Where a spoken block starts in the laid-out chapter, for the reading aids to follow. */
+  function blockStart(blockIndex: number): Node | null {
+    return chapterBlockRanges[blockIndex]?.startContainer ?? null
+  }
+
   function highlightBlock(blockIndex: number, scrollIntoView = true): boolean {
     const range = chapterBlockRanges[blockIndex]
     if (!range) return false
@@ -269,6 +274,7 @@ export function useFoliateTts() {
     getVisibleRange,
     getBlockIndexForRange,
     highlightBlock,
+    blockStart,
     showResumeHighlightFromCfi,
     showResumeHighlightFromBlock,
     clearHighlight,

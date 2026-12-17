@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { applyBionic, removeBionic } from '../lib/bionic'
-import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, markDivBlocks, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, setLineFocus } from '../lib/comfort-css'
+import { markDivBlocks } from '../../epub/lib/text-blocks'
 
 /** The reading ruler's band, in the coordinates of the book area it is drawn over. */
 export interface RulerBand {
@@ -60,9 +61,40 @@ function columnAt(block: Element | null, x: number, y: number): { left: number; 
   return hit ? { left: hit.left, right: hit.right } : null
 }
 
+/** How many text nodes the first-line search looks through before giving up. */
+const FIRST_LINE_SEARCH_LIMIT = 200
+
+/**
+ * The first visible line box of the text in a range. A range's own rectangles can include the whole
+ * box of an element it covers, so each text node is measured on its own.
+ */
+function firstTextLine(doc: Document, range: Range, visible: (rect: DOMRect) => boolean): { rect: DOMRect; node: Node } | null {
+  const root = range.commonAncestorContainer
+  const walker = doc.createTreeWalker(root.nodeType === 3 ? (root.parentNode ?? root) : root, NodeFilter.SHOW_TEXT)
+  const piece = doc.createRange()
+  let searched = 0
+  // Start where the range does: far into a long chapter, the text before it is never measured.
+  walker.currentNode = range.startContainer
+  const first = range.startContainer.nodeType === 3 ? range.startContainer : walker.nextNode()
+  for (let node = first; node && searched < FIRST_LINE_SEARCH_LIMIT; node = walker.nextNode()) {
+    // Past the end of the page: nothing further can be on it.
+    if (range.comparePoint(node, 0) > 0) break
+    if (!node.textContent?.trim() || !range.intersectsNode(node)) continue
+    searched++
+    piece.selectNodeContents(node)
+    if (node === range.startContainer) piece.setStart(node, range.startOffset)
+    if (node === range.endContainer) piece.setEnd(node, range.endOffset)
+    const line = Array.from(piece.getClientRects?.() ?? []).find(visible)
+    if (line) return { rect: line, node }
+  }
+  return null
+}
+
 export function useReadingAids(options: ReadingAidsOptions) {
   const band = ref<RulerBand | null>(null)
   let sentence: Element | null = null
+  /** A sentence she stepped to with narration paused leads the aids until she reads elsewhere. */
+  let stepped = false
   let pointer: { doc: Document; x: number; y: number; target: Element | null } | null = null
   let lastRange: Range | null = null
   const attached = new WeakSet<Document>()
@@ -76,7 +108,10 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const column = columnAt(block, line.x, line.top + line.height / 2)
     const width = host.clientWidth
     if (!column) return { top, height: line.height, left: 0, width }
-    return { top, height: line.height, left: offset.x + column.left, width: column.right - column.left }
+    const left = offset.x + column.left
+    // A column of the page just turned away sits beside the view: no band there, or the whole page is veiled.
+    if (left + column.right - column.left <= 0 || (width > 0 && left >= width)) return null
+    return { top, height: line.height, left, width: column.right - column.left }
   }
 
   function measure() {
@@ -85,7 +120,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
       band.value = null
       return
     }
-    if (options.narrating() && sentence?.isConnected) {
+    if ((options.narrating() || stepped) && sentence?.isConnected) {
       const rect = sentence.getBoundingClientRect()
       const height = Math.max(rect.height, lineHeightOf(sentence) * MIN_BAND_LINES)
       const line = { top: rect.top - (height - rect.height) / 2, height, x: rect.left + Math.min(rect.width, 1) / 2 }
@@ -94,10 +129,33 @@ export function useReadingAids(options: ReadingAidsOptions) {
     }
     if (pointer?.doc.defaultView) {
       const height = lineHeightOf(pointer.target) * MIN_BAND_LINES
-      band.value = place(pointer.doc, host, { top: pointer.y - height / 2, height, x: pointer.x }, focusBlockOf(pointer.target))
-      return
+      const atPointer = place(pointer.doc, host, { top: pointer.y - height / 2, height, x: pointer.x }, focusBlockOf(pointer.target))
+      if (atPointer) {
+        band.value = atPointer
+        return
+      }
     }
-    band.value = null
+    band.value = firstLineBand(host)
+  }
+
+  /** With no pointer on the page (a phone, or the page just turned), the ruler starts on its first line. */
+  function firstLineBand(host: HTMLElement): RulerBand | null {
+    const range = lastRange
+    const doc = range?.startContainer.ownerDocument
+    if (!range || !doc || !range.startContainer.isConnected) return null
+    const offset = frameOffset(doc, host)
+    if (!offset) return null
+    const found = firstTextLine(
+      doc,
+      range,
+      (r) => r.height > 0 && offset.x + r.left >= 0 && offset.x + r.left < host.clientWidth && offset.y + r.top >= 0,
+    )
+    if (!found) return null
+    const line = found.rect
+    // The block that line sits in, which may not be the one the range starts in (clipped above the view).
+    const block = focusBlockOf(found.node)
+    const height = Math.max(line.height, lineHeightOf(block) * MIN_BAND_LINES)
+    return place(doc, host, { top: line.top - (height - line.height) / 2, height, x: line.left + Math.min(line.width, 1) / 2 }, block)
   }
 
   function focus(doc: Document, block: Element | null) {
@@ -126,6 +184,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const target = (event.target as Node | null)?.nodeType === 1 ? (event.target as Element) : null
     const doc = target?.ownerDocument ?? (event.currentTarget as Document)
     pointer = { doc, x: event.clientX, y: event.clientY, target }
+    stepped = false
     const block = focusBlockOf(target)
     if (block) focus(doc, block)
     measure()
@@ -168,29 +227,49 @@ export function useReadingAids(options: ReadingAidsOptions) {
     measure()
   }
 
-  function onSentence(el: Element | null) {
+  function moveToSentence(el: Element | null, isStep: boolean) {
     sentence = el
+    stepped = isStep && el !== null
     if (el) focus(el.ownerDocument, focusBlockOf(el))
     measure()
+  }
+
+  function onSentence(el: Element | null) {
+    moveToSentence(el, false)
+  }
+
+  /** A sentence she stepped to (previous, next) with narration paused: the aids go there too. */
+  function showSentence(el: Element | null) {
+    moveToSentence(el, true)
   }
 
   /** After a page turn, a scroll or a chapter change, the focus follows what is on screen. */
   function onRelocate(range: Range | null | undefined) {
     if (range) lastRange = range
+    if (stepped && range && !(sentence?.isConnected && range.intersectsNode(sentence))) stepped = false
+    // A pointer left on the page that was turned away no longer marks a line on this one.
+    if (range && pointer?.target && !range.intersectsNode(pointer.target)) pointer = null
     if (options.narrating()) {
       if (!sentence?.isConnected) {
         onSentence(options.narrated())
         return
       }
-    } else if (range && options.comfort().lineFocus) {
+    } else if (range && !stepped && options.comfort().lineFocus) {
       const doc = range.startContainer.ownerDocument ?? (range.startContainer as Document)
-      const host = options.host()
-      const offset = host && options.scrolled() ? frameOffset(doc, host) : null
-      const block = offset && host ? blockAtLine(range, host.clientHeight * READING_LINE - offset.y) : firstBlockIn(range)
-      if (block) focus(doc, block)
+      focus(doc, readingBlock(doc, range))
     }
     measure()
   }
 
-  return { band, attach, refresh, onSentence, onRelocate, measure }
+  /** In a scrolled view the block at the reading line, along the axis the text advances on; else the top of the page. */
+  function readingBlock(doc: Document, range: Range): Element | null {
+    const host = options.host()
+    const offset = host && options.scrolled() ? frameOffset(doc, host) : null
+    if (!host || !offset) return firstBlockIn(range)
+    const writingMode = doc.body ? (doc.defaultView?.getComputedStyle(doc.body).writingMode ?? '') : ''
+    const x = (writingMode === 'vertical-rl' ? host.clientWidth * (1 - READING_LINE) : host.clientWidth * READING_LINE) - offset.x
+    return blockAtLine(range, { x, y: host.clientHeight * READING_LINE - offset.y }, writingMode)
+  }
+
+  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure }
 }

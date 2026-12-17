@@ -50,6 +50,12 @@ export function fragmentId(reference: string | null | undefined): string | null 
   }
 }
 
+/** The narrated element a reference such as `chapter.xhtml#s%C3%A9` points at in a chapter. */
+export function narratedElementIn(doc: Document, reference: string | null | undefined): Element | null {
+  const id = fragmentId(reference)
+  return id ? doc.getElementById(id) : null
+}
+
 export function blockOf(node: Node): Element | null {
   const el = node.nodeType === 1 ? (node as Element) : node.parentElement
   return el?.closest(BLOCKS) ?? null

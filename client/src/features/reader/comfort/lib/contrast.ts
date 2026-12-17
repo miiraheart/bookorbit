@@ -54,11 +54,19 @@ export function rgba(color: string, alpha: number): string {
 
 /**
  * The strongest share of `color` up to `wanted` that still leaves the text readable on the page:
- * at least AA, or the page's own contrast when that is already lower.
+ * at least AA, or the page's own contrast when that is already lower. `painted` gives every colour
+ * the text may sit on at that share (a fill stacked on another), as the page will draw them.
  */
-export function readableAlpha(color: string, fg: string, bg: string, wanted: number): number {
+export function readableAlpha(
+  color: string,
+  fg: string,
+  bg: string,
+  wanted: number,
+  painted: (alpha: number) => string[] = (alpha) => [blend(color, bg, alpha)],
+): number {
   const floor = Math.min(AA_TEXT_CONTRAST, contrastRatio(fg, bg))
+  const readable = (alpha: number) => painted(alpha).every((seen) => contrastRatio(fg, seen) >= floor)
   let alpha = Math.round(wanted * 100) / 100
-  while (alpha > 0 && contrastRatio(fg, blend(color, bg, alpha)) < floor) alpha = Math.round((alpha - 0.01) * 100) / 100
+  while (alpha > 0 && !readable(alpha)) alpha = Math.round((alpha - 0.01) * 100) / 100
   return Math.max(0, alpha)
 }
