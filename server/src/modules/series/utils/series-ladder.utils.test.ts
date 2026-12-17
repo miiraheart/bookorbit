@@ -90,6 +90,15 @@ describe('buildVolumeLadder', () => {
     expect(marks(ladder)).toBe('read,unread,reading');
   });
 
+  it('keeps a book 0 prequel off the ladder without hiding the gaps of the main run', () => {
+    const ladder = build([member(1, '0', 'read'), member(2, '1', 'read'), member(3, '2'), member(4, '4')]);
+
+    expect(ladder.volumes.map((v) => v.index)).toEqual([1, 2, 3, 4, null]);
+    expect(marks(ladder)).toBe('read,unread,missing,unread,read');
+    expect(ladder.gaps).toEqual([3]);
+    expect(ladder.counts).toEqual({ ownedVolumeCount: 4, readVolumeCount: 2, readingVolumeCount: 0 });
+  });
+
   it('draws no ladder at all when nothing carries a usable number', () => {
     const ladder = build([member(1, null, 'read'), member(2, null)]);
 
@@ -179,11 +188,11 @@ describe('countSeriesVolumes', () => {
     });
   });
 
-  it('matches the ladder fallback when a zero index invalidates its numbered range', () => {
+  it('counts a book 0 prequel as its own volume and still collapses copies of the main run', () => {
     const members = [member(1, '0', 'read'), member(2, '1'), member(3, '1', 'read')];
 
     expect(countSeriesVolumes({ members, bookCount: 3, expectedBookCount: null })).toEqual({
-      ownedVolumeCount: 3,
+      ownedVolumeCount: 2,
       readVolumeCount: 2,
       readingVolumeCount: 0,
     });

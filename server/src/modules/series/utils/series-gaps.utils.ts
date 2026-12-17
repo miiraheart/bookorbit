@@ -8,7 +8,7 @@ import {
   seriesUnitClass,
 } from '@bookorbit/types';
 
-import { MAX_SERIES_TOTAL_BOOKS, normalizeSeriesTotalBooks } from '../../../common/utils/series-total-books.utils';
+import { FIRST_MAIN_SERIES_POSITION, MAX_SERIES_TOTAL_BOOKS, normalizeSeriesTotalBooks } from '../../../common/utils/series-total-books.utils';
 
 /**
  * A provider total turns "the books you own" into "the books the series has", which is the whole
@@ -25,6 +25,7 @@ export function resolveTrustedExpectedMax(
   if (expected === undefined) return undefined;
 
   // An owned book with no usable index would be reported missing, so every book must be numbered.
+  // A prequel or a novella counts as unusable here: a total may or may not count it.
   if (indices.length !== bookCount || integerIndices.length !== indices.length) return undefined;
 
   // Owning a book numbered past the total means the total is stale or matched the wrong series.
@@ -44,11 +45,11 @@ function collectMissing(integerIndices: number[], from: number, to: number): num
   return gaps;
 }
 
-export function toIntegerIndices(indices: string[]): number[] {
+function mainSequencePositions(indices: string[]): number[] {
   return indices
     .filter((idx) => /^\d+$/.test(idx))
     .map((idx) => Number(idx))
-    .filter(Number.isSafeInteger);
+    .filter((position) => Number.isSafeInteger(position) && position >= FIRST_MAIN_SERIES_POSITION);
 }
 
 /**
@@ -56,12 +57,12 @@ export function toIntegerIndices(indices: string[]): number[] {
  * series detail so the two surfaces can never name a different set of missing volumes.
  */
 export function computeSeriesGaps(indices: string[], bookCount: number, expectedBookCount: number | null): number[] {
-  const integerIndices = toIntegerIndices(indices);
+  const integerIndices = mainSequencePositions(indices);
   if (integerIndices.length === 0) return [];
 
   const min = Math.min(...integerIndices);
   const max = Math.max(...integerIndices);
-  if (min < 1 || max > MAX_SERIES_TOTAL_BOOKS) return [];
+  if (max > MAX_SERIES_TOTAL_BOOKS) return [];
 
   const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount);
 
@@ -80,12 +81,12 @@ export function computeSeriesGaps(indices: string[], bookCount: number, expected
  * missing is always a number the gap list also names.
  */
 export function resolveLadderRange(indices: string[], bookCount: number, expectedBookCount: number | null): { from: number; to: number } | undefined {
-  const integerIndices = toIntegerIndices(indices);
+  const integerIndices = mainSequencePositions(indices);
   if (integerIndices.length === 0) return undefined;
 
   const min = Math.min(...integerIndices);
   const max = Math.max(...integerIndices);
-  if (min < 1 || max > MAX_SERIES_TOTAL_BOOKS) return undefined;
+  if (max > MAX_SERIES_TOTAL_BOOKS) return undefined;
 
   const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount);
   return expectedMax === undefined ? { from: min, to: max } : { from: 1, to: expectedMax };

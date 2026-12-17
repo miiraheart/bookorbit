@@ -14,3 +14,9 @@ export function normalizeSeriesTotalBooks(value: unknown): number | undefined {
   if (numeric < 1 || numeric > MAX_SERIES_TOTAL_BOOKS) return undefined;
   return numeric;
 }
+
+/**
+ * Where the main run of a series starts. A book numbered below it, such as a #0 prequel, sits
+ * outside the run: it is never missing and never decides where the run starts or ends.
+ */
+export const FIRST_MAIN_SERIES_POSITION = 1;
