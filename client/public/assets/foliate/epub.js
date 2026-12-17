@@ -1025,6 +1025,11 @@ class MediaOverlay extends EventTarget {
       else if (i === this.#audioIndex) position += Math.min(span, Math.max(0, now - begin))
       duration += span
     }
+    return { sectionIndex: this.#sectionIndex, position, duration, ...this.#bookTimes(this.#sectionIndex) }
+  }
+  // The book's `media:duration` figures around a chapter: the narrated chapters before and after it,
+  // and the whole book. Null where the book does not give them.
+  #bookTimes(sectionIndex) {
     const durations = this.book.media?.durations ?? {}
     const sum = (sections) =>
       sections.reduce((total, section) => {
@@ -1033,11 +1038,8 @@ class MediaOverlay extends EventTarget {
       }, 0)
     const narrated = this.book.sections.map((section, index) => ({ section, index })).filter(({ section }) => section.mediaOverlay)
     return {
-      sectionIndex: this.#sectionIndex,
-      position,
-      duration,
-      before: sum(narrated.filter(({ index }) => index < this.#sectionIndex).map(({ section }) => section)),
-      after: sum(narrated.filter(({ index }) => index > this.#sectionIndex).map(({ section }) => section)),
+      before: sum(narrated.filter(({ index }) => index < sectionIndex).map(({ section }) => section)),
+      after: sum(narrated.filter(({ index }) => index > sectionIndex).map(({ section }) => section)),
       total: Number.isFinite(this.book.media?.duration) ? this.book.media.duration : null,
     }
   }
@@ -1063,6 +1065,7 @@ class MediaOverlay extends EventTarget {
   }
   prev() {
     if (!this.#activeItem) return
+    this.#moveEpoch++
     this.#reopen()
     const [a, i] = this.#sentenceStart(this.#audioIndex, this.#itemIndex)
     const before = i > 0 ? [a, i - 1] : a > 0 ? [a - 1, this.#entries[a - 1].items.length - 1] : null
@@ -1094,6 +1097,7 @@ class MediaOverlay extends EventTarget {
   next() {
     if (!this.#activeItem) return
     if (this.#reported === 'ended') return
+    this.#moveEpoch++
     const sentence = this.#activeItem?.sentence
     let [a, i] = [this.#audioIndex, this.#itemIndex]
     do {
@@ -1145,6 +1149,9 @@ class MediaOverlay extends EventTarget {
             this.#commitSection(index, entries)
             this.#audioIndex = entries.length - 1
             this.#itemIndex = entries[this.#audioIndex].items.length - 1
+            this.dispatchEvent(
+              new CustomEvent('progress', { detail: { sectionIndex: index, position: length, duration: length, ...this.#bookTimes(index) } }),
+            )
             return this.#end()
           }
           position -= length
