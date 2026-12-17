@@ -42,7 +42,13 @@ function setup(
 ) {
   const entries = options.entries ?? [];
   const repo = {
-    entries: vi.fn((filter: { feedKeys?: string[] }) => Promise.resolve(filter.feedKeys ? [] : entries)),
+    entries: vi.fn((filter: { feedKeys?: string[]; shelves?: readonly string[] }) =>
+      Promise.resolve(
+        entries.filter((entry) =>
+          filter.feedKeys ? filter.feedKeys.includes(entry.feedKey) : !filter.shelves || filter.shelves.includes(entry.shelf),
+        ),
+      ),
+    ),
     itemsByIds: vi.fn(() => Promise.resolve([])),
     listFeeds: vi.fn(() =>
       Promise.resolve([
@@ -119,6 +125,19 @@ describe('DiscoverPageService', () => {
     expect(page.shelves[1]).toMatchObject({ shape: 'ranking', total: 5, basis: { key: 'goodreadsGenreWeek' } });
     expect(page.preferences.hidden).toEqual(['for-you']);
     expect(items.prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows what Paris library members reserve on the All tab, a reader list stored with the public lists', async () => {
+    const paris = [1, 2, 3, 4].map((id) =>
+      discoverEntry(
+        { id: 900 + id, goodreadsId: `p${id}`, title: `Paris ${id}`, language: 'fr' },
+        { feedKey: 'pa:reserved', shelf: 'list', tab: 'all', rank: id },
+      ),
+    );
+    const { pages } = setup({ entries: [...entries, ...paris] });
+    const page = await pages.page(user, 'all', 'all');
+    const shelf = page.shelves.find((entry) => entry.id === 'paris-reads');
+    expect(shelf?.items.map((item) => item.key)).toEqual(['p1', 'p2', 'p3', 'p4']);
   });
 
   it('keeps blurbs off cards that do not draw them, while the hero keeps its own', async () => {
