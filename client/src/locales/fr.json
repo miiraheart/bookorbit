@@ -7207,6 +7207,7 @@
     "card": {
       "missing": "Manquant",
       "publicRating": "Note du public {rating} sur {provider}",
+      "storyGuide": "Guide du récit prêt dans les applis",
       "badges": {
         "kind": "{kind} : {formats}",
         "more": "+{count}",
@@ -7298,6 +7299,7 @@
     },
     "coverRegeneration": {
       "failed": "Impossible de régénérer la couverture",
+      "noUsableCover": "Aucune couverture exploitable n'a pu être extraite du fichier. La couverture n'a pas été modifiée.",
       "bulkInProgress": "Réextraction des couvertures",
       "bulkFailed": "Impossible de réextraire les couvertures",
       "bulkCompleted": "Réextraction : {updated} sur {processed, plural, one {# couverture} other {# couvertures} many {# couvertures}}"
@@ -7381,7 +7383,15 @@
         "random": "Aléatoire",
         "language": "Langue",
         "metadataScore": "Score des métadonnées",
-        "collectionOrder": "Ordre d'ajout"
+        "collectionOrder": "Ordre d'ajout",
+        "cawpileScore": "Score CAWPILE",
+        "cawpileC": "CAWPILE Personnages / Crédibilité",
+        "cawpileA": "CAWPILE Atmosphère / Authenticité",
+        "cawpileW": "CAWPILE Écriture",
+        "cawpileP": "CAWPILE Intrigue / Impact personnel",
+        "cawpileI": "CAWPILE Intérêt",
+        "cawpileL": "CAWPILE Logique",
+        "cawpileE": "CAWPILE Plaisir"
       },
       "customFieldsGroup": "Groupe de champs personnalisés",
       "customFieldFallback": "Valeur par défaut des champs personnalisés",
@@ -7411,6 +7421,7 @@
       "groups": {
         "common": "Courants",
         "reading": "Lecture",
+        "cawpile": "CAWPILE",
         "details": "Détails du livre",
         "files": "Fichiers",
         "other": "Autres",
@@ -7483,7 +7494,8 @@
         "cover": "Couverture",
         "audioCover": "Couverture du livre audio",
         "lockStatus": "Statut de verrouillage",
-        "seriesStatus": "Statut de la série"
+        "seriesStatus": "Statut de la série",
+        "cawpileKind": "Type de CAWPILE"
       },
       "operators": {
         "contains": "contient",
@@ -7584,6 +7596,10 @@
       "valueLabel": "Valeur de {field}",
       "minimumLabel": "Minimum de {field}",
       "maximumLabel": "Maximum de {field}",
+      "cawpileRange": {
+        "slot": "Un nombre entier de {min} à {max}",
+        "score": "De {min} à {max}, avec une décimale au plus"
+      },
       "stars": "{count, plural, one {# étoile} other {# étoiles} many {# étoiles}}",
       "ratingEq": "Exactement {count}",
       "ratingGte": "{count} et plus",
@@ -7622,6 +7638,7 @@
       "groups": {
         "book": "Livre",
         "reading": "Lecture",
+        "cawpile": "CAWPILE",
         "library": "Bibliothèque et fichiers",
         "metadata": "Métadonnées",
         "custom": "Champs personnalisés"
@@ -7879,7 +7896,8 @@
         "editions": "Éditions",
         "moreInSeries": "Plus en série",
         "byAuthor": "Par auteur",
-        "similarBooks": "Livres similaires"
+        "similarBooks": "Livres similaires",
+        "moreIssues": "Autres numéros"
       },
       "recommended": {
         "moreLikeThis": "Plus comme ça"
@@ -8011,7 +8029,8 @@
           "editAria": "Modifier l'avis personnel",
           "placeholder": "Revue privée",
           "clearAria": "Avis personnel clair",
-          "cancelEditAria": "Annuler la modification de l'avis personnel"
+          "cancelEditAria": "Annuler la modification de l'avis personnel",
+          "edit": "Modifier"
         },
         "editCover": "Modifier la couverture",
         "viewCover": "Agrandir la couverture",
@@ -8053,6 +8072,9 @@
             "unavailable": "Problème de synchronisation"
           },
           "chipAria": "Synchronisation de la progression audio-texte : {status}",
+          "checking": "Vérification de la synchronisation...",
+          "loadFailedShort": "Échec de la vérification",
+          "loadFailed": "Impossible de vérifier la synchronisation de la progression de lecture synchronisée.",
           "noneYet": "Pas encore d'EPUB à lecture synchronisée. Créez-en un pour synchroniser les positions entre le livre audio et le texte.",
           "enabledDescription": "Les positions du livre audio, du lecteur web, de Kobo et de KOReader restent synchronisées.",
           "disabledDescription": "Chaque format conserve sa propre position de lecture.",
@@ -8147,7 +8169,42 @@
         "percentUnderOne": "<1%",
         "percentOverNinetyNine": ">99%",
         "publicRatings": "Notes du public",
-        "heroProgress": "Lu à {percent}"
+        "heroProgress": "Lu à {percent}",
+        "reading": {
+          "lastRead": "Dernière lecture {when}",
+          "finished": "Terminé",
+          "finishedOn": "Terminé {date}",
+          "skimmed": "Parcouru",
+          "skimmedOn": "Parcouru {date}",
+          "dateRange": "{start} - {end}",
+          "readBetween": "{start} - {end} · lu en {count, plural, one {# jour} other {# jours}}",
+          "startedOn": "Commencé {date}",
+          "startNotSet": "Date de début non renseignée",
+          "hoursLeft": "{hours} h",
+          "minutesLeft": "{minutes} min",
+          "bigFinished": "terminé",
+          "bigSkimmed": "parcouru",
+          "bigAgain": "en relecture",
+          "bigLeft": "encore {time} environ",
+          "bigRead": "lu",
+          "notStartedHint": "Se remplit dès que vous commencez à lire, ici ou dans les applis.",
+          "timeRead": "Temps de lecture",
+          "sessions": "{count, plural, one {Session} other {Sessions}}",
+          "mostlyOn": "Surtout sur · {percent}",
+          "daysCount": "{count, plural, one {# jour} other {# jours}}",
+          "source": {
+            "bookorbit": "BookOrbit",
+            "ios": "Appli iOS",
+            "watchos": "Apple Watch",
+            "android": "Appli Android",
+            "koreader": "KOReader",
+            "kobo": "Kobo"
+          },
+          "editDates": "Modifier les dates de lecture",
+          "datesTitle": "Dates de lecture",
+          "startedLabel": "Commencé",
+          "finishedLabel": "Terminé"
+        }
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {pas de champs} one {un champ} other {# champs} many {# champs}}",
@@ -8660,6 +8717,7 @@
             "language": "Langue de la narration",
             "chooseLanguage": "Choisir une langue",
             "languageUnsupported": "{language} n'est pas pris en charge par le modèle vocal.",
+            "languageNeedsWorkerUpdate": "Mettez à jour le worker de lecture synchronisée pour créer des lectures synchronisées en {language}.",
             "languageFromBook": "D'après les détails de ce livre.",
             "languageIsDefault": "Votre langue par défaut.",
             "languageSavedAsDefault": "Enregistrée comme langue par défaut.",
@@ -8672,6 +8730,7 @@
             "wordHint": "Surligne chaque mot. Plus long, et produit un fichier plus volumineux.",
             "experimental": "Expérimental",
             "model": "Modèle vocal : {model}",
+            "mmsNote": "MMS prend en charge les langues sans modèle QuartzNet15x5. Il est plus lent, surtout sur un CPU, et la première tâche MMS télécharge jusqu'à 1,2 Go.",
             "estimatedSize": "Taille estimée : {size}",
             "lowDiskLabel": "Espace disque faible.",
             "lowDisk": "Il faut environ {needed} d'espace de travail sur le worker, qui dispose de {free} libres.",
@@ -9469,6 +9528,8 @@
         },
         "filterByChapter": "Filtrer par chapitre",
         "allChapters": "Tous les chapitres",
+        "showAll": "Afficher tous les passages surlignés",
+        "linkedHighlightUnavailable": "Ce passage surligné n'est plus disponible.",
         "untitled": "Sans titre",
         "trash": "Corbeille",
         "empty": {
@@ -9898,13 +9959,93 @@
         "volumeIndexLabel": "Volume de rattachement",
         "volumeIndexPlaceholder": "Vol.",
         "volumeIndexHint": "Le volume auquel appartient ce chapitre ou ce numéro. Les numéros qui repartent de 1 à chaque volume sont triés volume par volume.",
-        "invalidVolumeIndex": "Saisissez le numéro de volume en chiffres, p. ex. 2."
+        "invalidVolumeIndex": "Saisissez le numéro de volume en chiffres, p. ex. 2.",
+        "kindMagazine": "Magazine"
       },
       "storyGuide": {
         "title": "Guide du récit",
         "menu": "Actions du guide du récit",
         "cardBody": "Génère le guide du récit qu'utilise Constellations dans les applis BookOrbit.",
         "cardSummary": "Alimente Constellations dans les applis BookOrbit.",
+        "card": {
+          "notBuilt": "Pas encore généré",
+          "checking": "Vérification de ce livre...",
+          "aiOff": "L'IA est désactivée sur ce serveur",
+          "tooLarge": "Fichier trop volumineux",
+          "tooLong": "Trop long pour ce serveur",
+          "tooShort": "Trop court pour un guide",
+          "language": "Langue non prise en charge",
+          "unreadable": "Fichier illisible",
+          "cantBuild": "Génération impossible pour ce livre",
+          "anotherFile": "Un autre fichier en a un",
+          "anotherCopy": "Un autre exemplaire en a un",
+          "offerMissing": "{count, plural, one {Il manque # partie} other {Il manque # parties}}",
+          "offerGap": "Il manque une partie du livre",
+          "offerClose": "Texte légèrement différent",
+          "queued": "En file d'attente",
+          "queuedAhead": "{count, plural, one {En file d'attente · # livre avant} other {En file d'attente · # livres avant}}",
+          "updateQueued": "Prêt · mise à jour en attente",
+          "rebuildQueued": "Prêt · régénération en attente",
+          "building": "Génération · {percent}",
+          "buildingStarted": "Génération...",
+          "updating": "Prêt · mise à jour en cours",
+          "rebuilding": "Prêt · régénération en cours",
+          "writingChapter": "Rédaction des descriptions · {chapter} sur {total}",
+          "summarizingChapter": "Rédaction des résumés · {chapter} sur {total}",
+          "minutesLeft": "{count, plural, one {# min restante} other {# min restantes}}",
+          "pausedAt": "En pause à {percent}",
+          "paused": "En pause",
+          "pausedUntil": "En pause jusqu'à {time}",
+          "updatePausedAt": "Mise à jour en pause à {percent}",
+          "updatePaused": "Mise à jour en pause",
+          "rebuildPausedAt": "Régénération en pause à {percent}",
+          "rebuildPaused": "Régénération en pause",
+          "resumesOnItsOwn": "Reprend automatiquement",
+          "tryNow": "Réessayer maintenant",
+          "buildFailed": "Échec de la génération",
+          "updateFailed": "Échec de la mise à jour",
+          "rebuildFailed": "Échec de la régénération",
+          "checkingImport": "Vérification de l'import...",
+          "readyCheckingImport": "Prêt · vérification de l'import",
+          "importWaiting": "Guide importé en attente",
+          "hiddenUntilChosen": "Masqué jusqu'à votre choix",
+          "notInUseYet": "Pas encore utilisé",
+          "readyImported": "Prêt · importé le {date}",
+          "earlierKeptTo": "Ancien conservé jusqu'au {date}",
+          "earlierStillKept": "Ancien toujours conservé",
+          "importKeptTo": "Import conservé jusqu'au {date}",
+          "importStillKept": "Import toujours conservé",
+          "readyUpdate": "Prêt · mise à jour disponible",
+          "estimate": "{count, plural, one {Environ # min} other {Environ # min}}",
+          "estimateWithCost": "{count, plural, one {Environ # min · {cost}} other {Environ # min · {cost}}}",
+          "estimateCost": "Environ {cost}",
+          "updateEstimate": "{count, plural, one {# min} other {# min}}",
+          "updateEstimateWithCost": "{count, plural, one {# min · {cost}} other {# min · {cost}}}",
+          "readerBuilding": "En cours de génération pour les applis",
+          "importGuide": "Importer un guide",
+          "setUpAi": "Configurer l'IA",
+          "openOnGuideHub": "Ouvrir sur Guide Hub",
+          "aiSettings": "Paramètres IA du serveur",
+          "reasons": {
+            "pausedBudget": "Budget IA épuisé",
+            "pausedOverEstimate": "Coût supérieur à l'estimation",
+            "pausedProviderAuth": "Clé d'IA refusée",
+            "pausedProviderDown": "Fournisseur d'IA indisponible",
+            "pausedQuota": "Quota d'IA épuisé",
+            "quotaGaveUp": "Le quota d'IA est resté épuisé",
+            "pausedModelMissing": "Modèle d'IA indisponible",
+            "pausedSlotEmpty": "Aucun modèle d'IA choisi",
+            "pausedOff": "Les guides ont été désactivés",
+            "pausedUser": "En attente de reprise",
+            "lowCoverage": "Trop de refus de l'IA",
+            "requester": "Le demandeur a perdu l'autorisation",
+            "sourceChanged": "Fichier modifié pendant la génération",
+            "unreadable": "Le fichier n'a pas pu être lu",
+            "tooLong": "Plus de {limit} mots",
+            "language": "Le livre est en {language}",
+            "couldNotBuild": "Une erreur s'est produite"
+          }
+        },
         "build": "Générer",
         "update": "Mettre à jour",
         "estimate": "{count, plural, one {Environ # minute} other {Environ # minutes} many {Environ # minutes}}",
@@ -9921,6 +10062,49 @@
         "builtOn": "Généré le {date}",
         "builtWith": "Généré le {date} avec {models}",
         "readyInApps": "Disponible dans les applis BookOrbit",
+        "ready": "Disponible dans les applis",
+        "readyPartial": "Disponible · {percent} du livre",
+        "builtShort": "Généré le {date}",
+        "onGuideHub": "Sur Guide Hub",
+        "info": "Fonctionnement du guide du récit dans les applis",
+        "memberBuilding": "Génération du guide du récit",
+        "memberBuildingHint": "Il sera disponible dans les applis BookOrbit une fois terminé.",
+        "counts": {
+          "label": "Contenu de ce guide",
+          "people": "{count, plural, one {Personnage} other {Personnages}}",
+          "places": "{count, plural, one {Lieu} other {Lieux}}",
+          "terms": "{count, plural, one {Terme} other {Termes}}",
+          "ties": "{count, plural, one {Lien} other {Liens}}",
+          "summaries": "{count, plural, one {Résumé} other {Résumés}}"
+        },
+        "howItWorks": {
+          "title": "Le guide du récit dans les applis",
+          "link": "Fonctionnement",
+          "description": "{title} · {covers} · Généré le {date}",
+          "coversWhole": "Couvre le livre entier",
+          "coversPart": "Couvre {percent} du livre",
+          "lead": "Tous les personnages du livre, jamais au-delà de là où vous en êtes.",
+          "intro": "Les applis BookOrbit s'appuient sur ce guide pour montrer qui est qui, quels liens les unissent et ce qui s'est passé jusqu'ici. Le web s'en tient aux chiffres : rien ici ne peut vous gâcher l'histoire.",
+          "constellations": {
+            "title": "Constellations",
+            "body": "Personnages, lieux et termes, chacun avec ce que le livre en a dit jusqu'ici."
+          },
+          "sky": {
+            "title": "Le Ciel",
+            "body": "Qui apparaît avec qui et quels liens les unissent, dessinés en étoiles."
+          },
+          "recap": {
+            "title": "Là où vous en étiez",
+            "body": "Un court résumé de chaque chapitre, pour reprendre le livre après une pause."
+          },
+          "spoilers": {
+            "title": "Sans divulgâcher",
+            "body": "Les noms, descriptions et liens se débloquent au fil de votre lecture. Rien n'apparaît avant que vous y arriviez."
+          },
+          "platforms": "Pour iPhone et Apple Watch.",
+          "mobilePlatforms": "Pour iPhone, iPad et Android.",
+          "appStore": "Télécharger dans l'App Store"
+        },
         "builtWholeBook": "Généré le {date} · livre entier",
         "builtPartOfBook": "Généré le {date} · {percent} du livre",
         "models": "Modèles",
@@ -9969,7 +10153,10 @@
           "resume": "Reprendre",
           "cancelBuild": "Annuler la génération",
           "dismiss": "Masquer",
-          "delete": "Supprimer le guide du récit"
+          "delete": "Supprimer le guide du récit",
+          "howItWorks": "Fonctionnement dans les applis",
+          "publish": "Publier sur Guide Hub...",
+          "copyLink": "Copier le lien Guide Hub"
         },
         "confirm": {
           "estimate": "{count, plural, one {Environ # minute.} other {Environ # minutes.} many {Environ # minutes.}}",
@@ -10003,6 +10190,17 @@
           "retry": "Impossible de relancer la génération du guide du récit.",
           "cancel": "Impossible d'arrêter la génération du guide du récit.",
           "delete": "Impossible de supprimer le guide du récit."
+        },
+        "publish": {
+          "publishesPublicAs": "Publie un lien public en tant que {login}",
+          "exists": "Guide Hub contient déjà ce guide ou un guide très proche : rien de nouveau n'a été publié."
+        },
+        "publishDialog": {
+          "title": "Publier sur Guide Hub",
+          "hint": "Publier publiquement avec votre compte GitHub.",
+          "public": "Les guides publiés sont publics. Les corrections faites dans BookOrbit restent sur ce serveur.",
+          "where": "Sur guides.bookorbit.app",
+          "credit": "Tout le monde peut l'y télécharger. Il est attribué à {login}."
         }
       }
     },
