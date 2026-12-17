@@ -176,6 +176,27 @@ describe('read-along following', () => {
     now.mockRestore()
   })
 
+  it("forgets an interrupted centring once a tap releases following, so the reader's next scroll counts as theirs", () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    follow.handleUserScroll()
+    follow.release()
+    view.renderer!.start = 10
+    now.mockReturnValue(1200)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
+  it('holds following again when a tap could not move narration', () => {
+    const { follow } = setup()
+    follow.release()
+    follow.hold()
+    expect(follow.paused.value).toBe(true)
+  })
+
   it('stays out of the way when read-along is not leading a scrolled view', () => {
     const { follow, view, scrollToOffset } = setup(false)
     view.dispatchEvent(new Event('wheel'))

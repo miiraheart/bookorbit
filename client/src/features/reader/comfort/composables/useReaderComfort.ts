@@ -298,6 +298,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     resumeFollow: follow.resume,
     /** Lets following the voice carry on from where narration moves next, without centring now. */
     releaseFollow: follow.release,
+    holdFollow: follow.hold,
     showBackToNarration,
     lyricsActive,
     followsInScroll: computed(following),

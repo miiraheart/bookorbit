@@ -1019,7 +1019,11 @@ const readAlongTap = useReadAlongTap({
   lyricsOpen: () => readerComfort.lyricsActive.value,
   onMove: () => {
     relocationSource = 'narration'
+    const wasHeld = readerComfort.followPaused.value
     readerComfort.releaseFollow()
+    return () => {
+      if (wasHeld) readerComfort.holdFollow()
+    }
   },
 })
 

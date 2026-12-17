@@ -22,8 +22,8 @@ export interface ReadAlongTapOptions {
   getMediaOverlay: () => FoliateMediaOverlay | null
   getRenderer: () => FoliateRenderer | null
   lyricsOpen: () => boolean
-  /** Runs when narration moves to a tapped place. */
-  onMove: () => void
+  /** Runs when narration moves to a tapped place; what it returns undoes it if the move failed. */
+  onMove: () => () => void
 }
 
 /**
@@ -88,12 +88,16 @@ export function useReadAlongTap(options: ReadAlongTapOptions) {
     const mo = options.getMediaOverlay()
     if (!mo) return false
     if (superseded(tap)) return true
-    if (!(await mo.narrates(tap.sectionIndex, tap.filter))) return false
+    const narrated = await mo.narrates(tap.sectionIndex, tap.filter)
     if (superseded(tap)) return true
+    if (!narrated) return false
+    const undo = options.onMove()
     const moving = mediaOverlay.moveTo(() => mo.start(tap.sectionIndex, tap.filter))
-    if (!moving) return false
-    options.onMove()
-    await moving
+    if (!moving) {
+      undo()
+      return false
+    }
+    if (!(await moving)) undo()
     return true
   }
 
