@@ -1,3 +1,5 @@
+import { MetadataProviderKey } from '@bookorbit/types';
+
 /**
  * Upper bound for a provider-reported series length. Matches the ceiling the series gap
  * finder already applies, so a nonsense total can never widen gap detection past it.
@@ -20,3 +22,12 @@ export function normalizeSeriesTotalBooks(value: unknown): number | undefined {
  * outside the run: it is never missing and never decides where the run starts or ends.
  */
 export const FIRST_MAIN_SERIES_POSITION = 1;
+
+/** Source marker for a total a person typed in the metadata editor. */
+export const MANUAL_SERIES_TOTAL_SOURCE = 'manual';
+
+/**
+ * Sources whose total is the number of the last main book rather than a count of books. Only such
+ * a total can be read past a prequel or a novella the reader owns: a count may include them.
+ */
+export const LAST_NUMBER_SERIES_TOTAL_SOURCES: readonly string[] = [MetadataProviderKey.HARDCOVER, MANUAL_SERIES_TOTAL_SOURCE];

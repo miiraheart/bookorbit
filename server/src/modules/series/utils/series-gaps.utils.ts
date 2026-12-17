@@ -8,7 +8,12 @@ import {
   seriesUnitClass,
 } from '@bookorbit/types';
 
-import { FIRST_MAIN_SERIES_POSITION, MAX_SERIES_TOTAL_BOOKS, normalizeSeriesTotalBooks } from '../../../common/utils/series-total-books.utils';
+import {
+  FIRST_MAIN_SERIES_POSITION,
+  LAST_NUMBER_SERIES_TOTAL_SOURCES,
+  MAX_SERIES_TOTAL_BOOKS,
+  normalizeSeriesTotalBooks,
+} from '../../../common/utils/series-total-books.utils';
 
 /**
  * A provider total turns "the books you own" into "the books the series has", which is the whole
@@ -20,18 +25,27 @@ export function resolveTrustedExpectedMax(
   bookCount: number,
   integerIndices: number[],
   expectedBookCount: number | null,
+  expectedBookCountSource: string | null,
 ): number | undefined {
   const expected = normalizeSeriesTotalBooks(expectedBookCount);
   if (expected === undefined) return undefined;
 
   // An owned book with no usable index would be reported missing, so every book must be numbered.
-  // A prequel or a novella counts as unusable here: a total may or may not count it.
-  if (indices.length !== bookCount || integerIndices.length !== indices.length) return undefined;
+  if (indices.length !== bookCount) return undefined;
+  const outsideMainRun = indices.filter(isOutsideMainRun).length;
+  if (integerIndices.length + outsideMainRun !== indices.length) return undefined;
+  // A count may include the prequel or the novellas owned, so only a last-number total is read past them.
+  if (outsideMainRun > 0 && !LAST_NUMBER_SERIES_TOTAL_SOURCES.includes(expectedBookCountSource ?? '')) return undefined;
 
   // Owning a book numbered past the total means the total is stale or matched the wrong series.
   if (Math.max(...integerIndices) > expected) return undefined;
 
   return expected;
+}
+
+/** A prequel numbered 0 or a novella numbered between two main books. */
+function isOutsideMainRun(idx: string): boolean {
+  return /^0+$/.test(idx) || /^\d+\.\d+$/.test(idx);
 }
 
 function collectMissing(integerIndices: number[], from: number, to: number): number[] {
@@ -56,7 +70,12 @@ function mainSequencePositions(indices: string[]): number[] {
  * Numbers the series should have and the library does not. Shared by the series list and the
  * series detail so the two surfaces can never name a different set of missing volumes.
  */
-export function computeSeriesGaps(indices: string[], bookCount: number, expectedBookCount: number | null): number[] {
+export function computeSeriesGaps(
+  indices: string[],
+  bookCount: number,
+  expectedBookCount: number | null,
+  expectedBookCountSource: string | null,
+): number[] {
   const integerIndices = mainSequencePositions(indices);
   if (integerIndices.length === 0) return [];
 
@@ -64,7 +83,7 @@ export function computeSeriesGaps(indices: string[], bookCount: number, expected
   const max = Math.max(...integerIndices);
   if (max > MAX_SERIES_TOTAL_BOOKS) return [];
 
-  const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount);
+  const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount, expectedBookCountSource);
 
   // With no trusted total only interior holes are knowable, and one book has no interior.
   if (expectedMax === undefined) {
@@ -80,7 +99,12 @@ export function computeSeriesGaps(indices: string[], bookCount: number, expected
  * well enough to draw one. Mirrors {@link computeSeriesGaps} exactly, so a slot the ladder marks
  * missing is always a number the gap list also names.
  */
-export function resolveLadderRange(indices: string[], bookCount: number, expectedBookCount: number | null): { from: number; to: number } | undefined {
+export function resolveLadderRange(
+  indices: string[],
+  bookCount: number,
+  expectedBookCount: number | null,
+  expectedBookCountSource: string | null,
+): { from: number; to: number } | undefined {
   const integerIndices = mainSequencePositions(indices);
   if (integerIndices.length === 0) return undefined;
 
@@ -88,7 +112,7 @@ export function resolveLadderRange(indices: string[], bookCount: number, expecte
   const max = Math.max(...integerIndices);
   if (max > MAX_SERIES_TOTAL_BOOKS) return undefined;
 
-  const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount);
+  const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount, expectedBookCountSource);
   return expectedMax === undefined ? { from: min, to: max } : { from: 1, to: expectedMax };
 }
 
@@ -124,18 +148,22 @@ export function hasOnlyChapters(members: readonly SeriesGapMember[]): boolean {
  * misses nothing, and each run of chapters or issues is a number line of its own, so v2 #1-#3 with
  * v3 #1 misses nothing either. Mirrors `seriesHasGapsSql`: a series has gaps when either line does.
  */
-export function computeSeriesClassGaps(members: readonly SeriesGapMember[], expectedBookCount: number | null): SeriesClassGaps {
+export function computeSeriesClassGaps(
+  members: readonly SeriesGapMember[],
+  expectedBookCount: number | null,
+  expectedBookCountSource: string | null,
+): SeriesClassGaps {
   const chapters = members.filter((member) => seriesUnitClass(member.unit) === 'chapter');
   const runs = splitSeriesRuns(chapters);
   const chapterGapPositions = runs.flatMap(({ run, members: inRun }) =>
-    computeSeriesGaps(numberedIndices(inRun), inRun.length, null).map((index) => ({ index, volumeIndex: run })),
+    computeSeriesGaps(numberedIndices(inRun), inRun.length, null, null).map((index) => ({ index, volumeIndex: run })),
   );
   const chapterGaps = runs.length > 1 ? [] : chapterGapPositions.map((position) => position.index);
   if (hasOnlyChapters(members)) return { ladderClass: 'chapter', gaps: chapterGaps, chapterGaps, chapterGapPositions };
   const volumes = members.filter((member) => seriesUnitClass(member.unit) === 'volume');
   return {
     ladderClass: 'volume',
-    gaps: computeSeriesGaps(numberedIndices(volumes), volumes.length, expectedBookCount),
+    gaps: computeSeriesGaps(numberedIndices(volumes), volumes.length, expectedBookCount, expectedBookCountSource),
     chapterGaps,
     chapterGapPositions,
   };

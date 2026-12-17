@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 import { seriesUnitRank } from '../common/utils/series-unit.utils';
-import { FIRST_MAIN_SERIES_POSITION, MAX_SERIES_TOTAL_BOOKS } from '../common/utils/series-total-books.utils';
+import { FIRST_MAIN_SERIES_POSITION, LAST_NUMBER_SERIES_TOTAL_SOURCES, MAX_SERIES_TOTAL_BOOKS } from '../common/utils/series-total-books.utils';
 import { bookSeries, bookSeriesMemberships, books } from './schema';
 
 /**
@@ -16,7 +16,8 @@ import { bookSeries, bookSeriesMemberships, books } from './schema';
  * total is only trusted when every volume is numbered with a plain integer and none of them runs
  * past the total; chapter runs never use one, and without a trusted total only interior holes are
  * knowable. A book numbered below the first main position, such as a #0 prequel, and a fractional
- * novella stay out of the line, and a provider total is not trusted while one is owned.
+ * novella stay out of the line; while one is owned, only a total that names the last main number
+ * (`LAST_NUMBER_SERIES_TOTAL_SOURCES`) is trusted, since a count may include it.
  *
  * Indices of ten digits or more are treated as unusable rather than cast, which is where this is
  * fractionally stricter than the TypeScript: that function drops them for exceeding the
@@ -34,11 +35,16 @@ function volumeLineHasGaps(): SQL {
   const lineCount = sql`count(distinct CASE WHEN ${inLine} THEN ${books.id} END)`;
   const numberedCount = sql`count(distinct CASE WHEN ${idx} IS NOT NULL THEN ${books.id} END)`;
   const integerCount = sql`count(distinct CASE WHEN ${intIdx} IS NOT NULL THEN ${books.id} END)`;
+  const outsideMainRunCount = sql`count(distinct CASE WHEN ${idx} ~ '^0+$' OR ${idx} ~ '^[0-9]+[.][0-9]+$' THEN ${books.id} END)`;
   const oversizedCount = sql`count(distinct CASE WHEN ${isOversized(idx)} THEN ${books.id} END)`;
   const minIdx = sql`min(${intIdx})`;
   const maxIdx = sql`max(${intIdx})`;
   const distinctIdx = sql`count(distinct ${intIdx})`;
   const expected = sql`${bookSeries.expectedBookCount}`;
+  const lastNumberSources = sql.join(
+    LAST_NUMBER_SERIES_TOTAL_SOURCES.map((source) => sql`${source}`),
+    sql`, `,
+  );
 
   const interior = sql`${integerCount} >= 2 AND ${distinctIdx} < (${maxIdx} - ${minIdx} + 1)`;
   const gapTest = sql`CASE
@@ -46,7 +52,8 @@ function volumeLineHasGaps(): SQL {
         ${expected} IS NOT NULL
         AND ${expected} BETWEEN 1 AND ${MAX_SERIES_TOTAL_BOOKS}
         AND ${numberedCount} = ${lineCount}
-        AND ${integerCount} = ${numberedCount}
+        AND ${integerCount} + ${outsideMainRunCount} = ${numberedCount}
+        AND (${outsideMainRunCount} = 0 OR ${bookSeries.expectedBookCountSource} IN (${lastNumberSources}))
         AND ${maxIdx} <= ${expected}
       ) THEN ${distinctIdx} < ${expected}
       ELSE ${interior}
