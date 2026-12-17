@@ -414,19 +414,17 @@ export class BookService {
     return code === 'ENOENT' || code === 'ENOTDIR';
   }
 
+  /**
+   * The content filters are applied only after the library check, so a book outside the user's
+   * libraries is refused the same way whether or not it matches their filters.
+   */
   private async verifyLibraryAccessForBookIds(
     bookIds: number[],
     user: RequestUser,
     required: AccessLevel = 'viewer',
-    contentFilters?: ContentFilterRules,
   ): Promise<{ id: number; libraryId: number }[]> {
     const uniqueBookIds = [...new Set(bookIds)];
-    const rows: { id: number; libraryId: number }[] = [];
-    for (const ids of chunk(uniqueBookIds, BOOK_ID_QUERY_CHUNK)) {
-      rows.push(
-        ...(contentFilters ? await this.bookRepo.findLibraryIdsByBookIds(ids, contentFilters) : await this.bookRepo.findLibraryIdsByBookIds(ids)),
-      );
-    }
+    const rows = await this.findLibraryIdsInChunks(uniqueBookIds);
     if (rows.length !== uniqueBookIds.length) {
       throw new NotFoundException('One or more books were not found');
     }
@@ -435,6 +433,22 @@ export class BookService {
       user,
       required,
     );
+    if (!this.isSuperuser(user) && user.contentFilters) {
+      const visible = await this.findLibraryIdsInChunks(uniqueBookIds, user.contentFilters);
+      if (visible.length !== uniqueBookIds.length) {
+        throw new NotFoundException('One or more books were not found');
+      }
+    }
+    return rows;
+  }
+
+  private async findLibraryIdsInChunks(bookIds: number[], contentFilters?: ContentFilterRules): Promise<{ id: number; libraryId: number }[]> {
+    const rows: { id: number; libraryId: number }[] = [];
+    for (const ids of chunk(bookIds, BOOK_ID_QUERY_CHUNK)) {
+      rows.push(
+        ...(contentFilters ? await this.bookRepo.findLibraryIdsByBookIds(ids, contentFilters) : await this.bookRepo.findLibraryIdsByBookIds(ids)),
+      );
+    }
     return rows;
   }
 
@@ -752,7 +766,7 @@ export class BookService {
 
   async verifySelectedBooks(bookIds: number[], user: RequestUser): Promise<void> {
     try {
-      await this.verifyLibraryAccessForBookIds(bookIds, user, 'viewer', this.isSuperuser(user) ? undefined : user.contentFilters);
+      await this.verifyLibraryAccessForBookIds(bookIds, user);
     } catch (error) {
       if (error instanceof ForbiddenException) throw new NotFoundException('One or more books were not found');
       throw error;
@@ -862,6 +876,7 @@ export class BookService {
         userId: user.id,
         q: dto.query.q,
         timeZone,
+        contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
       });
       const rowCount = await this.bookRepo.countWhere(where);
       if (rowCount === 0) throw new BadRequestException('No books matched export selection');
@@ -935,6 +950,7 @@ export class BookService {
         userId: user.id,
         q: dto.query.q,
         timeZone,
+        contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
       });
       const rowCount = await this.bookRepo.countWhere(where);
       if (rowCount === 0) throw new BadRequestException('No books matched export selection');
@@ -3086,7 +3102,7 @@ export class BookService {
     const startedAt = Date.now();
     this.logger.log(`[${event}] [start] userId=${user.id} count=${bookIds.length} rating=${rating ?? 'null'} - bulk set rating started`);
     const uniqueIds = [...new Set(bookIds)];
-    await this.verifyLibraryAccessForBookIds(uniqueIds, user, 'viewer', this.isSuperuser(user) ? undefined : user.contentFilters);
+    await this.verifyLibraryAccessForBookIds(uniqueIds, user);
     const updatableIds: number[] = [];
     for (const ids of chunk(uniqueIds, BOOK_ID_QUERY_CHUNK)) {
       const lockedIds = await this.bookMetadataLockService.getBookIdsWithLockedField(ids, 'rating');

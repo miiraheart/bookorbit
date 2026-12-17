@@ -835,6 +835,7 @@ describe('BookService', () => {
         userId: 12,
         q: 'dune',
         timeZone: 'UTC',
+        contentFilters: EMPTY_CONTENT_FILTER_RULES,
       });
       expect(bookRepo.countWhere).toHaveBeenCalledWith('WHERE_CLAUSE');
     });
@@ -7020,6 +7021,85 @@ describe('BookService', () => {
       expect(warnSpy).toHaveBeenCalledWith(
         '[book.list_query] [end] userId=77 page=2 size=25 filterCount=2 sortFields=2 collapseSeries=false collapseLinked=false resultCount=0 durationMs=900 - slow query',
       );
+    });
+  });
+
+  describe('content filters on explicit book id selections', () => {
+    const hideTag9 = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+
+    function filteredSetup(libraryId = 77) {
+      const ctx = makeService();
+      const user = makeUser();
+      user.contentFilters = hideTag9;
+      ctx.bookRepo.findLibraryIdsByBookIds.mockImplementation((ids: number[], filters?: typeof hideTag9) =>
+        Promise.resolve(ids.filter((id) => !(filters?.excludeTagIds.includes(9) && id === 2)).map((id) => ({ id, libraryId }))),
+      );
+      return { ...ctx, user };
+    }
+
+    it('treats a selected book the filters hide as not found', async () => {
+      const { service, user, bookRepo } = filteredSetup();
+
+      await expect(service.resolveSelectionToIds({ bookIds: [1, 2] }, user)).rejects.toThrow(NotFoundException);
+      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledWith([1, 2], hideTag9);
+    });
+
+    it('applies the filters to an editor selection too', async () => {
+      const { service, user } = filteredSetup();
+
+      await expect(service.resolveSelectionToIds({ bookIds: [2] }, user, 'editor')).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses a book in a library the user cannot open the same way whether or not the filters hide it', async () => {
+      const { service, user, libraryService } = filteredSetup(88);
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to library 88'));
+
+      await expect(service.resolveSelectionToIds({ bookIds: [2] }, user)).rejects.toThrow(new ForbiddenException('No access to library 88'));
+    });
+
+    it('does not filter a superuser selection', async () => {
+      const { service, user, bookRepo } = filteredSetup();
+      user.isSuperuser = true;
+
+      await expect(service.resolveSelectionToIds({ bookIds: [1, 2] }, user)).resolves.toEqual([1, 2]);
+      expect(bookRepo.findLibraryIdsByBookIds).not.toHaveBeenCalledWith(expect.anything(), hideTag9);
+    });
+
+    it('refuses a bulk status change on a book the filters hide', async () => {
+      const { service, user, bookRepo } = filteredSetup();
+
+      await expect(service.bulkSetStatus([2], { status: 'read' } as never, user)).rejects.toThrow(NotFoundException);
+      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledWith([2], hideTag9);
+    });
+
+    it('refuses a metadata export of selected books the filters hide', async () => {
+      const { service, user } = filteredSetup();
+      const executeSpy = vi.spyOn(service, 'executeBooksQuery');
+
+      await expect(service.buildMetadataExport({ bookIds: [1, 2], format: 'json', viewType: 'library' } as never, user)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(service.getMetadataExportPreflight({ bookIds: [2], format: 'json', viewType: 'library' } as never, user)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(executeSpy).not.toHaveBeenCalled();
+    });
+
+    it('applies the filters to a metadata export by query', async () => {
+      const { service, user, libraryService, queryBuilder, bookRepo } = filteredSetup();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([5]);
+      queryBuilder.buildWhere.mockReturnValue('WHERE_CLAUSE' as never);
+      bookRepo.countWhere.mockResolvedValue(0);
+
+      await expect(
+        service.getMetadataExportPreflight({ query: { libraryId: 5 }, format: 'json', viewType: 'library' } as never, user),
+      ).rejects.toThrow(BadRequestException);
+      await expect(service.buildMetadataExport({ query: { libraryId: 5 }, format: 'json', viewType: 'library' } as never, user)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      expect(queryBuilder.buildWhere).toHaveBeenCalledTimes(2);
+      for (const [, scope] of queryBuilder.buildWhere.mock.calls) expect(scope).toEqual(expect.objectContaining({ contentFilters: hideTag9 }));
     });
   });
 
