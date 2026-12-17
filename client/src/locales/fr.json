@@ -20382,5 +20382,218 @@
         "email": "Courriel"
       }
     }
+  },
+  "magazines": {
+    "title": "Magazines",
+    "issue": {
+      "number": "N° {number}",
+      "volumeNumber": "Vol. {volume} n° {number}",
+      "special": "Hors-série",
+      "noDate": "Sans date",
+      "date": "Date du numéro",
+      "datePlaceholder": "décembre 1930",
+      "dateUnreadable": "Écrivez une date comme décembre 1930 ou 12 mars 1927."
+    },
+    "issueCount": "{count, plural, one {# numéro} other {# numéros}}",
+    "issuesInYears": "{issues, plural, one {# numéro} other {# numéros}} · {years}",
+    "status": {
+      "read": "Lu",
+      "unread": "Non lu",
+      "progress": "{percent} lu"
+    },
+    "list": {
+      "searchPlaceholder": "Rechercher des magazines",
+      "statusLabel": "Filtrer les magazines par statut de lecture",
+      "columnMagazine": "Magazine",
+      "columnIssues": "Numéros",
+      "columnLatest": "Dernier numéro",
+      "sortIssueCount": "Nombre de numéros",
+      "sortLatestIssue": "Dernier numéro",
+      "legend": "Couleurs des numéros",
+      "latest": "{count, plural, one {# numéro} other {# numéros}} · dernier : {issue}",
+      "rowLabel": "{name}, {read} numéros lus sur {total}",
+      "rowLabelLatest": "{name}, {read} numéros lus sur {total}, dernier numéro : {issue}",
+      "noMatch": "Aucun magazine ne correspond à vos filtres.",
+      "empty": "Aucun magazine pour le moment.",
+      "emptyHint": "Les magazines proviennent d'une bibliothèque configurée pour eux.",
+      "loadFailed": "Impossible de charger les magazines."
+    },
+    "card": {
+      "label": "Magazine",
+      "row": "Ligne de magazine",
+      "open": "Ouvrir le magazine"
+    },
+    "detail": {
+      "pageTitle": "Magazine",
+      "pageTitleNamed": "Magazine · {name}",
+      "entityName": "Magazine",
+      "loading": "Chargement du magazine...",
+      "loadFailed": "Impossible de charger ce magazine.",
+      "issues": "Numéros",
+      "issuesOf": "Numéros de {year}",
+      "issuesWithoutDate": "Numéros sans date",
+      "issueDates": "Dates des numéros",
+      "undatedCount": "{count, plural, one {# numéro sans date} other {# numéros sans date}}",
+      "latestIssue": "Dernier numéro",
+      "reading": "En cours de lecture",
+      "openAll": "Tout déplier",
+      "closeAll": "Tout replier",
+      "groupByYear": "Regrouper par année",
+      "sortIssueDate": "Date du numéro",
+      "span": "De {first} à {last}",
+      "specials": "{count, plural, one {# hors-série} other {# hors-séries}}",
+      "needAnswer": "{count, plural, one {# attend une réponse} other {# attendent une réponse}}",
+      "giveNoDate": "{count, plural, one {# sans date dans le nom} other {# sans date dans le nom}}",
+      "noClearDate": "Pas de date claire dans les noms de fichiers",
+      "allRead": "Tout est lu",
+      "total": "{issues, plural, one {# numéro} other {# numéros}} sur {years, plural, one {# an} other {# ans}}",
+      "issuesFailed": "Impossible de charger ces numéros.",
+      "empty": "Aucun numéro dans cette bibliothèque",
+      "nothingToEdit": "Aucun numéro modifiable ici.",
+      "readOf": "{read} lus sur {total}",
+      "sortIssueNumber": "Numéro"
+    },
+    "dates": {
+      "title": "Dates des numéros",
+      "summary": "{name} · {count, plural, one {# numéro} other {# numéros}} · {undated, plural, =0 {tous datés} one {# sans date} other {# sans date}}",
+      "empty": "Ce magazine n'a aucun numéro modifiable.",
+      "saved": "{count, plural, one {# numéro mis à jour} other {# numéros mis à jour}}",
+      "savedAnswer": "Réponse enregistrée",
+      "skipped": "{count, plural, one {# numéro est verrouillé et n'a pas été modifié.} other {# numéros sont verrouillés et n'ont pas été modifiés.}}",
+      "question": {
+        "label": "Comment lire {example}",
+        "endLike": "{count, plural, one {# nom se termine ainsi : {example}} other {# noms se terminent ainsi : {example}}}",
+        "lookLike": "{count, plural, one {# nom ressemble à ceci : {example}} other {# noms ressemblent à ceci : {example}}}",
+        "storedLike": "Noms qui ressemblent à ceci : {example}",
+        "meaning": "Que signifie le {number} ?",
+        "whichMonth": "Quel nombre est le mois ?",
+        "change": "Modifier",
+        "filled": "{count, plural, one {# date renseignée.} other {# dates renseignées.}}",
+        "future": "Les nouveaux fichiers de ce magazine seront lus de la même façon.",
+        "reread": "Les dates lues dans ces noms changeront à l'enregistrement.",
+        "either": "{first} ou {second}",
+        "numberOfYear": "{number} de {year}",
+        "answers": {
+          "month": "Un mois",
+          "issue": "Un numéro",
+          "months": "Un second mois",
+          "day": "Un jour",
+          "monthFirst": "Le premier",
+          "dayFirst": "Le second"
+        },
+        "readAs": {
+          "month": "Lu comme des mois.",
+          "issue": "Lu comme des numéros.",
+          "months": "Lu comme des numéros doubles.",
+          "day": "Lu comme des jours.",
+          "monthFirst": "Lu avec le mois en premier.",
+          "dayFirst": "Lu avec le jour en premier."
+        },
+        "lookLikeMinimum": "{count, plural, one {Au moins # nom ressemble à ceci : {example}} other {Au moins # noms ressemblent à ceci : {example}}}",
+        "filledMinimum": "{count, plural, one {Au moins # date renseignée.} other {Au moins # dates renseignées.}}"
+      },
+      "offer": {
+        "some": "{count, plural, one {# nom contient une date pas encore utilisée.} other {# noms contiennent une date pas encore utilisée.}}",
+        "unknown": "Certains noms contiennent une date pas encore utilisée.",
+        "use": "Utiliser ces dates",
+        "useDate": "Utiliser {date}",
+        "useOf": "Utiliser {date} pour {file}",
+        "inName": "{date}, d'après le nom"
+      },
+      "tabs": {
+        "label": "Afficher",
+        "undated": "Sans date",
+        "all": "Tous",
+        "select": "Sélectionner"
+      },
+      "fill": {
+        "label": "Remplir les dates sélectionnées dans l'ordre",
+        "hint": "Sélectionnez des numéros pour remplir leurs dates dans l'ordre",
+        "selected": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
+        "from": "à partir de",
+        "every": "puis",
+        "to": "à",
+        "start": "Première date",
+        "startLabel": "Date du premier numéro sélectionné",
+        "intervalLabel": "Intervalle entre deux numéros",
+        "fill": "Remplir {range}",
+        "fillDates": "Remplir les dates",
+        "loading": "Chargement de {done} sur {total}",
+        "tooFar": "La dernière date serait trop loin dans le futur.",
+        "interval": {
+          "day": "chaque jour",
+          "week": "chaque semaine",
+          "twoWeeks": "toutes les deux semaines",
+          "month": "chaque mois",
+          "twoMonths": "tous les deux mois",
+          "quarter": "chaque trimestre",
+          "year": "chaque année"
+        }
+      },
+      "table": {
+        "file": "Fichier",
+        "date": "Date",
+        "number": "Numéro",
+        "label": "Nom sur la couverture",
+        "special": "Hors-série",
+        "volume": "v{volume} n°",
+        "addDate": "Ajouter une date",
+        "noDateYet": "Pas encore de date",
+        "select": "Sélectionner {file}",
+        "selectAll": "Tout sélectionner ({count})",
+        "clear": "Effacer la sélection",
+        "dateOf": "Date de {file}",
+        "numberOf": "Numéro de {file}",
+        "labelOf": "Nom sur la couverture de {file}",
+        "isSpecial": "{file} est un hors-série"
+      },
+      "locked": {
+        "date": "La date est verrouillée. Déverrouillez-la sur la page du numéro pour la modifier ici.",
+        "number": "Le numéro est verrouillé. Déverrouillez-le sur la page du numéro pour le modifier ici.",
+        "short": "Verrouillé"
+      },
+      "errors": {
+        "date": "Cette date est illisible. Écrivez-la comme {month} ou {day}.",
+        "between": "Cela peut être {first} ou {second}. Écrivez le mois en toutes lettres.",
+        "number": "Ce numéro est illisible. Écrivez-le comme 57 ou 7-8.",
+        "dateShort": "Cette date est illisible.",
+        "numberShort": "Ce numéro est illisible."
+      },
+      "editor": {
+        "back": "Retour à la liste",
+        "done": "Terminé"
+      },
+      "foot": {
+        "waiting": "{count, plural, one {# numéro reste sous \"Sans date\" tant qu'il n'en a pas.} other {# numéros restent sous \"Sans date\" tant qu'ils n'en ont pas.}}",
+        "complete": "Tous les numéros ont une date.",
+        "ready": "{count, plural, one {# date prête à enregistrer.} other {# dates prêtes à enregistrer.}}",
+        "readyOthers": "{count, plural, one {# modification prête à enregistrer.} other {# modifications prêtes à enregistrer.}}",
+        "readyBoth": "{dates, plural, one {# date} other {# dates}} et {others, plural, one {# autre modification} other {# autres modifications}} prêtes à enregistrer.",
+        "readyAnswer": "La nouvelle réponse est prête à enregistrer.",
+        "left": "{count, plural, one {# toujours sans date ; il reste sous \"Sans date\".} other {# toujours sans date ; ils restent sous \"Sans date\".}}",
+        "unreadable": "{count, plural, one {# entrée est illisible.} other {# entrées sont illisibles.}}",
+        "unreadableHint": "Écrivez les dates comme {month} ou {day}.",
+        "show": "Afficher",
+        "saveDates": "{count, plural, one {Enregistrer # date} other {Enregistrer # dates}}",
+        "saveChanges": "{count, plural, one {Enregistrer # modification} other {Enregistrer # modifications}}",
+        "saving": "Enregistrement de {done} sur {total}",
+        "stop": "Arrêter",
+        "readyMinimum": "{count, plural, one {Au moins # date prête à enregistrer.} other {Au moins # dates prêtes à enregistrer.}}"
+      },
+      "failure": {
+        "open": "Impossible de charger les numéros.",
+        "load": "Certains numéros n'ont pas pu être chargés.",
+        "save": "Les dates n'ont pas pu être enregistrées. Tout ce que vous avez saisi est conservé.",
+        "gone": "Certains de ces numéros ne font plus partie de ce magazine.",
+        "reload": "Recharger la liste",
+        "lost": "{count, plural, one {# modification a été abandonnée car son numéro n'existe plus.} other {# modifications ont été abandonnées car leurs numéros n'existent plus.}}"
+      },
+      "discard": {
+        "title": "Abandonner ces dates ?",
+        "description": "Les dates et réponses saisies ici n'ont pas été enregistrées.",
+        "confirm": "Abandonner",
+        "keep": "Continuer la modification"
+      }
+    }
   }
 }
