@@ -147,12 +147,12 @@ export class DiscoverHoldingsRepository {
     return linked;
   }
 
-  /** The file formats of each book, lower case. */
+  /** The formats of each book's content files, lower case. A supplement (an audiobook's PDF booklet) is not a format the book is held in. */
   async formats(bookIds: readonly number[]): Promise<Map<number, string[]>> {
     if (bookIds.length === 0) return new Map();
     const found = await rows<{ bookId: number; format: string }>(
       this.db,
-      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null`,
+      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and role = 'content' and format is not null`,
     );
     const formats = new Map<number, string[]>();
     for (const { bookId, format } of found) formats.set(bookId, [...(formats.get(bookId) ?? []), format]);
