@@ -34,7 +34,7 @@ function volumeLineHasGaps(): SQL {
   const lineCount = sql`count(distinct CASE WHEN ${inLine} THEN ${books.id} END)`;
   const numberedCount = sql`count(distinct CASE WHEN ${idx} IS NOT NULL THEN ${books.id} END)`;
   const integerCount = sql`count(distinct CASE WHEN ${intIdx} IS NOT NULL THEN ${books.id} END)`;
-  const oversizedCount = sql`count(distinct CASE WHEN ${idx} ~ '^[0-9]{10,}$' THEN ${books.id} END)`;
+  const oversizedCount = sql`count(distinct CASE WHEN ${isOversized(idx)} THEN ${books.id} END)`;
   const minIdx = sql`min(${intIdx})`;
   const maxIdx = sql`max(${intIdx})`;
   const distinctIdx = sql`count(distinct ${intIdx})`;
@@ -72,7 +72,7 @@ function chapterRunsHaveGaps(): SQL {
   const book = sql.raw(`(chapter_row->>2)`);
   const intIdx = mainSequencePosition(idx);
   const integerCount = sql`count(distinct CASE WHEN ${intIdx} IS NOT NULL THEN ${book} END)`;
-  const oversizedCount = sql`count(distinct CASE WHEN ${idx} ~ '^[0-9]{10,}$' THEN ${book} END)`;
+  const oversizedCount = sql`count(distinct CASE WHEN ${isOversized(idx)} THEN ${book} END)`;
 
   return sql`coalesce((
     SELECT bool_or(run_gaps.has_gaps)
@@ -96,4 +96,9 @@ function chapterRunsHaveGaps(): SQL {
 function mainSequencePosition(idx: SQL): SQL {
   const asInt = sql`CASE WHEN ${idx} ~ '^[0-9]{1,9}$' THEN ${idx}::int END`;
   return sql`CASE WHEN ${asInt} >= ${FIRST_MAIN_SERIES_POSITION} THEN ${asInt} END`;
+}
+
+/** Too long to cast. A zero padded that far is still a prequel, so it stays out of the line instead. */
+function isOversized(idx: SQL): SQL {
+  return sql`(${idx} ~ '^[0-9]{10,}$' AND ${idx} !~ '^0+$')`;
 }

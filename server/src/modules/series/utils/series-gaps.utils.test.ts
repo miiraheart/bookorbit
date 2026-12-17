@@ -12,6 +12,10 @@ describe('computeSeriesGaps', () => {
     expect(computeSeriesGaps(['0'], 1, 5)).toEqual([]);
   });
 
+  it('treats a zero padded past the cast limit as a prequel', () => {
+    expect(computeSeriesGaps(['0000000000', '1', '3'], 3, null)).toEqual([2]);
+  });
+
   it('places novellas between volumes without hiding the gap around them', () => {
     expect(computeSeriesGaps(['1', '2', '2.5', '4'], 4, null)).toEqual([3]);
   });
