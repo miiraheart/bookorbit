@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { AiEffort } from '@bookorbit/types';
 
 import type { NewAiUsageRow } from '../../db/schema';
 import { loadFixture } from './adapters/fixtures/load-fixture';
@@ -12,6 +13,7 @@ import { AiJobsBridge } from './ai-jobs-bridge.service';
 import type { AiLedgerRepository } from './ai-ledger.repository';
 import { createInMemoryAiQuota } from './testing/in-memory-ai-quota';
 import { AiLimiterService } from './ai-limiter';
+import type { AiModelLevels } from './ai-model-levels.service';
 import { AiNetworkError, type AiHttpOptions, type AiHttpRequest, type AiHttpResponse, type AiHttpService } from './ai-network';
 import { defaultFeatureSettings, emptySlot, type AiSettingsService, type AiSettingsSnapshot } from './ai-settings.service';
 
@@ -73,6 +75,7 @@ function setup(
     slotModel?: string | null;
     prices?: boolean;
     maxOutputTokens?: number | null;
+    levels?: AiEffort[] | null;
   } = {},
 ) {
   const conn = options.conn ?? connection();
@@ -130,6 +133,7 @@ function setup(
   const events = new AiEventsService();
   const limiters = new AiLimiterService();
   const { quota, repo: quotaRows } = createInMemoryAiQuota(events);
+  const levels = { levelsFor: vi.fn(() => Promise.resolve(options.levels ?? null)) };
   const client = new AiClient(
     connections as unknown as AiConnectionService,
     settings as unknown as AiSettingsService,
@@ -140,6 +144,7 @@ function setup(
     bridge,
     events,
     quota,
+    levels as unknown as AiModelLevels,
   );
   client.retryDelaysMs = [1, 1, 1, 1];
   return {
@@ -157,6 +162,7 @@ function setup(
     bridge,
     events,
     limiters,
+    levels,
     respond: (next: Responder) => (responder = next),
     respondInOrder: (...responses: AiHttpResponse[]) => (responder = (_request, call) => responses[Math.min(call, responses.length) - 1]),
     maxInFlight: () => maxInFlight,
@@ -321,6 +327,47 @@ describe('AiClient', () => {
       expect(rows.map((row) => row.outcome)).toEqual(['length', 'length']);
     });
 
+    const thinking = (reasoning: number, output = 800) =>
+      reply('', 'length', { prompt_tokens: 1000, completion_tokens: output, completion_tokens_details: { reasoning_tokens: reasoning } } as never);
+    const DEEPSEEK: AiEffort[] = ['none', 'low', 'high', 'max'];
+
+    it('retries a reply its thinking filled once, a level lower and with the same allowance', async () => {
+      const router = connection({ baseUrl: 'https://openrouter.ai/api/v1' });
+      const { client, respondInOrder, sent, rows } = setup({ conn: router, levels: DEEPSEEK });
+      respondInOrder(thinking(790), reply(VALID_JSON));
+      await client.complete(request({ effort: 'medium' }));
+      expect(sent.map((entry) => bodyOf(entry).max_tokens)).toEqual([800, 800]);
+      expect(sent.map((entry) => bodyOf(entry).reasoning)).toEqual([{ effort: 'low' }, { effort: 'none' }]);
+      expect(rows.map((row) => row.outcome)).toEqual(['length', 'ok']);
+    });
+
+    it('fails reasoning-overrun, which features do not split on, when the lower level is cut too', async () => {
+      const { client, respond, sent } = setup({ levels: DEEPSEEK });
+      respond(() => thinking(790));
+      await expect(errorOf(client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
+      expect(sent).toHaveLength(2);
+    });
+
+    it('never pays for the same thinking twice when no lower level is known', async () => {
+      const unknown = setup();
+      unknown.respond(() => thinking(790));
+      await expect(errorOf(unknown.client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
+      expect(unknown.sent).toHaveLength(1);
+
+      const chosen = setup({ levels: DEEPSEEK });
+      chosen.snapshot.slots.fast.effort = 'high';
+      chosen.respond(() => thinking(790));
+      await expect(errorOf(chosen.client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
+      expect(chosen.sent).toHaveLength(1);
+    });
+
+    it('doubles the allowance as before when the answer, not the thinking, filled it', async () => {
+      const { client, respondInOrder, sent } = setup({ levels: DEEPSEEK });
+      respondInOrder(thinking(100), reply(VALID_JSON));
+      await client.complete(request({ effort: 'medium' }));
+      expect(sent.map((entry) => bodyOf(entry).max_tokens)).toEqual([800, 1600]);
+    });
+
     it('maps a context-length error to too-long, which features split on', async () => {
       const { client, respondInOrder } = setup();
       respondInOrder(loadFixture('openai-chat', 'context-length'));
@@ -364,6 +411,31 @@ describe('AiClient', () => {
       await client.complete(request());
       expect(bodyOf(sent[0]).reasoning_effort).toBe('medium');
       expect(bodyOf(sent[1]).reasoning_effort).toBeUndefined();
+    });
+
+    it("fits the asked level to the model's levels and sends it to OpenRouter even with a schema", async () => {
+      const router = connection({ baseUrl: 'https://openrouter.ai/api/v1' });
+      const { client, sent, levels } = setup({ conn: router, levels: ['none', 'low', 'high', 'max'] });
+      await client.complete(request({ effort: 'medium' }));
+      expect(bodyOf(sent[0]).reasoning).toEqual({ effort: 'low' });
+      expect(bodyOf(sent[0]).provider).toEqual({ require_parameters: true });
+      expect(levels.levelsFor).toHaveBeenCalledWith(router, 'gpt-6-luna');
+
+      const elsewhere = setup({ levels: ['none', 'low', 'high', 'max'] });
+      await elsewhere.client.complete(request({ effort: 'medium' }));
+      expect(bodyOf(elsewhere.sent[0]).reasoning_effort).toBe('low');
+    });
+
+    it('sends no level to a model that takes none, and does not look up levels for a level the slot chose', async () => {
+      const none = setup({ levels: [] });
+      await none.client.complete(request({ effort: 'medium' }));
+      expect(bodyOf(none.sent[0]).reasoning_effort).toBeUndefined();
+
+      const chosen = setup({ levels: ['none', 'low', 'high'] });
+      chosen.snapshot.slots.fast.effort = 'high';
+      await chosen.client.complete(request({ effort: 'medium' }));
+      expect(bodyOf(chosen.sent[0]).reasoning_effort).toBe('high');
+      expect(chosen.levels.levelsFor).not.toHaveBeenCalled();
     });
 
     it('answers without effort once a server refuses it, and keeps the rest of the request', async () => {

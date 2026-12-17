@@ -67,7 +67,7 @@ describe('AiJobRunner', () => {
     expect(h.events.filter((event) => event.code === 'step_finished').at(-1)?.data).toMatchObject({ reused: 1 });
   });
 
-  it('times each model step on the units it sent itself, for the worker to save once the job completes', async () => {
+  it('times each model step and counts its tokens on the units it sent itself, for the worker to save once the job completes', async () => {
     const h = createRunnerHarness();
     const row = h.job(3);
     const first = await h.run(row);
@@ -82,6 +82,8 @@ describe('AiJobRunner', () => {
         units: 3,
         lanes: 3,
         durationMs: expect.any(Number),
+        inputTokens: 300,
+        outputTokens: 60,
         jobId: row.id,
       },
       {
@@ -93,6 +95,8 @@ describe('AiJobRunner', () => {
         units: 1,
         lanes: 1,
         durationMs: expect.any(Number),
+        inputTokens: 100,
+        outputTokens: 20,
         jobId: row.id,
       },
     ]);
@@ -193,6 +197,15 @@ describe('AiJobRunner outcomes for each client answer', () => {
       expect.objectContaining({ step: 'names', unit: 'p0', value: { outcome: 'skipped', reason } }),
     ]);
     expect(h.events).toContainEqual({ code: 'unit_skipped', step: 'names', data: { unit: 'p0', reason } });
+  });
+
+  it('leaves a unit out as too-long when the thinking filled the reply, without failing the job', async () => {
+    const h = createRunnerHarness();
+    h.client.handler = (request) =>
+      request.user.startsWith('Passage 0 ') ? Promise.reject(new AiError('reasoning-overrun')) : defaultAnswer(request);
+    const outcome = await h.run(h.job(10));
+    expect(outcome).toMatchObject({ kind: 'completed', artifact: { coverage: 0.9 } });
+    expect(h.events).toContainEqual({ code: 'unit_skipped', step: 'names', data: { unit: 'p0', reason: 'too-long' } });
   });
 
   it('counts what a failed request was billed, so the over-estimate pause sees it', async () => {

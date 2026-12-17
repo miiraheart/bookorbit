@@ -76,10 +76,11 @@ export class OpenAiChatAdapter implements AiAdapter {
     }
     // OpenRouter's `require_parameters` would also rule out every provider of a model without
     // reasoning, and answer 404, so a schema request there leaves a feature's effort to the model's
-    // default. A level the admin chose goes in OpenRouter's own `reasoning` field, which more of its
-    // providers list than `reasoning_effort`, so it survives the filter wherever it can be honoured.
+    // default. A level the admin chose, or one the model lists, goes in OpenRouter's own `reasoning`
+    // field, which more of its providers list than `reasoning_effort`, so it survives the filter
+    // wherever it can be honoured.
     const routerFilters = body.provider !== undefined;
-    if (request.effort && openRouter && request.effortChosen) {
+    if (request.effort && openRouter && (request.effortChosen || request.effortListed)) {
       if (!omit.has('reasoning')) body.reasoning = { effort: request.effort };
     } else if (request.effort && !omit.has('reasoning_effort') && !routerFilters) {
       body.reasoning_effort = request.effort;

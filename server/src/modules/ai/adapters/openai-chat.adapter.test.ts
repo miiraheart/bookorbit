@@ -115,6 +115,17 @@ describe('OpenAiChatAdapter', () => {
       expect(bodyOf(adapter.buildRequest(target, request({ effort: 'xhigh', effortChosen: true }))).reasoning_effort).toBe('xhigh');
     });
 
+    it('sends a level the model lists to OpenRouter as reasoning, schema or not', () => {
+      const router = { ...target, baseUrl: 'https://openrouter.ai/api/v1' };
+      const withSchema = bodyOf(adapter.buildRequest(router, request({ effort: 'low', effortListed: true })));
+      expect(withSchema.reasoning).toEqual({ effort: 'low' });
+      expect(withSchema.reasoning_effort).toBeUndefined();
+      expect(withSchema.provider).toEqual({ require_parameters: true });
+      const plain = bodyOf(adapter.buildRequest(router, request({ effort: 'low', effortListed: true, json: 'none', schema: undefined })));
+      expect(plain.reasoning).toEqual({ effort: 'low' });
+      expect(plain.reasoning_effort).toBeUndefined();
+    });
+
     it('drops reasoning_effort once it was rejected', () => {
       const body = bodyOf(adapter.buildRequest(target, request({ effort: 'medium', omit: new Set(['reasoning_effort']) })));
       expect(body.reasoning_effort).toBeUndefined();
