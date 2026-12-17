@@ -976,6 +976,71 @@ describe('Book merge (e2e)', () => {
   );
 
   it(
+    'retiring a file takes the reader settings clock along with the settings it orders',
+    async () => {
+      const { library, ids } = await libraryWithBooks([{ folder: 'Lorna', file: 'Lorna.epub', kind: 'epub', title: 'Lorna Doone' }]);
+      const [bookId] = ids;
+      const adminId = await adminUserId();
+      const [book] = await ctx.db.select().from(schema.books).where(eq(schema.books.id, bookId));
+      const copy = async (name: string) => {
+        const [file] = await ctx.db
+          .insert(schema.bookFiles)
+          .values({
+            bookId,
+            libraryFolderId: book.libraryFolderId,
+            absolutePath: join(library.folderPath, 'Lorna', name),
+            relPath: join('Lorna', name),
+            ino: 0n,
+            format: 'epub',
+            role: 'content',
+            sizeBytes: 10,
+          })
+          .returning();
+        return file.id;
+      };
+      const clockOf = async (bookFileId: number) =>
+        (await ctx.db.select().from(schema.readerPreferenceClocks).where(eq(schema.readerPreferenceClocks.bookFileId, bookFileId)))[0] ?? null;
+      const consolidation = ctx.app.get(BookConsolidationService);
+      const retire = (loserFileId: number, survivorFileId: number) =>
+        ctx.db.transaction((tx) => consolidation.retireFile(tx, { bookId, loserFileId, survivorFileId }));
+
+      // The survivor keeps its own settings: the retired file's clock goes.
+      const [keptA, goneA] = [await copy('a1.epub'), await copy('a2.epub')];
+      await ctx.db.insert(schema.readerPreferences).values({ userId: adminId, bookFileId: keptA, settings: { fontSize: 20 } });
+      await ctx.db.insert(schema.readerPreferenceClocks).values([
+        { userId: adminId, bookFileId: keptA, resetAt: null, keyTimes: { fontSize: 100 } },
+        { userId: adminId, bookFileId: goneA, resetAt: 500, keyTimes: { lineHeight: 400 } },
+      ]);
+      await retire(goneA, keptA);
+      expect(await clockOf(keptA)).toMatchObject({ resetAt: null, keyTimes: { fontSize: 100 } });
+      expect(await clockOf(goneA)).toBeNull();
+
+      // Only the retired file has settings: they move, and their clock replaces the survivor's.
+      const [keptB, goneB] = [await copy('b1.epub'), await copy('b2.epub')];
+      await ctx.db.insert(schema.readerPreferences).values({ userId: adminId, bookFileId: goneB, settings: { lineHeight: 2 } });
+      await ctx.db.insert(schema.readerPreferenceClocks).values([
+        { userId: adminId, bookFileId: keptB, resetAt: 900, keyTimes: {} },
+        { userId: adminId, bookFileId: goneB, resetAt: null, keyTimes: { lineHeight: 300 } },
+      ]);
+      await retire(goneB, keptB);
+      expect(await clockOf(keptB)).toMatchObject({ resetAt: null, keyTimes: { lineHeight: 300 } });
+      const [movedSettings] = await ctx.db.select().from(schema.readerPreferences).where(eq(schema.readerPreferences.bookFileId, keptB));
+      expect(movedSettings.settings).toEqual({ lineHeight: 2 });
+
+      // Neither file has settings: the later reset and the newer time of each setting are kept.
+      const [keptC, goneC] = [await copy('c1.epub'), await copy('c2.epub')];
+      await ctx.db.insert(schema.readerPreferenceClocks).values([
+        { userId: adminId, bookFileId: keptC, resetAt: 200, keyTimes: { fontSize: 150, themeName: 700 } },
+        { userId: adminId, bookFileId: goneC, resetAt: 600, keyTimes: { fontSize: 650 } },
+      ]);
+      await retire(goneC, keptC);
+      expect(await clockOf(keptC)).toMatchObject({ resetAt: 600, keyTimes: { fontSize: 650, themeName: 700 } });
+      expect(await clockOf(goneC)).toBeNull();
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
     'recovery moves a half-merged file back and closes the job',
     async () => {
       const { library, ids } = await libraryWithBooks([

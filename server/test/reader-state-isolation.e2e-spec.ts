@@ -743,6 +743,8 @@ async function resetReaderState(ctx: ReaderStateIsolationE2EContext): Promise<vo
     ctx.db.delete(schema.annotations),
     ctx.db.delete(schema.readerPreferences),
     ctx.db.delete(schema.readerDefaultPreferences),
+    ctx.db.delete(schema.readerPreferenceClocks),
+    ctx.db.delete(schema.readerDefaultClocks),
     ctx.db.delete(schema.userBookStatus),
   ]);
 }
