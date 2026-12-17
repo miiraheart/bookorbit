@@ -943,6 +943,42 @@ class MediaOverlay extends EventTarget {
     if (!found && playbackId === this.#playbackId) this.#keepPlace()
     return found
   }
+  // BookOrbit: puts narration at a place, paused, without loading or playing anything, so the player
+  // can show from the moment a book opens; Play, a skip or a tap starts from there. A place the filter
+  // does not find falls back to the first narrated item from that section on.
+  async cue(sectionIndex, filter = () => true) {
+    const playbackId = ++this.#playbackId
+    this.#moveEpoch++
+    const found = await this.#track(playbackId, async () => {
+      try {
+        for (const accept of [filter, () => true]) {
+          for (let index = sectionIndex; index < this.book.sections.length; index++) {
+            const section = this.book.sections[index]
+            if (!section?.mediaOverlay) continue
+            const entries = await this.#sectionEntries(section, playbackId)
+            if (!entries) return false
+            const check = index === sectionIndex ? accept : () => true
+            for (let a = 0; a < entries.length; a++) {
+              const items = entries[a].items
+              const i = items.findIndex((item, j) => item.text.split('#')[0] === section.id && check(item, j, items))
+              if (i < 0) continue
+              this.#commitSection(index, entries)
+              ;[this.#audioIndex, this.#itemIndex] = [a, i]
+              return true
+            }
+            if (accept === filter) break
+          }
+        }
+        return false
+      } catch {
+        return false
+      }
+    })
+    if (!found || playbackId !== this.#playbackId) return false
+    this.#state = 'paused'
+    this.#report('paused')
+    return true
+  }
   // BookOrbit: a start that found no place leaves the session where it was and says so. A move it
   // replaced (an advance to the next file) may already have paused the audio and stepped the place on.
   #keepPlace() {

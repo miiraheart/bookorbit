@@ -76,6 +76,8 @@ export function useReadAlongTap(options: ReadAlongTapOptions) {
     if (sectionIndex === undefined) return null
     const range = textTapRange(doc, x, y)
     if (!range) return null
+    // Still inside the tap: a phone only lets audio play later if it was unlocked from one.
+    options.getMediaOverlay()?.unlock()
     return { sectionIndex, filter: mediaOverlaySentenceTouching(range), mark: mediaOverlay.transportMark(), generation: ++taps }
   }
 

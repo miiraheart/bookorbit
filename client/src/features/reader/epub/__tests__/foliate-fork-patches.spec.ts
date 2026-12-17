@@ -48,6 +48,7 @@ const PATCHES: Patch[] = [
     marker: 'starting is also how a running session moves',
     anchors: ['async start(sectionIndex, filter = () => true, playbackId = ++this.#playbackId)'],
   },
+  { file: 'epub.js', marker: 'puts narration at a place, paused, without loading', anchors: ['async cue(sectionIndex, filter = () => true) {'] },
   { file: 'epub.js', marker: 'a start that found no place leaves the session', anchors: ['#keepPlace() {'] },
   { file: 'epub.js', marker: 'false when there is nothing to play yet', anchors: ['resume() {'] },
   { file: 'epub.js', marker: 'the chapter being narrated, read-only, for the', anchors: ['narratedChapter() {'] },

@@ -107,6 +107,8 @@ export interface FoliateMediaOverlay extends EventTarget {
   stop: () => void
   next: () => void
   prev: () => void
+  /** Puts narration at a place, paused, loading nothing; false when nothing is narrated from there on. */
+  cue: (sectionIndex: number, filter?: (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean) => Promise<boolean>
   /** Moves narration by seconds of its audio, across chapters, after any move still under way. */
   seekBy: (seconds: number) => Promise<void>
   /** Whether `filter` accepts a narrated item of the section, without moving narration. */
