@@ -56,17 +56,16 @@ function noteSeries(map: Map<string, number>, series: { name: string; index: num
 
 /** Read shelf items count once; a 4 or 5 star rating counts three times for the author. */
 export function buildTaste(
-  snapshot: Record<string, unknown> | null,
+  shelfItems: readonly ShelfItem[],
   library: readonly LibraryRead[],
   tabScores: ReadonlyMap<DiscoverGenreTab, number>,
 ): Taste {
-  const items = (Array.isArray(snapshot?.items) ? snapshot.items : []) as ShelfItem[];
   const authorWeights = new Map<string, number>();
   const seriesRead = new Map<string, number>();
   const readGoodreadsIds = new Set<string>();
   const readBookIds = new Set<number>(library.filter((book) => book.status === 'read').map((book) => book.bookId));
   const anchors: (TasteAnchor & { readAt: string })[] = [];
-  for (const item of items) {
+  for (const item of shelfItems) {
     if ((item.source ?? GOODREADS_OWN_SOURCE_ID) !== GOODREADS_OWN_SOURCE_ID || !item.shelves?.includes('read') || !item.title) continue;
     if (item.goodreadsId) readGoodreadsIds.add(item.goodreadsId);
     const loved = (item.rating ?? 0) >= 4;

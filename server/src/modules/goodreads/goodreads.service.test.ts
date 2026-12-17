@@ -1,14 +1,16 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import type { BookCard, GoodreadsShelfItem } from '@bookorbit/types';
+import { BadRequestException, ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import type { BookCard, GoodreadsShelfItem, GoodreadsStoredItem } from '@bookorbit/types';
 
+import type { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
-import { GoodreadsService, isNewItem, parseGoodreadsSource } from './goodreads.service';
-import type { GoodreadsRepository } from './goodreads.repository';
+import { GoodreadsService, parseGoodreadsSource, pushVerdict } from './goodreads.service';
+import type { GoodreadsItemsRepository } from './goodreads-items.repository';
+import type { GoodreadsRepository, GoodreadsSourceRow, IncomingItem } from './goodreads.repository';
 
 const user = { id: 7, isSuperuser: false } as RequestUser;
+const NOW = Date.parse('2026-12-17T12:00:00.000Z');
 
-function item(overrides: Partial<GoodreadsShelfItem>): GoodreadsShelfItem {
+function pushed(overrides: Partial<GoodreadsShelfItem>): GoodreadsShelfItem {
   return {
     key: '1',
     goodreadsId: '1',
@@ -20,6 +22,36 @@ function item(overrides: Partial<GoodreadsShelfItem>): GoodreadsShelfItem {
     readAt: null,
     shelves: ['to-read'],
     bookIds: [],
+    ...overrides,
+  };
+}
+
+function stored(key: string, bookIds: number[] = []): { item: GoodreadsStoredItem; isNew: boolean } {
+  return { item: { ...pushed({ key, goodreadsId: key, bookIds }), source: 'me', firstSeenAt: '2026-12-01T00:00:00.000Z' }, isNew: false };
+}
+
+function sourceRow(overrides: Partial<GoodreadsSourceRow> = {}): GoodreadsSourceRow {
+  const at = new Date(NOW);
+  return {
+    id: 1,
+    userId: 7,
+    slug: 'me',
+    kind: 'user',
+    ref: null,
+    name: 'My shelves',
+    nameLocked: false,
+    own: true,
+    syncEngine: 'script',
+    readingStateMode: 'on',
+    baselineAt: null,
+    lastSyncedAt: null,
+    previousSyncedAt: null,
+    lastErrorCode: null,
+    lastErrorMessage: null,
+    lastErrorAt: null,
+    syncRequestedAt: null,
+    addedAt: at,
+    updatedAt: at,
     ...overrides,
   };
 }
@@ -37,244 +69,149 @@ describe('parseGoodreadsSource', () => {
   });
 });
 
+describe('pushVerdict', () => {
+  it('lets a small source shrink freely, and any source lose up to half', () => {
+    expect(pushVerdict(19, 0, false)).toBe('accept');
+    expect(pushVerdict(600, 300, false)).toBe('accept');
+  });
+
+  it('refuses a push that drops more than half of a source of 20 books or more, however often it comes, until a person confirms it', () => {
+    expect(pushVerdict(600, 0, false)).toBe('refuse');
+    expect(pushVerdict(600, 0, false)).toBe('refuse');
+    expect(pushVerdict(600, 12, true)).toBe('accept');
+  });
+});
+
 describe('GoodreadsService', () => {
-  let stored: Record<string, unknown> | null;
-  let repo: { findSnapshot: ReturnType<typeof vi.fn>; saveSnapshot: ReturnType<typeof vi.fn>; findRequests: ReturnType<typeof vi.fn> };
+  let repo: {
+    source: ReturnType<typeof vi.fn>;
+    ensureOwnSource: ReturnType<typeof vi.fn>;
+    page: ReturnType<typeof vi.fn>;
+    itemWithRelated: ReturnType<typeof vi.fn>;
+    findRequests: ReturnType<typeof vi.fn>;
+    presentBookIds: ReturnType<typeof vi.fn>;
+    replaceSource: ReturnType<typeof vi.fn>;
+    updateSource: ReturnType<typeof vi.fn>;
+    adoptName: ReturnType<typeof vi.fn>;
+    removeSource: ReturnType<typeof vi.fn>;
+    sources: ReturnType<typeof vi.fn>;
+    counts: ReturnType<typeof vi.fn>;
+  };
   let books: { findCardsByIds: ReturnType<typeof vi.fn> };
+  let scope: { visibleIdsOrAll: ReturnType<typeof vi.fn> };
   let service: GoodreadsService;
 
   beforeEach(() => {
-    stored = null;
     repo = {
-      findSnapshot: vi.fn(() => Promise.resolve(stored ? structuredClone(stored) : null)),
-      saveSnapshot: vi.fn((_userId: number, data: Record<string, unknown>) => {
-        stored = structuredClone(data);
-        return Promise.resolve();
-      }),
+      source: vi.fn(() => Promise.resolve(sourceRow())),
+      ensureOwnSource: vi.fn(() => Promise.resolve(sourceRow())),
+      page: vi.fn(() => Promise.resolve({ total: 0, items: [] })),
+      itemWithRelated: vi.fn(() => Promise.resolve(null)),
       findRequests: vi.fn(() => Promise.resolve(new Map())),
+      presentBookIds: vi.fn((ids: number[]) => Promise.resolve(new Set(ids))),
+      replaceSource: vi.fn(() => Promise.resolve('accepted')),
+      updateSource: vi.fn(() => Promise.resolve()),
+      adoptName: vi.fn(() => Promise.resolve()),
+      removeSource: vi.fn(() => Promise.resolve(true)),
+      sources: vi.fn(() => Promise.resolve([sourceRow()])),
+      counts: vi.fn(() => Promise.resolve({ sources: [], shelves: [] })),
     };
     books = { findCardsByIds: vi.fn((_user: RequestUser, ids: number[]) => Promise.resolve(ids.map((id) => ({ id }) as BookCard))) };
-    service = new GoodreadsService(repo as unknown as GoodreadsRepository, books as never);
+    scope = { visibleIdsOrAll: vi.fn(() => Promise.resolve([3])) };
+    service = new GoodreadsService(
+      repo as unknown as GoodreadsRepository,
+      repo as unknown as GoodreadsItemsRepository,
+      books as never,
+      scope as unknown as LibraryScopeService,
+    );
+    service.now = () => NOW;
   });
 
-  it('starts with only her own source and no books', async () => {
+  it('shows her own source before the first sync, without storing it', async () => {
+    repo.sources.mockResolvedValue([]);
     const overview = await service.getOverview(7);
     expect(overview.total).toBe(0);
-    expect(overview.sources.map((source) => [source.id, source.own, source.total])).toEqual([['me', true, 0]]);
+    expect(overview.sources.map((source) => [source.id, source.own, source.total, source.syncEngine])).toEqual([['me', true, 0, 'script']]);
+    expect(repo.ensureOwnSource).not.toHaveBeenCalled();
   });
 
-  it('counts each shelf and orders Goodreads shelves before custom ones', async () => {
-    await service.replaceSnapshot(7, {
-      items: [
-        item({ key: 'a', shelves: ['read', 'favourites'] }),
-        item({ key: 'b', shelves: ['to-read'] }),
-        item({ key: 'c', shelves: ['currently-reading', 'to-read'] }),
+  it('orders Goodreads shelves before custom ones, and tells who syncs each source', async () => {
+    repo.sources.mockResolvedValue([sourceRow(), sourceRow({ id: 2, slug: 'list-9', kind: 'list', own: false, name: 'List 9', syncEngine: 'app' })]);
+    repo.counts.mockResolvedValue({
+      sources: [{ sourceId: 1, total: 3, newCount: 1 }],
+      shelves: [
+        { sourceId: 1, shelf: 'favourites', total: 1, newCount: 0 },
+        { sourceId: 1, shelf: 'read', total: 1, newCount: 0 },
+        { sourceId: 1, shelf: 'currently-reading', total: 1, newCount: 1 },
       ],
     });
-    const [own] = (await service.getOverview(7)).sources;
-    expect(own?.total).toBe(3);
-    expect(own?.shelves.map((shelf) => [shelf.name, shelf.count])).toEqual([
-      ['currently-reading', 1],
-      ['to-read', 2],
-      ['read', 1],
-      ['favourites', 1],
-    ]);
-  });
-
-  it('reads a snapshot saved before sources existed as her own shelves', async () => {
-    stored = { lastSyncedAt: '2026-11-25T20:00:00.000Z', syncRequestedAt: null, items: [item({ key: 'a' })] };
     const overview = await service.getOverview(7);
-    expect(overview.sources[0]).toMatchObject({ id: 'me', total: 1, newCount: 0 });
-    const page = await service.listItems(user, { shelf: 'to-read' });
-    expect(page.items[0]).toMatchObject({ source: 'me', firstSeenAt: '2026-11-25T20:00:00.000Z', isNew: false });
-  });
-
-  it('marks only books first seen in the latest sync as new, and keeps their first-seen date', async () => {
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' })] });
-    const firstPage = await service.listItems(user, { shelf: 'to-read' });
-    expect(firstPage.items[0]?.isNew).toBe(false);
-    const firstSeenA = firstPage.items[0]?.firstSeenAt;
-
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' }), item({ key: 'b', goodreadsId: 'b', title: 'Zebra' })] });
-    const page = await service.listItems(user, { shelf: 'to-read' });
-    expect(page.items.map((row) => [row.key, row.isNew])).toEqual([
-      ['b', true],
-      ['a', false],
+    expect(overview.total).toBe(3);
+    expect(overview.sources[0]?.shelves.map((shelf) => shelf.name)).toEqual(['currently-reading', 'read', 'favourites']);
+    expect(overview.sources.map((source) => [source.id, source.syncEngine, source.total])).toEqual([
+      ['me', 'script', 3],
+      ['list-9', 'app', 0],
     ]);
-    expect(page.items[1]?.firstSeenAt).toBe(firstSeenA);
-    expect((await service.getOverview(7)).sources[0]?.newCount).toBe(1);
   });
 
-  it('keeps a book new for a week across later syncs, never the first import', async () => {
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' })] });
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' }), item({ key: 'b', goodreadsId: 'b' })] });
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' }), item({ key: 'b', goodreadsId: 'b' })] });
-    const page = await service.listItems(user, { shelf: 'to-read' });
-    expect(Object.fromEntries(page.items.map((row) => [row.key, row.isNew]))).toEqual({ a: false, b: true });
-    const b = page.items.find((row) => row.key === 'b')!;
-    const eightDaysLater = Date.parse(b.firstSeenAt) + 8 * 24 * 60 * 60 * 1000;
-    expect(isNewItem(b, { baselineAt: '2026-01-01T00:00:00.000Z' } as never, eightDaysLater)).toBe(false);
-  });
-
-  it('sorts by title and author on request, newest first by default', async () => {
-    await service.replaceSnapshot(7, {
-      items: [item({ key: 'a', title: 'Beta', authors: ['Zola'] }), item({ key: 'b', title: 'Alpha', authors: ['Yourcenar'] })],
-    });
-    expect((await service.listItems(user, { shelf: 'to-read', sort: 'title' })).items.map((row) => row.key)).toEqual(['b', 'a']);
-    expect((await service.listItems(user, { shelf: 'to-read', sort: 'author' })).items.map((row) => row.key)).toEqual(['b', 'a']);
-  });
-
-  it('filters one shelf by accent-free search', async () => {
-    await service.replaceSnapshot(7, {
-      items: [
-        item({ key: 'a', goodreadsId: 'a', title: 'Les Misérables', authors: ['Victor Hugo'] }),
-        item({ key: 'b', goodreadsId: 'b', title: 'Dune', authors: ['Frank Herbert'] }),
-      ],
-    });
-    const page = await service.listItems(user, { shelf: 'to-read', q: 'miserables', limit: 10 });
-    expect(page.total).toBe(1);
-    expect(page.items[0]?.title).toBe('Les Misérables');
-  });
-
-  it('reads one book by source and key, with its requests, cards and other books by its author', async () => {
-    repo.findRequests.mockResolvedValue(new Map([['b', { audiobook: { id: 9, status: 'pending' } }]]));
-    await service.replaceSnapshot(7, {
-      items: [
-        item({ key: 'b', goodreadsId: 'b', title: 'Dark Age (Red Rising Saga, #5)', authors: ['Pierce Brown'], bookIds: [12] }),
-        item({ key: 'a', goodreadsId: 'a', title: 'Golden Son (Red Rising Saga, #2)', authors: ['Piérce  Brown'], bookIds: [11] }),
-        item({ key: 'c', goodreadsId: 'c', title: 'Dune', authors: ['Frank Herbert'] }),
-      ],
-    });
-    const detail = await service.getItem(user, 'me', 'b');
-    expect(detail.item).toMatchObject({ key: 'b', source: 'me', request: { id: 9, status: 'pending' } });
-    expect(detail.related.map((row) => row.key)).toEqual(['a']);
-    expect(detail.cards.map((card) => card.id)).toEqual([12, 11]);
-  });
-
-  it('refuses an unknown source or key', async () => {
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' })] });
-    await expect(service.getItem(user, 'me', 'zzz')).rejects.toBeInstanceOf(NotFoundException);
-    await expect(service.getItem(user, 'list-1', 'a')).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('attaches the newest request made for a book from this page', async () => {
-    repo.findRequests.mockResolvedValue(new Map([['b', { ebook: { id: 42, status: 'pending' } }]]));
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', goodreadsId: 'a' }), item({ key: 'b', goodreadsId: 'b' })] });
-    const page = await service.listItems(user, { shelf: 'to-read', sort: 'title' });
-    expect(page.items.find((row) => row.key === 'b')?.request).toEqual({ id: 42, status: 'pending' });
-    expect(page.items.find((row) => row.key === 'a')?.request).toBeNull();
-    expect(page.items.find((row) => row.key === 'a')?.requests).toEqual({});
-  });
-
-  it('returns the ebook and the audiobook request of a book, the newer one as its request', async () => {
+  it('attaches the newest request per kind, the newer one as the row request', async () => {
+    repo.page.mockResolvedValue({ total: 2, items: [stored('a'), stored('b')] });
     repo.findRequests.mockResolvedValue(new Map([['b', { ebook: { id: 42, status: 'pending' }, audiobook: { id: 57, status: 'approved' } }]]));
-    await service.replaceSnapshot(7, { items: [item({ key: 'b', goodreadsId: 'b' })] });
-    const [row] = (await service.listItems(user, { shelf: 'to-read' })).items;
-    expect(row?.requests).toEqual({ ebook: { id: 42, status: 'pending' }, audiobook: { id: 57, status: 'approved' } });
-    expect(row?.request).toEqual({ id: 57, status: 'approved' });
-  });
-
-  it('sends no cards and asks for none when nothing on the page is owned', async () => {
-    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
     const page = await service.listItems(user, { shelf: 'to-read' });
-    expect(page.cards).toEqual([]);
-    expect(books.findCardsByIds).not.toHaveBeenCalled();
+    expect(page.items.find((row) => row.key === 'b')?.request).toEqual({ id: 57, status: 'approved' });
+    expect(page.items.find((row) => row.key === 'a')).toMatchObject({ request: null, requests: {} });
   });
 
   it('asks for the cards of every owned copy on the page once, in row order, as the caller', async () => {
-    await service.replaceSnapshot(7, {
-      items: [
-        item({ key: 'a', goodreadsId: 'a', title: 'Alpha', bookIds: [2444, 2611, 4124] }),
-        item({ key: 'b', goodreadsId: 'b', title: 'Beta', bookIds: [2611, 9] }),
-        item({ key: 'c', goodreadsId: 'c', title: 'Gamma' }),
-      ],
-    });
-    const page = await service.listItems(user, { shelf: 'to-read', sort: 'title' });
+    repo.page.mockResolvedValue({ total: 3, items: [stored('a', [2444, 2611, 4124]), stored('b', [2611, 9]), stored('c')] });
+    const page = await service.listItems(user, { shelf: 'to-read' });
     expect(books.findCardsByIds).toHaveBeenCalledTimes(1);
     expect(books.findCardsByIds).toHaveBeenCalledWith(user, [2444, 2611, 4124, 9]);
     expect(page.cards.map((card) => card.id)).toEqual([2444, 2611, 4124, 9]);
   });
 
-  it('leaves out copies the library no longer returns, without failing the page', async () => {
-    books.findCardsByIds.mockResolvedValue([{ id: 2611 } as BookCard]);
-    await service.replaceSnapshot(7, { items: [item({ key: 'a', bookIds: [2444, 2611] })] });
-    const page = await service.listItems(user, { shelf: 'to-read' });
-    expect(page.cards.map((card) => card.id)).toEqual([2611]);
-    expect(page.items[0]?.bookIds).toEqual([2444, 2611]);
+  it('sends no cards and asks for none when nothing on the page is owned', async () => {
+    repo.page.mockResolvedValue({ total: 1, items: [stored('a')] });
+    expect((await service.listItems(user, { shelf: 'to-read' })).cards).toEqual([]);
+    expect(books.findCardsByIds).not.toHaveBeenCalled();
   });
 
-  it('caps the cards of one page at 400 copies, keeping the first ones', async () => {
-    const items = Array.from({ length: 150 }, (_, index) => {
-      const n = String(index).padStart(3, '0');
-      return item({ key: `k${n}`, goodreadsId: `k${n}`, title: `Book ${n}`, bookIds: [index * 3 + 1, index * 3 + 2, index * 3 + 3] });
+  it('refuses an unknown source or key', async () => {
+    repo.source.mockResolvedValue(null);
+    await expect(service.getItem(user, 'list-1', 'a')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.listItems(user, { source: 'list-1', shelf: 'list' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('keeps only copies that are present books in libraries the user may see', async () => {
+    repo.presentBookIds.mockResolvedValue(new Set([3]));
+    await service.replaceSnapshot(user, {
+      items: [pushed({ key: 'a', bookIds: [3, 3, 99], shelves: ['read', 'read'], rating: 0, readAt: '2024-05-01' })],
     });
-    await service.replaceSnapshot(7, { items });
-    const page = await service.listItems(user, { shelf: 'to-read', sort: 'title', limit: 200 });
-    expect(page.items).toHaveLength(150);
-    const asked = books.findCardsByIds.mock.calls[0]?.[1] as number[];
-    expect(asked).toHaveLength(400);
-    expect(asked[0]).toBe(1);
-    expect(asked[399]).toBe(400);
-    expect(page.cards).toHaveLength(400);
+    expect(repo.presentBookIds).toHaveBeenCalledWith([3, 99], [3]);
+    const sent = repo.replaceSource.mock.calls[0]?.[2] as IncomingItem[];
+    expect(sent).toEqual([expect.objectContaining({ key: 'a', bookIds: [3], shelves: ['read'], rating: null, readAt: '2024-05-01' })]);
   });
 
-  it('follows a list, keeps its books apart, and removes them with the source', async () => {
-    const added = await service.addSource(7, { url: 'https://www.goodreads.com/list/show/264.Books_That_Everyone_Should_Read' });
-    expect(added.syncRequestedAt).not.toBeNull();
-    expect(added.sources.map((source) => [source.id, source.kind, source.name])).toEqual([
-      ['me', 'user', 'My shelves'],
-      ['list-264', 'list', 'List 264'],
-    ]);
-    await service.replaceSnapshot(7, {
-      source: 'list-264',
-      sourceName: 'Books That Everyone Should Read',
-      items: [item({ key: 'x', shelves: ['list'] })],
-    });
-    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
-    const overview = await service.getOverview(7);
-    expect(overview.sources.map((source) => [source.name, source.total])).toEqual([
-      ['My shelves', 1],
-      ['Books That Everyone Should Read', 1],
-    ]);
-    expect((await service.listItems(user, { source: 'list-264', shelf: 'list' })).total).toBe(1);
-
-    const removed = await service.removeSource(7, 'list-264');
-    expect(removed.sources.map((source) => source.id)).toEqual(['me']);
-    expect(removed.total).toBe(1);
+  it('records a failed sync without touching the books it had', async () => {
+    await service.replaceSnapshot(user, { error: 'HTTP 503' });
+    expect(repo.replaceSource).not.toHaveBeenCalled();
+    expect(repo.updateSource).toHaveBeenCalledWith(1, expect.objectContaining({ lastErrorMessage: 'HTTP 503' }));
   });
 
-  it('keeps a renamed source name across syncs', async () => {
-    await service.addSource(7, { url: '42' });
-    await service.renameSource(7, 'user-42', 'Alice');
-    await service.replaceSnapshot(7, { source: 'user-42', sourceName: 'alice_reads', items: [] });
-    expect((await service.getOverview(7)).sources[1]?.name).toBe('Alice');
+  it('answers 422 when the push looks like a broken page, so the script records the error', async () => {
+    repo.replaceSource.mockResolvedValue('refused');
+    await expect(service.replaceSnapshot(user, { items: [] })).rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 
-  it('refuses duplicates, her own account, and removing her own shelves', async () => {
-    await service.replaceSnapshot(7, { sourceRef: '152291144', items: [] });
-    await expect(service.addSource(7, { url: '152291144' })).rejects.toBeInstanceOf(ConflictException);
-    await service.addSource(7, { url: '42' });
-    await expect(service.addSource(7, { url: 'https://www.goodreads.com/user/show/42-x' })).rejects.toBeInstanceOf(ConflictException);
+  it('refuses a push for a source the app syncs, so the script and the app never both write it', async () => {
+    repo.source.mockResolvedValue(sourceRow({ id: 2, slug: 'list-9', own: false, syncEngine: 'app' }));
+    await expect(service.replaceSnapshot(user, { source: 'list-9', items: [] })).rejects.toBeInstanceOf(ConflictException);
+    expect(repo.replaceSource).not.toHaveBeenCalled();
+  });
+
+  it('refuses removing her own shelves, and her own account as a followed member', async () => {
     await expect(service.removeSource(7, 'me')).rejects.toBeInstanceOf(BadRequestException);
-  });
-
-  it('records a failed sync without dropping the books it had', async () => {
-    await service.replaceSnapshot(7, { items: [item({ key: 'a' })] });
-    await service.replaceSnapshot(7, { error: 'HTTP 503' });
-    const [own] = (await service.getOverview(7)).sources;
-    expect(own).toMatchObject({ total: 1, lastError: 'HTTP 503' });
-  });
-
-  it('keeps a pending sync request across a snapshot replace', async () => {
-    await service.requestSync(7);
-    const requestedAt = (await service.getOverview(7)).syncRequestedAt;
-    expect(requestedAt).not.toBeNull();
-    await service.replaceSnapshot(7, { items: [item({ rating: 0, shelves: ['read', 'read'], bookIds: [3, 3] })] });
-    expect((await service.getOverview(7)).syncRequestedAt).toBe(requestedAt);
-    const page = await service.listItems(user, { shelf: 'read' });
-    expect(page.items[0]).toMatchObject({ rating: null, shelves: ['read'], bookIds: [3] });
+    repo.source.mockResolvedValueOnce(sourceRow({ ref: '424242' }));
+    await expect(service.addSource(7, { url: '424242' })).rejects.toBeInstanceOf(ConflictException);
   });
 });

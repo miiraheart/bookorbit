@@ -15,6 +15,8 @@ export const GOODREADS_CARD_CAP = 400;
 
 export type GoodreadsSourceKind = "user" | "list";
 
+export type GoodreadsSyncEngine = "script" | "app";
+
 /** One followed Goodreads source: her own account, another member's public shelves, or a Listopia list. */
 export interface GoodreadsSource {
   id: string;
@@ -25,9 +27,11 @@ export interface GoodreadsSource {
   own: boolean;
   addedAt: string;
   lastSyncedAt: string | null;
-  /** The sync before the last one: books first seen after it are new. */
+  /** The sync before the last one. */
   previousSyncedAt: string | null;
   lastError: string | null;
+  /** Who reads this source from Goodreads while the sync moves into the app: the cron script, or the app. */
+  syncEngine: GoodreadsSyncEngine;
 }
 
 /** One book on a source's shelves, as the sync job reads them. A book on several shelves is one item. */
@@ -118,6 +122,8 @@ export interface ReplaceGoodreadsSnapshotPayload {
   sourceName?: string | null;
   /** Fills in her own account id the first time the job runs. */
   sourceRef?: string | null;
+  /** A person confirmed that Goodreads really dropped most of this source's books. The sync job never sends it. */
+  confirmDrop?: boolean;
 }
 
 export interface AddGoodreadsSourcePayload {

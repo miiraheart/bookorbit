@@ -1331,6 +1331,20 @@
       "when": 1797539446985,
       "tag": "0189_fork_goodreads_pace",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797548858610,
+      "tag": "0190_fork_goodreads_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797548861235,
+      "tag": "0191_fork_goodreads_move_snapshot",
+      "breakpoints": true
     }
   ]
 }
