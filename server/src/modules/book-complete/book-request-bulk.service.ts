@@ -8,7 +8,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
+import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS, parseSeriesIndex } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
   BulkRequestAction,
@@ -390,12 +390,14 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   private work(payload: BulkRequestItemPayload) {
+    // A batch stored before fractions were kept holds the position as a number.
+    const seriesIndex = parseSeriesIndex(payload.seriesIndex);
     return {
       title: payload.title,
       ...(payload.subtitle ? { subtitle: payload.subtitle } : {}),
       ...(payload.authors?.length ? { authors: payload.authors } : {}),
       ...(payload.seriesName ? { seriesName: payload.seriesName } : {}),
-      ...(payload.seriesIndex !== undefined ? { seriesIndex: payload.seriesIndex } : {}),
+      ...(seriesIndex !== null ? { seriesIndex } : {}),
       ...(payload.isbn10 ? { isbn10: payload.isbn10 } : {}),
       ...(payload.isbn13 ? { isbn13: payload.isbn13 } : {}),
       ...(payload.publishedYear !== undefined ? { publishedYear: payload.publishedYear } : {}),

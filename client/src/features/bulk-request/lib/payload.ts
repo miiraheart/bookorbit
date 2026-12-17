@@ -1,5 +1,12 @@
-import type { BookRequestMediaKind, BulkRequestDestination, BulkRequestItemPayload, GoodreadsShelfItem, MetadataCandidate } from '@bookorbit/types'
-import { candidateTitle, normalizeCoverUrl, requestSeriesIndex } from '@/features/book-requests/composables/useRequestSubmission'
+import {
+  parseSeriesIndex,
+  type BookRequestMediaKind,
+  type BulkRequestDestination,
+  type BulkRequestItemPayload,
+  type GoodreadsShelfItem,
+  type MetadataCandidate,
+} from '@bookorbit/types'
+import { candidateTitle, normalizeCoverUrl } from '@/features/book-requests/composables/useRequestSubmission'
 import { goodreadsWork } from '@/features/goodreads/api/goodreads.api'
 
 /**
@@ -31,15 +38,9 @@ export interface LibraryBookLike {
   seriesIndex?: number | string | null
 }
 
-/** A request names a whole series position only: "1.5" or "1-2" is left out, as the request form leaves it. */
-function wholeIndex(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined || value === '') return null
-  const number = Number(value)
-  return Number.isInteger(number) && number >= 0 ? number : null
-}
-
 export function libraryBookPayload(book: LibraryBookLike): BulkRequestItemPayload {
   const authors = (book.authors ?? []).map((author) => (typeof author === 'string' ? author : author.name)).filter(Boolean)
+  const seriesIndex = parseSeriesIndex(book.seriesIndex)
   return {
     key: `book-${book.id}`,
     title: book.title?.trim() || `#${book.id}`,
@@ -48,7 +49,7 @@ export function libraryBookPayload(book: LibraryBookLike): BulkRequestItemPayloa
     ...(book.isbn13 ? { isbn13: book.isbn13 } : {}),
     ...(book.language ? { language: book.language } : {}),
     ...(book.seriesName ? { seriesName: book.seriesName } : {}),
-    ...(wholeIndex(book.seriesIndex) !== null ? { seriesIndex: wholeIndex(book.seriesIndex)! } : {}),
+    ...(seriesIndex !== null ? { seriesIndex } : {}),
   }
 }
 
@@ -66,7 +67,7 @@ export function candidatePayload(
     destinations?: Partial<Record<BookRequestMediaKind, BulkRequestDestination>>
   },
 ): BulkRequestItemPayload {
-  const seriesIndex = requestSeriesIndex(candidate)
+  const seriesIndex = parseSeriesIndex(candidate.seriesIndex)
   const coverUrl = normalizeCoverUrl(extra.coverUrl)
   return {
     key,
@@ -74,7 +75,7 @@ export function candidatePayload(
     ...(candidate.subtitle ? { subtitle: candidate.subtitle } : {}),
     ...(candidate.authors?.length ? { authors: candidate.authors } : {}),
     ...(candidate.seriesName ? { seriesName: candidate.seriesName } : {}),
-    ...(seriesIndex !== null && seriesIndex >= 0 ? { seriesIndex } : {}),
+    ...(seriesIndex !== null ? { seriesIndex } : {}),
     ...(extra.isbn13 ? { isbn13: extra.isbn13 } : {}),
     ...(candidate.publishedYear != null ? { publishedYear: candidate.publishedYear } : {}),
     ...(extra.language ? { language: extra.language } : {}),

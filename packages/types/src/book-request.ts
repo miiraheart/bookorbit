@@ -1,4 +1,5 @@
 import type { BookRequestDownloadItem } from "./download-client";
+import type { SeriesIndex } from "./series-index";
 import { AUDIO_FORMAT_LIST, COMIC_FORMAT_LIST, EBOOK_FORMAT_LIST } from "./book";
 
 /** What a book can be requested as: an ebook or an audiobook, alone or as a pair. */
@@ -433,7 +434,7 @@ export interface BookRequestWorkSnapshot {
   subtitle: string | null;
   authors: string[];
   seriesName: string | null;
-  seriesIndex: number | null;
+  seriesIndex: SeriesIndex | null;
   isbn10: string | null;
   isbn13: string | null;
   publishedYear: number | null;

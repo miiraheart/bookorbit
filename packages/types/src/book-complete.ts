@@ -1,4 +1,5 @@
 import type { BookRequestMediaKind, BookRequestStatus } from "./book-request";
+import type { SeriesIndex } from "./series-index";
 
 /**
  * Asking for many books at once, and asking for a book "complete": its ebook and its audiobook,
@@ -32,7 +33,7 @@ export interface BulkRequestItemPayload {
   subtitle?: string;
   authors?: string[];
   seriesName?: string;
-  seriesIndex?: number;
+  seriesIndex?: SeriesIndex;
   isbn10?: string;
   isbn13?: string;
   publishedYear?: number;
