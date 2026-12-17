@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   date,
   index,
@@ -748,3 +749,46 @@ export const readerPreferences = pgTable(
 
 export type ReaderPreference = typeof readerPreferences.$inferSelect;
 export type NewReaderPreference = typeof readerPreferences.$inferInsert;
+
+/**
+ * When each setting of a book's reader preferences last changed, and when they were last reset, in
+ * ms. Saves arrive out of order (tabs, devices, retries), so the server keeps per setting the change
+ * with the latest time (`applyTimedChange` in @bookorbit/types). Kept apart from `reader_preferences`
+ * so a reset or an emptied row keeps its times without leaving a settings row behind. Every save
+ * locks this row first, which is why it exists even when the settings row does not.
+ */
+export const readerPreferenceClocks = pgTable(
+  'reader_preference_clocks',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bookFileId: integer('book_file_id')
+      .notNull()
+      .references(() => bookFiles.id, { onDelete: 'cascade' }),
+    resetAt: bigint('reset_at', { mode: 'number' }),
+    keyTimes: jsonb('key_times').$type<Record<string, number>>().notNull().default({}),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bookFileId] }), index('reader_preference_clocks_book_file_id_idx').on(t.bookFileId)],
+);
+
+export type ReaderPreferenceClock = typeof readerPreferenceClocks.$inferSelect;
+
+/** The same for a format's default settings. */
+export const readerDefaultClocks = pgTable(
+  'reader_default_clocks',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    formatGroup: varchar('format_group', { length: 10 }).notNull(),
+    resetAt: bigint('reset_at', { mode: 'number' }),
+    keyTimes: jsonb('key_times').$type<Record<string, number>>().notNull().default({}),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.formatGroup] }),
+    check('reader_default_clocks_format_group_chk', sql`${t.formatGroup} in ('epub', 'pdf', 'cbx', 'audio')`),
+  ],
+);
+
+export type ReaderDefaultClock = typeof readerDefaultClocks.$inferSelect;

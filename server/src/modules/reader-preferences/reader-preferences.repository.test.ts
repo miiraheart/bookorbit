@@ -1,124 +1,203 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 
+import * as schema from '../../db/schema';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
+import type { StoredInOrder, WrittenInOrder } from './reader-settings-ordering';
 
 const dialect = new PgDialect();
-
-/**
- * A patch has to merge inside one statement. These tests render the statement the repository
- * builds, because "does the stored row keep the keys nobody sent" is a property of the SQL, not of
- * anything a mocked call argument can show.
- */
-function makeDb() {
-  const captured: { values?: unknown; conflictSet?: unknown; deleteWhere?: unknown } = {};
-
-  const insertChain = {
-    values: vi.fn((value: unknown) => {
-      captured.values = value;
-      return insertChain;
-    }),
-    onConflictDoUpdate: vi.fn((config: { set: unknown }) => {
-      captured.conflictSet = config.set;
-      return Promise.resolve();
-    }),
-  };
-
-  const deleteChain = {
-    where: vi.fn((where: unknown) => {
-      captured.deleteWhere = where;
-      return Promise.resolve();
-    }),
-  };
-
-  const db = {
-    insert: vi.fn(() => insertChain),
-    delete: vi.fn(() => deleteChain),
-  };
-
-  return { db, captured, insertChain, deleteChain };
-}
 
 function render(fragment: unknown) {
   return dialect.sqlToQuery(fragment as never);
 }
 
-describe('ReaderPreferencesRepository', () => {
-  describe('patchDefault', () => {
-    it('merges the patch over the stored row instead of replacing it', async () => {
-      const { db, captured } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+type Step =
+  | { op: 'insert'; table: unknown; values: unknown; conflict: { target: unknown; set: Record<string, unknown> }; returning: unknown }
+  | { op: 'read'; where: unknown }
+  | { op: 'delete'; table: unknown; where: unknown }
+  | { op: 'update'; table: unknown; set: unknown; where: unknown };
 
-      await repo.patchDefault(4, 'epub', { fontSize: 16, isDark: false }, { isDark: true });
+interface StoredRow {
+  settings: Record<string, unknown>;
+  updatedAt: Date;
+}
 
-      const onConflict = render((captured.conflictSet as { settings: unknown }).settings);
-      expect(onConflict.sql).toBe('($1::jsonb || "reader_default_preferences"."settings") || $2::jsonb');
-      expect(onConflict.params).toEqual([JSON.stringify({ fontSize: 16, isDark: false }), JSON.stringify({ isDark: true })]);
-    });
+/**
+ * A transaction that records every statement in the order it was built, so the tests can show the
+ * clock row is locked before anything is read and updated after everything else.
+ */
+function makeDb(clockRow: { resetAt: number | null; keyTimes: Record<string, number> }, settingsRow: StoredRow | undefined) {
+  const steps: Step[] = [];
 
-    it('seeds a brand new row from the built-in defaults plus the patch, so it stays a full object', async () => {
-      const { db, captured } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+  const tx = {
+    insert: vi.fn((table: unknown) => ({
+      values: (values: unknown) => ({
+        onConflictDoUpdate: (conflict: { target: unknown; set: Record<string, unknown> }) => {
+          const step: Step = { op: 'insert', table, values, conflict, returning: undefined };
+          steps.push(step);
+          return {
+            returning: (fields: unknown) => {
+              step.returning = fields;
+              return Promise.resolve([clockRow]);
+            },
+            then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(undefined).then(resolve, reject),
+          };
+        },
+      }),
+    })),
+    query: {
+      readerPreferences: {
+        findFirst: vi.fn((config: { where: unknown }) => {
+          steps.push({ op: 'read', where: config.where });
+          return Promise.resolve(settingsRow);
+        }),
+      },
+      readerDefaultPreferences: {
+        findFirst: vi.fn((config: { where: unknown }) => {
+          steps.push({ op: 'read', where: config.where });
+          return Promise.resolve(settingsRow);
+        }),
+      },
+    },
+    delete: vi.fn((table: unknown) => ({
+      where: (where: unknown) => {
+        steps.push({ op: 'delete', table, where });
+        return Promise.resolve();
+      },
+    })),
+    update: vi.fn((table: unknown) => ({
+      set: (set: unknown) => ({
+        where: (where: unknown) => {
+          steps.push({ op: 'update', table, set, where });
+          return Promise.resolve();
+        },
+      }),
+    })),
+  };
 
-      await repo.patchDefault(4, 'epub', { fontSize: 16, isDark: false }, { isDark: true });
+  const db = { transaction: vi.fn(async (run: (t: typeof tx) => Promise<unknown>) => run(tx)) };
+  return { db, tx, steps };
+}
 
-      const insert = render((captured.values as { settings: unknown }).settings);
-      expect(insert.sql).toBe('$1::jsonb || $2::jsonb');
-      expect(insert.params).toEqual([JSON.stringify({ fontSize: 16, isDark: false }), JSON.stringify({ isDark: true })]);
-    });
+const CLOCK = { resetAt: 1_700_000_000_000, keyTimes: { isDark: 1_700_000_000_500 } };
+const NEXT_CLOCK = { resetAt: 1_700_000_000_000, keyTimes: { isDark: 1_700_000_000_500, fontSize: 1_700_000_001_000 } };
+const ROW_CHANGED = new Date(1_700_000_000_700);
+
+const cases = [
+  {
+    name: 'savePreferenceInOrder',
+    save: (repo: ReaderPreferencesRepository, decide: (stored: StoredInOrder) => WrittenInOrder) => repo.savePreferenceInOrder(4, 88, decide),
+    clockTable: schema.readerPreferenceClocks,
+    settingsTable: schema.readerPreferences,
+    clockIds: { userId: 4, bookFileId: 88 },
+    clockTarget: [schema.readerPreferenceClocks.userId, schema.readerPreferenceClocks.bookFileId],
+    settingsTarget: [schema.readerPreferences.userId, schema.readerPreferences.bookFileId],
+    idParams: [4, 88],
+    tableName: 'reader_preferences',
+    clockTableName: 'reader_preference_clocks',
+  },
+  {
+    name: 'saveDefaultInOrder',
+    save: (repo: ReaderPreferencesRepository, decide: (stored: StoredInOrder) => WrittenInOrder) => repo.saveDefaultInOrder(4, 'epub', decide),
+    clockTable: schema.readerDefaultClocks,
+    settingsTable: schema.readerDefaultPreferences,
+    clockIds: { userId: 4, formatGroup: 'epub' },
+    clockTarget: [schema.readerDefaultClocks.userId, schema.readerDefaultClocks.formatGroup],
+    settingsTarget: [schema.readerDefaultPreferences.userId, schema.readerDefaultPreferences.formatGroup],
+    idParams: [4, 'epub'],
+    tableName: 'reader_default_preferences',
+    clockTableName: 'reader_default_clocks',
+  },
+];
+
+describe.each(cases)('ReaderPreferencesRepository.$name', (c) => {
+  it('creates and locks the clock row first, with a no-op conflict update so the row is returned and locked', async () => {
+    const { db, steps } = makeDb(CLOCK, undefined);
+    const repo = new ReaderPreferencesRepository(db as never);
+
+    await c.save(repo, () => ({ settings: null, clock: CLOCK }));
+
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    const first = steps[0];
+    if (first?.op !== 'insert') throw new Error('expected the clock insert first');
+    expect(first.table).toBe(c.clockTable);
+    expect(first.values).toEqual(c.clockIds);
+    expect(first.conflict.target).toEqual(c.clockTarget);
+    expect(Object.keys(first.conflict.set)).toEqual(['userId']);
+    expect(render(first.conflict.set.userId).sql).toBe('excluded.user_id');
+    expect(first.returning).toEqual({ resetAt: c.clockTable.resetAt, keyTimes: c.clockTable.keyTimes });
   });
 
-  describe('patchPreference', () => {
-    it('removes the unset keys and merges the set keys in one statement', async () => {
-      const { db, captured } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+  it('reads the settings row after the lock and hands decide what was read', async () => {
+    const { db, steps } = makeDb(CLOCK, { settings: { isDark: true }, updatedAt: ROW_CHANGED });
+    const repo = new ReaderPreferencesRepository(db as never);
+    const decide = vi.fn((stored: StoredInOrder): WrittenInOrder => ({ settings: stored.settings, clock: stored.clock }));
 
-      await repo.patchPreference(4, 88, { isDark: true }, ['themeName', 'lineHeight']);
+    await c.save(repo, decide);
 
-      const onConflict = render((captured.conflictSet as { settings: unknown }).settings);
-      expect(onConflict.sql).toBe('("reader_preferences"."settings" - ARRAY[$1, $2]::text[]) || $3::jsonb');
-      expect(onConflict.params).toEqual(['themeName', 'lineHeight', JSON.stringify({ isDark: true })]);
-    });
+    expect(steps.map((step) => step.op).slice(0, 2)).toEqual(['insert', 'read']);
+    const read = steps[1];
+    if (read?.op !== 'read') throw new Error('expected a read');
+    const where = render(read.where);
+    expect(where.sql).toContain(`"${c.tableName}"."user_id" = $1`);
+    expect(where.params).toEqual(c.idParams);
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(decide).toHaveBeenCalledWith({ settings: { isDark: true }, rowChangedAt: ROW_CHANGED.getTime(), clock: CLOCK });
+  });
 
-    it('keeps an empty unset list valid rather than dropping the operator', async () => {
-      const { db, captured } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+  it('hands decide no settings and no row time when there is no settings row', async () => {
+    const { db } = makeDb(CLOCK, undefined);
+    const repo = new ReaderPreferencesRepository(db as never);
+    const decide = vi.fn((): WrittenInOrder => ({ settings: null, clock: CLOCK }));
 
-      await repo.patchPreference(4, 88, { isDark: true }, []);
+    await c.save(repo, decide);
 
-      const onConflict = render((captured.conflictSet as { settings: unknown }).settings);
-      expect(onConflict.sql).toBe('("reader_preferences"."settings" - ARRAY[]::text[]) || $1::jsonb');
-    });
+    expect(decide).toHaveBeenCalledWith({ settings: null, rowChangedAt: null, clock: CLOCK });
+  });
 
-    it('never strips nulls, because a null fontFamily is a value', async () => {
-      const { db, captured } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+  it('deletes the settings row when nothing is kept, then writes the clock', async () => {
+    const { db, steps } = makeDb(CLOCK, { settings: { isDark: true }, updatedAt: ROW_CHANGED });
+    const repo = new ReaderPreferencesRepository(db as never);
+    const next: WrittenInOrder = { settings: null, clock: NEXT_CLOCK };
 
-      await repo.patchPreference(4, 88, { fontFamily: null }, []);
+    const result = await c.save(repo, () => next);
 
-      const onConflict = render((captured.conflictSet as { settings: unknown }).settings);
-      expect(onConflict.sql).not.toContain('jsonb_strip_nulls');
-      expect(onConflict.params).toContain(JSON.stringify({ fontFamily: null }));
-    });
+    expect(steps.map((step) => step.op)).toEqual(['insert', 'read', 'delete', 'update']);
+    const del = steps[2];
+    if (del?.op !== 'delete') throw new Error('expected a delete');
+    expect(del.table).toBe(c.settingsTable);
+    expect(render(del.where).params).toEqual(c.idParams);
+    expect(result).toBe(next);
+  });
 
-    it('deletes the row once its last key is unset', async () => {
-      const { db, captured, deleteChain } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+  it('upserts the kept settings, then writes the clock', async () => {
+    const { db, steps } = makeDb(CLOCK, undefined);
+    const repo = new ReaderPreferencesRepository(db as never);
+    const next: WrittenInOrder = { settings: { isDark: true, fontSize: 20 }, clock: NEXT_CLOCK };
 
-      await repo.patchPreference(4, 88, {}, ['isDark']);
+    const result = await c.save(repo, () => next);
 
-      expect(db.delete).toHaveBeenCalledTimes(1);
-      expect(deleteChain.where).toHaveBeenCalledTimes(1);
-      expect(render(captured.deleteWhere).sql).toContain(`"reader_preferences"."settings" = '{}'::jsonb`);
-    });
+    expect(steps.map((step) => step.op)).toEqual(['insert', 'read', 'insert', 'update']);
+    const upsert = steps[2];
+    if (upsert?.op !== 'insert') throw new Error('expected an insert');
+    expect(upsert.table).toBe(c.settingsTable);
+    expect(upsert.values).toEqual({ ...c.clockIds, settings: { isDark: true, fontSize: 20 }, updatedAt: expect.any(Date) });
+    expect(upsert.conflict.target).toEqual(c.settingsTarget);
+    expect(upsert.conflict.set).toEqual({ settings: { isDark: true, fontSize: 20 }, updatedAt: expect.any(Date) });
+    expect(result).toBe(next);
+  });
 
-    it('reads nothing before writing, so a concurrent patch cannot lose a field', async () => {
-      const { db } = makeDb();
-      const repo = new ReaderPreferencesRepository(db as never);
+  it('writes the clock decide returned last, on the clock row of the same ids', async () => {
+    const { db, steps } = makeDb(CLOCK, undefined);
+    const repo = new ReaderPreferencesRepository(db as never);
 
-      await repo.patchPreference(4, 88, { isDark: true }, ['themeName']);
+    await c.save(repo, () => ({ settings: { isDark: true }, clock: NEXT_CLOCK }));
 
-      expect(db).not.toHaveProperty('select');
-      expect(db.insert).toHaveBeenCalledTimes(1);
-    });
+    const last = steps.at(-1);
+    if (last?.op !== 'update') throw new Error('expected the clock update last');
+    expect(last.table).toBe(c.clockTable);
+    expect(last.set).toEqual({ resetAt: NEXT_CLOCK.resetAt, keyTimes: NEXT_CLOCK.keyTimes });
+    const where = render(last.where);
+    expect(where.sql).toContain(`"${c.clockTableName}"."user_id" = $1`);
+    expect(where.params).toEqual(c.idParams);
   });
 });

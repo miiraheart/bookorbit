@@ -27,6 +27,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { EPUB_COMFORT_SCHEMA_SHAPE } from './reader-comfort.schema';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
+import { orderedPatch, orderedPut, orderedReset, type OrderScope, type RequestClock } from './reader-settings-ordering';
 
 const VALID_FORMAT_GROUPS = Object.keys(READER_GROUP_DEFAULTS) as ReaderFormatGroup[];
 const VALID_FORMAT_GROUPS_SET = new Set(VALID_FORMAT_GROUPS);
@@ -152,6 +153,16 @@ function normalizeFormatGroup(formatGroup: string): ReaderFormatGroup {
   return normalized as ReaderFormatGroup;
 }
 
+/**
+ * A full save from an older client that predates the comfort keys would otherwise wipe the reader's
+ * read-along settings and colour themes, so stored comfort keys the body omits are kept.
+ */
+const BOOK_SCOPE: OrderScope = { legacyTimes: true, builtin: null, keepOmitted: COMFORT_KEYS };
+
+function defaultsScope(group: ReaderFormatGroup): OrderScope {
+  return { legacyTimes: false, builtin: builtinDefaultsFor(group), keepOmitted: COMFORT_KEYS };
+}
+
 @Injectable()
 export class ReaderPreferencesService {
   constructor(
@@ -190,16 +201,36 @@ export class ReaderPreferencesService {
     return this.repo.findPreference(user.id, bookFileId);
   }
 
-  async upsertPreference(user: RequestUser, bookFileId: number, settings: Record<string, unknown>) {
-    const file = await this.bookService.verifyFileAccess(bookFileId, user);
-    const formatGroup = getFormatGroup(file.format ?? '');
-    const validatedSettings = this.validatePartialSettings(formatGroup, settings);
-    await this.repo.upsertPreference(user.id, bookFileId, validatedSettings);
+  /** Validates the change times: one for every key changed, or none at all (an older client). */
+  private validateTimes(keys: string[], times: Record<string, unknown> | undefined): Record<string, number> | undefined {
+    if (times === undefined) return undefined;
+    const timed = Object.keys(times);
+    const valid = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 1;
+    if (timed.length !== keys.length || keys.some((key) => !Object.hasOwn(times, key) || !valid(times[key]))) {
+      throw new BadRequestException('Reader settings "times" must give one positive whole number of ms for every key in "set" and "unset"');
+    }
+    return Object.fromEntries(keys.map((key) => [key, times[key] as number]));
   }
 
-  async patchPreference(user: RequestUser, bookFileId: number, set?: Record<string, unknown>, unset?: string[]) {
+  private async bookScope(user: RequestUser, bookFileId: number): Promise<ReaderFormatGroup> {
     const file = await this.bookService.verifyFileAccess(bookFileId, user);
-    const formatGroup = getFormatGroup(file.format ?? '');
+    return getFormatGroup(file.format ?? '');
+  }
+
+  async upsertPreference(user: RequestUser, bookFileId: number, settings: Record<string, unknown>, request: RequestClock) {
+    const formatGroup = await this.bookScope(user, bookFileId);
+    const validatedSettings = this.validatePartialSettings(formatGroup, settings);
+    await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) => orderedPut(stored, validatedSettings, request, BOOK_SCOPE));
+  }
+
+  async patchPreference(
+    user: RequestUser,
+    bookFileId: number,
+    change: { set?: Record<string, unknown>; unset?: string[]; times?: Record<string, unknown> },
+    request: RequestClock,
+  ): Promise<Record<string, unknown> | null> {
+    const formatGroup = await this.bookScope(user, bookFileId);
+    const { set, unset } = change;
 
     const hasSet = !!set && Object.keys(set).length > 0;
     const hasUnset = !!unset && unset.length > 0;
@@ -214,52 +245,51 @@ export class ReaderPreferencesService {
     if (conflicting.length > 0) {
       throw new BadRequestException(`Reader preference patch sets and unsets the same key: ${conflicting.join(', ')}`);
     }
+    const times = this.validateTimes([...Object.keys(validatedSet), ...validatedUnset], change.times);
 
-    await this.repo.patchPreference(user.id, bookFileId, validatedSet, validatedUnset);
+    const written = await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) =>
+      orderedPatch(stored, { set: validatedSet, unset: validatedUnset, times }, request, BOOK_SCOPE),
+    );
+    return written.settings;
   }
 
-  async deletePreference(user: RequestUser, bookFileId: number) {
+  async deletePreference(user: RequestUser, bookFileId: number, changedAt: number | undefined, request: RequestClock) {
     await this.bookService.verifyFileAccess(bookFileId, user);
-    await this.repo.deletePreference(user.id, bookFileId);
+    await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) => orderedReset(stored, changedAt, request, BOOK_SCOPE));
   }
 
   async getAllDefaults(userId: number) {
     return this.repo.findAllDefaults(userId);
   }
 
-  async upsertDefault(userId: number, formatGroup: string, settings: Record<string, unknown>) {
+  async upsertDefault(userId: number, formatGroup: string, settings: Record<string, unknown>, request: RequestClock) {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
     const validatedSettings = this.validateSettings(normalizedGroup, settings, false);
-    await this.repo.upsertDefault(userId, normalizedGroup, await this.keepStoredComfort(userId, normalizedGroup, validatedSettings));
+    await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) =>
+      orderedPut(stored, validatedSettings, request, defaultsScope(normalizedGroup)),
+    );
   }
 
-  async patchDefault(userId: number, formatGroup: string, set?: Record<string, unknown>) {
+  async patchDefault(
+    userId: number,
+    formatGroup: string,
+    change: { set?: Record<string, unknown>; times?: Record<string, unknown> },
+    request: RequestClock,
+  ): Promise<Record<string, unknown> | null> {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
-    if (!set || Object.keys(set).length === 0) {
+    if (!change.set || Object.keys(change.set).length === 0) {
       throw new BadRequestException('Reader defaults patch must carry at least one key in "set"');
     }
-    const validatedSet = this.validatePartialSettings(normalizedGroup, set);
-    await this.repo.patchDefault(userId, normalizedGroup, builtinDefaultsFor(normalizedGroup), validatedSet);
+    const validatedSet = this.validatePartialSettings(normalizedGroup, change.set);
+    const times = this.validateTimes(Object.keys(validatedSet), change.times);
+    const written = await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) =>
+      orderedPatch(stored, { set: validatedSet, unset: [], times }, request, defaultsScope(normalizedGroup)),
+    );
+    return written.settings;
   }
 
-  /**
-   * A full PUT from a client that predates the comfort keys would otherwise wipe the reader's
-   * read-along settings and colour themes, so stored comfort keys the body omits are kept.
-   */
-  private async keepStoredComfort(userId: number, group: ReaderFormatGroup, settings: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (group !== 'epub' || COMFORT_KEYS.every((key) => Object.hasOwn(settings, key))) return settings;
-    const stored = (await this.repo.findAllDefaults(userId)).find((row) => row.formatGroup === group)?.settings as
-      Record<string, unknown> | undefined;
-    if (!stored) return settings;
-    const kept: Record<string, unknown> = {};
-    for (const key of COMFORT_KEYS) {
-      if (!Object.hasOwn(settings, key) && Object.hasOwn(stored, key)) kept[key] = stored[key];
-    }
-    return { ...settings, ...kept };
-  }
-
-  async deleteDefault(userId: number, formatGroup: string) {
+  async deleteDefault(userId: number, formatGroup: string, changedAt: number | undefined, request: RequestClock) {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
-    await this.repo.deleteDefault(userId, normalizedGroup);
+    await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) => orderedReset(stored, changedAt, request, defaultsScope(normalizedGroup)));
   }
 }
