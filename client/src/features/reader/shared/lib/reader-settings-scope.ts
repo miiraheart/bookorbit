@@ -1,12 +1,15 @@
 import { api } from '@/lib/api'
 import { readerSettingsSaver } from './reader-settings-saver'
+import { learnServerTime } from './server-clock'
 import type { SaveOp } from './reader-settings-queue'
 import type { ReaderSettingsStorage } from './reader-settings-storage'
 
 /** A server read that never throws: `null` data means the request failed and the local copy stands. */
 export async function readRemote(path: string): Promise<{ data: Record<string, unknown> } | null> {
   try {
+    const sentAt = Date.now()
     const res = await api(path)
+    learnServerTime(res, sentAt, Date.now())
     if (!res.ok) return null
     const data: unknown = await res.json()
     return { data: typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {} }
@@ -112,5 +115,17 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
 
   const mark = (): ReadMark => ({ revision: saver.revision(), saves: saver.saves() })
 
-  return { readLocal, change, clear, reconcile, mark, sendPending: () => saver.flushBeforeRead() }
+  /**
+   * Follows what the server kept after this device's timed changes: stored here as the server's copy
+   * and handed to `listener`, so a change the server dropped as older does not stay on screen.
+   */
+  function onServerCopy(listener: (value: T | null) => void): () => void {
+    return saver.onKept((kept) => {
+      const value = kept === null ? null : sanitize(kept)
+      store(value, false)
+      listener(value)
+    })
+  }
+
+  return { readLocal, change, clear, reconcile, mark, onServerCopy, sendPending: () => saver.flushBeforeRead() }
 }

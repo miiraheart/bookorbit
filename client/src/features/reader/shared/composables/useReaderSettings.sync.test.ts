@@ -300,3 +300,18 @@ describe('another tab saving while the reader reads the server', () => {
     otherTab.resetReaderSettingsSavers()
   })
 })
+
+describe('a change the server keeps out because another device changed the setting later', () => {
+  it('leaves the screen showing what the server kept', async () => {
+    const server = fakeReaderServer(apiMock, BOOK_PATH)
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    await apiMock(BOOK_PATH, { method: 'PATCH', body: JSON.stringify({ set: { fontSize: 26 }, times: { fontSize: Date.now() + 60_000 } }) })
+
+    reader.updateBookSettings({ fontSize: 22 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    expect(server.pref).toEqual({ fontSize: 26 })
+    expect(epub(reader).fontSize).toBe(26)
+    expect(JSON.parse(localStorage.getItem(`reader:u7:book:${BOOK}`)!)).toEqual({ fontSize: 26 })
+  })
+})

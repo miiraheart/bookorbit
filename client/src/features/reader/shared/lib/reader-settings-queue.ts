@@ -1,12 +1,15 @@
 import type { ReaderSettingsStorage } from './reader-settings-storage'
+import { serverNow } from './server-clock'
 
 /**
  * `unset` lists keys to drop on the server; a key is never in both `set` and `unset`. `at` is when it
- * was last changed, and `keyAt` when each key changed that changed earlier, so changes made in two
- * tabs can be put in the order they were made, key by key.
+ * was last changed, and `keyAt` when each key changed that changed earlier: the server keeps, per
+ * key, the change with the latest time, so changes from several tabs and devices end in the order
+ * they were made. Times are on the server's clock (`serverNow`), or on this device's clock when
+ * `onDevice` is set, for a change made before the server ever answered.
  */
-export type PatchOp = { kind: 'patch'; set: Record<string, unknown>; unset?: string[]; at: number; keyAt?: Record<string, number> }
-export type SaveOp = PatchOp | { kind: 'delete'; at: number }
+export type PatchOp = { kind: 'patch'; set: Record<string, unknown>; unset?: string[]; at: number; keyAt?: Record<string, number>; onDevice?: true }
+export type SaveOp = PatchOp | { kind: 'delete'; at: number; onDevice?: true }
 
 /** What is waiting for one server address: the request on its way, if any, then the changes after it. */
 export interface StoredQueue {
@@ -51,49 +54,20 @@ export function mergePatches(older: PatchOp, newer: PatchOp): PatchOp {
     const before = changes.get(key)
     if (!before || change.time >= before.time) changes.set(key, change)
   }
-  return patchOf(changes) ?? newer
+  const merged = patchOf(changes) ?? newer
+  return newer.onDevice ? { ...merged, onDevice: true } : merged
 }
 
-/**
- * A change held by one tab, as it must be sent after the stored ones to keep the order they were made in.
- * A patch loses the keys a later stored change set or dropped. A reset that a later stored reset makes
- * useless is dropped; otherwise it goes out after the stored changes, followed by the stored keys
- * changed after it, so it wipes only what came before it.
- */
-export function heldAfter(stored: SaveOp[], held: SaveOp): SaveOp[] {
-  const lastReset = Math.max(-Infinity, ...stored.flatMap((op) => (op.kind === 'delete' ? [op.at] : [])))
-  const storedChanges = stored.flatMap((op) => (op.kind === 'patch' ? [...changesOf(op)] : []))
-  if (held.kind === 'delete') {
-    if (lastReset > held.at) return []
-    const kept = new Map(storedChanges.filter(([, change]) => change.time > held.at))
-    const reset: SaveOp = { kind: 'delete', at: Math.max(held.at, ...stored.map((op) => op.at)) }
-    const patch = patchOf(kept)
-    return patch ? [reset, patch] : [reset]
-  }
-  const changes = changesOf(held)
-  for (const [key, change] of changes) {
-    if (lastReset > change.time || storedChanges.some(([storedKey, other]) => storedKey === key && other.time > change.time)) changes.delete(key)
-  }
-  const patch = patchOf(changes)
-  return patch ? [patch] : []
-}
-
-/** `head` without the keys it still holds from `sent`, unchanged since: what another tab folded into it stays. */
-export function withoutSent(head: PatchOp, sent: PatchOp): PatchOp | null {
-  const changes = changesOf(head)
-  for (const [key, change] of changesOf(sent)) {
-    const kept = changes.get(key)
-    const same = kept && kept.time === change.time && JSON.stringify(kept) === JSON.stringify(change)
-    if (same) changes.delete(key)
-  }
-  return patchOf(changes)
+/** Times on two clocks cannot be folded into one change. */
+function sameClock(a: SaveOp, b: SaveOp): boolean {
+  return a.onDevice === b.onDevice
 }
 
 /** Adds a change after the others, folded into the last one when that is a patch too. */
 export function enqueue(queue: SaveOp[], op: SaveOp): SaveOp[] {
   const last = queue.at(-1)
   if (op.kind === 'delete') return [op]
-  if (last?.kind === 'patch') return [...queue.slice(0, -1), mergePatches(last, op)]
+  if (last?.kind === 'patch' && sameClock(last, op)) return [...queue.slice(0, -1), mergePatches(last, op)]
   return [...queue, op]
 }
 
@@ -102,6 +76,7 @@ export function requeue(queue: SaveOp[], op: SaveOp): SaveOp[] {
   const [next, ...rest] = queue
   if (op.kind === 'delete' || !next) return [op, ...queue]
   if (next.kind === 'delete') return queue
+  if (!sameClock(op, next)) return [op, ...queue]
   return [mergePatches(op, next), ...rest]
 }
 
@@ -114,7 +89,8 @@ function isSaveOp(value: unknown): value is SaveOp {
 
 /** The valid changes of a queue that are not stale yet, whether it was read from storage or kept in memory. */
 export function freshQueue(raw: Partial<StoredQueue> | null | undefined, now = Date.now()): StoredQueue {
-  const fresh = (op: unknown): op is SaveOp => isSaveOp(op) && now - op.at <= STALE_AFTER_MS
+  const serverOffset = serverNow().at - Date.now()
+  const fresh = (op: unknown): op is SaveOp => isSaveOp(op) && now + (op.onDevice ? 0 : serverOffset) - op.at <= STALE_AFTER_MS
   const queue = Array.isArray(raw?.queue) ? raw.queue.filter(fresh) : []
   return { inFlight: fresh(raw?.inFlight) ? raw.inFlight : null, queue }
 }
@@ -153,7 +129,6 @@ export function sharedQueue(storage: ReaderSettingsStorage, key: string, savesKe
 
   function read(): QueueView {
     const stored = readQueue(storage, key)
-    const all = [stored.inFlight, ...stored.queue].filter((op): op is SaveOp => op !== null)
     // Each saved change hides one stored copy of itself: a later change can be the same bytes.
     const unmatched = [...sentButStored]
     const held = (op: SaveOp | null) => {
@@ -164,7 +139,7 @@ export function sharedQueue(storage: ReaderSettingsStorage, key: string, savesKe
     const inFlight = held(stored.inFlight) ? null : stored.inFlight
     const queue = stored.queue.filter((op) => !held(op))
     sentButStored = sentButStored.filter((sent) => !unmatched.includes(sent))
-    unstored = freshQueue({ queue: unstored }).queue.flatMap((op) => heldAfter(all, op))
+    unstored = freshQueue({ queue: unstored }).queue
     return { inFlight, queue: [...queue, ...unstored], stored: queue.length }
   }
 
@@ -196,15 +171,15 @@ export function sharedQueue(storage: ReaderSettingsStorage, key: string, savesKe
       const current = read()
       write(wasUnstored ? { inFlight: current.inFlight, queue: current.queue } : { inFlight: null, queue: requeue(current.queue, op) })
     },
-    /** A change the server answered is dropped, here at least when the storage refuses to drop it. */
+    /**
+     * A change the server answered is dropped, here at least when the storage refuses to drop it. A
+     * change another tab folded into it while it was on its way is sent again whole: the server keeps
+     * per setting the latest time, so a setting sent twice with the same time changes nothing.
+     */
     settle(op: SaveOp) {
       sentButStored.push(JSON.stringify(op))
       const current = read()
-      const [head, ...rest] = current.queue
-      // Sent while still first in the stored queue, it may have had another tab's change folded into it.
-      const folded = op.kind === 'patch' && head?.kind === 'patch' && current.stored > 0
-      const queue = folded ? [withoutSent(head, op), ...rest].filter((next): next is SaveOp => next !== null) : current.queue
-      write({ inFlight: current.inFlight, queue })
+      write({ inFlight: current.inFlight, queue: current.queue })
     },
   }
 }
