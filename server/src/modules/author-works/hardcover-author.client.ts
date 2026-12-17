@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { HardcoverPace } from '../../common/provider-pace/hardcover-pace';
 import { toBearerAuthorization } from '../../common/utils/bearer-token.utils';
 import { fetchWithThrottle } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
-import { PROVIDER_DELAYS_MS, PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
-import { buildRequestSignal, sanitizeLogError, sleep } from '../metadata-fetch/providers/provider-utils';
+import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
+import { buildRequestSignal, sanitizeLogError } from '../metadata-fetch/providers/provider-utils';
 
 const GRAPHQL_ENDPOINT = 'https://api.hardcover.app/v1/graphql';
 
@@ -116,7 +117,8 @@ function ownedBook(record: OwnedBookRecord, isbn13: string | null): HardcoverOwn
 @Injectable()
 export class HardcoverAuthorClient {
   private readonly logger = new Logger(HardcoverAuthorClient.name);
-  private nextAllowedTime = 0;
+
+  constructor(private readonly pace: HardcoverPace) {}
 
   /** Author records matching a Hardcover filter, each with its works and their titles in `languages`. Null when the answer is unusable. */
   async authors(where: Record<string, unknown>, languages: string[], apiKey: string): Promise<HardcoverAuthorCandidate[] | null> {
@@ -139,23 +141,18 @@ export class HardcoverAuthorClient {
     ];
   }
 
-  private async throttle(): Promise<void> {
-    const now = Date.now();
-    const scheduled = Math.max(now, this.nextAllowedTime);
-    this.nextAllowedTime = scheduled + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT;
-    if (scheduled > now) await sleep(scheduled - now);
-  }
-
   private async post<T>(op: string, query: string, variables: Record<string, unknown>, apiKey: string): Promise<T | null> {
-    await this.throttle();
     const startedAt = Date.now();
     try {
-      const res = await fetchWithThrottle(GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
-        body: JSON.stringify({ query, variables }),
-        signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT),
-      });
+      const res = await this.pace.run(() =>
+        fetchWithThrottle(GRAPHQL_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
+          body: JSON.stringify({ query, variables }),
+          signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT),
+        }),
+      );
+      this.pace.observe(res.headers);
       if (!res.ok) {
         this.logger.warn(`[hardcover] [fail] op=${op} status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`);
         return null;
