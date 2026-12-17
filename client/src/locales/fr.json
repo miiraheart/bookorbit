@@ -17956,6 +17956,7 @@
     "actionFailed": "Impossible de modifier les tâches.",
     "cost": "Coût",
     "costSoFar": "Coût jusqu'ici",
+    "costOfEstimate": "{cost} sur {estimate} estimés",
     "moreActions": "Plus d'actions : {name}",
     "moreActionsShort": "Plus d'actions",
     "whyLocked": "Pourquoi vous ne pouvez pas modifier {name}",

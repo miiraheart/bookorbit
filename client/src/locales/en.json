@@ -18469,6 +18469,7 @@
     "actionFailed": "Couldn't change the jobs.",
     "cost": "Cost",
     "costSoFar": "Cost so far",
+    "costOfEstimate": "{cost} of {estimate} estimated",
     "moreActions": "More actions: {name}",
     "moreActionsShort": "More actions",
     "whyLocked": "Why you can't change {name}",
