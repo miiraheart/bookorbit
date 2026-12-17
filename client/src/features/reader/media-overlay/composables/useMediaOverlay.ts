@@ -58,6 +58,7 @@ let transportCount = 0
 const mediaSession = useTtsMediaSession()
 
 function pause() {
+  transportCount++
   if (!instance) return
   instance.pause()
   isPlaying.value = false
@@ -65,6 +66,7 @@ function pause() {
 }
 
 function resume() {
+  transportCount++
   if (!instance || hasEnded.value) return
   instance.unlock()
   requestAudioFocus('media-overlay')
@@ -170,9 +172,10 @@ function attach(mo: FoliateMediaOverlay) {
   mo.addEventListener('progress', onProgress, { signal })
 }
 
-// A move of the open session: it keeps its audio, speed, lock screen controls and sleep timer.
-function continueAt<T>(moveFn: () => T): T {
-  requestAudioFocus('media-overlay')
+// A move of the open session: it keeps its audio, speed, lock screen controls and sleep timer. A move
+// that stays paused leaves the speakers to whoever has them.
+function continueAt<T>(moveFn: () => T, sounds = true): T {
+  if (sounds) requestAudioFocus('media-overlay')
   errorCode.value = null
   if (hasEnded.value && timerAtEnd) sleepTimer.startTimer(timerAtEnd)
   timerAtEnd = null
@@ -183,7 +186,7 @@ function skipBy(seconds: number) {
   transportCount++
   const mo = instance
   if (!mo || (hasEnded.value && seconds > 0)) return
-  void continueAt(() => mo.seekBy(seconds))
+  void continueAt(() => mo.seekBy(seconds), isPlaying.value)
 }
 
 export function useMediaOverlay() {
@@ -224,6 +227,7 @@ export function useMediaOverlay() {
   // A session already running on `mo` moves to the new place and keeps its audio, speed, lock
   // screen controls and sleep timer; anything else starts a new session.
   function start<T>(mo: FoliateMediaOverlay, startFn: () => T, book: TtsCurrentBook, options: MediaOverlaySessionOptions = {}): T {
+    transportCount++
     if (instance === mo && isActive.value) return continueAt(startFn)
 
     stop()
