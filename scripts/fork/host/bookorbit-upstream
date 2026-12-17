@@ -9,9 +9,12 @@
 # Outcomes, in gate-logs/upstream.state (bookorbit-status shows it):
 #   up-to-date  live already contains the release                                     exit 0
 #   clean       the release merges without conflicts: branch port/<version>-auto      exit 3
+#   ported      the base already contains the release, live does not yet               exit 3
 #   conflicts   a hand port is needed: the files are in gate-logs/upstream-<version>.txt  exit 3
 #   error       anything else, including an unexpected stop                           exit 1
 # Every outcome but up-to-date sends a Pushover notice, once per release and outcome.
+# The report also lists upstream migrations whose journal time is not later than the base's newest: Drizzle
+# skips those on live without an error, so the port has to move them.
 set -uo pipefail
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
@@ -38,9 +41,8 @@ finished=0
 record() { printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$1" "${TAG:-?}" "$2" >"$STATE"; }
 notify() {
   local key="$TAG $1"
-  if [ "$(cat "$TOLD" 2>/dev/null)" = "$key" ]; then say "already told Mira: $key"; return; fi
-  "$NOTIFY" "BookOrbit upstream" "$2" || say "pushover failed"
-  echo "$key" >"$TOLD"
+  if grep -qxF "$key" "$TOLD" 2>/dev/null; then say "already told Mira: $key"; return; fi
+  if "$NOTIFY" "BookOrbit upstream" "$2"; then echo "$key" >>"$TOLD"; else say "pushover failed, will retry next run"; fi
   say "notify: $2"
 }
 fail() {
@@ -58,16 +60,30 @@ on_exit() {
   cleanup
   if [ "$finished" = 0 ]; then
     record error "stopped unexpectedly with code $code"
-    "$NOTIFY" "BookOrbit upstream" "Upstream check stopped unexpectedly (code $code). Log: $LOGS/upstream.log" || true
+    notify "crash $code" "Upstream check stopped unexpectedly (code $code). Log: $LOGS/upstream.log"
     [ "$code" != 0 ] || exit 1
   fi
 }
 trap on_exit EXIT
 
+late_migrations() {
+  local journal=server/src/db/migrations/meta/_journal.json
+  python3 -c '
+import json, sys
+base = json.load(open(sys.argv[1]))["entries"]
+ups = json.load(open(sys.argv[2]))["entries"]
+newest = max(e["when"] for e in base)
+known = {e["tag"] for e in base}
+late = [e for e in ups if e["tag"] not in known and e["when"] <= newest]
+print("\n".join("%s when=%d" % (e["tag"], e["when"]) for e in late) or "none")
+' <(git -C "$REPO" show "$BASE_SHA:$journal") <(git -C "$REPO" show "$TAG:$journal")
+}
+
 say "start tag=${TAG:-newest} base=${BASE:-live}"
 git -C "$REPO" fetch -q upstream --tags || fail "could not fetch upstream"
-git -C "$REPO" fetch -q origin || fail "could not fetch the fork from GitHub"
-[ -n "$TAG" ] || TAG=$(git -C "$REPO" tag -l 'v[0-9]*' --sort=-v:refname | grep -vE -- '-(rc|beta|alpha)' | head -1)
+git -C "$REPO" fetch -q --prune origin || fail "could not fetch the fork from GitHub"
+[ -n "$TAG" ] || TAG=$(git -C "$REPO" ls-remote --tags --refs upstream 'v[0-9]*' | sed 's#.*refs/tags/##' |
+  grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
 git -C "$REPO" rev-parse -q --verify "$TAG^{commit}" >/dev/null || fail "no release tag $TAG"
 VERSION=${TAG#v}
 
@@ -88,14 +104,22 @@ if [ -z "$BASE" ]; then
   [ -n "$BASE" ] || fail "no live branch on GitHub contains the live commit ${LIVE:0:9}"
 fi
 BASE_SHA=$(git -C "$REPO" rev-parse -q --verify "$BASE^{commit}") || fail "no such base $BASE"
+if git -C "$REPO" merge-base --is-ancestor "$TAG" "$BASE_SHA"; then
+  record ported "$BASE contains $TAG, live ${LIVE:0:9} does not yet"
+  notify ported "BookOrbit $VERSION is on $BASE but not live yet. Nothing was deployed."
+  finished=1
+  exit 3
+fi
 cleanup
 git -C "$REPO" worktree add -q --detach "$WT" "$BASE_SHA" || fail "could not check out $BASE"
 say "test merge of $TAG into $BASE (${BASE_SHA:0:9})"
 
-if git -C "$WT" merge -q --no-ff -m "chore: merge upstream $TAG" "$TAG" >/dev/null 2>&1; then
+MERGE_OUT="$LOGS/upstream-$VERSION.merge.log"
+if git -C "$WT" merge -q --no-ff -m "chore: merge upstream $TAG" "$TAG" >"$MERGE_OUT" 2>&1; then
   BRANCH="port/$VERSION-auto"
-  git -C "$REPO" rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null && fail "branch $BRANCH already exists"
-  git -C "$REPO" branch "$BRANCH" "$(git -C "$WT" rev-parse HEAD)" || fail "could not create $BRANCH"
+  if ! git -C "$REPO" rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null; then
+    git -C "$REPO" branch "$BRANCH" "$(git -C "$WT" rev-parse HEAD)" || fail "could not create $BRANCH"
+  fi
   record clean "$BRANCH from $BASE"
   notify clean "BookOrbit $VERSION merges cleanly into $BASE. Branch $BRANCH is ready: run bookorbit-gate $BRANCH. Nothing was deployed."
   finished=1
@@ -105,7 +129,7 @@ fi
 REPORT="$LOGS/upstream-$VERSION.txt"
 merge_base=$(git -C "$REPO" merge-base "$BASE_SHA" "$TAG")
 conflicts=$(git -C "$WT" status --porcelain | grep -E '^(DD|AU|UD|UA|DU|AA|UU) ')
-[ -n "$conflicts" ] || fail "the merge of $TAG stopped without listing conflicts"
+[ -n "$conflicts" ] || fail "the merge of $TAG stopped without listing conflicts: $(tail -1 "$MERGE_OUT")"
 count=$(echo "$conflicts" | wc -l)
 {
   echo "upstream $TAG into $BASE ($BASE_SHA), live ${LIVE}, checked $(date -u +%FT%TZ)"
@@ -118,6 +142,8 @@ count=$(echo "$conflicts" | wc -l)
   git -C "$REPO" diff --name-only --diff-filter=A "$merge_base" "$TAG" -- 'server/src/db/migrations/*.sql'
   echo "migrations added by the fork since the last port:"
   git -C "$REPO" diff --name-only --diff-filter=A "$merge_base" "$BASE_SHA" -- 'server/src/db/migrations/*.sql'
+  echo "upstream migrations Drizzle would skip on live (journal time not later than the base's newest):"
+  late_migrations
 } >"$REPORT"
 git -C "$WT" merge --abort
 record conflicts "$count files, report $REPORT"
