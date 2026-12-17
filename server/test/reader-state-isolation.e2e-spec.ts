@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 
 import { and, eq, inArray } from 'drizzle-orm';
-import { EPUB_READER_DEFAULTS, type AudiobookManifest } from '@bookorbit/types';
+import { EPUB_COMFORT_KEYS, EPUB_READER_DEFAULTS, type AudiobookManifest } from '@bookorbit/types';
 
 import * as schema from '../src/db/schema';
 import { createEpubFixture, writeFixtureFile } from './e2e/reader-state-isolation/reader-state-isolation-fixture-builder';
@@ -653,6 +653,111 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
     });
   });
 
+  describe('reader settings saved out of order', () => {
+    const now = () => Date.now();
+    const bookUrl = () => `/api/v1/reader/preferences/${sharedEpub.bookFileId}`;
+    const patchBook = (payload: Record<string, unknown>) =>
+      ctx.app.inject({ method: 'PATCH', url: bookUrl(), headers: authHeader(userA.accessToken), payload });
+    const bookSettings = async () =>
+      (await ctx.app.inject({ method: 'GET', url: bookUrl(), headers: authHeader(userA.accessToken) })).json<{ settings: unknown }>().settings;
+
+    it('keeps the newer change when the older one arrives last, and answers a timed save with what it kept', async () => {
+      const t = now();
+      expect((await patchBook({ set: { fontSize: 26 }, times: { fontSize: t - 1_000 } })).json()).toEqual({ settings: { fontSize: 26 } });
+      const late = await patchBook({ set: { fontSize: 22 }, times: { fontSize: t - 5_000 } });
+      expect(late.statusCode).toBe(200);
+      expect(late.headers['x-server-time']).toBeDefined();
+      expect(late.json()).toEqual({ settings: { fontSize: 26 } });
+      expect(await bookSettings()).toEqual({ fontSize: 26 });
+    });
+
+    it('does not let an older reset wipe a newer change, and lets a newer one wipe it', async () => {
+      const t = now();
+      await patchBook({ set: { lineHeight: 2 }, times: { lineHeight: t - 1_000 } });
+      const older = await ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?changedAt=${t - 5_000}`, headers: authHeader(userA.accessToken) });
+      expect(older.statusCode).toBe(204);
+      expect(await bookSettings()).toEqual({ lineHeight: 2 });
+      await ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?changedAt=${t - 500}`, headers: authHeader(userA.accessToken) });
+      expect(await bookSettings()).toBeNull();
+      await patchBook({ set: { lineHeight: 1.8 }, times: { lineHeight: t - 800 } });
+      expect(await bookSettings()).toBeNull();
+    });
+
+    it('keeps the newest of many saves sent at once, in any order', async () => {
+      const t = now();
+      const times = Array.from({ length: 12 }, (_, index) => t - 12_000 + index * 1_000).sort(() => Math.random() - 0.5);
+      await Promise.all(times.map((time) => patchBook({ set: { fontSize: 10 + (time - (t - 12_000)) / 1_000 }, times: { fontSize: time } })));
+      expect(await bookSettings()).toEqual({ fontSize: 21 });
+    });
+
+    it('lets a reset sent at the same moment as an older first save win, though neither row existed', async () => {
+      const t = now();
+      for (let round = 0; round < 5; round++) {
+        await resetReaderState(ctx);
+        await Promise.all([
+          patchBook({ set: { fontSize: 18 }, times: { fontSize: t - 2_000 } }),
+          ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?changedAt=${t - 1_000}`, headers: authHeader(userA.accessToken) }),
+        ]);
+        expect(await bookSettings()).toBeNull();
+      }
+    });
+
+    it('lets a client that sends no times win by arrival, as before', async () => {
+      const t = now();
+      await patchBook({ set: { fontSize: 26 }, times: { fontSize: t } });
+      const untimed = await patchBook({ set: { fontSize: 18 } });
+      expect(untimed.statusCode).toBe(204);
+      expect(await bookSettings()).toEqual({ fontSize: 18 });
+    });
+
+    it('moves times stamped on a device clock that is an hour slow', async () => {
+      const t = now();
+      await patchBook({ set: { fontSize: 26 }, times: { fontSize: t - 1_000 } });
+      const slow = t - 3_600_000;
+      const fromSlowDevice = await ctx.app.inject({
+        method: 'PATCH',
+        url: bookUrl(),
+        headers: { ...authHeader(userA.accessToken), 'x-sent-at': String(slow) },
+        payload: { set: { fontSize: 30 }, times: { fontSize: slow - 100 } },
+      });
+      expect(fromSlowDevice.json()).toEqual({ settings: { fontSize: 30 } });
+    });
+
+    it('stores a full save from an older client as sent, and keeps default settings a full object for a patch', async () => {
+      const t = now();
+      const patched = await ctx.app.inject({
+        method: 'PATCH',
+        url: '/api/v1/reader/defaults/epub',
+        headers: authHeader(userA.accessToken),
+        payload: { set: { fontSize: 20 }, times: { fontSize: t - 1_000 } },
+      });
+      expect(patched.statusCode).toBe(200);
+      expect(patched.json<{ settings: Record<string, unknown> }>().settings).toMatchObject({ ...EPUB_READER_DEFAULTS_WITHOUT_COMFORT, fontSize: 20 });
+      const older = await ctx.app.inject({
+        method: 'PATCH',
+        url: '/api/v1/reader/defaults/epub',
+        headers: authHeader(userA.accessToken),
+        payload: { set: { fontSize: 14 }, times: { fontSize: t - 5_000 } },
+      });
+      expect(older.json<{ settings: Record<string, unknown> }>().settings).toMatchObject({ fontSize: 20 });
+    });
+
+    it('refuses times that do not match the changed settings', async () => {
+      const missing = await patchBook({ set: { fontSize: 20, lineHeight: 2 }, times: { fontSize: now() } });
+      expect(missing.statusCode).toBe(400);
+      const fraction = await patchBook({ set: { fontSize: 20 }, times: { fontSize: 1.5 } });
+      expect(fraction.statusCode).toBe(400);
+      const badClock = await ctx.app.inject({
+        method: 'PATCH',
+        url: bookUrl(),
+        headers: { ...authHeader(userA.accessToken), 'x-sent-at': 'soon' },
+        payload: { set: { fontSize: 20 }, times: { fontSize: now() } },
+      });
+      expect(badClock.statusCode).toBe(400);
+      expect(await bookSettings()).toBeNull();
+    });
+  });
+
   describe('representative validation contract', () => {
     it('rejects invalid payloads across reader-state endpoint families with 400', async () => {
       const invalidBookmark = await ctx.app.inject({
@@ -732,6 +837,11 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
     });
   });
 });
+
+/** The built-in epub defaults a first patch folds under a defaults row, read-along keys left out. */
+const EPUB_READER_DEFAULTS_WITHOUT_COMFORT = Object.fromEntries(
+  Object.entries(EPUB_READER_DEFAULTS).filter(([key]) => !(EPUB_COMFORT_KEYS as readonly string[]).includes(key)),
+);
 
 async function resetReaderState(ctx: ReaderStateIsolationE2EContext): Promise<void> {
   await Promise.all([
