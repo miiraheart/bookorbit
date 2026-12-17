@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Checks the newest upstream BookOrbit release against the fork, every night from cron.
+# Usage: bookorbit-upstream [--tag vX.Y.Z] [--base <ref>]
+#   --tag   check this release instead of the newest one
+#   --base  test the merge against this ref (a port branch in progress) instead of the live branch on GitHub
+# It never builds and never deploys: a release reaches live only as a port branch that passes bookorbit-gate,
+# then bookorbit-build and bookorbit-deploy. Ports are merges, so the check is a merge too. Replaying the fork's
+# commits one by one on the release drops the conflict resolutions of every earlier port and cannot succeed.
+# Outcomes, in gate-logs/upstream.state (bookorbit-status shows it):
+#   up-to-date  live already contains the release                                     exit 0
+#   clean       the release merges without conflicts: branch port/<version>-auto      exit 3
+#   conflicts   a hand port is needed: the files are in gate-logs/upstream-<version>.txt  exit 3
+#   error       anything else, including an unexpected stop                           exit 1
+# Every outcome but up-to-date sends a Pushover notice, once per release and outcome.
+set -uo pipefail
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+REPO="$FORK_HOME/bookorbit"
+LOGS="$FORK_HOME/gate-logs"
+NOTIFY="${BOOKORBIT_NOTIFY:-$HOME/bin/pushover}"
+WT="$FORK_HOME/wt-upstream-check"
+STATE="$LOGS/upstream.state"
+TOLD="$LOGS/upstream.notified"
+TAG=""
+BASE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tag) TAG="${2:?--tag needs a release tag}"; shift 2;;
+    --base) BASE="${2:?--base needs a ref}"; shift 2;;
+    *) echo "usage: bookorbit-upstream [--tag vX.Y.Z] [--base <ref>]"; exit 2;;
+  esac
+done
+mkdir -p "$LOGS"
+exec 9>"$LOGS/upstream.lock"
+flock -n 9 || { echo "another bookorbit-upstream run holds the lock"; exit 1; }
+
+say() { echo "$(date -u +%FT%TZ) $*"; }
+finished=0
+record() { printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$1" "${TAG:-?}" "$2" >"$STATE"; }
+notify() {
+  local key="$TAG $1"
+  if [ "$(cat "$TOLD" 2>/dev/null)" = "$key" ]; then say "already told Mira: $key"; return; fi
+  "$NOTIFY" "BookOrbit upstream" "$2" || say "pushover failed"
+  echo "$key" >"$TOLD"
+  say "notify: $2"
+}
+fail() {
+  record error "$1"
+  notify "error $1" "Upstream check failed: $1. Log: $LOGS/upstream.log"
+  finished=1
+  exit 1
+}
+cleanup() {
+  git -C "$REPO" worktree remove --force "$WT" >/dev/null 2>&1
+  git -C "$REPO" worktree prune
+}
+on_exit() {
+  local code=$?
+  cleanup
+  if [ "$finished" = 0 ]; then
+    record error "stopped unexpectedly with code $code"
+    "$NOTIFY" "BookOrbit upstream" "Upstream check stopped unexpectedly (code $code). Log: $LOGS/upstream.log" || true
+    [ "$code" != 0 ] || exit 1
+  fi
+}
+trap on_exit EXIT
+
+say "start tag=${TAG:-newest} base=${BASE:-live}"
+git -C "$REPO" fetch -q upstream --tags || fail "could not fetch upstream"
+git -C "$REPO" fetch -q origin || fail "could not fetch the fork from GitHub"
+[ -n "$TAG" ] || TAG=$(git -C "$REPO" tag -l 'v[0-9]*' --sort=-v:refname | grep -vE -- '-(rc|beta|alpha)' | head -1)
+git -C "$REPO" rev-parse -q --verify "$TAG^{commit}" >/dev/null || fail "no release tag $TAG"
+VERSION=${TAG#v}
+
+img=$(docker inspect bookorbit --format '{{.Image}}' 2>/dev/null) || fail "the bookorbit container is not there"
+LIVE=$(docker image inspect "$img" --format '{{index .Config.Labels "fork.commit"}}' 2>/dev/null)
+git -C "$REPO" rev-parse -q --verify "${LIVE:-none}^{commit}" >/dev/null || fail "the live image carries no known fork.commit"
+say "newest release $TAG, live commit ${LIVE:0:9}"
+if git -C "$REPO" merge-base --is-ancestor "$TAG" "$LIVE"; then
+  record up-to-date "live ${LIVE:0:9} contains $TAG"
+  say "up to date"
+  finished=1
+  exit 0
+fi
+
+if [ -z "$BASE" ]; then
+  BASE=$(git -C "$REPO" for-each-ref --contains "$LIVE" --sort=-version:refname --format='%(refname:short)' \
+    'refs/remotes/origin/audibox/*' | head -1)
+  [ -n "$BASE" ] || fail "no live branch on GitHub contains the live commit ${LIVE:0:9}"
+fi
+BASE_SHA=$(git -C "$REPO" rev-parse -q --verify "$BASE^{commit}") || fail "no such base $BASE"
+cleanup
+git -C "$REPO" worktree add -q --detach "$WT" "$BASE_SHA" || fail "could not check out $BASE"
+say "test merge of $TAG into $BASE (${BASE_SHA:0:9})"
+
+if git -C "$WT" merge -q --no-ff -m "chore: merge upstream $TAG" "$TAG" >/dev/null 2>&1; then
+  BRANCH="port/$VERSION-auto"
+  git -C "$REPO" rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null && fail "branch $BRANCH already exists"
+  git -C "$REPO" branch "$BRANCH" "$(git -C "$WT" rev-parse HEAD)" || fail "could not create $BRANCH"
+  record clean "$BRANCH from $BASE"
+  notify clean "BookOrbit $VERSION merges cleanly into $BASE. Branch $BRANCH is ready: run bookorbit-gate $BRANCH. Nothing was deployed."
+  finished=1
+  exit 3
+fi
+
+REPORT="$LOGS/upstream-$VERSION.txt"
+merge_base=$(git -C "$REPO" merge-base "$BASE_SHA" "$TAG")
+conflicts=$(git -C "$WT" status --porcelain | grep -E '^(DD|AU|UD|UA|DU|AA|UU) ')
+[ -n "$conflicts" ] || fail "the merge of $TAG stopped without listing conflicts"
+count=$(echo "$conflicts" | wc -l)
+{
+  echo "upstream $TAG into $BASE ($BASE_SHA), live ${LIVE}, checked $(date -u +%FT%TZ)"
+  echo "$(git -C "$REPO" rev-list --count "$BASE_SHA..$TAG") upstream commits to bring in, $count conflicting files"
+  echo
+  echo "conflicts (UU both changed, UD/DU one side deleted, AA both added):"
+  echo "$conflicts"
+  echo
+  echo "migrations added upstream since the last port:"
+  git -C "$REPO" diff --name-only --diff-filter=A "$merge_base" "$TAG" -- 'server/src/db/migrations/*.sql'
+  echo "migrations added by the fork since the last port:"
+  git -C "$REPO" diff --name-only --diff-filter=A "$merge_base" "$BASE_SHA" -- 'server/src/db/migrations/*.sql'
+} >"$REPORT"
+git -C "$WT" merge --abort
+record conflicts "$count files, report $REPORT"
+notify "conflicts $count" "BookOrbit $VERSION is out and needs a hand port: $count files conflict with $BASE. Report: $REPORT. Still running ${LIVE:0:9}; nothing was deployed."
+finished=1
+exit 3
