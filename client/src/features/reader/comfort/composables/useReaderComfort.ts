@@ -137,7 +137,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
 
-  const voice = useVoiceLead({ mediaOverlay, speech: options.speech, followPaused: () => follow.paused.value, docs: loadedDocs })
+  const chapterSections = new WeakMap<Document, number>()
+  const voice = useVoiceLead({
+    mediaOverlay,
+    speech: options.speech,
+    followPaused: () => follow.paused.value,
+    docs: loadedDocs,
+    sectionOf: (doc) => chapterSections.get(doc),
+  })
   const aids = useReadingAids({
     comfort: () => activeComfort.value,
     css: () => css.value,
@@ -221,8 +228,11 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     docs: loadedDocs,
   })
 
-  function onChapterLoad(doc: Document) {
-    veil.sample(doc)
+  /** `section` is the book section the chapter holds, as the renderer's load event gives it. */
+  function onChapterLoad(doc: Document, section?: number) {
+    if (section !== undefined) chapterSections.set(doc, section)
+    // The renderer shows the frame only after this, and a hidden frame has no computed colours in every browser.
+    requestAnimationFrame(() => veil.sample(doc))
     aids.attach(doc)
     measureLine()
     void doc.fonts?.ready.then(measureLine)
@@ -234,6 +244,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       scrollWatched.add(renderer)
       renderer.addEventListener('scroll', onRendererScroll)
     }
+    voice.chapterLoaded(doc)
   }
 
   function onRelocate(range: Range | null | undefined, reason?: string) {
@@ -287,6 +298,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     resumeFollow: follow.resume,
     /** Lets following the voice carry on from where narration moves next, without centring now. */
     releaseFollow: follow.release,
+    holdFollow: follow.hold,
     showBackToNarration,
     lyricsActive,
     followsInScroll: computed(following),

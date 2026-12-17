@@ -165,8 +165,15 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     centre(lastSentence, false)
   }
 
+  /** Follows again from the next narrated item, forgetting a centring the reader interrupted. */
   function release() {
     paused.value = false
+    ownScroll = null
+  }
+
+  /** Stops following, as a scroll by hand does. */
+  function hold() {
+    if (options.active()) paused.value = true
   }
 
   function reset() {
@@ -176,5 +183,5 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     ownScroll = null
   }
 
-  return { paused, follower, install, listen, resume, release, recentre, reset, handleUserScroll, onRelocate }
+  return { paused, follower, install, listen, resume, release, hold, recentre, reset, handleUserScroll, onRelocate }
 }

@@ -28,10 +28,11 @@ function setup() {
   const doc = chapter()
   const mo = makeFakeMediaOverlay()
   const renderer = Object.assign(new EventTarget(), { getContents: () => [{ index: 4, doc }] }) as unknown as FoliateRenderer & EventTarget
-  const onMove = vi.fn<() => void>()
+  const undoMove = vi.fn<() => void>()
+  const onMove = vi.fn<() => () => void>(() => undoMove)
   let lyrics = false
   const tap = useReadAlongTap({ getMediaOverlay: () => mo, getRenderer: () => renderer, lyricsOpen: () => lyrics, onMove })
-  return { doc, mo, renderer, onMove, tap, openLyrics: () => (lyrics = true) }
+  return { doc, mo, renderer, onMove, undoMove, tap, openLyrics: () => (lyrics = true) }
 }
 
 describe('useReadAlongTap', () => {
@@ -84,6 +85,31 @@ describe('useReadAlongTap', () => {
     expect(await tap.take(tap.capture(doc, 10, 10, 400)!)).toBe(false)
     expect(mo.start).not.toHaveBeenCalled()
     expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('keeps a tap dropped by a player button dropped, even when its text turns out not to be narrated', async () => {
+    const { doc, mo, tap } = setup()
+    const player = useMediaOverlay()
+    player.start(mo, vi.fn<() => void>(), book)
+    let answer!: (narrated: boolean) => void
+    mo.narrates.mockImplementationOnce(() => new Promise<boolean>((resolve) => (answer = resolve)))
+
+    const taking = tap.take(tap.capture(doc, 10, 10, 400)!)
+    player.skipBack()
+    answer(false)
+
+    expect(await taking).toBe(true)
+  })
+
+  it('gives following back when the tapped place could not be played', async () => {
+    const { doc, mo, tap, onMove, undoMove } = setup()
+    useMediaOverlay().start(mo, vi.fn<() => void>(), book)
+    mo.start.mockResolvedValue(false)
+
+    expect(await tap.take(tap.capture(doc, 10, 10, 400)!)).toBe(true)
+
+    expect(onMove).toHaveBeenCalledOnce()
+    expect(undoMove).toHaveBeenCalledOnce()
   })
 
   it('drops a tap when a player button was pressed after it', async () => {

@@ -310,6 +310,50 @@ describe('foliate MediaOverlay engine: skipping by seconds', () => {
     expect(audio().currentTime).toBeCloseTo(23)
     expect(fragment(events.highlight.at(-1))).toBe('p0')
   })
+
+  it('drops a skip still waiting when Next replaced the move it waited for', async () => {
+    const { overlay, loadBlob, events } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [10, 10, 10]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [10, 10, 10]) },
+    ])
+    let release!: () => void
+    const opening = new Promise<void>((resolve) => (release = resolve))
+    loadBlob.mockImplementation(async (src) => {
+      if (src === 'OPS/b.mp4') await opening
+      return new Blob([src])
+    })
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5)
+
+    const first = overlay.seekBy(10)
+    const queued = overlay.seekBy(1)
+    await flush()
+    overlay.next()
+    release()
+    await first
+    await queued
+    await flush()
+    audio().loaded()
+
+    expect(fragment(events.highlight.at(-1))).toBe('c2-s1-w0')
+    expect(audio().currentTime).toBe(5)
+  })
+
+  it('reports the finished clock of the last chapter when a skip ends the book', async () => {
+    const { overlay, events } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [20]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [10]) },
+    ])
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(9)
+
+    await overlay.seekBy(10)
+
+    expect(events.state.at(-1)).toBe('ended')
+    expect(events.progress.at(-1)).toMatchObject({ sectionIndex: 1, position: expect.closeTo(4.9), duration: expect.closeTo(4.9) })
+  })
 })
 
 describe('foliate MediaOverlay engine: whether a section narrates a place', () => {

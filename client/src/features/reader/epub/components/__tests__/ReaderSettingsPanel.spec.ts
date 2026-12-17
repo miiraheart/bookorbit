@@ -346,6 +346,18 @@ describe('ReaderSettingsPanel', () => {
       expect(wrapper.emitted('update')?.[0]).toEqual([{ fontFamily: userCss('Plain'), fontWeight: 400, fontStyle: 'normal' }])
     })
 
+    it('keeps a saved italic it showed as upright when she picks a family that draws a lighter italic', async () => {
+      const customFonts = makeCustomFonts([makeFamily('Slanted', [makeFont({ weight: 400 }), makeFont({ id: 2, weight: 400, style: 'italic' })])])
+      const wrapper = mountPanel({
+        state: makeState({ fontFamily: 'BoComfortLexend, sans-serif', fontWeight: 700, fontStyle: 'italic' }),
+        customFonts,
+      })
+
+      await buttonByText(wrapper, 'Slanted')?.trigger('click')
+
+      expect(wrapper.emitted('update')?.[0]).toEqual([{ fontFamily: userCss('Slanted'), fontWeight: 400, fontStyle: 'italic' }])
+    })
+
     it('shows a saved italic the easy-reading font cannot draw as its nearest style, without saving anything', () => {
       const wrapper = mountPanel({ state: makeState({ fontFamily: 'BoComfortLexend, sans-serif', fontStyle: 'italic' }) })
 
