@@ -19,6 +19,10 @@
     "show": "Afficher",
     "hide": "Masquer",
     "undo": "Annuler",
+    "appStores": {
+      "appStore": "Télécharger dans l'App Store",
+      "googlePlay": "Disponible sur Google Play"
+    },
     "pagination": {
       "label": "Pagination",
       "pageOf": "Page {page} sur {totalPages}",
@@ -454,6 +458,10 @@
           "lockStatus": {
             "label": "Statut de verrouillage",
             "hint": "Icône de verrouillage des métadonnées en haut à droite : orange lorsqu'elle est verrouillée, verte lorsqu'elle est déverrouillée"
+          },
+          "storyGuide": {
+            "label": "Guide du récit",
+            "hint": "Icône de galaxie en bas à gauche sur les livres dont le guide du récit est prêt dans les applications"
           }
         },
         "formatBadgeStyle": {
@@ -593,6 +601,14 @@
           "label": "Afficher les demandes de livres",
           "hint": "Afficher les pages, invites et paramètres de demande sur ce compte. Les demandes existantes se poursuivent même masquées.",
           "saveFailed": "Impossible de modifier l'affichage des demandes de livres"
+        },
+        "ratings": {
+          "title": "Notes",
+          "cawpile": {
+            "label": "Noter avec CAWPILE",
+            "hint": "Notez un livre sur sept critères sur 10 et laissez BookOrbit fixer les étoiles",
+            "saveFailed": "Impossible de mettre à jour le réglage CAWPILE"
+          }
         }
       },
       "icons": {
@@ -7145,6 +7161,7 @@
         "submit": "Consulter",
         "unrecognised": "Collez un lien d'auteur Goodreads ou Audible, un identifiant Goodreads ou un ASIN Audible.",
         "notFound": "Aucun auteur ne porte cet identifiant.",
+        "providerUnavailable": "Le fournisseur de métadonnées n'a pas pu récupérer le profil de cet auteur. Réessayez dans un instant.",
         "failed": "La consultation a échoué. Réessayez dans un instant."
       },
       "results": {
@@ -11530,6 +11547,7 @@
       "decisionNotePlaceholder": "Expliquez la décision",
       "destinationLibraryLabel": "Bibliothèque de destination",
       "destinationLibraryPlaceholder": "Choisir une bibliothèque",
+      "keepDestination": "Conserver la destination enregistrée",
       "destinationFolderLabel": "Dossier de destination",
       "languageLabel": "Langue demandée",
       "languageAny": "Toutes les langues",
@@ -12744,6 +12762,10 @@
     }
   },
   "components": {
+    "databaseCollation": {
+      "warning": "PostgreSQL signale une incohérence de version de collation. Les recherches et les tris peuvent renvoyer des résultats incorrects.",
+      "guide": "Consulter les étapes de réparation de la base de données"
+    },
     "appHeader": {
       "searchAllBooks": "Rechercher tous les livres...",
       "searching": "Recherche...",
@@ -12877,7 +12899,8 @@
         "hide": "Masquer",
         "alwaysShown": "{name} : affichage permanent",
         "returnsWithWork": "S'affiche quand des éléments sont en attente"
-      }
+      },
+      "magazines": "Magazines"
     },
     "selectionActionBar": {
       "setReadingStatus": "Définir le statut de lecture",
@@ -12973,7 +12996,8 @@
         "series": "{count, plural, one {# série} other {# série}}",
         "scanned": "{time} scanné",
         "scanningProgress": "Analyse {processed} / {total}",
-        "syncsToKobo": "Synchronisation vers Kobo"
+        "syncsToKobo": "Synchronisation vers Kobo",
+        "magazines": "{count, plural, one {# magazine} other {# magazines}}"
       },
       "switcher": {
         "open": "Basculer depuis {name}",
@@ -14378,6 +14402,9 @@
           "seriesFolders": {
             "title": "Dossiers de série",
             "uses": "Utilise « Fichier en tant que livre »"
+          },
+          "magazines": {
+            "title": "Magazines"
           }
         },
         "addedAt": {
@@ -14447,7 +14474,9 @@
           "folderResult": "Un livre avec deux formats",
           "fileResult": "Trois livres, un par fichier",
           "seriesHint": "Chaque fichier est un livre à part entière, et le dossier qui le contient est sa série : c'est l'organisation qu'utilisent Komga et Kavita. Idéal pour les bandes dessinées et les mangas.",
-          "seriesResult": "Deux séries, un livre par fichier"
+          "seriesResult": "Deux séries, un livre par fichier",
+          "magazinesHint": "Chaque fichier est un numéro, et le dossier qui le contient est son magazine. Les numéros sont classés selon la date indiquée dans leur nom. Idéal pour les magazines et les journaux.",
+          "magazinesResult": "Deux magazines, un numéro par fichier"
         },
         "import": {
           "title": "Import",
@@ -14483,6 +14512,13 @@
           "replacesCustom": "Activer cette option remplace les règles de chemin définies sous Métadonnées. La désactiver avant d'enregistrer les rétablit.",
           "existingBooks": "Les livres déjà présents dans cette bibliothèque reçoivent ces séries quand vous leur appliquez les règles, sous Métadonnées.",
           "previewSeries": "Série"
+        },
+        "magazines": {
+          "toggle": "Les fichiers sont des numéros de magazine",
+          "hintOn": "Chaque fichier devient un numéro, classé selon la date et le numéro indiqués dans son nom. Le dossier donne le nom du magazine. Un numéro sans date claire reste non daté jusqu'à ce que vous en définissiez une sur la page du magazine.",
+          "hintOff": "Activez cette option pour les magazines et les journaux, afin que les numéros soient classés par date plutôt que par numéro.",
+          "existingBooks": "Les livres déjà présents dans cette bibliothèque deviennent des numéros lorsque vous leur appliquez les règles dans Métadonnées.",
+          "previewMagazine": "Magazine"
         }
       },
       "metadata": {
@@ -14578,12 +14614,16 @@
             "seriesUnit": "Type de série",
             "seriesVolumeIndex": "Numéro de volume",
             "publishedYear": "Année de publication",
-            "publishedDate": "Date de publication"
+            "publishedDate": "Date de publication",
+            "issue": "Numéro"
           },
           "preset": {
             "title": "Les dossiers sont des séries",
             "hint": "Règles pour un dossier par série et un fichier par volume, chapitre ou numéro, comme l'attendent Komga et Kavita. Elles remplacent les règles ci-dessous.",
-            "apply": "Utiliser ces règles"
+            "apply": "Utiliser ces règles",
+            "heading": "Règles prêtes à l'emploi",
+            "magazinesTitle": "Les fichiers sont des numéros de magazine",
+            "magazinesHint": "Une seule règle qui lit le magazine, la date et le numéro dans le chemin complet. Elle remplace les règles ci-dessous."
           },
           "reapply": {
             "action": "Appliquer les règles aux livres existants",
@@ -15179,6 +15219,110 @@
       "label": "Ignorer les résultats du cache",
       "hint": "Demandez de nouveau à chaque fournisseur au lieu de réutiliser les réponses enregistrées. Plus lent et utilise plus de l'allocation de requête de chaque fournisseur.",
       "runHint": "S'applique à l'exécution que vous démarrez ici. Chaque fournisseur est demandé à nouveau au lieu de réutiliser les réponses enregistrées, ce qui est plus lent."
+    }
+  },
+  "cawpile": {
+    "title": "Noter avec CAWPILE",
+    "chip": {
+      "empty": "Noter avec CAWPILE",
+      "scored": "Score CAWPILE de {score} sur 10",
+      "scoredByHand": "Score CAWPILE de {score} sur 10, étoiles modifiées à la main"
+    },
+    "kind": {
+      "label": "Type de livre",
+      "fiction": "Fiction",
+      "nonfiction": "Non-fiction"
+    },
+    "slots": {
+      "fiction": {
+        "c": {
+          "name": "Personnages",
+          "hint": "Les personnages semblaient-ils réels ?"
+        },
+        "a": {
+          "name": "Atmosphère",
+          "hint": "Pouviez-vous voir et ressentir le décor ?"
+        },
+        "w": {
+          "name": "Écriture",
+          "hint": "Le style vous a-t-il plu ?"
+        },
+        "p": {
+          "name": "Intrigue",
+          "hint": "L'histoire tenait-elle debout et avançait-elle ?"
+        },
+        "i": {
+          "name": "Intérêt",
+          "hint": "Aviez-vous envie de continuer à lire ?"
+        },
+        "l": {
+          "name": "Logique",
+          "hint": "Le monde et ses personnages étaient-ils cohérents ?"
+        },
+        "e": {
+          "name": "Plaisir",
+          "hint": "Quel plaisir avez-vous pris à le lire ?"
+        }
+      },
+      "nonfiction": {
+        "c": {
+          "name": "Crédibilité",
+          "hint": "Était-il bien documenté et sourcé ?"
+        },
+        "a": {
+          "name": "Authenticité",
+          "hint": "Apportait-il un regard qui lui est propre ?"
+        },
+        "w": {
+          "name": "Écriture",
+          "hint": "Le style vous a-t-il plu ?"
+        },
+        "p": {
+          "name": "Impact personnel",
+          "hint": "A-t-il changé votre façon de penser ou d'agir ?"
+        },
+        "i": {
+          "name": "Intérêt",
+          "hint": "Aviez-vous envie de continuer à lire ?"
+        },
+        "l": {
+          "name": "Logique",
+          "hint": "Était-il clair et bien argumenté ?"
+        },
+        "e": {
+          "name": "Plaisir",
+          "hint": "Quel plaisir avez-vous pris à le lire ?"
+        }
+      }
+    },
+    "editor": {
+      "defaultHint": "Notez chaque critère de 1 à 10.",
+      "starsSetByHand": "Les étoiles ont été fixées à {stars} à la main.",
+      "starsRemovedByHand": "Les étoiles ont été retirées à la main.",
+      "match": "Aligner sur CAWPILE",
+      "stars": "{count, plural, one {# étoile} other {# étoiles}}",
+      "scoreAll": "Notez les sept critères pour enregistrer",
+      "progress": "{done}/{total}",
+      "progressLabel": "{done} sur {total} notés",
+      "outOf": "/{max}",
+      "remove": "Retirer",
+      "saveFailed": "Impossible d'enregistrer la note CAWPILE.",
+      "removeFailed": "Impossible de retirer la note CAWPILE."
+    },
+    "export": {
+      "score": "CAWPILE {score}",
+      "slotScore": "{name} {score}"
+    },
+    "fields": {
+      "cawpileScore": "Score",
+      "cawpileKind": "Type",
+      "cawpileC": "Personnages / Crédibilité",
+      "cawpileA": "Atmosphère / Authenticité",
+      "cawpileW": "Écriture",
+      "cawpileP": "Intrigue / Impact personnel",
+      "cawpileI": "Intérêt",
+      "cawpileL": "Logique",
+      "cawpileE": "Plaisir"
     }
   },
   "metadataScore": {
@@ -15863,6 +16007,8 @@
       "loadingAnnotations": "Chargement des passages surlignés du PDF",
       "loadMoreAnnotations": "Charger plus de passages surlignés",
       "loadingMoreAnnotations": "Chargement d'autres passages surlignés...",
+      "bookmarksLoadError": "Impossible de charger les signets de ce PDF.",
+      "loadingBookmarks": "Chargement des signets du PDF",
       "sidebar": {
         "pages": "Pages",
         "contents": "Sommaire",
@@ -16218,7 +16364,9 @@
         "numbered": "#{index} {title}",
         "positioned": "{position} {title}",
         "untitled": "Sans titre",
-        "autoAdvanceHint": "Tournez à nouveau la page pour continuer"
+        "autoAdvanceHint": "Tournez à nouveau la page pour continuer",
+        "dismiss": "Masquer le numéro suivant",
+        "eyebrowIssue": "Numéro suivant"
       },
       "notes": {
         "title": "Remarques",
@@ -19486,6 +19634,8 @@
     "tts": "Synthèse vocale",
     "readAlong": "Lecture synchronisée",
     "readingSessions": "Sessions de lecture",
+    "magazines": "Magazines",
+    "magazineItem": "Magazine",
     "chapterHealth": "Santé des chapitres",
     "readingHistory": "Historique de lecture",
     "aiActivity": "Activité IA",
@@ -19644,7 +19794,8 @@
       "smartScope": "Portée intelligente",
       "collection": "Collecte",
       "page": "Page",
-      "setting": "Réglages"
+      "setting": "Réglages",
+      "magazine": "Magazine"
     },
     "showAllBooks": "{count, plural, one {Show # book} other {Show all # books}}",
     "showAllAuthors": "{count, plural, one {Montrez # auteur} other {Montrez tous les # auteurs}}",
