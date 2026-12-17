@@ -76,6 +76,12 @@ describe('AiModelLevels', () => {
     expect(send).toHaveBeenCalledTimes(4);
   });
 
+  it('gives up on a list that hangs sooner than a request would', async () => {
+    const { levels, send } = setup([list([DEEPSEEK])]);
+    await levels.levelsFor(connection(), DEEPSEEK.id);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET' }), expect.objectContaining({ timeoutMs: 15_000 }));
+  });
+
   it('keeps the last good list when a later read fails', async () => {
     const { levels, advance } = setup([list([DEEPSEEK]), new Error('socket hang up')]);
     await levels.levelsFor(connection(), DEEPSEEK.id);

@@ -11,6 +11,8 @@ import { aiProviderTarget } from './ai-provider-target';
 export const AI_MODEL_LEVELS_TTL_MS = 6 * 60 * 60_000;
 /** A list that could not be read is not asked for again before this. */
 export const AI_MODEL_LEVELS_RETRY_MS = 10 * 60_000;
+/** A request waits on the read, so a list that hangs is given up on sooner than a request would be. */
+export const AI_MODEL_LEVELS_TIMEOUT_MS = 15_000;
 
 interface Entry {
   until: number;
@@ -54,7 +56,7 @@ export class AiModelLevels {
     let list: AiModelList;
     try {
       list = await AI_ADAPTERS[connection.apiType].listModels(target, (request) =>
-        this.http.send(request, { networkProfile: connection.networkProfile, timeoutMs: connection.timeoutMs }),
+        this.http.send(request, { networkProfile: connection.networkProfile, timeoutMs: Math.min(connection.timeoutMs, AI_MODEL_LEVELS_TIMEOUT_MS) }),
       );
     } catch (err) {
       const error = err instanceof Error ? err.message : 'unknown';
