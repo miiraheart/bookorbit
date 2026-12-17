@@ -94,6 +94,13 @@ describe('bionic emphasis', () => {
     expect(doc.getElementById('mix')!.textContent).toBe('\u732b and cat')
   })
 
+  it('leaves a word whole when its joined letters come after a Latin elision', () => {
+    const doc = new DOMParser().parseFromString('<p id="el">l\'\u0627\u0644\u0639\u0631\u0628\u064a\u0629 text</p>', 'text/html')
+    applyBionic(doc)
+    expect(Array.from(doc.getElementById('el')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['te'])
+    expect(doc.getElementById('el')!.textContent).toBe("l'\u0627\u0644\u0639\u0631\u0628\u064a\u0629 text")
+  })
+
   it('leaves a word of supplementary Han characters whole', () => {
     const doc = new DOMParser().parseFromString('<p id="p">\u{20000}\u{20001}\u{20002}\u{20003} and</p>', 'text/html')
     applyBionic(doc)
