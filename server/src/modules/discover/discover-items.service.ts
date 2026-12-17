@@ -6,7 +6,7 @@ import { BookService } from '../book/book.service';
 import { BookRequestService } from '../book-request/book-request.service';
 import { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { DiscoverListsRepository } from './discover-lists.repository';
-import { holdingsOf } from './discover-holdings';
+import { DISCOVER_OWNERSHIP, holdingsOf } from './discover-holdings';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { availabilityQueries, foldOwnership, readSnapshot } from './discover-ownership';
 import { otherAppearances, toDiscoverItem } from './discover-rows';
@@ -51,7 +51,10 @@ export class DiscoverItemsService {
       this.repo.entriesOfItems(all.map((item) => item.id)),
       this.lists.all(),
       this.holdings.sameWork(shown.map((item) => item.goodreadsId)),
-      this.holdings.checking(shown.map((item) => item.goodreadsId)),
+      this.holdings.checking(
+        shown.map((item) => item.goodreadsId),
+        new Date(Date.now() - DISCOVER_OWNERSHIP.retryMissAfterMs),
+      ),
     ]);
     const ownership = foldOwnership(index, answers, readSnapshot(snapshot).bookIdsByGoodreadsId, ownRequests);
     for (const [goodreadsId, bookIds] of sameWork) {

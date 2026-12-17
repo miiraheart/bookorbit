@@ -77,16 +77,20 @@ export class DiscoverHoldingsRepository {
     );
   }
 
-  /** The books still being matched: a library copy of the same title waits for one side's work to be known. */
-  async checking(goodreadsIds: readonly string[]): Promise<Set<string>> {
+  /**
+   * The books still being matched: a library copy of the same title waits for one side's work to be known.
+   * A side Goodreads had no work for, checked since `checkedSince`, is settled as `unsettledPairs` counts it:
+   * nothing will ask again before then, so the book is not left "checking" for good.
+   */
+  async checking(goodreadsIds: readonly string[], checkedSince: Date): Promise<Set<string>> {
     if (goodreadsIds.length === 0) return new Set();
     const found = await rows<{ gid: string }>(
       this.db,
       sql`
         ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
         select distinct substr(item_key, 4) as gid from pairs p
-        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and d.work_id is not null)
-           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and d.work_id is not null)
+        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
+           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
       `,
     );
     return new Set(found.map((row) => row.gid));
