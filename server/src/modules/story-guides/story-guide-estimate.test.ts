@@ -160,20 +160,20 @@ describe('estimateStoryGuide with learned tokens', () => {
 });
 
 /**
- * The Great Hunt (256,724 words) on deepseek-v4.1-flash ($0.05 in, $0.48 out per million tokens) and deepseek-v4-pro-0813 ($0.66, $1.98), the
+ * The Great Hunt (256,724 words) at the prices its slots hold: deepseek-v4.1-flash ($0.12 in, $0.48 out per million tokens) and deepseek-v4-pro-0813 ($0.55, $2), the
  * book whose build ran past its estimate on 2026-12-17. The expected cost of a build once the model
  * thinks at the fitted level, with the measured shape, is what the pull request quotes.
  */
 describe('estimateStoryGuide for a 250,000-word book', () => {
-  it('costs about fifty-six cents once the model thinks as much as the measured shape allows', () => {
+  it('costs about seventy cents once the model thinks as much as the measured shape allows', () => {
     const sections = Array.from({ length: 53 }, () => ({ words: Math.round(256_724 / 53) }));
     const estimate = estimateStoryGuide({
       sections,
       steps: ['names', 'review', 'ties', 'lines', 'profiles', 'summaries'],
-      prices: { fast: { input: 0.05, output: 0.48 }, careful: { input: 0.66, output: 1.98 } },
+      prices: { fast: { input: 0.12, output: 0.48 }, careful: { input: 0.55, output: 2 } },
       rates: {},
     });
-    expect(estimate.cost).toBeCloseTo(0.56, 2);
+    expect(estimate.cost).toBeCloseTo(0.69, 2);
   });
 });
 
