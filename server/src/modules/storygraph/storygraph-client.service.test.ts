@@ -21,9 +21,8 @@ const mockRepo = {
 const mockBlock = {
   isBlocked: vi.fn().mockReturnValue(false),
   current: vi.fn().mockReturnValue(null),
-  recordBlock: vi.fn().mockReturnValue({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' }),
-  deferUntilClear: vi.fn(),
-  recordSuccess: vi.fn(),
+  recordBlock: vi.fn().mockResolvedValue({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' }),
+  recordSuccess: vi.fn().mockResolvedValue(undefined),
 };
 
 const cookies = { sessionCookie: 'sess', rememberToken: 'remember' };
@@ -146,7 +145,7 @@ describe('StorygraphClientService', () => {
       expect(mockBlock.recordBlock).not.toHaveBeenCalled();
     });
 
-    it('sends nothing to StoryGraph while the pause lasts and queues the account for the retry', async () => {
+    it('sends nothing to StoryGraph while the pause lasts', async () => {
       mockBlock.isBlocked.mockReturnValue(true);
       mockBlock.current.mockReturnValue({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' });
 
@@ -154,7 +153,6 @@ describe('StorygraphClientService', () => {
 
       await expect(failure).rejects.toMatchObject({ retryAt: '2026-12-17T12:30:00.000Z' });
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(mockBlock.deferUntilClear).toHaveBeenCalledWith(7);
     });
 
     it('ends the pause on the first real page', async () => {

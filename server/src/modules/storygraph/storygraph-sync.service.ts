@@ -23,9 +23,12 @@ import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphBookMatchService } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
+import type { StorygraphSyncRun, StorygraphSyncRunTrigger } from '../../db/schema';
 import { StorygraphServerBlockService } from './storygraph-server-block.service';
+import type { StorygraphSyncCounts } from './storygraph-sync-runs.repository';
+import { StorygraphSyncRunsService } from './storygraph-sync-runs.service';
 import { StorygraphSettingsService } from './storygraph-settings.service';
-import { STORYGRAPH_STATUS } from './storygraph.constants';
+import { STORYGRAPH_BLOCK_BASE_PAUSE_MS, STORYGRAPH_STATUS } from './storygraph.constants';
 import {
   normalizeStorygraphBookSyncOverride,
   resolveStorygraphBookSyncDecision,
@@ -34,6 +37,8 @@ import {
 
 const SYNC_ALL_BATCH_SIZE = 100;
 const SYNC_FAILURE_LIST_LIMIT = 100;
+
+type RunRef = Pick<StorygraphSyncRun, 'id' | 'userId'>;
 
 const STATUS_MAP: Partial<Record<ReadStatus, string>> = {
   want_to_read: STORYGRAPH_STATUS.WANT_TO_READ,
@@ -59,7 +64,7 @@ export class StorygraphSyncService {
   private readonly syncStatusEvents = new Subject<{ userId: number; status: StorygraphActiveSyncStatus | null }>();
   private readonly activeSyncs = new Map<number, StorygraphActiveSyncStatus>();
   private readonly syncRunStartedAt = new Map<number, number>();
-  private syncRunCounter = 0;
+  private readonly runRows = new Map<number, RunRef>();
 
   constructor(
     private readonly repo: StorygraphRepository,
@@ -68,8 +73,16 @@ export class StorygraphSyncService {
     private readonly settingsService: StorygraphSettingsService,
     private readonly libraryService: LibraryService,
     private readonly block: StorygraphServerBlockService,
+    private readonly runs: StorygraphSyncRunsService,
   ) {
-    this.block.onRetry((userId) => this.syncAll(userId));
+    this.block.onRetry(() => this.resumePausedRuns());
+  }
+
+  /** When the bot check pause ends, each account's paused run picks up its pending books. */
+  async resumePausedRuns(): Promise<void> {
+    for (const userId of await this.runs.pausedUserIds()) {
+      if ((await this.syncAll(userId, 'retry')) === 0) await this.runs.cancelPaused(userId, 'not-connected');
+    }
   }
 
   async syncBook(userId: number, bookId: number): Promise<StorygraphSyncBookResult> {
@@ -95,9 +108,10 @@ export class StorygraphSyncService {
     try {
       return await this.syncSingleBook(userId, cookies, book, state);
     } catch (err) {
-      // The bot check queued this account for a whole-sync retry when the pause ends.
-      if (err instanceof StorygraphBlockedError) return 'paused';
-      throw err;
+      if (!(err instanceof StorygraphBlockedError)) throw err;
+      // A paused run stands for this change, so the whole sync picks it up once the pause ends.
+      await this.runs.pause(userId, this.retryDate(err));
+      return 'paused';
     }
   }
 
@@ -210,7 +224,7 @@ export class StorygraphSyncService {
     });
   }
 
-  async syncAll(userOrId: RequestUser | number): Promise<number> {
+  async syncAll(userOrId: RequestUser | number, trigger: StorygraphSyncRunTrigger = 'manual'): Promise<number> {
     const userId = this.resolveUserId(userOrId);
     const existing = this.activeSyncs.get(userId);
     if (existing) {
@@ -241,7 +255,8 @@ export class StorygraphSyncService {
     }
 
     const startedAt = Date.now();
-    const runId = ++this.syncRunCounter;
+    const run = await this.startRun(userId, trigger, totalBooks);
+    const runId = run.id;
     const status: StorygraphActiveSyncStatus = {
       runId,
       syncedBooks: 0,
@@ -252,28 +267,44 @@ export class StorygraphSyncService {
       status: 'running',
     };
     this.activeSyncs.set(userId, status);
+    this.runRows.set(userId, run);
     this.syncRunStartedAt.set(userId, startedAt);
 
     this.logger.log(`[storygraph.sync_all] [start] userId=${userId} runId=${runId} totalBooks=${totalBooks} - sync all started`);
     this.emitSyncStatus(userId, status);
 
-    this.runSyncAll(userId, cookies, accessScope, runId, totalBooks).catch((err) => {
+    this.runSyncAll(userId, cookies, accessScope, runId, totalBooks).catch(async (err) => {
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.error(
         `[storygraph.sync_all] [fail] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} errorClass=${err?.constructor?.name ?? 'Error'} error="${error}" - sync all crashed`,
       );
       this.cancelRequests.delete(userId);
       this.activeSyncs.delete(userId);
+      this.runRows.delete(userId);
       this.syncRunStartedAt.delete(userId);
       this.emitSyncStatus(userId, null);
+      await this.runs.finish(run, 'failed', 'crashed').catch(() => undefined);
     });
 
     return runId;
   }
 
-  cancelSync(userId: number): void {
+  /** A run the database calls running that this process is not driving was left by a crash: it ends as failed. */
+  private async startRun(userId: number, trigger: StorygraphSyncRunTrigger, totalBooks: number): Promise<StorygraphSyncRun> {
+    const started = await this.runs.start(userId, trigger, totalBooks);
+    if (!started.joined) return started.run;
+    await this.runs.finish(started.run, 'failed', 'interrupted');
+    return (await this.runs.start(userId, trigger, totalBooks)).run;
+  }
+
+  async cancelSync(userId: number): Promise<void> {
     const run = this.activeSyncs.get(userId);
-    if (!run) return;
+    if (!run) {
+      await this.runs.cancelPaused(userId, 'user');
+      return;
+    }
+    const row = this.runRows.get(userId);
+    this.runRows.delete(userId);
     this.cancelRequests.add(userId);
     this.activeSyncs.delete(userId);
     this.emitSyncStatus(userId, { ...run, status: 'cancelled' });
@@ -283,6 +314,7 @@ export class StorygraphSyncService {
     this.logger.log(
       `[storygraph.sync_all_cancel] [end] userId=${userId} runId=${run.runId} durationMs=0 targetRunDurationMs=${targetRunDurationMs} status=requested - sync cancel requested`,
     );
+    if (row) await this.runs.finish(row, 'cancelled');
   }
 
   getSyncStatus(userId: number): StorygraphActiveSyncStatus | null {
@@ -345,7 +377,7 @@ export class StorygraphSyncService {
       const settings = await this.settingsService.getSettings(userId);
       if (!settings.effectiveEnabled) {
         skipped += Math.max(0, totalBooks - (synced + skipped + failed));
-        this.emitProgress(userId, { synced, skipped, failed });
+        await this.emitProgress(userId, { synced, skipped, failed });
         break;
       }
 
@@ -372,20 +404,20 @@ export class StorygraphSyncService {
 
         if (book.status === 'unread') {
           skipped++;
-          this.emitProgress(userId, { synced, skipped, failed });
+          await this.emitProgress(userId, { synced, skipped, failed });
           continue;
         }
 
         const state = stateByBookId.get(book.bookId);
         if (!this.resolveBookSyncDecision(settings, book, state, true).syncEnabled) {
           skipped++;
-          this.emitProgress(userId, { synced, skipped, failed });
+          await this.emitProgress(userId, { synced, skipped, failed });
           continue;
         }
 
         if (!this.hasChanges(book, state)) {
           skipped++;
-          this.emitProgress(userId, { synced, skipped, failed });
+          await this.emitProgress(userId, { synced, skipped, failed });
           continue;
         }
 
@@ -394,14 +426,14 @@ export class StorygraphSyncService {
           result = await this.syncSingleBook(userId, cookies, book, state);
         } catch (err) {
           if (!(err instanceof StorygraphBlockedError)) throw err;
-          this.pauseRun(userId, runId, startedAt, err.retryAt);
+          await this.pauseRun(userId, runId, startedAt, err, { synced, skipped, failed });
           return;
         }
         if (result === 'synced') synced++;
         else if (result === 'skipped') skipped++;
         else failed++;
 
-        this.emitProgress(userId, { synced, skipped, failed });
+        await this.emitProgress(userId, { synced, skipped, failed });
       }
     }
 
@@ -417,6 +449,9 @@ export class StorygraphSyncService {
     }
 
     await this.repo.updateLastSyncedAt(userId, new Date());
+    const row = this.runRows.get(userId);
+    this.runRows.delete(userId);
+    if (row) await this.runs.finish(row, 'completed');
     const durationMs = Date.now() - startedAt;
     this.logger.log(
       `[storygraph.sync_all] [end] userId=${userId} runId=${runId} durationMs=${durationMs} syncedBooks=${synced} failedBooks=${failed} skippedBooks=${skipped} - sync all completed`,
@@ -432,11 +467,13 @@ export class StorygraphSyncService {
   }
 
   /** The books left are still pending, so the retry after the pause picks them up where this run stopped. */
-  private pauseRun(userId: number, runId: number, startedAt: number, retryAt: string | null): void {
-    this.block.deferUntilClear(userId);
+  private async pauseRun(userId: number, runId: number, startedAt: number, err: StorygraphBlockedError, counts: StorygraphSyncCounts): Promise<void> {
+    const retryAt = this.retryDate(err);
+    this.runRows.delete(userId);
+    await this.runs.pause(userId, retryAt, counts);
     const current = this.activeSyncs.get(userId);
     this.logger.warn(
-      `[storygraph.sync_all] [end] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} processedBooks=${current?.processedBooks ?? 0} status=paused retryAt=${retryAt ?? 'unknown'} - StoryGraph bot check, sync paused`,
+      `[storygraph.sync_all] [end] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} processedBooks=${current?.processedBooks ?? 0} status=paused retryAt=${retryAt.toISOString()} - StoryGraph bot check, sync paused`,
     );
     if (current) this.emitSyncStatus(userId, { ...current, status: 'paused' });
     this.activeSyncs.delete(userId);
@@ -444,7 +481,13 @@ export class StorygraphSyncService {
     this.emitSyncStatus(userId, null);
   }
 
-  private emitProgress(userId: number, counts: { synced: number; skipped: number; failed: number }): void {
+  private retryDate(err: StorygraphBlockedError): Date {
+    return err.retryAt ? new Date(err.retryAt) : new Date(Date.now() + STORYGRAPH_BLOCK_BASE_PAUSE_MS);
+  }
+
+  private async emitProgress(userId: number, counts: StorygraphSyncCounts): Promise<void> {
+    const row = this.runRows.get(userId);
+    if (row) await this.runs.progress(row, counts);
     const activeStatus = this.activeSyncs.get(userId);
     if (!activeStatus) {
       this.emitSyncStatus(userId, null);

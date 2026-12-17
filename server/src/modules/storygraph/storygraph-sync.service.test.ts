@@ -47,8 +47,15 @@ const mockLibraryService = {
 
 const mockBlock = {
   onRetry: vi.fn(),
-  isBlocked: vi.fn(),
-  deferUntilClear: vi.fn(),
+};
+
+const mockRuns = {
+  start: vi.fn(),
+  progress: vi.fn(),
+  finish: vi.fn(),
+  pause: vi.fn(),
+  pausedUserIds: vi.fn(),
+  cancelPaused: vi.fn(),
 };
 
 function makeService() {
@@ -59,6 +66,7 @@ function makeService() {
     mockSettingsService as any,
     mockLibraryService as any,
     mockBlock as any,
+    mockRuns as any,
   );
 }
 
@@ -108,19 +116,40 @@ describe('StorygraphSyncService', () => {
     mockClient.extractCsrfToken.mockReturnValue('csrf-token');
     mockClient.get.mockResolvedValue({ status: 200, html: '<html></html>', redirectedToSignIn: false });
     mockClient.post.mockResolvedValue({ status: 302, html: '', redirectedToSignIn: false });
+    mockRuns.start.mockImplementation((userId: number) => Promise.resolve({ run: { id: 501, userId }, joined: false }));
+    mockRuns.progress.mockResolvedValue(undefined);
+    mockRuns.finish.mockResolvedValue(undefined);
+    mockRuns.pause.mockResolvedValue({});
+    mockRuns.pausedUserIds.mockResolvedValue([]);
+    mockRuns.cancelPaused.mockResolvedValue(undefined);
   });
 
   describe('StoryGraph bot check', () => {
     const blocked = () => new StorygraphBlockedError('2026-12-17T12:30:00.000Z');
 
-    it('retries the whole sync for an account once the pause ends', async () => {
+    it('resumes every paused run once the pause ends', async () => {
       const svc = makeService();
+      mockRuns.pausedUserIds.mockResolvedValue([4, 9]);
       const syncAll = vi.spyOn(svc, 'syncAll').mockResolvedValue(1);
-      const [[retry]] = mockBlock.onRetry.mock.calls as [[(userId: number) => Promise<unknown>]];
+      const [[retry]] = mockBlock.onRetry.mock.calls as [[() => Promise<unknown>]];
 
-      await retry(4);
+      await retry();
 
-      expect(syncAll).toHaveBeenCalledWith(4);
+      expect(syncAll.mock.calls).toEqual([
+        [4, 'retry'],
+        [9, 'retry'],
+      ]);
+      expect(mockRuns.cancelPaused).not.toHaveBeenCalled();
+    });
+
+    it('ends a paused run whose account can no longer sync instead of keeping it waiting', async () => {
+      const svc = makeService();
+      mockRuns.pausedUserIds.mockResolvedValue([4]);
+      vi.spyOn(svc, 'syncAll').mockResolvedValue(0);
+
+      await svc.resumePausedRuns();
+
+      expect(mockRuns.cancelPaused).toHaveBeenCalledWith(4, 'not-connected');
     });
 
     it('pauses a book instead of recording it as failed when StoryGraph answers with a bot check', async () => {
@@ -133,6 +162,7 @@ describe('StorygraphSyncService', () => {
 
       expect(result).toBe('paused');
       expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
+      expect(mockRuns.pause).toHaveBeenCalledWith(1, new Date('2026-12-17T12:30:00.000Z'));
     });
 
     it('pauses before matching when the bot check hits the search', async () => {
@@ -148,12 +178,11 @@ describe('StorygraphSyncService', () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
       mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'abc-123', matchMethod: 'isbn' });
       mockRepo.countSyncableBooks.mockResolvedValue(2);
-      mockRepo.findSyncableBooksBatch
-        .mockResolvedValueOnce([
-          { ...readingBook, bookId: 10 },
-          { ...readingBook, bookId: 11 },
-        ])
-        .mockResolvedValueOnce([]);
+      // The run stops on the first book, so a second batch is never read.
+      mockRepo.findSyncableBooksBatch.mockResolvedValueOnce([
+        { ...readingBook, bookId: 10 },
+        { ...readingBook, bookId: 11 },
+      ]);
       mockClient.get.mockRejectedValue(blocked());
 
       const svc = makeService();
@@ -168,8 +197,70 @@ describe('StorygraphSyncService', () => {
       expect(mockMatchService.matchBook).toHaveBeenCalledTimes(1);
       expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
       expect(mockRepo.updateLastSyncedAt).not.toHaveBeenCalled();
-      expect(mockBlock.deferUntilClear).toHaveBeenCalledWith(1);
+      expect(mockRuns.pause).toHaveBeenCalledWith(1, new Date('2026-12-17T12:30:00.000Z'), { synced: 0, skipped: 0, failed: 0 });
+      expect(mockRuns.finish).not.toHaveBeenCalled();
       expect(svc.getSyncStatus(1)).toBeNull();
+    });
+  });
+
+  describe('sync runs on the Jobs page', () => {
+    it('records a run, reports each book and ends it completed', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'abc-123', matchMethod: 'isbn' });
+      mockRepo.countSyncableBooks.mockResolvedValue(1);
+      mockRepo.findSyncableBooksBatch.mockResolvedValueOnce([{ ...readingBook, bookId: 10 }]).mockResolvedValueOnce([]);
+
+      const svc = makeService();
+      const runId = await svc.syncAll(1);
+      await vi.waitFor(() => expect(mockRuns.finish).toHaveBeenCalled());
+
+      expect(runId).toBe(501);
+      expect(mockRuns.start).toHaveBeenCalledWith(1, 'manual', 1);
+      expect(mockRuns.progress).toHaveBeenCalledWith({ id: 501, userId: 1 }, { synced: 1, skipped: 0, failed: 0 });
+      expect(mockRuns.finish).toHaveBeenCalledWith({ id: 501, userId: 1 }, 'completed');
+    });
+
+    it('ends a run as failed when the pass crashes, never as completed', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.countSyncableBooks.mockResolvedValue(1);
+      mockRepo.findSyncableBooksBatch.mockRejectedValue(new Error('database gone'));
+
+      await makeService().syncAll(1);
+      await vi.waitFor(() => expect(mockRuns.finish).toHaveBeenCalled());
+
+      expect(mockRuns.finish).toHaveBeenCalledWith({ id: 501, userId: 1 }, 'failed', 'crashed');
+      expect(mockRuns.finish).not.toHaveBeenCalledWith(expect.anything(), 'completed');
+    });
+
+    it('fails a run left running by a crash before starting a new one', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.countSyncableBooks.mockResolvedValue(0);
+      mockRuns.start
+        .mockResolvedValueOnce({ run: { id: 77, userId: 1 }, joined: true })
+        .mockResolvedValueOnce({ run: { id: 78, userId: 1 }, joined: false });
+
+      const runId = await makeService().syncAll(1);
+
+      expect(mockRuns.finish).toHaveBeenCalledWith({ id: 77, userId: 1 }, 'failed', 'interrupted');
+      expect(runId).toBe(78);
+    });
+
+    it('ends the running run as cancelled when the sync is cancelled', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.countSyncableBooks.mockResolvedValue(1);
+      mockRepo.findSyncableBooksBatch.mockResolvedValue([readingBook]);
+      mockRepo.findBookStatesByBookIds.mockReturnValue(new Promise(() => {}));
+
+      const svc = makeService();
+      await svc.syncAll(1);
+      await svc.cancelSync(1);
+
+      expect(mockRuns.finish).toHaveBeenCalledWith({ id: 501, userId: 1 }, 'cancelled');
+    });
+
+    it('cancels a paused run when no pass is running', async () => {
+      await makeService().cancelSync(1);
+      expect(mockRuns.cancelPaused).toHaveBeenCalledWith(1, 'user');
     });
   });
 

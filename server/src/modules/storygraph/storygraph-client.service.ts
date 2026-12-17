@@ -66,10 +66,7 @@ export class StorygraphClientService {
     attempt: number,
   ): Promise<StorygraphResponse> {
     const startedAt = Date.now();
-    if (this.block.isBlocked()) {
-      this.block.deferUntilClear(userId);
-      throw new StorygraphBlockedError(this.block.current()?.retryAt ?? null);
-    }
+    if (this.block.isBlocked()) throw new StorygraphBlockedError(this.block.current()?.retryAt ?? null);
     await this.queue.throttle(userId);
 
     const url = path.startsWith('http') ? path : `${STORYGRAPH_BASE_URL}${path}`;
@@ -101,7 +98,7 @@ export class StorygraphClientService {
 
     const html = await response.text();
     if (isStorygraphChallenge(response.status, response.headers, html)) {
-      const blocked = this.block.recordBlock(userId);
+      const blocked = await this.block.recordBlock(userId);
       this.logger.warn(
         `[storygraph.client_request] [fail] userId=${userId} attempt=${attempt} durationMs=${Date.now() - startedAt} status=${response.status} errorClass=StorygraphBlockedError error="bot check" retryAt=${blocked.retryAt} - StoryGraph answered with a bot check`,
       );
@@ -118,7 +115,7 @@ export class StorygraphClientService {
     }
 
     await this.persistRotatedSessionCookie(userId, response);
-    this.block.recordSuccess();
+    await this.block.recordSuccess();
 
     const redirectedToSignIn = response.url.includes('/users/sign_in') || response.url.includes('/users/sign-in');
 
