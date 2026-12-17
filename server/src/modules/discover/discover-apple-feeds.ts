@@ -1,6 +1,6 @@
 import { APPLE_ORIGIN } from './discover.config';
 import { APPLE_CHARTS, appleChartPath, appleFeedKey } from './discover-apple.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import type { TitleMatcher } from './discover-title-matcher';
 import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';

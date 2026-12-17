@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { APPLE_CHARTS } from './discover-apple.config';
 import { fetchAppleChartFeed } from './discover-apple-feeds';
-import { DiscoverChallengeError, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { DiscoverFrenchPass } from './discover-french-pass';
 import { TitleMatcher, type StoredMatch } from './discover-title-matcher';
 import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';

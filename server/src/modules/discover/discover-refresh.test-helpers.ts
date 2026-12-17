@@ -13,7 +13,7 @@ import type { FeedResult } from './discover-feeds';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
 import { periodicFeedKeys } from './discover-night-plan';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace } from '../goodreads-http/discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import type { DiscoverFrenchRepository } from './discover-french.repository';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';

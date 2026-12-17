@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import { DiscoverChallengeError, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { matchKey, sameBook, TitleMatcher, unmatchedBook, type StoredMatch } from './discover-title-matcher';
 import type { WikiWinner } from './parsers/wikipedia-prize.parser';
 

@@ -1,7 +1,7 @@
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
 import { NOOSFERE_ORIGIN } from './discover.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { FeedEntry, FeedResult } from './discover-feeds';
 import {
   NOOSFERE_FEED_KEY,

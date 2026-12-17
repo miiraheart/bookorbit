@@ -1,7 +1,7 @@
 import type { DiscoverTabKey } from '@bookorbit/types';
 
 import { LIVRADDICT_ORIGIN, PARIS_ORIGIN } from './discover.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import { livraddictFeedKey, livraddictPath, PARIS_FEED_KEY, PARIS_PATH, READER_LISTS } from './discover-reader-lists.config';
 import type { TitleMatcher } from './discover-title-matcher';

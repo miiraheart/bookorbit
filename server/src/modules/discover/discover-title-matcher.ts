@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 
 import { DISCOVER_MATCHING } from './discover-french.config';
-import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { parseAutocomplete, type AutocompleteBook } from './parsers/goodreads-autocomplete.parser';
 import type { ParsedBook } from './parsers/goodreads-page-utils';
 import type { WikiWinner } from './parsers/wikipedia-prize.parser';
