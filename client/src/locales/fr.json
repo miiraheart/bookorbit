@@ -15533,7 +15533,39 @@
     "description": "Consultez et gérez vos notifications.",
     "markAllRead": "Marquer tout comme lu",
     "clear": "Effacer",
+    "newCount": "{count, plural, one {# nouvelle} other {# nouvelles}}",
+    "unread": "Non lues",
+    "unreadDescription": "{count, plural, one {# notification non lue} other {# notifications non lues}}",
+    "preferencesLink": "Choisir ce qui vous est notifié",
+    "moreActions": "Plus d'actions",
+    "clearRead": "Effacer les lues",
+    "clearAll": "Tout effacer",
+    "clearedRead": "Notifications lues effacées",
+    "clearedAll": "Toutes les notifications ont été effacées",
+    "clearFailed": "Impossible d'effacer les notifications",
+    "needsYou": "Vous attend",
+    "showAll": "Tout afficher ({count})",
+    "showFewer": "Afficher moins",
+    "markRead": "Marquer comme lu",
+    "days": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "earlier": "Plus tôt"
+    },
+    "actions": {
+      "view": "Voir",
+      "review": "Vérifier",
+      "chooseRelease": "Choisir une release",
+      "viewRequests": "Voir les demandes",
+      "openLibrary": "Ouvrir la bibliothèque",
+      "openBook": "Ouvrir le livre",
+      "emailSettings": "Paramètres e-mail"
+    },
     "empty": "Aucune notification pour l'instant",
+    "emptyTitle": "Vous êtes à jour",
+    "emptyHint": "Les analyses, les demandes et les tâches en échec apparaissent ici.",
+    "failedTitle": "Les notifications n'ont pas pu être chargées",
+    "failedHint": "Vérifiez la connexion au serveur.",
     "loadMore": "Charger plus de notifications",
     "dismiss": "Ignorer la notification",
     "occurrences": "Est arrivé {count} fois",
@@ -15553,7 +15585,12 @@
       "digestTitleUnknown": "Book Dock",
       "digestFiled": "{filed, plural, one {# livre classé.} other {# livres classés.} many {# livres classés.}}",
       "digestHeld": "{held, plural, one {# livre à vérifier.} other {# livres à vérifier.} many {# livres à vérifier.}}",
-      "digestFiledAndHeld": "{filed, plural, one {# livre classé} other {# livres classés} many {# livres classés}}, {held, plural, one {# à vérifier.} other {# à vérifier.} many {# à vérifier.}}"
+      "digestFiledAndHeld": "{filed, plural, one {# livre classé} other {# livres classés} many {# livres classés}}, {held, plural, one {# à vérifier.} other {# à vérifier.} many {# à vérifier.}}",
+      "finalizedTitle": "Finalisation du Book Dock terminée",
+      "finalizedWithErrorsTitle": "Finalisation du Book Dock terminée avec des erreurs",
+      "finalizedMessage": "{succeeded, plural, one {# réussi} other {# réussis}}, {failed, plural, one {# en échec} other {# en échec}}",
+      "autoFinalizedTitle": "Livre finalisé automatiquement",
+      "autoFinalizedMessage": "« {name} » a été ajouté à votre bibliothèque"
     },
     "bulkRuns": {
       "completedTitle": "Terminé : {action}",
@@ -15690,6 +15727,94 @@
         "testDisabled": "L'envoi de notifications push est désactivé sur ce serveur. Son adresse https publique doit être configurée.",
         "testFailed": "Impossible d'envoyer la notification de test."
       }
+    },
+    "storyGuides": {
+      "failedTitle": "Échec du guide du récit : {title}"
+    },
+    "scanning": {
+      "completedTitle": "Analyse de la bibliothèque terminée",
+      "completedMessage": "{added, plural, one {# livre ajouté} other {# livres ajoutés}}, {updated, plural, one {# mis à jour} other {# mis à jour}}, {missing, plural, one {# manquant} other {# manquants}}",
+      "watcherTitle": "{library} mise à jour",
+      "watcherTitleUnknown": "Bibliothèque mise à jour",
+      "added": "{count, plural, one {# ajouté} other {# ajoutés}}",
+      "removed": "{count, plural, one {# retiré} other {# retirés}}",
+      "failedTitle": "Échec de l'analyse de la bibliothèque",
+      "unavailableTitle": "{count, plural, one {Livre indisponible} other {Livres indisponibles}}",
+      "unavailableMessage": "{count, plural, one {# livre n'est plus disponible sur le disque.} other {# livres ne sont plus disponibles sur le disque.}}",
+      "restoredTitle": "{count, plural, one {Livre restauré} other {Livres restaurés}}",
+      "restoredMessage": "{count, plural, one {# livre a été restauré sur le disque.} other {# livres ont été restaurés sur le disque.}}"
+    },
+    "metadata": {
+      "completedTitle": "Récupération des métadonnées terminée",
+      "withErrorsTitle": "Récupération des métadonnées terminée avec des erreurs",
+      "processed": "{total, plural, one {{done} livre traité sur #} other {{done} livres traités sur #}}",
+      "processedWithFailures": "{total, plural, one {{done} livre traité sur #, {failed} en échec} other {{done} livres traités sur #, {failed} en échec}}"
+    },
+    "authorEnrichment": {
+      "completedTitle": "Enrichissement des auteurs terminé",
+      "withErrorsTitle": "Enrichissement des auteurs terminé avec des erreurs",
+      "processed": "{total, plural, one {{done} auteur traité sur #} other {{done} auteurs traités sur #}}",
+      "processedWithFailures": "{total, plural, one {{done} auteur traité sur #, {failed} en échec} other {{done} auteurs traités sur #, {failed} en échec}}"
+    },
+    "email": {
+      "sentTitle": "E-mail envoyé",
+      "sentMessage": "Envoyé à {recipient}",
+      "failedTitle": "Échec de l'envoi de l'e-mail",
+      "failedMessage": "Impossible d'envoyer à {recipient}"
+    },
+    "migration": {
+      "completedTitle": "Migration terminée",
+      "completedMessage": "{matched, plural, one {# livre associé} other {# livres associés}}, {unresolved, plural, one {# non résolu} other {# non résolus}}",
+      "failedTitle": "Échec de la migration"
+    },
+    "files": {
+      "updatedTitle": "Métadonnées du fichier mises à jour",
+      "updatedMessage": "{count, plural, one {# champ mis à jour} other {# champs mis à jour}}",
+      "writeFailedTitle": "Échec de la réécriture du fichier",
+      "renamedTitle": "Fichier renommé",
+      "renamedMessage": "Renommé en : {name}",
+      "renameFailedTitle": "Échec du renommage du fichier"
+    },
+    "bulkRename": {
+      "completedTitle": "Renommage groupé terminé",
+      "withErrorsTitle": "Renommage groupé terminé avec des erreurs",
+      "message": "{succeeded, plural, one {# renommé} other {# renommés}}, {failed, plural, one {# en échec} other {# en échec}}",
+      "failedTitle": "Échec du renommage groupé",
+      "moveCompletedTitle": "Déplacement des livres terminé",
+      "moveWithErrorsTitle": "Déplacement des livres terminé avec des erreurs",
+      "moveMessage": "{moved, plural, one {# déplacé vers {library}} other {# déplacés vers {library}}}, {failed, plural, one {# en échec} other {# en échec}}"
+    },
+    "achievements": {
+      "unlockedTitle": "Succès débloqué !"
+    },
+    "bookRequests": {
+      "submittedTitle": "Nouvelle demande de livre",
+      "submittedMessage": "{name} a demandé « {title} »",
+      "submittedBothMessage": "{name} a demandé « {title} » en livre numérique et en livre audio",
+      "approvedTitle": "Demande de livre approuvée",
+      "approvedMessage": "« {title} » a été approuvé",
+      "approvedFetchingMessage": "« {title} » a été approuvé : {name} le récupère",
+      "rejectedTitle": "Demande de livre refusée",
+      "rejectedMessage": "« {title} » a été refusé",
+      "detailMessage": "« {title} » : {detail}",
+      "availableTitle": "Le livre que vous avez demandé est disponible",
+      "availableMessage": "« {title} » est prêt",
+      "needsReleaseTitle": "Une demande de livre attend une release",
+      "needsReleaseMessage": "« {title} » a été approuvé sans décision et attend qu'une release soit choisie à la main",
+      "needsReviewTitle": "Une demande de livre est à vérifier",
+      "failedTitle": "Échec du téléchargement d'une demande de livre",
+      "discardedTitle": "Import d'une demande de livre écarté",
+      "discardedMessage": "« {title} » : le fichier importé a été écarté lors de la vérification"
+    },
+    "review": {
+      "held_on_request": "la release a été mise de côté pour être vérifiée avant d'être classée",
+      "below_threshold": "le fichier importé ne correspond pas d'assez près à la demande",
+      "author_mismatch": "le titre est proche, mais l'auteur est quelqu'un d'autre",
+      "no_title": "le fichier importé n'a pas de titre lisible à comparer",
+      "edition_mismatch": "le fichier semble être une édition plus ancienne que celle demandée",
+      "multiple_books": "{count, plural, one {cette release contient # livre distinct, il faut donc en choisir un} other {cette release contient # livres distincts, il faut donc en choisir un}}",
+      "release_too_large": "cette release est plus profonde ou plus volumineuse que ce que BookOrbit lit, l'importer pourrait donc ne prendre qu'une partie du livre",
+      "no_destination_folder": "la bibliothèque de destination n'a aucun dossier où classer le livre"
     }
   },
   "reader": {
