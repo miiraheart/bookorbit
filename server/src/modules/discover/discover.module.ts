@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { BookModule } from '../book/book.module';
 import { BookRequestModule } from '../book-request/book-request.module';
 import { GoodreadsModule } from '../goodreads/goodreads.module';
+import { GoodreadsHttpModule } from '../goodreads-http/goodreads-http.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { DiscoverAdminController, DiscoverSourcesController } from './discover-admin.controller';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
@@ -15,7 +16,6 @@ import { DiscoverItemsService } from './discover-items.service';
 import { DiscoverListsRepository } from './discover-lists.repository';
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverOnDemandService } from './discover-on-demand.service';
-import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
 import { DiscoverRefreshJob } from './discover-refresh.job';
@@ -26,7 +26,7 @@ import { DiscoverRepository } from './discover.repository';
 import { DiscoverService } from './discover.service';
 
 @Module({
-  imports: [BookModule, BookRequestModule, GoodreadsModule, MetadataFetchModule],
+  imports: [BookModule, BookRequestModule, GoodreadsModule, GoodreadsHttpModule, MetadataFetchModule],
   controllers: [DiscoverController, DiscoverAdminController, DiscoverSourcesController],
   providers: [
     DiscoverRepository,
@@ -37,7 +37,6 @@ import { DiscoverService } from './discover.service';
     DiscoverSourcesService,
     DiscoverListsRepository,
     DiscoverUserRepository,
-    DiscoverPace,
     DiscoverPageCache,
     DiscoverRefreshService,
     DiscoverRefreshJob,

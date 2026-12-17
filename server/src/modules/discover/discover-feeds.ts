@@ -1,7 +1,7 @@
 import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf, DiscoverTabKey } from '@bookorbit/types';
 
 import { CHOICE_CATEGORY_TABS, DISCOVER_POLITENESS, type JuriedPrize } from './discover.config';
-import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { parseAwardPage, type AwardRow } from './parsers/goodreads-award.parser';
 import { parseChoiceCategory, parseChoiceIndex, type ChoiceCategoryLink } from './parsers/goodreads-choice.parser';
 import { parseGenreMostRead } from './parsers/goodreads-genre.parser';

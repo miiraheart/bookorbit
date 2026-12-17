@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { GOOGLE_BOOKS_QUERIES, googleBooksPath } from './discover-google-books.config';
 import { fetchGoogleBooksFeed } from './discover-google-books-feeds';
 import { setup } from './discover-refresh.test-helpers';

@@ -18,17 +18,18 @@ import { TitleMatcher } from './discover-title-matcher';
 import {
   DiscoverChallengeError,
   DiscoverFetcher,
+  isOtherSiteStop,
   isStop,
   DiscoverThrottledError,
   defaultFetchDeps,
   type DiscoverFetchDeps,
   type DiscoverPoliteness,
-} from './discover-fetcher';
+} from '../goodreads-http/discover-fetcher';
 import { choiceIndexKey, fetchPrizeFeed, fetchTrendingFeed, prizeFeedKey, trendingFeedKey, type FeedResult } from './discover-feeds';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverListsRepository, topListsOf } from './discover-lists.repository';
 import { localDate, planNight } from './discover-night-plan';
-import { DiscoverPace, DiscoverPausedError } from './discover-pace';
+import { DiscoverPace, DiscoverPausedError } from '../goodreads-http/discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import {
   chartFeedKey,
@@ -201,6 +202,8 @@ export class DiscoverRefreshService {
         await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
     } catch (err) {
       if (!isStop(err)) throw err;
+      if ((err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && !isOtherSiteStop(err))
+        this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
       this.logger.warn(`[discover.refresh] [slow-stop] requests=${fetcher.requests} - ${err.message}`);
     } finally {
       this.cache.clear();

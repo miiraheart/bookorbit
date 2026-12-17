@@ -8,7 +8,7 @@ import type { MetadataFetchService } from '../metadata-fetch/metadata-fetch.serv
 import { discoverItem } from './discover.fixtures';
 import { DiscoverBookService } from './discover-book.service';
 import type { DiscoverItemsService } from './discover-items.service';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace } from '../goodreads-http/discover-pace';
 import type { DiscoverUserRepository, StoredBookDetail } from './discover-user.repository';
 import type { DiscoverRepository, StoredDiscoverItem } from './discover.repository';
 

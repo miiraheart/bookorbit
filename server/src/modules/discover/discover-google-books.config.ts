@@ -1,6 +1,6 @@
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
-import type { DiscoverOrigin } from './discover.config';
+import type { DiscoverOrigin } from '../goodreads-http/goodreads-http.config';
 
 /** The app setting holding the Google Books API key Mira pastes in Settings, Discover. */
 export const GOOGLE_BOOKS_KEY_SETTING = 'discover_google_books_key';

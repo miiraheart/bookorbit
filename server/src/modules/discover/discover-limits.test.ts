@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DISCOVER_SHELF_KEYS } from '@bookorbit/types';
 
 import { normalizePreferences, UserRateLimiter, validatePreferences } from './discover-limits';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace } from '../goodreads-http/discover-pace';
 
 describe('UserRateLimiter', () => {
   it('lets each user take a few uses per window, apart from other users, and says when to retry', () => {

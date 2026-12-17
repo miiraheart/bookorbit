@@ -2,7 +2,7 @@ import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fet
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-response';
-import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
+import { DISCOVER_HEADERS, GOODREADS_ORIGIN, GOODREADS_POLITENESS, type DiscoverOrigin } from './goodreads-http.config';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
 /** A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on; another site stops only its own source. */
@@ -99,7 +99,7 @@ export class DiscoverFetcher {
 
   constructor(
     private readonly deps: DiscoverFetchDeps = defaultFetchDeps,
-    private readonly limits: DiscoverPoliteness = DISCOVER_POLITENESS,
+    private readonly limits: DiscoverPoliteness = GOODREADS_POLITENESS,
     private readonly pace: DiscoverPace = new DiscoverPace(),
   ) {}
 

@@ -1,6 +1,6 @@
 import type { DiscoverGenreTab, DiscoverLanguage } from '@bookorbit/types';
 
-import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
+import { GOODREADS_POLITENESS, type DiscoverOrigin } from '../goodreads-http/goodreads-http.config';
 
 /** The owner's choices, kept in one place. French trending comes from Goodreads' most read in France charts. */
 export const DISCOVER_OPTIONS = {
@@ -9,17 +9,9 @@ export const DISCOVER_OPTIONS = {
   awardYearsKept: 10,
 } as const;
 
-/**
- * One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass.
- * The cap sits above the largest planned pass (a full admin pass with the French sources, about 210 requests while their books are new) and stops a runaway one.
- */
+/** The shared Goodreads politeness, plus what only Discover's passes need. */
 export const DISCOVER_POLITENESS = {
-  spacingMs: 6_000,
-  maxRequestsPerRun: 220,
-  retryWaitsMs: [30_000, 60_000] as readonly number[],
-  maxRetryAfterMs: 120_000,
-  maxPageBytes: 5 * 1024 * 1024,
-  timeoutMs: PROVIDER_TIMEOUT_MS.SCRAPE,
+  ...GOODREADS_POLITENESS,
   maxAwardPages: 4,
   minRowsPerFeed: 5,
 } as const;
@@ -30,26 +22,8 @@ export const DISCOVER_AWARD_REFRESH_MS = 6 * 24 * 60 * 60 * 1000;
 /** On this many calendar nights after a full award pass, a prize it failed or did not reach is retried alone. */
 export const DISCOVER_AWARD_RETRY_NIGHTS = 3;
 
-export const GOODREADS_BASE_URL = 'https://www.goodreads.com';
-
-/** Hosts a page may end on after redirects; anything else is not read. */
-export const GOODREADS_HOSTS: readonly string[] = ['www.goodreads.com', 'goodreads.com'];
-
-/** A site Discover reads pages from, and the hosts a page may end on after redirects. */
-export interface DiscoverOrigin {
-  base: string;
-  hosts: readonly string[];
-  /** For a site whose pages are Windows-1252 whatever its header says. UTF-8 otherwise. */
-  encoding?: 'windows-1252';
-  /** The Accept-Language an ordinary French reader's browser sends; Goodreads keeps English, its parsers read the English page. */
-  acceptLanguage?: string;
-  /** Extra headers, such as an API key that must stay out of the URL. */
-  headers?: Record<string, string>;
-}
-
 const FRENCH_READER = 'fr-FR,fr;q=0.9,en;q=0.8';
 
-export const GOODREADS_ORIGIN: DiscoverOrigin = { base: GOODREADS_BASE_URL, hosts: GOODREADS_HOSTS };
 /** French Wikipedia, for prize winners Goodreads does not list; only `/wiki/` pages, which its robots allow. */
 export const WIKIPEDIA_FR_ORIGIN: DiscoverOrigin = { base: 'https://fr.wikipedia.org', hosts: ['fr.wikipedia.org'], acceptLanguage: FRENCH_READER };
 /** Apple's documented top-chart feeds for the French Books store. */
@@ -65,12 +39,6 @@ export const NOOSFERE_ORIGIN: DiscoverOrigin = {
 export const LIVRADDICT_ORIGIN: DiscoverOrigin = { base: 'https://www.livraddict.com', hosts: ['www.livraddict.com'], acceptLanguage: FRENCH_READER };
 /** Paris open data (Opendatasoft API, ODbL licence). */
 export const PARIS_ORIGIN: DiscoverOrigin = { base: 'https://opendata.paris.fr', hosts: ['opendata.paris.fr'], acceptLanguage: FRENCH_READER };
-
-export const DISCOVER_HEADERS: HeadersInit = {
-  'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-  'accept-language': 'en-US,en;q=0.9',
-};
 
 /** `/genres/most_read/<slug>` pages, one trending feed each. Two slugs fold into the mystery and thriller tab. */
 export const TRENDING_GENRES: readonly { slug: string; tab: DiscoverGenreTab }[] = [
