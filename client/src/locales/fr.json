@@ -16531,6 +16531,741 @@
         "emptyDescriptionWithAppleClients": "Lisez sur le Web, l'application iOS, l'Apple Watch, KOReader ou Kobo pour voir votre répartition par source.",
         "emptyDescriptionWithNativeClients": "Lisez sur le web, l'application iOS, l'application Android, l'Apple Watch, KOReader ou Kobo pour voir la répartition par source."
       }
+    },
+    "library": {
+      "band": {
+        "label": "Votre bibliothèque",
+        "books": "Livres",
+        "addedThisYear": "{count} cette année",
+        "booksEmpty": "Ajoutez une bibliothèque pour commencer",
+        "storage": "Stockage",
+        "storageAverage": "{size} par livre en moyenne",
+        "storageEmpty": "Rien de stocké pour l'instant",
+        "authors": "Auteurs",
+        "authorsSub": "{series, plural, one {# série} other {# séries}}, {publishers, plural, one {# éditeur} other {# éditeurs}}",
+        "authorsEmpty": "Aucune série ni aucun éditeur pour l'instant",
+        "score": "Score des métadonnées",
+        "outOf": "/ {max}",
+        "scoreEmpty": "Aucun livre à noter",
+        "scoreNone": "Aucun livre n'a encore de score",
+        "scoreNoneLow": "Livre type, aucun sous {score}",
+        "scoreSub": "Livre type, {low}",
+        "lowBooks": "{count, plural, one {# livre} other {# livres}} sous {score}"
+      },
+      "books": "{count, plural, one {# livre} other {# livres}}",
+      "moreLibraries": "{count, plural, one {# autre bibliothèque non affichée} other {# autres bibliothèques non affichées}}",
+      "health": {
+        "title": "Santé des métadonnées",
+        "score": "Score",
+        "scoreCaption": "score type, sur {max}",
+        "grades": {
+          "excellent": "Excellent",
+          "great": "Très bon",
+          "good": "Bon",
+          "fair": "Moyen",
+          "poor": "Faible"
+        },
+        "gradeLabel": "{grade}, scores de {low} à {high} : {count, plural, one {# livre} other {# livres}}",
+        "fresh": {
+          "never": "Jamais récupérées",
+          "recent": "{months, plural, one {Récupérées depuis moins de # mois} other {Récupérées depuis moins de # mois}}",
+          "stale": "{months, plural, one {Récupérées il y a plus de # mois} other {Récupérées il y a plus de # mois}}"
+        },
+        "filesMissing": "Fichiers absents du disque",
+        "radarTitle": "Taux de remplissage de chaque information",
+        "radarHint": "Part des livres qui ont chaque information",
+        "allLibraries": "Toutes les bibliothèques",
+        "missingTitle": "Ce qui manque",
+        "view": {
+          "label": "Vue des informations manquantes",
+          "all": "Tout",
+          "library": "Par bibliothèque"
+        },
+        "fields": {
+          "cover": "Couverture",
+          "authors": "Auteur",
+          "description": "Description",
+          "genres": "Genres",
+          "publisher": "Éditeur",
+          "year": "Année",
+          "language": "Langue",
+          "isbn": "ISBN",
+          "pages": "Nombre de pages"
+        },
+        "gap": {
+          "cover": "la couverture",
+          "authors": "l'auteur",
+          "description": "la description",
+          "genres": "les genres",
+          "publisher": "l'éditeur",
+          "year": "l'année",
+          "language": "la langue",
+          "isbn": "l'ISBN",
+          "pages": "le nombre de pages"
+        },
+        "onEveryBook": "Sur tous les livres",
+        "nothingMissing": "Chaque livre de ces bibliothèques a toutes les informations.",
+        "gridLabel": "Livres auxquels manque chaque information, par bibliothèque",
+        "libraryColumn": "Bibliothèque",
+        "cellLabel": "{library}, {field} : manque sur {count} {total, plural, one {livre sur #} other {livres sur #}}",
+        "gridHint": "Livres auxquels manque chaque information, par bibliothèque. Plus la case est foncée, plus la part est grande.",
+        "empty": {
+          "title": "Rien à vérifier pour l'instant",
+          "text": "Les scores et les informations manquantes apparaissent dès qu'une bibliothèque contient des livres."
+        },
+        "insight": {
+          "empty": "À quel point les informations de vos livres sont complètes, et ce qu'il reste à corriger.",
+          "gap": "Score type {score}. Plus gros manque : {field}, absent sur {books}.",
+          "gapOnly": "Plus gros manque : {field}, absent sur {books}.",
+          "complete": "Score type {score}. Chaque livre a toutes les informations.",
+          "completeOnly": "Chaque livre a toutes les informations."
+        }
+      },
+      "formats": {
+        "title": "Formats",
+        "edgeTip": "{library} en {format}",
+        "edgeEntry": "{library} en {format}, {count, plural, one {# livre} other {# livres}}",
+        "libraryEntry": "{library}, {count, plural, one {# livre} other {# livres}}, ouvre la bibliothèque",
+        "linksLabel": "Formats et bibliothèques",
+        "hint": "Les bibliothèques à gauche, les formats à droite. Une bande représente les livres d'une bibliothèque dans un format.",
+        "empty": {
+          "title": "Aucun fichier pour l'instant",
+          "text": "Les formats apparaissent dès qu'une bibliothèque contient des livres."
+        },
+        "insight": {
+          "empty": "Les livres et le stockage pour chaque format de fichier.",
+          "single": "Tous les livres sont en {format}.",
+          "lead": "{format} représente {share} des livres. {biggest} occupe {storage} du stockage."
+        }
+      },
+      "untitled": "Sans titre",
+      "unknownAuthor": "Auteur inconnu",
+      "showAll": "Tout afficher ({count})",
+      "showTop": "Afficher les {count} premiers",
+      "showFewer": "Afficher moins",
+      "storage": {
+        "title": "Où va l'espace",
+        "view": {
+          "label": "Vue",
+          "map": "Carte",
+          "list": "Les {count} plus gros"
+        },
+        "otherBooks": "Autres livres {format}",
+        "otherFormats": "Autres formats",
+        "otherFiles": "Autres fichiers",
+        "tip": "{size} · {share} du stockage",
+        "hint": "Anneau intérieur : les formats. Anneau extérieur : les plus gros livres de chacun. Cliquez sur un livre pour l'ouvrir.",
+        "legendLabel": "Stockage par format",
+        "linksLabel": "Plus gros livres de l'anneau",
+        "empty": {
+          "title": "Aucun fichier pour l'instant",
+          "text": "Les livres les plus volumineux apparaissent ici."
+        },
+        "insight": {
+          "empty": "Les livres qui prennent le plus de place.",
+          "lead": "Les fichiers {format} occupent {share} de l'espace. Le plus gros livre est {title}, avec {size}.",
+          "leadOnly": "Les fichiers {format} occupent {share} de l'espace."
+        }
+      },
+      "genres": {
+        "title": "Genres",
+        "view": {
+          "label": "Vue",
+          "together": "Ensemble",
+          "sizes": "Tailles"
+        },
+        "hintTogether": "Un ruban relie deux genres présents sur les mêmes livres. Survolez un genre pour voir ses associations.",
+        "hintSizes": "La taille de la case correspond au nombre de livres. Cliquez sur un genre pour l'ouvrir.",
+        "all": "{count, plural, one {Tous les genres (#)} other {Tous les genres (#)}}",
+        "pairTip": "{count, plural, one {# livre a les deux} other {# livres ont les deux}}",
+        "sizeTip": "{count, plural, one {# livre} other {# livres}} · {share} de la bibliothèque",
+        "noGenre": "{count, plural, one {# livre n'a pas de genre} other {# livres n'ont pas de genre}}",
+        "linksLabel": "Genres",
+        "empty": {
+          "title": "Aucun genre pour l'instant",
+          "text": "Les genres viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "Les genres de vos livres, et ceux qui vont ensemble.",
+          "lead": "{genre} arrive en tête avec {books}.",
+          "leadWithNone": "{genre} arrive en tête avec {books}. {none}."
+        }
+      },
+      "series": {
+        "title": "Séries",
+        "status": {
+          "read": "Lu",
+          "reading": "En cours",
+          "unread": "Pas commencé",
+          "missing": "Manquant"
+        },
+        "dotTip": "N° {index} : {status}",
+        "owned": "{count, plural, one {# possédé} other {# possédés}}",
+        "missing": "{count, plural, one {# manquant} other {# manquants}}",
+        "gapCount": "{count} sur {total}",
+        "seeGaps": "Voir les manques",
+        "empty": {
+          "title": "Aucune série pour l'instant",
+          "text": "Les séries viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "Vos séries les plus longues, et celles qui ont des trous.",
+          "gaps": "Séries incomplètes : {gaps}. {link}",
+          "noGaps": "{total, plural, one {Votre série est complète.} other {Aucune de vos # séries n'a de trou.}}"
+        }
+      },
+      "published": {
+        "title": "Années de publication",
+        "unknown": "{count, plural, one {# livre n'a pas d'année} other {# livres n'ont pas d'année}}",
+        "hint": "Une bande par année, plus foncée quand il y a plus de livres. Cliquez sur une bande pour ouvrir cette année.",
+        "linksLabel": "Livres par année de publication",
+        "empty": {
+          "title": "Aucune date pour l'instant",
+          "text": "Les années de publication viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "Les années d'où viennent vos livres.",
+          "lead": "{share} ont été publiés depuis {year}. Le plus ancien date de {oldest}."
+        }
+      },
+      "audiobooks": "{count, plural, one {# livre audio} other {# livres audio}}",
+      "length": {
+        "title": "Longueur des livres",
+        "measure": {
+          "label": "Mesure",
+          "pages": "Pages",
+          "hours": "Heures d'écoute"
+        },
+        "pagesRange": "De {low} à {high} pages",
+        "pagesFrom": "{low} pages ou plus",
+        "hoursRange": "De {low} à {high} heures",
+        "hoursFrom": "{low} heures ou plus",
+        "hoursAxis": "{value} h",
+        "orMore": "{value}+",
+        "typical": "Type {value}",
+        "pageCount": "{count, plural, one {# page} other {# pages}}",
+        "pagesUnknown": "{count, plural, one {# livre n'a pas de nombre de pages} other {# livres n'ont pas de nombre de pages}}",
+        "audiobooksKnown": "{count, plural, one {# livre audio de durée connue} other {# livres audio de durée connue}}",
+        "hint": "La bande couvre la moitié centrale de la bibliothèque",
+        "linksPages": "Livres par nombre de pages",
+        "linksHours": "Livres audio par durée d'écoute",
+        "empty": {
+          "title": "Aucune longueur pour l'instant",
+          "text": "Le nombre de pages et les durées viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "La longueur de vos livres, en pages ou en heures.",
+          "pages": "Un livre type fait {pages}. La moitié se situe entre {low} et {high}.",
+          "hours": "Un livre audio type dure {time}. La moitié se situe entre {low} et {high}."
+        }
+      },
+      "languages": {
+        "title": "Langues",
+        "otherLanguages": "Autres langues",
+        "noLanguageName": "Sans langue",
+        "noLanguage": "{count, plural, one {# livre n'a pas de langue} other {# livres n'ont pas de langue}}",
+        "folded": "{spellings, plural, one {# graphie regroupée} other {# graphies regroupées}} en {languages, plural, one {# langue} other {# langues}}",
+        "others": "{count, plural, one {# autre langue} other {# autres langues}}",
+        "empty": {
+          "title": "Aucune langue pour l'instant",
+          "text": "Les langues viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "Les langues de vos livres.",
+          "lead": "{language} représente {share} de la bibliothèque.",
+          "leadWithOthers": "{language} représente {share} de la bibliothèque, avec {others}."
+        }
+      },
+      "narrators": {
+        "title": "Narrateurs et audio",
+        "audiobooksLabel": "{count, plural, one {livre audio} other {livres audio}}",
+        "ofAudio": "d'audio",
+        "longest": "le plus long : {title}",
+        "hoursOfAudio": "{hours} d'audio",
+        "total": "{count, plural, one {# narrateur au total} other {# narrateurs au total}}",
+        "noNarrator": "{count, plural, one {# livre audio n'a pas de narrateur} other {# livres audio n'ont pas de narrateur}}",
+        "empty": {
+          "title": "Aucun livre audio pour l'instant",
+          "text": "Cette carte se remplit dès qu'une bibliothèque contient des livres audio."
+        },
+        "insight": {
+          "empty": "Le temps d'écoute de la bibliothèque, et qui le lit.",
+          "lead": "{audio} dans {books}. {narrator} est le narrateur le plus présent.",
+          "audioOnly": "{audio} dans {books}."
+        }
+      },
+      "read": {
+        "title": "Lu jusqu'ici",
+        "groups": {
+          "finished": "Terminés",
+          "reading": "En cours",
+          "paused": "En pause ou abandonnés",
+          "notStarted": "Pas commencés"
+        },
+        "squareHint": "Chaque carré représente 1 % de la bibliothèque",
+        "byLibrary": "Par bibliothèque, part terminée au centre",
+        "ringCount": "{count} sur {total}",
+        "ringLabel": "{library} : {count} {total, plural, one {livre terminé sur #} other {livres terminés sur #}}",
+        "finishedOf": "{count} {total, plural, one {livre sur #} other {livres sur #}}",
+        "notStarted": "{count, plural, one {# n'est pas commencé} other {# ne sont pas commencés}}",
+        "empty": {
+          "title": "Rien à lire pour l'instant",
+          "text": "Vos livres terminés, en cours et jamais ouverts apparaissent ici."
+        },
+        "insight": {
+          "empty": "La part de la bibliothèque que vous avez lue.",
+          "lead": "Vous avez terminé {finished} ({share}). {rest}.",
+          "leadAllStarted": "Vous avez terminé {finished} ({share})."
+        }
+      },
+      "authors": {
+        "title": "Auteurs",
+        "single": "{count} {total, plural, one {auteur sur # n'a} other {auteurs sur # n'ont}} qu'un livre",
+        "empty": {
+          "title": "Aucun auteur pour l'instant",
+          "text": "Les auteurs viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "Les auteurs qui ont le plus de livres.",
+          "lead": "{author} arrive en tête avec {books}. {single}."
+        }
+      },
+      "publishers": {
+        "title": "Éditeurs",
+        "total": "{count, plural, one {# éditeur au total} other {# éditeurs au total}}",
+        "noPublisher": "{count, plural, one {# livre n'a pas d'éditeur} other {# livres n'ont pas d'éditeur}}",
+        "empty": {
+          "title": "Aucun éditeur pour l'instant",
+          "text": "Les éditeurs viennent des métadonnées des livres."
+        },
+        "insight": {
+          "empty": "Les éditeurs qui ont le plus de livres.",
+          "lead": "{publisher} arrive en tête avec {books}.",
+          "leadWithNone": "{publisher} arrive en tête avec {books}. {none}."
+        }
+      },
+      "growth": {
+        "title": "Comment elle a grandi",
+        "range": {
+          "label": "Période",
+          "oneYear": "1 an",
+          "fiveYears": "5 ans",
+          "all": "Tout"
+        },
+        "split": {
+          "label": "Répartition",
+          "total": "Total",
+          "format": "Par format"
+        },
+        "added": "Ajoutés",
+        "other": "Autre",
+        "nothingAdded": "Rien d'ajouté",
+        "inAll": "{count, plural, one {# livre au total} other {# livres au total}}",
+        "hint": "Cliquez sur une barre pour ouvrir les livres ajoutés à ce moment-là",
+        "linksLabel": "Livres ajoutés par mois",
+        "linksLabelYears": "Livres ajoutés par année",
+        "peakBooks": "{count} {total, plural, one {livre sur #} other {livres sur #}}",
+        "empty": {
+          "title": "Aucun livre pour l'instant",
+          "text": "Ajoutez une bibliothèque et ses livres apparaîtront ici au fur et à mesure."
+        },
+        "insight": {
+          "empty": "Les livres que vous ajoutez apparaissent ici, mois par mois.",
+          "peak": "{books} sont arrivés en {month}, le mois le plus chargé."
+        }
+      }
+    },
+    "lens": {
+      "back": "Retour aux statistiques de la bibliothèque",
+      "fromStatistics": "Depuis les statistiques",
+      "libraries": {
+        "all": "Toutes les bibliothèques",
+        "none": "Aucune bibliothèque",
+        "count": "{count, plural, one {# bibliothèque} other {# bibliothèques}}"
+      },
+      "title": {
+        "missing": {
+          "cover": "Sans couverture",
+          "authors": "Sans auteur",
+          "description": "Sans description",
+          "genres": "Sans genres",
+          "publisher": "Sans éditeur",
+          "year": "Sans année de publication",
+          "language": "Sans langue",
+          "isbn": "Sans ISBN",
+          "pages": "Sans nombre de pages"
+        },
+        "score": "Score des métadonnées de {low} à {high}",
+        "scoreGrade": "Métadonnées : {grade}",
+        "scoreUnder": "Score des métadonnées sous {score}",
+        "fetchedNever": "Métadonnées jamais récupérées",
+        "fetchedRecent": "{months, plural, one {Métadonnées récupérées le mois dernier} other {Métadonnées récupérées ces # derniers mois}}",
+        "fetchedStale": "{months, plural, one {Métadonnées récupérées pour la dernière fois il y a plus d'un mois} other {Métadonnées récupérées pour la dernière fois il y a plus de # mois}}",
+        "filesMissing": "Fichiers absents du disque",
+        "format": "Livres {format}",
+        "language": "Livres en {language}",
+        "languageNone": "Livres sans langue",
+        "decade": "Publiés de {start} à {end}",
+        "year": "Publiés en {year}",
+        "yearUnknown": "Sans année de publication",
+        "pages": "De {low} à {high, plural, one {# page} other {# pages}}",
+        "pagesFrom": "{low, plural, one {# page ou plus} other {# pages ou plus}}",
+        "pagesAny": "Livres avec un nombre de pages",
+        "pagesUnknown": "Sans nombre de pages",
+        "hours": "Livres audio de {low} à {high, plural, one {# heure} other {# heures}}",
+        "hoursFrom": "{low, plural, one {Livres audio de # heure ou plus} other {Livres audio de # heures ou plus}}",
+        "hoursAny": "Livres audio",
+        "publisher": "Publiés par {publisher}",
+        "publisherNone": "Sans éditeur",
+        "narrator": "Lus par {narrator}",
+        "narratorUnknown": "Livres d'un narrateur",
+        "narratorNone": "Livres audio sans narrateur",
+        "genreNone": "Sans genre",
+        "read": {
+          "finished": "Livres que vous avez terminés",
+          "reading": "Livres que vous lisez",
+          "paused": "Livres mis en pause ou abandonnés",
+          "notStarted": "Livres que vous n'avez pas commencés"
+        },
+        "addedMonth": "Ajoutés en {month}",
+        "addedYear": "Ajoutés en {year}"
+      },
+      "filter": {
+        "range": "De {low} à {high}",
+        "orMore": "{low} ou plus",
+        "hoursRange": "De {low} à {high, plural, one {# heure} other {# heures}}",
+        "hoursFrom": "{low, plural, one {# heure ou plus} other {# heures ou plus}}",
+        "lastFetched": "Dernière récupération",
+        "never": "jamais",
+        "withinMonths": "{months, plural, one {le mois dernier} other {ces # derniers mois}}",
+        "overMonthsAgo": "{months, plural, one {il y a plus d'un mois} other {il y a plus de # mois}}",
+        "missingOnDisk": "absent du disque",
+        "listeningLength": "Durée d'écoute",
+        "oneNarrator": "un narrateur"
+      },
+      "empty": {
+        "title": "Aucun livre ici pour le moment",
+        "text": "Aucun livre de ces bibliothèques n'est dans ce groupe pour le moment. Le nombre affiché dans les statistiques de la bibliothèque peut mettre un instant à se mettre à jour."
+      },
+      "loadError": "Impossible de charger ces livres.",
+      "notFound": {
+        "title": "Ce lien n'ouvre aucun livre",
+        "text": "Il est peut-être tronqué ou obsolète. Ouvrez les statistiques de la bibliothèque et cliquez sur un nombre pour voir les livres correspondants.",
+        "action": "Ouvrir les statistiques de la bibliothèque"
+      }
+    },
+    "myReading": {
+      "loading": "Chargement",
+      "untitled": "Sans titre",
+      "removedBook": "Livre supprimé",
+      "unknownAuthor": "Auteur inconnu",
+      "sessionCount": "{count, plural, one {# session} other {# sessions}}",
+      "medium": {
+        "reading": "Lecture",
+        "listening": "Écoute"
+      },
+      "devices": {
+        "kobo": "Kobo",
+        "koreader": "KOReader",
+        "web": "Web",
+        "ios": "iPhone et iPad",
+        "iosShort": "iPhone",
+        "android": "Android",
+        "watchos": "Apple Watch",
+        "manual": "Ajouté à la main",
+        "manualShort": "À la main",
+        "unknown": "Appareil inconnu"
+      },
+      "period": {
+        "rolling": "12 derniers mois",
+        "label": "Période : {period}"
+      },
+      "band": {
+        "label": "Votre année de lecture",
+        "time": "Temps de lecture",
+        "timeEmpty": "Commence avec votre première session",
+        "timeDelta": "{delta} par rapport à {against}",
+        "previous12Months": "aux 12 mois précédents",
+        "finished": "Livres lus",
+        "noGoal": "Aucun objectif de lecture défini",
+        "goalBooks": "{count, plural, one {Objectif : # livre} other {Objectif : # livres}}",
+        "toGo": "{count, plural, one {Encore # pour atteindre votre objectif} other {Encore # pour atteindre votre objectif}}",
+        "goalPassed": "Objectif de {goal} dépassé en {month}",
+        "goalPassedTimes": "Objectif de {goal} dépassé en {month}, atteint {times}",
+        "times": "{count, plural, one {#x} other {#x}}",
+        "streak": "Série en cours",
+        "dayUnit": "{count, plural, one {jour} other {jours}}",
+        "dayCount": "{count, plural, one {# jour} other {# jours}}",
+        "bestStreak": "Record : {days}, jusqu'au {date}",
+        "streakEmpty": "Lisez deux jours de suite pour en commencer une",
+        "days": "Jours de lecture",
+        "daysShareSoFar": "{share} des jours écoulés",
+        "daysSharePast": "{share} de tous ses jours"
+      },
+      "calendar": {
+        "title": "Calendrier de lecture",
+        "colourBy": "Couleur selon",
+        "by": {
+          "time": "Temps",
+          "medium": "Support",
+          "device": "Appareil",
+          "format": "Format"
+        },
+        "more": "Plus",
+        "unknownFormat": "Format inconnu",
+        "noReading": "Aucune lecture",
+        "tipTotal": "{time} en {sessions}",
+        "tipSplit": "Lecture {reading} · Écoute {listening}",
+        "tipReading": "Lecture {reading}",
+        "gridLabel": "Jours de la période. Choisissez un jour pour voir ses sessions.",
+        "less": "Moins",
+        "longestStreak": "Plus longue série {value}",
+        "bestDay": "Meilleur jour {value}",
+        "bestDayValue": "{date}, {time}",
+        "biggestMonth": "Meilleur mois {value}",
+        "showOne": {
+          "medium": "Afficher un seul support",
+          "device": "Afficher un seul appareil",
+          "format": "Afficher un seul format"
+        },
+        "legend": {
+          "medium": "La couleur indique le support le plus utilisé ce jour-là ; l'intensité, le temps total",
+          "device": "La couleur indique l'appareil le plus utilisé ce jour-là ; l'intensité, le temps total",
+          "format": "La couleur indique le format le plus utilisé ce jour-là ; l'intensité, le temps total"
+        },
+        "insight": {
+          "empty": "Chaque jour de lecture allume une case.",
+          "timeCurrent": "Vous avez lu {days} cette année. Cliquez sur un jour pour voir ses sessions.",
+          "timePast": "Vous avez lu {days} en {year}. Cliquez sur un jour pour voir ses sessions.",
+          "timeRolling": "Vous avez lu {days} ces 12 derniers mois. Cliquez sur un jour pour voir ses sessions.",
+          "isolated": "{label} : {hours} sur {days}.",
+          "medium": "Vous avez lu {readDays} et écouté {listenDays}.",
+          "deviceLed": "{first} domine sur {firstDays}, {second} sur {secondDays}. Cliquez sur un appareil pour ne voir que ses jours.",
+          "deviceLedOne": "{first} domine sur {firstDays}. Cliquez sur un appareil pour ne voir que ses jours.",
+          "formatLed": "{first} domine sur {firstDays}, {second} sur {secondDays}. Cliquez sur un format pour ne voir que ses jours.",
+          "formatLedOne": "{first} domine sur {firstDays}. Cliquez sur un format pour ne voir que ses jours."
+        }
+      },
+      "finished": {
+        "title": "Livres lus",
+        "range": {
+          "label": "Période",
+          "thisYear": "Cette année",
+          "rolling": "12 mois",
+          "all": "Depuis le début"
+        },
+        "series": {
+          "finished": "Lus",
+          "goal": "Objectif"
+        },
+        "goalLabel": "Objectif {goal}",
+        "tip": "{count, plural, one {# lu} other {# lus}} · {total} au total",
+        "goalPace": "Rythme de l'objectif : {count}",
+        "countFinished": "{count, plural, one {# lu} other {# lus}}",
+        "empty": {
+          "title": "Aucun livre lu pour l'instant",
+          "text": "Votre courbe de l'année commence avec le premier."
+        },
+        "insight": {
+          "empty": "Terminez un livre pour lancer votre courbe de l'année.",
+          "overGoal": "{finished}, soit {times} votre objectif de {goal}.",
+          "underGoal": "{finished}, objectif {goal}.",
+          "noGoal": "{finished}.",
+          "isBestYear": "{year} est votre meilleure année",
+          "bestYear": "{best}, {ahead} de plus que {other}.",
+          "bestYearOnly": "{best}.",
+          "stillBest": "{year} reste votre meilleure année ({count})."
+        }
+      },
+      "rhythm": {
+        "title": "Rythme de lecture",
+        "hourRange": "{start} à {end}",
+        "acrossWeek": "{time} sur la semaine",
+        "dayHour": "{day}, {hour}",
+        "empty": {
+          "title": "Aucune session pour l'instant",
+          "text": "Votre semaine, heure par heure, se remplit au fil de vos lectures."
+        },
+        "insight": {
+          "empty": "Lisez pendant quelques jours pour voir quand vous lisez le plus.",
+          "peak": "Vous lisez surtout {window} ; {day} est votre plus gros jour."
+        }
+      },
+      "nightstand": {
+        "title": "Sur votre table de chevet",
+        "empty": {
+          "title": "Aucune lecture en cours",
+          "text": "Commencez un livre et il arrive sur votre table de chevet."
+        },
+        "stalled": "En pause",
+        "timeLeft": "Encore {time} environ",
+        "ago": "{count, plural, =0 {Aujourd'hui} =1 {Hier} one {Il y a # jour} other {Il y a # jours}}",
+        "paceNote": "Le temps restant se base sur votre rythme dans chaque livre",
+        "showAll": "{count, plural, one {Le livre en cours} other {Les # livres en cours}}",
+        "showFewer": "Afficher moins",
+        "inProgress": "{count, plural, one {# en cours} other {# en cours}}",
+        "stalledCount": "{count, plural, one {# en pause} other {# en pause}}",
+        "insight": {
+          "empty": "Les livres que vous lisez apparaissent ici.",
+          "summary": "{count} ; {title} est le plus près de la fin.",
+          "withStalled": "{count}, {stalled} ; {title} est le plus près de la fin."
+        }
+      },
+      "genres": {
+        "title": "Où vont vos heures",
+        "noGenre": "Sans genre",
+        "moreAuthors": "{count, plural, one {# autre auteur} other {# autres auteurs}}",
+        "moreGenres": "{count, plural, one {# autre genre} other {# autres genres}}",
+        "tip": "{time} · {share} de votre temps",
+        "legendLabel": "Genres",
+        "hint": "Cliquez sur une part pour zoomer sur ses auteurs et ses livres",
+        "empty": {
+          "title": "Aucun temps de lecture pour l'instant",
+          "text": "Les genres, puis les auteurs, puis les livres, à la mesure de votre temps."
+        },
+        "insight": {
+          "empty": "Votre temps par genre, auteur et livre.",
+          "lead": "{genre} arrive en tête avec {hours}.",
+          "leadWithNone": "{genre} arrive en tête avec {hours} ; {none} sont allées à des livres sans genre.",
+          "noneNamed": "{hours} sont allées à des livres sans genre."
+        }
+      },
+      "shelf": {
+        "title": "Étagère des livres lus",
+        "bookCount": "{count, plural, one {# livre} other {# livres}}",
+        "finishedOn": "Lu le {date}",
+        "finishedListened": "{finished} · Écouté",
+        "empty": {
+          "title": "Votre étagère est vide",
+          "text": "Terminez un livre et sa couverture vient se ranger ici."
+        },
+        "showEarlier": "{count, plural, one {Afficher # mois précédent} other {Afficher # mois précédents}}",
+        "showFewer": "Afficher moins de mois",
+        "insight": {
+          "empty": "Les couvertures des livres que vous terminez s'accumulent ici, mois après mois.",
+          "current": "{books} cette année ; {month} a été votre meilleur mois ({count}).",
+          "past": "{books} en {year} ; {month} a été votre meilleur mois ({count}).",
+          "rolling": "{books} ces 12 derniers mois ; {month} a été votre meilleur mois ({count})."
+        }
+      },
+      "timeToFinish": {
+        "title": "Temps pour terminer",
+        "ticks": {
+          "day": "1 jour",
+          "week": "1 semaine",
+          "month": "1 mois",
+          "quarter": "3 mois",
+          "year": "1 an"
+        },
+        "days": "{count, plural, one {# jour} other {# jours}}",
+        "range": "{start} à {end}",
+        "median": "{count, plural, one {Médiane # jour} other {Médiane # jours}}",
+        "read": "Lu",
+        "listened": "Écouté",
+        "withStart": "{count, plural, one {# livre sur {total} a une date de début} other {# livres sur {total} ont une date de début}}",
+        "orLess": "{count, plural, one {# jour ou moins} other {# jours ou moins}}",
+        "empty": {
+          "title": "Aucun livre lu pour l'instant",
+          "text": "Chaque livre terminé devient un point, placé selon le temps qu'il a pris."
+        },
+        "insight": {
+          "empty": "Le temps que prend chaque livre, une fois que vous en aurez terminé quelques-uns.",
+          "median": "La moitié de vos livres prennent {days} du début à la fin."
+        }
+      },
+      "stop": {
+        "title": "Où vous vous arrêtez",
+        "medium": {
+          "label": "Afficher",
+          "all": "Tout"
+        },
+        "rows": {
+          "started": "Commencés",
+          "p25": "25 %",
+          "p50": "50 %",
+          "p75": "75 %",
+          "finished": "Lus"
+        },
+        "stopped": {
+          "before25": "{count, plural, one {# arrêté avant 25 %} other {# arrêtés avant 25 %}}",
+          "from25": "{count, plural, one {# arrêté entre 25 % et 50 %} other {# arrêtés entre 25 % et 50 %}}",
+          "from50": "{count, plural, one {# arrêté entre 50 % et 75 %} other {# arrêtés entre 50 % et 75 %}}",
+          "after75": "{count, plural, one {# arrêté après 75 %} other {# arrêtés après 75 %}}"
+        },
+        "stages": {
+          "before25": "avant 25 %",
+          "from25": "entre 25 % et 50 %",
+          "from50": "entre 50 % et 75 %",
+          "after75": "après 75 %"
+        },
+        "tickTip": "{share} sont allés jusque-là",
+        "previousRolling": "Les 12 mois précédents",
+        "foot": {
+          "year": "Livres lus en {year}",
+          "yearTicks": "Livres lus en {year}. Les repères montrent {previous}",
+          "rolling": "Livres lus ces 12 derniers mois",
+          "rollingTicks": "Livres lus ces 12 derniers mois. Les repères montrent les 12 mois précédents"
+        },
+        "andMore": "{count, plural, one {et # autre} other {et # autres}}",
+        "empty": {
+          "title": "Aucun livre commencé pour l'instant",
+          "text": "Dès que vous en aurez commencé quelques-uns, vous verrez ici où les livres vous perdent."
+        },
+        "insight": {
+          "empty": "Montre jusqu'où vont les livres que vous commencez.",
+          "biggest": "Plus gros décrochage : {stage}, {count} livres sur {total}."
+        }
+      },
+      "length": {
+        "title": "Durée des sessions",
+        "buckets": {
+          "short": "Moins de 15 min",
+          "medium": "15 à 30 min",
+          "long": "30 à 60 min",
+          "extended": "Plus d'1 h"
+        },
+        "rowValue": "{share} du temps · {sessions}",
+        "weekly": "Séance type, semaine après semaine",
+        "weekOf": "Semaine du {date}",
+        "typicalTip": "Séance type {time}",
+        "weekTip": "{sessions}, {time}",
+        "empty": {
+          "title": "Aucune session pour l'instant",
+          "text": "Montre si vous lisez par petites touches ou par longues séances."
+        },
+        "insight": {
+          "empty": "Combien de temps vous lisez d'habitude en une séance.",
+          "short": "Séance type {typical} ; l'essentiel du temps va aux séances de moins de 15 minutes.",
+          "medium": "Séance type {typical} ; l'essentiel du temps va aux séances de 15 à 30 minutes.",
+          "long": "Séance type {typical} ; l'essentiel du temps va aux séances de 30 à 60 minutes.",
+          "extended": "Séance type {typical} ; l'essentiel du temps va aux séances de plus d'une heure."
+        }
+      },
+      "how": {
+        "title": "Comment vous lisez",
+        "tipReading": "Lecture {time}",
+        "tipListening": "Écoute {time}",
+        "ribbonLabel": "Part de votre temps par appareil",
+        "monthly": "Mois par mois, par appareil",
+        "split": "Lecture et écoute",
+        "empty": {
+          "title": "Aucune session pour l'instant",
+          "text": "Compare la lecture à l'écoute, et montre où vous les pratiquez."
+        },
+        "insight": {
+          "empty": "La lecture face à l'écoute, et les appareils que vous utilisez.",
+          "carries": "{device} représente {share} de votre temps ; l'écoute en représente {listening}.",
+          "carriesPeak": "{device} représente {share} de votre temps ; l'écoute en représente {listening}. L'écoute a culminé en {month}."
+        }
+      },
+      "drawer": {
+        "nothing": "Aucune lecture ce jour-là",
+        "bookCount": "{count, plural, one {# livre} other {# livres}}",
+        "gain": "+{value} %",
+        "inSittings": "{sessions} en {sittings}",
+        "sittingCount": "{count, plural, one {# séance} other {# séances}}",
+        "empty": "Rien n'a été lu ce jour-là."
+      }
     }
   },
   "taxonomy": {
