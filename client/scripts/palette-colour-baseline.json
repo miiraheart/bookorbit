@@ -370,8 +370,7 @@
       "border-amber-500": 1,
       "dark:text-amber-400": 1,
       "text-amber-500": 3,
-      "text-amber-600": 1,
-      "text-rose-500": 2
+      "text-amber-600": 1
     },
     "features/book/components/table/BookTableCellDispatcher.vue": {
       "dark:hover:text-amber-300": 1,
@@ -414,31 +413,6 @@
       "bg-amber-500": 1,
       "dark:text-amber-400": 1,
       "text-amber-600": 1
-    },
-    "features/dashboard/components/widgets/MonthlyChallengeWidget.vue": {
-      "bg-green-500": 1,
-      "text-green-500": 1
-    },
-    "features/dashboard/components/widgets/NeglectedGemsWidget.vue": {
-      "bg-emerald-500": 1,
-      "border-emerald-500": 1,
-      "fill-amber-400": 1,
-      "text-amber-400": 1,
-      "text-emerald-600": 1
-    },
-    "features/dashboard/components/widgets/ReadingDnaWidget.vue": {
-      "bg-amber-500": 1,
-      "bg-blue-500": 1,
-      "bg-emerald-500": 1,
-      "bg-purple-500": 1,
-      "bg-rose-500": 1
-    },
-    "features/dashboard/components/widgets/ReadingStreakWidget.vue": {
-      "text-orange-500": 1
-    },
-    "features/dashboard/components/widgets/YearProjectionWidget.vue": {
-      "text-green-500": 1,
-      "text-red-400": 1
     },
     "features/hardcover/components/HardcoverConnectionCard.vue": {
       "text-green-600": 2
@@ -579,10 +553,6 @@
       "border-amber-500": 4,
       "dark:text-amber-400": 4,
       "text-amber-600": 4
-    },
-    "features/statistics/components/user/ProgressFunnelChart.vue": {
-      "text-emerald-400": 1,
-      "text-rose-400": 1
     },
     "features/storygraph/components/StorygraphConnectionCard.vue": {
       "bg-amber-500": 1,
