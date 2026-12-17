@@ -63,6 +63,7 @@ function makeSettings(overrides: Partial<StorygraphSettings> = {}): StorygraphSe
     autoSyncOnProgressUpdate: true,
     excludedLibraryIds: [],
     lastSyncedAt: null,
+    serverBlock: null,
     ...overrides,
   }
 }
@@ -135,6 +136,41 @@ describe('StorygraphSyncProgress', () => {
     expect(wrapper.text()).toContain('No StoryGraph match found')
     expect(wrapper.text()).toContain('Expired Book')
     expect(wrapper.text()).toContain('re-paste your cookies')
+  })
+
+  it('says plainly that StoryGraph blocks the server and when the sync tries again', async () => {
+    settings.value = makeSettings({ serverBlock: { detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' } })
+    const wrapper = mount(StorygraphSyncProgress)
+    await flushPromises()
+
+    const notice = wrapper.find('[data-testid="storygraph-server-block"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('StoryGraph is blocking the server (bot check)')
+    expect(notice.text()).toContain('tries again')
+  })
+
+  it('shows no block notice while StoryGraph answers', async () => {
+    const wrapper = mount(StorygraphSyncProgress)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="storygraph-server-block"]').exists()).toBe(false)
+  })
+
+  it('names a run stopped by the bot check as paused, not failed', async () => {
+    lastRunSummary.value = makeStatus({ status: 'paused', processedBooks: 4, syncedBooks: 3, skippedBooks: 1 })
+    const wrapper = mount(StorygraphSyncProgress)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Last run paused by the StoryGraph bot check: 3 synced')
+  })
+
+  it('explains an unreadable StoryGraph page instead of showing the raw code', async () => {
+    syncFailures.value = [{ bookId: 9, title: 'Blocked Book', authorName: null, syncError: 'missing_csrf_token', lastAttemptAt: null }]
+    const wrapper = mount(StorygraphSyncProgress)
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('missing_csrf_token')
+    expect(wrapper.text()).toContain('StoryGraph sent a page BookOrbit could not read')
   })
 
   it('hides the failure list while a sync is running', async () => {

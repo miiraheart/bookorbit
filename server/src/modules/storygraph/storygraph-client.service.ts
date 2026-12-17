@@ -9,8 +9,10 @@ import {
   STORYGRAPH_REQUEST_TIMEOUT_MS,
   STORYGRAPH_SESSION_COOKIE_NAME,
 } from './storygraph.constants';
+import { isStorygraphChallenge, StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphQueueService } from './storygraph-queue.service';
 import { StorygraphRepository } from './storygraph.repository';
+import { StorygraphServerBlockService } from './storygraph-server-block.service';
 
 export interface StorygraphCookies {
   sessionCookie: string;
@@ -32,6 +34,7 @@ export class StorygraphClientService {
   constructor(
     private readonly queue: StorygraphQueueService,
     private readonly repo: StorygraphRepository,
+    private readonly block: StorygraphServerBlockService,
   ) {}
 
   async get(userId: number, cookies: StorygraphCookies, path: string): Promise<StorygraphResponse> {
@@ -63,6 +66,10 @@ export class StorygraphClientService {
     attempt: number,
   ): Promise<StorygraphResponse> {
     const startedAt = Date.now();
+    if (this.block.isBlocked()) {
+      this.block.deferUntilClear(userId);
+      throw new StorygraphBlockedError(this.block.current()?.retryAt ?? null);
+    }
     await this.queue.throttle(userId);
 
     const url = path.startsWith('http') ? path : `${STORYGRAPH_BASE_URL}${path}`;
@@ -92,6 +99,15 @@ export class StorygraphClientService {
       throw err;
     }
 
+    const html = await response.text();
+    if (isStorygraphChallenge(response.status, response.headers, html)) {
+      const blocked = this.block.recordBlock(userId);
+      this.logger.warn(
+        `[storygraph.client_request] [fail] userId=${userId} attempt=${attempt} durationMs=${Date.now() - startedAt} status=${response.status} errorClass=StorygraphBlockedError error="bot check" retryAt=${blocked.retryAt} - StoryGraph answered with a bot check`,
+      );
+      throw new StorygraphBlockedError(blocked.retryAt);
+    }
+
     if ((response.status === 429 || response.status >= 500) && attempt < STORYGRAPH_MAX_RETRIES) {
       const backoffMs = Math.pow(2, attempt + 1) * 1000;
       this.logger.warn(
@@ -102,8 +118,8 @@ export class StorygraphClientService {
     }
 
     await this.persistRotatedSessionCookie(userId, response);
+    this.block.recordSuccess();
 
-    const html = await response.text();
     const redirectedToSignIn = response.url.includes('/users/sign_in') || response.url.includes('/users/sign-in');
 
     return { status: response.status, html, redirectedToSignIn };

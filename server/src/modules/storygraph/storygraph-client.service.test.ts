@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphClientService } from './storygraph-client.service';
 import { StorygraphQueueService } from './storygraph-queue.service';
 import { StorygraphRepository } from './storygraph.repository';
+import { StorygraphServerBlockService } from './storygraph-server-block.service';
 
 vi.mock('./storygraph-queue.service');
 vi.mock('./storygraph.repository');
@@ -16,15 +18,33 @@ const mockRepo = {
   updateSessionCookie: vi.fn().mockResolvedValue(undefined),
 };
 
+const mockBlock = {
+  isBlocked: vi.fn().mockReturnValue(false),
+  current: vi.fn().mockReturnValue(null),
+  recordBlock: vi.fn().mockReturnValue({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' }),
+  deferUntilClear: vi.fn(),
+  recordSuccess: vi.fn(),
+};
+
 const cookies = { sessionCookie: 'sess', rememberToken: 'remember' };
 
-function makeFetchResponse(input: { status: number; html?: string; url?: string; setCookies?: string[] }): Response {
+const CHALLENGE_PAGE =
+  '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1"></script></body></html>';
+
+function makeFetchResponse(input: {
+  status: number;
+  html?: string;
+  url?: string;
+  setCookies?: string[];
+  headers?: Record<string, string>;
+}): Response {
   return {
     status: input.status,
     url: input.url ?? 'https://app.thestorygraph.com/books/abc',
     text: vi.fn().mockResolvedValue(input.html ?? ''),
     headers: {
       getSetCookie: () => input.setCookies ?? [],
+      get: (name: string) => input.headers?.[name.toLowerCase()] ?? null,
     },
   } as unknown as Response;
 }
@@ -35,7 +55,12 @@ describe('StorygraphClientService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new StorygraphClientService(mockQueueService as unknown as StorygraphQueueService, mockRepo as unknown as StorygraphRepository);
+    mockBlock.isBlocked.mockReturnValue(false);
+    service = new StorygraphClientService(
+      mockQueueService as unknown as StorygraphQueueService,
+      mockRepo as unknown as StorygraphRepository,
+      mockBlock as unknown as StorygraphServerBlockService,
+    );
     fetchSpy = vi.spyOn(global, 'fetch');
     vi.useFakeTimers();
   });
@@ -89,6 +114,55 @@ describe('StorygraphClientService', () => {
       fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 200 }));
       await service.get(1, cookies, '/books/abc');
       expect(mockRepo.updateSessionCookie).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('bot check', () => {
+    it('reports a 403 Cloudflare challenge page as a block instead of returning it', async () => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 403, html: CHALLENGE_PAGE }));
+
+      await expect(service.get(1, cookies, '/books/abc')).rejects.toBeInstanceOf(StorygraphBlockedError);
+      expect(mockBlock.recordBlock).toHaveBeenCalledWith(1);
+      expect(mockBlock.recordSuccess).not.toHaveBeenCalled();
+    });
+
+    it('does not retry a 503 challenge as if it were an outage', async () => {
+      fetchSpy.mockResolvedValue(makeFetchResponse({ status: 503, html: CHALLENGE_PAGE }));
+
+      await expect(service.get(1, cookies, '/books/abc')).rejects.toBeInstanceOf(StorygraphBlockedError);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('trusts the cf-mitigated header whatever the page says', async () => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 200, html: '<html></html>', headers: { 'cf-mitigated': 'challenge' } }));
+
+      await expect(service.get(1, cookies, '/books/abc')).rejects.toBeInstanceOf(StorygraphBlockedError);
+    });
+
+    it('keeps an ordinary 403 a normal answer', async () => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 403, html: '<html><title>Forbidden</title></html>' }));
+
+      await expect(service.get(1, cookies, '/books/abc')).resolves.toMatchObject({ status: 403 });
+      expect(mockBlock.recordBlock).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing to StoryGraph while the pause lasts and queues the account for the retry', async () => {
+      mockBlock.isBlocked.mockReturnValue(true);
+      mockBlock.current.mockReturnValue({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' });
+
+      const failure = service.get(7, cookies, '/books/abc');
+
+      await expect(failure).rejects.toMatchObject({ retryAt: '2026-12-17T12:30:00.000Z' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(mockBlock.deferUntilClear).toHaveBeenCalledWith(7);
+    });
+
+    it('ends the pause on the first real page', async () => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 200, html: '<html>ok</html>' }));
+
+      await service.get(1, cookies, '/books/abc');
+
+      expect(mockBlock.recordSuccess).toHaveBeenCalled();
     });
   });
 

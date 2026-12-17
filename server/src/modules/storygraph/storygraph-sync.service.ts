@@ -19,9 +19,11 @@ import { distinctUntilChanged, filter, map, merge, Observable, of, Subject } fro
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { RequestUser } from '../../common/types/request-user';
 import { LibraryService } from '../library/library.service';
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphBookMatchService } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
+import { StorygraphServerBlockService } from './storygraph-server-block.service';
 import { StorygraphSettingsService } from './storygraph-settings.service';
 import { STORYGRAPH_STATUS } from './storygraph.constants';
 import {
@@ -43,7 +45,7 @@ const STATUS_MAP: Partial<Record<ReadStatus, string>> = {
   abandoned: STORYGRAPH_STATUS.DID_NOT_FINISH,
 };
 
-export type StorygraphSyncBookResult = 'synced' | 'skipped' | 'failed';
+export type StorygraphSyncBookResult = 'synced' | 'skipped' | 'failed' | 'paused';
 type StorygraphBookStateSnapshot = Awaited<ReturnType<StorygraphRepository['findBookState']>>;
 
 function isSuccessStatus(status: number): boolean {
@@ -65,7 +67,10 @@ export class StorygraphSyncService {
     private readonly matchService: StorygraphBookMatchService,
     private readonly settingsService: StorygraphSettingsService,
     private readonly libraryService: LibraryService,
-  ) {}
+    private readonly block: StorygraphServerBlockService,
+  ) {
+    this.block.onRetry((userId) => this.syncAll(userId));
+  }
 
   async syncBook(userId: number, bookId: number): Promise<StorygraphSyncBookResult> {
     const cookies = await this.settingsService.getCookiesForUser(userId);
@@ -87,7 +92,13 @@ export class StorygraphSyncService {
     }
     if (!this.hasChanges(book, state)) return 'skipped';
 
-    return this.syncSingleBook(userId, cookies, book, state);
+    try {
+      return await this.syncSingleBook(userId, cookies, book, state);
+    } catch (err) {
+      // The bot check queued this account for a whole-sync retry when the pause ends.
+      if (err instanceof StorygraphBlockedError) return 'paused';
+      throw err;
+    }
   }
 
   async getBookSyncState(userId: number, bookId: number): Promise<StorygraphBookSyncState> {
@@ -378,7 +389,14 @@ export class StorygraphSyncService {
           continue;
         }
 
-        const result = await this.syncSingleBook(userId, cookies, book, state);
+        let result: StorygraphSyncBookResult;
+        try {
+          result = await this.syncSingleBook(userId, cookies, book, state);
+        } catch (err) {
+          if (!(err instanceof StorygraphBlockedError)) throw err;
+          this.pauseRun(userId, runId, startedAt, err.retryAt);
+          return;
+        }
         if (result === 'synced') synced++;
         else if (result === 'skipped') skipped++;
         else failed++;
@@ -408,6 +426,19 @@ export class StorygraphSyncService {
     if (current) {
       this.emitSyncStatus(userId, { ...current, status: 'completed' });
     }
+    this.activeSyncs.delete(userId);
+    this.syncRunStartedAt.delete(userId);
+    this.emitSyncStatus(userId, null);
+  }
+
+  /** The books left are still pending, so the retry after the pause picks them up where this run stopped. */
+  private pauseRun(userId: number, runId: number, startedAt: number, retryAt: string | null): void {
+    this.block.deferUntilClear(userId);
+    const current = this.activeSyncs.get(userId);
+    this.logger.warn(
+      `[storygraph.sync_all] [end] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} processedBooks=${current?.processedBooks ?? 0} status=paused retryAt=${retryAt ?? 'unknown'} - StoryGraph bot check, sync paused`,
+    );
+    if (current) this.emitSyncStatus(userId, { ...current, status: 'paused' });
     this.activeSyncs.delete(userId);
     this.syncRunStartedAt.delete(userId);
     this.emitSyncStatus(userId, null);
@@ -493,6 +524,7 @@ export class StorygraphSyncService {
       );
       return 'synced';
     } catch (err) {
+      if (err instanceof StorygraphBlockedError) throw err;
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.error(

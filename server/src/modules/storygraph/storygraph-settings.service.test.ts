@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphSettingsService } from './storygraph-settings.service';
 
 const mockRepo = {
@@ -14,14 +15,41 @@ const mockClient = {
   get: vi.fn(),
 };
 
+const mockBlock = {
+  current: vi.fn(),
+};
+
 function makeService() {
-  return new StorygraphSettingsService(mockRepo as any, mockClient as any);
+  return new StorygraphSettingsService(mockRepo as any, mockClient as any, mockBlock as any);
 }
 
 describe('StorygraphSettingsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRepo.userHasStorygraphSyncPermission.mockResolvedValue(true);
+    mockBlock.current.mockReturnValue(null);
+  });
+
+  describe('StoryGraph bot check', () => {
+    it('reports the server-wide pause with the settings', async () => {
+      mockRepo.findSettings.mockResolvedValue(undefined);
+      mockBlock.current.mockReturnValue({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' });
+
+      const result = await makeService().getSettings(1);
+
+      expect(result.serverBlock).toEqual({ detectedAt: '2026-12-17T12:00:00.000Z', retryAt: '2026-12-17T12:30:00.000Z' });
+    });
+
+    it('has no pause when StoryGraph answers', async () => {
+      mockRepo.findSettings.mockResolvedValue(undefined);
+      expect((await makeService().getSettings(1)).serverBlock).toBeNull();
+    });
+
+    it('does not call the cookies invalid when the bot check stopped the test', async () => {
+      mockClient.get.mockRejectedValue(new StorygraphBlockedError('2026-12-17T12:30:00.000Z'));
+
+      await expect(makeService().validateCookies(1, 'sess', 'remember')).rejects.toBeInstanceOf(StorygraphBlockedError);
+    });
   });
 
   describe('getSettings', () => {

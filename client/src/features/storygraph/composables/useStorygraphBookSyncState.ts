@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import type { StorygraphBookSyncEffectiveReason, StorygraphBookSyncState } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { fetchStorygraphBookSyncState, startStorygraphBookSync, updateStorygraphBookSyncState } from '../api/storygraph.api'
+import { useStorygraphServerBlock } from './useStorygraphServerBlock'
 import { useStorygraphSettings } from './useStorygraphSettings'
 
 function formatDateTime(iso: string): string {
@@ -33,6 +34,7 @@ function resolveReasonLabel(reason: StorygraphBookSyncEffectiveReason | null | u
 export function useStorygraphBookSyncState(bookId: Ref<number>) {
   const { hasPermission } = usePermissions()
   const { settings, fetchSettings } = useStorygraphSettings()
+  const { bookNotice: serverBlockNotice } = useStorygraphServerBlock()
 
   const state = ref<StorygraphBookSyncState | null>(null)
   const settingsLoaded = ref(false)
@@ -55,11 +57,13 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
     return false
   })
   const canSyncNow = computed(() => state.value?.canSyncNow === true)
+  const showsServerBlock = computed(() => Boolean(serverBlockNotice.value && syncEnabled.value && (canSyncNow.value || state.value?.syncError)))
   const statusText = computed(() => {
     if (error.value) return error.value
     if (syncing.value) return 'Syncing...'
     if (saving.value) return 'Saving...'
     if (loading.value) return 'Loading...'
+    if (showsServerBlock.value) return serverBlockNotice.value!
     if (state.value?.syncError) return `Error: ${state.value.syncError}`
     if (state.value?.effectiveReason === 'unread' && syncEnabled.value) return 'Will sync when reading starts'
     if (!syncEnabled.value) return resolveReasonLabel(state.value?.effectiveReason) ?? 'Excluded'
@@ -67,7 +71,7 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
     if (state.value?.lastSyncedAt) return `Synced ${formatDateTime(state.value.lastSyncedAt)}`
     return 'Included'
   })
-  const statusClass = computed(() => (error.value || state.value?.syncError ? 'text-destructive' : 'text-muted-foreground'))
+  const statusClass = computed(() => (error.value || state.value?.syncError || showsServerBlock.value ? 'text-destructive' : 'text-muted-foreground'))
   const disabled = computed(() => loading.value || saving.value || syncing.value)
 
   watch(
@@ -155,6 +159,7 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
       if (requestId === syncRequestId && bookId.value === targetBookId) {
         state.value = result.state
       }
+      if (result.result === 'paused') await fetchSettings()
     } catch {
       if (requestId === syncRequestId && bookId.value === targetBookId) {
         error.value = 'Failed to sync StoryGraph book.'

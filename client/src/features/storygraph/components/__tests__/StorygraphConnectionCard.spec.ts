@@ -52,6 +52,7 @@ function makeSettings(overrides: Partial<StorygraphSettings> = {}): StorygraphSe
     autoSyncOnProgressUpdate: true,
     excludedLibraryIds: [],
     lastSyncedAt: null,
+    serverBlock: null,
     ...overrides,
   }
 }

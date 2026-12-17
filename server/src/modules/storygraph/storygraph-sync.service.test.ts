@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphSyncService } from './storygraph-sync.service';
 
 const mockRepo = {
@@ -44,6 +45,12 @@ const mockLibraryService = {
   findAccessibleLibraryIds: vi.fn(),
 };
 
+const mockBlock = {
+  onRetry: vi.fn(),
+  isBlocked: vi.fn(),
+  deferUntilClear: vi.fn(),
+};
+
 function makeService() {
   return new StorygraphSyncService(
     mockRepo as any,
@@ -51,6 +58,7 @@ function makeService() {
     mockMatchService as any,
     mockSettingsService as any,
     mockLibraryService as any,
+    mockBlock as any,
   );
 }
 
@@ -100,6 +108,69 @@ describe('StorygraphSyncService', () => {
     mockClient.extractCsrfToken.mockReturnValue('csrf-token');
     mockClient.get.mockResolvedValue({ status: 200, html: '<html></html>', redirectedToSignIn: false });
     mockClient.post.mockResolvedValue({ status: 302, html: '', redirectedToSignIn: false });
+  });
+
+  describe('StoryGraph bot check', () => {
+    const blocked = () => new StorygraphBlockedError('2026-12-17T12:30:00.000Z');
+
+    it('retries the whole sync for an account once the pause ends', async () => {
+      const svc = makeService();
+      const syncAll = vi.spyOn(svc, 'syncAll').mockResolvedValue(1);
+      const [[retry]] = mockBlock.onRetry.mock.calls as [[(userId: number) => Promise<unknown>]];
+
+      await retry(4);
+
+      expect(syncAll).toHaveBeenCalledWith(4);
+    });
+
+    it('pauses a book instead of recording it as failed when StoryGraph answers with a bot check', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.findSyncableBook.mockResolvedValue(readingBook);
+      mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'abc-123', matchMethod: 'isbn' });
+      mockClient.get.mockRejectedValue(blocked());
+
+      const result = await makeService().syncBook(1, 1);
+
+      expect(result).toBe('paused');
+      expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
+    });
+
+    it('pauses before matching when the bot check hits the search', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.findSyncableBook.mockResolvedValue(readingBook);
+      mockMatchService.matchBook.mockRejectedValue(blocked());
+
+      await expect(makeService().syncBook(1, 1)).resolves.toBe('paused');
+      expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
+    });
+
+    it('stops a sync-all run as paused, leaves the remaining books pending and does not stamp a finished sync', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'abc-123', matchMethod: 'isbn' });
+      mockRepo.countSyncableBooks.mockResolvedValue(2);
+      mockRepo.findSyncableBooksBatch
+        .mockResolvedValueOnce([
+          { ...readingBook, bookId: 10 },
+          { ...readingBook, bookId: 11 },
+        ])
+        .mockResolvedValueOnce([]);
+      mockClient.get.mockRejectedValue(blocked());
+
+      const svc = makeService();
+      const emissions: Array<{ status: string; failedBooks: number } | null> = [];
+      const subscription = svc.streamSyncStatus(1).subscribe((status) => emissions.push(status));
+      await svc.syncAll(1);
+      await vi.waitFor(() => expect(emissions[emissions.length - 1]).toBeNull());
+      subscription.unsubscribe();
+
+      const terminal = emissions.filter((e) => e !== null).pop();
+      expect(terminal).toMatchObject({ status: 'paused', failedBooks: 0 });
+      expect(mockMatchService.matchBook).toHaveBeenCalledTimes(1);
+      expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
+      expect(mockRepo.updateLastSyncedAt).not.toHaveBeenCalled();
+      expect(mockBlock.deferUntilClear).toHaveBeenCalledWith(1);
+      expect(svc.getSyncStatus(1)).toBeNull();
+    });
   });
 
   describe('syncBook', () => {

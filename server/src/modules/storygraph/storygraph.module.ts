@@ -10,6 +10,7 @@ import { StorygraphController } from './storygraph.controller';
 import { StorygraphEventListener } from './storygraph-event-listener.service';
 import { StorygraphQueueService } from './storygraph-queue.service';
 import { StorygraphRepository } from './storygraph.repository';
+import { StorygraphServerBlockService } from './storygraph-server-block.service';
 import { StorygraphSettingsService } from './storygraph-settings.service';
 import { StorygraphSyncService } from './storygraph-sync.service';
 
@@ -17,6 +18,7 @@ import { StorygraphSyncService } from './storygraph-sync.service';
   imports: [AchievementModule, BookModule, LibraryModule],
   controllers: [StorygraphController],
   providers: [
+    StorygraphServerBlockService,
     StorygraphQueueService,
     StorygraphClientService,
     StorygraphRepository,
