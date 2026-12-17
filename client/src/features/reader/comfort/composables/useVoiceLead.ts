@@ -53,19 +53,20 @@ export function useVoiceLead(options: VoiceLeadOptions) {
   }
 
   // A sentence in a chapter still loading: the aids go there once it loads, instead of being cleared.
-  let waiting: (() => void) | null = null
+  let waiting: ((loaded: Document) => void) | null = null
 
   /** Keeps the aids on the voice; a sentence stepped to while it is paused moves them too. */
   function connect(aids: Pick<ReturnType<typeof useReadingAids>, 'onSentence' | 'showSentence'>) {
-    function onMoved() {
-      const el = current()
+    // `loaded` is a chapter that just loaded: the renderer lists it among its contents only after that.
+    function onMoved(loaded?: Document) {
+      const el = current(loaded)
       waiting = el === null && mediaOverlay.isActive.value && mediaOverlay.currentFragment.value !== null ? onMoved : null
       if (waiting) return
       if (leads()) aids.onSentence(el)
       else if (paused()) aids.showSentence(el)
     }
-    watch(mediaOverlay.currentFragment, () => requestAnimationFrame(onMoved))
-    if (speech) watch(speech.element, () => requestAnimationFrame(onMoved))
+    watch(mediaOverlay.currentFragment, () => requestAnimationFrame(() => onMoved()))
+    if (speech) watch(speech.element, () => requestAnimationFrame(() => onMoved()))
     watch([options.followPaused, mediaOverlay.isPlaying, () => speech?.playing()], () => {
       if (leads()) aids.onSentence(current())
     })
@@ -77,8 +78,8 @@ export function useVoiceLead(options: VoiceLeadOptions) {
     )
   }
 
-  function chapterLoaded() {
-    waiting?.()
+  function chapterLoaded(doc: Document) {
+    waiting?.(doc)
   }
 
   return { leads, current, connect, chapterLoaded }

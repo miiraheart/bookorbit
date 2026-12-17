@@ -305,8 +305,9 @@ describe('aids following the voice', () => {
     mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'ch2.xhtml#n', sectionIndex: 1 } }))
     await nextTick()
     const next = chapter('<p id="first">First</p><p id="n">Next</p>')
-    loaded.push({ index: 1, doc: next })
+    // As the renderer does: the load event comes before the new chapter is among its contents.
     api.onChapterLoad(next, 1)
+    loaded.push({ index: 1, doc: next })
     await nextTick()
     expect(isCurrent(next, 'n')).toBe(true)
     wrapper.unmount()

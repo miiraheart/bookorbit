@@ -244,7 +244,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       scrollWatched.add(renderer)
       renderer.addEventListener('scroll', onRendererScroll)
     }
-    voice.chapterLoaded()
+    voice.chapterLoaded(doc)
   }
 
   function onRelocate(range: Range | null | undefined, reason?: string) {
