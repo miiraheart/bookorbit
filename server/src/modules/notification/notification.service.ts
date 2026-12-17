@@ -13,7 +13,7 @@ import { buildPushMessage } from '../push/lib/push-message';
 import { PushService } from '../push/push.service';
 
 import { NotificationGateway } from './notification.gateway';
-import { NotificationRepository } from './notification.repository';
+import { NotificationRepository, type NotificationClearFilter } from './notification.repository';
 import type { NewNotification } from '../../db/schema';
 
 export type NotificationScope =
@@ -121,8 +121,8 @@ export class NotificationService {
     }
   }
 
-  async list(userId: number, limit: number, offset: number) {
-    const { items, total } = await this.repo.findByUser(userId, limit, offset);
+  async list(userId: number, limit: number, offset: number, needsAttention = false) {
+    const { items, total } = await this.repo.findByUser(userId, limit, offset, needsAttention);
     return { items: items.map((n) => this.toItem(n)), total };
   }
 
@@ -153,8 +153,14 @@ export class NotificationService {
     return deleted;
   }
 
-  async clearAll(userId: number): Promise<void> {
-    await this.repo.deleteAllForUser(userId);
+  async clearAll(userId: number, filter: NotificationClearFilter = {}): Promise<void> {
+    await this.repo.deleteAllForUser(userId, filter);
+    // Open tabs empty themselves on `cleared`, so a partial clear asks them to reload instead.
+    if (filter.readOnly || filter.updatedThrough) {
+      this.gateway.emitCountUpdate(userId, await this.repo.countUnread(userId));
+      this.gateway.emitRefresh(userId);
+      return;
+    }
     this.gateway.emitCountUpdate(userId, 0);
     this.gateway.emitCleared(userId);
   }

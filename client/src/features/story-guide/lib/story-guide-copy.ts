@@ -79,14 +79,8 @@ export function storyGuideActionLabel(action: StoryGuideAction): string {
       return t('book.detail.storyGuide.actions.useOffer')
     case 'skipOffer':
       return t('book.detail.storyGuide.actions.skipOffer')
-    case 'restore':
-      return t('book.detail.storyGuide.actions.restore')
-    case 'export':
-      return t('book.detail.storyGuide.actions.export')
-    case 'import':
-      return t('book.detail.storyGuide.actions.import')
-    case 'decideImport':
-      return t('book.detail.storyGuide.actions.decideImport')
+    case 'howItWorks':
+      return t('book.detail.storyGuide.actions.howItWorks')
   }
 }
 
@@ -234,14 +228,24 @@ export function storyGuideImportedLine(note: StoryGuideBuiltNote, now: Date = ne
   return note.importedAt ? t('book.detail.storyGuide.importedOn', { date: builtDate(note.importedAt, now) }) : null
 }
 
-/** Which guide can be put back, and until when. */
-export function storyGuidePreviousText(
-  row: Pick<Extract<StoryGuideRow, { kind: 'previous' }>, 'imported' | 'until'>,
-  now: Date = new Date(),
-): string {
-  if (!row.until) return t(row.imported ? 'book.detail.storyGuide.previous.importedKept' : 'book.detail.storyGuide.previous.earlierKept')
-  const date = builtDate(row.until, now)
-  return t(row.imported ? 'book.detail.storyGuide.previous.importedUntil' : 'book.detail.storyGuide.previous.earlierUntil', { date })
+export function storyGuideReadyLine(coverage: number | null): string {
+  if (coverage === null || coverage >= WHOLE_BOOK_COVERAGE) return t('book.detail.storyGuide.ready')
+  return t('book.detail.storyGuide.readyPartial', { percent: formatPercent(coverage) })
+}
+
+/** "Built Nov 9": the one line about when that a manager's card keeps. Null without a date. */
+export function storyGuideBuiltShort(note: StoryGuideBuiltNote, now: Date = new Date()): string | null {
+  return note.builtAt ? t('book.detail.storyGuide.builtShort', { date: builtDate(note.builtAt, now) }) : null
+}
+
+/** Under the title of the dialog about the guide: the book, how much of it the guide covers, and when it was built. */
+export function storyGuideHowDescription(title: string, coverage: number | null, builtAt: Date | null, now: Date = new Date()): string {
+  if (!builtAt) return title
+  const covers =
+    coverage === null || coverage >= WHOLE_BOOK_COVERAGE
+      ? t('book.detail.storyGuide.howItWorks.coversWhole')
+      : t('book.detail.storyGuide.howItWorks.coversPart', { percent: formatPercent(coverage) })
+  return t('book.detail.storyGuide.howItWorks.description', { title, covers, date: builtDate(builtAt, now) })
 }
 
 /** The date and coverage of a built guide, with coverage first in the compact card. */

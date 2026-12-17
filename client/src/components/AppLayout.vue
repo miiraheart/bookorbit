@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import AppSidebar from '@/components/AppSidebar.vue'
 import MobileShellBar from '@/components/MobileShellBar.vue'
+import DatabaseCollationWarning from '@/components/DatabaseCollationWarning.vue'
 import CommandPalette from '@/features/command-palette/components/CommandPalette.vue'
 import BookMetadataFetchWidget from '@/features/book-metadata-fetch/components/BookMetadataFetchWidget.vue'
 import { useAppStyleScope } from '@/composables/useAppStyleScope'
@@ -37,12 +38,15 @@ const GRID_VIEW_NAMES = [
   'AuthorsView',
   'SeriesView',
   'SeriesDetailView',
+  'MagazinesView',
+  'MagazineDetailView',
   'TaxonomyIndexView',
   'TaxonomyView',
   'AuthorDetailView',
   'LibrariesView',
   'SmartScopesView',
   'CollectionsView',
+  'StatisticsBooksView',
 ]
 
 const viewKey = computed(() => {
@@ -51,6 +55,8 @@ const viewKey = computed(() => {
   if (REQUEST_ROUTE_NAMES.has(name)) return 'requests'
   if (name.startsWith('settings-')) return 'settings'
   if (name.startsWith('tools-')) return 'tools'
+  // The books behind a Library Stats number differ only by the query, so each address is its own page.
+  if (name === 'statistics-books') return route.fullPath
   return route.path
 })
 </script>
@@ -63,6 +69,7 @@ const viewKey = computed(() => {
       <!-- No global header: the sidebar holds the shell controls. Phones get a slim bar only on
            pages that do not open with their own title row. -->
       <MobileShellBar />
+      <DatabaseCollationWarning />
 
       <!-- Independent View Area: every page scrolls here, without a document-level scrollbar. -->
       <div

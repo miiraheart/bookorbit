@@ -13,6 +13,7 @@ import {
   bookLinks,
   bookMetadata,
   books,
+  bookSeries,
   collectionBooks,
   collections,
   readingProgress,
@@ -29,6 +30,13 @@ type UpNextInSeriesRow = { id: number };
 /** Narrows a shelf's selection for a reader whose device cannot play audio. Absent keeps every book. */
 export interface ScrollerSelectionOptions {
   excludeAudioOnly?: boolean;
+}
+export interface RecentArrival {
+  id: number;
+  addedAt: Date;
+  /** The magazine the book is an issue of, null for every other book. */
+  seriesId: number | null;
+  seriesName: string | null;
 }
 type RandomCandidateRow = { sampleIndex: number; id: number };
 const AUDIO_FORMATS = BOOK_FORMATS.filter(isAudioFormat);
@@ -83,6 +91,20 @@ export class DashboardRepository {
     `);
 
     return result.rows.map((row) => Number(row.card_id));
+  }
+
+  /** The latest books with the magazine each issue belongs to, newest first. */
+  async findRecentArrivals(accessibleLibraryIds: number[], limit: number, contentFilters?: ContentFilterRules): Promise<RecentArrival[]> {
+    if (accessibleLibraryIds.length === 0) return [];
+    const cfClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
+    return this.db
+      .select({ id: books.id, addedAt: books.addedAt, seriesId: bookSeries.id, seriesName: bookSeries.name })
+      .from(books)
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .leftJoin(bookSeries, and(eq(bookSeries.id, bookMetadata.seriesId), eq(bookSeries.kind, 'periodical')))
+      .where(and(inArray(books.libraryId, accessibleLibraryIds), ...cfClauses))
+      .orderBy(desc(books.addedAt), desc(books.id))
+      .limit(limit);
   }
 
   /**
@@ -502,6 +524,8 @@ export class DashboardRepository {
           end as completion_updated_at
         from ${books}
         inner join ${bookMetadata} on ${bookMetadata.bookId} = ${books.id}
+        -- Magazines are read newest first and out of order, so they have no next issue to offer.
+        inner join ${bookSeries} on ${bookSeries.id} = ${bookMetadata.seriesId} and ${bookSeries.kind} = 'books'
         left join ${bookFiles} on ${bookFiles.id} = ${books.primaryFileId}
         left join ${readingProgress} on ${readingProgress.bookFileId} = ${bookFiles.id} and ${readingProgress.userId} = ${userId}
         left join ${audiobookProgress} on ${audiobookProgress.bookId} = ${books.id} and ${audiobookProgress.userId} = ${userId}
@@ -641,12 +665,22 @@ export class DashboardRepository {
         and earlier_book.status = 'present'
       offset 0
     )`;
+    // One magazine would otherwise fill the shelf with its back issues. CASE, because the planner may
+    // probe for an earlier volume first, and for an issue without a number that reads its whole magazine.
+    const opensSeriesOfBooks = sql`case when exists (
+      select 1
+      from ${bookMetadata} issue_metadata
+      inner join ${bookSeries} issue_series on issue_series.id = issue_metadata.series_id
+      where issue_metadata.book_id = ${books.id}
+        and issue_series.kind = 'periodical'
+      offset 0
+    ) then false else ${isSeriesOpener} end`;
     const shelfEligibility = and(
       inArray(books.libraryId, accessibleLibraryIds),
       eq(books.status, 'present'),
       hasNoProgress,
       hasNoExcludedReadStatus,
-      isSeriesOpener,
+      opensSeriesOfBooks,
       ...cfClauses,
       ...selectionClauses(options),
     )!;

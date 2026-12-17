@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { AUDIO_FORMAT_LIST, languageSubtagOf, READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_QUARTZNET_LANGUAGES } from '@bookorbit/types';
+import { AUDIO_FORMAT_LIST, languageSubtagOf, READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_LANGUAGES } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { DB } from '../../db';
@@ -62,7 +62,7 @@ export function madeFromPair(
 
 /** The language a read-along is built in unless one is chosen: the audiobook's own, else the pair's. */
 export function readAlongBuildLanguage(audiobookLanguage: string | null | undefined, pairLanguage: string | null | undefined): string | null {
-  return languageSubtagOf(audiobookLanguage, READ_ALOUD_QUARTZNET_LANGUAGES) ?? pairLanguage ?? null;
+  return languageSubtagOf(audiobookLanguage, READ_ALOUD_LANGUAGES) ?? pairLanguage ?? null;
 }
 
 /**
@@ -78,10 +78,10 @@ export function readAlongStale(
   if (!madeFromPair(file, pair)) return true;
   const built = languageSubtagOf(file.language);
   const wanted = readAlongBuildLanguage(audiobookLanguage, pair.language);
-  return built !== null && wanted !== null && QUARTZNET_LANGUAGES.has(wanted) && built !== wanted;
+  return built !== null && wanted !== null && READ_ALOUD_LANGUAGE_SET.has(wanted) && built !== wanted;
 }
 
-const QUARTZNET_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
+const READ_ALOUD_LANGUAGE_SET = new Set<string>(READ_ALOUD_LANGUAGES);
 const AUDIO_FORMATS = sql.param([...AUDIO_FORMAT_LIST]);
 const ACTIVE_STATUSES = sql.param([...READ_ALOUD_ACTIVE_JOB_STATUSES]);
 

@@ -1,28 +1,34 @@
 import { ref, watch, type Ref } from 'vue'
 import { storage } from '@/services/storage'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { SHARED_VIEW_SCOPE, type ViewScopeId } from '@/lib/view-scope'
 
-type ViewType = 'library' | 'smartScope' | 'collection' | 'series' | 'genre' | 'tag'
+type ViewType = 'library' | 'smartScope' | 'collection' | 'series' | 'genre' | 'tag' | 'statistics'
 
 // Every card is portrait now, so one size per view. The key keeps its old `portrait` suffix so sizes
 // the user already set stay; the old square sizes and the unsuffixed keys from before shapes are not read.
-function coverSizeKey(type: ViewType, id: number) {
+function coverSizeKey(type: ViewType, id: ViewScopeId) {
   return `bookorbit:coverSize:${type}:${id}:portrait`
 }
 
-function gridGapKey(type: ViewType, id: number) {
+function gridGapKey(type: ViewType, id: ViewScopeId) {
   return `bookorbit:gridGap:${type}:${id}:portrait`
 }
 
-export function useViewDisplaySettings(viewType: ViewType, viewId: Readonly<Ref<number | null>>) {
+/** An id to remember the view's own sizes under; null leaves the view on the global sizes. */
+function rememberedId(id: ViewScopeId | null): ViewScopeId | null {
+  return id === SHARED_VIEW_SCOPE || (id !== null && Number.isFinite(id)) ? id : null
+}
+
+export function useViewDisplaySettings(viewType: ViewType, viewId: Readonly<Ref<ViewScopeId | null>>) {
   const { portraitCoverSize, coverSizeScope, portraitGridGap } = useDisplaySettings()
 
   const coverSize = ref(portraitCoverSize.value)
   const gridGap = ref(portraitGridGap.value)
 
   function loadForView() {
-    const id = viewId.value
-    if (id === null || !Number.isFinite(id) || coverSizeScope.value === 'synced') {
+    const id = rememberedId(viewId.value)
+    if (id === null || coverSizeScope.value === 'synced') {
       coverSize.value = portraitCoverSize.value
       gridGap.value = portraitGridGap.value
       return
@@ -39,8 +45,8 @@ export function useViewDisplaySettings(viewType: ViewType, viewId: Readonly<Ref<
       portraitCoverSize.value = v
       return
     }
-    const id = viewId.value
-    if (id !== null && Number.isFinite(id)) storage.set(coverSizeKey(viewType, id), v)
+    const id = rememberedId(viewId.value)
+    if (id !== null) storage.set(coverSizeKey(viewType, id), v)
   })
 
   watch(gridGap, (v) => {
@@ -49,8 +55,8 @@ export function useViewDisplaySettings(viewType: ViewType, viewId: Readonly<Ref<
       portraitGridGap.value = v
       return
     }
-    const id = viewId.value
-    if (id !== null && Number.isFinite(id)) storage.set(gridGapKey(viewType, id), v)
+    const id = rememberedId(viewId.value)
+    if (id !== null) storage.set(gridGapKey(viewType, id), v)
   })
 
   return { coverSize, gridGap }

@@ -13,7 +13,6 @@ import type { StoryGuideCopiesRepository } from './copies/story-guide-copies.rep
 import type { StoryGuideCopiesService } from './copies/story-guide-copies.service';
 import type { StoryGuideFixesService } from './fixes/story-guide-fixes.service';
 import { changedSteps, storyGuidePipelineName, type StoryGuideFeature } from './story-guide.feature';
-import type { StoryGuideSharingRepository } from './sharing/story-guide-sharing.repository';
 import { StoryGuideEstimator } from './story-guide-estimator.service';
 import type { StoryGuidesRepository } from './story-guides.repository';
 import { StoryGuidesService, storyGuideFiles } from './story-guides.service';
@@ -90,6 +89,7 @@ function setup(options: { text?: BookFileTextRow | null; enabled?: boolean; arti
     quotaWait: vi.fn().mockResolvedValue(null),
   };
   const repository = {
+    clearPrevious: vi.fn(),
     findBook: vi.fn().mockResolvedValue({ id: 3, primaryFileId: null, formatPriority: null, title: 'A Book' }),
     findFiles: vi.fn().mockResolvedValue([
       { id: 10, bookId: 3, format: 'pdf', role: 'content', sizeBytes: 5, mediaOverlayAvailable: false },
@@ -104,7 +104,6 @@ function setup(options: { text?: BookFileTextRow | null; enabled?: boolean; arti
     keepAway: vi.fn().mockResolvedValue(undefined),
     changed: vi.fn().mockResolvedValue(undefined),
   };
-  const sharing = { pending: vi.fn().mockResolvedValue(null), previousInfo: vi.fn().mockResolvedValue(null), clearPrevious: vi.fn() };
   const copiesRepository = {
     filesOfText: vi.fn().mockResolvedValue([]),
     offers: vi.fn().mockResolvedValue([]),
@@ -153,9 +152,8 @@ function setup(options: { text?: BookFileTextRow | null; enabled?: boolean; arti
     bookChanges as unknown as BookChangesService,
     copies as unknown as StoryGuideCopiesService,
     copiesRepository as unknown as StoryGuideCopiesRepository,
-    sharing as unknown as StoryGuideSharingRepository,
   );
-  return { service, texts, jobs, books, fixes, connections, bookChanges, copies, copiesRepository, sharing };
+  return { service, texts, jobs, books, fixes, connections, bookChanges, copies, copiesRepository };
 }
 
 describe('StoryGuidesService.status', () => {
@@ -285,16 +283,18 @@ describe('StoryGuidesService.status', () => {
       allowed: false,
       reason: 'language',
       language: 'pt',
-      languages: ['en', 'es'],
+      languages: ['en', 'es', 'hu'],
     });
     const undetermined = setup({ text: textRow({ language: 'und' }) });
     expect((await undetermined.service.status(3, undefined, admin)).status.build).toEqual({
       allowed: false,
       reason: 'language',
-      languages: ['en', 'es'],
+      languages: ['en', 'es', 'hu'],
     });
     const spanish = setup({ text: textRow({ language: 'es' }) });
     expect((await spanish.service.status(3, undefined, admin)).status.build).toEqual({ allowed: true });
+    const hungarian = setup({ text: textRow({ language: 'hu' }) });
+    expect((await hungarian.service.status(3, undefined, admin)).status.build).toEqual({ allowed: true });
   });
 
   it('answers 404 for a file of another book', async () => {
@@ -363,6 +363,56 @@ describe('StoryGuidesService and fixes for everyone', () => {
     jobs.removeAll.mockResolvedValue({ kind: 'count-changed', count: 4 });
     expect(await service.removeAll(2, 'delete', builder())).toEqual({ countChanged: 4 });
     expect(fixes.removeAll).toHaveBeenCalledOnce();
+  });
+});
+
+describe('StoryGuidesService.status and what a guide holds', () => {
+  const artifact = { builtAt: new Date(), models: null, coverage: 1, format: 1, pipeline: 'x0', sha256: 'f'.repeat(64), copyOf: null, origin: null };
+  const entity = (name: string, kind: string) => ({ key: name, name, kind, names: [], joins: [], lines: [], fixed: false });
+  const payload = {
+    format: 1,
+    entities: [entity('Holmes', 'character'), entity('Watson', 'character'), entity('London', 'place'), entity('Rache', 'idea')],
+    ties: [{}, {}, {}],
+    summaries: [{}, {}],
+  };
+  const found = (sha256 = artifact.sha256) => ({ kind: 'found', format: 1, body: payload, sha256, builtAt: new Date() });
+
+  it('tells anyone who can see the book, and counts the guide once', async () => {
+    const { service, jobs } = setup({ artifact });
+    jobs.readArtifact.mockResolvedValue(found());
+    const reader = (await service.status(3, undefined, user())).status;
+    expect(reader.guide?.counts).toEqual({ people: 2, places: 1, terms: 1, ties: 3, summaries: 2 });
+    const builder = (await service.status(3, undefined, user({ permissions: [Permission.LibraryGenerateStoryGuide] }))).status;
+    expect(builder.guide?.counts).toEqual(reader.guide?.counts);
+    expect(jobs.readArtifact).toHaveBeenCalledOnce();
+    expect(jobs.readArtifact).toHaveBeenCalledWith('story-guides', 'a'.repeat(64), [1]);
+  });
+
+  it('says nothing about counts when the guide cannot be read now, and asks again next time', async () => {
+    const { service, jobs } = setup({ artifact });
+    jobs.readArtifact.mockResolvedValue({ kind: 'none' });
+    expect((await service.status(3, undefined, user())).status.guide).not.toHaveProperty('counts');
+    jobs.readArtifact.mockResolvedValue(found());
+    expect((await service.status(3, undefined, user())).status.guide?.counts).toMatchObject({ people: 2 });
+  });
+
+  it('counts a guide again once it has been replaced', async () => {
+    const { service, jobs } = setup({ artifact });
+    jobs.readArtifact.mockResolvedValue(found());
+    await service.status(3, undefined, user());
+    jobs.artifactInfo.mockResolvedValue({ ...artifact, sha256: 'e'.repeat(64) });
+    jobs.status.mockResolvedValue({ job: null, ahead: null, artifact: { ...artifact, sha256: 'e'.repeat(64) } });
+    jobs.readArtifact.mockResolvedValue({ ...found('e'.repeat(64)), body: { ...payload, ties: [{}] } });
+    expect((await service.status(3, undefined, user())).status.guide?.counts).toMatchObject({ ties: 1 });
+    expect(jobs.readArtifact).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts no name, line or tie in what it says', async () => {
+    const { service, jobs } = setup({ artifact });
+    jobs.readArtifact.mockResolvedValue(found());
+    const { guide } = (await service.status(3, undefined, user())).status;
+    expect(Object.keys(guide?.counts ?? {}).sort()).toEqual(['people', 'places', 'summaries', 'terms', 'ties']);
+    expect(JSON.stringify(guide)).not.toMatch(/Holmes|Watson|London|Rache/);
   });
 });
 
@@ -730,5 +780,40 @@ describe('StoryGuidesService.status for a job waiting on a used-up quota', () =>
     jobs.status.mockResolvedValue(waiting('paused'));
     expect((await service.status(3, undefined, user())).status.job).toEqual({ kind: 'build', state: 'paused', phase: 'names' });
     expect(jobs.quotaWait).not.toHaveBeenCalled();
+  });
+});
+
+describe('StoryGuidesService with an API key', () => {
+  const key = user({
+    isSuperuser: true,
+    credential: { kind: 'api_key', keyId: 5, keyName: 'k', audience: 'api', access: 'write', libraryIds: null, ownerIsSuperuser: true },
+  });
+
+  it('refuses every operation before it reaches a book, a job or a guide', async () => {
+    const { service, books, jobs, texts, fixes } = setup();
+    const choice = { fixes: 'delete', copies: 'all' } as const;
+    const calls = [
+      () => service.status(3, undefined, key),
+      () => service.build(3, undefined, 'build', key),
+      () => service.batchPreview([3], key),
+      () => service.queueBatchItem(3, 'job', key),
+      () => service.retry(3, undefined, key),
+      () => service.cancel(3, undefined, key),
+      () => service.remove(3, undefined, choice, key),
+      () => service.match(3, undefined, true, key),
+      () => service.content(11, [1], key),
+      () => service.removeAll(2, 'delete', key),
+    ];
+    for (const call of calls) await expect(call()).rejects.toMatchObject({ response: { errorCode: 'API_KEY_ROUTE_FORBIDDEN' } });
+    expect(books.verifyBookAccess).not.toHaveBeenCalled();
+    expect(texts.file).not.toHaveBeenCalled();
+    expect(jobs.request).not.toHaveBeenCalled();
+    expect(jobs.removeAll).not.toHaveBeenCalled();
+    expect(fixes.removeAll).not.toHaveBeenCalled();
+  });
+
+  it('still serves the same operations to a session', async () => {
+    const { service } = setup();
+    await expect(service.status(3, undefined, user())).resolves.toBeDefined();
   });
 });

@@ -509,6 +509,56 @@ describe('BookCoverCard - rating overlay', () => {
   })
 })
 
+describe('BookCoverCard - story guide mark', () => {
+  afterEach(() => {
+    cardOverlays.value = ['progress-bar', 'format', 'rating', 'read-status']
+  })
+
+  const guided = { ...presentBook, hasStoryGuide: true as const }
+
+  it('marks a book that has a story guide once the person has turned the mark on', () => {
+    cardOverlays.value = ['story-guide']
+    const mark = mountCard(guided).get('[data-testid="card-story-guide"]')
+    expect(mark.attributes('role')).toBe('img')
+    expect(mark.attributes('aria-label')).toBe('Story guide ready in the apps')
+    expect(mark.classes()).toContain('bg-black/60')
+  })
+
+  it('is off unless the person turned it on, as every new overlay is', () => {
+    cardOverlays.value = ['progress-bar', 'format', 'rating', 'read-status']
+    expect(mountCard(guided).find('[data-testid="card-story-guide"]').exists()).toBe(false)
+  })
+
+  it('marks nothing for a book the server does not say has a guide', () => {
+    cardOverlays.value = ['story-guide']
+    expect(mountCard(presentBook).find('[data-testid="card-story-guide"]').exists()).toBe(false)
+  })
+
+  it('sits beside the rating in the bottom-left corner, and leaves the pointer to the cover', () => {
+    cardOverlays.value = ['story-guide', 'rating']
+    const wrapper = mountCard({ ...guided, rating: 4 })
+    const row = wrapper.get('[data-testid="card-story-guide"]').element.parentElement
+    expect(row?.className).toContain('bottom-1.5')
+    expect(row?.className).toContain('left-1.5')
+    expect(row?.className).toContain('pointer-events-none')
+    expect(row?.textContent).toContain('4')
+  })
+
+  it('fades out on hover like the other overlays, when the dock takes the cover', () => {
+    cardOverlays.value = ['story-guide']
+    expect(mountCard(guided).get('[data-testid="card-story-guide"]').classes()).toContain('group-hover:opacity-0')
+  })
+
+  it('stays out of the way of selecting books', () => {
+    cardOverlays.value = ['story-guide']
+    const wrapper = mount(BookCoverCard, {
+      props: { book: guided, selectionMode: true },
+      global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+    })
+    expect(wrapper.find('[data-testid="card-story-guide"]').exists()).toBe(false)
+  })
+})
+
 describe('BookCoverCard — cover style preferences', () => {
   it('applies the reusable cover surface class to the main cover container', () => {
     const wrapper = mountCard(presentBook)
@@ -878,5 +928,46 @@ describe('BookCoverCard - opening in a new tab', () => {
 
       expect(wrapper.get('[data-testid="grid-card-label-primary"]').element.tagName).toBe('BUTTON')
     })
+  })
+
+  describe('in a grid that names its books itself', () => {
+    const mountOwn = (book: BookCard, props: Record<string, unknown> = {}) =>
+      mount(BookCoverCard, {
+        props: { book, ownCaption: true, ...props },
+        slots: {
+          caption:
+            '<template #caption="{ to, open }"><button data-test="caption" :data-to="JSON.stringify(to)" @click="open">December</button></template>',
+          badge: '<span data-test="badge">Special</span>',
+        },
+        global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+      })
+
+    it('shows that caption and badge, and no series position', async () => {
+      cardOverlays.value = ['series-position']
+      const wrapper = mountOwn({ ...presentBook, seriesId: 5, seriesName: 'Weekly', seriesIndex: '57' })
+      expect(wrapper.get('[data-test="caption"]').attributes('data-to')).toBe(JSON.stringify(detailsLocation))
+      expect(wrapper.find('[data-test="badge"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="card-series-position"]').exists()).toBe(false)
+      await wrapper.get('[data-test="caption"]').trigger('click')
+      expect(routerPushMock).toHaveBeenCalledWith(detailsLocation)
+    })
+
+    it('makes room for the selection mark', () => {
+      expect(mountOwn(presentBook, { selectionMode: true }).find('[data-test="badge"]').exists()).toBe(false)
+    })
+  })
+
+  it('links a magazine issue to its magazine', () => {
+    cardInfoMode.value = 'below-cover'
+    gridCardPrimaryLabel.value = 'series-title'
+    const seriesMemberships = [
+      { seriesId: 5, seriesName: 'Weekly', seriesIndex: '57', kind: 'periodical' },
+    ] as unknown as BookCard['seriesMemberships']
+    const wrapper = mount(BookCoverCard, {
+      props: { book: { ...presentBook, seriesId: 5, seriesName: 'Weekly', seriesMemberships }, showLabel: true },
+      global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+    })
+    const targets = wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))
+    expect(targets).toContainEqual({ name: 'magazine-detail', params: { seriesId: 5 }, query: { from: '/' } })
   })
 })
