@@ -360,6 +360,7 @@ function applySavedTtsResumeHighlight() {
 // The most recently loaded chapter document, used to re-mark the resume sentence
 // after narration stops (foliate clears its own highlight on stop).
 let currentChapterDoc: Document | null = null
+let currentChapterSection: number | null = null
 
 // The sentence statically highlighted to show where narration will resume from.
 // Tracked so it can be cleared once foliate takes over highlighting on play.
@@ -375,24 +376,26 @@ function clearResumeNarrationHighlight() {
 // On (re)load, mark the saved resume sentence in the freshly loaded chapter so the
 // user can see where playback will pick up. No-op while narration is active -
 // foliate owns the highlight then.
-function showResumeNarrationHighlight(doc: Document) {
+function showResumeNarrationHighlight(doc: Document, section: number | null) {
   clearResumeNarrationHighlight()
   if (mediaOverlay.isActive.value) return
-  const el = narratedElementIn(doc, getCurrentNarrationPos()?.fragment)
+  const position = getCurrentNarrationPos()
+  const el = narratedElementIn(doc, position?.fragment, { docSection: section, section: position?.section })
   if (!el) return
   const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
   resumeNarrationHighlight = { el, cls }
 }
 
-function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
+function onChapterLoadHandler(doc: Document, viewEl: HTMLElement, section: number) {
   currentChapterDoc = doc
+  currentChapterSection = section
   setFoliateSource(doc, viewEl)
-  readerComfort.onChapterLoad(doc)
+  readerComfort.onChapterLoad(doc, section)
   readAlongTap.watchScroll()
   if (getMediaOverlay()) {
     injectMediaOverlayHighlightCss(doc, mediaActiveClass.value)
-    showResumeNarrationHighlight(doc)
+    showResumeNarrationHighlight(doc, section)
   }
 }
 
@@ -615,7 +618,7 @@ watch([mediaOverlay.currentFragment, mediaOverlay.currentSectionIndex], ([fragme
 watch(
   () => mediaOverlay.isActive.value,
   (active, wasActive) => {
-    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc)
+    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc, currentChapterSection)
   },
 )
 
