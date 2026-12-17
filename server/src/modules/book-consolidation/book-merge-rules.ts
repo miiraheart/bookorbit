@@ -85,6 +85,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_duplicate_pairs.book_id_a': 'drop',
   'book_duplicate_pairs.book_id_b': 'drop',
   'book_duplicate_scan_keys.book_id': 'drop',
+  // A place is a section of this book's own text; carried to another book it could open the wrong chapters.
+  'companion_positions.book_id': 'drop',
 
   'book_links.book_id': 'repoint',
   'book_link_groups.lead_book_id': 'repoint',

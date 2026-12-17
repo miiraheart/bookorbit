@@ -6,6 +6,7 @@ import { EN } from './en'
 import { FR } from './fr'
 
 export const COMPANION_MESSAGE_ROOT = 'companion'
+export const COMPANION_TITLE_KEY = `${COMPANION_MESSAGE_ROOT}.title`
 
 function catalogFor(locale: string) {
   return { [COMPANION_MESSAGE_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }

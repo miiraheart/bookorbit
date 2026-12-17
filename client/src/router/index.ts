@@ -1,4 +1,5 @@
 import { GOODREADS_TITLE_KEY } from '@/features/goodreads/i18n'
+import { COMPANION_TITLE_KEY, installCompanionMessages } from '@/features/companion/i18n'
 import { DISCOVER_TITLE_KEY } from '@/features/discover/i18n'
 import {
   createRouter,
@@ -46,6 +47,12 @@ function fallbackById(prefixKey: string, id: number | null): string {
 function resolveEmailTitle(to: RouteLocationNormalizedLoaded): string {
   const tab = normalizeEmailTab(to.query.tab)
   return `${t(`titles.email.${tab}`)} · ${t('titles.emailSuffix')}`
+}
+
+/** The feature keeps its wording beside it, merged on first use. */
+function companionTitle(): string {
+  installCompanionMessages()
+  return t(COMPANION_TITLE_KEY)
 }
 
 function resolveStatisticsTitle(): string {
@@ -881,13 +888,13 @@ export const routes: RouteRecordRaw[] = [
         path: '/book/:bookId/constellations',
         name: 'book-constellations',
         component: () => import('@/features/companion/views/CompanionBookView.vue'),
-        meta: { titleRow: true },
+        meta: { titleRow: true, title: companionTitle },
       },
       {
         path: '/book/:bookId/constellations/:entityId',
         name: 'book-constellation-entity',
         component: () => import('@/features/companion/views/CompanionEntityView.vue'),
-        meta: { titleRow: true },
+        meta: { titleRow: true, title: companionTitle },
       },
       {
         path: '/book/:bookId/files',
