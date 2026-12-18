@@ -14,6 +14,8 @@ While working, run the smallest check that covers what you touched:
 
 Before a pull request, the gate, from the repository root: `bash scripts/fork/gate.sh`. It runs twelve checks and ends with `GATE PASS` or `GATE FAIL`. The same script runs on every pull request and again on the server before an image is built. A test listed in `scripts/fork/known-upstream-failures.txt` is treated differently only on the server runner and only while it is unchanged from upstream: in mode `skip` it is not run there, in mode `rerun` it may fail when it passes a rerun. Locally and on the pull request it runs and fails the gate like any other.
 
+Some checks are ratchets (`scripts/fork/ratchet.mjs`): the findings that existed when the check came in are written down in `scripts/fork/baselines/<tool>.txt`, and only a new one fails. Fix it rather than adding it to the baseline: the gate refuses a baseline that gained a line the live branch does not have. A finding you fixed fails too until you remove its line. `knip` (unwired files, exports and dependencies) and `dependency-cruiser` (no import of another feature's `api/` or `views/`, or another server module's repository, controller or `testing/`; rules in `.dependency-cruiser.cjs`) are ratchets.
+
 A check that was not run is reported as not run. A cached or earlier pass does not count for a later commit.
 
 ## 2. The running app

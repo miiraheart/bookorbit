@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+// A ratchet over a checker's findings: today's findings are written down in scripts/fork/baselines/<tool>.txt, and
+// only a new one fails. A finding that is gone fails too until its line is removed, so the baseline only shrinks.
+// Usage: node scripts/fork/ratchet.mjs <tool> <report.json>           check
+//        node scripts/fork/ratchet.mjs <tool> <report.json> --update  rewrite the baseline (a change of its own)
+// FORK_GATE_TRUSTED_BASELINES names a folder holding the live branch's baselines: a judged baseline that holds a
+// line the live one does not fails, so a change cannot excuse its own new finding by writing it down.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const [tool, reportPath, flag] = process.argv.slice(2);
+
+/** Each checker's report as stable lines: no line numbers, so moving code does not churn the baseline. */
+const findings = {
+  knip(report) {
+    const lines = [];
+    for (const issue of report.issues) {
+      for (const [type, value] of Object.entries(issue)) {
+        if (type === "file" || type === "owners" || !value) continue;
+        if (type === "files") {
+          if (value === true || (Array.isArray(value) && value.length)) lines.push(`files ${issue.file}`);
+          continue;
+        }
+        const items = Array.isArray(value) ? value : Object.values(value);
+        for (const item of items) {
+          const name = Array.isArray(item) ? item.map((part) => part.name).join("+") : (item?.name ?? String(item));
+          lines.push(`${type} ${issue.file} ${name}`);
+        }
+      }
+    }
+    return lines;
+  },
+  depcruise(report) {
+    return report.summary.violations.map((v) => `${v.rule.name} ${v.from} -> ${v.to}`);
+  },
+};
+
+if (!findings[tool] || !reportPath) {
+  console.error(`usage: ratchet.mjs <${Object.keys(findings).join("|")}> <report.json> [--update]`);
+  process.exit(2);
+}
+const current = [...new Set(findings[tool](JSON.parse(readFileSync(reportPath, "utf8"))))].sort();
+const baselinePath = join("scripts", "fork", "baselines", `${tool}.txt`);
+const read = (path) =>
+  existsSync(path)
+    ? readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => line && !line.startsWith("#"))
+    : null;
+const header = `# ${tool} findings that predate the ratchet. Only a new finding fails; remove a line once it is fixed.\n`;
+
+if (flag === "--update") {
+  writeFileSync(baselinePath, header + current.join("\n") + "\n");
+  console.log(`${baselinePath}: ${current.length} findings written`);
+  process.exit(0);
+}
+
+const baseline = read(baselinePath) ?? [];
+const known = new Set(baseline);
+const now = new Set(current);
+const added = current.filter((line) => !known.has(line));
+const gone = baseline.filter((line) => !now.has(line));
+let failed = false;
+for (const line of added) console.log(`[FAIL] new ${tool} finding: ${line}`);
+for (const line of gone) console.log(`[FAIL] ${tool} finding fixed, remove it from ${baselinePath}: ${line}`);
+failed = added.length > 0 || gone.length > 0;
+
+const trustedDir = process.env.FORK_GATE_TRUSTED_BASELINES;
+if (trustedDir) {
+  const trusted = read(join(trustedDir, `${tool}.txt`));
+  if (trusted === null) console.log(`note: the live branch has no ${tool} baseline yet, so this one is taken as it is`);
+  else {
+    const allowed = new Set(trusted);
+    for (const line of baseline.filter((l) => !allowed.has(l))) {
+      console.log(`[FAIL] ${baselinePath} gained a line the live branch does not have: ${line}`);
+      failed = true;
+    }
+  }
+} else console.log("note: no live baseline to compare with (FORK_GATE_TRUSTED_BASELINES unset)");
+
+console.log(`${tool}: ${current.length} findings, ${baseline.length} in the baseline, ${added.length} new, ${gone.length} fixed`);
+process.exit(failed ? 1 : 0);
