@@ -6776,7 +6776,8 @@
       "ApiKeyRevoke": "Revoked API key",
       "ApiKeyRevokeAll": "Revoked all API keys",
       "AuthorBulkMetadataRefresh": "Refresh author metadata",
-      "BulkRunCancel": "Cancel bulk action"
+      "BulkRunCancel": "Cancel bulk action",
+      "SeriesCatalogLink": "Picked the series a series is on Hardcover"
     },
     "views": {
       "label": "Show",

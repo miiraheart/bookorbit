@@ -1,0 +1,3974 @@
+{
+  "data": {
+    "series": [
+      {
+        "id": 997,
+        "name": "The Stormlight Archive",
+        "slug": "the-stormlight-archive",
+        "books_count": 28,
+        "primary_books_count": 10,
+        "is_completed": null,
+        "canonical_id": null,
+        "author": { "name": "Brandon Sanderson" },
+        "book_series": [
+          {
+            "position": 0.1,
+            "details": "0.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 484948,
+              "slug": "the-way-of-kings-prime",
+              "title": "The Way of Kings Prime",
+              "release_date": "2020-07-07",
+              "release_year": 2020,
+              "users_count": 267,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "the-stormlight-archive",
+                    "count": 1,
+                    "tagSlug": "the-stormlight-archive",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2404522,
+              "slug": "o-caminho-dos-reis-livro-1",
+              "title": "O caminho dos reis: Livro 1",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 1945721,
+              "slug": "1-c8a194e1-72be-4026-a8ec-225debc8adf5",
+              "title": "Архив Буресвета. Книга 1: Путь королей",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2604140,
+              "slug": "1-db77ded7-5435-4f9f-a19c-a6d63f238818",
+              "title": "Шлях королів. Хроніки Буресвітла. Книга 1",
+              "release_date": "2023-01-01",
+              "release_year": 2023,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2456202,
+              "slug": "droga-krolow-2010",
+              "title": "Droga królów",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Magic", "count": 1, "tagSlug": "magic", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Fiction", "count": 1, "tagSlug": "fiction", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1-5",
+            "featured": true,
+            "compilation": true,
+            "book": {
+              "id": 2677839,
+              "slug": "the-stormlight-archive-books-1-5",
+              "title": "The Stormlight Archive, Books 1-5 : The Way of Kings Book, Words of Radiance Book, Oathbringer Book, Rythm of War Book & Wind and Truth",
+              "release_date": "2025-01-06",
+              "release_year": 2025,
+              "users_count": 8,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2472543,
+              "slug": "1-4f51b0c8-b131-4e6b-a464-76e955af8d47",
+              "title": "Пътят на кралете, Том 1",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1-4, 2.5",
+            "featured": true,
+            "compilation": true,
+            "book": {
+              "id": 2757783,
+              "slug": "the-stormlight-archive-5-books-collection",
+              "title": "The Stormlight Archive, 5 Books Collection : The Way of Kings, Words of Radiance, Oathbringer, Rythm of War & Edgedancer",
+              "release_date": "2024-09-12",
+              "release_year": 2024,
+              "users_count": 5,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1-3",
+            "featured": true,
+            "compilation": true,
+            "book": {
+              "id": 993856,
+              "slug": "the-stormlight-archive-books-1-3-the-way-of-kings-words-of-radiance-oathbringer",
+              "title": "The Stormlight Archive, Books 1-3: The Way of Kings, Words of Radiance, Oathbringer",
+              "release_date": "2018-01-01",
+              "release_year": 2018,
+              "users_count": 68,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 8,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Imaginary places",
+                    "count": 1,
+                    "tagSlug": "imaginary-places",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 386446,
+              "slug": "the-way-of-kings",
+              "title": "The Way of Kings",
+              "release_date": "2010-01-01",
+              "release_year": 2010,
+              "users_count": 10977,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 150,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 136,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 121,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 105, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 45,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 34,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 24,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 13,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Plot driven", "count": 12, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "fantasy",
+                    "count": 7,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 165, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 92, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 89, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 82, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 63, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 57, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "challenging", "count": 57, "tagSlug": "challenging", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 55, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 39, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "sad", "count": 30, "tagSlug": "sad", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 32, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 4,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "High Fantasy",
+                    "count": 3,
+                    "tagSlug": "high-fantasy-dfcd50f5-2789-45fc-9ee3-3e4354620e62",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Magic", "count": 2, "tagSlug": "magic", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Epic Fantasy", "count": 2, "tagSlug": "epic-fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Young Adult", "count": 1, "tagSlug": "young-adult", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Epic",
+                    "count": 1,
+                    "tagSlug": "epic-cb4665c5-e348-4bed-8498-0954580449b2",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "Slavery",
+                    "count": 6,
+                    "tagSlug": "slavery",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "War",
+                    "count": 5,
+                    "tagSlug": "war",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Violence",
+                    "count": 5,
+                    "tagSlug": "violence",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Death",
+                    "count": 4,
+                    "tagSlug": "death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Medical content",
+                    "count": 3,
+                    "tagSlug": "medical-content",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "child death",
+                    "count": 3,
+                    "tagSlug": "child-death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "suicidal thoughts",
+                    "count": 3,
+                    "tagSlug": "suicidal-thoughts",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Suicide attempt",
+                    "count": 3,
+                    "tagSlug": "suicide-attempt",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Death of parent",
+                    "count": 2,
+                    "tagSlug": "death-of-parent",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Self harm",
+                    "count": 2,
+                    "tagSlug": "self-harm",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1-4",
+            "featured": true,
+            "compilation": true,
+            "book": {
+              "id": 973729,
+              "slug": "the-stormlight-archive-books-1-4-the-way-of-kings-words-of-radiance-oathbringer-rhythm-of-war",
+              "title": "The Stormlight Archive, Books 1-4: The Way of Kings, Words of Radiance, Oathbringer, Rhythm of War",
+              "release_date": "2017-01-01",
+              "release_year": 2017,
+              "users_count": 44,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Audiobook",
+                    "count": 1,
+                    "tagSlug": "audiobook-28d9b978-31e9-43d5-a61a-499c03237945",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2472542,
+              "slug": "2-cd9abeed-3320-48f6-8284-d810bf25f358",
+              "title": "Пътят на кралете, Том 2",
+              "release_date": "2010-01-01",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1-3",
+            "featured": true,
+            "compilation": true,
+            "book": {
+              "id": 495456,
+              "slug": "stormlight-archive-mm-boxed-set-i-books-1-3",
+              "title": "Stormlight Archive MM Boxed Set I, Books 1-3: The Way of Kings, Words of Radiance, Oathbringer",
+              "release_date": "2020-08-25",
+              "release_year": 2020,
+              "users_count": 8,
+              "canonical_id": 993856,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1-4",
+            "featured": true,
+            "compilation": true,
+            "book": {
+              "id": 3038216,
+              "slug": "the-stormlight-archive-series-4-books-collection-set-the-way-of-kings-words-of-radiance-oathbringer-rhythm-of-war-by-brandon-sanderson",
+              "title": "The Stormlight Archive Series. 4 Books Collection Set. The Way of Kings, Words of Radiance, Oathbringer, Rhythm of War by Brandon Sanderson",
+              "release_date": "2021-10-26",
+              "release_year": 2021,
+              "users_count": 7,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2150737,
+              "slug": "krallarin-yolu-cilt-1",
+              "title": "Kralların Yolu, Cilt 1",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 978066,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2056127,
+              "slug": "la-voie-des-rois",
+              "title": "La voie des rois",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2056130,
+              "slug": "la-voie-des-rois-2010",
+              "title": "La voie des rois",
+              "release_date": "2010-01-01",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 1386734,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1,
+            "details": "1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2086797,
+              "slug": "the-way-of-kings-book-one-of-the-stormlight-archive",
+              "title": "The Way of Kings: Book One of the Stormlight Archive",
+              "release_date": "2010-08-31",
+              "release_year": 2010,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 1.1,
+            "details": "1.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 978066,
+              "slug": "the-way-of-kings-part-1",
+              "title": "The Way of Kings, Part 1",
+              "release_date": "2010-01-01",
+              "release_year": 2010,
+              "users_count": 524,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Character driven",
+                    "count": 3,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 3,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "High Fantasy; Published 2011; 2010s; 21th century",
+                    "count": 1,
+                    "tagSlug": "high-fantasy-published-2011-2010s-21th-century",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 1,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 1,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 5, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 3, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 3, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 3, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 2, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "challenging", "count": 1, "tagSlug": "challenging", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 4, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Young Adult", "count": 1, "tagSlug": "young-adult", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Magic", "count": 1, "tagSlug": "magic", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1.1,
+            "details": "1.1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2463545,
+              "slug": "the-way-of-kings-1-of-5-dramatized-adaptation",
+              "title": "The Way of Kings (1 of 5) [Dramatized Adaptation]",
+              "release_date": "2016-03-21",
+              "release_year": 2016,
+              "users_count": 34,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Comics", "count": 1, "tagSlug": "comics", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1.2,
+            "details": "1.2",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2464946,
+              "slug": "the-way-of-kings-2-of-5-dramatized-adaptation",
+              "title": "The Way of Kings (2 of 5) [Dramatized Adaptation]",
+              "release_date": "2016-04-11",
+              "release_year": 2016,
+              "users_count": 12,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1.2,
+            "details": "1.2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1386734,
+              "slug": "the-way-of-kings-part-2",
+              "title": "The Way of Kings, Part 2",
+              "release_date": "2010-01-01",
+              "release_year": 2010,
+              "users_count": 255,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Guerre", "count": 1, "tagSlug": "guerre", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adulte", "count": 1, "tagSlug": "adulte", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Magic", "count": 1, "tagSlug": "magic", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1.3,
+            "details": "1.3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2463800,
+              "slug": "the-way-of-kings-3-of-5-dramatized-adaptation",
+              "title": "The Way of Kings (3 of 5) [Dramatized Adaptation]",
+              "release_date": "2016-05-04",
+              "release_year": 2016,
+              "users_count": 13,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1.4,
+            "details": "1.4",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2464912,
+              "slug": "the-way-of-kings-4-of-5-dramatized-adaptation",
+              "title": "The Way of Kings (4 of 5) [Dramatized Adaptation]",
+              "release_date": "2010-06-20",
+              "release_year": 2010,
+              "users_count": 13,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 1.5,
+            "details": "1.5",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2463730,
+              "slug": "the-way-of-kings-5-of-5-dramatized-adaptation",
+              "title": "The Way of Kings (5 of 5) [Dramatized Adaptation]",
+              "release_date": "2016-06-20",
+              "release_year": 2016,
+              "users_count": 12,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 374131,
+              "slug": "words-of-radiance",
+              "title": "Words of Radiance",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 6986,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 116,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 113,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 102,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 91, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 15,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Plot driven", "count": 15, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 14,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 7,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "fantasy",
+                    "count": 5,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 4,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 132, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 76, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 72, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 69, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 60, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 40, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 34, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "challenging", "count": 27, "tagSlug": "challenging", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "funny", "count": 27, "tagSlug": "funny", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 17, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 23, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 3,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Epic Fantasy", "count": 3, "tagSlug": "epic-fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Epic; Historical; War & Military",
+                    "count": 1,
+                    "tagSlug": "epic-historical-war-and-military",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Young Adult", "count": 1, "tagSlug": "young-adult", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Cosmere",
+                    "count": 1,
+                    "tagSlug": "cosmere-c001c2d7-0966-493e-84b9-85e3199cac3e",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Science Fiction And Fantasy",
+                    "count": 1,
+                    "tagSlug": "science-fiction-and-fantasy",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "Violence",
+                    "count": 2,
+                    "tagSlug": "violence",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Animal cruelty",
+                    "count": 1,
+                    "tagSlug": "animal-cruelty",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "animal death",
+                    "count": 1,
+                    "tagSlug": "animal-death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Child abuse",
+                    "count": 1,
+                    "tagSlug": "child-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "confinement",
+                    "count": 1,
+                    "tagSlug": "confinement",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Death",
+                    "count": 1,
+                    "tagSlug": "death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Domestic abuse",
+                    "count": 1,
+                    "tagSlug": "domestic-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Emotional abuse",
+                    "count": 1,
+                    "tagSlug": "emotional-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Genocide",
+                    "count": 1,
+                    "tagSlug": "genocide",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "abuse",
+                    "count": 1,
+                    "tagSlug": "abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2, Part 5 of 5",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2961482,
+              "slug": "words-of-radiance-5-of-5-dramatized-adaptation-2017",
+              "title": "Words of Radiance (5 of 5) [Dramatized Adaptation]",
+              "release_date": "2017-01-30",
+              "release_year": 2017,
+              "users_count": 75,
+              "canonical_id": 2961483,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 1884869,
+              "slug": "slova-paprsku",
+              "title": "Slova paprsku",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2084349,
+              "slug": "2014-0c8f3e62-05fc-4f74-8141-3378c6e94a0f",
+              "title": "Слова сияния",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2056132,
+              "slug": "le-livre-des-radieux",
+              "title": "Le livre des Radieux",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 0,
+              "canonical_id": 879946,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2053015,
+              "slug": "2014-264713ee-ffe5-4a42-8d17-415aa012ba35",
+              "title": "Слова Променистого ордену",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2109206,
+              "slug": "stormlight-archive-book-two-collection-2-books-bundle-with-gift-journal",
+              "title": "Stormlight Archive Book Two Collection 2 Books Bundle With Gift Journal",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 2,
+            "details": "2",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2604143,
+              "slug": "2-86009f5e-2ca2-4f5d-a95d-a6a688d4e468",
+              "title": "Слова Променистого ордену. Хроніки Буресвітла. Книга 2",
+              "release_date": "2014-01-01",
+              "release_year": 2014,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {}
+            }
+          },
+          {
+            "position": 2.1,
+            "details": "2.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2270949,
+              "slug": "elsecaller-and-king-lopen-the-first-of-alethkar",
+              "title": "Elsecaller and King Lopen the First of Alethkar",
+              "release_date": "2025-12-01",
+              "release_year": 2025,
+              "users_count": 288,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 8,
+              "cached_tags": {
+                "Tag": [
+                  { "tag": "A mix driven", "count": 1, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 1,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 1,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 1,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Cosmere", "count": 1, "tagSlug": "cosmere", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 1, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "lighthearted", "count": 1, "tagSlug": "lighthearted", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 1, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Language Arts & Disciplines",
+                    "count": 0,
+                    "tagSlug": "language-arts-disciplines",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": null
+                  },
+                  { "tag": "History", "count": 0, "tagSlug": "history", "category": "Genre", "categorySlug": "genre", "spoilerRatio": null }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2.1,
+            "details": "2.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 879946,
+              "slug": "words-of-radiance-part-1",
+              "title": "Words of Radiance, Part 1",
+              "release_date": "2014-01-01",
+              "release_year": 2014,
+              "users_count": 195,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "fantasy",
+                    "count": 1,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "adventure",
+                    "count": 1,
+                    "tagSlug": "adventure-67f2b744-9030-48ee-a88d-0151361af733",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 5, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Adulte", "count": 1, "tagSlug": "adulte", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Aventure", "count": 1, "tagSlug": "aventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Magic", "count": 1, "tagSlug": "magic", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2.1,
+            "details": "2.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2977780,
+              "slug": "words-of-radiance-part-1-of-5-dramatized-adaptation",
+              "title": "Words of Radiance (Part 1 of 5) [Dramatized Adaptation]",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 14,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2.2,
+            "details": "2.2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1255222,
+              "slug": "words-of-radiance-part-2",
+              "title": " Words of Radiance, Part 2",
+              "release_date": "2014-01-01",
+              "release_year": 2014,
+              "users_count": 172,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 6, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adulte", "count": 1, "tagSlug": "adulte", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Aventure", "count": 1, "tagSlug": "aventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2.5,
+            "details": "2.5",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2961483,
+              "slug": "words-of-radiance-5-of-5-dramatized-adaptation",
+              "title": "Words of Radiance (5 of 5) [Dramatized Adaptation]",
+              "release_date": "2014-03-04",
+              "release_year": 2014,
+              "users_count": 75,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 2.5,
+            "details": "2.5",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 427544,
+              "slug": "edgedancer",
+              "title": "Edgedancer",
+              "release_date": "2016-11-08",
+              "release_year": 2016,
+              "users_count": 3876,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 2,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 51,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 47,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 31,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 30,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Character driven",
+                    "count": 28,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 22, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 16,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 13,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Plot driven", "count": 11, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "fantasy",
+                    "count": 2,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 68, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "funny", "count": 50, "tagSlug": "funny", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "lighthearted", "count": 30, "tagSlug": "lighthearted", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 22, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 17, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 13, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 10, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 8, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 7, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 5, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 12, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 2,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Young Adult", "count": 1, "tagSlug": "young-adult", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Science Fiction And Fantasy",
+                    "count": 1,
+                    "tagSlug": "science-fiction-and-fantasy",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Audiobooks",
+                    "count": 1,
+                    "tagSlug": "audiobooks-69631021-b8ff-4425-a6b6-db6e225606b8",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Cosmere",
+                    "count": 1,
+                    "tagSlug": "cosmere-c001c2d7-0966-493e-84b9-85e3199cac3e",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "\"Fiction\"",
+                    "count": 1,
+                    "tagSlug": "fiction-e2b223c2-ebf0-4b5c-81c6-a75db4991d2f",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "\"Cosmere\"",
+                    "count": 1,
+                    "tagSlug": "cosmere-dcb32881-c3fe-4b5f-aa0b-c746dbf41ed0",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "\"Audiobooks\"]",
+                    "count": 1,
+                    "tagSlug": "audiobooks-5ec47f8f-e260-4f6e-8b9f-4f58630fea3c",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "child death",
+                    "count": 1,
+                    "tagSlug": "child-death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2109211,
+              "slug": "justiciere-volume-2",
+              "title": "Justicière, Volume 2",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 1624456,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2593151,
+              "slug": "sacramentadora-2017",
+              "title": "Sacramentadora",
+              "release_date": "2017-01-01",
+              "release_year": 2017,
+              "users_count": 2,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 1884870,
+              "slug": "mec-prisahy",
+              "title": "Meč přísahy",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 459452,
+              "slug": "oathbringer",
+              "title": "Oathbringer",
+              "release_date": "2017-01-01",
+              "release_year": 2017,
+              "users_count": 6246,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 87,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 84,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 79,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 66, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  { "tag": "Plot driven", "count": 12, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 10,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 8,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "fantasy",
+                    "count": 6,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 5,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "audiobook", "count": 3, "tagSlug": "audiobook", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 101, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 68, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 63, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 41, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 39, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 36, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 31, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "challenging", "count": 27, "tagSlug": "challenging", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 25, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "funny", "count": 21, "tagSlug": "funny", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 18, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 4,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Magic", "count": 2, "tagSlug": "magic", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "War", "count": 1, "tagSlug": "war", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Fiction / Fantasy / Epic",
+                    "count": 1,
+                    "tagSlug": "fiction-fantasy-epic",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Young Adult", "count": 1, "tagSlug": "young-adult", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Fiction / Fantasy / Military",
+                    "count": 1,
+                    "tagSlug": "fiction-fantasy-military",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Science Fiction And Fantasy",
+                    "count": 1,
+                    "tagSlug": "science-fiction-and-fantasy",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "Violence",
+                    "count": 3,
+                    "tagSlug": "violence",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "War",
+                    "count": 2,
+                    "tagSlug": "war",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Drug use",
+                    "count": 2,
+                    "tagSlug": "drug-use",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "suicidal thoughts",
+                    "count": 1,
+                    "tagSlug": "suicidal-thoughts",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Torture",
+                    "count": 1,
+                    "tagSlug": "torture",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Religious Bigotry",
+                    "count": 1,
+                    "tagSlug": "religious-bigotry",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Suicide attempt",
+                    "count": 1,
+                    "tagSlug": "suicide-attempt",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Domestic abuse",
+                    "count": 1,
+                    "tagSlug": "domestic-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Grief",
+                    "count": 1,
+                    "tagSlug": "grief",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Death",
+                    "count": 1,
+                    "tagSlug": "death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2056129,
+              "slug": "justiciere",
+              "title": "Justicière",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 1910513,
+              "slug": "oathbringer-the-stormlight-archive-book-three",
+              "title": "Oathbringer: The Stormlight Archive Book Three",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 1956013,
+              "slug": "2017-ac31abae-1d6c-4119-8476-6207f5198bfa",
+              "title": "Давший клятву",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2021974,
+              "slug": "2017-9a8b5223-4779-4532-82a6-4c42ca8fb070",
+              "title": "Присяжник",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2392307,
+              "slug": "3-035b311d-28fa-49e5-9b4a-8221d7712c52",
+              "title": "Архив Буресвета. Книга 3. Давший клятву",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 459452,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {}
+            }
+          },
+          {
+            "position": 3,
+            "details": "3, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2109278,
+              "slug": "2017-0805ae60-6941-4f9e-b933-7ae9d238f501",
+              "title": "בעל השבועה חלק ב",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 1624456,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3,
+            "details": "3, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2109268,
+              "slug": "2017-65dbf97f-1d2f-4b9d-802f-9f5b562b2b2d",
+              "title": "בעל השבועה חלק א",
+              "release_date": "2017-11-14",
+              "release_year": 2017,
+              "users_count": 0,
+              "canonical_id": 1624454,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3.1,
+            "details": "3.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1624454,
+              "slug": "oathbringer-part-1",
+              "title": "Oathbringer, Part 1",
+              "release_date": "2017-01-01",
+              "release_year": 2017,
+              "users_count": 165,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 8,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 7,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 7,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 6, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 2,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 1,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 8, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 6, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 4, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 2, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 2, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 1, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "sad", "count": 1, "tagSlug": "sad", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 1, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 2, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 3.2,
+            "details": "3.2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1624456,
+              "slug": "oathbringer-part-2",
+              "title": "Oathbringer, Part 2",
+              "release_date": "2017-01-01",
+              "release_year": 2017,
+              "users_count": 152,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 7,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 7,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 7,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 6, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 1,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 0,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": null
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 7, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 6, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 4, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 4, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 3, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 2, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 2, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "funny", "count": 1, "tagSlug": "funny", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 3, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adulte", "count": 1, "tagSlug": "adulte", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Aventure", "count": 1, "tagSlug": "aventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Assassins",
+                    "count": 1,
+                    "tagSlug": "assassins-0d4eded3-22ca-4ee3-a1ef-519aa6d17112",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 3.5,
+            "details": "3.5",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2177514,
+              "slug": "2020-da6bfc50-9214-4ced-ac44-1a5fc6835585",
+              "title": "Осколок зари",
+              "release_date": "2020-11-05",
+              "release_year": 2020,
+              "users_count": 0,
+              "canonical_id": 427945,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 3.5,
+            "details": "3.5",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 427945,
+              "slug": "dawnshard",
+              "title": "Dawnshard",
+              "release_date": "2020-11-05",
+              "release_year": 2020,
+              "users_count": 3555,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 2,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 55,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 53,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 51,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 41, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  { "tag": "Plot driven", "count": 13, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 9,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 8,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 6,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Character driven",
+                    "count": 6,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Novella", "count": 2, "tagSlug": "novella", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 67, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 46, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "funny", "count": 28, "tagSlug": "funny", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "lighthearted", "count": 18, "tagSlug": "lighthearted", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 16, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 13, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 13, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 13, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "informative", "count": 9, "tagSlug": "informative", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 9, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 12, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Genre Fiction",
+                    "count": 2,
+                    "tagSlug": "genre-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Literature & Fiction",
+                    "count": 2,
+                    "tagSlug": "literature-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 1,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Young Adult", "count": 1, "tagSlug": "young-adult", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Audiobook",
+                    "count": 1,
+                    "tagSlug": "audiobook-28d9b978-31e9-43d5-a61a-499c03237945",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Audiobooks",
+                    "count": 1,
+                    "tagSlug": "audiobooks-69631021-b8ff-4425-a6b6-db6e225606b8",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Cosmere",
+                    "count": 1,
+                    "tagSlug": "cosmere-c001c2d7-0966-493e-84b9-85e3199cac3e",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "[\"Fantasy\"",
+                    "count": 1,
+                    "tagSlug": "fantasy-ef95a5f1-db53-4a0f-98fc-9dd1ec9f2439",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "\"Fiction\"",
+                    "count": 1,
+                    "tagSlug": "fiction-e2b223c2-ebf0-4b5c-81c6-a75db4991d2f",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "Chronic illness",
+                    "count": 1,
+                    "tagSlug": "chronic-illness",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Medical trauma",
+                    "count": 1,
+                    "tagSlug": "medical-trauma",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2086767,
+              "slug": "rhythm-of-war-the-stormlight-archive-book-4",
+              "title": "Rhythm of War: The Stormlight Archive, Book 4",
+              "release_date": "2020-11-17",
+              "release_year": 2020,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1955993,
+              "slug": "1-5d819b0e-6fdd-4587-9ad1-4f11dc0b9160",
+              "title": "Ритм войны. Том 1",
+              "release_date": "2020-11-17",
+              "release_year": 2020,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2021973,
+              "slug": "2020-e9be17a3-2a11-4745-845f-f7188663541b",
+              "title": "Ритм війни",
+              "release_date": "2020-11-17",
+              "release_year": 2020,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 427522,
+              "slug": "rhythm-of-war",
+              "title": "Rhythm of War",
+              "release_date": "2020-01-01",
+              "release_year": 2020,
+              "users_count": 5390,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 87,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 86,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 82,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 68, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 12,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 10,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Plot driven", "count": 7, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 7,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "fantasy",
+                    "count": 4,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 4,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 86, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 68, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 58, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 39, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 36, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 34, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 28, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "sad", "count": 24, "tagSlug": "sad", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 21, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "challenging", "count": 19, "tagSlug": "challenging", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 18, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 3,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Adventure", "count": 2, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Epic; Fantasy; Action & Adventure; Historical",
+                    "count": 1,
+                    "tagSlug": "epic-fantasy-action-and-adventure-historical",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Audiobook",
+                    "count": 1,
+                    "tagSlug": "audiobook-28d9b978-31e9-43d5-a61a-499c03237945",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Epic",
+                    "count": 1,
+                    "tagSlug": "epic-cb4665c5-e348-4bed-8498-0954580449b2",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Action & Adventure",
+                    "count": 1,
+                    "tagSlug": "action-adventure-885c1c28-c861-4e79-906d-e3ce299758ca",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Military", "count": 1, "tagSlug": "military", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction And Fantasy",
+                    "count": 1,
+                    "tagSlug": "science-fiction-and-fantasy",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Good and evil",
+                    "count": 1,
+                    "tagSlug": "good-and-evil",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "Violence",
+                    "count": 2,
+                    "tagSlug": "violence",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "War",
+                    "count": 2,
+                    "tagSlug": "war",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Death",
+                    "count": 2,
+                    "tagSlug": "death",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Suicide attempt",
+                    "count": 1,
+                    "tagSlug": "suicide-attempt",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Slavery",
+                    "count": 1,
+                    "tagSlug": "slavery",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Death of parent",
+                    "count": 1,
+                    "tagSlug": "death-of-parent",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Child abuse",
+                    "count": 1,
+                    "tagSlug": "child-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Colonisation",
+                    "count": 1,
+                    "tagSlug": "colonisation",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Abandonment",
+                    "count": 1,
+                    "tagSlug": "abandonment",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Drug abuse",
+                    "count": 1,
+                    "tagSlug": "drug-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 1884871,
+              "slug": "rytmus-valky",
+              "title": "Rytmus války",
+              "release_date": "2020-11-17",
+              "release_year": 2020,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2177515,
+              "slug": "2-5d8552ab-3baf-46dc-8bcc-13f98b5b19c5",
+              "title": "Ритм войны. Том 2",
+              "release_date": "2021-02-25",
+              "release_year": 2021,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {}
+            }
+          },
+          {
+            "position": 4,
+            "details": "4, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2762431,
+              "slug": "4-1-2023",
+              "title": "Архив Буресвета. Книга 4. Ритм войны. Т.1",
+              "release_date": "2023-11-29",
+              "release_year": 2023,
+              "users_count": 1,
+              "canonical_id": 802273,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2762430,
+              "slug": "4-2-2023",
+              "title": "Архив Буресвета. Кн. 4. Ритм войны. Т. 2",
+              "release_date": "2023-11-29",
+              "release_year": 2023,
+              "users_count": 1,
+              "canonical_id": 505023,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4,
+            "details": "4",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2593152,
+              "slug": "ritmo-da-guerra",
+              "title": "Ritmo da Guerra",
+              "release_date": "2020-01-01",
+              "release_year": 2020,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4.1,
+            "details": "4.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 802273,
+              "slug": "rhythm-of-war-part-1",
+              "title": "Rhythm of War, Part 1",
+              "release_date": "2020-11-17",
+              "release_year": 2020,
+              "users_count": 104,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 2,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 2,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 2,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 1, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 1,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "emotional", "count": 3, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "Adventurous", "count": 2, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 2, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 2, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 2, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 1, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 1, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 3, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 2,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Aventure", "count": 1, "tagSlug": "aventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Fiction / Fantasy / Contemporary",
+                    "count": 1,
+                    "tagSlug": "fiction-fantasy-contemporary",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Fiction / Fantasy / Epic",
+                    "count": 1,
+                    "tagSlug": "fiction-fantasy-epic",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Fiction / Fantasy / General",
+                    "count": 1,
+                    "tagSlug": "fiction-fantasy-general",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Adulte", "count": 1, "tagSlug": "adulte", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 4.1,
+            "details": "4.1",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2939213,
+              "slug": "rhythm-of-war-1-of-6-dramatized-adaptation",
+              "title": "Rhythm of War (1 of 6) [Dramatized Adaptation]",
+              "release_date": "2020-12-21",
+              "release_year": 2020,
+              "users_count": 10,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 4.2,
+            "details": "4.2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 505023,
+              "slug": "rhythm-of-war-part-2",
+              "title": "Rhythm of War, Part 2",
+              "release_date": "2021-02-25",
+              "release_year": 2021,
+              "users_count": 112,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 3,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 3,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 3,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 2, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 1,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "hopeful", "count": 3, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "Adventurous", "count": 3, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 3, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 2, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 2, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "sad", "count": 1, "tagSlug": "sad", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 1, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 1, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 3, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Epic Fantasy", "count": 1, "tagSlug": "epic-fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }
+                ],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 4.2,
+            "details": "4.2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1386746,
+              "slug": "rhythm-of-war-part-two-2021",
+              "title": "Rhythm of War, Part Two",
+              "release_date": "2021-02-25",
+              "release_year": 2021,
+              "users_count": 85,
+              "canonical_id": 505023,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 4.5,
+            "details": "4.5",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1233347,
+              "slug": "horneater",
+              "title": "Horneater",
+              "release_date": "2027-12-01",
+              "release_year": 2027,
+              "users_count": 262,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2940063,
+              "slug": "vento-e-verita",
+              "title": "Vento e Verità",
+              "release_date": "2025-05-08",
+              "release_year": 2025,
+              "users_count": 1,
+              "canonical_id": 665261,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 665261,
+              "slug": "wind-and-truth",
+              "title": "Wind and Truth",
+              "release_date": "2024-12-06",
+              "release_year": 2024,
+              "users_count": 4216,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 76,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 76,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 74,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 65, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Character driven",
+                    "count": 10,
+                    "tagSlug": "character-driven-93bc26e1-5a51-45d4-854b-c94b6a16141a",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 8,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 7,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Plot driven", "count": 6, "tagSlug": "plot-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 5,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "fantasy",
+                    "count": 3,
+                    "tagSlug": "fantasy-706cd3bf-bf58-4a87-9f4e-0e6efff6a30f",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "Adventurous", "count": 80, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 68, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "tense", "count": 52, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "inspiring", "count": 42, "tagSlug": "inspiring", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "hopeful", "count": 36, "tagSlug": "hopeful", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 34, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "reflective", "count": 30, "tagSlug": "reflective", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 25, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "challenging", "count": 24, "tagSlug": "challenging", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "sad", "count": 23, "tagSlug": "sad", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 15, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction & Fantasy",
+                    "count": 3,
+                    "tagSlug": "science-fiction-fantasy-4c14c349-8d52-4893-aaf0-34f7e33bf275",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Epic Fantasy", "count": 3, "tagSlug": "epic-fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Epic",
+                    "count": 3,
+                    "tagSlug": "epic-cb4665c5-e348-4bed-8498-0954580449b2",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Action & Adventure",
+                    "count": 2,
+                    "tagSlug": "action-adventure-885c1c28-c861-4e79-906d-e3ce299758ca",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "High Fantasy",
+                    "count": 2,
+                    "tagSlug": "high-fantasy-dfcd50f5-2789-45fc-9ee3-3e4354620e62",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "Military", "count": 2, "tagSlug": "military", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  { "tag": "Adventure", "count": 1, "tagSlug": "adventure", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Fiction / Fantasy / Epic",
+                    "count": 1,
+                    "tagSlug": "fiction-fantasy-epic",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Epic; Historical; War & Military; Dark Fantasy",
+                    "count": 1,
+                    "tagSlug": "epic-historical-war-and-military-dark-fantasy",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Group": [],
+                "Content Warning": [
+                  {
+                    "tag": "Mental illness",
+                    "count": 2,
+                    "tagSlug": "mental-illness",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Physical abuse",
+                    "count": 1,
+                    "tagSlug": "physical-abuse",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Violence",
+                    "count": 1,
+                    "tagSlug": "violence",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "War",
+                    "count": 1,
+                    "tagSlug": "war",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "suicidal thoughts",
+                    "count": 1,
+                    "tagSlug": "suicidal-thoughts",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Suicide attempt",
+                    "count": 1,
+                    "tagSlug": "suicide-attempt",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Medical trauma",
+                    "count": 1,
+                    "tagSlug": "medical-trauma",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Alcoholism",
+                    "count": 1,
+                    "tagSlug": "alcoholism",
+                    "category": "Content Warning",
+                    "categorySlug": "content-warning",
+                    "spoilerRatio": 0.0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5, Part 1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 1953125,
+              "slug": "wiatr-i-prawda-i",
+              "title": "Wiatr i Prawda I",
+              "release_date": "2024-12-06",
+              "release_year": 2024,
+              "users_count": 0,
+              "canonical_id": 665261,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5, Part 2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2143564,
+              "slug": "wiatr-i-prawda-ii",
+              "title": "Wiatr i Prawda II",
+              "release_date": "2025-01-01",
+              "release_year": 2025,
+              "users_count": 0,
+              "canonical_id": 2727996,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 3105763,
+              "slug": "wind-and-truth-2024",
+              "title": "Wind and Truth",
+              "release_date": "2024-12-06",
+              "release_year": 2024,
+              "users_count": 0,
+              "canonical_id": 665261,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2324917,
+              "slug": "wind-and-truth-book-five-of-the-stormlight-archive-2024",
+              "title": "Wind and Truth: Book Five of the Stormlight Archive",
+              "release_date": "2024-12-06",
+              "release_year": 2024,
+              "users_count": 0,
+              "canonical_id": 665261,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 5,
+            "details": "5",
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2345663,
+              "slug": "vento-e-verita-cronache-della-folgoluce",
+              "title": "Vento e verità. Cronache della Folgoluce",
+              "release_date": "2024-12-06",
+              "release_year": 2024,
+              "users_count": 0,
+              "canonical_id": 665261,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": 5.1,
+            "details": "5.1",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2727997,
+              "slug": "wind-and-truth-part-1",
+              "title": "Wind and Truth, Part 1",
+              "release_date": "2025-05-14",
+              "release_year": 2025,
+              "users_count": 5,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 5.2,
+            "details": "5.2",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2727996,
+              "slug": "wind-and-truth-part-2",
+              "title": "Wind and Truth, Part 2",
+              "release_date": "2025-01-01",
+              "release_year": 2025,
+              "users_count": 17,
+              "canonical_id": null,
+              "is_partial_book": true,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  { "tag": "A mix driven", "count": 1, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Strong Character Development",
+                    "count": 1,
+                    "tagSlug": "strong-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Loveable Characters",
+                    "count": 1,
+                    "tagSlug": "loveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Diverse Characters",
+                    "count": 1,
+                    "tagSlug": "diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "tense", "count": 1, "tagSlug": "tense", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "dark", "count": 1, "tagSlug": "dark", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "mysterious", "count": 1, "tagSlug": "mysterious", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "emotional", "count": 1, "tagSlug": "emotional", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 },
+                  { "tag": "Adventurous", "count": 1, "tagSlug": "adventurous", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 6,
+            "details": "6",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 460907,
+              "slug": "untitled-stormlight-archive-6",
+              "title": "Untitled Stormlight Archive #6",
+              "release_date": "2031-12-01",
+              "release_year": 2031,
+              "users_count": 282,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 7,
+            "details": "7",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 460976,
+              "slug": "untitled-stormlight-archive-7",
+              "title": "Untitled Stormlight Archive #7",
+              "release_date": "2032-01-01",
+              "release_year": 2032,
+              "users_count": 227,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 8,
+            "details": "8",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 460975,
+              "slug": "untitled-stormlight-archive-8",
+              "title": "Untitled Stormlight Archive #8",
+              "release_date": "2033-01-01",
+              "release_year": 2033,
+              "users_count": 120,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 9,
+            "details": "9",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 460974,
+              "slug": "untitled-stormlight-archive-9",
+              "title": "Untitled Stormlight Archive #9",
+              "release_date": "2034-01-01",
+              "release_year": 2034,
+              "users_count": 217,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [
+                  { "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Science Fiction",
+                    "count": 1,
+                    "tagSlug": "science-fiction",
+                    "category": "Genre",
+                    "categorySlug": "genre",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": 10,
+            "details": "10",
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 460908,
+              "slug": "untitled-stormlight-archive-10",
+              "title": "Untitled Stormlight Archive #10",
+              "release_date": "2035-01-01",
+              "release_year": 2035,
+              "users_count": 217,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [],
+                "Mood": [],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624122,
+              "slug": "the-way-of-kings-part-3",
+              "title": "The Way of Kings - Part 3",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624429,
+              "slug": "the-way-of-kings-part-01-1fe46de7-87af-4ee2-bac1-877e6faee625",
+              "title": "The Way Of Kings, Part 01",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624120,
+              "slug": "the-way-of-kings-part-4",
+              "title": "The Way of Kings - Part 4",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624123,
+              "slug": "the-way-of-kings-part-5",
+              "title": "The Way of Kings - Part 5",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 2744565,
+              "slug": "the-way-of-kings-the-first-book-of-the-breathtaking-epic-stormlight-archive-from-the-worldwide-fantasy-sensation",
+              "title": "The Way of Kings: The first book of the breathtaking epic Stormlight Archive from the worldwide fantasy sensation",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 1,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": true,
+            "compilation": false,
+            "book": {
+              "id": 463080,
+              "slug": "the-stormlight-archive-a-pocket-companion-to-the-way-of-kings-and-words-of-radiance",
+              "title": "The Stormlight Archive - A Pocket Companion to The Way of Kings and Words of Radiance",
+              "release_date": "2016-01-01",
+              "release_year": 2016,
+              "users_count": 76,
+              "canonical_id": null,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": {
+                "Tag": [
+                  {
+                    "tag": "Not Diverse Characters",
+                    "count": 1,
+                    "tagSlug": "not-diverse-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  { "tag": "A mix driven", "count": 1, "tagSlug": "a-mix-driven", "category": "Tag", "categorySlug": "tag", "spoilerRatio": 0.0 },
+                  {
+                    "tag": "Unloveable Characters",
+                    "count": 1,
+                    "tagSlug": "unloveable-characters",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  },
+                  {
+                    "tag": "Weak Character Development",
+                    "count": 1,
+                    "tagSlug": "weak-character-development",
+                    "category": "Tag",
+                    "categorySlug": "tag",
+                    "spoilerRatio": 0.0
+                  }
+                ],
+                "Mood": [
+                  { "tag": "informative", "count": 1, "tagSlug": "informative", "category": "Mood", "categorySlug": "mood", "spoilerRatio": 0.0 }
+                ],
+                "Genre": [{ "tag": "Fantasy", "count": 1, "tagSlug": "fantasy", "category": "Genre", "categorySlug": "genre", "spoilerRatio": 0.0 }],
+                "Group": [],
+                "Content Warning": []
+              }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624124,
+              "slug": "words-of-radiance-part-4",
+              "title": "Words of Radiance - Part 4",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624433,
+              "slug": "words-of-radiance-part-05-9a5f1032-babd-40e9-8cc8-8b18af6e300b",
+              "title": "Words Of Radiance, Part 05",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2636473,
+              "slug": "edgedancer-a-stormlight-archive-novella",
+              "title": "Edgedancer: A Stormlight Archive Novella",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 1,
+              "canonical_id": 427544,
+              "is_partial_book": false,
+              "book_category_id": 2,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624434,
+              "slug": "20-stormlight-archive-2-words-of-radiance-part-3",
+              "title": "20 - Stormlight Archive - 2 - Words of Radiance - Part 3",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624444,
+              "slug": "24-stormlight-archive-4-rhythm-of-war-part-1",
+              "title": "24 - Stormlight Archive - 4 - Rhythm Of War - Part 1",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 427522,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624125,
+              "slug": "words-of-radiance-part-5",
+              "title": "Words of Radiance - Part 5",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 374131,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Group": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624430,
+              "slug": "19-stormlight-archive-1-the-way-of-kings-part-3",
+              "title": "19 - Stormlight Archive - 1 - The Way of Kings - Part 3",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          },
+          {
+            "position": null,
+            "details": null,
+            "featured": false,
+            "compilation": false,
+            "book": {
+              "id": 2624432,
+              "slug": "the-way-of-kings-part-04-765c3b71-5e1a-4267-8854-16c30769fe96",
+              "title": "The Way Of Kings, Part 04",
+              "release_date": null,
+              "release_year": null,
+              "users_count": 0,
+              "canonical_id": 386446,
+              "is_partial_book": false,
+              "book_category_id": 1,
+              "cached_tags": { "Tag": [], "Mood": [], "Genre": [], "Content Warning": [] }
+            }
+          }
+        ]
+      },
+      {
+        "id": 206464,
+        "name": "The Stormlight Archive",
+        "slug": "the-stormlight-archive-kate-reading",
+        "books_count": 0,
+        "primary_books_count": 0,
+        "is_completed": null,
+        "canonical_id": 997,
+        "author": { "name": "Kate Reading" },
+        "book_series": []
+      },
+      {
+        "id": 279008,
+        "name": "The Stormlight Archive",
+        "slug": "the-stormlight-archive-sanderson",
+        "books_count": 0,
+        "primary_books_count": null,
+        "is_completed": null,
+        "canonical_id": 997,
+        "author": { "name": "Sanderson" },
+        "book_series": []
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { AuthorWorksModule } from '../../modules/author-works/author-works.module';
 import { MetadataFetchModule } from '../../modules/metadata-fetch/metadata-fetch.module';
+import { SeriesCatalogModule } from '../../modules/series-catalog/series-catalog.module';
 import { HardcoverPace } from './hardcover-pace';
 import { HardcoverPaceModule } from './hardcover-pace.module';
 
@@ -33,8 +34,8 @@ describe('HardcoverPaceModule', () => {
     await module.close();
   });
 
-  it('is imported by both modules whose clients use the shared key, instead of each providing its own pace', () => {
-    for (const owner of [MetadataFetchModule, AuthorWorksModule]) {
+  it('is imported by every module whose clients use the shared key, instead of each providing its own pace', () => {
+    for (const owner of [MetadataFetchModule, AuthorWorksModule, SeriesCatalogModule]) {
       expect(importsOf(owner)).toContain(HardcoverPaceModule);
       expect(Reflect.getMetadata('providers', owner) as unknown[]).not.toContain(HardcoverPace);
     }

@@ -6623,7 +6623,8 @@
       "ApiKeyRevoke": "Clé API révoquée",
       "ApiKeyRevokeAll": "Toutes les clés API révoquées",
       "AuthorBulkMetadataRefresh": "Actualiser les métadonnées des auteurs",
-      "BulkRunCancel": "Annuler une action groupée"
+      "BulkRunCancel": "Annuler une action groupée",
+      "SeriesCatalogLink": "Série Hardcover choisie pour une série"
     },
     "views": {
       "label": "Afficher",

@@ -30,6 +30,7 @@ function setup(link: Partial<{ linkSource: 'auto' | 'manual'; linkState: string;
     saveLink: vi.fn().mockResolvedValue(undefined),
     writeEntries: vi.fn().mockResolvedValue(undefined),
     recordFailure: vi.fn().mockResolvedValue(undefined),
+    reschedule: vi.fn().mockResolvedValue(undefined),
   };
   const hardcover = {
     seriesByName: vi.fn().mockResolvedValue(WOT.map(withoutRows)),
@@ -80,6 +81,16 @@ describe('SeriesCatalogService.readSeries', () => {
 
     expect(hardcover.seriesByName).not.toHaveBeenCalled();
     expect(hardcover.seriesWithBooks).toHaveBeenCalledWith(1097, 'key');
+  });
+
+  it('leaves a series a person said is not on Hardcover, asking nothing and checking again in a month', async () => {
+    const { service, repo, hardcover } = setup({ linkSource: 'manual', linkState: 'not_found', providerSeriesId: null });
+
+    await expect(service.readSeries(7367, 'key', NOW)).resolves.toEqual({ state: 'not_found', calls: 0, errorCode: null });
+
+    expect(hardcover.seriesByName).not.toHaveBeenCalled();
+    expect(repo.saveLink).not.toHaveBeenCalled();
+    expect(repo.reschedule).toHaveBeenCalledWith(7367, new Date('2027-01-17T12:00:00Z'));
   });
 
   it('notes a series Hardcover does not know, and tries again in a month', async () => {

@@ -154,6 +154,14 @@ export class SeriesCatalogRunsRepository {
     return row ?? null;
   }
 
+  /** Ends a pause early, so the next tick takes the run up again. */
+  async resumeNow(id: number): Promise<void> {
+    await this.db
+      .update(seriesCatalogRuns)
+      .set({ pausedUntil: new Date() })
+      .where(and(eq(seriesCatalogRuns.id, id), eq(seriesCatalogRuns.status, 'paused')));
+  }
+
   async dismiss(id: number): Promise<SeriesCatalogRunRow | null> {
     const [row] = await this.db
       .update(seriesCatalogRuns)

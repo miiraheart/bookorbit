@@ -44,6 +44,12 @@ export class SeriesCatalogService {
     if (!link) return { state: 'failed', calls: 0, errorCode: 'series_gone' };
     this.logger.log(`[${event}] [start] seriesId=${seriesId} provider=hardcover source=${link.linkSource} - refresh started`);
     let calls = 0;
+    if (link.linkSource === 'manual' && link.linkState !== 'linked') {
+      // A person said the series is not on Hardcover: that stands, and is only looked at again later.
+      await this.repo.reschedule(seriesId, nextRefreshAt({ state: 'not_found', finished: false, nextReleaseDate: null }, now)!);
+      this.logEnd(event, seriesId, startedAt, link.linkState, 0, 0);
+      return { state: link.linkState, calls: 0, errorCode: null };
+    }
     try {
       let providerSeriesId = link.linkSource === 'manual' && link.linkState === 'linked' ? Number(link.providerSeriesId) : null;
       if (!providerSeriesId) {

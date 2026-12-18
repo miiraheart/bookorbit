@@ -1678,6 +1678,45 @@
     "apiKey": "read"
   },
   {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
+    "methodName": "review",
+    "httpMethod": "GET",
+    "path": "/series/catalog/review",
+    "permissions": ["Permission.LibraryEditMetadata"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
+    "methodName": "link",
+    "httpMethod": "GET",
+    "path": "/series/:seriesId/catalog/link",
+    "permissions": ["Permission.LibraryEditMetadata"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
+    "methodName": "pick",
+    "httpMethod": "PUT",
+    "path": "/series/:seriesId/catalog/link",
+    "permissions": ["Permission.LibraryEditMetadata"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/book-dock/book-dock.controller.ts",
     "className": "BookDockController",
     "methodName": "refetchMetadata",

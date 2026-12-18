@@ -190,6 +190,7 @@ export enum AuditAction {
   MaintenanceMissingBooksClean = "maintenance.missing_books.clean",
   MaintenanceBrokenCoversClean = "maintenance.broken_covers.clean",
   MaintenanceOrphanedCoversClean = "maintenance.orphaned_covers.clean",
+  SeriesCatalogLink = "series.catalog.link",
 }
 
 export enum AuditResource {

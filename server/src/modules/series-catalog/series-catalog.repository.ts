@@ -115,6 +115,13 @@ export class SeriesCatalogRepository {
       });
   }
 
+  async reschedule(seriesId: number, at: Date): Promise<void> {
+    await this.db
+      .update(seriesCatalogLinks)
+      .set({ nextRefreshAt: at, updatedAt: new Date() })
+      .where(and(eq(seriesCatalogLinks.seriesId, seriesId), eq(seriesCatalogLinks.provider, CATALOG_PROVIDER)));
+  }
+
   /** Records only the failure of a read, keeping the link and the data of the last good one. */
   async recordFailure(seriesId: number, errorCode: string, retryAt: Date): Promise<void> {
     await this.db

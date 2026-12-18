@@ -83,6 +83,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { MigrationModule } from './modules/migration/migration.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { SeriesModule } from './modules/series/series.module';
+import { SeriesCatalogModule } from './modules/series-catalog/series-catalog.module';
 import { SeriesUnitBackfillModule } from './modules/series-unit-backfill/series-unit-backfill.module';
 import { TaxonomyModule } from './modules/taxonomy/taxonomy.module';
 import { EntityManagerModule } from './modules/entity-manager/entity-manager.module';
@@ -226,6 +227,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     MigrationModule,
     NotificationModule,
     SeriesModule,
+    SeriesCatalogModule,
     SeriesUnitBackfillModule,
     TaxonomyModule,
     EntityManagerModule,
