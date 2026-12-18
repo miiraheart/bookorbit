@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import type { BookCompletion, BulkRequestBatch, BulkRequestHalfResult, GoodreadsShelfItem, MetadataCandidate } from '@bookorbit/types'
+import type { BookCompletion, BulkRequestBatch, BulkRequestHalfState, GoodreadsShelfItem, MetadataCandidate } from '@bookorbit/types'
 import { candidatePayload, goodreadsItemPayload, libraryBookPayload, pickedDestination } from '../lib/payload'
 import { batchDone, completionNoticeKey, doneCount, halfLabelKey, halfLink } from '../lib/result'
 import { completionOpen, halfStatusKey, reasonCode, reasonDetail } from '../lib/completion'
 import { uniquePayloads } from '@/features/discover/composables/useDiscoverBulk'
 
-const half = (fields: Partial<BulkRequestHalfResult>): BulkRequestHalfResult => ({
+const half = (fields: Partial<BulkRequestHalfState>): BulkRequestHalfState => ({
   mediaKind: 'ebook',
   outcome: 'skipped',
   reason: null,
   requestId: null,
   requestVisible: false,
+  requestStatus: null,
   bookId: null,
   message: null,
   ...fields,
