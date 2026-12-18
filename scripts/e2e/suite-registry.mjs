@@ -726,6 +726,18 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "overlap-repro": {
+    id: "overlap-repro",
+    name: "Overlapping Library Folders",
+    timeout: 30,
+    lane: "full",
+    description: "Issue 1094 stays fixed: two libraries on one folder never give a book a second, file-less record",
+    vitestTarget: "test/overlap-repro.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/overlap-repro-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: ["server/src/modules/scanner/**", "server/src/modules/library/**", "server/test/overlap-repro.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
+  },
   "book-requests": {
     id: "book-requests",
     name: "Book Requests",
