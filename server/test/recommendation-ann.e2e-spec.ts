@@ -64,8 +64,8 @@ describe('Similar books ANN search (e2e)', { timeout: 120_000 }, () => {
   }
 
   beforeAll(async () => {
-    // The planner would sort a few hundred rows by hand; without a seq scan it must use the HNSW index, as on a real library.
-    pool = new Pool({ ...createPostgresClientConfig(process.env.DATABASE_URL!, { max: 2 }), options: '-c enable_seqscan=off' });
+    // The planner would sort a few hundred rows by hand; with no seq scan and no sort it must walk the HNSW index, as on a real library.
+    pool = new Pool({ ...createPostgresClientConfig(process.env.DATABASE_URL!, { max: 2 }), options: '-c enable_seqscan=off -c enable_sort=off' });
     db = drizzle(pool, { schema });
     repo = new RecommendationRepository(db as never);
     await seedLibrary('hidden', HIDDEN_BOOKS, 1);
