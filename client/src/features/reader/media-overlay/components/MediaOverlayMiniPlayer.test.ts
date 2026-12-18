@@ -18,6 +18,8 @@ function fakeOverlay() {
     setVolume: vi.fn<(volume: number) => void>(),
     unlock: vi.fn<() => void>(),
     narratedChapter: vi.fn<() => null>(() => null),
+    seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
+    narrates: vi.fn<() => Promise<boolean>>(async () => true),
   }) satisfies FoliateMediaOverlay
 }
 
@@ -200,6 +202,56 @@ describe('MediaOverlayMiniPlayer', () => {
 
     expect(wrapper.get('[role="status"]').text()).toBe('You reached the end of the narration.')
     expect(wrapper.get('[aria-label="Play narration"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('skips 10 seconds back and forward from two named buttons beside play', async () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book)
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    const transport = wrapper.get('[role="group"][aria-label="Playback"]')
+    const names = transport.findAll('button').map((button) => button.attributes('aria-label'))
+    expect(names).toEqual(['Back 10 seconds', 'Previous sentence', 'Pause narration', 'Next sentence', 'Forward 10 seconds'])
+    expect(transport.get('[data-testid="narration-skip-back"]').text()).toBe('10')
+
+    await transport.get('[data-testid="narration-skip-back"]').trigger('click')
+    await transport.get('[data-testid="narration-skip-forward"]').trigger('click')
+
+    expect(mo.seekBy.mock.calls).toEqual([[-10], [10]])
+    wrapper.unmount()
+  })
+
+  it('keeps back 10 seconds and turns forward off once narration reached the end', async () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book)
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'ended' } }))
+    await nextTick()
+
+    expect(wrapper.get('[data-testid="narration-skip-forward"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="narration-skip-back"]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('offers the whole book title on hover, since a long one is cut beside the playback buttons', () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, { ...book, title: 'The Seven Husbands of Evelyn Hugo' })
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    expect(wrapper.get('[data-testid="narration-title"]').attributes('title')).toBe('The Seven Husbands of Evelyn Hugo')
+    wrapper.unmount()
+  })
+
+  it('puts the playback buttons on their own centred row on a phone', () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book)
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    const group = wrapper.get('[role="group"][aria-label="Playback"]')
+    expect(group.classes()).toEqual(expect.arrayContaining(['max-sm:order-last', 'max-sm:basis-full', 'max-sm:justify-center']))
+    expect(group.element.parentElement!.className).toContain('flex-wrap')
     wrapper.unmount()
   })
 })

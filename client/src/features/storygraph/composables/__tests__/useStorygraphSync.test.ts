@@ -46,6 +46,7 @@ const SETTINGS: StorygraphSettings = {
   autoSyncOnProgressUpdate: true,
   excludedLibraryIds: [],
   lastSyncedAt: null,
+  serverBlock: null,
 }
 
 async function loadComposable() {
