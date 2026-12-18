@@ -83,8 +83,9 @@ export class StorygraphSyncRunsRepository {
           .where(and(eq(storygraphSyncRuns.id, current.id), eq(storygraphSyncRuns.status, 'paused')))
           .returning();
         if (resumed) return { run: resumed, joined: false };
-        if (trigger === 'retry') return { run: null, joined: false };
       }
+      // A retry only resumes a paused run; one that ended before the retry read it (cancelled on the Jobs page) stays ended.
+      if (trigger === 'retry') return { run: null, joined: false };
       const [created] = await tx
         .insert(storygraphSyncRuns)
         .values({ userId, trigger, status: 'running', totalBooks, startedAt: now, heartbeatAt: now })
