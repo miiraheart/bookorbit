@@ -72,7 +72,10 @@ describe('buildActivity', () => {
 
   it('keeps jobs that belong to no open complete, running before waiting', () => {
     const entries = buildActivity(
-      [job({ id: 'library-scan:1', type: 'library-scan', status: 'queued', subject: { label: 'Books', byline: null, url: null, image: null } }), job({ id: 'request-download:12', subject: { label: 'Emma', byline: null, url: '/requests/8', image: null } })],
+      [
+        job({ id: 'library-scan:1', type: 'library-scan', status: 'queued', subject: { label: 'Books', byline: null, url: null, image: null } }),
+        job({ id: 'request-download:12', subject: { label: 'Emma', byline: null, url: '/requests/8', image: null } }),
+      ],
       [completion({ state: 'ready' })],
       null,
       NOW,
@@ -105,7 +108,9 @@ describe('activityTone', () => {
 
   it('counts a complete waiting on a download in progress as running', () => {
     expect(activityTone(buildActivity([], [completion()], null, NOW), 0)).toBe('running')
-    expect(activityTone(buildActivity([], [completion({ ebook: { requestId: 5, status: 'approved', bookId: null, download: null } })], null, NOW), 0)).toBe('waiting')
+    expect(
+      activityTone(buildActivity([], [completion({ ebook: { requestId: 5, status: 'approved', bookId: null, download: null } })], null, NOW), 0),
+    ).toBe('waiting')
   })
 })
 

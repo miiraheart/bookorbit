@@ -10,7 +10,12 @@ vi.mock('@/features/jobs/lib/jobs-socket', () => ({ listenToJobs: () => () => un
 
 import ActivityOrb from '../components/ActivityOrb.vue'
 
-const passthrough = defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) })
+const passthrough = defineComponent({
+  setup:
+    (_, { slots }) =>
+    () =>
+      h('div', slots.default?.()),
+})
 const STUBS = { RouterLink: RouterLinkStub, Popover: passthrough, PopoverTrigger: passthrough, PopoverContent: passthrough }
 
 function download(): JobListItem {
@@ -74,6 +79,17 @@ describe('ActivityOrb', () => {
     const wrapper = mount(ActivityOrb, { global: { stubs: STUBS } })
     await flushPromises()
     expect(wrapper.find('[data-testid="activity-orb"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('names where a download came from and which client holds it', async () => {
+    serve([{ ...download(), extra: { route: { source: 'C411', delivery: 'torrent', client: 'qBittorrent' } } }])
+    const wrapper = mount(ActivityOrb, { global: { stubs: STUBS } })
+    await flushPromises()
+    await wrapper.get('[data-testid="activity-orb"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="activity-route"]').text()).toBe('C411 · Torrent · qBittorrent')
     wrapper.unmount()
   })
 

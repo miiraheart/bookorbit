@@ -34,7 +34,8 @@ export function halfLine(half: BookCompletionHalf, tick: { status: string; progr
   const download = tick ? { status: tick.status, percent: tick.progressPercent } : half.download
   if (download?.status === 'downloading') return { key: 'downloading', params: { percent: download.percent }, percent: download.percent }
   if (download?.status === 'completed' || download?.status === 'importing') return { key: 'filing', percent: null }
-  if (half.status === 'searching' || half.status === 'approved' || half.status === 'pending') return { key: half.status === 'searching' ? 'searching' : 'requested', percent: null }
+  if (half.status === 'searching' || half.status === 'approved' || half.status === 'pending')
+    return { key: half.status === 'searching' ? 'searching' : 'requested', percent: null }
   if (half.status) return { key: `status.${half.status}`, percent: null }
   return null
 }

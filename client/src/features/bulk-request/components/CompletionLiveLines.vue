@@ -43,7 +43,14 @@ const reasonText = computed(() => {
         <span class="text-muted-foreground">{{ t(`${BULK_REQUEST_MESSAGE_ROOT}.mediaKind.${entry.kind}`) }}:</span>
         <span class="text-foreground">{{ lineText(entry.line) }}</span>
       </p>
-      <div v-if="entry.line.percent !== null" class="ml-5 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" :aria-valuenow="entry.line.percent" aria-valuemin="0" aria-valuemax="100">
+      <div
+        v-if="entry.line.percent !== null"
+        class="ml-5 h-1 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        :aria-valuenow="entry.line.percent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
         <div class="h-full rounded-full bg-primary transition-[width] duration-500" :style="{ width: `${entry.line.percent}%` }" />
       </div>
     </div>
@@ -53,7 +60,14 @@ const reasonText = computed(() => {
         <Loader2 v-else class="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin" aria-hidden="true" />
         <span class="text-foreground">{{ lineText(step) }}</span>
       </p>
-      <div v-if="step.percent !== null && step.key !== 'ready'" class="ml-5 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" :aria-valuenow="step.percent" aria-valuemin="0" aria-valuemax="100">
+      <div
+        v-if="step.percent !== null && step.key !== 'ready'"
+        class="ml-5 h-1 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        :aria-valuenow="step.percent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
         <div class="h-full rounded-full bg-primary transition-[width] duration-500" :style="{ width: `${step.percent}%` }" />
       </div>
     </div>

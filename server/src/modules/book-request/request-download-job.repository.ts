@@ -5,7 +5,15 @@ import type { BookRequestDownloadStatus, JobCounts, JobView } from '@bookorbit/t
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookRequestDownloads, bookRequests, users, type BookRequestDownloadRow, type BookRequestRow } from '../../db/schema';
+import {
+  bookRequestDownloads,
+  bookRequests,
+  downloadClients,
+  requestIndexers,
+  users,
+  type BookRequestDownloadRow,
+  type BookRequestRow,
+} from '../../db/schema';
 import { afterPosition, keysetOrder, microseconds, type JobKey, type JobPosition, type KeysetColumns } from '../jobs/job-keyset';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -42,16 +50,22 @@ const PAGE_COLUMNS = {
   authors: bookRequests.authors,
   coverUrl: bookRequests.coverUrl,
   mediaKind: bookRequests.mediaKind,
+  source: bookRequestDownloads.source,
+  /** Named as the request page names it: the manager's display name first. */
+  indexerName: sql<string | null>`coalesce(${requestIndexers.managerMetadata}->>'displayName', ${requestIndexers.name})`,
+  downloadClientName: downloadClients.name,
 };
 
 export type RequestDownloadPageRow = Pick<
   BookRequestDownloadRow,
-  'id' | 'requestId' | 'progressPercent' | 'failureCode' | 'createdAt' | 'grabbedAt' | 'importedAt' | 'updatedAt'
+  'id' | 'requestId' | 'progressPercent' | 'failureCode' | 'createdAt' | 'grabbedAt' | 'importedAt' | 'updatedAt' | 'source'
 > &
   Pick<BookRequestRow, 'userId' | 'fulfillerUserId' | 'title' | 'authors' | 'coverUrl' | 'mediaKind'> & {
     status: BookRequestDownloadStatus;
     /** The name of whoever drives the request: its fulfiller, or the requester when nobody took it on. */
     ownerName: string | null;
+    indexerName: string | null;
+    downloadClientName: string | null;
     key: JobKey;
   };
 
@@ -148,6 +162,8 @@ export class RequestDownloadJobRepository {
       .from(bookRequestDownloads)
       .innerJoin(bookRequests, eq(bookRequests.id, bookRequestDownloads.requestId))
       .leftJoin(users, eq(users.id, ownerId))
+      .leftJoin(requestIndexers, eq(requestIndexers.id, bookRequestDownloads.indexerId))
+      .leftJoin(downloadClients, eq(downloadClients.id, bookRequestDownloads.downloadClientId))
       .where(
         and(
           inArray(bookRequestDownloads.status, IN_QUEUE),
@@ -178,6 +194,8 @@ export class RequestDownloadJobRepository {
       .from(bookRequestDownloads)
       .innerJoin(bookRequests, eq(bookRequests.id, bookRequestDownloads.requestId))
       .leftJoin(users, eq(users.id, ownerId))
+      .leftJoin(requestIndexers, eq(requestIndexers.id, bookRequestDownloads.indexerId))
+      .leftJoin(downloadClients, eq(downloadClients.id, bookRequestDownloads.downloadClientId))
       .where(
         and(
           this.settledView(query.view, query.cutoffAt),

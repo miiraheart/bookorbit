@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { BookCheck, Compass } from '@lucide/vue'
 
 import CompletionLiveLines from '@/features/bulk-request/components/CompletionLiveLines.vue'
@@ -10,12 +11,14 @@ import { jobProgress, jobTypeIcon } from '@/features/jobs/lib/job-presentation'
 import { jobAiUse } from '@/features/jobs/lib/job-ai'
 import AiBadge from './AiBadge.vue'
 import { formatNumber } from '@/i18n/formatters'
+import { releaseRouteParts } from '@/features/book-requests/releaseRoute'
 import { useActivityText } from '../i18n'
 import type { ActivityEntry } from '../lib/activity'
 
 const props = defineProps<{ entry: ActivityEntry }>()
 const emit = defineEmits<{ navigate: [] }>()
 const at = useActivityText()
+const { t } = useI18n()
 installBulkRequestMessages()
 
 const NO_TICKS = {}
@@ -37,6 +40,11 @@ const percent = computed(() => {
   const fraction = job.value ? jobProgress(job.value) : null
   return fraction === null ? null : Math.round(fraction * 100)
 })
+/** A download names its source and client in the words the request uses: "C411 · Torrent · qBittorrent". */
+const route = computed(() => {
+  const value = job.value?.extra?.route
+  return value ? releaseRouteParts(t, value).join(' · ') : null
+})
 const detail = computed(() => {
   if (props.entry.kind === 'discover') return at('discoverLists', { count: props.entry.status.feedsOk })
   if (!job.value) return null
@@ -44,6 +52,10 @@ const detail = computed(() => {
   if (phase && percent.value !== null) return `${phase}, ${formatNumber(percent.value)}%`
   return phase
 })
+
+function handleNavigate(): void {
+  emit('navigate')
+}
 </script>
 
 <template>
@@ -55,7 +67,7 @@ const detail = computed(() => {
           v-if="link"
           :to="link"
           class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          @click="emit('navigate')"
+          @click="handleNavigate"
         >
           {{ title }}
         </RouterLink>
@@ -71,6 +83,7 @@ const detail = computed(() => {
       </div>
       <CompletionLiveLines v-if="entry.kind === 'completion'" :completion="entry.completion" :ticks="NO_TICKS" />
       <p v-else-if="detail" class="truncate text-xs text-muted-foreground">{{ detail }}</p>
+      <p v-if="route" class="truncate text-xs text-muted-foreground" data-testid="activity-route">{{ route }}</p>
       <div
         v-if="percent !== null"
         class="h-1 overflow-hidden rounded-full bg-muted"

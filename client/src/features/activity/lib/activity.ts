@@ -22,7 +22,8 @@ export function openCompletions(completions: readonly BookCompletion[], now = Da
  * rather than listed twice. A download row names its request only through the page it opens.
  */
 function coveredByCompletion(job: JobListItem, completions: readonly BookCompletion[]): boolean {
-  if (job.type === 'read-along') return completions.some((completion) => completion.readAlongJobId !== null && job.id === `read-along:${completion.readAlongJobId}`)
+  if (job.type === 'read-along')
+    return completions.some((completion) => completion.readAlongJobId !== null && job.id === `read-along:${completion.readAlongJobId}`)
   if (job.type !== 'request-download') return false
   const requestId = Number(REQUEST_URL.exec(job.subject.url ?? '')?.[1] ?? Number.NaN)
   return completions.some((completion) => completion.ebook.requestId === requestId || completion.audiobook.requestId === requestId)

@@ -1,4 +1,5 @@
 import type { AiJobQuotaWait } from "./ai-jobs";
+import type { DownloadDelivery } from "./download-client";
 import { Permission } from "./permissions";
 
 /**
@@ -103,6 +104,14 @@ export interface JobExtra {
   estimate?: number;
   /** The language models an AI job was given, by name. */
   aiModels?: string[];
+  /** A book request download: where its release came from and which client holds it. */
+  route?: JobDownloadRoute;
+}
+
+export interface JobDownloadRoute {
+  source: string | null;
+  delivery: DownloadDelivery;
+  client: string | null;
 }
 
 export interface JobListItem {

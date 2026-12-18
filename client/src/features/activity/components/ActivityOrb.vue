@@ -17,7 +17,9 @@ const canDismissOlder = computed(() => dismissableIds(failures.value.older).leng
 
 const visible = computed(() => allowed.value && (tone.value !== 'idle' || open.value))
 const count = computed(() => entries.value.length)
-const label = computed(() => (count.value === 0 && recentFailed.value > 0 ? at('orbFailed', { count: recentFailed.value }) : at('orb', { count: count.value })))
+const label = computed(() =>
+  count.value === 0 && recentFailed.value > 0 ? at('orbFailed', { count: recentFailed.value }) : at('orb', { count: count.value }),
+)
 const toneClass = computed(() => {
   if (tone.value === 'running') return 'activity-orb--running border-primary/50 text-primary'
   if (tone.value === 'failed') return 'border-destructive/50 text-destructive'

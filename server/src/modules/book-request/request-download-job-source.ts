@@ -3,10 +3,12 @@ import {
   ACTIVE_BOOK_REQUEST_DOWNLOAD_STATUSES,
   AuditAction,
   AuditResource,
+  DELIVERY_BY_DOWNLOAD_SOURCE,
   Permission,
   type BookRequestDownloadStatus,
   type JobActionKind,
   type JobCounts,
+  type JobExtra,
   type JobStatus,
   type JobSubject,
 } from '@bookorbit/types';
@@ -139,7 +141,7 @@ export class RequestDownloadJobSource implements JobSource<RequestDownloadJobRow
         startedAt: RUNNING.has(job.status) ? (job.grabbedAt ?? job.createdAt).toISOString() : null,
         pausedAt: null,
         finishedAt: TERMINAL.has(job.status) ? (job.importedAt ?? job.updatedAt).toISOString() : null,
-        extra: null,
+        extra: routeOf(job),
       },
     }));
   }
@@ -233,4 +235,10 @@ export class RequestDownloadJobSource implements JobSource<RequestDownloadJobRow
   private owner(owner: SourceListQuery['owner']): RequestDownloadOwnerFilter {
     return owner === null ? null : { id: owner.id };
   }
+}
+
+/** Where the attempt came from and which client holds it; nothing when neither is known. */
+function routeOf(job: RequestDownloadPageRow): JobExtra | null {
+  if (job.indexerName === null && job.downloadClientName === null) return null;
+  return { route: { source: job.indexerName, delivery: DELIVERY_BY_DOWNLOAD_SOURCE[job.source], client: job.downloadClientName } };
 }
