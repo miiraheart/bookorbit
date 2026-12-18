@@ -68,6 +68,7 @@ function pause() {
 function resume() {
   transportCount++
   if (!instance || hasEnded.value) return
+  instance.unlock()
   requestAudioFocus('media-overlay')
   errorCode.value = null
   if (instance.resume() === false) return
@@ -233,15 +234,36 @@ export function useMediaOverlay() {
 
     stop()
     requestAudioFocus('media-overlay')
+    openSession(mo, book, options, true)
+    return startFn()
+  }
+
+  /**
+   * Opens a session paused at a place, with no sound and without taking the speakers from another
+   * player, so the player shows as soon as a book with narration opens. False when a session is
+   * already open or opened meanwhile, or nothing is narrated from there.
+   */
+  async function cue(mo: FoliateMediaOverlay, cueFn: () => Promise<boolean>, book: TtsCurrentBook, options: MediaOverlaySessionOptions = {}) {
+    if (isActive.value) return false
+    // The player shows only once the place is known, and never over a session opened meanwhile.
+    const mark = transportCount
+    const cued = await cueFn()
+    if (!cued || isActive.value || transportCount !== mark) return false
+    openSession(mo, book, options, false)
+    mediaSession.setPlaybackState('paused')
+    return true
+  }
+
+  function openSession(mo: FoliateMediaOverlay, book: TtsCurrentBook, options: MediaOverlaySessionOptions, playing: boolean) {
     instance = mo
     currentBook.value = book
     sessionOptions = options
     fallbackDuration.value = options.durationSeconds ?? null
     isActive.value = true
-    isPlaying.value = true
+    isPlaying.value = playing
 
-    instance.setRate(rate.value)
-    instance.setVolume(volume.value)
+    mo.setRate(rate.value)
+    mo.setVolume(volume.value)
     attach(mo)
 
     mediaSession.setMetadata(book)
@@ -252,8 +274,6 @@ export function useMediaOverlay() {
       nexttrack: nextSentence,
       stop,
     })
-
-    return startFn()
   }
 
   function toggle() {
@@ -299,6 +319,7 @@ export function useMediaOverlay() {
     sleepTimer,
     prime,
     start,
+    cue,
     toggle,
     pause,
     resume,
