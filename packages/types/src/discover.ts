@@ -59,6 +59,7 @@ export const DISCOVER_SHELF_KEYS = [
   "france",
   "france-prizes",
   "paris-reads",
+  "book-club",
   "popular-all-time",
   "published-month",
   "published-year",
@@ -246,6 +247,50 @@ export type DiscoverHiddenKind = (typeof DISCOVER_HIDDEN_KINDS)[number];
 /** The `errorCode` of a hide refused because that kind already holds the most entries kept; `errorMeta.limit` says how many. */
 export const DISCOVER_HIDDEN_LIMIT_ERROR_CODE = "DISCOVER_HIDDEN_LIMIT";
 
+/** The Common European Framework levels as the measuring script grades them, a "+" for the upper half; easiest first. */
+export const CEFR_LEVELS = ["A1", "A2", "A2+", "B1", "B1+", "B2", "B2+", "C1", "C1+", "C2"] as const;
+
+export type CefrLevel = (typeof CEFR_LEVELS)[number];
+
+/** The levels her range picker offers: below B1 is too easy for her, though such books still import. */
+export const CEFR_OFFERED_LEVELS: readonly CefrLevel[] = CEFR_LEVELS.slice(CEFR_LEVELS.indexOf("B1"));
+
+/** Which of her books "French at my level" offers: a CEFR range, and at most so many unknown words a page. */
+export interface DiscoverLevelSettings {
+  min: CefrLevel;
+  max: CefrLevel;
+  maxUnknownPerPage: number | null;
+}
+
+/** A library book with its measured French reading level, for "French at my level". */
+export interface DiscoverLevelBook {
+  card: BookCard;
+  cefr: CefrLevel;
+  unknownPerPage: number | null;
+  pagesEst: number | null;
+}
+
+/** The two level rows of a French tab: her level, and one step up. */
+export interface DiscoverLevelRows {
+  atLevel: DiscoverLevelBook[];
+  stepUp: DiscoverLevelBook[];
+  settings: DiscoverLevelSettings;
+  /** No book has a measured level yet: the rows say how to import them. */
+  empty: boolean;
+}
+
+/** What an import of measured reading levels did. */
+export interface DiscoverLevelImportResult {
+  received: number;
+  /** Entries left out: no level, or neither a title nor a path. */
+  skipped: number;
+  matchedByPath: number;
+  matchedByTitle: number;
+  unmatched: number;
+  /** A few unmatched titles, to see why. */
+  unmatchedTitles: string[];
+}
+
 export interface DiscoverShelfPreferences {
   /** Every shelf key once, in the order the user wants them. */
   order: DiscoverShelfKey[];
@@ -256,6 +301,8 @@ export interface DiscoverShelfPreferences {
   hiddenAuthors: DiscoverHiddenEntry[];
   /** "Hide list": a public list's card no longer shown; its key is the list id. */
   hiddenLists: DiscoverHiddenEntry[];
+  /** "French at my level": the range and the unknown words a page she is comfortable with. */
+  levels: DiscoverLevelSettings;
 }
 
 export interface DiscoverTabPage {
@@ -270,6 +317,8 @@ export interface DiscoverTabPage {
   cards: BookCard[];
   /** Sources an admin turned off: nothing of theirs is fetched or shown, and the page says so. */
   disabledSources: DiscoverSourceKey[];
+  /** "French at my level" and "One step up", in French only; null otherwise. */
+  levels: DiscoverLevelRows | null;
 }
 
 export const DISCOVER_GRID_SORTS = ["rank", "rating", "ratings", "newest"] as const;
@@ -374,4 +423,3 @@ export interface DiscoverSourceStatus {
   /** A source that reads with an API key nobody has set yet (Google Books). */
   needsKey: boolean;
 }
-

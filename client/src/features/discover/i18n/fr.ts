@@ -41,7 +41,11 @@ export const FR: DiscoverMessages = {
   },
   basis: {
     chart: {
-      all: { week: 'Les plus lus sur Goodreads cette semaine', month: 'Les plus lus sur Goodreads ce mois-ci', year: 'Les plus lus sur Goodreads cette année' },
+      all: {
+        week: 'Les plus lus sur Goodreads cette semaine',
+        month: 'Les plus lus sur Goodreads ce mois-ci',
+        year: 'Les plus lus sur Goodreads cette année',
+      },
       fr: { week: 'Les plus lus en France cette semaine', month: 'Les plus lus en France ce mois-ci', year: 'Les plus lus en France cette année' },
     },
     genreWeek: 'Les plus lus de ce genre sur Goodreads cette semaine',
@@ -106,7 +110,10 @@ export const FR: DiscoverMessages = {
       any: 'Pas encore de classement en {genre} : voici tous les genres.',
     },
     noChart: { fr: 'Pas encore de classement français.', any: 'Pas encore de classement.' },
-    noGenrePrize: { genre: 'Pas encore de prix français en {genre} : voici les derniers lauréats des prix français.', all: 'Pas encore de lauréats de prix français.' },
+    noGenrePrize: {
+      genre: 'Pas encore de prix français en {genre} : voici les derniers lauréats des prix français.',
+      all: 'Pas encore de lauréats de prix français.',
+    },
     noPrize: { genre: 'Pas encore de livres primés en {genre}.', all: 'Pas encore de livres primés.' },
     noFrenchNew: {
       genre: 'Pas de source de nouveautés françaises en {genre} : voici des lauréats récents de prix français.',
@@ -234,6 +241,30 @@ export const FR: DiscoverMessages = {
     saving: 'Enregistrement...',
     failed: 'Impossible de charger ou d’enregistrer les sources',
     off: 'Coupé dans Paramètres, Découvrir : {names}',
+  },
+  levels: {
+    atLevel: 'Le français à mon niveau',
+    atLevelNote: 'Vos livres non lus de {min} à {max}, les plus faciles d’abord',
+    stepUp: 'Un cran au-dessus',
+    stepUpNote: 'Un peu plus difficile : le niveau suivant',
+    unknown: '{count} mots inconnus par page',
+    none: 'Aucun de vos livres ici pour l’instant.',
+    emptyHint: 'Pas encore de niveaux mesurés : importez-les dans Paramètres, Découvrir',
+    title: 'Le français à mon niveau',
+    hint: 'Les livres que les onglets français vous proposent, d’après leur niveau CECRL mesuré.',
+    min: 'De',
+    max: 'À',
+    maxUnknown: 'Au plus de mots inconnus par page (vide pour aucune limite)',
+    save: 'Enregistrer',
+    saved: 'Réglages de niveau enregistrés',
+    failed: 'Impossible d’enregistrer les réglages de niveau',
+    importTitle: 'Importer les niveaux de lecture (JSON)',
+    importHint:
+      'Le fichier book-levels.json du script de mesure : chaque livre est retrouvé par le chemin de son fichier, sinon par titre et auteur, et reçoit un champ CEFR.',
+    importButton: 'Choisir le fichier',
+    imported:
+      '{matched} livres sur {received} retrouvés ({byPath} par chemin, {byTitle} par titre) ; {unmatched} introuvables, {skipped} sans niveau',
+    importFailed: 'Impossible d’importer les niveaux de lecture',
   },
   hidden: {
     listHidden: 'Liste masquée dans Découvrir : {label}',

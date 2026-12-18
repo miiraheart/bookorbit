@@ -12,6 +12,8 @@ import type {
   DiscoverTabPage,
   DiscoverSourceSave,
   DiscoverSourceStatus,
+  DiscoverLevelImportResult,
+  DiscoverLevelSettings,
 } from '@bookorbit/types'
 import { apiJson, jsonBody } from '@/lib/api-json'
 
@@ -79,6 +81,16 @@ export function unhideDiscoverEntry(kind: DiscoverHiddenKind, key: string): Prom
 }
 
 /** Saves her shelf choices; her hidden books and authors stay as stored. */
+/** Saves only her "French at my level" settings. */
+export function saveDiscoverLevels(levels: DiscoverLevelSettings): Promise<DiscoverShelfPreferences> {
+  return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', { levels }), 'discover.levels.failed')
+}
+
+/** Imports the measuring script's file of reading levels (admin). */
+export function importDiscoverLevels(file: unknown): Promise<DiscoverLevelImportResult> {
+  return apiJson<DiscoverLevelImportResult>('/api/v1/admin/discover/levels', jsonBody('POST', file), 'discover.levels.importFailed')
+}
+
 export function saveDiscoverPreferences(preferences: Pick<DiscoverShelfPreferences, 'order' | 'hidden'>): Promise<DiscoverShelfPreferences> {
   return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', preferences), 'discover.customize.failed')
 }

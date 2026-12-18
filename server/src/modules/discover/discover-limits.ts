@@ -9,6 +9,7 @@ import {
   type DiscoverShelfKey,
   type DiscoverShelfPreferences,
 } from '@bookorbit/types';
+import { isCefr, levelIndex, normalizeLevels } from './discover-levels';
 
 /** At most `limit` uses per user in any `windowMs`. Only uses that are taken count, so a refused one costs nothing. */
 export class UserRateLimiter {
@@ -71,6 +72,18 @@ function hiddenEntries(value: unknown): DiscoverHiddenEntry[] {
   return [...byKey.values()].slice(-HIDDEN_LIMIT);
 }
 
+function checkLevels(value: unknown): unknown {
+  const levels = (value ?? {}) as Record<string, unknown>;
+  const unknown = levels.maxUnknownPerPage;
+  const ok =
+    isCefr(levels.min) &&
+    isCefr(levels.max) &&
+    levelIndex(levels.min) <= levelIndex(levels.max) &&
+    (unknown === null || (typeof unknown === 'number' && Number.isFinite(unknown) && unknown >= 0 && unknown <= 500));
+  if (!ok) throw new BadRequestException('levels must give a CEFR min and max in order, and at most 500 unknown words a page or none');
+  return value;
+}
+
 /** Stored choices made whole: unknown keys dropped, every known shelf present once, new shelves in their default place at the end. */
 export function normalizePreferences(data: Record<string, unknown> | null): DiscoverShelfPreferences {
   const stored = Array.isArray(data?.order) ? (data.order as unknown[]) : [];
@@ -83,12 +96,14 @@ export function normalizePreferences(data: Record<string, unknown> | null): Disc
     hiddenBooks: hiddenEntries(data?.hiddenBooks),
     hiddenAuthors: hiddenEntries(data?.hiddenAuthors).map((entry) => ({ ...entry, key: authorKey(entry.key) })),
     hiddenLists: hiddenEntries(data?.hiddenLists),
+    levels: normalizeLevels(data?.levels),
   };
 }
 
 export interface PreferencesBody {
   order?: unknown;
   hidden?: unknown;
+  levels?: unknown;
 }
 
 const HIDDEN_FIELD = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const satisfies Record<
@@ -141,5 +156,6 @@ export function validatePreferences(body: PreferencesBody, stored: DiscoverShelf
     ...stored,
     order: body.order === undefined ? stored.order : check(body.order, 'order'),
     hidden: body.hidden === undefined ? stored.hidden : check(body.hidden, 'hidden'),
+    levels: body.levels === undefined ? stored.levels : checkLevels(body.levels),
   });
 }

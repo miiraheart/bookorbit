@@ -1,4 +1,4 @@
-import { IsArray, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsArray, IsIn, IsObject, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import {
   DISCOVER_GRID_SORTS,
   DISCOVER_HIDDEN_KINDS,
@@ -36,6 +36,10 @@ export class DiscoverPreferencesDto {
   @IsArray()
   @IsString({ each: true })
   hidden?: string[];
+
+  @IsOptional()
+  @IsObject()
+  levels?: Record<string, unknown>;
 }
 
 export class DiscoverHiddenKindParamDto {

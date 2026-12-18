@@ -3,7 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { ArrowDown, ArrowUp, Loader2 } from '@lucide/vue'
-import { Permission, type DiscoverHiddenEntry, type DiscoverHiddenKind, type DiscoverSourceStatus } from '@bookorbit/types'
+import {
+  Permission,
+  type DiscoverHiddenEntry,
+  type DiscoverHiddenKind,
+  type DiscoverLevelSettings as LevelSettings,
+  type DiscoverSourceStatus,
+} from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
@@ -12,6 +18,7 @@ import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { fetchDiscoverPreferences, fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
 import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
+import DiscoverLevelSettings from '../components/DiscoverLevelSettings.vue'
 
 /**
  * Settings > Discover: the books and authors she hid, to bring back; and, for an admin, the sources
@@ -29,6 +36,7 @@ const sources = ref<DiscoverSourceStatus[]>([])
 const hiddenBooks = ref<DiscoverHiddenEntry[]>([])
 const hiddenAuthors = ref<DiscoverHiddenEntry[]>([])
 const hiddenLists = ref<DiscoverHiddenEntry[]>([])
+const levels = ref<LevelSettings | null>(null)
 const loading = ref(true)
 const saving = ref(false)
 
@@ -37,6 +45,7 @@ async function loadHidden(): Promise<void> {
   hiddenBooks.value = [...preferences.hiddenBooks].reverse()
   hiddenAuthors.value = [...preferences.hiddenAuthors].reverse()
   hiddenLists.value = [...preferences.hiddenLists].reverse()
+  levels.value ??= preferences.levels
 }
 
 onMounted(async () => {
@@ -110,6 +119,7 @@ function handleRemoveGoogleKey() {
 <template>
   <div v-if="loading" class="settings-loading-state" data-testid="discover-settings-loading">{{ t('common.loading') }}</div>
   <div v-else class="space-y-5">
+    <DiscoverLevelSettings v-if="levels" :levels="levels" :admin="admin" />
     <section v-if="admin" class="settings-card" data-testid="discover-sources">
       <div class="px-4 py-3.5 md:px-5 md:py-4">
         <p class="settings-label">{{ dt('sources.title') }}</p>
