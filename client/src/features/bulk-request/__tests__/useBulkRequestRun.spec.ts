@@ -10,6 +10,10 @@ vi.mock('../api/bulkRequest.api', () => ({
   fetchBulkRequest: vi.fn<(id: number) => Promise<BulkRequestBatch>>(),
 }))
 vi.mock('vue-sonner', () => ({ toast: { error: vi.fn<(message: string) => void>() } }))
+const requestChanges = vi.hoisted(() => ({ listeners: [] as (() => void)[] }))
+vi.mock('@/features/book-requests/composables/useBookRequestProgress', () => ({
+  useBookRequestProgress: () => ({ onRequestsChanged: (listener: () => void) => requestChanges.listeners.push(listener) }),
+}))
 
 import { createBulkRequest, fetchBulkRequest } from '../api/bulkRequest.api'
 
@@ -56,6 +60,26 @@ describe('useBulkRequestRun', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('reads the batch again when one of its requests moves on, while its sheet is open, even after the run ended', async () => {
+    requestChanges.listeners.length = 0
+    const done = { ...queued(5), items: [{ ...queued(5).items[0]!, status: 'done' as const }] }
+    mockCreate.mockResolvedValue(done)
+    mockFetch.mockResolvedValue(done)
+    const { wrapper, run } = setup()
+    await run().send('both', items)
+
+    for (const listener of requestChanges.listeners) listener()
+    await flushPromises()
+    expect(mockFetch).toHaveBeenCalledWith(5)
+
+    run().close()
+    mockFetch.mockClear()
+    for (const listener of requestChanges.listeners) listener()
+    await flushPromises()
+    expect(mockFetch).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('stops following the batch when the page closes while a read is on its way', async () => {

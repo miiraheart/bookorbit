@@ -15,6 +15,7 @@ export const EN = {
   },
   completeHint: 'Requests whichever format is missing, links and pairs them, then builds the read-along.',
   tooMany: 'At most {max} books at a time',
+  live: { downloading: 'Downloading {percent}%' },
   failed: 'Could not send the bulk request',
   completionsFailed: 'Could not load the progress of your complete books',
   sheet: {

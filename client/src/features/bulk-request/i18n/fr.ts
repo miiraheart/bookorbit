@@ -16,6 +16,7 @@ export const FR: typeof EN = {
   },
   completeHint: 'Demande le format manquant, relie et associe les deux, puis crée la lecture synchronisée.',
   tooMany: '{max} livres au plus à la fois',
+  live: { downloading: 'Téléchargement : {percent} %' },
   failed: 'Impossible d’envoyer la demande groupée',
   completionsFailed: 'Impossible de charger l’avancement de vos livres complets',
   sheet: {

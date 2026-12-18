@@ -7,12 +7,14 @@ import { BookOpen, Check, CircleAlert, Headphones, Library, Loader2, Users } fro
 import { Permission, type BookDetail } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
+import { useBookRequestProgress } from '../composables/useBookRequestProgress'
 import { useBookRequestVisibility } from '../composables/useBookRequestVisibility'
 import { useMissingFormatRequest } from '../composables/useMissingFormatRequest'
 import { submitFailureText } from '../composables/useRequestSubmission'
 import { announcePossiblyOwned, possiblyOwnedRefusal } from '../possiblyOwned'
 import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-class'
 import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
+import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '@/features/bulk-request/i18n'
 import { libraryBookPayload } from '@/features/bulk-request/lib/payload'
 
 /**
@@ -37,6 +39,13 @@ const { missing, state, requestId, requestStatus, ownedBookId, possiblyOwnedBook
 
 const visible = computed(() => enabled.value && missing.value !== null)
 const completePayload = computed(() => libraryBookPayload(props.book))
+installBulkRequestMessages()
+const { progressByRequest } = useBookRequestProgress()
+/** A followed request's download, ticking live from the requests socket. */
+const downloadPercent = computed(() => {
+  const tick = requestId.value !== null ? progressByRequest.value[requestId.value] : undefined
+  return tick?.status === 'downloading' ? tick.progressPercent : null
+})
 const audio = computed(() => missing.value === 'audiobook')
 const icon = computed(() => (audio.value ? Headphones : BookOpen))
 const groupLabel = computed(() => (audio.value ? t('bookRequests.missingFormat.labelAudiobook') : t('bookRequests.missingFormat.labelEbook')))
@@ -59,7 +68,10 @@ const statusText = computed(() => {
     return ownedLibraryName.value ? t('bookRequests.missingFormat.ownedIn', { kind, library: ownedLibraryName.value }) : kind
   }
   if ((state.value === 'following' || state.value === 'failed') && requestStatus.value) {
-    const status = t(`bookRequests.status.${requestStatus.value}`)
+    const status =
+      state.value === 'following' && downloadPercent.value !== null
+        ? t(`${BULK_REQUEST_MESSAGE_ROOT}.live.downloading`, { percent: downloadPercent.value })
+        : t(`bookRequests.status.${requestStatus.value}`)
     return audio.value ? t('bookRequests.missingFormat.audiobookStatus', { status }) : t('bookRequests.missingFormat.ebookStatus', { status })
   }
   if (state.value === 'following') return t('bookRequests.missingFormat.requested')
@@ -208,12 +220,13 @@ async function handleRequest(requestAnyway: boolean) {
         <span class="relative z-10">{{ actionLabel }}</span>
       </button>
 
+      <div v-if="canAct && canGetComplete" class="mt-2" data-test="missing-format-complete">
+        <GetCompleteButton :payload="completePayload" />
+      </div>
+
       <p v-if="destinationText" class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="missing-format-destination">
         {{ destinationText }}
       </p>
-      <div v-if="canGetComplete" class="mt-2">
-        <GetCompleteButton :payload="completePayload" />
-      </div>
     </template>
   </div>
 </template>

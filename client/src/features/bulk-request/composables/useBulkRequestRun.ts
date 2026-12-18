@@ -9,6 +9,7 @@ import {
 } from '@bookorbit/types'
 import { ApiError, errorMessage } from '@/lib/api-json'
 import { i18n } from '@/i18n'
+import { useBookRequestProgress } from '@/features/book-requests/composables/useBookRequestProgress'
 import { createBulkRequest, fetchBulkRequest } from '../api/bulkRequest.api'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
 import { batchDone } from '../lib/result'
@@ -85,6 +86,18 @@ export function useBulkRequestRun() {
   function close(): void {
     open.value = false
   }
+
+  // A request moving on (searching, downloading, filed) is read again while the sheet shows it,
+  // after the run too: the run only saw each request when it was made.
+  useBookRequestProgress().onRequestsChanged(() => {
+    const current = batch.value
+    if (!open.value || !current || disposed) return
+    void fetchBulkRequest(current.id)
+      .then((next) => {
+        if (!disposed && batch.value?.id === next.id) batch.value = next
+      })
+      .catch(() => undefined)
+  })
 
   onUnmounted(() => {
     disposed = true

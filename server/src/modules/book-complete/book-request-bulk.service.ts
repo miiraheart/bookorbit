@@ -11,6 +11,7 @@ import {
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
+  BookRequestStatus,
   BulkRequestAction,
   BulkRequestBatch,
   BulkRequestHalfResult,
@@ -118,6 +119,11 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   async getBatch(batchId: number, user: RequestUser): Promise<BulkRequestBatch> {
     const found = await this.repository.findBatch(batchId);
     if (!found || found.batch.userId !== user.id) throw new NotFoundException('Bulk request not found');
+    // Where each request the viewer may open stands now, read with the batch so the sheet follows it after the run.
+    const visible = found.items.flatMap((item) =>
+      item.halves.filter((half) => half.requestVisible && half.requestId !== null).map((half) => half.requestId!),
+    );
+    const statuses = await this.repository.findRequestStatuses([...new Set(visible)]);
     return {
       id: found.batch.id,
       action: found.batch.action,
@@ -127,7 +133,11 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         key: item.payload.key,
         title: item.payload.title,
         status: item.status,
-        halves: item.halves,
+        halves: item.halves.map((half) => ({
+          ...half,
+          requestStatus:
+            half.requestVisible && half.requestId !== null ? ((statuses.get(half.requestId) as BookRequestStatus | undefined) ?? null) : null,
+        })),
         completionId: item.completionId,
       })),
     };
