@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { COMFORT_FONTS, EPUB_FONT_SIZE_MAX, EPUB_FONT_SIZE_MIN, EPUB_READER_DEFAULTS, findComfortFont } from '@bookorbit/types'
 import { comfortThemes } from '../../epub/constants/themes'
@@ -8,6 +8,12 @@ import { activeSpacingPreset, comfortPreset, nextFontSize, SPACING_PRESETS } fro
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import CustomThemeEditor from '../components/CustomThemeEditor.vue'
 import ReaderThemeGrid from '../components/ReaderThemeGrid.vue'
+import { resetCustomThemes, useCustomThemes } from '../composables/useCustomThemes'
+
+afterEach(() => {
+  resetCustomThemes()
+  localStorage.clear()
+})
 
 describe('contrast check', () => {
   it('measures WCAG contrast', () => {
@@ -25,7 +31,7 @@ describe('contrast check', () => {
   })
 
   it('warns in the editor when text and page are too close, and clears the warning once they are readable', async () => {
-    const wrapper = mount(CustomThemeEditor, { props: { customThemes: [], themeName: 'default' } })
+    const wrapper = mount(CustomThemeEditor, { props: { themeName: 'default' } })
     await wrapper.get('button').trigger('click')
     const inputs = wrapper.findAll('input[type="color"]')
     await inputs[1]!.setValue('#b0a89a')
@@ -35,7 +41,7 @@ describe('contrast check', () => {
     expect(wrapper.get('[data-contrast]').attributes('data-contrast')).toBe('ok')
 
     await wrapper.get('form').trigger('submit')
-    const saved = wrapper.emitted('save')![0]![0] as { id: string; fg: string }[]
+    const saved = useCustomThemes().themes.value
     expect(saved).toHaveLength(1)
     expect(saved[0]!.fg).toBe('#1a1a1a')
     expect(wrapper.emitted('select')![0]![0]).toEqual({ themeName: `custom:${saved[0]!.id}` })
@@ -53,21 +59,29 @@ describe('custom themes', () => {
 
   it('switches a dark custom page to dark mode and keeps its highlight', () => {
     expect(customThemeToTheme(calm)).toMatchObject({ forceDark: true, highlight: '#ffd54f', label: 'Calm' })
-    expect(newCustomThemeId([{ ...calm, id: 't-a' }], 10)).toBe('t-a-1')
+    expect(newCustomThemeId([{ ...calm, id: 't-a-zzzz' }], 10, 'zzzz')).toBe('t-a-zzzz-1')
+    expect(newCustomThemeId([], 10, 'abcd')).not.toBe(newCustomThemeId([], 10, 'wxyz'))
+    expect(newCustomThemeId([])).toMatch(/^t-[a-z0-9]+-[a-z0-9]{4}$/)
   })
 
   it('turns the reader dark when a dark custom page is saved in the editor, as picking it in the grid does', async () => {
-    const wrapper = mount(CustomThemeEditor, { props: { customThemes: [], themeName: 'default' } })
+    const wrapper = mount(CustomThemeEditor, { props: { themeName: 'default' } })
     await wrapper.get('button').trigger('click')
     await wrapper.findAll('input[type="color"]')[0]!.setValue('#101820')
     await wrapper.findAll('input[type="color"]')[1]!.setValue('#e8e2d0')
     await wrapper.get('form').trigger('submit')
 
-    const saved = wrapper.emitted('save')![0]![0] as { id: string }[]
+    const saved = useCustomThemes().themes.value
     expect(wrapper.emitted('select')![0]![0]).toEqual({ themeName: `custom:${saved[0]!.id}`, isDark: true })
     const grid = mount(ReaderThemeGrid, { props: { themeName: 'default', isDark: false, customThemes: [{ ...calm, id: saved[0]!.id }] } })
     await grid.get(`[data-theme-name="custom:${saved[0]!.id}"]`).trigger('click')
     expect(grid.emitted('select')![0]![0]).toEqual(wrapper.emitted('select')![0]![0])
+  })
+
+  it('shows Default as chosen when the chosen custom page colour no longer exists', () => {
+    const grid = mount(ReaderThemeGrid, { props: { themeName: 'custom:t-gone-aaaa', isDark: false, customThemes: [calm] } })
+    expect(grid.get('[data-theme-name="default"]').attributes('aria-pressed')).toBe('true')
+    expect(grid.findAll('[aria-pressed="true"]')).toHaveLength(1)
   })
 })
 

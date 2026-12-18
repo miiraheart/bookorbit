@@ -15,7 +15,8 @@ export const PENDING_SAVE_WAIT_MS = 3_000
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000]
 
 export interface ReaderSettingsSaver {
-  patch: (set: Record<string, unknown>, unset?: string[]) => void
+  /** `create` names keys of `set` this device created (a new custom page colour). */
+  patch: (set: Record<string, unknown>, unset?: string[], create?: string[]) => void
   remove: () => void
   /** Sends everything queued, in order. Resolves false when something is still unsent or the server refused it. */
   flush: (keepalive?: boolean) => Promise<boolean>
@@ -160,10 +161,17 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   }
 
   return {
-    patch(set: Record<string, unknown>, unset: string[] = []) {
+    patch(set: Record<string, unknown>, unset: string[] = [], create: string[] = []) {
       const dropped = unset.filter((name) => !Object.hasOwn(set, name))
       if (Object.keys(set).length === 0 && dropped.length === 0) return
-      const op: PatchOp = { kind: 'patch', set: { ...set }, ...(dropped.length > 0 ? { unset: dropped } : {}), ...stamp() }
+      const created = create.filter((name) => Object.hasOwn(set, name))
+      const op: PatchOp = {
+        kind: 'patch',
+        set: { ...set },
+        ...(dropped.length > 0 ? { unset: dropped } : {}),
+        ...(created.length > 0 ? { create: created } : {}),
+        ...stamp(),
+      }
       change(op, SAVE_DELAY_MS)
     },
     remove() {

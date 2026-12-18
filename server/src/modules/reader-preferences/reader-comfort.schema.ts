@@ -19,9 +19,9 @@ import { z } from 'zod';
 
 const hexColor = z.string().regex(HEX_COLOR_PATTERN);
 
-const customTheme = z
+/** A custom page colour without its id: what one theme of the custom themes save carries. */
+export const customThemeContentSchema = z
   .object({
-    id: z.string().regex(CUSTOM_THEME_ID_PATTERN),
     name: z.string().trim().min(1).max(CUSTOM_THEME_NAME_MAX),
     bg: hexColor,
     fg: hexColor,
@@ -29,6 +29,8 @@ const customTheme = z
     highlight: hexColor,
   })
   .strict();
+
+const customTheme = customThemeContentSchema.extend({ id: z.string().regex(CUSTOM_THEME_ID_PATTERN) }).strict();
 
 /**
  * Optional, not defaulted, like cbx `autoAdvance`: clients that predate these keys still send a

@@ -5,6 +5,7 @@ import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayM
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import CustomThemeEditor from '../components/CustomThemeEditor.vue'
+import { resetCustomThemes, useCustomThemes } from '../composables/useCustomThemes'
 import HighlightColorPicker from '../components/HighlightColorPicker.vue'
 
 const FOCUS_RING = /focus-(visible|within):(ring-2|outline-2)/
@@ -46,8 +47,14 @@ describe('highlight colour picker', () => {
 })
 
 describe('custom theme editor', () => {
+  afterEach(() => {
+    resetCustomThemes()
+    localStorage.clear()
+  })
+
   it('shows keyboard focus on every control and hides decorative icons', async () => {
-    const wrapper = mount(CustomThemeEditor, { props: { customThemes: [calm], themeName: 'default' } })
+    useCustomThemes().add(calm)
+    const wrapper = mount(CustomThemeEditor, { props: { themeName: 'default' } })
     for (const button of wrapper.findAll('button')) expect(hasFocusRing(button)).toBe(true)
     for (const icon of wrapper.findAll('svg')) expect(icon.attributes('aria-hidden')).toBe('true')
 

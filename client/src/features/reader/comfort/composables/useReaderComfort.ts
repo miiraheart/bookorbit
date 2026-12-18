@@ -13,6 +13,7 @@ import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/fol
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
+import { useCustomThemes } from './useCustomThemes'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
@@ -54,7 +55,12 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const { readerState, mediaOverlay } = options
   const { ct } = useComfortI18n()
 
-  const comfort = computed(() => pickComfort(options.bookSettings.effective.value as EpubReaderSettings))
+  const customThemes = useCustomThemes()
+  /** Page colours come from their own list, never from a copy in the account defaults or a book. */
+  const comfort = computed(() => ({
+    ...pickComfort(options.bookSettings.effective.value as EpubReaderSettings),
+    customThemes: customThemes.themes.value,
+  }))
   /** A fixed-layout book hides the switches of the aids that reflow text, so none of them applies there. */
   const activeComfort = computed<EpubComfortSettings>(() =>
     options.isFixedLayout.value
@@ -273,6 +279,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   const bridge = useReaderDisplayBridge()
   let unregister: (() => void) | null = null
   onMounted(() => {
+    void customThemes.load()
     unregister = bridge.register({
       state: readerState.state,
       comfort,

@@ -107,6 +107,7 @@ export const FR: typeof EN = {
     contrastOk: 'Contraste du texte {ratio}:1',
     contrastLow: 'Contraste faible : {ratio}:1. Le texte doit atteindre au moins 4,5:1 pour rester facile à lire.',
     limit: 'Vous pouvez garder jusqu’à {count} thèmes.',
+    notSaved: 'Non enregistrée : vous avez déjà {count} couleurs de page. Supprimez-en une pour garder {name}.',
     preview: 'Portez ce vieux whisky au juge blond qui fume.',
   },
 }

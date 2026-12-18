@@ -10,6 +10,8 @@ const LEGACY_KEY = /^reader:(book|default):/
 const claimedBy = new Set<number>()
 
 export interface ReaderSettingsStorage {
+  /** The account's custom page colours, keyed by theme id. */
+  customThemesKey: () => string
   bookKey: (bookFileId: number) => string
   defaultKey: (group: ReaderFormatGroup) => string
   /** Unsent changes for one server address, kept so a reload can still send them. */
@@ -90,6 +92,7 @@ export function readerSettingsStorage(userId: number | null, syncEnabled: boolea
   return {
     bookKey: (bookFileId) => `${prefix}book:${bookFileId}`,
     defaultKey: (group) => `${prefix}default:${group}`,
+    customThemesKey: () => `${prefix}custom-themes`,
     pendingKey: (path) => `${pendingPrefix}${path}`,
     savesKey: (path) => `${prefix}saves:${path}`,
     pendingPaths: () => storedKeys().flatMap((key) => (key.startsWith(pendingPrefix) ? [key.slice(pendingPrefix.length)] : [])),

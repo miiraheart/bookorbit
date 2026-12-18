@@ -19,6 +19,7 @@ import {
   FONT_FAMILY_PATTERN,
   READER_GROUP_DEFAULTS,
   getFormatGroup,
+  type CustomReaderTheme,
   type ReaderFormatGroup,
 } from '@bookorbit/types';
 import { z } from 'zod';
@@ -26,6 +27,9 @@ import { z } from 'zod';
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { EPUB_COMFORT_SCHEMA_SHAPE } from './reader-comfort.schema';
+import { CustomThemesService } from './custom-themes.service';
+import { serverTimes } from './reader-settings-clock';
+import type { DefaultsSeen, Tx } from './custom-themes.repository';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
 import { orderedPatch, orderedPut, orderedReset, type OrderScope, type RequestClock } from './reader-settings-ordering';
 
@@ -163,11 +167,27 @@ function defaultsScope(group: ReaderFormatGroup): OrderScope {
   return { legacyTimes: false, builtin: builtinDefaultsFor(group), keepOmitted: COMFORT_KEYS };
 }
 
+const THEMES_KEY = 'customThemes';
+
+function withoutThemes<T extends Record<string, unknown> | null>(settings: T): T {
+  if (!settings || !Object.hasOwn(settings, THEMES_KEY)) return settings;
+  const rest = { ...settings };
+  delete rest[THEMES_KEY];
+  return rest as T;
+}
+
+/** An epub defaults answer with the custom page colours from their table in place of the frozen copy. */
+function withThemes(settings: Record<string, unknown> | null, themes: CustomReaderTheme[] | undefined): Record<string, unknown> | null {
+  if (themes === undefined || (settings === null && themes.length === 0)) return settings;
+  return { ...(settings ?? {}), [THEMES_KEY]: themes };
+}
+
 @Injectable()
 export class ReaderPreferencesService {
   constructor(
     private readonly repo: ReaderPreferencesRepository,
     private readonly bookService: BookService,
+    private readonly customThemes: CustomThemesService,
   ) {}
 
   private validateSettings(formatGroup: ReaderFormatGroup, settings: Record<string, unknown>, allowPartial: boolean): Record<string, unknown> {
@@ -198,7 +218,8 @@ export class ReaderPreferencesService {
 
   async getPreference(user: RequestUser, bookFileId: number) {
     await this.bookService.verifyFileAccess(bookFileId, user);
-    return this.repo.findPreference(user.id, bookFileId);
+    const row = await this.repo.findPreference(user.id, bookFileId);
+    return row ? { ...row, settings: withoutThemes(row.settings as Record<string, unknown>) } : row;
   }
 
   /** Validates the change times: one for every key changed, or none at all (an older client). */
@@ -219,7 +240,7 @@ export class ReaderPreferencesService {
 
   async upsertPreference(user: RequestUser, bookFileId: number, settings: Record<string, unknown>, request: RequestClock) {
     const formatGroup = await this.bookScope(user, bookFileId);
-    const validatedSettings = this.validatePartialSettings(formatGroup, settings);
+    const validatedSettings = withoutThemes(this.validatePartialSettings(formatGroup, settings));
     await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) => orderedPut(stored, validatedSettings, request, BOOK_SCOPE));
   }
 
@@ -238,19 +259,20 @@ export class ReaderPreferencesService {
       throw new BadRequestException('Reader preference patch must carry at least one key in "set" or "unset"');
     }
 
-    const validatedSet = hasSet ? this.validatePartialSettings(formatGroup, set) : {};
-    const validatedUnset = hasUnset ? this.validateUnsetKeys(formatGroup, unset) : [];
+    // Custom page colours live on the account only: a book save that carries them leaves them out.
+    const validatedSet = withoutThemes(hasSet ? this.validatePartialSettings(formatGroup, set) : {});
+    const validatedUnset = (hasUnset ? this.validateUnsetKeys(formatGroup, unset) : []).filter((key) => key !== THEMES_KEY);
 
     const conflicting = validatedUnset.filter((key) => Object.hasOwn(validatedSet, key));
     if (conflicting.length > 0) {
       throw new BadRequestException(`Reader preference patch sets and unsets the same key: ${conflicting.join(', ')}`);
     }
-    const times = this.validateTimes([...Object.keys(validatedSet), ...validatedUnset], change.times);
+    const times = this.validateTimes([...Object.keys(validatedSet), ...validatedUnset], withoutThemes(change.times ?? null) ?? undefined);
 
     const written = await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) =>
       orderedPatch(stored, { set: validatedSet, unset: validatedUnset, times }, request, BOOK_SCOPE),
     );
-    return written.settings;
+    return withoutThemes(written.settings);
   }
 
   async deletePreference(
@@ -264,15 +286,33 @@ export class ReaderPreferencesService {
     return written.settings;
   }
 
-  async getAllDefaults(userId: number) {
-    return this.repo.findAllDefaults(userId);
+  /** Every format's account defaults, the epub ones carrying the custom page colours from their table. */
+  async getAllDefaults(userId: number, request: RequestClock): Promise<Record<string, Record<string, unknown>>> {
+    const rows = await this.repo.findAllDefaults(userId);
+    const all = Object.fromEntries(rows.map((row) => [row.formatGroup, row.settings as Record<string, unknown>]));
+    const epub = withThemes(all.epub ?? null, await this.customThemes.list(userId, request));
+    if (epub) all.epub = epub;
+    return all;
+  }
+
+  /** The epub defaults save's theme step: the list an older client sent whole, applied as a diff. */
+  private themeStep(userId: number, sent: unknown, sentTime: number | undefined, request: RequestClock) {
+    const at = () =>
+      sentTime === undefined
+        ? request.now
+        : serverTimes([THEMES_KEY], { [THEMES_KEY]: sentTime }, request.sentAt, request.now, { resetAt: null, keyTimes: {} })[THEMES_KEY]!;
+    return (tx: Tx, defaults: DefaultsSeen) => this.customThemes.withinDefaultsSave(tx, userId, defaults, sent, at, request.now);
   }
 
   async upsertDefault(userId: number, formatGroup: string, settings: Record<string, unknown>, request: RequestClock) {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
-    const validatedSettings = this.validateSettings(normalizedGroup, settings, false);
-    await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) =>
-      orderedPut(stored, validatedSettings, request, defaultsScope(normalizedGroup)),
+    const validated = this.validateSettings(normalizedGroup, settings, false);
+    const validatedSettings = withoutThemes(validated);
+    await this.repo.saveDefaultInOrder(
+      userId,
+      normalizedGroup,
+      (stored) => orderedPut(stored, validatedSettings, request, defaultsScope(normalizedGroup)),
+      normalizedGroup === 'epub' ? this.themeStep(userId, validated[THEMES_KEY], undefined, request) : undefined,
     );
   }
 
@@ -286,12 +326,17 @@ export class ReaderPreferencesService {
     if (!change.set || Object.keys(change.set).length === 0) {
       throw new BadRequestException('Reader defaults patch must carry at least one key in "set"');
     }
-    const validatedSet = this.validatePartialSettings(normalizedGroup, change.set);
-    const times = this.validateTimes(Object.keys(validatedSet), change.times);
-    const written = await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) =>
-      orderedPatch(stored, { set: validatedSet, unset: [], times }, request, defaultsScope(normalizedGroup)),
+    const validated = this.validatePartialSettings(normalizedGroup, change.set);
+    const allTimes = this.validateTimes(Object.keys(validated), change.times);
+    const validatedSet = withoutThemes(validated);
+    const times = withoutThemes(allTimes ?? null) ?? undefined;
+    const written = await this.repo.saveDefaultInOrder(
+      userId,
+      normalizedGroup,
+      (stored) => orderedPatch(stored, { set: validatedSet, unset: [], times }, request, defaultsScope(normalizedGroup)),
+      normalizedGroup === 'epub' ? this.themeStep(userId, validated[THEMES_KEY], allTimes?.[THEMES_KEY], request) : undefined,
     );
-    return written.settings;
+    return withThemes(written.settings, written.themes);
   }
 
   async deleteDefault(
@@ -301,9 +346,12 @@ export class ReaderPreferencesService {
     request: RequestClock,
   ): Promise<Record<string, unknown> | null> {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
-    const written = await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) =>
-      orderedReset(stored, changedAt, request, defaultsScope(normalizedGroup)),
+    const written = await this.repo.saveDefaultInOrder(
+      userId,
+      normalizedGroup,
+      (stored) => orderedReset(stored, changedAt, request, defaultsScope(normalizedGroup)),
+      normalizedGroup === 'epub' ? this.themeStep(userId, null, undefined, request) : undefined,
     );
-    return written.settings;
+    return withThemes(written.settings, written.themes);
   }
 }

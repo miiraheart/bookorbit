@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CustomReaderTheme } from '@bookorbit/types'
 import { allBuiltInThemes, type Theme } from '../../epub/constants/themes'
-import { customThemeToTheme, themeSelection } from '../lib/custom-themes'
+import { customThemeToTheme, shownThemeName, themeSelection } from '../lib/custom-themes'
 import { useComfortI18n } from '../i18n'
 
 const props = defineProps<{ themeName: string; isDark: boolean; customThemes: readonly CustomReaderTheme[] }>()
@@ -11,6 +11,7 @@ const emit = defineEmits<{ select: [patch: { themeName: string; isDark?: boolean
 const { t } = useComfortI18n()
 
 const choices = computed<Theme[]>(() => [...allBuiltInThemes, ...props.customThemes.map(customThemeToTheme)])
+const chosen = computed(() => shownThemeName(props.themeName, props.customThemes))
 
 function label(theme: Theme): string {
   return theme.label ?? t(theme.labelKey)
@@ -31,7 +32,7 @@ const cardClass =
       :key="theme.name"
       type="button"
       :class="cardClass"
-      :aria-pressed="themeName === theme.name"
+      :aria-pressed="chosen === theme.name"
       :aria-label="label(theme)"
       :data-theme-name="theme.name"
       @click="select(theme)"
@@ -39,7 +40,7 @@ const cardClass =
       <span
         aria-hidden="true"
         class="relative flex h-9 w-full items-center justify-center overflow-hidden rounded-md font-serif text-[13px] ring-2 ring-offset-2 ring-offset-card transition-all"
-        :class="themeName === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
+        :class="chosen === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
         :style="{ background: isDark ? theme.dark.bg : theme.light.bg, color: isDark ? theme.dark.fg : theme.light.fg }"
       >
         <span class="absolute inset-x-0 top-0 h-[3px]" :style="{ background: isDark ? theme.dark.link : theme.light.link }" />
@@ -47,7 +48,7 @@ const cardClass =
       </span>
       <span
         class="mt-0.5 block truncate text-center text-[10px] leading-tight"
-        :class="themeName === theme.name ? 'text-foreground' : 'text-muted-foreground'"
+        :class="chosen === theme.name ? 'text-foreground' : 'text-muted-foreground'"
       >
         {{ label(theme) }}
       </span>

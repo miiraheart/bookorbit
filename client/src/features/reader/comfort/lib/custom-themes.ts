@@ -25,6 +25,12 @@ export function themeSelection(theme: Theme): { themeName: string; isDark?: bool
 }
 
 /** The theme a stored name points at: built-in, comfort or one of the reader's own. */
+/** The theme the grid shows as chosen: Default when the chosen custom page colour was deleted. */
+export function shownThemeName(name: string, customThemes: readonly CustomReaderTheme[]): string {
+  if (!name.startsWith(CUSTOM_THEME_PREFIX)) return name
+  return customThemes.some((theme) => customThemeName(theme.id) === name) ? name : 'default'
+}
+
 export function resolveTheme(name: string, customThemes: readonly CustomReaderTheme[]): Theme {
   const builtIn = allBuiltInThemes.find((theme) => theme.name === name)
   if (builtIn) return builtIn
@@ -32,10 +38,20 @@ export function resolveTheme(name: string, customThemes: readonly CustomReaderTh
   return custom ? customThemeToTheme(custom) : themes[0]!
 }
 
-export function newCustomThemeId(existing: readonly CustomReaderTheme[], now = Date.now()): string {
+function randomPart(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4))
+  return Array.from(bytes, (byte) => (byte % 36).toString(36)).join('')
+}
+
+/**
+ * The time and a random part: two devices adding a theme in the same millisecond must not pick the
+ * same id, since the server merges the list by id.
+ */
+export function newCustomThemeId(existing: readonly CustomReaderTheme[], now = Date.now(), random = randomPart()): string {
   const taken = new Set(existing.map((theme) => theme.id))
-  let id = `t-${now.toString(36)}`
-  for (let i = 1; taken.has(id); i++) id = `t-${now.toString(36)}-${i}`
+  const base = `t-${now.toString(36)}-${random}`
+  let id = base
+  for (let i = 1; taken.has(id); i++) id = `${base}-${i}`
   return id
 }
 

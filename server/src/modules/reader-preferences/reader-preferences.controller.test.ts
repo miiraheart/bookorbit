@@ -5,6 +5,7 @@ import type { Mocked } from 'vitest';
 import type { RequestUser } from '../../common/types/request-user';
 import { ReaderPreferencesController } from './reader-preferences.controller';
 import { ChangeTimePipe } from './reader-settings-request';
+import type { CustomThemesService } from './custom-themes.service';
 import { ReaderPreferencesService } from './reader-preferences.service';
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 
@@ -41,6 +42,7 @@ function makeReply() {
 describe('ReaderPreferencesController', () => {
   let service: Mocked<ReaderPreferencesService>;
   let controller: ReaderPreferencesController;
+  let themes: Mocked<CustomThemesService>;
   let reply: ReturnType<typeof makeReply>;
 
   beforeEach(() => {
@@ -56,11 +58,12 @@ describe('ReaderPreferencesController', () => {
       patchPreference: vi.fn(),
       patchDefault: vi.fn(),
     } as unknown as Mocked<ReaderPreferencesService>;
-    service.getAllDefaults.mockResolvedValue([] as never);
+    service.getAllDefaults.mockResolvedValue({});
     service.patchPreference.mockResolvedValue(null);
     service.patchDefault.mockResolvedValue(null);
 
-    controller = new ReaderPreferencesController(service);
+    themes = { list: vi.fn(), save: vi.fn() } as unknown as Mocked<CustomThemesService>;
+    controller = new ReaderPreferencesController(service, themes);
     reply = makeReply();
   });
 
@@ -131,14 +134,11 @@ describe('ReaderPreferencesController', () => {
   });
 
   it('returns defaults as a format-group keyed map', async () => {
-    service.getAllDefaults.mockResolvedValueOnce([
-      { formatGroup: 'pdf', settings: { zoomMode: 'fit-page' } },
-      { formatGroup: 'audio', settings: { volume: 0.8 } },
-    ] as never);
+    service.getAllDefaults.mockResolvedValueOnce({ pdf: { zoomMode: 'fit-page' }, audio: { volume: 0.8 } });
 
     const result = await controller.getAllDefaults(makeUser({ id: 3 }), reply);
 
-    expect(service.getAllDefaults).toHaveBeenCalledWith(3);
+    expect(service.getAllDefaults).toHaveBeenCalledWith(3, expect.objectContaining({ now: expect.any(Number) }));
     expect(result).toEqual({
       pdf: { zoomMode: 'fit-page' },
       audio: { volume: 0.8 },
@@ -262,6 +262,20 @@ describe('ReaderPreferencesController', () => {
     await expect(call('yesterday')).rejects.toThrow(BadRequestException);
 
     expect(method()).not.toHaveBeenCalled();
+  });
+  it('lists the custom page colours with the server time', async () => {
+    themes.list.mockResolvedValueOnce([{ id: 'a-1', name: 'Calm', bg: '#f4efe4', fg: '#2b2620', link: '#1f5f8b', highlight: '#ffd54f' }]);
+    const result = await controller.listCustomThemes(makeUser({ id: 3 }), reply);
+    expect(themes.list).toHaveBeenCalledWith(3, expect.objectContaining({ now: expect.any(Number) }));
+    expect(result).toEqual({ themes: [expect.objectContaining({ id: 'a-1' })] });
+  });
+
+  it('saves custom page colours with the client send time and answers with what was kept', async () => {
+    themes.save.mockResolvedValueOnce({ settings: {}, refused: ['x'] });
+    const body = { set: {}, unset: ['a-1'], times: { 'a-1': 5 } };
+    const result = await controller.saveCustomThemes(body, makeUser({ id: 3 }), '1000', reply);
+    expect(themes.save).toHaveBeenCalledWith(3, body, expect.objectContaining({ sentAt: 1000 }));
+    expect(result).toEqual({ settings: {}, refused: ['x'] });
   });
 });
 

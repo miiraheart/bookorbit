@@ -653,6 +653,143 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
     });
   });
 
+  describe('custom page colours', () => {
+    const THEMES = '/api/v1/reader/custom-themes';
+    const DEFAULTS = '/api/v1/reader/defaults';
+    const theme = (name: string) => ({ name, bg: '#f4efe4', fg: '#2b2620', link: '#1f5f8b', highlight: '#ffd54f' });
+    const as = (user: TestUserSession) => authHeader(user.accessToken);
+    const patchThemes = (user: TestUserSession, payload: Record<string, unknown>) =>
+      ctx.app.inject({ method: 'PATCH', url: THEMES, headers: as(user), payload });
+    const listOf = async (user: TestUserSession) =>
+      (await ctx.app.inject({ method: 'GET', url: THEMES, headers: as(user) })).json<{ themes: { id: string; name: string }[] }>().themes;
+    const resetUserA = async () => {
+      await ctx.db.delete(schema.readerCustomThemes).where(eq(schema.readerCustomThemes.userId, userA.userId));
+      await ctx.db.delete(schema.readerCustomThemeSets).where(eq(schema.readerCustomThemeSets.userId, userA.userId));
+      await ctx.db.delete(schema.readerDefaultPreferences).where(eq(schema.readerDefaultPreferences.userId, userA.userId));
+      await ctx.db.delete(schema.readerDefaultClocks).where(eq(schema.readerDefaultClocks.userId, userA.userId));
+    };
+
+    beforeEach(resetUserA);
+
+    it('keeps the themes two devices add, keeps them per user, and answers with what it kept', async () => {
+      const t = Date.now();
+      const first = await patchThemes(userA, { set: { 'a-1': theme('Calm') }, times: { 'a-1': t - 2_000 }, createOnly: ['a-1'] });
+      expect(first.statusCode).toBe(200);
+      expect(first.headers['x-server-time']).toBeDefined();
+      expect(first.json()).toEqual({ settings: { 'a-1': { id: 'a-1', ...theme('Calm') } }, refused: [] });
+      await patchThemes(userA, { set: { 'b-1': theme('Night') }, times: { 'b-1': t - 3_000 }, createOnly: ['b-1'] });
+      expect((await listOf(userA)).map((item) => item.id)).toEqual(['a-1', 'b-1']);
+      expect(await listOf(userB)).toEqual([]);
+    });
+
+    it('never lets two adds at once go past twelve themes', async () => {
+      const t = Date.now();
+      for (let i = 0; i < 11; i++)
+        await patchThemes(userA, { set: { [`t-${i}`]: theme(`T${i}`) }, times: { [`t-${i}`]: t - 5_000 }, createOnly: [`t-${i}`] });
+      const both = await Promise.all(
+        ['x-1', 'x-2'].map((id) => patchThemes(userA, { set: { [id]: theme(id) }, times: { [id]: t - 1_000 }, createOnly: [id] })),
+      );
+      expect(both.map((answer) => answer.statusCode)).toEqual([200, 200]);
+      expect(both.flatMap((answer) => answer.json<{ refused: string[] }>().refused)).toHaveLength(1);
+      expect(await listOf(userA)).toHaveLength(12);
+    });
+
+    it('moves the list kept in the account defaults once, and never brings back what was deleted', async () => {
+      await ctx.db.insert(schema.readerDefaultPreferences).values({
+        userId: userA.userId,
+        formatGroup: 'epub',
+        settings: { ...EPUB_READER_DEFAULTS, customThemes: [{ id: 'old-1', ...theme('Old') }] },
+        updatedAt: new Date(Date.now() - 60_000),
+      });
+      expect((await listOf(userA)).map((item) => item.id)).toEqual(['old-1']);
+      await patchThemes(userA, { unset: ['old-1'], times: { 'old-1': Date.now() - 1_000 } });
+      expect(await listOf(userA)).toEqual([]);
+      await ctx.db.delete(schema.readerCustomThemes).where(eq(schema.readerCustomThemes.userId, userA.userId));
+      expect(await listOf(userA)).toEqual([]);
+    });
+
+    it('applies the whole list an older client saves as a diff that deletes nothing and loses nothing', async () => {
+      const t = Date.now();
+      await patchThemes(userA, {
+        set: { 'a-1': theme('Calm'), 'b-1': theme('Night') },
+        times: { 'a-1': t - 9_000, 'b-1': t - 9_000 },
+        createOnly: ['a-1', 'b-1'],
+      });
+      await patchThemes(userA, { unset: ['b-1'], times: { 'b-1': t - 8_000 } });
+      const put = await ctx.app.inject({
+        method: 'PUT',
+        url: `${DEFAULTS}/epub`,
+        headers: as(userA),
+        payload: {
+          settings: {
+            ...EPUB_READER_DEFAULTS,
+            customThemes: [
+              { id: 'b-1', ...theme('Night') },
+              { id: 'c-1', ...theme('Sand') },
+            ],
+          },
+        },
+      });
+      expect(put.statusCode).toBe(204);
+      expect((await listOf(userA)).map((item) => item.id)).toEqual(['a-1', 'c-1']);
+      await ctx.app.inject({ method: 'PUT', url: `${DEFAULTS}/epub`, headers: as(userA), payload: { settings: { ...EPUB_READER_DEFAULTS } } });
+      expect((await listOf(userA)).map((item) => item.id)).toEqual(['a-1', 'c-1']);
+    });
+
+    it('shows the list in every account defaults answer, and a reset of the defaults keeps it', async () => {
+      const t = Date.now();
+      await patchThemes(userA, { set: { 'a-1': theme('Calm') }, times: { 'a-1': t - 5_000 }, createOnly: ['a-1'] });
+      const all = (await ctx.app.inject({ method: 'GET', url: DEFAULTS, headers: as(userA) })).json<Record<string, Record<string, unknown>>>();
+      expect(all.epub?.customThemes).toEqual([{ id: 'a-1', ...theme('Calm') }]);
+      const patched = await ctx.app.inject({
+        method: 'PATCH',
+        url: `${DEFAULTS}/epub`,
+        headers: as(userA),
+        payload: { set: { fontSize: 22 }, times: { fontSize: t - 1_000 } },
+      });
+      expect(patched.json<{ settings: Record<string, unknown> }>().settings.customThemes).toEqual([{ id: 'a-1', ...theme('Calm') }]);
+      const reset = await ctx.app.inject({ method: 'DELETE', url: `${DEFAULTS}/epub?changedAt=${t}`, headers: as(userA) });
+      expect(reset.json<{ settings: Record<string, unknown> }>().settings.customThemes).toEqual([{ id: 'a-1', ...theme('Calm') }]);
+      expect((await listOf(userA)).map((item) => item.id)).toEqual(['a-1']);
+    });
+
+    it('saves the account defaults and the themes at the same moment without either waiting forever', async () => {
+      const t = Date.now();
+      const answers = await Promise.all([
+        ctx.app.inject({
+          method: 'PATCH',
+          url: `${DEFAULTS}/epub`,
+          headers: as(userA),
+          payload: { set: { lineHeight: 1.7 }, times: { lineHeight: t - 500 } },
+        }),
+        patchThemes(userA, { set: { 'a-1': theme('Calm') }, times: { 'a-1': t - 500 }, createOnly: ['a-1'] }),
+        ctx.app.inject({
+          method: 'PATCH',
+          url: `${DEFAULTS}/epub`,
+          headers: as(userA),
+          payload: { set: { fontSize: 19 }, times: { fontSize: t - 400 } },
+        }),
+      ]);
+      expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200, 200]);
+    });
+
+    it('keeps page colours off a book: a book save carrying them stores none', async () => {
+      const url = `/api/v1/reader/preferences/${sharedEpub.bookFileId}`;
+      const saved = await ctx.app.inject({
+        method: 'PATCH',
+        url,
+        headers: as(userA),
+        payload: {
+          set: { fontSize: 21, customThemes: [{ id: 'z-1', ...theme('Book') }] },
+          times: { fontSize: Date.now() - 100, customThemes: Date.now() - 100 },
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json<{ settings: Record<string, unknown> }>().settings).not.toHaveProperty('customThemes');
+      expect(await listOf(userA)).toEqual([]);
+    });
+  });
+
   describe('reader settings saved out of order', () => {
     const now = () => Date.now();
     const bookUrl = () => `/api/v1/reader/preferences/${sharedEpub.bookFileId}`;

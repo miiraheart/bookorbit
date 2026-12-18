@@ -1,10 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { CustomReaderTheme } from '@bookorbit/types';
 import { and, eq, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
+
+import type { DefaultsSeen, Tx } from './custom-themes.repository';
 import type { StoredInOrder, WrittenInOrder } from './reader-settings-ordering';
+
+/**
+ * Kept in the epub defaults row as it was when custom themes moved to their own table: never written,
+ * dropped or reset there any more, so the old copy stays for a rollback.
+ */
+const FROZEN_DEFAULT_KEYS = ['customThemes'];
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -69,8 +78,17 @@ export class ReaderPreferencesRepository {
     });
   }
 
-  /** The same for the default settings of a format. */
-  async saveDefaultInOrder(userId: number, formatGroup: string, decide: (stored: StoredInOrder) => WrittenInOrder): Promise<WrittenInOrder> {
+  /**
+   * The same for the default settings of a format. For epub, `themes` runs after the clock row is
+   * locked and before the settings are decided (the order every custom theme save takes too), and
+   * the list it returns comes back with what was written.
+   */
+  async saveDefaultInOrder(
+    userId: number,
+    formatGroup: string,
+    decide: (stored: StoredInOrder) => WrittenInOrder,
+    themes?: (tx: Tx, defaults: DefaultsSeen) => Promise<CustomReaderTheme[]>,
+  ): Promise<WrittenInOrder & { themes?: CustomReaderTheme[] }> {
     return this.db.transaction(async (tx) => {
       const [clock] = await tx
         .insert(schema.readerDefaultClocks)
@@ -82,11 +100,14 @@ export class ReaderPreferencesRepository {
         .returning({ resetAt: schema.readerDefaultClocks.resetAt, keyTimes: schema.readerDefaultClocks.keyTimes });
       const where = and(eq(schema.readerDefaultPreferences.userId, userId), eq(schema.readerDefaultPreferences.formatGroup, formatGroup));
       const row = await tx.query.readerDefaultPreferences.findFirst({ where });
-      const next = decide({
-        settings: (row?.settings as Record<string, unknown> | undefined) ?? null,
-        rowChangedAt: row ? row.updatedAt.getTime() : null,
-        clock: { resetAt: clock!.resetAt, keyTimes: clock!.keyTimes },
-      });
+      const storedSettings = (row?.settings as Record<string, unknown> | undefined) ?? null;
+      const rowChangedAt = row ? row.updatedAt.getTime() : null;
+      const themeList = themes ? await themes(tx, { settings: storedSettings, rowChangedAt, keyTimes: clock!.keyTimes }) : undefined;
+      const decided = decide({ settings: storedSettings, rowChangedAt, clock: { resetAt: clock!.resetAt, keyTimes: clock!.keyTimes } });
+      const frozen = Object.fromEntries(
+        FROZEN_DEFAULT_KEYS.filter((key) => storedSettings && Object.hasOwn(storedSettings, key)).map((key) => [key, storedSettings![key]]),
+      );
+      const next: WrittenInOrder = Object.keys(frozen).length === 0 ? decided : { ...decided, settings: { ...(decided.settings ?? {}), ...frozen } };
 
       if (next.settings === null) await tx.delete(schema.readerDefaultPreferences).where(where);
       else {
@@ -103,7 +124,7 @@ export class ReaderPreferencesRepository {
         .update(schema.readerDefaultClocks)
         .set({ resetAt: next.clock.resetAt, keyTimes: next.clock.keyTimes })
         .where(and(eq(schema.readerDefaultClocks.userId, userId), eq(schema.readerDefaultClocks.formatGroup, formatGroup)));
-      return next;
+      return themeList ? { ...next, themes: themeList } : next;
     });
   }
 }
