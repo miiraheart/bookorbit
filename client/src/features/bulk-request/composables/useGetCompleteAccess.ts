@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { Permission } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
+import { useCanRequestBooks } from '@/features/book-requests/composables/useCanRequestBooks'
 
 /**
  * Whether "Get complete" is offered: it requests, then pairs and builds the read-along, so it needs
@@ -11,12 +11,6 @@ import { useBookRequestVisibility } from '@/features/book-requests/composables/u
  */
 export function useGetCompleteAccess() {
   const { hasPermission, isDemoRestrictedAccount } = usePermissions()
-  const { showBookRequests } = useBookRequestVisibility()
-  return computed(
-    () =>
-      showBookRequests.value &&
-      hasPermission(Permission.BookRequestAccess) &&
-      hasPermission(Permission.LibraryGenerateReadAloud) &&
-      !isDemoRestrictedAccount.value,
-  )
+  const canRequest = useCanRequestBooks()
+  return computed(() => canRequest.value && hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
 }
