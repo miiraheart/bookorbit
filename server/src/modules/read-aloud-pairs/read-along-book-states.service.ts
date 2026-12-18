@@ -19,9 +19,9 @@ export const READ_ALONG_BOOK_STATES_BOOT_DELAY_MS = 30_000;
 
 /**
  * Keeps the read-along state of every book in `app_settings`, where library filters read it in SQL.
- * Refreshed after boot, every five minutes, after every pair write and when a changed book gained or
- * lost a read-along (one published or deleted); a refresh asked for while one runs makes that one
- * run once more, and a failed one keeps the last snapshot.
+ * Refreshed after boot, every five minutes and after every pair write; its ready list is patched when
+ * a changed book gained or lost a read-along (one published or deleted). A refresh asked for while
+ * one runs makes that one run once more, and a failed one keeps the last snapshot.
  */
 @Injectable()
 export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -69,9 +69,9 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     return this.run();
   }
 
-  /** Waits for a refresh or a check in flight, so a read right after a pair write or a file change sees it. */
+  /** Waits until no refresh or check is left, so a read right after a pair write or a file change sees it. */
   async forUser(user: RequestUser): Promise<ReadAlongBookStatesResponse> {
-    if (this.running) await this.running;
+    while (this.running) await this.running;
     const [libraryIds, editableIds] = await Promise.all([this.libraries.findAccessibleLibraryIds(user), this.libraries.findEditableLibraryIds(user)]);
     const [snapshot, visible] = await Promise.all([this.store.read(), this.files.visibleBookIds(user, libraryIds)]);
     const editable = await this.editableAudiobooks(snapshot, visible, new Set(editableIds));
@@ -106,34 +106,53 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     return this.running;
   }
 
-  /** One check of the books changed so far, then refreshes for as long as one is asked for. */
+  /** Refreshes and book checks one at a time, until none is asked for. */
   private async drain(): Promise<void> {
-    if (!this.wanted && this.changedBooks.size > 0) {
+    for (;;) {
+      if (this.wanted) {
+        this.wanted = false;
+        // The refresh reads every book as it is now, so the changes so far need no check of their own.
+        this.changedBooks.clear();
+        await this.refreshOnce();
+        continue;
+      }
+      if (this.changedBooks.size === 0) return;
       const bookIds = [...this.changedBooks];
       this.changedBooks.clear();
-      if (await this.builtChanged(bookIds)) this.wanted = true;
-    }
-    while (this.wanted) {
-      this.wanted = false;
-      // The refresh reads every book as it is now, so the changes so far need no check of their own.
-      this.changedBooks.clear();
-      await this.refreshOnce();
+      await this.patchBuilt(bookIds);
     }
   }
 
-  /** Whether any of these books gained or lost a read-along since the last snapshot. Never throws. */
-  private async builtChanged(bookIds: readonly number[]): Promise<boolean> {
+  /**
+   * A published or deleted read-along moves only the built list, so that list alone is patched
+   * instead of rebuilding every pair and suggestion. Never throws.
+   */
+  private async patchBuilt(bookIds: readonly number[]): Promise<void> {
     const startedAt = Date.now();
     try {
       const built = this.built ?? new Set((await this.store.read())?.built ?? []);
       this.built ??= built;
       const narrated = new Set(await this.files.findNarratedBookIds(bookIds));
-      return bookIds.some((id) => narrated.has(id) !== built.has(id));
+      const gained = bookIds.filter((id) => narrated.has(id) && !built.has(id));
+      const lost = bookIds.filter((id) => !narrated.has(id) && built.has(id));
+      if (gained.length === 0 && lost.length === 0) return;
+      const snapshot = await this.store.read();
+      if (!snapshot) {
+        this.wanted = true;
+        return;
+      }
+      const next = new Set(snapshot.built);
+      for (const id of gained) next.add(id);
+      for (const id of lost) next.delete(id);
+      await this.store.write({ ...snapshot, built: [...next].sort((a, b) => a - b) });
+      this.built = next;
+      this.logger.debug(
+        `[read_aloud.book_states_patch] [end] books=${bookIds.length} durationMs=${Date.now() - startedAt} gained=${gained.length} lost=${lost.length} - read-along ready list patched`,
+      );
     } catch (err) {
       this.logger.warn(
-        `[read_aloud.book_states_check] [fail] books=${bookIds.length} durationMs=${Date.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - read-along states not checked for changed books`,
+        `[read_aloud.book_states_patch] [fail] books=${bookIds.length} durationMs=${Date.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - read-along ready list not patched for changed books`,
       );
-      return false;
     }
   }
 

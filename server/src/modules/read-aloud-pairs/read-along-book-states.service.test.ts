@@ -226,6 +226,46 @@ describe('ReadAlongBookStatesService and read-along files', () => {
     service.onModuleDestroy();
   });
 
+  it('patches the ready list alone, without rebuilding every pair and suggestion', async () => {
+    const { service, files, bookChanges, index, saved } = setup();
+    service.onApplicationBootstrap();
+    await service.refresh();
+    const suggestions = saved.value?.suggestions;
+    index.forAll.mockClear();
+    narrated(files, [2254]);
+
+    bookChanges.notify({ bookIds: [2254] });
+    await service.forUser(EDITOR);
+
+    expect(index.forAll).not.toHaveBeenCalled();
+    expect(saved.value?.built).toEqual([2254]);
+    expect(saved.value?.suggestions).toBe(suggestions);
+    service.onModuleDestroy();
+  });
+
+  it('shows a change announced while a refresh runs to the read that follows', async () => {
+    const { service, files, bookChanges, states, saved } = setup();
+    service.onApplicationBootstrap();
+    await service.refresh();
+    const gate = deferred();
+    states.write.mockImplementationOnce((snapshot: ReadAlongBookStatesSnapshot) =>
+      gate.promise.then(() => {
+        saved.value = snapshot;
+      }),
+    );
+    const refreshing = service.refresh();
+    await vi.waitFor(() => expect(states.write).toHaveBeenCalledTimes(2));
+
+    narrated(files, [2254]);
+    bookChanges.notify({ bookIds: [2254] });
+    const read = service.forUser(EDITOR);
+    gate.resolve();
+    await refreshing;
+
+    expect((await read).states[2254]).toBe('ready');
+    service.onModuleDestroy();
+  });
+
   it('stops listening to book changes when the module goes away', async () => {
     const { service, files, bookChanges } = setup();
     service.onApplicationBootstrap();
@@ -249,7 +289,7 @@ describe('ReadAlongBookStatesService and read-along files', () => {
     await service.forUser(EDITOR);
 
     expect(states.write).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[read_aloud\.book_states_check\] \[fail\] books=1 .*error="connection reset"/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[read_aloud\.book_states_patch\] \[fail\] books=1 .*error="connection reset"/));
     service.onModuleDestroy();
   });
 });
