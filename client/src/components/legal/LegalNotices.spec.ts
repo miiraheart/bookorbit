@@ -13,6 +13,7 @@ vi.mock('reka-ui', () => ({
   DialogContent: { template: '<section class="legal-dialog"><slot /></section>' },
   DialogTitle: { template: '<h2><slot /></h2>' },
   DialogDescription: { template: '<p><slot /></p>' },
+  useForwardPropsEmits: (props: object) => props,
 }))
 
 describe('LegalNotices', () => {

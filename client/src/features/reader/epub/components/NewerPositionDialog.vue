@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import { Button } from '@/components/ui/button'
 import { formatPercent } from '@/i18n/formatters'
 
@@ -36,24 +37,21 @@ function handleStay() {
 
 <template>
   <DialogRoot :open="open">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        class="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        @escape-key-down="preventDismiss"
-        @pointer-down-outside="preventDismiss"
-        @interact-outside="preventDismiss"
-      >
-        <DialogTitle class="text-lg font-semibold text-foreground">{{ t('reader.newerPositionDialog.title') }}</DialogTitle>
-        <DialogDescription class="mt-1 text-sm text-muted-foreground">
-          {{ t('reader.newerPositionDialog.description', { remote, local }) }}
-        </DialogDescription>
-        <div class="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" @click="handleStay">{{ t('reader.newerPositionDialog.stay', { pct: local }) }}</Button>
-          <Button @click="handleFollow">{{ t('reader.newerPositionDialog.follow', { pct: remote }) }}</Button>
-        </div>
-      </DialogContent>
-    </DialogPortal>
+    <DialogPanel
+      aria-modal="true"
+      @escape-key-down="preventDismiss"
+      @pointer-down-outside="preventDismiss"
+      @interact-outside="preventDismiss"
+      class="max-w-md p-6"
+    >
+      <DialogTitle class="text-lg font-semibold text-foreground">{{ t('reader.newerPositionDialog.title') }}</DialogTitle>
+      <DialogDescription class="mt-1 text-sm text-muted-foreground">
+        {{ t('reader.newerPositionDialog.description', { remote, local }) }}
+      </DialogDescription>
+      <div class="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" @click="handleStay">{{ t('reader.newerPositionDialog.stay', { pct: local }) }}</Button>
+        <Button @click="handleFollow">{{ t('reader.newerPositionDialog.follow', { pct: remote }) }}</Button>
+      </div>
+    </DialogPanel>
   </DialogRoot>
 </template>

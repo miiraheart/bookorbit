@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/i18n/formatters'
 import {
@@ -160,121 +161,115 @@ function handleApply() {
 
 <template>
   <DialogRoot :open="open" @update:open="handleOpenChange">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        class="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none"
-      >
-        <DialogTitle class="text-lg font-semibold text-foreground">{{ t(TITLE_KEYS[tool].title) }}</DialogTitle>
-        <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ t(TITLE_KEYS[tool].description) }}</DialogDescription>
+    <DialogPanel aria-modal="true" class="max-w-md p-6">
+      <DialogTitle class="text-lg font-semibold text-foreground">{{ t(TITLE_KEYS[tool].title) }}</DialogTitle>
+      <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ t(TITLE_KEYS[tool].description) }}</DialogDescription>
 
-        <form class="mt-5 flex flex-col gap-4" @submit.prevent="handleApply">
-          <template v-if="tool === 'shift'">
-            <label class="flex flex-col gap-1.5 text-sm font-medium">
-              {{ t('book.detail.chapters.tools.shift.amount') }}
-              <input
-                v-model="shiftSeconds"
-                inputmode="decimal"
-                class="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-              <span class="text-xs font-normal text-muted-foreground">{{ t('book.detail.chapters.tools.shift.hint') }}</span>
-            </label>
-          </template>
+      <form class="mt-5 flex flex-col gap-4" @submit.prevent="handleApply">
+        <template v-if="tool === 'shift'">
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            {{ t('book.detail.chapters.tools.shift.amount') }}
+            <input
+              v-model="shiftSeconds"
+              inputmode="decimal"
+              class="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+            <span class="text-xs font-normal text-muted-foreground">{{ t('book.detail.chapters.tools.shift.hint') }}</span>
+          </label>
+        </template>
 
-          <template v-else-if="tool === 'renumber'">
+        <template v-else-if="tool === 'renumber'">
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            {{ t('book.detail.chapters.tools.renumber.pattern') }}
+            <input
+              v-model="pattern"
+              class="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+            <span class="text-xs font-normal text-muted-foreground">{{ t('book.detail.chapters.tools.renumber.hint') }}</span>
+          </label>
+          <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1.5 text-sm font-medium">
-              {{ t('book.detail.chapters.tools.renumber.pattern') }}
+              {{ t('book.detail.chapters.tools.renumber.start') }}
               <input
-                v-model="pattern"
-                class="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-              <span class="text-xs font-normal text-muted-foreground">{{ t('book.detail.chapters.tools.renumber.hint') }}</span>
-            </label>
-            <div class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1.5 text-sm font-medium">
-                {{ t('book.detail.chapters.tools.renumber.start') }}
-                <input
-                  v-model.number="startNumber"
-                  type="number"
-                  min="0"
-                  class="h-9 rounded-md border border-input bg-background px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </label>
-              <label class="flex flex-col gap-1.5 text-sm font-medium">
-                {{ t('book.detail.chapters.tools.renumber.padding') }}
-                <input
-                  v-model.number="padding"
-                  type="number"
-                  min="0"
-                  max="4"
-                  class="h-9 rounded-md border border-input bg-background px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </label>
-            </div>
-          </template>
-
-          <template v-else-if="tool === 'replace'">
-            <label class="flex flex-col gap-1.5 text-sm font-medium">
-              {{ t('book.detail.chapters.tools.replace.find') }}
-              <input
-                v-model="find"
-                class="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                v-model.number="startNumber"
+                type="number"
+                min="0"
+                class="h-9 rounded-md border border-input bg-background px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </label>
             <label class="flex flex-col gap-1.5 text-sm font-medium">
-              {{ t('book.detail.chapters.tools.replace.with') }}
+              {{ t('book.detail.chapters.tools.renumber.padding') }}
               <input
-                v-model="replacement"
-                class="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                v-model.number="padding"
+                type="number"
+                min="0"
+                max="4"
+                class="h-9 rounded-md border border-input bg-background px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </label>
-            <div class="flex flex-wrap gap-4 text-sm">
-              <label class="flex items-center gap-2"
-                ><input v-model="useRegex" type="checkbox" class="size-3.5 accent-[var(--primary)]" />{{
-                  t('book.detail.chapters.tools.replace.regex')
-                }}</label
-              >
-              <label class="flex items-center gap-2"
-                ><input v-model="caseSensitive" type="checkbox" class="size-3.5 accent-[var(--primary)]" />{{
-                  t('book.detail.chapters.tools.replace.caseSensitive')
-                }}</label
-              >
-            </div>
-          </template>
-
-          <template v-else>
-            <label class="flex flex-col gap-1.5 text-sm font-medium">
-              {{ t('book.detail.chapters.tools.mergeShort.threshold') }}
-              <input
-                v-model="minSeconds"
-                inputmode="decimal"
-                class="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </label>
-          </template>
-
-          <fieldset v-if="tool !== 'mergeShort'" class="flex flex-col gap-1.5">
-            <legend class="mb-1.5 text-sm font-medium">{{ t('book.detail.chapters.tools.scope.label') }}</legend>
-            <label
-              v-for="option in scopeOptions"
-              :key="option.value"
-              class="flex items-center gap-2 text-sm"
-              :class="option.disabled ? 'text-muted-foreground' : ''"
-            >
-              <input v-model="scope" type="radio" :value="option.value" :disabled="option.disabled" class="size-3.5 accent-[var(--primary)]" />
-              {{ option.label }}
-            </label>
-          </fieldset>
-
-          <p class="text-sm" :class="'error' in outcome ? 'text-destructive' : 'text-muted-foreground'" role="status">{{ summary }}</p>
-
-          <div class="mt-1 flex justify-end gap-2">
-            <Button variant="outline" type="button" @click="handleCancel">{{ t('common.cancel') }}</Button>
-            <Button type="submit" :disabled="!canApply">{{ t('book.detail.chapters.tools.apply') }}</Button>
           </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
+        </template>
+
+        <template v-else-if="tool === 'replace'">
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            {{ t('book.detail.chapters.tools.replace.find') }}
+            <input
+              v-model="find"
+              class="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </label>
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            {{ t('book.detail.chapters.tools.replace.with') }}
+            <input
+              v-model="replacement"
+              class="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </label>
+          <div class="flex flex-wrap gap-4 text-sm">
+            <label class="flex items-center gap-2"
+              ><input v-model="useRegex" type="checkbox" class="size-3.5 accent-[var(--primary)]" />{{
+                t('book.detail.chapters.tools.replace.regex')
+              }}</label
+            >
+            <label class="flex items-center gap-2"
+              ><input v-model="caseSensitive" type="checkbox" class="size-3.5 accent-[var(--primary)]" />{{
+                t('book.detail.chapters.tools.replace.caseSensitive')
+              }}</label
+            >
+          </div>
+        </template>
+
+        <template v-else>
+          <label class="flex flex-col gap-1.5 text-sm font-medium">
+            {{ t('book.detail.chapters.tools.mergeShort.threshold') }}
+            <input
+              v-model="minSeconds"
+              inputmode="decimal"
+              class="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </label>
+        </template>
+
+        <fieldset v-if="tool !== 'mergeShort'" class="flex flex-col gap-1.5">
+          <legend class="mb-1.5 text-sm font-medium">{{ t('book.detail.chapters.tools.scope.label') }}</legend>
+          <label
+            v-for="option in scopeOptions"
+            :key="option.value"
+            class="flex items-center gap-2 text-sm"
+            :class="option.disabled ? 'text-muted-foreground' : ''"
+          >
+            <input v-model="scope" type="radio" :value="option.value" :disabled="option.disabled" class="size-3.5 accent-[var(--primary)]" />
+            {{ option.label }}
+          </label>
+        </fieldset>
+
+        <p class="text-sm" :class="'error' in outcome ? 'text-destructive' : 'text-muted-foreground'" role="status">{{ summary }}</p>
+
+        <div class="mt-1 flex justify-end gap-2">
+          <Button variant="outline" type="button" @click="handleCancel">{{ t('common.cancel') }}</Button>
+          <Button type="submit" :disabled="!canApply">{{ t('book.detail.chapters.tools.apply') }}</Button>
+        </div>
+      </form>
+    </DialogPanel>
   </DialogRoot>
 </template>

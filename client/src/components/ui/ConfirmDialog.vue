@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { AlertTriangle, Loader2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import { Button } from '@/components/ui/button'
 
 const props = withDefaults(
@@ -55,40 +56,33 @@ function handleCloseAutoFocus(event: Event) {
 
 <template>
   <DialogRoot :open="open" @update:open="handleOpenChange">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        class="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-(--overlay-dialog-radius) border border-(--overlay-dialog-edge) bg-(--overlay-dialog-fill) p-6 shadow-(--overlay-dialog-shadow) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        @close-auto-focus="handleCloseAutoFocus"
-      >
-        <div class="flex items-start gap-3">
-          <div v-if="destructive" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
-            <AlertTriangle class="size-5 text-destructive" aria-hidden="true" />
-          </div>
-          <div class="min-w-0">
-            <DialogTitle class="text-lg font-semibold text-foreground">{{ title }}</DialogTitle>
-            <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ description }}</DialogDescription>
-            <slot />
-            <label v-if="confirmationPhrase" class="mt-4 block text-xs font-medium text-foreground">
-              {{ t('components.confirmDialog.typeToConfirm', { phrase: confirmationPhrase }) }}
-              <input
-                v-model="typedPhrase"
-                type="text"
-                autocomplete="off"
-                class="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </label>
-          </div>
+    <DialogPanel aria-modal="true" @close-auto-focus="handleCloseAutoFocus" class="max-w-md p-6">
+      <div class="flex items-start gap-3">
+        <div v-if="destructive" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+          <AlertTriangle class="size-5 text-destructive" aria-hidden="true" />
         </div>
-        <div class="mt-6 flex justify-end gap-2">
-          <Button variant="outline" :disabled="busy" @click="handleCancel">{{ cancelLabel ?? t('common.cancel') }}</Button>
-          <Button :variant="destructive ? 'destructive' : 'default'" :disabled="busy || confirmDisabled || !phraseMatched" @click="handleConfirm">
-            <Loader2 v-if="busy" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            {{ confirmLabel }}
-          </Button>
+        <div class="min-w-0">
+          <DialogTitle class="text-lg font-semibold text-foreground">{{ title }}</DialogTitle>
+          <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ description }}</DialogDescription>
+          <slot />
+          <label v-if="confirmationPhrase" class="mt-4 block text-xs font-medium text-foreground">
+            {{ t('components.confirmDialog.typeToConfirm', { phrase: confirmationPhrase }) }}
+            <input
+              v-model="typedPhrase"
+              type="text"
+              autocomplete="off"
+              class="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
         </div>
-      </DialogContent>
-    </DialogPortal>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <Button variant="outline" :disabled="busy" @click="handleCancel">{{ cancelLabel ?? t('common.cancel') }}</Button>
+        <Button :variant="destructive ? 'destructive' : 'default'" :disabled="busy || confirmDisabled || !phraseMatched" @click="handleConfirm">
+          <Loader2 v-if="busy" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          {{ confirmLabel }}
+        </Button>
+      </div>
+    </DialogPanel>
   </DialogRoot>
 </template>

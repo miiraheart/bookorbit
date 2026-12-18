@@ -2,7 +2,8 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ShieldAlert } from '@lucide/vue'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import {
   API_KEY_GRANTABLE_PERMISSIONS,
   API_KEY_NAME_MAX_LENGTH,
@@ -132,179 +133,173 @@ function handleSubmit() {
 
 <template>
   <DialogRoot :open="open" @update:open="handleOpenChange">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[60] bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        class="fixed left-1/2 top-1/2 z-[60] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-border bg-card shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div class="border-b border-border px-5 pb-4 pt-5">
-          <DialogTitle class="text-lg font-semibold text-foreground">
-            {{ issuing ? t('apiKeys.create.issueTitle') : t('apiKeys.create.title') }}
-          </DialogTitle>
-          <DialogDescription class="mt-1 text-sm text-muted-foreground">
-            {{ issuing ? t('apiKeys.create.issueDescription') : t('apiKeys.create.description') }}
-          </DialogDescription>
+    <DialogPanel layer="raised" aria-modal="true" class="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col">
+      <div class="border-b border-border px-5 pb-4 pt-5">
+        <DialogTitle class="text-lg font-semibold text-foreground">
+          {{ issuing ? t('apiKeys.create.issueTitle') : t('apiKeys.create.title') }}
+        </DialogTitle>
+        <DialogDescription class="mt-1 text-sm text-muted-foreground">
+          {{ issuing ? t('apiKeys.create.issueDescription') : t('apiKeys.create.description') }}
+        </DialogDescription>
+      </div>
+
+      <form :id="formId" class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4" @submit.prevent="handleSubmit">
+        <div class="space-y-1.5">
+          <label :for="`${formId}-name`" class="settings-label block">{{ t('apiKeys.create.name') }}</label>
+          <input
+            :id="`${formId}-name`"
+            v-model="name"
+            type="text"
+            required
+            autocomplete="off"
+            :maxlength="API_KEY_NAME_MAX_LENGTH"
+            :placeholder="t('apiKeys.create.namePlaceholder')"
+            class="input-field w-full"
+          />
+          <p class="settings-hint">{{ t('apiKeys.create.nameHint') }}</p>
         </div>
 
-        <form :id="formId" class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4" @submit.prevent="handleSubmit">
-          <div class="space-y-1.5">
-            <label :for="`${formId}-name`" class="settings-label block">{{ t('apiKeys.create.name') }}</label>
-            <input
-              :id="`${formId}-name`"
-              v-model="name"
-              type="text"
-              required
-              autocomplete="off"
-              :maxlength="API_KEY_NAME_MAX_LENGTH"
-              :placeholder="t('apiKeys.create.namePlaceholder')"
-              class="input-field w-full"
-            />
-            <p class="settings-hint">{{ t('apiKeys.create.nameHint') }}</p>
+        <fieldset class="space-y-2">
+          <legend class="settings-label">{{ t('apiKeys.create.expiry') }}</legend>
+          <div class="flex flex-wrap gap-2">
+            <label
+              v-for="choice in choices"
+              :key="choice.id"
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring"
+              :class="expiryId === choice.id ? 'border-primary/50 bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-muted'"
+            >
+              <input v-model="expiryId" type="radio" :name="`${formId}-expiry`" :value="choice.id" class="size-4 accent-primary" />
+              {{ expiryLabel(choice) }}
+            </label>
           </div>
+          <p v-if="maxLifetimeDays !== null" class="settings-hint">{{ t('apiKeys.create.expiryCapped', { count: maxLifetimeDays }) }}</p>
+        </fieldset>
 
-          <fieldset class="space-y-2">
-            <legend class="settings-label">{{ t('apiKeys.create.expiry') }}</legend>
-            <div class="flex flex-wrap gap-2">
-              <label
-                v-for="choice in choices"
-                :key="choice.id"
-                class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring"
-                :class="expiryId === choice.id ? 'border-primary/50 bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-muted'"
-              >
-                <input v-model="expiryId" type="radio" :name="`${formId}-expiry`" :value="choice.id" class="size-4 accent-primary" />
-                {{ expiryLabel(choice) }}
-              </label>
-            </div>
-            <p v-if="maxLifetimeDays !== null" class="settings-hint">{{ t('apiKeys.create.expiryCapped', { count: maxLifetimeDays }) }}</p>
-          </fieldset>
-
-          <fieldset class="space-y-2">
-            <legend class="settings-label">{{ t('apiKeys.create.access') }}</legend>
-            <div class="grid gap-2 sm:grid-cols-2">
-              <label
-                class="flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-ring"
-                :class="access === 'read' ? 'border-primary/50 bg-primary/10' : 'border-border hover:bg-muted'"
-              >
-                <input v-model="access" type="radio" :name="`${formId}-access`" value="read" class="mt-0.5 size-4 shrink-0 accent-primary" />
-                <span>
-                  <span class="block text-sm font-medium text-foreground">{{ t('apiKeys.access.read') }}</span>
-                  <span class="settings-hint block">{{ t('apiKeys.access.readHint') }}</span>
-                </span>
-              </label>
-              <label
-                class="flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-ring"
-                :class="access === 'write' ? 'border-primary/50 bg-primary/10' : 'border-border hover:bg-muted'"
-              >
-                <input v-model="access" type="radio" :name="`${formId}-access`" value="write" class="mt-0.5 size-4 shrink-0 accent-primary" />
-                <span>
-                  <span class="block text-sm font-medium text-foreground">{{ t('apiKeys.access.write') }}</span>
-                  <span class="settings-hint block">{{ t('apiKeys.access.writeHint') }}</span>
-                </span>
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset class="space-y-2">
-            <legend class="settings-label">{{ t('apiKeys.create.libraries') }}</legend>
-            <div class="space-y-1.5">
-              <label class="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
-                <input v-model="libraryMode" type="radio" :name="`${formId}-libraries`" value="all" class="size-4 accent-primary" />
-                {{ issuing ? t('apiKeys.create.librariesAllTheirs') : t('apiKeys.create.librariesAll') }}
-              </label>
-              <label
-                class="flex items-center gap-2.5 text-sm"
-                :class="admin ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer text-foreground'"
-              >
-                <input
-                  v-model="libraryMode"
-                  type="radio"
-                  :name="`${formId}-libraries`"
-                  value="some"
-                  :disabled="admin || libraries.length === 0"
-                  class="size-4 accent-primary"
-                />
-                {{ t('apiKeys.create.librariesSome') }}
-              </label>
-            </div>
-            <div v-if="libraryMode === 'some'" class="space-y-1.5 ps-6">
-              <div class="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border bg-background p-2">
-                <label
-                  v-for="library in libraries"
-                  :key="library.id"
-                  class="flex cursor-pointer items-center gap-2.5 rounded-xs px-1.5 py-1 text-sm text-foreground hover:bg-muted focus-within:ring-2 focus-within:ring-ring"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="selectedLibraries.has(library.id)"
-                    class="size-4 shrink-0 rounded-xs accent-primary"
-                    @change="toggleLibrary(library.id)"
-                  />
-                  <span class="min-w-0 truncate">{{ library.name }}</span>
-                </label>
-              </div>
-              <p class="settings-hint" :class="librariesValid ? '' : 'text-destructive'">
-                {{ librariesValid ? selectedLibrariesSummary : t('apiKeys.create.librariesRequired') }}
-              </p>
-            </div>
-          </fieldset>
-
-          <div v-if="ownerIsSuperuser" class="rounded-lg border border-border bg-muted p-3">
-            <label class="flex items-start gap-2.5" :class="libraryMode === 'some' ? 'cursor-not-allowed' : 'cursor-pointer'">
-              <input
-                v-model="admin"
-                type="checkbox"
-                :disabled="libraryMode === 'some'"
-                :aria-describedby="`${formId}-admin-hint`"
-                class="mt-0.5 size-4 shrink-0 rounded-xs accent-primary"
-              />
+        <fieldset class="space-y-2">
+          <legend class="settings-label">{{ t('apiKeys.create.access') }}</legend>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label
+              class="flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-ring"
+              :class="access === 'read' ? 'border-primary/50 bg-primary/10' : 'border-border hover:bg-muted'"
+            >
+              <input v-model="access" type="radio" :name="`${formId}-access`" value="read" class="mt-0.5 size-4 shrink-0 accent-primary" />
               <span>
-                <span class="block text-sm font-medium text-foreground">{{ t('apiKeys.create.admin') }}</span>
-                <span :id="`${formId}-admin-hint`" class="settings-hint block">
-                  {{ libraryMode === 'some' ? t('apiKeys.create.adminWithLibraries') : t('apiKeys.create.adminHint') }}
-                </span>
+                <span class="block text-sm font-medium text-foreground">{{ t('apiKeys.access.read') }}</span>
+                <span class="settings-hint block">{{ t('apiKeys.access.readHint') }}</span>
               </span>
             </label>
-            <p v-if="admin" role="note" class="mt-2 flex items-start gap-2 text-xs text-[var(--pill-warning)]">
-              <ShieldAlert :size="14" class="mt-px shrink-0" aria-hidden="true" />
-              <span>{{ t('apiKeys.create.adminWarning') }}</span>
+            <label
+              class="flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-ring"
+              :class="access === 'write' ? 'border-primary/50 bg-primary/10' : 'border-border hover:bg-muted'"
+            >
+              <input v-model="access" type="radio" :name="`${formId}-access`" value="write" class="mt-0.5 size-4 shrink-0 accent-primary" />
+              <span>
+                <span class="block text-sm font-medium text-foreground">{{ t('apiKeys.access.write') }}</span>
+                <span class="settings-hint block">{{ t('apiKeys.access.writeHint') }}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-2">
+          <legend class="settings-label">{{ t('apiKeys.create.libraries') }}</legend>
+          <div class="space-y-1.5">
+            <label class="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
+              <input v-model="libraryMode" type="radio" :name="`${formId}-libraries`" value="all" class="size-4 accent-primary" />
+              {{ issuing ? t('apiKeys.create.librariesAllTheirs') : t('apiKeys.create.librariesAll') }}
+            </label>
+            <label
+              class="flex items-center gap-2.5 text-sm"
+              :class="admin ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer text-foreground'"
+            >
+              <input
+                v-model="libraryMode"
+                type="radio"
+                :name="`${formId}-libraries`"
+                value="some"
+                :disabled="admin || libraries.length === 0"
+                class="size-4 accent-primary"
+              />
+              {{ t('apiKeys.create.librariesSome') }}
+            </label>
+          </div>
+          <div v-if="libraryMode === 'some'" class="space-y-1.5 ps-6">
+            <div class="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border bg-background p-2">
+              <label
+                v-for="library in libraries"
+                :key="library.id"
+                class="flex cursor-pointer items-center gap-2.5 rounded-xs px-1.5 py-1 text-sm text-foreground hover:bg-muted focus-within:ring-2 focus-within:ring-ring"
+              >
+                <input
+                  type="checkbox"
+                  :checked="selectedLibraries.has(library.id)"
+                  class="size-4 shrink-0 rounded-xs accent-primary"
+                  @change="toggleLibrary(library.id)"
+                />
+                <span class="min-w-0 truncate">{{ library.name }}</span>
+              </label>
+            </div>
+            <p class="settings-hint" :class="librariesValid ? '' : 'text-destructive'">
+              {{ librariesValid ? selectedLibrariesSummary : t('apiKeys.create.librariesRequired') }}
             </p>
           </div>
+        </fieldset>
 
-          <fieldset v-if="!admin" class="space-y-2">
-            <legend class="settings-label">{{ t('apiKeys.create.permissions') }}</legend>
-            <p class="settings-hint">{{ t('apiKeys.create.permissionsHint') }}</p>
-            <p v-if="!hasGrantablePermissions" class="text-sm text-muted-foreground">{{ t('apiKeys.create.noPermissions') }}</p>
-            <div v-else class="grid gap-2 sm:grid-cols-2">
-              <div v-for="group in permissionGroups" :key="group.id" class="rounded-lg border border-border px-3 pb-2 pt-1.5">
-                <p class="mb-1 text-xs font-semibold text-foreground">{{ group.label }}</p>
-                <label
-                  v-for="row in group.rows"
-                  :key="row.name"
-                  class="flex cursor-pointer items-start gap-2 rounded-xs py-1 focus-within:ring-2 focus-within:ring-ring"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="selectedPermissions.has(row.name)"
-                    class="mt-0.5 size-4 shrink-0 rounded-xs accent-primary"
-                    @change="togglePermission(row.name)"
-                  />
-                  <span class="text-sm leading-tight text-foreground">{{ row.label }}</span>
-                </label>
-              </div>
-            </div>
-          </fieldset>
-
-          <p v-if="error" role="alert" class="settings-error-state">{{ error }}</p>
-        </form>
-
-        <div class="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
-          <Button type="button" variant="outline" :disabled="busy" @click="handleCancel">{{ t('common.cancel') }}</Button>
-          <Button type="submit" :form="formId" :disabled="!canSubmit">
-            {{ busy ? t('apiKeys.create.creating') : issuing ? t('apiKeys.create.issueSubmit') : t('apiKeys.create.submit') }}
-          </Button>
+        <div v-if="ownerIsSuperuser" class="rounded-lg border border-border bg-muted p-3">
+          <label class="flex items-start gap-2.5" :class="libraryMode === 'some' ? 'cursor-not-allowed' : 'cursor-pointer'">
+            <input
+              v-model="admin"
+              type="checkbox"
+              :disabled="libraryMode === 'some'"
+              :aria-describedby="`${formId}-admin-hint`"
+              class="mt-0.5 size-4 shrink-0 rounded-xs accent-primary"
+            />
+            <span>
+              <span class="block text-sm font-medium text-foreground">{{ t('apiKeys.create.admin') }}</span>
+              <span :id="`${formId}-admin-hint`" class="settings-hint block">
+                {{ libraryMode === 'some' ? t('apiKeys.create.adminWithLibraries') : t('apiKeys.create.adminHint') }}
+              </span>
+            </span>
+          </label>
+          <p v-if="admin" role="note" class="mt-2 flex items-start gap-2 text-xs text-[var(--pill-warning)]">
+            <ShieldAlert :size="14" class="mt-px shrink-0" aria-hidden="true" />
+            <span>{{ t('apiKeys.create.adminWarning') }}</span>
+          </p>
         </div>
-      </DialogContent>
-    </DialogPortal>
+
+        <fieldset v-if="!admin" class="space-y-2">
+          <legend class="settings-label">{{ t('apiKeys.create.permissions') }}</legend>
+          <p class="settings-hint">{{ t('apiKeys.create.permissionsHint') }}</p>
+          <p v-if="!hasGrantablePermissions" class="text-sm text-muted-foreground">{{ t('apiKeys.create.noPermissions') }}</p>
+          <div v-else class="grid gap-2 sm:grid-cols-2">
+            <div v-for="group in permissionGroups" :key="group.id" class="rounded-lg border border-border px-3 pb-2 pt-1.5">
+              <p class="mb-1 text-xs font-semibold text-foreground">{{ group.label }}</p>
+              <label
+                v-for="row in group.rows"
+                :key="row.name"
+                class="flex cursor-pointer items-start gap-2 rounded-xs py-1 focus-within:ring-2 focus-within:ring-ring"
+              >
+                <input
+                  type="checkbox"
+                  :checked="selectedPermissions.has(row.name)"
+                  class="mt-0.5 size-4 shrink-0 rounded-xs accent-primary"
+                  @change="togglePermission(row.name)"
+                />
+                <span class="text-sm leading-tight text-foreground">{{ row.label }}</span>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <p v-if="error" role="alert" class="settings-error-state">{{ error }}</p>
+      </form>
+
+      <div class="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+        <Button type="button" variant="outline" :disabled="busy" @click="handleCancel">{{ t('common.cancel') }}</Button>
+        <Button type="submit" :form="formId" :disabled="!canSubmit">
+          {{ busy ? t('apiKeys.create.creating') : issuing ? t('apiKeys.create.issueSubmit') : t('apiKeys.create.submit') }}
+        </Button>
+      </div>
+    </DialogPanel>
   </DialogRoot>
 </template>

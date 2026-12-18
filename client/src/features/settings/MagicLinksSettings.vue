@@ -3,7 +3,8 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDate as formatLocaleDate } from '@/i18n/formatters'
 import { Plus, Trash2, Copy, Check, Link, Pause, Play, Info } from '@lucide/vue'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import { api } from '@/lib/api'
 import { copyToClipboard } from '@/lib/clipboard'
 import { useMagicLinks } from '@/features/settings/composables/useMagicLinks'
@@ -195,57 +196,51 @@ function isExpired(expiresAt: string | null | undefined): boolean {
   </p>
 
   <DialogRoot :open="showCreateForm" @update:open="handleCreateOpenChange">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-50 bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <DialogTitle class="text-lg font-semibold text-foreground">{{ t('settings.magicLinks.createDialog.title') }}</DialogTitle>
-        <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ t('settings.magicLinks.createDialog.description') }}</DialogDescription>
+    <DialogPanel layer="base" aria-modal="true" class="max-w-md p-6">
+      <DialogTitle class="text-lg font-semibold text-foreground">{{ t('settings.magicLinks.createDialog.title') }}</DialogTitle>
+      <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ t('settings.magicLinks.createDialog.description') }}</DialogDescription>
 
-        <form class="mt-4 space-y-3" @submit.prevent="handleCreate">
-          <div>
-            <label for="magic-link-account" class="mb-1 block text-sm font-medium text-foreground">
-              {{ t('settings.magicLinks.createDialog.sharedAccount') }}
-            </label>
-            <select id="magic-link-account" v-model="createUserId" class="select-field w-full">
-              <option :value="null" disabled>{{ t('settings.magicLinks.createDialog.selectAccount') }}</option>
-              <option v-for="u in sharedUsers" :key="u.id" :value="u.id">{{ u.name }} (@{{ u.username }})</option>
-            </select>
-          </div>
-          <div>
-            <label for="magic-link-label" class="mb-1 block text-sm font-medium text-foreground">
-              {{ t('settings.magicLinks.createDialog.label') }}
-            </label>
-            <input
-              id="magic-link-label"
-              v-model="createLabel"
-              type="text"
-              maxlength="100"
-              :placeholder="t('settings.magicLinks.createDialog.labelPlaceholder')"
-              class="input-field w-full"
-            />
-          </div>
-          <div>
-            <label for="magic-link-expires" class="mb-1 block text-sm font-medium text-foreground">
-              {{ t('settings.magicLinks.createDialog.expiresAt') }}
-              <span class="font-normal text-muted-foreground">{{ t('settings.magicLinks.createDialog.optional') }}</span>
-            </label>
-            <input id="magic-link-expires" v-model="createExpiresAt" type="datetime-local" class="input-field w-full" />
-          </div>
+      <form class="mt-4 space-y-3" @submit.prevent="handleCreate">
+        <div>
+          <label for="magic-link-account" class="mb-1 block text-sm font-medium text-foreground">
+            {{ t('settings.magicLinks.createDialog.sharedAccount') }}
+          </label>
+          <select id="magic-link-account" v-model="createUserId" class="select-field w-full">
+            <option :value="null" disabled>{{ t('settings.magicLinks.createDialog.selectAccount') }}</option>
+            <option v-for="u in sharedUsers" :key="u.id" :value="u.id">{{ u.name }} (@{{ u.username }})</option>
+          </select>
+        </div>
+        <div>
+          <label for="magic-link-label" class="mb-1 block text-sm font-medium text-foreground">
+            {{ t('settings.magicLinks.createDialog.label') }}
+          </label>
+          <input
+            id="magic-link-label"
+            v-model="createLabel"
+            type="text"
+            maxlength="100"
+            :placeholder="t('settings.magicLinks.createDialog.labelPlaceholder')"
+            class="input-field w-full"
+          />
+        </div>
+        <div>
+          <label for="magic-link-expires" class="mb-1 block text-sm font-medium text-foreground">
+            {{ t('settings.magicLinks.createDialog.expiresAt') }}
+            <span class="font-normal text-muted-foreground">{{ t('settings.magicLinks.createDialog.optional') }}</span>
+          </label>
+          <input id="magic-link-expires" v-model="createExpiresAt" type="datetime-local" class="input-field w-full" />
+        </div>
 
-          <p v-if="createError" role="alert" class="text-sm text-destructive">{{ createError }}</p>
+        <p v-if="createError" role="alert" class="text-sm text-destructive">{{ createError }}</p>
 
-          <div class="flex items-center justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" :disabled="creating" @click="closeCreateForm">{{ t('common.cancel') }}</Button>
-            <Button type="submit" :disabled="!canCreate">
-              {{ creating ? t('settings.magicLinks.createDialog.creating') : t('settings.magicLinks.createDialog.create') }}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <Button type="button" variant="outline" :disabled="creating" @click="closeCreateForm">{{ t('common.cancel') }}</Button>
+          <Button type="submit" :disabled="!canCreate">
+            {{ creating ? t('settings.magicLinks.createDialog.creating') : t('settings.magicLinks.createDialog.create') }}
+          </Button>
+        </div>
+      </form>
+    </DialogPanel>
   </DialogRoot>
 
   <!-- Active links -->

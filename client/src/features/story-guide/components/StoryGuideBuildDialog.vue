@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Loader2 } from '@lucide/vue'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 
 import { Button } from '@/components/ui/button'
 import { useStoryGuideStatus } from '../composables/useStoryGuideStatus'
@@ -144,58 +145,55 @@ function handleSettingsLink() {
 
 <template>
   <DialogRoot :open="true" @update:open="handleOpenChange">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        data-testid="story-guide-build-dialog"
-        class="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        @open-auto-focus="handleOpenAutoFocus"
-        @close-auto-focus="handleCloseAutoFocus"
-      >
-        <DialogTitle class="text-lg font-semibold text-foreground">{{ title }}</DialogTitle>
-        <p class="mt-0.5 truncate text-sm font-medium text-foreground" data-testid="story-guide-build-book">{{ bookTitle }}</p>
-        <div class="mt-3" aria-live="polite">
-          <DialogDescription class="flex items-start gap-2 text-sm text-muted-foreground" data-testid="story-guide-build-message">
-            <Loader2 v-if="view.kind === 'loading'" class="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            <span>{{ message }}</span>
-          </DialogDescription>
-          <p v-if="detail" class="mt-2 text-sm tabular-nums text-foreground" data-testid="story-guide-build-detail">{{ detail }}</p>
-          <p v-if="view.kind === 'refused' && view.settingsHint" class="mt-2 text-sm" data-testid="story-guide-build-settings">
-            <RouterLink
-              :to="{ name: 'settings-admin-ai' }"
-              class="text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              @click="handleSettingsLink"
-            >
-              {{ t('book.detail.storyGuide.settingsHint') }}
-            </RouterLink>
-          </p>
-        </div>
-        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" data-choice="cancel" :disabled="busy" @click="handleCancel">
-            {{ asking ? t('common.cancel') : t('common.close') }}
+    <DialogPanel
+      aria-modal="true"
+      data-testid="story-guide-build-dialog"
+      @open-auto-focus="handleOpenAutoFocus"
+      @close-auto-focus="handleCloseAutoFocus"
+      class="max-w-md p-6"
+    >
+      <DialogTitle class="text-lg font-semibold text-foreground">{{ title }}</DialogTitle>
+      <p class="mt-0.5 truncate text-sm font-medium text-foreground" data-testid="story-guide-build-book">{{ bookTitle }}</p>
+      <div class="mt-3" aria-live="polite">
+        <DialogDescription class="flex items-start gap-2 text-sm text-muted-foreground" data-testid="story-guide-build-message">
+          <Loader2 v-if="view.kind === 'loading'" class="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <span>{{ message }}</span>
+        </DialogDescription>
+        <p v-if="detail" class="mt-2 text-sm tabular-nums text-foreground" data-testid="story-guide-build-detail">{{ detail }}</p>
+        <p v-if="view.kind === 'refused' && view.settingsHint" class="mt-2 text-sm" data-testid="story-guide-build-settings">
+          <RouterLink
+            :to="{ name: 'settings-admin-ai' }"
+            class="text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            @click="handleSettingsLink"
+          >
+            {{ t('book.detail.storyGuide.settingsHint') }}
+          </RouterLink>
+        </p>
+      </div>
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="outline" data-choice="cancel" :disabled="busy" @click="handleCancel">
+          {{ asking ? t('common.cancel') : t('common.close') }}
+        </Button>
+        <template v-if="view.kind === 'offer'">
+          <Button v-if="view.canBuild" variant="outline" :disabled="busy" data-choice="build-instead" @click="handleBuildInstead">
+            {{ t('book.storyGuideBuild.buildInstead') }}
           </Button>
-          <template v-if="view.kind === 'offer'">
-            <Button v-if="view.canBuild" variant="outline" :disabled="busy" data-choice="build-instead" @click="handleBuildInstead">
-              {{ t('book.storyGuideBuild.buildInstead') }}
-            </Button>
-            <Button :disabled="busy" data-choice="use-offer" @click="handleUseOffer">
-              <Loader2 v-if="pending === 'useOffer'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              {{ t('book.detail.storyGuide.offer.use') }}
-            </Button>
-          </template>
-          <Button v-else-if="asking" :disabled="view.kind !== 'confirm' || busy" data-choice="build" @click="handleBuild">
-            <Loader2 v-if="pending === 'build'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            {{ t('book.detail.storyGuide.confirm.buildAction') }}
+          <Button :disabled="busy" data-choice="use-offer" @click="handleUseOffer">
+            <Loader2 v-if="pending === 'useOffer'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            {{ t('book.detail.storyGuide.offer.use') }}
           </Button>
-          <Button v-else-if="showsOpenBook" data-choice="open-book" @click="handleOpenBook">
-            {{ t('book.storyGuideBuild.openBook') }}
-          </Button>
-          <Button v-else-if="view.kind === 'failed'" data-choice="retry" @click="handleRetry">
-            {{ t('book.detail.storyGuide.actions.retry') }}
-          </Button>
-        </div>
-      </DialogContent>
-    </DialogPortal>
+        </template>
+        <Button v-else-if="asking" :disabled="view.kind !== 'confirm' || busy" data-choice="build" @click="handleBuild">
+          <Loader2 v-if="pending === 'build'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          {{ t('book.detail.storyGuide.confirm.buildAction') }}
+        </Button>
+        <Button v-else-if="showsOpenBook" data-choice="open-book" @click="handleOpenBook">
+          {{ t('book.storyGuideBuild.openBook') }}
+        </Button>
+        <Button v-else-if="view.kind === 'failed'" data-choice="retry" @click="handleRetry">
+          {{ t('book.detail.storyGuide.actions.retry') }}
+        </Button>
+      </div>
+    </DialogPanel>
   </DialogRoot>
 </template>

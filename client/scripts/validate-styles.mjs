@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { installedPaletteNames, palettePattern, paletteUtilities } from './palette-colours.mjs'
-import { themeAreaOf } from './theme-areas.mjs'
+import { HAND_BUILT_DIALOGS, themeAreaOf } from './theme-areas.mjs'
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url))
 const sourceDirectory = path.join(clientRoot, 'src')
@@ -87,6 +87,8 @@ async function sourceFiles(directory) {
 }
 
 const errors = []
+const DIRECT_DIALOG_CONTENT_PATTERN = /<DialogContent\b/
+const unseenHandBuiltDialogs = new Set(HAND_BUILT_DIALOGS)
 const unusedAllowances = new Set(ALLOWED.keys())
 
 for (const file of await sourceFiles(sourceDirectory)) {
@@ -132,6 +134,13 @@ for (const file of await sourceFiles(sourceDirectory)) {
     }
   }
 
+  if (!relativePath.startsWith('components/ui/') && DIRECT_DIALOG_CONTENT_PATTERN.test(source)) {
+    unseenHandBuiltDialogs.delete(relativePath)
+    if (!HAND_BUILT_DIALOGS.includes(relativePath)) {
+      errors.push(`${relativePath}: a dialog built on DialogContent - use components/ui/DialogPanel.vue.`)
+    }
+  }
+
   const area = themeAreaOf(relativePath)
   for (const [index, line] of lines.entries()) {
     for (const match of area ? line.matchAll(area.forbidden) : []) {
@@ -154,6 +163,10 @@ for (const file of await sourceFiles(sourceDirectory)) {
   }
 }
 
+for (const stalePath of unseenHandBuiltDialogs) {
+  errors.push(`${stalePath}: listed in HAND_BUILT_DIALOGS (scripts/theme-areas.mjs) but no longer builds its own dialog. Remove the entry.`)
+}
+
 for (const stalePath of unseenPaletteFiles) {
   errors.push(`${stalePath}: listed in palette-colour-baseline.json but no longer exists. Remove the entry.`)
 }
@@ -166,4 +179,4 @@ if (errors.length > 0) {
   throw new Error(`Style validation failed:\n${errors.join('\n')}`)
 }
 
-console.log('Validated style tokens, palette colours, modal backdrops, shared settings buttons and appearance areas')
+console.log('Validated style tokens, palette colours, modal backdrops, shared settings buttons, appearance areas and dialogs')

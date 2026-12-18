@@ -2,7 +2,8 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Copy, Download, Image, Loader2, X } from '@lucide/vue'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogClose, DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import { toast } from 'vue-sonner'
 import { READING_HISTORY_PAGE_SIZE_MAX, type ReadingHistoryItem, type ReadingHistorySummary } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
@@ -307,172 +308,170 @@ function segmentClass(active: boolean) {
 
 <template>
   <DialogRoot v-model:open="open">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
-      <DialogContent
-        aria-modal="true"
-        class="fixed inset-x-0 bottom-0 z-[70] flex max-h-[92svh] flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-xl focus-visible:outline-none md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[calc(100svh-3rem)] md:w-[min(calc(100%-2rem),1000px)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg"
-      >
-        <header class="flex items-start gap-4 border-b border-border px-4 py-4 md:px-6 md:py-5">
-          <span class="hidden size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary md:flex"
-            ><Image class="size-[18px]" aria-hidden="true"
-          /></span>
-          <div class="min-w-0">
-            <DialogTitle class="text-lg font-semibold text-foreground">{{ t('readingHistory.share.title') }}</DialogTitle>
-            <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ t('readingHistory.share.description') }}</DialogDescription>
-          </div>
-          <DialogClose
-            class="-me-2 -mt-1 ms-auto grid size-8 shrink-0 place-items-center rounded-md text-foreground hover:bg-muted"
-            :aria-label="t('readingHistory.share.close')"
-          >
-            <X class="size-4" aria-hidden="true" />
-          </DialogClose>
-        </header>
+    <DialogPanel
+      placement="sheet-on-phone"
+      aria-modal="true"
+      class="flex max-h-[92svh] flex-col overflow-hidden md:max-h-[calc(100svh-3rem)] md:w-[min(calc(100%-2rem),1000px)]"
+    >
+      <header class="flex items-start gap-4 border-b border-border px-4 py-4 md:px-6 md:py-5">
+        <span class="hidden size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary md:flex"
+          ><Image class="size-[18px]" aria-hidden="true"
+        /></span>
+        <div class="min-w-0">
+          <DialogTitle class="text-lg font-semibold text-foreground">{{ t('readingHistory.share.title') }}</DialogTitle>
+          <DialogDescription class="mt-1 text-sm text-muted-foreground">{{ t('readingHistory.share.description') }}</DialogDescription>
+        </div>
+        <DialogClose
+          class="-me-2 -mt-1 ms-auto grid size-8 shrink-0 place-items-center rounded-md text-foreground hover:bg-muted"
+          :aria-label="t('readingHistory.share.close')"
+        >
+          <X class="size-4" aria-hidden="true" />
+        </DialogClose>
+      </header>
 
-        <div class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_320px] md:overflow-hidden">
-          <div
-            class="relative grid min-h-[300px] place-items-center border-b border-border bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:18px_18px] p-4 md:min-h-[520px] md:border-e md:border-b-0 md:p-6"
-          >
-            <canvas
-              ref="canvas"
-              role="img"
-              :aria-label="accessibleSummary"
-              :width="size.width"
-              :height="size.height"
-              class="h-auto max-h-[min(42svh,560px)] w-auto max-w-full rounded-xl shadow-lg md:max-h-[min(60svh,560px)]"
-            />
-            <div v-if="loading" class="absolute inset-0 grid place-items-center bg-card/70" role="status">
-              <span class="flex items-center gap-2 text-sm text-foreground"
-                ><Loader2 class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{{ t('readingHistory.share.loading') }}</span
-              >
-            </div>
-            <p
-              v-else-if="failed"
-              class="absolute inset-0 grid place-items-center bg-card/90 p-6 text-center text-sm text-muted-foreground"
-              role="alert"
+      <div class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_320px] md:overflow-hidden">
+        <div
+          class="relative grid min-h-[300px] place-items-center border-b border-border bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:18px_18px] p-4 md:min-h-[520px] md:border-e md:border-b-0 md:p-6"
+        >
+          <canvas
+            ref="canvas"
+            role="img"
+            :aria-label="accessibleSummary"
+            :width="size.width"
+            :height="size.height"
+            class="h-auto max-h-[min(42svh,560px)] w-auto max-w-full rounded-xl shadow-lg md:max-h-[min(60svh,560px)]"
+          />
+          <div v-if="loading" class="absolute inset-0 grid place-items-center bg-card/70" role="status">
+            <span class="flex items-center gap-2 text-sm text-foreground"
+              ><Loader2 class="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{{ t('readingHistory.share.loading') }}</span
             >
-              {{ t('readingHistory.share.loadFailed') }}
-            </p>
           </div>
-
-          <div class="flex flex-col gap-4 p-4 md:overflow-y-auto md:p-6">
-            <fieldset>
-              <legend class="mb-1.5 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-                {{ t('readingHistory.share.period') }}
-              </legend>
-              <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
-                <button
-                  v-for="value in PERIODS"
-                  :key="value"
-                  type="button"
-                  :class="segmentClass(period === value)"
-                  :aria-pressed="period === value"
-                  @click="handlePeriod(value)"
-                >
-                  {{ periodOptionLabel(value) }}
-                </button>
-              </div>
-              <p class="mt-1.5 text-[11.5px] text-muted-foreground">
-                {{ t('readingHistory.share.periodSummary', { period: periodLabel, count: periodReads.length }) }}
-              </p>
-            </fieldset>
-            <fieldset>
-              <legend class="mb-1.5 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-                {{ t('readingHistory.share.shape') }}
-              </legend>
-              <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
-                <button
-                  v-for="value in SHAPES"
-                  :key="value"
-                  type="button"
-                  :class="segmentClass(shape === value)"
-                  :aria-pressed="shape === value"
-                  @click="handleShape(value)"
-                >
-                  {{ t(`readingHistory.share.shapes.${value}.name`) }}
-                </button>
-              </div>
-              <p class="mt-1.5 text-[11.5px] text-muted-foreground">{{ t(`readingHistory.share.shapes.${shape}.hint`) }}</p>
-            </fieldset>
-            <fieldset>
-              <legend class="mb-1.5 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-                {{ t('readingHistory.share.look') }}
-              </legend>
-              <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
-                <button
-                  v-for="value in LOOKS"
-                  :key="value"
-                  type="button"
-                  :class="segmentClass(look === value)"
-                  :aria-pressed="look === value"
-                  @click="handleLook(value)"
-                >
-                  {{ t(`readingHistory.share.looks.${value}`) }}
-                </button>
-              </div>
-            </fieldset>
-            <fieldset class="flex flex-col">
-              <legend class="mb-1 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-                {{ t('readingHistory.share.show') }}
-              </legend>
-              <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm text-foreground">
-                <input type="checkbox" class="peer sr-only" :checked="showTitles" @change="handleToggleTitles" />
-                <span
-                  class="grid size-4 shrink-0 place-items-center rounded-xs border peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-                  :class="showTitles ? 'border-primary bg-primary' : 'border-border'"
-                  aria-hidden="true"
-                >
-                  <Check v-if="showTitles" class="size-2.5 text-primary-foreground" :stroke-width="3" />
-                </span>
-                {{ t('readingHistory.share.titles') }}
-              </label>
-              <label class="flex min-h-8 cursor-pointer items-start gap-2.5 py-1 text-sm text-foreground">
-                <input type="checkbox" class="peer sr-only" :checked="showRereads" @change="handleToggleRereads" />
-                <span
-                  class="mt-0.5 grid size-4 shrink-0 place-items-center rounded-xs border peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-                  :class="showRereads ? 'border-primary bg-primary' : 'border-border'"
-                  aria-hidden="true"
-                >
-                  <Check v-if="showRereads" class="size-2.5 text-primary-foreground" :stroke-width="3" />
-                </span>
-                <span
-                  >{{ t('readingHistory.share.rereads')
-                  }}<span class="block text-[11.5px] leading-4 text-muted-foreground">{{ t('readingHistory.share.rereadsHint') }}</span></span
-                >
-              </label>
-              <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm text-foreground">
-                <input type="checkbox" class="peer sr-only" :checked="showRatings" @change="handleToggleRatings" />
-                <span
-                  class="grid size-4 shrink-0 place-items-center rounded-xs border peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-                  :class="showRatings ? 'border-primary bg-primary' : 'border-border'"
-                  aria-hidden="true"
-                >
-                  <Check v-if="showRatings" class="size-2.5 text-primary-foreground" :stroke-width="3" />
-                </span>
-                {{ t('readingHistory.share.ratings') }}
-              </label>
-            </fieldset>
-          </div>
+          <p
+            v-else-if="failed"
+            class="absolute inset-0 grid place-items-center bg-card/90 p-6 text-center text-sm text-muted-foreground"
+            role="alert"
+          >
+            {{ t('readingHistory.share.loadFailed') }}
+          </p>
         </div>
 
-        <footer class="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 md:px-6">
-          <span class="text-[11.5px] text-muted-foreground max-md:hidden">{{
-            t('readingHistory.share.fileHint', { shape: t(`readingHistory.share.shapes.${shape}.name`), width: size.width, height: size.height })
-          }}</span>
-          <span class="flex-1" aria-hidden="true" />
-          <DialogClose as-child>
-            <Button variant="ghost" class="max-md:flex-1">{{ t('common.cancel') }}</Button>
-          </DialogClose>
-          <Button v-if="canCopy" variant="outline" class="max-md:flex-1" :disabled="loading || failed || busy !== null" @click="handleCopy">
-            <Loader2 v-if="busy === 'copy'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            <Copy v-else aria-hidden="true" />{{ t('readingHistory.share.copy') }}
-          </Button>
-          <Button class="max-md:flex-1" :disabled="loading || failed || busy !== null" @click="handleSave">
-            <Loader2 v-if="busy === 'save'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            <Download v-else aria-hidden="true" />{{ t('readingHistory.share.save') }}
-          </Button>
-        </footer>
-      </DialogContent>
-    </DialogPortal>
+        <div class="flex flex-col gap-4 p-4 md:overflow-y-auto md:p-6">
+          <fieldset>
+            <legend class="mb-1.5 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+              {{ t('readingHistory.share.period') }}
+            </legend>
+            <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
+              <button
+                v-for="value in PERIODS"
+                :key="value"
+                type="button"
+                :class="segmentClass(period === value)"
+                :aria-pressed="period === value"
+                @click="handlePeriod(value)"
+              >
+                {{ periodOptionLabel(value) }}
+              </button>
+            </div>
+            <p class="mt-1.5 text-[11.5px] text-muted-foreground">
+              {{ t('readingHistory.share.periodSummary', { period: periodLabel, count: periodReads.length }) }}
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend class="mb-1.5 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+              {{ t('readingHistory.share.shape') }}
+            </legend>
+            <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
+              <button
+                v-for="value in SHAPES"
+                :key="value"
+                type="button"
+                :class="segmentClass(shape === value)"
+                :aria-pressed="shape === value"
+                @click="handleShape(value)"
+              >
+                {{ t(`readingHistory.share.shapes.${value}.name`) }}
+              </button>
+            </div>
+            <p class="mt-1.5 text-[11.5px] text-muted-foreground">{{ t(`readingHistory.share.shapes.${shape}.hint`) }}</p>
+          </fieldset>
+          <fieldset>
+            <legend class="mb-1.5 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+              {{ t('readingHistory.share.look') }}
+            </legend>
+            <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
+              <button
+                v-for="value in LOOKS"
+                :key="value"
+                type="button"
+                :class="segmentClass(look === value)"
+                :aria-pressed="look === value"
+                @click="handleLook(value)"
+              >
+                {{ t(`readingHistory.share.looks.${value}`) }}
+              </button>
+            </div>
+          </fieldset>
+          <fieldset class="flex flex-col">
+            <legend class="mb-1 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+              {{ t('readingHistory.share.show') }}
+            </legend>
+            <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm text-foreground">
+              <input type="checkbox" class="peer sr-only" :checked="showTitles" @change="handleToggleTitles" />
+              <span
+                class="grid size-4 shrink-0 place-items-center rounded-xs border peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                :class="showTitles ? 'border-primary bg-primary' : 'border-border'"
+                aria-hidden="true"
+              >
+                <Check v-if="showTitles" class="size-2.5 text-primary-foreground" :stroke-width="3" />
+              </span>
+              {{ t('readingHistory.share.titles') }}
+            </label>
+            <label class="flex min-h-8 cursor-pointer items-start gap-2.5 py-1 text-sm text-foreground">
+              <input type="checkbox" class="peer sr-only" :checked="showRereads" @change="handleToggleRereads" />
+              <span
+                class="mt-0.5 grid size-4 shrink-0 place-items-center rounded-xs border peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                :class="showRereads ? 'border-primary bg-primary' : 'border-border'"
+                aria-hidden="true"
+              >
+                <Check v-if="showRereads" class="size-2.5 text-primary-foreground" :stroke-width="3" />
+              </span>
+              <span
+                >{{ t('readingHistory.share.rereads')
+                }}<span class="block text-[11.5px] leading-4 text-muted-foreground">{{ t('readingHistory.share.rereadsHint') }}</span></span
+              >
+            </label>
+            <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm text-foreground">
+              <input type="checkbox" class="peer sr-only" :checked="showRatings" @change="handleToggleRatings" />
+              <span
+                class="grid size-4 shrink-0 place-items-center rounded-xs border peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                :class="showRatings ? 'border-primary bg-primary' : 'border-border'"
+                aria-hidden="true"
+              >
+                <Check v-if="showRatings" class="size-2.5 text-primary-foreground" :stroke-width="3" />
+              </span>
+              {{ t('readingHistory.share.ratings') }}
+            </label>
+          </fieldset>
+        </div>
+      </div>
+
+      <footer class="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 md:px-6">
+        <span class="text-[11.5px] text-muted-foreground max-md:hidden">{{
+          t('readingHistory.share.fileHint', { shape: t(`readingHistory.share.shapes.${shape}.name`), width: size.width, height: size.height })
+        }}</span>
+        <span class="flex-1" aria-hidden="true" />
+        <DialogClose as-child>
+          <Button variant="ghost" class="max-md:flex-1">{{ t('common.cancel') }}</Button>
+        </DialogClose>
+        <Button v-if="canCopy" variant="outline" class="max-md:flex-1" :disabled="loading || failed || busy !== null" @click="handleCopy">
+          <Loader2 v-if="busy === 'copy'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <Copy v-else aria-hidden="true" />{{ t('readingHistory.share.copy') }}
+        </Button>
+        <Button class="max-md:flex-1" :disabled="loading || failed || busy !== null" @click="handleSave">
+          <Loader2 v-if="busy === 'save'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <Download v-else aria-hidden="true" />{{ t('readingHistory.share.save') }}
+        </Button>
+      </footer>
+    </DialogPanel>
   </DialogRoot>
 </template>

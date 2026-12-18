@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogDescription, DialogRoot, DialogTitle } from 'reka-ui'
+import DialogPanel from '@/components/ui/DialogPanel.vue'
 import { Permission, type CreateReadAloudJobRequest } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -78,21 +79,15 @@ async function handleCreate(input: CreateReadAloudJobRequest) {
     @create="handleCreate"
   />
   <DialogRoot v-else open @update:open="handleOpenChange">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        @close-auto-focus="handleCloseAutoFocus"
-      >
-        <DialogTitle class="text-lg font-semibold text-foreground">{{ t('book.actions.createReadAloud') }}</DialogTitle>
-        <DialogDescription class="mt-2 text-sm text-muted-foreground">
-          <span v-if="request.title" class="mb-1 block break-words font-medium text-foreground">{{ request.title }}</span>
-          <span role="status">{{ t(message) }}</span>
-        </DialogDescription>
-        <div class="mt-5 flex justify-end">
-          <Button variant="outline" @click="handleClose">{{ t('common.close') }}</Button>
-        </div>
-      </DialogContent>
-    </DialogPortal>
+    <DialogPanel @close-auto-focus="handleCloseAutoFocus" class="max-w-md p-6">
+      <DialogTitle class="text-lg font-semibold text-foreground">{{ t('book.actions.createReadAloud') }}</DialogTitle>
+      <DialogDescription class="mt-2 text-sm text-muted-foreground">
+        <span v-if="request.title" class="mb-1 block break-words font-medium text-foreground">{{ request.title }}</span>
+        <span role="status">{{ t(message) }}</span>
+      </DialogDescription>
+      <div class="mt-5 flex justify-end">
+        <Button variant="outline" @click="handleClose">{{ t('common.close') }}</Button>
+      </div>
+    </DialogPanel>
   </DialogRoot>
 </template>
