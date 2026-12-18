@@ -96,6 +96,22 @@ describe('ReadAlongPairsView', () => {
     expect(api.deleteReadAlongFile).not.toHaveBeenCalled()
   })
 
+  it('counts exact matches once while a count is on its way, however often the button is pressed', async () => {
+    let answer!: (value: { paired: number; skipped: number }) => void
+    api.acceptExact.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await mountView()
+    const button = wrapper.get('[data-testid="read-along-accept-exact"]')
+
+    await button.trigger('click')
+    await button.trigger('click')
+    expect(api.acceptExact).toHaveBeenCalledTimes(1)
+    expect(button.attributes('disabled')).toBeDefined()
+
+    answer({ paired: 3, skipped: 0 })
+    await flushPromises()
+    expect(button.attributes('disabled')).toBeUndefined()
+  })
+
   it('opens the pair sheet for ?book= and the create dialog for a row', async () => {
     const { wrapper, router } = await mountView('/tools/read-along?book=2238')
 

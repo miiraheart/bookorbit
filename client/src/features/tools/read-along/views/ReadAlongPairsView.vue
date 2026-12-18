@@ -169,7 +169,9 @@ function handleSheetChanged(): void {
 
 async function handleAskExact(): Promise<void> {
   try {
-    exactCount.value = await list.countExact()
+    const count = await list.countExact()
+    if (count === null) return
+    exactCount.value = count
     exactConfirmOpen.value = true
   } catch (reason) {
     toast.error(errorMessage(reason, 'tools.readAlong.errors.list'))
@@ -212,7 +214,12 @@ function handleCancelExact(): void {
           <option v-for="library in libraries" :key="library.id" :value="String(library.id)">{{ library.name }}</option>
         </Select>
       </label>
-      <Button size="sm" :disabled="list.accepting.value || list.loading.value" data-testid="read-along-accept-exact" @click="handleAskExact">
+      <Button
+        size="sm"
+        :disabled="list.accepting.value || list.counting.value || list.loading.value"
+        data-testid="read-along-accept-exact"
+        @click="handleAskExact"
+      >
         <CheckCheck aria-hidden="true" />{{ t('tools.readAlong.acceptExact.action') }}
       </Button>
     </section>

@@ -18,6 +18,7 @@ export function useReadAlongList() {
   const loaded = ref(false)
   const error = ref<string | null>(null)
   const accepting = ref(false)
+  const counting = ref(false)
 
   const totalPages = computed(() => Math.max(1, Math.ceil(total.value / READ_ALONG_PAGE_SIZE)))
 
@@ -75,9 +76,16 @@ export function useReadAlongList() {
     return fetchList()
   }
 
-  async function countExact(): Promise<number> {
-    const result = await acceptExact(libraryId.value, true)
-    return result.paired
+  /** Null while a count is already on its way. */
+  async function countExact(): Promise<number | null> {
+    if (counting.value) return null
+    counting.value = true
+    try {
+      const result = await acceptExact(libraryId.value, true)
+      return result.paired
+    } finally {
+      counting.value = false
+    }
   }
 
   async function pairAllExact(): Promise<{ paired: number; skipped: number } | null> {
@@ -109,6 +117,7 @@ export function useReadAlongList() {
     loaded,
     error,
     accepting,
+    counting,
     fetchList,
     setStatus,
     setLibrary,
