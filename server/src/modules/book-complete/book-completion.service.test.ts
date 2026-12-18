@@ -290,6 +290,25 @@ describe('BookCompletionService', () => {
       expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
     });
 
+    it('pauses, not fails, when the queued read-along is refused after the right was removed, and builds again once it is back', async () => {
+      const state = { requests: available, linked: true, paired: 10, job: null as { id: string; status: string } | null, user: USER as RequestUser | null };
+      const { service, builds, rows } = setup(state);
+      rows.set(1, row({ state: 'pairing' }));
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'building', readAlongJobId: 'job-1' });
+
+      state.user = REQUEST_ONLY;
+      state.job = { id: 'job-1', status: 'failed' };
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG', readAlongJobId: 'job-1' });
+
+      state.user = USER;
+      builds.build.mockReturnValueOnce({ id: 'job-2' });
+      await service.advance(rows.get(1)!);
+      expect(builds.build).toHaveBeenCalledTimes(2);
+      expect(rows.get(1)).toMatchObject({ state: 'building', reason: null, readAlongJobId: 'job-2' });
+    });
+
     it('carries on once the right is granted, without waiting out the retry clock', async () => {
       const state = { requests: available, linked: true, user: REQUEST_ONLY as RequestUser | null };
       const { service, pairs, rows } = setup(state);

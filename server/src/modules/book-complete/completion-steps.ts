@@ -30,6 +30,8 @@ export interface CompletionSnapshot {
   linkSkip: LinkSkip | null;
   /** The requester may pair books and build read-alongs by hand. */
   mayReadAlong: boolean;
+  /** The last pass paused this for a missing read-along right. */
+  pausedForReadAlongRight: boolean;
   now: Date;
 }
 
@@ -122,6 +124,12 @@ function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audioboo
     case 'queued':
     case 'processing':
       return { kind: 'settle', state: 'building', reason: note, jobId: job.id };
+    case 'failed':
+      // The worker refuses a queued job whose requester lost the right; that is the pause, not the end,
+      // and the read-along is queued again once the right comes back.
+      if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: job.id };
+      if (snapshot.pausedForReadAlongRight) return { kind: 'build', ebookBookId, audiobookBookId, note };
+      return { kind: 'settle', state: 'failed', reason: 'READ_ALONG_FAILED', jobId: job.id };
     default:
       return { kind: 'settle', state: 'failed', reason: `READ_ALONG_${job.status.toUpperCase()}`, jobId: job.id };
   }

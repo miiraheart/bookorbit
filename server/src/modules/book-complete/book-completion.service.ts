@@ -265,6 +265,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
           : null,
       // Without an account no right is read: the steps that need one stop at the account check.
       mayReadAlong: user === null || canGenerateReadAlong(user),
+      pausedForReadAlongRight: row.state === 'attention' && row.reason === NO_PERMISSION_READ_ALONG,
       now: this.now(),
     };
   }
