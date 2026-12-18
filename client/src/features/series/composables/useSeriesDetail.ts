@@ -19,7 +19,9 @@ export function useSeriesDetail(seriesId: Ref<number | null>) {
   const error = ref<string | null>(null)
   const notFound = ref(false)
 
-  const sort = ref<SeriesBookSort>('readingOrder')
+  const sort = ref<SeriesBookSort>('seriesIndex')
+  /** Series order follows this reader's own moves unless they switch to plain series order. */
+  const inReadingOrder = ref(true)
   const order = ref<SortDirection>('asc')
   const libraryId = ref<number | null>(null)
   /** The kind tab: volumes or chapters, or null for every book. */
@@ -79,7 +81,7 @@ export function useSeriesDetail(seriesId: Ref<number | null>) {
       const data = await fetchSeriesBooks(currentSeriesId, {
         page: requestPage,
         size: PAGE_SIZE,
-        sort: sort.value,
+        sort: sort.value === 'seriesIndex' && inReadingOrder.value ? 'readingOrder' : sort.value,
         order: order.value,
         libraryId: libraryId.value,
         collapseLinked: true,
@@ -113,6 +115,7 @@ export function useSeriesDetail(seriesId: Ref<number | null>) {
     notFound,
     hasMore,
     sort,
+    inReadingOrder,
     order,
     libraryId,
     unit,

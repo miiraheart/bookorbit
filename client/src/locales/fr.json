@@ -16266,8 +16266,7 @@
       "sort": {
         "seriesOrder": "Commande de série",
         "title": "Titre",
-        "recentlyAdded": "Récemment ajouté",
-        "readingOrder": "Votre ordre de lecture"
+        "recentlyAdded": "Récemment ajouté"
       },
       "order": {
         "ascending": "Ascendant",
@@ -16373,7 +16372,8 @@
       "afterHint": "N'importe quel numéro de la série, même un tome que vous n'avez pas, par exemple 10 ou 3.5.",
       "onlyYou": "Seul votre ordre change. Les autres lecteurs gardent le leur.",
       "saved": "Ordre de lecture enregistré",
-      "saveFailed": "L'ordre de lecture n'a pas pu être enregistré."
+      "saveFailed": "L'ordre de lecture n'a pas pu être enregistré.",
+      "toggle": "Votre ordre de lecture"
     }
   },
   "smartScope": {

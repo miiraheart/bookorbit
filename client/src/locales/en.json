@@ -16772,8 +16772,7 @@
       "sort": {
         "seriesOrder": "Series Order",
         "title": "Title",
-        "recentlyAdded": "Recently Added",
-        "readingOrder": "Your Reading Order"
+        "recentlyAdded": "Recently Added"
       },
       "order": {
         "ascending": "Ascending",
@@ -16879,7 +16878,8 @@
       "afterHint": "Any number in the series, even a book you do not own, such as 10 or 3.5.",
       "onlyYou": "Only your order changes. Other readers keep theirs.",
       "saved": "Reading order saved",
-      "saveFailed": "The reading order could not be saved."
+      "saveFailed": "The reading order could not be saved.",
+      "toggle": "Your reading order"
     }
   },
   "smartScope": {

@@ -100,6 +100,7 @@ const {
   notFound,
   hasMore,
   sort,
+  inReadingOrder,
   order,
   libraryId,
   unit,
@@ -283,6 +284,10 @@ function handleBookUpdate(updated: BookCard) {
   if (idx !== -1) books.value = books.value.map((b, i) => (i === idx ? updated : b))
 }
 
+function handleReadingOrderUpdate(value: boolean) {
+  inReadingOrder.value = value
+}
+
 function handleGroupByMediaUpdate(value: boolean) {
   groupByMedia.value = value
   saveGroupByMediaPreference(value)
@@ -296,10 +301,9 @@ function goBack() {
   void router.push({ name: 'series' })
 }
 
-const BOOK_SORT_FIELDS: SeriesBookSort[] = ['readingOrder', 'seriesIndex', 'title', 'addedAt']
+const BOOK_SORT_FIELDS: SeriesBookSort[] = ['seriesIndex', 'title', 'addedAt']
 
 const bookSortLabels = computed<Record<SeriesBookSort, string>>(() => ({
-  readingOrder: t('series.detail.sort.readingOrder'),
   seriesIndex: t('series.detail.sort.seriesOrder'),
   title: t('series.detail.sort.title'),
   addedAt: t('series.detail.sort.recentlyAdded'),
@@ -533,7 +537,7 @@ watch(
   { immediate: true },
 )
 
-watch([sort, order, libraryId, unit], () => {
+watch([sort, inReadingOrder, order, libraryId, unit], () => {
   void loadBooks({ reset: true, keepPreviousData: true })
 })
 
@@ -759,7 +763,7 @@ defineOptions({ name: 'SeriesDetailView' })
                     :dir="order"
                     :fields="BOOK_SORT_FIELDS"
                     :labels="bookSortLabels"
-                    default-field="readingOrder"
+                    default-field="seriesIndex"
                     default-dir="asc"
                     @change="handleBookSort"
                   />
@@ -774,6 +778,19 @@ defineOptions({ name: 'SeriesDetailView' })
                     :selecting="bulkSelection.selecting.value"
                     @start="bulkSelection.start"
                     @stop="bulkSelection.stop"
+                  />
+                </div>
+
+                <div
+                  v-if="sort === 'seriesIndex'"
+                  class="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input px-2.5 text-sm sm:w-auto"
+                >
+                  <span class="whitespace-nowrap text-muted-foreground">{{ t('series.readingOrder.toggle') }}</span>
+                  <ToggleSwitch
+                    :model-value="inReadingOrder"
+                    :aria-label="t('series.readingOrder.toggle')"
+                    data-testid="series-reading-order-toggle"
+                    @update:model-value="handleReadingOrderUpdate"
                   />
                 </div>
 

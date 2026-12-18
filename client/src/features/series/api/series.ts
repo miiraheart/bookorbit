@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 import type { SeriesBooksPage, SeriesPage, SeriesReadingOrderState, SeriesUnitClass, SetSeriesReadingOrderPayload } from '@bookorbit/types'
-import type { CompletionStatus, SeriesBookSort, SeriesListSort, SortDirection } from '../types/series'
+import type { CompletionStatus, SeriesBookRequestSort, SeriesListSort, SortDirection } from '../types/series'
 
 type ListSeriesParams = {
   q?: string
@@ -16,7 +16,7 @@ type ListSeriesParams = {
 type ListSeriesBooksParams = {
   page: number
   size: number
-  sort: SeriesBookSort
+  sort: SeriesBookRequestSort
   order: SortDirection
   libraryId?: number | null
   /** Folds linked editions into one card. Servers without editions support reject it. */
