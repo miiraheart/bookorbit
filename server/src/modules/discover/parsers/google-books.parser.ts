@@ -37,7 +37,8 @@ export function parseGoogleVolumes(body: string, now: number, maxAgeDays: number
   return (items as { volumeInfo?: VolumeInfo }[]).flatMap(({ volumeInfo: info }) => {
     const isbn = info?.industryIdentifiers?.find((id) => id.type === 'ISBN_13')?.identifier;
     // A day may come with a time of day ("2026-10-07T00:00:00+02:00"): the day is what counts.
-    const date = typeof info?.publishedDate === 'string' ? info.publishedDate.replace(/^(\d{4}-\d{2}-\d{2})T[\d:.]+(Z|[+-]\d{2}:?\d{2})?$/, '$1') : '';
+    const date =
+      typeof info?.publishedDate === 'string' ? info.publishedDate.replace(/^(\d{4}-\d{2}-\d{2})T[\d:.]+(Z|[+-]\d{2}:?\d{2})?$/, '$1') : '';
     const title = typeof info?.title === 'string' ? squash(info.title) : '';
     if (typeof isbn !== 'string' || !isFrenchIsbn(isbn) || !title || !/^\d{4}-\d{2}(-\d{2})?$/.test(date)) return [];
     const published = Date.parse(date.length === 7 ? `${date}-01` : date);

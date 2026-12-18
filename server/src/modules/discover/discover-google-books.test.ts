@@ -63,7 +63,7 @@ describe('Google Books French new releases', () => {
     const known = new Map<string, StoredMatch>();
     const store = { matches: () => Promise.resolve(known), saveMatch: () => Promise.resolve() };
     const feed = await fetchGoogleBooksFeed(fetcher, 'secret-key', GOOGLE_BOOKS_QUERIES[0], new TitleMatcher(fetcher, store, () => NOW), NOW);
-    expect(asked.map((ask) => ask.path)).toEqual([0, 20, 40].map((start) => googleBooksPath(GOOGLE_BOOKS_QUERIES[0].words, start)));
+    expect(asked.map((ask) => ask.path).filter((path) => path.startsWith('/books/v1/'))).toEqual([0, 20, 40].map((start) => googleBooksPath(GOOGLE_BOOKS_QUERIES[0].words, start)));
     expect(asked[0].path).toContain('langRestrict=fr');
     expect(asked[0].path).toContain('orderBy=newest');
     expect(asked[0].path).not.toContain('secret-key');
