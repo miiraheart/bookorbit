@@ -323,7 +323,7 @@ function handleRowAuxClick(event: MouseEvent) {
           :is-comic="isComic"
           :style="{ aspectRatio: coverAspectRatio }"
         >
-          <img :src="collapsedCoverSrc(bookId)" class="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" alt="" />
+          <BookCoverArtwork :src="collapsedCoverSrc(bookId)" :has-cover="true" title="" :seed="`series-${bookId}`" mode="fill-crop" :spine="false" />
         </BookCoverSurface>
       </template>
       <BookCoverSurface

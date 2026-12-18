@@ -6,6 +6,7 @@ import type { BookRequestReview, BookRequestReviewFile, BookRequestVerificationR
 import { formatLanguageName, formatList, formatNumber } from '@/i18n/formatters'
 import { formatBytes } from '@/lib/formatting'
 import RequestDrawerSection from './RequestDrawerSection.vue'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const props = defineProps<{
   review: BookRequestReview
@@ -181,13 +182,17 @@ function fileDetail(file: BookRequestReviewFile): string {
         <template v-if="editionRows.length || showCover">
           <p class="mt-3.5 mb-1.5 text-xs font-semibold text-foreground">{{ t('bookRequests.review.editionTitle') }}</p>
           <div class="flex items-start gap-3">
-            <img
-              v-if="showCover"
-              :src="coverUrl ?? undefined"
-              :alt="t('bookRequests.review.importedCover')"
-              class="h-[60px] w-10 shrink-0 rounded-xs border border-border object-cover"
-              @error="handleCoverError"
-            />
+            <span v-if="showCover" class="relative block h-[60px] w-10 shrink-0 overflow-hidden rounded-xs border border-border">
+              <BookCoverArtwork
+                :src="coverUrl ?? null"
+                :has-cover="true"
+                :title="null"
+                :alt="t('bookRequests.review.importedCover')"
+                :seed="coverUrl ?? 'imported'"
+                :spine="false"
+                @error="handleCoverError"
+              />
+            </span>
             <dl v-if="editionRows.length" class="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-2 @min-[30rem]:grid-cols-4">
               <div v-for="row in editionRows" :key="row.key" class="min-w-0">
                 <dt class="text-xs text-muted-foreground">{{ row.label }}</dt>

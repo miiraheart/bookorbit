@@ -48,7 +48,7 @@ function handleDecide(use: boolean) {
     @close="queue.close"
   >
     <template v-if="item" #picture>
-      <AiJobCover :src="item.book?.image ?? null" class="mt-px h-9 w-6 rounded-[3px]" :icon-size="12" />
+      <AiJobCover :src="item.book?.image ?? null" class="mt-px h-9 w-6 rounded-[3px]" />
     </template>
     <template v-if="several && position" #tools>
       <div class="flex shrink-0 items-center gap-0.5 text-[12.5px] whitespace-nowrap text-muted-foreground">

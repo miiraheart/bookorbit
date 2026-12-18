@@ -50,14 +50,14 @@ describe('ChaptersHeroBar', () => {
       }),
     )
 
-    expect(cover.attributes('src')).toContain('medium=audio')
+    expect(cover.get('img').attributes('src')).toContain('medium=audio')
     expect(cover.attributes('style')).toContain('aspect-ratio: 1')
   })
 
   it('falls back to the usual cover, framed as the server frames it', async () => {
     const cover = await mountHero(book({}))
 
-    expect(cover.attributes('src')).not.toContain('medium=')
+    expect(cover.get('img').attributes('src')).not.toContain('medium=')
     expect(Number(/aspect-ratio: ([\d.]+)/.exec(cover.attributes('style') ?? '')?.[1])).toBeCloseTo(2 / 3)
   })
 

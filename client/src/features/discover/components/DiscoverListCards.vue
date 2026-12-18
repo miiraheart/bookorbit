@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverScroller from './DiscoverScroller.vue'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 /**
  * Public lists as cards: a four-cover collage, the list's name, its size and its voters. Each opens inside the
@@ -14,7 +15,11 @@ import DiscoverScroller from './DiscoverScroller.vue'
 const props = defineProps<{ lists: DiscoverListCard[]; grid?: boolean; lang?: DiscoverLanguageFilter }>()
 
 const hidden = useDiscoverHidden()
-const listTo = (list: DiscoverListCard) => ({ name: 'discover-list', params: { id: list.id }, query: props.lang && props.lang !== 'all' ? { lang: props.lang } : {} })
+const listTo = (list: DiscoverListCard) => ({
+  name: 'discover-list',
+  params: { id: list.id },
+  query: props.lang && props.lang !== 'all' ? { lang: props.lang } : {},
+})
 
 const { t } = useI18n()
 function dt(key: string, params: Record<string, unknown> = {}): string {
@@ -24,7 +29,13 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 
 <template>
   <component :is="grid ? 'ul' : DiscoverScroller" :class="grid ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' : undefined">
-    <li v-for="list in lists" :key="list.id" class="relative" :class="grid ? '' : 'w-44 shrink-0 snap-start sm:w-52'" data-testid="discover-list-card">
+    <li
+      v-for="list in lists"
+      :key="list.id"
+      class="relative"
+      :class="grid ? '' : 'w-44 shrink-0 snap-start sm:w-52'"
+      data-testid="discover-list-card"
+    >
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <button
@@ -38,13 +49,20 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" :collision-padding="8">
           <DropdownMenuItem as-child>
-            <RouterLink :to="listTo(list)" data-testid="discover-list-open"><ListOrdered class="mr-2 size-4" aria-hidden="true" />{{ dt('list.open') }}</RouterLink>
+            <RouterLink :to="listTo(list)" data-testid="discover-list-open"
+              ><ListOrdered class="mr-2 size-4" aria-hidden="true" />{{ dt('list.open') }}</RouterLink
+            >
           </DropdownMenuItem>
           <DropdownMenuItem data-testid="discover-list-hide" @click="hidden.hideList(list.id, list.title)">
             <EyeOff class="mr-2 size-4" aria-hidden="true" />{{ dt('list.hide') }}
           </DropdownMenuItem>
           <DropdownMenuItem as-child>
-            <a :href="`https://www.goodreads.com/list/show/${list.id}`" target="_blank" rel="noopener noreferrer" data-testid="discover-list-goodreads">
+            <a
+              :href="`https://www.goodreads.com/list/show/${list.id}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="discover-list-goodreads"
+            >
               <ExternalLink class="mr-2 size-4" aria-hidden="true" />{{ dt('list.openGoodreads') }}
             </a>
           </DropdownMenuItem>
@@ -55,14 +73,14 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
         class="group flex flex-col gap-2 rounded-xl border border-border bg-card p-2 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <div class="grid aspect-square grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-muted">
-          <img
+          <span
             v-for="(cover, index) in list.covers.slice(0, 4)"
             :key="index"
-            :src="cover"
-            alt=""
-            loading="lazy"
-            class="size-full object-cover transition-transform group-hover:scale-[1.02]"
-          />
+            class="relative block size-full overflow-hidden transition-transform group-hover:scale-[1.02]"
+            aria-hidden="true"
+          >
+            <BookCoverArtwork :src="cover" :has-cover="true" title="" :seed="`${list.id}-${index}`" mode="fill-crop" :spine="false" />
+          </span>
           <div v-if="list.covers.length === 0" class="col-span-2 row-span-2 flex items-center justify-center text-muted-foreground">
             <ListOrdered class="size-8" aria-hidden="true" />
           </div>

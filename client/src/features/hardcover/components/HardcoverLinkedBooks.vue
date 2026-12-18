@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, HelpCircle, Loader2 
 import { toast } from 'vue-sonner'
 import type { HardcoverEdition, HardcoverLinkedBook } from '@bookorbit/types'
 import { fetchHardcoverEditions, fetchHardcoverLinkedBooks, setHardcoverEdition } from '../api/hardcover.api'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const { t, te } = useI18n()
 
@@ -193,13 +194,19 @@ async function handleSetEdition(book: HardcoverLinkedBook, edition: HardcoverEdi
                 class="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1.5"
               >
                 <div class="flex min-w-0 items-center gap-2.5">
-                  <img
+                  <span
                     v-if="edition.coverUrl"
-                    :src="edition.coverUrl"
-                    alt=""
-                    class="h-12 w-8 shrink-0 rounded-sm object-cover border border-border/60"
-                    loading="lazy"
-                  />
+                    class="relative block h-12 w-8 shrink-0 overflow-hidden rounded-sm border border-border/60"
+                    aria-hidden="true"
+                  >
+                    <BookCoverArtwork
+                      :src="edition.coverUrl"
+                      :has-cover="true"
+                      :title="edition.title ?? null"
+                      :seed="String(edition.id)"
+                      :spine="false"
+                    />
+                  </span>
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-xs truncate">
                       <span v-if="edition.title" class="font-medium">{{ edition.title }} · </span>

@@ -7,6 +7,7 @@ import BookCoverSurface from '../BookCoverSurface.vue'
 import BookTableChipsCell from './BookTableChipsCell.vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
+import BookCoverArtwork from '../BookCoverArtwork.vue'
 
 const props = defineProps<{
   book: BookCard
@@ -75,7 +76,7 @@ function handleOpenSeries() {
         :is-comic="isComic"
         class="h-8 w-6 rounded-sm overflow-hidden"
       >
-        <img :src="thumbnailUrl(coverId)" class="h-full w-full object-cover" loading="lazy" alt="" />
+        <BookCoverArtwork :src="thumbnailUrl(coverId)" :has-cover="true" title="" :seed="`series-${coverId}`" mode="fill-crop" :spine="false" />
       </BookCoverSurface>
       <BookCoverSurface
         v-if="coverIds.length === 0"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { isAudioFormat, type ReadingHistoryItem } from '@bookorbit/types'
-import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
 const props = defineProps<{
@@ -9,22 +9,10 @@ const props = defineProps<{
 }>()
 
 const { coverUrl } = useCoverVersions()
-const failed = ref(false)
 
-watch(
-  () => [props.item.bookId, props.item.coverVersion],
-  () => {
-    failed.value = false
-  },
-)
-
-const src = computed(() => (props.item.bookId === null || failed.value ? null : coverUrl(props.item.bookId, 'thumbnail', props.item.coverVersion)))
+const src = computed(() => (props.item.bookId === null ? null : coverUrl(props.item.bookId, 'thumbnail', props.item.coverVersion)))
 const seed = computed(() => (props.item.bookId === null ? `read-${props.item.id}` : String(props.item.bookId)))
 const isAudio = computed(() => !!props.item.format && isAudioFormat(props.item.format))
-
-function handleError() {
-  failed.value = true
-}
 </script>
 
 <template>
@@ -34,15 +22,16 @@ function handleError() {
     :class="item.removedAt ? 'opacity-55 grayscale' : undefined"
     aria-hidden="true"
   >
-    <img v-if="src" :src="src" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="handleError" />
-    <BookCoverPlaceholder
-      v-else
+    <BookCoverArtwork
+      :src="src"
+      :has-cover="src !== null"
       :title="item.title"
       :authors="item.authors"
       :series-name="item.seriesName"
       :series-index="item.seriesIndex"
       :is-audio="isAudio"
       :seed="seed"
+      :spine="false"
     />
   </span>
 </template>

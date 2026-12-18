@@ -333,8 +333,8 @@ const HEADER = 'px-3 py-2.5 text-start text-xs font-semibold tracking-wide text-
                 :src="row.coverUrl"
                 :fallback-sources="requestBookCoverSources(row)"
                 :media-kind="row.mediaKind"
+                :title="row.title"
                 :class="isCompact ? 'me-1 h-8 w-[22px]' : 'me-1.5 h-[46px] w-8'"
-                :icon-size="isCompact ? 11 : 14"
               />
               <div class="min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-1.5">
@@ -495,8 +495,8 @@ const HEADER = 'px-3 py-2.5 text-start text-xs font-semibold tracking-wide text-
             :src="row.coverUrl"
             :fallback-sources="requestBookCoverSources(row)"
             :media-kind="row.mediaKind"
+            :title="row.title"
             class="me-1.5 h-[54px] w-9"
-            :icon-size="16"
           />
 
           <div class="min-w-0 flex-1">

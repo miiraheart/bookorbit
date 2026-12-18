@@ -53,7 +53,6 @@ const allCoverIds = computed(() => collapsed.value.coverBookIds.filter((bookId) 
 const mosaicCoverIds = computed(() => allCoverIds.value.slice(0, 4))
 const tileCount = computed(() => Math.max(mosaicCoverIds.value.length, 1))
 const failedCovers = ref(new Set<number>())
-const loadedCovers = ref(new Set<number>())
 const activeStackCoverIds = computed(() => allCoverIds.value.filter((bookId) => !failedCovers.value.has(bookId)))
 const stackCoverIds = computed(() => activeStackCoverIds.value.slice(0, MAX_COLLAPSED_STACK_COVERS))
 
@@ -89,7 +88,6 @@ watch(
   (ids) => {
     const activeIds = new Set(ids)
     failedCovers.value = new Set([...failedCovers.value].filter((id) => activeIds.has(id)))
-    loadedCovers.value = new Set([...loadedCovers.value].filter((id) => activeIds.has(id)))
   },
   { immediate: true },
 )
@@ -97,12 +95,7 @@ const mediaProfile = computed(() => getBookMediaProfile(props.book.files))
 const isAudiobook = computed(() => mediaProfile.value.primaryMediaKind === 'audiobook')
 const isComic = computed(() => mediaProfile.value.primaryMediaKind === 'comic')
 
-function handleCoverLoad(bookId: number) {
-  loadedCovers.value = new Set([...loadedCovers.value, bookId])
-}
-
 function handleCoverError(bookId: number) {
-  loadedCovers.value = new Set([...loadedCovers.value].filter((id) => id !== bookId))
   failedCovers.value = new Set([...failedCovers.value, bookId])
 }
 
@@ -299,24 +292,15 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
         <div v-else class="absolute inset-0 grid grid-cols-2 grid-rows-2">
           <template v-for="(bookId, i) in mosaicCoverIds" :key="bookId">
             <div class="relative overflow-hidden" :class="tileClass(i)" data-testid="series-cover-tile">
-              <div
-                class="absolute inset-0 transition-opacity duration-200 ease-out"
-                :class="loadedCovers.has(bookId) && !failedCovers.has(bookId) ? 'opacity-0 pointer-events-none' : 'opacity-100'"
-                aria-hidden="true"
-              >
-                <BookCoverPlaceholder title="" author-line="" :is-audio="false" :seed="`series-${bookId}`" />
-              </div>
-              <img
-                v-if="!failedCovers.has(bookId)"
+              <BookCoverArtwork
                 :src="coverUrl(bookId, 'thumbnail', coverVersionFor(bookId))"
-                class="absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ease-out"
-                :class="loadedCovers.has(bookId) ? 'opacity-100' : 'opacity-0'"
-                loading="lazy"
-                alt=""
-                @load="() => handleCoverLoad(bookId)"
+                :has-cover="true"
+                title=""
+                :seed="`series-${bookId}`"
+                mode="fill-crop"
+                :spine="false"
                 @error="() => handleCoverError(bookId)"
               />
-              <span v-if="!loadedCovers.has(bookId) && !failedCovers.has(bookId)" class="absolute inset-0 z-[1] animate-pulse bg-foreground/5" />
             </div>
           </template>
           <div v-if="mosaicCoverIds.length === 0" class="relative overflow-hidden" :class="tileClass(0)" data-testid="series-cover-fallback">

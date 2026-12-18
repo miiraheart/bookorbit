@@ -8,6 +8,7 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { useBookCoverAspectRatio } from '@/features/book/composables/useBookCoverAspectRatio'
 import { coverAspectRatioValue } from '@/features/book/lib/cover-aspect-ratio'
 import { formatChapterLength } from '@/features/book/lib/chapter-time'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const props = defineProps<{
   book: BookDetail
@@ -76,21 +77,20 @@ function handleDone() {
 
 <template>
   <section class="chapters-hero flex shrink-0 items-center gap-3.5 rounded-xl border border-border bg-card px-3.5 py-3">
-    <img
-      v-if="cover.src"
-      :src="cover.src"
-      alt=""
-      class="hero-cover h-[4.125rem] w-auto shrink-0 rounded-md border border-border object-cover shadow-sm"
-      :style="coverStyle"
-      loading="lazy"
-      decoding="async"
-    />
     <span
-      v-else
-      class="hero-cover flex h-[4.125rem] w-auto shrink-0 rounded-md border border-border bg-muted"
+      class="hero-cover relative block h-[4.125rem] w-auto shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm"
       :style="coverStyle"
       aria-hidden="true"
-    />
+    >
+      <BookCoverArtwork
+        :src="cover.src"
+        :has-cover="cover.src !== null"
+        :title="book.title"
+        :seed="String(book.id)"
+        :frame-aspect-ratio="`${coverStyle.aspectRatio}/1`"
+        :spine="false"
+      />
+    </span>
 
     <div class="hero-id min-w-0 flex-1">
       <h2 class="truncate text-base font-semibold leading-tight tracking-tight">{{ book.title ?? t('book.detail.chapters.untitled') }}</h2>

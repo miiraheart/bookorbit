@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import type { SeriesNextBook } from '@bookorbit/types'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { seriesPositionToken, titleContainsPositionToken } from '@/features/series/lib/series-unit-label'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const { t } = useI18n()
 
@@ -20,15 +21,7 @@ const emit = defineEmits<{
 
 const { coverUrl } = useCoverVersions()
 
-const coverFailed = ref(false)
 const coverSrc = computed(() => coverUrl(props.nextBook.bookId, 'thumbnail'))
-
-watch(
-  () => props.nextBook.bookId,
-  () => {
-    coverFailed.value = false
-  },
-)
 
 const title = computed(() => props.nextBook.title ?? t('reader.cbz.nextIssue.untitled'))
 const label = computed(() => {
@@ -40,10 +33,6 @@ const label = computed(() => {
   return t('reader.cbz.nextIssue.positioned', { position, title: title.value })
 })
 
-function handleCoverError() {
-  coverFailed.value = true
-}
-
 function handleOpen() {
   emit('open')
 }
@@ -51,14 +40,9 @@ function handleOpen() {
 
 <template>
   <div class="flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-2xl backdrop-blur-md">
-    <img
-      v-if="!coverFailed"
-      :src="coverSrc"
-      alt=""
-      class="h-16 w-11 shrink-0 rounded-md border border-border/60 object-cover"
-      draggable="false"
-      @error="handleCoverError"
-    />
+    <span class="relative block h-16 w-11 shrink-0 overflow-hidden rounded-md border border-border/60" aria-hidden="true">
+      <BookCoverArtwork :src="coverSrc" :has-cover="true" :title="title" :seed="String(nextBook.bookId)" :spine="false" is-comic />
+    </span>
     <div class="min-w-0 flex-1">
       <p class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{{ t('reader.cbz.nextIssue.eyebrow') }}</p>
       <p class="truncate text-sm font-medium text-foreground">{{ label }}</p>

@@ -1375,7 +1375,6 @@ function mediaIconFor(kind: BookRequestMediaKind) {
           :audio-fallbacks="group.audioCoverUrls.slice(1)"
           :source-key="group.key"
           class="h-[74px] w-[50px]"
-          :icon-size="18"
           @source-change="handleCoverSourceChange"
         />
         <RequestCover

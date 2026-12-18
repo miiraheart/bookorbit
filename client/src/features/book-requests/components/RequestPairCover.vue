@@ -45,7 +45,6 @@ function handleSourceChange(payload: { key: string | undefined; src: string | nu
       :source-key="sourceKey"
       media-kind="ebook"
       class="h-full w-full"
-      :icon-size="iconSize"
       @source-change="handleSourceChange"
     />
     <!-- The card colour as a ring, so the inset reads as a second object on any cover art. -->
@@ -56,7 +55,6 @@ function handleSourceChange(payload: { key: string | undefined; src: string | nu
       :source-key="sourceKey === undefined ? undefined : `${sourceKey}|audio`"
       media-kind="audiobook"
       class="absolute -end-1.5 -bottom-1.5 aspect-square w-[58%] shadow-sm ring-2 ring-card"
-      :icon-size="insetIconSize"
       @source-change="handleSourceChange"
     />
     <span
