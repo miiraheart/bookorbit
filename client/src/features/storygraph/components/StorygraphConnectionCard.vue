@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
-import { onMounted, reactive, ref, watch } from 'vue'
-import { Link, Save, CheckCircle2, AlertCircle, Info, Loader2, Unlink } from '@lucide/vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { Link, Save, CheckCircle2, AlertCircle, Info, Loader2, ShieldAlert, Unlink } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import ExcludedLibrariesPicker from '@/features/library/components/ExcludedLibrariesPicker.vue'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { useStorygraphSettings } from '../composables/useStorygraphSettings'
+import { st } from '../i18n'
 
 const { settings, saving, validating, error, fetchSettings, saveSettings, disconnect, validateCookies } = useStorygraphSettings()
 
 const sessionCookieInput = ref('')
 const rememberTokenInput = ref('')
 const cookiesVisible = ref(false)
-const validationResult = ref<{ valid: boolean } | null>(null)
+const validationResult = ref<{ valid: boolean; blocked?: boolean } | null>(null)
+const validationLabel = computed(() => {
+  if (validationResult.value?.valid) return 'Valid'
+  return validationResult.value?.blocked ? st('serverBlock.cookieCheck') : 'Invalid or expired cookies'
+})
 
 const form = reactive({
   enabled: true,
@@ -46,6 +51,8 @@ async function handleValidateCookies() {
   }
   const result = await validateCookies(sessionCookieInput.value.trim(), rememberTokenInput.value.trim())
   validationResult.value = result
+  // The sync card below shows the pause once the settings carry it.
+  if (result.blocked) await fetchSettings()
 }
 
 async function handleSave() {
@@ -185,11 +192,12 @@ function selectBookSyncMode(mode: 'all_eligible' | 'selected_only') {
       <span
         v-if="validationResult !== null"
         class="flex items-center gap-1 text-xs"
-        :class="validationResult.valid ? 'text-green-600' : 'text-destructive'"
+        :class="validationResult.valid ? 'text-green-600' : validationResult.blocked ? 'text-muted-foreground' : 'text-destructive'"
       >
         <CheckCircle2 v-if="validationResult.valid" class="size-3.5" />
+        <ShieldAlert v-else-if="validationResult.blocked" class="size-3.5" />
         <AlertCircle v-else class="size-3.5" />
-        {{ validationResult.valid ? 'Valid' : 'Invalid or expired cookies' }}
+        {{ validationLabel }}
       </span>
     </div>
 

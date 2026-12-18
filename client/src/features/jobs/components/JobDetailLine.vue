@@ -22,10 +22,15 @@ const progress = computed(() => jobProgress(props.item))
 const percent = computed(() => (progress.value === null ? 0 : Math.round(progress.value * 100)))
 const phase = computed(() => jobPhaseText(props.item))
 const running = computed(() => props.item.status === 'running' && (progress.value !== null || phase.value !== null))
+function dollars(value: number): string {
+  return formatNumber(value, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
 const costText = computed(() => {
   const cost = props.item.cost
   if (props.compact || !props.showCost || cost === null) return null
-  return formatNumber(cost, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const estimate = props.item.extra?.estimate
+  return estimate === undefined ? dollars(cost) : t('jobsArea.costOfEstimate', { cost: dollars(cost), estimate: dollars(estimate) })
 })
 
 /** A failed AI job's refusal in the provider's own words; the server sends it only to those who manage AI. */

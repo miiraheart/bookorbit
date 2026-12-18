@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
 import { computed } from 'vue'
-import { AlertCircle, RefreshCw, XCircle, Loader2 } from '@lucide/vue'
+import { AlertCircle, RefreshCw, ShieldAlert, XCircle, Loader2 } from '@lucide/vue'
 import { useStorygraphSync } from '../composables/useStorygraphSync'
 import { useStorygraphSettings } from '../composables/useStorygraphSettings'
+import { useStorygraphServerBlock } from '../composables/useStorygraphServerBlock'
+import { st } from '../i18n'
 
 const {
   activeSyncStatus,
@@ -19,6 +21,7 @@ const {
   cancelSync,
 } = useStorygraphSync()
 const { settings } = useStorygraphSettings()
+const { notice: serverBlockNotice } = useStorygraphServerBlock()
 
 const progressLabel = computed(() => {
   const s = activeSyncStatus.value
@@ -37,6 +40,7 @@ const liveCountsLabel = computed(() => {
 const lastRunLabel = computed(() => {
   const s = lastRunSummary.value
   if (!s) return null
+  if (s.status === 'paused') return st('serverBlock.lastRun', { synced: s.syncedBooks, skipped: s.skippedBooks, failed: s.failedBooks })
   const verb = s.status === 'cancelled' ? 'Last run cancelled' : 'Last run'
   return `${verb}: ${s.syncedBooks} synced · ${s.skippedBooks} skipped · ${s.failedBooks} failed`
 })
@@ -47,6 +51,8 @@ const failureLabel = (error: string): string => {
       return 'No StoryGraph match found'
     case 'storygraph_session_expired':
       return 'StoryGraph session expired, re-paste your cookies'
+    case 'missing_csrf_token':
+      return st('serverBlock.unreadablePage')
     default:
       return error.startsWith('status_update_failed') ? 'StoryGraph rejected the status update' : error
   }
@@ -119,6 +125,19 @@ const lastSyncedLabel = computed(() => {
           <XCircle class="size-3.5" />
           Cancel
         </Button>
+      </div>
+    </div>
+
+    <div
+      v-if="serverBlockNotice"
+      class="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"
+      role="status"
+      data-testid="storygraph-server-block"
+    >
+      <ShieldAlert class="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+      <div class="space-y-0.5">
+        <p class="font-medium text-foreground">{{ serverBlockNotice }}</p>
+        <p class="text-muted-foreground">{{ st('serverBlock.detail') }}</p>
       </div>
     </div>
 

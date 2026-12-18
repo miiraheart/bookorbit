@@ -1874,8 +1874,8 @@
             "instructions": "Instructions only"
           },
           "effort": "Reasoning effort",
-          "effortListed": "The levels this model lists. Automatic lets each feature choose.",
-          "effortListedDefault": "The levels this model lists. It uses {level} when none is sent. Automatic lets each feature choose.",
+          "effortListed": "The levels this model lists. Automatic sends each feature's level, fitted to the levels this model takes.",
+          "effortListedDefault": "The levels this model lists. It uses {level} when none is sent. Automatic sends each feature's level, fitted to the levels this model takes.",
           "effortNone": "This model takes no effort level.",
           "effortUnknown": "This provider doesn't list which levels its models take, and some quietly use a different level. Automatic lets each feature choose. Save, then Try it to check a level.",
           "efforts": {
@@ -1915,6 +1915,7 @@
             "provider-down": "The provider couldn't be reached or answered with an error. Try again in a moment.",
             "invalid-json": "The model didn't answer in the JSON asked for. A stronger model may do better.",
             "too-long": "The sample passage is too long for this model.",
+            "reasoning-overrun": "The model spent its whole answer allowance thinking. Choose a lower reasoning effort for this slot.",
             "bad-request": "The provider refused the request's parameters.",
             "cancelled": "Try it was cancelled.",
             "refused": "The model declined to read the sample passage."
@@ -2162,6 +2163,7 @@
             "provider-down": "Provider down",
             "invalid-json": "Invalid JSON",
             "too-long": "Too long for the model",
+            "reasoning-overrun": "Thinking used the whole answer",
             "bad-request": "Request refused",
             "cancelled": "Cancelled"
           }
@@ -7512,6 +7514,7 @@
         "choose-language": "Choose a language from the book’s menu.",
         "unsupported_language": "The speech model doesn’t support this language.",
         "library_read_only": "The library is read-only.",
+        "library_view_only": "You can view this library but not change it.",
         "already-guide": "Already has a story guide.",
         "no-story-text": "No supported ebook file.",
         "same-story-text": "Another selected book has the same text.",
@@ -16400,6 +16403,10 @@
       "nextPageHint": "Click the right 30%",
       "toggleFooter": "Toggle footer",
       "toggleFooterHint": "Click the bottom edge (64 px)"
+    },
+    "skip": {
+      "back": "Back {count} seconds",
+      "forward": "Forward {count} seconds"
     }
   },
   "readingHistory": {
@@ -18467,6 +18474,7 @@
     "actionFailed": "Couldn't change the jobs.",
     "cost": "Cost",
     "costSoFar": "Cost so far",
+    "costOfEstimate": "{cost} of {estimate} estimated",
     "moreActions": "More actions: {name}",
     "moreActionsShort": "More actions",
     "whyLocked": "Why you can't change {name}",
@@ -18709,6 +18717,26 @@
         "title": "Imported story guides",
         "progress": "{done} of {total}",
         "toReview": "{count, plural, one {# guide to choose about} other {# guides to choose about}}"
+      },
+      "storygraph-sync": {
+        "label": "StoryGraph sync",
+        "title": "StoryGraph sync",
+        "kinds": {
+          "manual": "Sending your books to StoryGraph",
+          "auto": "Sending your changes to StoryGraph",
+          "retry": "Sending your books to StoryGraph again"
+        },
+        "progress": "{done} of {total} books",
+        "completed": "Synced.",
+        "completedFailed": "{count, plural, one {Synced, # book failed.} other {Synced, # books failed.}}",
+        "cancelledAt": "Cancelled after {done} of {total} books.",
+        "failedDefault": "The sync stopped on an error. Its books are still pending.",
+        "reasons": {
+          "bot-check": "Paused: StoryGraph is blocking the server (bot check). It tries again by itself.",
+          "interrupted": "Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.",
+          "crashed": "The sync stopped on an error. Its books are still pending.",
+          "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
+        }
       }
     },
     "reasons": {

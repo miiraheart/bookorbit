@@ -23,6 +23,7 @@ export const JOB_TYPES = [
   "author-enrichment",
   "bulk-run",
   "story-guide-import",
+  "storygraph-sync",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -74,6 +75,7 @@ export const JOBS_VIEW_PERMISSIONS: readonly [Permission, Permission, ...Permiss
   Permission.ManageBookRequests,
   Permission.ManageLibraries,
   Permission.ManageMetadataConfig,
+  Permission.StorygraphSync,
 ];
 
 export interface JobSubject {
@@ -97,6 +99,8 @@ export interface JobExtra {
   providerMessage?: string;
   /** An AI job paused or failed on a used-up quota; `until` is when a paused one tries again. */
   quota?: Partial<AiJobQuotaWait>;
+  /** Dollars an AI job was estimated to cost, shown beside `cost` to the same viewers. */
+  estimate?: number;
 }
 
 export interface JobListItem {
