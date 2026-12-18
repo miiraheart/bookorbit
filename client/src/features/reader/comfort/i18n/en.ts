@@ -17,7 +17,7 @@ export const EN = {
     dyslexia: 'Dyslexia friendly',
     dyslexiaHint: 'OpenDyslexic, larger text, extra spacing, left aligned',
     adhd: 'ADHD focus',
-    adhdHint: 'Atkinson Hyperlegible, line focus, bold word starts',
+    adhdHint: 'Atkinson Hyperlegible, paragraph focus, bold word starts',
     applied: '{name} applied',
   },
   aids: {
@@ -26,7 +26,7 @@ export const EN = {
     bionicHint: 'Bolds the first part of each word to guide the eye',
     ruler: 'Reading ruler',
     rulerHint: 'A bright band follows the narrated line, or your pointer, and dims the rest',
-    lineFocus: 'Line focus',
+    lineFocus: 'Paragraph focus',
     lineFocusHint: 'Dims every paragraph except the one you are on',
     plainAlignment: 'Left aligned, no hyphens',
     plainAlignmentHint: 'Overrides the book: ragged right edge and whole words',

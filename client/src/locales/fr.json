@@ -1852,8 +1852,8 @@
             "instructions": "Instructions seulement"
           },
           "effort": "Effort de raisonnement",
-          "effortListed": "Les niveaux indiqués par ce modèle. Automatique laisse chaque fonctionnalité choisir.",
-          "effortListedDefault": "Les niveaux indiqués par ce modèle. Il utilise {level} quand aucun n'est envoyé. Automatique laisse chaque fonctionnalité choisir.",
+          "effortListed": "Les niveaux indiqués par ce modèle. Automatique envoie le niveau de chaque fonctionnalité, ajusté aux niveaux acceptés par ce modèle.",
+          "effortListedDefault": "Les niveaux indiqués par ce modèle. Il utilise {level} quand aucun n'est envoyé. Automatique envoie le niveau de chaque fonctionnalité, ajusté aux niveaux acceptés par ce modèle.",
           "effortNone": "Ce modèle n'accepte aucun niveau d'effort.",
           "effortUnknown": "Ce fournisseur n'indique pas les niveaux acceptés par ses modèles, et certains utilisent discrètement un autre niveau. Automatique laisse chaque fonctionnalité choisir. Enregistrez, puis utilisez Essai pour vérifier un niveau.",
           "efforts": {
@@ -1893,6 +1893,7 @@
             "provider-down": "Le fournisseur est injoignable ou a répondu par une erreur. Réessayez dans un instant.",
             "invalid-json": "Le modèle n'a pas répondu dans le JSON demandé. Un modèle plus puissant fera peut-être mieux.",
             "too-long": "Le passage d'exemple est trop long pour ce modèle.",
+            "reasoning-overrun": "Le modèle a utilisé toute sa marge de réponse pour réfléchir. Choisissez un effort de réflexion plus bas pour cet emplacement.",
             "bad-request": "Le fournisseur a refusé les paramètres de la requête.",
             "cancelled": "L'essai a été annulé.",
             "refused": "Le modèle a refusé de lire le passage d'exemple."
@@ -2140,6 +2141,7 @@
             "provider-down": "Fournisseur indisponible",
             "invalid-json": "JSON non valide",
             "too-long": "Trop long pour le modèle",
+            "reasoning-overrun": "Réflexion trop longue pour la réponse",
             "bad-request": "Requête refusée",
             "cancelled": "Annulée"
           }
@@ -17958,6 +17960,7 @@
     "actionFailed": "Impossible de modifier les tâches.",
     "cost": "Coût",
     "costSoFar": "Coût jusqu'ici",
+    "costOfEstimate": "{cost} sur {estimate} estimés",
     "moreActions": "Plus d'actions : {name}",
     "moreActionsShort": "Plus d'actions",
     "whyLocked": "Pourquoi vous ne pouvez pas modifier {name}",

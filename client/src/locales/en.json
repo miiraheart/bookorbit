@@ -1874,8 +1874,8 @@
             "instructions": "Instructions only"
           },
           "effort": "Reasoning effort",
-          "effortListed": "The levels this model lists. Automatic lets each feature choose.",
-          "effortListedDefault": "The levels this model lists. It uses {level} when none is sent. Automatic lets each feature choose.",
+          "effortListed": "The levels this model lists. Automatic sends each feature's level, fitted to the levels this model takes.",
+          "effortListedDefault": "The levels this model lists. It uses {level} when none is sent. Automatic sends each feature's level, fitted to the levels this model takes.",
           "effortNone": "This model takes no effort level.",
           "effortUnknown": "This provider doesn't list which levels its models take, and some quietly use a different level. Automatic lets each feature choose. Save, then Try it to check a level.",
           "efforts": {
@@ -1915,6 +1915,7 @@
             "provider-down": "The provider couldn't be reached or answered with an error. Try again in a moment.",
             "invalid-json": "The model didn't answer in the JSON asked for. A stronger model may do better.",
             "too-long": "The sample passage is too long for this model.",
+            "reasoning-overrun": "The model spent its whole answer allowance thinking. Choose a lower reasoning effort for this slot.",
             "bad-request": "The provider refused the request's parameters.",
             "cancelled": "Try it was cancelled.",
             "refused": "The model declined to read the sample passage."
@@ -2162,6 +2163,7 @@
             "provider-down": "Provider down",
             "invalid-json": "Invalid JSON",
             "too-long": "Too long for the model",
+            "reasoning-overrun": "Thinking used the whole answer",
             "bad-request": "Request refused",
             "cancelled": "Cancelled"
           }
@@ -18471,6 +18473,7 @@
     "actionFailed": "Couldn't change the jobs.",
     "cost": "Cost",
     "costSoFar": "Cost so far",
+    "costOfEstimate": "{cost} of {estimate} estimated",
     "moreActions": "More actions: {name}",
     "moreActionsShort": "More actions",
     "whyLocked": "Why you can't change {name}",
