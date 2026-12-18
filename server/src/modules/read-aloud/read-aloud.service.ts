@@ -103,12 +103,13 @@ export class ReadAloudService {
 
   async capability(bookId: number, user: RequestUser): Promise<ReadAloudCapability> {
     const book = await this.books.getDetail(bookId, user);
-    const [library, placement, readAlongs, health, paired] = await Promise.all([
+    const [library, placement, readAlongs, health, paired, mayEdit] = await Promise.all([
       this.libraries.findOne(book.libraryId),
       this.jobs.findBookPlacement(bookId),
       this.jobs.findReadAlongFiles(bookId),
       this.worker.lastKnownHealthState(),
       this.pairedEpub?.resolve(bookId, user) ?? null,
+      this.mayChangeBook(bookId, user),
     ]);
     const ownEpubs = this.epubCandidates(book).map((file) => this.candidate(file, 'epub'));
     const epubFiles = paired ? [...ownEpubs, pairedEpubCandidate(paired)] : ownEpubs;
@@ -122,6 +123,7 @@ export class ReadAloudService {
         : false;
     const reason = this.eligibility({
       readOnly: libraryFilePolicy.isReadOnly(book.libraryId, library.readOnly),
+      viewOnly: !mayEdit,
       health,
       mounted,
       bookMissing: book.status === 'missing',
@@ -172,12 +174,13 @@ export class ReadAloudService {
   async queueBatchItem(bookId: number, jobId: string, options: ReadAloudBatchOptions, user: RequestUser): Promise<string | null> {
     const book = await this.books.getDetail(bookId, user);
     if (await this.jobs.findById(jobId)) return null;
-    const [library, placement, existing, health, active] = await Promise.all([
+    const [library, placement, existing, health, active, mayEdit] = await Promise.all([
       this.libraries.findOne(book.libraryId),
       this.jobs.findBookPlacement(bookId),
       this.jobs.findReadAlongFiles(bookId),
       this.worker.healthState(),
       this.jobs.findActiveForBook(bookId),
+      this.mayChangeBook(bookId, user),
     ]);
     if (active) return 'job_active';
     if (existing.length > 0) return 'already-read-along';
@@ -186,6 +189,7 @@ export class ReadAloudService {
     const audio = this.audioCandidates(book);
     const reason = this.eligibility({
       readOnly: libraryFilePolicy.isReadOnly(book.libraryId, library.readOnly),
+      viewOnly: !mayEdit,
       health,
       mounted: health.state === 'ok' && !!placement && (await this.isMounted(placement.folderPath, health.health.libraryRoots)),
       bookMissing: book.status === 'missing',
@@ -224,6 +228,8 @@ export class ReadAloudService {
 
   private async createForBook(book: BookDetail, dto: CreateReadAloudJobDto, user: RequestUser, batchJobId?: string): Promise<ReadAloudJobRow> {
     const bookId = book.id;
+    // A read-along is a new file in the audiobook's folder: the same access as pairing or any other change to the book.
+    await this.books.verifyBookAccess(bookId, user, 'editor');
     const [library, placement, health] = await Promise.all([
       this.libraries.findOne(book.libraryId),
       this.jobs.findBookPlacement(bookId),
@@ -350,6 +356,7 @@ export class ReadAloudService {
   /** Starts publishing in the background: copying a large audiobook can outlast an HTTP request. */
   async publish(jobId: string, user: RequestUser, force = false): Promise<ReadAloudJob> {
     const current = await this.findManageable(jobId, user);
+    await this.books.verifyBookAccess(current.bookId, user, 'editor');
     await this.pairedEpub?.assertPublishable(current, force);
     const row = await this.jobs.claimForPublishing(jobId);
     if (!row) throw new ConflictException('This read-aloud job is not awaiting review');
@@ -490,10 +497,10 @@ export class ReadAloudService {
     if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryGenerateReadAloud)) {
       throw new ReadAloudJobError('source_missing', 'The requesting account no longer has read-aloud permission');
     }
-    await this.books.verifyBookAccess(row.bookId, user).catch((error: unknown) => {
+    await this.books.verifyBookAccess(row.bookId, user, 'editor').catch((error: unknown) => {
       // A denial is permanent for this job; an HTTP exception would otherwise read as a retryable unknown failure.
       if (error instanceof NotFoundException || error instanceof ForbiddenException) {
-        throw new ReadAloudJobError('source_missing', 'The requesting account can no longer reach this book');
+        throw new ReadAloudJobError('source_missing', 'The requesting account can no longer change this book');
       }
       throw error;
     });
@@ -578,6 +585,7 @@ export class ReadAloudService {
 
   private eligibility(state: {
     readOnly: boolean;
+    viewOnly: boolean;
     health: WorkerHealthState;
     mounted: boolean;
     bookMissing: boolean;
@@ -592,6 +600,7 @@ export class ReadAloudService {
     if (state.singleFileLibrary) return 'single_file_library';
     if (!state.hasAudio) return 'no_audiobook';
     if (state.readOnly) return 'library_read_only';
+    if (state.viewOnly) return 'library_view_only';
     if (state.tooManyAudioFiles) return 'too_many_audio_files';
     if (state.bookMissing) return 'book_missing';
     if (!state.epubAllowed) return 'epub_not_allowed';
@@ -636,6 +645,16 @@ export class ReadAloudService {
       sizeBytes: file.sizeBytes,
       durationSeconds: file.durationSeconds,
     };
+  }
+
+  private async mayChangeBook(bookId: number, user: RequestUser): Promise<boolean> {
+    try {
+      await this.books.verifyBookAccess(bookId, user, 'editor');
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) return false;
+      throw error;
+    }
   }
 
   private async findAccessible(jobId: string, user: RequestUser): Promise<ReadAloudJobRow> {

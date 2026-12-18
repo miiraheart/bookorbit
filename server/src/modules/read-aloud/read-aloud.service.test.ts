@@ -578,3 +578,49 @@ describe('ReadAloudService.resolveProcessingContext', () => {
     await expect(service.resolveProcessingContext(jobRow())).rejects.toBe(outage);
   });
 });
+
+describe('read-along builds by someone who may only view the library', () => {
+  function viewerOnly(books: { verifyBookAccess: ReturnType<typeof vi.fn> }) {
+    books.verifyBookAccess.mockImplementation(((_bookId: number, _user: unknown, level?: string) =>
+      level === 'editor' ? Promise.reject(new ForbiddenException('You do not have editor access to this library')) : Promise.resolve()) as never);
+  }
+
+  it('says the build is not theirs to start, so the entry stays hidden', async () => {
+    const { service, books } = makeService();
+    viewerOnly(books);
+    await expect(service.capability(12, OWNER)).resolves.toMatchObject({ eligible: false, reason: 'library_view_only' });
+  });
+
+  it('refuses to write a read-along into a library the requester may only view', async () => {
+    const { service, books, jobs } = makeService();
+    viewerOnly(books);
+    await expect(service.create(12, { epubFileId: 101, audioFileIds: [102], language: 'en' } as never, OWNER)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(jobs.create).not.toHaveBeenCalled();
+  });
+
+  it('skips the book in a batch with its own reason', async () => {
+    const { service, books, jobs } = makeService();
+    viewerOnly(books);
+    jobs.findById.mockResolvedValue(null);
+    await expect(service.queueBatchItem(12, JOB_ID, { language: 'en' } as never, OWNER)).resolves.toBe('library_view_only');
+    expect(jobs.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to publish for a requester who may no longer change the library', async () => {
+    const { service, books, jobs } = makeService();
+    viewerOnly(books);
+    jobs.findById.mockResolvedValue(jobRow({ status: 'awaiting_review', stage: 'awaiting_review' }));
+    await expect(service.publish(JOB_ID, OWNER)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(jobs.claimForPublishing).not.toHaveBeenCalled();
+  });
+
+  it('fails a queued job for good when its requester may no longer change the library', async () => {
+    const { service, books, jobs } = makeService();
+    viewerOnly(books);
+    const failure = await service.resolveProcessingContext(jobRow()).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: 'source_missing' });
+    expect(jobs.findSourceFiles).not.toHaveBeenCalled();
+  });
+});

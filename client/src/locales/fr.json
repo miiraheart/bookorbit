@@ -10718,6 +10718,11 @@
       "failed": "Échec de l'actualisation des métadonnées",
       "completed": "{processed, plural, one {Métadonnées actualisées pour # livre} other {Métadonnées actualisées pour # livres} many {Métadonnées actualisées pour # livres}}",
       "completedWithFailures": "{processed, plural, one {# livre actualisé, {failed} en échec} other {# livres actualisés, {failed} en échec} many {# livres actualisés, {failed} en échec}}"
+    },
+    "generation": {
+      "reasons": {
+        "library_view_only": "Vous pouvez consulter cette bibliothèque, mais pas la modifier."
+      }
     }
   },
   "bookMetadataFetch": {
