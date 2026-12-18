@@ -113,7 +113,8 @@ describe('Discover refresh run queries (e2e)', { timeout: 60_000 }, () => {
 
     const [first] = await repo.pageForJobs({ ...query, view: 'history', limit: 1 });
     const next = await repo.pageForJobs({ ...query, view: 'history', after: { ...first!.key, typeIndex: 13 } });
-    expect(next.map((row) => row.id)).not.toContain(first!.id);
+    expect(first!.id).toBe(history[0]);
+    expect(next.map((row) => row.id)).toEqual(history.slice(1));
 
     await repo.finish(running.id, 'completed', counts);
     expect(await repo.countForJobs({ id: by, ownerless: false }, query.cutoffAt)).toEqual({ running: 0, failed: 0 });
