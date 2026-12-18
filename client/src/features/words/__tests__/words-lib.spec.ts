@@ -91,7 +91,7 @@ describe('picking a word, accents and elisions included', () => {
 describe('the whole sentence', () => {
   it('keeps a sentence whole across source line breaks and inline elements', () => {
     const doc = chapter(
-      '<p id="p"><span>—\u00a0Oui. C’est prêt.</span></p><p id="q"><span lang="FR">Les trois frères Salta allèrent en\nchœur chercher une <i>grande</i> boîte de\npolystyrène d’où ils sortirent une sphère.</span> Puis rien.</p>',
+      '<p id="p"><span>\u2014\u00a0Oui. C’est prêt.</span></p><p id="q"><span lang="FR">Les trois frères Salta allèrent en\nchœur chercher une <i>grande</i> boîte de\npolystyrène d’où ils sortirent une sphère.</span> Puis rien.</p>',
     )
     const ctx = wordContext(rangeOf(doc, 'q', 'allèrent'))
     expect(ctx?.sentence).toBe('Les trois frères Salta allèrent en chœur chercher une grande boîte de polystyrène d’où ils sortirent une sphère.')
@@ -99,8 +99,8 @@ describe('the whole sentence', () => {
   })
 
   it('reads past a line break inside a dialogue line', () => {
-    const doc = chapter('<p id="d"><span>—\u00a0Va ouvrir, c’est sûrement Mlle\nNogard.</span></p>')
-    expect(wordContext(rangeOf(doc, 'd', 'sûrement'))?.sentence).toBe('— Va ouvrir, c’est sûrement Mlle Nogard.')
+    const doc = chapter('<p id="d"><span>\u2014\u00a0Va ouvrir, c’est sûrement Mlle\nNogard.</span></p>')
+    expect(wordContext(rangeOf(doc, 'd', 'sûrement'))?.sentence).toBe('\u2014 Va ouvrir, c’est sûrement Mlle Nogard.')
   })
 })
 
