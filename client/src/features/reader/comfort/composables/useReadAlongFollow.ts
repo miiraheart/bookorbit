@@ -53,6 +53,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let lastSentence: Element | null = null
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
+  const grabbed = new WeakSet<object>()
   const listened = new WeakSet<EventTarget>()
 
   /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
@@ -141,12 +142,25 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     for (const type of SCROLL_INPUTS) target.addEventListener(type, handleUserScroll, { passive: true })
   }
 
+  /**
+   * A press on the view itself, not inside a chapter document, is the reader taking hold of the scroll
+   * area (its scrollbar sits in foliate's closed shadow root, so only the host sees the press). From
+   * then on, positions on the way of a centring are no longer the follower's.
+   */
+  function handleGrab() {
+    ownScroll = null
+  }
+
   function install(next: FollowView | null) {
     if (view && view !== next) view.mediaOverlayFollower = null
     view = next
     if (!next) return
     next.mediaOverlayFollower = follower
     listen(next as unknown as EventTarget)
+    if (!grabbed.has(next)) {
+      grabbed.add(next)
+      ;(next as unknown as EventTarget).addEventListener('pointerdown', handleGrab, { passive: true })
+    }
   }
 
   async function resume() {
