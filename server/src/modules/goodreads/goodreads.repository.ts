@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { GOODREADS_OWN_SOURCE_ID } from '@bookorbit/types';
 
@@ -168,9 +168,7 @@ export class GoodreadsRepository {
       await tx
         .update(goodreadsItems)
         .set({ removedAt: now })
-        .where(
-          and(eq(goodreadsItems.sourceId, sourceId), active, keys.length > 0 ? sql`${goodreadsItems.itemKey} <> all(${keys}::text[])` : undefined),
-        );
+        .where(and(eq(goodreadsItems.sourceId, sourceId), active, keys.length > 0 ? notInArray(goodreadsItems.itemKey, keys) : undefined));
       await tx
         .update(goodreadsSources)
         .set({

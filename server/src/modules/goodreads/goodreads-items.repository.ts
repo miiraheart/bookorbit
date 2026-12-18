@@ -162,7 +162,7 @@ export class GoodreadsItemsRepository {
                 ne(goodreadsItems.id, found.row.id),
                 active,
                 sql`exists (
-                  select 1 from unnest(${goodreadsItems.authors}) as other(name), unnest(${found.row.authors}::text[]) as wanted(name)
+                  select 1 from unnest(${goodreadsItems.authors}) as other(name), unnest((select wanted_item.authors from goodreads_items wanted_item where wanted_item.id = ${found.row.id})) as wanted(name)
                   where ${nameKey(sql`other.name`)} = ${nameKey(sql`wanted.name`)} and ${nameKey(sql`wanted.name`)} <> ''
                 )`,
               ),
