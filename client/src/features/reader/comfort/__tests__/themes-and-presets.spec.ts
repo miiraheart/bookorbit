@@ -53,7 +53,9 @@ describe('custom themes', () => {
 
   it('switches a dark custom page to dark mode and keeps its highlight', () => {
     expect(customThemeToTheme(calm)).toMatchObject({ forceDark: true, highlight: '#ffd54f', label: 'Calm' })
-    expect(newCustomThemeId([{ ...calm, id: 't-a' }], 10)).toBe('t-a-1')
+    expect(newCustomThemeId([{ ...calm, id: 't-a-zzzz' }], 10, 'zzzz')).toBe('t-a-zzzz-1')
+    expect(newCustomThemeId([], 10, 'abcd')).not.toBe(newCustomThemeId([], 10, 'wxyz'))
+    expect(newCustomThemeId([])).toMatch(/^t-[a-z0-9]+-[a-z0-9]{4}$/)
   })
 
   it('turns the reader dark when a dark custom page is saved in the editor, as picking it in the grid does', async () => {
