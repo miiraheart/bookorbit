@@ -166,7 +166,10 @@ export type CompanionPositionMode = (typeof COMPANION_POSITION_MODES)[number];
 /** `PUT companion/position/:bookId`: set where she is, or go back to what her reading says. */
 export interface CompanionPositionRequest {
   mode: CompanionPositionMode;
-  /** With `section`: the last section she has finished. */
+  /**
+   * With `section`: the last section she has finished. With `accept-jump` and `refuse-jump`: the jump
+   * she was shown (`pendingJump.s`); when her reader has moved since, the answer is `409`.
+   */
   s?: number;
   fileId?: number;
 }

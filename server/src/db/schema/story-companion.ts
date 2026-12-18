@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgTable, primaryKey, smallint, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 import { users } from './auth';
 import { books } from './books';
@@ -9,7 +9,8 @@ import { books } from './books';
  * `override_*` is where she said she is, holding until a read of the book finishes on a later day.
  * `confirmed_s` is the last story section her reader has shown she finished; it only moves forward.
  * A reader position far past it with little reading time logged waits in `pending_jump_s` for her
- * yes; one she said no to is kept in `refused_jump_s`, so the same jump is not asked again.
+ * yes; one she said no to is kept in `refused_jump_s`, so the same jump is not asked again. Sections are
+ * spine indexes of one text, so the row keeps the text key it was written for and counts for no other.
  */
 export const companionPositions = pgTable(
   'companion_positions',
@@ -20,6 +21,7 @@ export const companionPositions = pgTable(
     bookId: integer('book_id')
       .notNull()
       .references(() => books.id, { onDelete: 'cascade' }),
+    textKey: varchar('text_key', { length: 64 }).notNull(),
     overrideS: smallint('override_s'),
     overrideWhole: boolean('override_whole').notNull().default(false),
     overrideSetAt: timestamp('override_set_at', { withTimezone: true }),

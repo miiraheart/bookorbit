@@ -1,6 +1,6 @@
 {
-  "id": "b4d06e07-ab44-4ac0-9a36-9965265b62bd",
-  "prevId": "eea4ca32-5dec-4696-83c7-24c7f32076e5",
+  "id": "0daa9d1d-1232-45f5-b274-3e468d746b8b",
+  "prevId": "845524a7-7547-4f0c-b42b-314f125ebdde",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -32340,6 +32340,12 @@
         "book_id": {
           "name": "book_id",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text_key": {
+          "name": "text_key",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": true
         },

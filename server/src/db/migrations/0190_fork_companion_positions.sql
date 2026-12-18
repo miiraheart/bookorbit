@@ -1,6 +1,7 @@
 CREATE TABLE "companion_positions" (
 	"user_id" integer NOT NULL,
 	"book_id" integer NOT NULL,
+	"text_key" varchar(64) NOT NULL,
 	"override_s" smallint,
 	"override_whole" boolean DEFAULT false NOT NULL,
 	"override_set_at" timestamp with time zone DEFAULT now() NOT NULL,

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ReadingAttemptOrigin, ReadStatus } from '@bookorbit/types';
 
@@ -40,6 +40,13 @@ export interface CompanionFileProgress {
 }
 
 export type CompanionOverride = { whole: true } | { whole: false; s: number };
+
+export interface CompanionFileText {
+  textKey: string;
+  story: { s: number; chars: number }[];
+}
+
+type CompanionPlaceValues = Partial<Omit<typeof companionPositions.$inferInsert, 'userId' | 'bookId' | 'textKey'>>;
 
 function own(userId: number, bookId: number) {
   return and(eq(companionPositions.userId, userId), eq(companionPositions.bookId, bookId));
@@ -85,47 +92,76 @@ export class CompanionPositionRepository {
     return row ?? null;
   }
 
-  /** The story sections of a file's text, in reading order; empty until the file has been read. */
-  async storySections(fileId: number): Promise<number[]> {
-    const [row] = await this.db.select({ sections: bookFileTexts.sections }).from(bookFileTexts).where(eq(bookFileTexts.fileId, fileId)).limit(1);
-    return (row?.sections ?? []).map((section) => section.s);
+  /** A file's text key and story sections in reading order, with their lengths; null until the file has been read. */
+  async fileText(fileId: number): Promise<CompanionFileText | null> {
+    const [row] = await this.db
+      .select({ textKey: bookFileTexts.textKey, sections: bookFileTexts.sections })
+      .from(bookFileTexts)
+      .where(eq(bookFileTexts.fileId, fileId))
+      .limit(1);
+    if (!row?.textKey) return null;
+    return { textKey: row.textKey, story: row.sections.map((section) => ({ s: section.s, chars: section.chars })) };
   }
 
-  /** Seconds of reading logged on a file after a moment, or ever when it is null. */
+  /**
+   * Seconds of reading logged on a file after a moment, or ever when it is null. A session that began
+   * before the moment counts only for its part after it.
+   */
   async readingSeconds(userId: number, fileId: number, since: Date | null): Promise<number> {
+    const after = since
+      ? sql<number>`least(${readingSessions.durationSeconds}, greatest(0, extract(epoch from ${readingSessions.endedAt} - greatest(${readingSessions.startedAt}, ${since}))))`
+      : sql<number>`${readingSessions.durationSeconds}`;
     const [row] = await this.db
-      .select({ seconds: sql<number | null>`sum(${readingSessions.durationSeconds})` })
+      .select({ seconds: sql<number | null>`sum(${after})` })
       .from(readingSessions)
       .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookFileId, fileId), since ? gt(readingSessions.endedAt, since) : undefined));
     return Number(row?.seconds ?? 0);
   }
 
-  async setOverride(userId: number, bookId: number, override: CompanionOverride): Promise<void> {
-    const values = { overrideS: override.whole ? null : override.s, overrideWhole: override.whole, overrideSetAt: new Date() };
-    await this.upsert(userId, bookId, values);
+  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
+    await this.write(userId, bookId, textKey, {
+      overrideS: override.whole ? null : override.s,
+      overrideWhole: override.whole,
+      overrideSetAt: new Date(),
+    });
   }
 
   async clearOverride(userId: number, bookId: number): Promise<void> {
     await this.db.update(companionPositions).set({ overrideS: null, overrideWhole: false, overrideSetAt: null }).where(own(userId, bookId));
   }
 
-  /** Moves the confirmed place to `s`; a pending jump it reaches or passes is settled with it. */
-  async confirm(userId: number, bookId: number, s: number): Promise<void> {
-    await this.upsert(userId, bookId, { confirmedS: s, confirmedAt: new Date(), pendingJumpS: null });
+  /** Moves the confirmed place to `s`, settling any pending jump. */
+  async confirm(userId: number, bookId: number, textKey: string, s: number): Promise<void> {
+    await this.write(userId, bookId, textKey, { confirmedS: s, confirmedAt: new Date(), pendingJumpS: null });
   }
 
-  async setPending(userId: number, bookId: number, s: number): Promise<void> {
-    await this.upsert(userId, bookId, { pendingJumpS: s });
+  async setPending(userId: number, bookId: number, textKey: string, s: number | null): Promise<void> {
+    await this.write(userId, bookId, textKey, { pendingJumpS: s });
   }
 
-  async refusePending(userId: number, bookId: number, s: number): Promise<void> {
-    await this.db.update(companionPositions).set({ pendingJumpS: null, refusedJumpS: s }).where(own(userId, bookId));
+  async refusePending(userId: number, bookId: number, textKey: string, s: number): Promise<void> {
+    await this.write(userId, bookId, textKey, { pendingJumpS: null, refusedJumpS: s });
   }
 
-  private async upsert(userId: number, bookId: number, values: Partial<typeof companionPositions.$inferInsert>): Promise<void> {
+  /**
+   * Writes the place for one text. A row kept for another text of the book (another file became the
+   * book's text) is reset: its section numbers mean nothing in this one.
+   */
+  private async write(userId: number, bookId: number, textKey: string, values: CompanionPlaceValues): Promise<void> {
+    const sameText = sql`${companionPositions.textKey} = ${textKey}`;
+    const keep = <T>(column: AnyColumn, fallback: T) => sql`case when ${sameText} then ${column} else ${fallback} end`;
+    const kept = {
+      overrideS: keep(companionPositions.overrideS, null),
+      overrideWhole: keep(companionPositions.overrideWhole, false),
+      overrideSetAt: keep(companionPositions.overrideSetAt, null),
+      confirmedS: keep(companionPositions.confirmedS, null),
+      confirmedAt: keep(companionPositions.confirmedAt, null),
+      pendingJumpS: keep(companionPositions.pendingJumpS, null),
+      refusedJumpS: keep(companionPositions.refusedJumpS, null),
+    };
     await this.db
       .insert(companionPositions)
-      .values({ userId, bookId, ...values })
-      .onConflictDoUpdate({ target: [companionPositions.userId, companionPositions.bookId], set: values });
+      .values({ userId, bookId, textKey, ...values })
+      .onConflictDoUpdate({ target: [companionPositions.userId, companionPositions.bookId], set: { ...kept, ...values, textKey } });
   }
 }

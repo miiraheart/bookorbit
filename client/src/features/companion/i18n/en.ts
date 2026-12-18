@@ -25,6 +25,7 @@ export const EN = {
     jump: 'Your reader moved ahead to chapter {number}. Have you read up to there?',
     jumpYes: 'Yes, show it',
     jumpNo: 'Not yet',
+    jumpChanged: 'Your reader moved again. Here is where it is now.',
     change: 'Set where I am',
     reset: 'Use my reading',
     reasons: {

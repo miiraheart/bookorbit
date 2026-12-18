@@ -27,7 +27,10 @@ export function useCompanionEntities(
       total.value = page.total
       nextCursor.value = page.nextCursor
     } catch {
-      if (ask === asked) failed.value = true
+      if (ask !== asked) return
+      items.value = []
+      nextCursor.value = null
+      failed.value = true
     } finally {
       if (ask === asked) loading.value = false
     }

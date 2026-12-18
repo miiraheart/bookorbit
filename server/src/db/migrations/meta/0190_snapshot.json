@@ -1,5 +1,5 @@
 {
-  "id": "eea4ca32-5dec-4696-83c7-24c7f32076e5",
+  "id": "845524a7-7547-4f0c-b42b-314f125ebdde",
   "prevId": "5f73ebb9-4ea6-49e8-a093-78a360b8eecc",
   "version": "7",
   "dialect": "postgresql",
@@ -32340,6 +32340,12 @@
         "book_id": {
           "name": "book_id",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text_key": {
+          "name": "text_key",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": true
         },

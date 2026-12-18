@@ -30,7 +30,7 @@ describe('CompanionPositionBar', () => {
     expect(wrapper.get('[data-testid="companion-position-jump"]').text()).toContain('chapter 4')
     await wrapper.get('[data-testid="companion-jump-yes"]').trigger('click')
     await wrapper.get('[data-testid="companion-jump-no"]').trigger('click')
-    expect(wrapper.emitted('set')).toEqual([[{ mode: 'accept-jump' }], [{ mode: 'refuse-jump' }]])
+    expect(wrapper.emitted('set')).toEqual([[{ mode: 'accept-jump', s: 6 }], [{ mode: 'refuse-jump', s: 6 }]])
   })
 
   it('numbers an untitled section by its place in the book', () => {

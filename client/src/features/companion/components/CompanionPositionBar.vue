@@ -30,11 +30,11 @@ function handlePick(s: number | 'whole') {
 }
 
 function handleJumpYes() {
-  emit('set', { mode: 'accept-jump' })
+  if (props.pendingJump) emit('set', { mode: 'accept-jump', s: props.pendingJump.s })
 }
 
 function handleJumpNo() {
-  emit('set', { mode: 'refuse-jump' })
+  if (props.pendingJump) emit('set', { mode: 'refuse-jump', s: props.pendingJump.s })
 }
 
 function handleReset() {

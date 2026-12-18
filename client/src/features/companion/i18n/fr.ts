@@ -23,6 +23,7 @@ export const FR: CompanionMessages = {
     jump: 'Votre liseuse est passée au chapitre {number}. L’avez-vous lu jusque-là ?',
     jumpYes: 'Oui, afficher',
     jumpNo: 'Pas encore',
+    jumpChanged: 'Votre liseuse a encore bougé. Voici où elle en est maintenant.',
     change: 'Indiquer où j’en suis',
     reset: 'Suivre ma lecture',
     reasons: {

@@ -1,7 +1,7 @@
 import { ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { toast } from 'vue-sonner'
 import type { CompanionBookOverview, CompanionPositionRequest } from '@bookorbit/types'
-import { errorMessage } from '@/lib/api-json'
+import { ApiError, errorMessage } from '@/lib/api-json'
 import { getCompanionOverview, setCompanionPosition } from '../api/companion.api'
 import { COMPANION_MESSAGE_ROOT } from '../i18n'
 import { useCompanionText } from './useCompanionText'
@@ -25,7 +25,10 @@ export function useCompanionBook(bookId: MaybeRefOrGetter<number>) {
       const answer = await getCompanionOverview(toValue(bookId))
       if (ask === asked) overview.value = answer
     } catch {
-      if (ask === asked) failed.value = true
+      if (ask !== asked) return
+      // Never keep showing a cut she may have just moved back from.
+      overview.value = null
+      failed.value = true
     } finally {
       if (ask === asked) loading.value = false
     }
@@ -36,10 +39,16 @@ export function useCompanionBook(bookId: MaybeRefOrGetter<number>) {
     try {
       await setCompanionPosition(toValue(bookId), request)
       toast.success(ct('position.saved'))
+      overview.value = null
       revision.value += 1
       await load()
       return true
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        toast.error(ct('position.jumpChanged'))
+        await load()
+        return false
+      }
       toast.error(errorMessage(error, `${COMPANION_MESSAGE_ROOT}.position.failed`))
       return false
     } finally {

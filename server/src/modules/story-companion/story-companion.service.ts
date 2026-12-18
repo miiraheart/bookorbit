@@ -85,16 +85,22 @@ export class StoryCompanionService {
 
   /** Sets where she is, goes back to what her reading says, or answers a jump. A section must be one of the guide's. */
   async setPosition(bookId: number, request: CompanionPositionRequest, user: RequestUser): Promise<CompanionEntry> {
-    if (request.mode === 'section') {
-      const { guide } = await this.load(bookId, request.fileId, user);
-      const s = request.s;
-      if (s === undefined || !guide?.sections.some((section) => section.s === s)) throw new BadRequestException('Unknown section');
-      await this.positions.setOverride(user.id, bookId, { whole: false, s });
-    } else {
+    if (request.mode === 'clear') {
       await this.guides.status(bookId, request.fileId, user);
-      if (request.mode === 'whole') await this.positions.setOverride(user.id, bookId, { whole: true });
-      else if (request.mode === 'clear') await this.positions.clearOverride(user.id, bookId);
-      else await this.positions.answerJump(user.id, bookId, request.mode === 'accept-jump');
+      await this.positions.clearOverride(user.id, bookId);
+      return await this.entry(bookId, user);
+    }
+    const { status, guide } = await this.load(bookId, request.fileId, user);
+    if (!guide || !status.textKey) throw new BadRequestException('No guide to set a place in');
+    const s = request.s;
+    if (request.mode === 'whole') {
+      await this.positions.setOverride(user.id, bookId, status.textKey, { whole: true });
+    } else if (s === undefined || !guide.sections.some((section) => section.s === s)) {
+      throw new BadRequestException('Unknown section');
+    } else if (request.mode === 'section') {
+      await this.positions.setOverride(user.id, bookId, status.textKey, { whole: false, s });
+    } else {
+      await this.positions.answerJump(user.id, bookId, status.textKey, s, request.mode === 'accept-jump');
     }
     return await this.entry(bookId, user);
   }

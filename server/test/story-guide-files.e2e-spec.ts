@@ -451,26 +451,20 @@ describe('Story guide files (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
       // A percentage alone cannot say which chapter was finished, so it shows nobody.
       await progress(50, null);
       expect((await importGuide(builder, epub, pack({ ...unpack(better), exportedOn: '2026-11-30' }))).compare!.people).toEqual([]);
-      // An exact place halfway, with the reading time it took to get there.
-      const middle = guide.sections[Math.floor(guide.sections.length / 2)].s;
-      await progress(50, `epubcfi(/6/${(middle + 1) * 2}!/4/2/1:0)`);
-      const endedAt = new Date();
-      await ctx.db.insert(schema.readingSessions).values({
-        userId: builder.userId,
-        bookFileId: epub.bookFileId,
-        bookId: epub.bookId,
-        sessionId: 'e2e-halfway',
-        startedAt: new Date(endedAt.getTime() - 10 * 3600_000),
-        endedAt,
-        durationSeconds: 10 * 3600,
-      });
+      // An exact place halfway, with the chapter before it already confirmed as read.
+      const middle = guide.sections[Math.floor(guide.sections.length / 2)];
+      const previous = guide.sections[guide.sections.indexOf(middle) - 1];
+      await progress(50, `epubcfi(/6/${(middle.s + 1) * 2}!/4/2/1:0)`);
+      await ctx.db
+        .insert(schema.companionPositions)
+        .values({ userId: builder.userId, bookId: epub.bookId, textKey: epubKey, confirmedS: previous.s, confirmedAt: new Date() });
       const half = pack({ ...unpack(better), exportedOn: '2026-12-01' });
       const people = (await importGuide(builder, epub, half)).compare!.people;
       expect(people.length).toBeGreaterThan(1);
       const last = guide.entities.find((entity) => entity.name === people[0].name)!.lines.at(-1)!.text;
       expect(people.map((person) => person.current)).not.toContain(last);
       await ctx.db.delete(schema.readingProgress);
-      await ctx.db.delete(schema.readingSessions).where(eq(schema.readingSessions.sessionId, 'e2e-halfway'));
+      await ctx.db.delete(schema.companionPositions).where(eq(schema.companionPositions.userId, builder.userId));
 
       expect((await decide(builder, asked.id, { use: false, tag: before!.sha256 })).body.status).toBe('kept');
       expect(await harness.artifact(epubKey)).toEqual(before);

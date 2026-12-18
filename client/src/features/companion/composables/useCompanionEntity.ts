@@ -12,6 +12,8 @@ export function useCompanionEntity(bookId: MaybeRefOrGetter<number>, id: MaybeRe
 
   async function load() {
     const ask = ++asked
+    detail.value = null
+    missing.value = false
     loading.value = true
     failed.value = false
     try {
