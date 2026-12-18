@@ -87,6 +87,11 @@ export class GoodreadsSyncService implements OnModuleInit {
     return run;
   }
 
+  /** The account's newest pass, for the Goodreads page. */
+  async latestRun(userId: number): Promise<GoodreadsSyncRun | null> {
+    return await this.runs.latest(userId);
+  }
+
   /** Stops a pass driven here at its next source; a pass driven nowhere (paused, or left by a restart) ends at once. */
   async cancel(run: GoodreadsSyncRun): Promise<'cancelled' | 'stopping' | null> {
     const controller = this.live.get(run.id);

@@ -101,7 +101,7 @@ describe('GoodreadsService', () => {
   };
   let books: { findCardsByIds: ReturnType<typeof vi.fn> };
   let scope: { visibleIdsOrAll: ReturnType<typeof vi.fn> };
-  let sync: { request: ReturnType<typeof vi.fn> };
+  let sync: { request: ReturnType<typeof vi.fn>; latestRun: ReturnType<typeof vi.fn> };
   let service: GoodreadsService;
 
   beforeEach(() => {
@@ -122,7 +122,7 @@ describe('GoodreadsService', () => {
     };
     books = { findCardsByIds: vi.fn((_user: RequestUser, ids: number[]) => Promise.resolve(ids.map((id) => ({ id }) as BookCard))) };
     scope = { visibleIdsOrAll: vi.fn(() => Promise.resolve([3])) };
-    sync = { request: vi.fn(() => Promise.resolve(null)) };
+    sync = { request: vi.fn(() => Promise.resolve(null)), latestRun: vi.fn(() => Promise.resolve(null)) };
     service = new GoodreadsService(
       repo as unknown as GoodreadsRepository,
       repo as unknown as GoodreadsItemsRepository,
@@ -139,6 +139,39 @@ describe('GoodreadsService', () => {
     expect(overview.total).toBe(0);
     expect(overview.sources.map((source) => [source.id, source.own, source.total, source.syncEngine])).toEqual([['me', true, 0, 'script']]);
     expect(repo.ensureOwnSource).not.toHaveBeenCalled();
+  });
+
+  it('shows the newest app pass and words an app error by its code, a script error by its message', async () => {
+    const retryAt = new Date(NOW + 60_000);
+    sync.latestRun.mockResolvedValue({
+      id: 4,
+      status: 'paused',
+      sourcesDone: 1,
+      sourcesTotal: 2,
+      sourcesFailed: 0,
+      retryAt,
+      errorCode: null,
+      finishedAt: null,
+    });
+    repo.sources.mockResolvedValue([
+      sourceRow({ lastErrorMessage: 'HTTP 503' }),
+      sourceRow({ id: 2, slug: 'list-9', kind: 'list', own: false, syncEngine: 'app', lastErrorCode: 'not_found' }),
+    ]);
+    const overview = await service.getOverview(7);
+    expect(overview.run).toEqual({
+      id: 4,
+      status: 'paused',
+      sourcesDone: 1,
+      sourcesTotal: 2,
+      sourcesFailed: 0,
+      retryAt: retryAt.toISOString(),
+      errorCode: null,
+      finishedAt: null,
+    });
+    expect(overview.sources.map((source) => [source.lastError, source.lastErrorCode])).toEqual([
+      ['HTTP 503', null],
+      ['not_found', 'not_found'],
+    ]);
   });
 
   it('orders Goodreads shelves before custom ones, and tells who syncs each source', async () => {

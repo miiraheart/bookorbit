@@ -62,6 +62,7 @@ function summarize(row: GoodreadsSourceRow, total: SourceCounts | undefined, she
     lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null,
     previousSyncedAt: row.previousSyncedAt?.toISOString() ?? null,
     lastError: row.lastErrorMessage ?? (row.lastErrorCode ? row.lastErrorCode : null),
+    lastErrorCode: row.lastErrorMessage ? null : row.lastErrorCode,
     syncEngine: row.syncEngine as GoodreadsSourceSummary['syncEngine'],
     total: total?.total ?? 0,
     newCount: total?.newCount ?? 0,
@@ -121,7 +122,7 @@ export class GoodreadsService {
   }
 
   async getOverview(userId: number): Promise<GoodreadsOverview> {
-    const [stored, counts] = await Promise.all([this.repo.sources(userId), this.items.counts(userId, this.now())]);
+    const [stored, counts, run] = await Promise.all([this.repo.sources(userId), this.items.counts(userId, this.now()), this.sync.latestRun(userId)]);
     const rows = stored.some((row) => row.own) ? stored : [unsavedOwnSource(userId, new Date(this.now())), ...stored];
     const sources = rows.map((row) =>
       summarize(
@@ -135,6 +136,16 @@ export class GoodreadsService {
       syncRequestedAt: latest(rows.map((row) => row.syncRequestedAt)),
       total: counts.sources.reduce((sum, entry) => sum + entry.total, 0),
       sources,
+      run: run && {
+        id: run.id,
+        status: run.status,
+        sourcesDone: run.sourcesDone,
+        sourcesTotal: run.sourcesTotal,
+        sourcesFailed: run.sourcesFailed,
+        retryAt: run.retryAt?.toISOString() ?? null,
+        errorCode: run.errorCode,
+        finishedAt: run.finishedAt?.toISOString() ?? null,
+      },
     };
   }
 

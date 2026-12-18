@@ -30,6 +30,8 @@ export interface GoodreadsSource {
   /** The sync before the last one. */
   previousSyncedAt: string | null;
   lastError: string | null;
+  /** Why the app could not read this source last time (`not_found`, `parse_suspect`, `budget_exceeded`, `unreachable`, `list_partial`); null when the script wrote the error or none. */
+  lastErrorCode: string | null;
   /** Who reads this source from Goodreads while the sync moves into the app: the cron script, or the app. */
   syncEngine: GoodreadsSyncEngine;
 }
@@ -72,11 +74,25 @@ export interface GoodreadsSourceSummary extends GoodreadsSource {
   shelves: GoodreadsShelfSummary[];
 }
 
+/** The account's newest in-app sync pass, as the Goodreads page shows it. Its full history is on the Jobs page. */
+export interface GoodreadsSyncRunState {
+  id: number;
+  status: "running" | "paused" | "completed" | "failed" | "cancelled";
+  sourcesDone: number;
+  sourcesTotal: number;
+  sourcesFailed: number;
+  /** When a paused pass tries again. */
+  retryAt: string | null;
+  errorCode: string | null;
+  finishedAt: string | null;
+}
+
 export interface GoodreadsOverview {
   lastSyncedAt: string | null;
   syncRequestedAt: string | null;
   total: number;
   sources: GoodreadsSourceSummary[];
+  run: GoodreadsSyncRunState | null;
 }
 
 export interface GoodreadsRequestState {

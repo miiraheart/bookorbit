@@ -92,6 +92,10 @@ export class GoodreadsSyncRunsService implements OnModuleInit, OnModuleDestroy {
     return await this.runs.findByIds(ids);
   }
 
+  async latest(userId: number): Promise<GoodreadsSyncRun | null> {
+    return await this.runs.latest(userId);
+  }
+
   async dismiss(run: RunRef): Promise<GoodreadsSyncRun | null> {
     const dismissed = await this.runs.dismiss(run.id);
     if (dismissed) this.notify(run.userId, true);

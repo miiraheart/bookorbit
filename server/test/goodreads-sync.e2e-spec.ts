@@ -89,6 +89,7 @@ describe('Goodreads sync runs and matching (e2e)', { timeout: 60_000 }, () => {
     expect(resumed).toMatchObject({ joined: false, run: { id: run.id, status: 'running', sourcesDone: 0, retryAt: null, againRequestedAt: null } });
     expect(await repo.finish(run.id, 'completed', null, { sourcesDone: 3, sourcesFailed: 0, itemsRead: 90 })).toMatchObject({ status: 'completed' });
     expect(await repo.finish(run.id, 'failed', 'crashed', NONE)).toBeNull();
+    expect(await repo.latest(id)).toMatchObject({ id: run.id, status: 'completed' });
   });
 
   it('keeps a cancel final: a pause or an end arriving afterwards changes nothing', async () => {

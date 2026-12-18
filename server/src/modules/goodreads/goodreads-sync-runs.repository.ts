@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { JobView } from '@bookorbit/types';
 
@@ -159,6 +159,17 @@ export class GoodreadsSyncRunsRepository {
       .select()
       .from(goodreadsSyncRuns)
       .where(inArray(goodreadsSyncRuns.id, [...ids]));
+  }
+
+  /** The user's newest pass, unfinished or ended, for the Goodreads page. */
+  async latest(userId: number): Promise<GoodreadsSyncRun | null> {
+    const [row] = await this.db
+      .select()
+      .from(goodreadsSyncRuns)
+      .where(eq(goodreadsSyncRuns.userId, userId))
+      .orderBy(desc(goodreadsSyncRuns.id))
+      .limit(1);
+    return row ?? null;
   }
 
   async dismiss(id: number): Promise<GoodreadsSyncRun | null> {
