@@ -201,6 +201,11 @@ export class PlaylistsService {
     );
   }
 
+  /** Records an uploaded cover (its version is the file time) or, with null, the return to the book mosaic. */
+  async setCover(id: number, user: RequestUser, version: number | null): Promise<void> {
+    await this.repo.update(id, user.id, version === null ? { coverMode: 'mosaic', coverVersion: 0 } : { coverMode: 'custom', coverVersion: version });
+  }
+
   async duplicate(id: number, user: RequestUser): Promise<PlaylistDetail> {
     const playlist = await this.ownedOrThrow(id, user);
     const name = await this.freeName(user.id, playlist.name);

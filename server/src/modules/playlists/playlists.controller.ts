@@ -41,7 +41,6 @@ import {
 import { MAX_PLAYLIST_COVER_BYTES, PlaylistCoverService } from './playlist-cover.service';
 import { PlaylistTransferService } from './playlist-transfer.service';
 import { PlaylistViewService } from './playlist-view.service';
-import { PlaylistsRepository } from './playlists.repository';
 import { PlaylistsService } from './playlists.service';
 import { UpNextService } from './up-next.service';
 
@@ -54,7 +53,6 @@ export class PlaylistsController {
     private readonly views: PlaylistViewService,
     private readonly transfer: PlaylistTransferService,
     private readonly covers: PlaylistCoverService,
-    private readonly repo: PlaylistsRepository,
     private readonly upNext: UpNextService,
   ) {}
 
@@ -202,7 +200,7 @@ export class PlaylistsController {
       throw error;
     }
     const version = await this.covers.save(user.id, id, buffer);
-    await this.repo.update(id, user.id, { coverMode: 'custom', coverVersion: version });
+    await this.playlists.setCover(id, user, version);
     return { coverVersion: version };
   }
 
@@ -211,7 +209,7 @@ export class PlaylistsController {
   async deleteCover(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: RequestUser): Promise<void> {
     await this.playlists.ownedOrThrow(id, user);
     await this.covers.remove(user.id, id);
-    await this.repo.update(id, user.id, { coverMode: 'mosaic', coverVersion: 0 });
+    await this.playlists.setCover(id, user, null);
   }
 
   @Get(':id/cover')
