@@ -118,5 +118,22 @@ keep_hold > /dev/null
 release_hold stopped
 check "hold: kept standing when the app is in doubt" "$(wc -l < "$SENT" | tr -d ' ')" 0
 
+: > "$SENT"
+HOLD="" HOLD_ACK_TRIES=1
+ANSWERS=(["insert into work_holds"]=a1 ["acknowledged_at is not null"]=f)
+out=$(hold_new_work 2>&1)
+check "hold: an app that never takes up the hold refuses the deploy" "$(grep -c 'did not take up the work hold' <<< "$out")" 1
+check "hold: a refused deploy releases its hold on the way out" "$(grep -c "set status = 'released', ended_at = now(), end_reason = 'stopped' where id = 'a1'" "$SENT")" 1
+: > "$SENT"
+ANSWERS=(["insert into work_holds"]=a2 ["acknowledged_at is not null"]=t)
+(hold_new_work > /dev/null)
+check "hold: a deploy that stops anywhere releases its hold" "$(grep -c "end_reason = 'stopped' where id = 'a2'" "$SENT")" 1
+: > "$SENT"
+STATE="$SCRATCH/deploy.state"
+printf 'hold=a3\n' > "$STATE"
+ANSWERS=(["update work_holds set expires_at"]=1)
+(hold_new_work resume > /dev/null)
+check "hold: a resume carries on the interrupted deploy's hold" "$(grep -c "expires_at = now() + interval '30 minutes' where id = 'a3'" "$SENT"):$(grep -c 'insert into work_holds' "$SENT")" 1:0
+
 echo "result failures=$failures"
 [ "$failures" = 0 ]
