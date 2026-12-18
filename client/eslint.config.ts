@@ -148,9 +148,6 @@ export default defineConfigWithVueTs(
       'src/components/UserAvatar.vue',
       'src/features/book/components/BookCoverArtwork.vue',
       'src/features/book/components/CoverCandidateImage.vue',
-      // Older cover parts, still to be rebuilt on BookCoverArtwork (own bead).
-      'src/features/book/components/BookCoverImage.vue',
-      'src/features/book/components/CoverFill.vue',
       // Author pictures, still to be brought onto AuthorPortrait (own bead).
       'src/features/author/components/AuthorPortrait.vue',
       'src/features/author/components/AuthorHeader.vue',
