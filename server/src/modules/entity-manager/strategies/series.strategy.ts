@@ -191,6 +191,7 @@ export class SeriesStrategy implements EntityStrategy {
 
     await this.db.transaction(async (tx) => {
       await this.mergeMemberships(sourceIds, targetId, affectedBookIds, tx as unknown as Db);
+      await this.carryReadingOrders(sourceIds, targetId, tx as unknown as Db);
       await this.syncPrimaryMetadataForBooks(affectedBookIds, tx as unknown as Db);
       await this.deleteUnusedSeriesRows(sourceIds, tx as unknown as Db);
     });
@@ -221,6 +222,7 @@ export class SeriesStrategy implements EntityStrategy {
     await this.db.transaction(async (tx) => {
       if (wasImplicitMerge) {
         await this.mergeMemberships([entityId], target.id, affectedBookIds, tx as unknown as Db);
+        await this.carryReadingOrders([entityId], target.id, tx as unknown as Db);
       }
       await this.syncPrimaryMetadataForBooks(affectedBookIds, tx as unknown as Db);
       await this.deleteUnusedSeriesRows([entityId], tx as unknown as Db);
@@ -438,6 +440,22 @@ export class SeriesStrategy implements EntityStrategy {
       UPDATE books
       SET updated_at = now()
       WHERE id IN (${bookIdList})
+    `);
+  }
+
+  /**
+   * Each reader's own order goes with the books to the series they fold into, before an emptied source
+   * is deleted and its rows with it. Where a reader already moved the same position in the target, theirs stays.
+   */
+  private async carryReadingOrders(sourceIds: number[], targetId: number, db: Db): Promise<void> {
+    const sourceSeriesIds = numericIds(sourceIds);
+    if (sourceSeriesIds.length === 0) return;
+    await db.execute(sql`
+      INSERT INTO series_reading_order (user_id, series_id, position, read_after, updated_at)
+      SELECT sro.user_id, ${targetId}, sro.position, sro.read_after, now()
+      FROM series_reading_order sro
+      WHERE sro.series_id IN (${sqlNumberList(sourceSeriesIds)})
+      ON CONFLICT DO NOTHING
     `);
   }
 

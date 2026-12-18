@@ -178,6 +178,12 @@ export const SERVER_FEATURES = [
    */
   "story-guide-copies",
   "story-guide-files",
+  /**
+   * A reader's own order per series: `PUT /series/:id/reading-order` moves one volume after another,
+   * to the start or back; `GET /series/:id/books` accepts `sort=readingOrder` and `seriesInfo` carries
+   * `readingOrder`; next-in-series and the series list's next book follow that order.
+   */
+  "series-reading-order",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];

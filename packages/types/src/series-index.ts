@@ -13,6 +13,18 @@ export function parseSeriesIndex(value: unknown): SeriesIndex | null {
   return isValidSeriesIndex(candidate) ? candidate : null;
 }
 
+/**
+ * One spelling per position: leading zeros of the whole number go ("02" is "2"), the fraction stays
+ * as written, since "3.10" and "3.1" are different books. Null for anything that is not a position.
+ */
+export function canonicalSeriesIndex(value: unknown): SeriesIndex | null {
+  const parsed = parseSeriesIndex(value);
+  if (parsed === null) return null;
+  const [whole, fraction] = parsed.split(".");
+  const trimmed = normalizedIntegerSegment(whole);
+  return fraction === undefined ? trimmed : `${trimmed}.${fraction}`;
+}
+
 export function isPositiveSeriesIndex(value: SeriesIndex): boolean {
   return /[1-9]/.test(value);
 }

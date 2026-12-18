@@ -1,0 +1,25 @@
+import type { SeriesIndex } from "./series-index";
+
+/** One position moved in a reader's own order: read after `readAfter`, or before everything when it is null. */
+export type SeriesReadingOrderMove = { position: SeriesIndex; readAfter: SeriesIndex | null };
+
+/** The value of `readAfter` that moves a book to the start of the series. */
+export const SERIES_READ_FIRST = "first";
+
+/**
+ * Body of `PUT /series/:id/reading-order`. `readAfter` names the position to read the book after, or
+ * {@link SERIES_READ_FIRST}; null puts the book back in series order.
+ */
+export type SetSeriesReadingOrderPayload = {
+  position: SeriesIndex;
+  readAfter: SeriesIndex | typeof SERIES_READ_FIRST | null;
+};
+
+/** A reader's order for one series, and where they stand in it. Moves apply to volumes, never to chapters. */
+export type SeriesReadingOrderState = {
+  moves: SeriesReadingOrderMove[];
+  /** The furthest book in this order that is read or in progress. */
+  hereBookId: number | null;
+  /** The book to read next in this order. */
+  nextBookId: number | null;
+};

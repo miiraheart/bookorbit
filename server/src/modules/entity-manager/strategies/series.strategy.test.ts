@@ -230,6 +230,27 @@ describe('SeriesStrategy', () => {
     expect(statements.some((statement) => statement.includes('UPDATE book_metadata bm'))).toBe(true);
   });
 
+  it('carries each reader’s own order onto the series a merge or a rename folds into, keeping the target’s own', async () => {
+    for (const run of [
+      (strategy: SeriesStrategy) => strategy.merge({ targetId: 1, sourceIds: [2, 3], userId: 9, libraryIds: [5] }),
+      (strategy: SeriesStrategy) => strategy.rename({ entityId: 2, newName: 'New', userId: 9, libraryIds: [1] }),
+    ]) {
+      const { transaction, execute } = makeUpdateTx();
+      const strategy = makeStrategy({ transaction });
+      vi.spyOn(strategy, 'findEntityById').mockResolvedValue({ id: 2, name: 'Old' });
+      vi.spyOn(strategy as never, 'upsertSeries').mockResolvedValue({ id: 1, name: 'New' });
+      vi.spyOn(strategy as never, 'findAffectedBookIdsInLibraries').mockResolvedValue([10]);
+      vi.spyOn(strategy as never, 'deleteUnusedSeriesRows').mockResolvedValue(undefined);
+
+      await run(strategy);
+
+      const statements = execute.mock.calls.map((call) => flattenSql(call[0]).replace(/\s+/g, ' '));
+      const carry = statements.find((statement) => statement.includes('INSERT INTO series_reading_order'));
+      expect(carry).toBeDefined();
+      expect(carry).toContain('ON CONFLICT DO NOTHING');
+    }
+  });
+
   it('does not merge when target or source ids are invalid', async () => {
     const strategy = makeStrategy({});
 

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 
 import { SeriesService } from './series.service';
+import { SeriesVisibilityService } from './series-visibility.service';
 import type { SeriesMemberRow } from './series.repository';
 
 const EMPTY_FACETS = { all: 0, notStarted: 0, inProgress: 0, complete: 0, hasGaps: 0 };
@@ -50,6 +51,13 @@ describe('SeriesService', () => {
     findBookIds: vi.fn(),
     findNextReadableBook: vi.fn(),
     countSeries: vi.fn(),
+    hasVisibleBooks: vi.fn(),
+  };
+
+  const readingOrder = {
+    movesFor: vi.fn(),
+    lines: vi.fn(),
+    state: vi.fn(),
   };
 
   const bookReadService = {
@@ -69,8 +77,14 @@ describe('SeriesService', () => {
       bookReadService as any,
       libraryService as any,
       { enrichCardFaces: vi.fn().mockResolvedValue(undefined) } as any,
+      new SeriesVisibilityService(seriesRepo as any, libraryService as any),
+      readingOrder as any,
     );
     libraryService.findAccessibleLibraryIds.mockResolvedValue([1, 2]);
+    seriesRepo.hasVisibleBooks.mockResolvedValue(true);
+    readingOrder.movesFor.mockResolvedValue(new Map());
+    readingOrder.lines.mockResolvedValue(new Map());
+    readingOrder.state.mockResolvedValue({ moves: [], hereBookId: null, nextBookId: null });
   });
 
   describe('countAll', () => {
@@ -552,6 +566,65 @@ describe('SeriesService', () => {
     });
   });
 
+  describe('reading order', () => {
+    const dune = { id: 42, name: 'Dune', bookCount: 1, readCount: 0, authors: [], indices: ['1'] };
+
+    it('sorts the page in this reader’s order and says where they stand', async () => {
+      const moves = new Map([[42, [{ position: '0', root: '10', depth: 1 }]]]);
+      const state = { moves: [{ position: '0', readAfter: '10' }], hereBookId: 9, nextBookId: 11 };
+      readingOrder.movesFor.mockResolvedValue(moves);
+      readingOrder.state.mockResolvedValue(state);
+      seriesRepo.findDetail.mockResolvedValue(dune);
+      seriesRepo.findBookIds.mockResolvedValue({ bookIds: [], total: 0 });
+
+      const result = await service.findBooks(reqUser(), 42, { sort: 'readingOrder' });
+
+      expect(seriesRepo.findBookIds).toHaveBeenCalledWith(expect.objectContaining({ sort: 'readingOrder', moves }));
+      expect(readingOrder.state).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), 42, [1, 2]);
+      expect(result.seriesInfo.readingOrder).toEqual(state);
+    });
+
+    it('points the series list at the next book in this reader’s order where they moved one', async () => {
+      seriesRepo.findPage.mockResolvedValue({
+        items: [
+          summaryRow({
+            id: 42,
+            bookCount: 3,
+            members: [
+              { bookId: 1, seriesIndex: '0', title: 'New Spring', status: null },
+              { bookId: 2, seriesIndex: '1', title: 'The Eye of the World', status: 'read' },
+              { bookId: 3, seriesIndex: '2', title: 'The Great Hunt', status: null },
+            ] as never,
+          }),
+          summaryRow({ id: 43, members: [{ bookId: 5, seriesIndex: '1', title: 'Plain', status: null }] as never }),
+        ],
+        total: 2,
+        facets: EMPTY_FACETS,
+        page: 0,
+        size: 50,
+      });
+      readingOrder.movesFor.mockResolvedValue(new Map([[42, [{ position: '0', root: '2', depth: 1 }]]]));
+      readingOrder.lines.mockResolvedValue(
+        new Map([
+          [
+            42,
+            [
+              { bookId: 2, title: 'The Eye of the World', seriesIndex: '1', unit: null, volumeIndex: null, status: 'read' },
+              { bookId: 3, title: 'The Great Hunt', seriesIndex: '2', unit: null, volumeIndex: null, status: null },
+              { bookId: 1, title: 'New Spring', seriesIndex: '0', unit: null, volumeIndex: null, status: null },
+            ],
+          ],
+        ]),
+      );
+
+      const result = await service.findAll(reqUser(), {});
+
+      expect(readingOrder.lines).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), [42], [1, 2], expect.any(Map));
+      expect(result.items[0]).toMatchObject({ nextBookId: 3, nextIndex: '2', nextTitle: 'The Great Hunt' });
+      expect(result.items[1]).toMatchObject({ nextBookId: 5 });
+    });
+  });
+
   describe('libraries hidden from Series', () => {
     const hidingUser = () => ({ ...reqUser(), settings: { libraryVisibility: { hidden: { series: [2] } } } });
     const dune = { id: 42, name: 'Dune', bookCount: 1, readCount: 0, authors: [], indices: ['1'] };
@@ -592,7 +665,8 @@ describe('SeriesService', () => {
     });
 
     it('opens a series kept only in hidden libraries with all its books', async () => {
-      seriesRepo.findDetail.mockResolvedValueOnce(null).mockResolvedValueOnce(dune);
+      seriesRepo.hasVisibleBooks.mockImplementation((_seriesId: number, libraryIds: number[]) => Promise.resolve(libraryIds.includes(2)));
+      seriesRepo.findDetail.mockResolvedValue(dune);
       seriesRepo.findBookIds.mockResolvedValue({ bookIds: [], total: 0 });
 
       const result = await service.findBooks(hidingUser(), 42, {});
@@ -730,6 +804,17 @@ describe('SeriesService', () => {
   });
   describe('findNextBook', () => {
     const row = { bookId: 91, title: 'Issue 10', seriesIndex: '10', fileId: 501, format: 'cbr' };
+
+    it('asks for the next book in this reader’s own order', async () => {
+      const moves = new Map([[42, [{ position: '0', root: '10', depth: 1 }]]]);
+      readingOrder.movesFor.mockResolvedValue(moves);
+      seriesRepo.findNextReadableBook.mockResolvedValue(null);
+
+      await service.findNextBook(reqUser(), 42, 90, {});
+
+      expect(readingOrder.movesFor).toHaveBeenCalledWith(7, [42]);
+      expect(seriesRepo.findNextReadableBook).toHaveBeenCalledWith(expect.objectContaining({ seriesId: 42, moves }));
+    });
 
     it('resolves the next book down to the file the reader should open', async () => {
       seriesRepo.findNextReadableBook.mockResolvedValue(row);
