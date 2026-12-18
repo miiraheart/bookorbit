@@ -15,6 +15,8 @@ export type PatchOp = {
   at: number
   keyAt?: Record<string, number>
   serverClock?: true
+  /** Keys of `set` this device created: saved only where nothing holds them yet, and never stale. */
+  create?: string[]
 }
 export type SaveOp = PatchOp | { kind: 'delete'; at: number; serverClock?: true }
 
@@ -28,12 +30,15 @@ export interface StoredQueue {
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000
 
 /** One key of a patch: set to `value`, or dropped, at `time`. */
-type KeyChange = { time: number } & ({ set: true; value: unknown } | { set: false })
+type KeyChange = { time: number } & ({ set: true; value: unknown; create?: true } | { set: false })
 
 function changesOf(op: PatchOp): Map<string, KeyChange> {
   const changes = new Map<string, KeyChange>()
   for (const key of op.unset ?? []) changes.set(key, { time: op.keyAt?.[key] ?? op.at, set: false })
-  for (const [key, value] of Object.entries(op.set)) changes.set(key, { time: op.keyAt?.[key] ?? op.at, set: true, value })
+  const created = new Set(op.create ?? [])
+  for (const [key, value] of Object.entries(op.set)) {
+    changes.set(key, { time: op.keyAt?.[key] ?? op.at, set: true, value, ...(created.has(key) ? { create: true as const } : {}) })
+  }
   return changes
 }
 
@@ -43,12 +48,21 @@ function patchOf(changes: Map<string, KeyChange>): PatchOp | null {
   const set: Record<string, unknown> = {}
   const unset: string[] = []
   const keyAt: Record<string, number> = {}
+  const create: string[] = []
   for (const [key, change] of changes) {
     if (change.set) set[key] = change.value
     else unset.push(key)
+    if (change.set && change.create) create.push(key)
     if (change.time < at) keyAt[key] = change.time
   }
-  return { kind: 'patch', set, ...(unset.length > 0 ? { unset } : {}), at, ...(Object.keys(keyAt).length > 0 ? { keyAt } : {}) }
+  return {
+    kind: 'patch',
+    set,
+    ...(unset.length > 0 ? { unset } : {}),
+    at,
+    ...(Object.keys(keyAt).length > 0 ? { keyAt } : {}),
+    ...(create.length > 0 ? { create } : {}),
+  }
 }
 
 /**
@@ -59,7 +73,10 @@ export function mergePatches(older: PatchOp, newer: PatchOp): PatchOp {
   const changes = changesOf(older)
   for (const [key, change] of changesOf(newer)) {
     const before = changes.get(key)
-    if (!before || change.time >= before.time) changes.set(key, change)
+    if (before && change.time < before.time) continue
+    // An edit of a key this device created before the server heard of it still creates it.
+    const stillCreated = change.set && before?.set && before.create
+    changes.set(key, stillCreated ? { ...change, create: true } : change)
   }
   const merged = patchOf(changes) ?? newer
   return newer.serverClock ? { ...merged, serverClock: true } : merged
@@ -97,9 +114,25 @@ function isSaveOp(value: unknown): value is SaveOp {
 /** The valid changes of a queue that are not stale yet, whether it was read from storage or kept in memory. */
 export function freshQueue(raw: Partial<StoredQueue> | null | undefined, now = Date.now()): StoredQueue {
   const serverOffset = serverNow().at - Date.now()
-  const fresh = (op: unknown): op is SaveOp => isSaveOp(op) && now + (op.serverClock ? serverOffset : 0) - op.at <= STALE_AFTER_MS
-  const queue = Array.isArray(raw?.queue) ? raw.queue.filter(fresh) : []
-  return { inFlight: fresh(raw?.inFlight) ? raw.inFlight : null, queue }
+  const isFresh = (op: SaveOp) => now + (op.serverClock ? serverOffset : 0) - op.at <= STALE_AFTER_MS
+  // What a stale change created is kept: nothing newer can exist for a key only this device knew.
+  const kept = (op: unknown): SaveOp | null => {
+    if (!isSaveOp(op)) return null
+    if (isFresh(op)) return op
+    if (op.kind !== 'patch' || !op.create?.length) return null
+    const set = Object.fromEntries(op.create.filter((key) => Object.hasOwn(op.set, key)).map((key) => [key, op.set[key]]))
+    const keyAt = op.keyAt ? Object.fromEntries(Object.entries(op.keyAt).filter(([key]) => Object.hasOwn(set, key))) : {}
+    return {
+      kind: 'patch',
+      set,
+      create: Object.keys(set),
+      at: op.at,
+      ...(Object.keys(keyAt).length > 0 ? { keyAt } : {}),
+      ...(op.serverClock ? { serverClock: true as const } : {}),
+    }
+  }
+  const queue = Array.isArray(raw?.queue) ? raw.queue.map(kept).filter((op): op is SaveOp => op !== null) : []
+  return { inFlight: kept(raw?.inFlight), queue }
 }
 
 export function readQueue(storage: ReaderSettingsStorage, key: string, now = Date.now()): StoredQueue {

@@ -6,7 +6,7 @@ vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.
 
 import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
 import { serverNow } from '../server-clock'
-import { mergePatches } from '../reader-settings-queue'
+import { freshQueue, mergePatches, STALE_AFTER_MS } from '../reader-settings-queue'
 import { applyTimedChange, applyTimedReset, emptyOrderedSettings } from '@bookorbit/types'
 import { readerSettingsStorage } from '../reader-settings-storage'
 import { readerSettingsScope } from '../reader-settings-scope'
@@ -56,6 +56,23 @@ describe('mergePatches', () => {
     ).toEqual({ kind: 'patch', set: { fontSize: 18 }, unset: ['themeName', 'isDark'], at: AT })
   })
 
+  it('keeps a key created on this device as created while later changes edit it, and drops the mark once it is deleted', () => {
+    const created = { kind: 'patch' as const, set: { 'a-1': { name: 'A' } }, create: ['a-1'], at: AT }
+    expect(mergePatches(created, { kind: 'patch', set: { 'a-1': { name: 'B' } }, at: AT + 1 })).toMatchObject({
+      set: { 'a-1': { name: 'B' } },
+      create: ['a-1'],
+    })
+    expect(mergePatches(created, { kind: 'patch', set: {}, unset: ['a-1'], at: AT + 1 })).not.toHaveProperty('create')
+  })
+
+  it('keeps what a stale change created, since nothing newer can exist for it, and drops the rest of it', () => {
+    const now = AT + STALE_AFTER_MS + 1
+    const stale = { kind: 'patch' as const, set: { 'a-1': { name: 'A' }, 'b-1': { name: 'B' } }, create: ['a-1'], at: AT }
+    expect(freshQueue({ inFlight: null, queue: [stale] }, now).queue).toEqual([
+      { kind: 'patch', set: { 'a-1': { name: 'A' } }, create: ['a-1'], at: AT },
+    ])
+  })
+
   it('never leaves a key in both set and unset', () => {
     const merged = mergePatches({ kind: 'patch', set: { a: 1 }, unset: ['b'], at: AT }, { kind: 'patch', set: { b: 2 }, unset: ['a'], at: AT })
     expect(merged).toEqual({ kind: 'patch', set: { b: 2 }, unset: ['a'], at: AT })
@@ -73,6 +90,20 @@ afterEach(async () => {
   resetReaderSettingsSavers()
   vi.clearAllMocks()
   vi.useRealTimers()
+})
+
+describe('a change that creates', () => {
+  it('tells the server which keys it creates, and says nothing of it otherwise', async () => {
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), '/api/v1/reader/custom-themes')
+    apiMock.mockResolvedValue(json({ settings: {} }))
+    saver.patch({ 'a-1': { name: 'A' } }, [], ['a-1'])
+    await saver.flush()
+    saver.patch({ 'a-1': { name: 'B' } })
+    await saver.flush()
+    const bodies = apiMock.mock.calls.map(([path, init]) => sentChange(path, init).body)
+    expect(bodies[0]).toMatchObject({ set: { 'a-1': { name: 'A' } }, createOnly: ['a-1'] })
+    expect(bodies[1]).not.toHaveProperty('createOnly')
+  })
 })
 
 describe('a drop that has to be sent again', () => {

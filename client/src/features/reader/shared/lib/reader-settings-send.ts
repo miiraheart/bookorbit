@@ -24,7 +24,7 @@ export function changeTimes(op: PatchOp): Record<string, number> {
 // The defaults address takes no `unset`, so it is only sent when there is something to drop.
 function patchBody(op: PatchOp) {
   const changed = op.unset && op.unset.length > 0 ? { set: op.set, unset: op.unset } : { set: op.set }
-  return { ...changed, times: changeTimes(op) }
+  return { ...changed, times: changeTimes(op), ...(op.create?.length ? { createOnly: op.create } : {}) }
 }
 
 // The time each attempt leaves, after any token refresh: it measures the server clock, and for times
