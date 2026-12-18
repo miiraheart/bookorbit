@@ -185,13 +185,19 @@ export class WordsAudioService {
       const chunks: Buffer[] = [];
       let size = 0;
       let stderr = '';
+      const { stdout, stderr: errors } = child;
+      if (!stdout || !errors) {
+        child.kill('SIGKILL');
+        reject(new Error('ffmpeg started without its output pipes'));
+        return;
+      }
       const timer = setTimeout(() => child.kill('SIGKILL'), CLIP_TIMEOUT_MS);
-      child.stdout.on('data', (chunk: Buffer) => {
+      stdout.on('data', (chunk: Buffer) => {
         size += chunk.length;
         if (size > MAX_CLIP_BYTES) child.kill('SIGKILL');
         else chunks.push(chunk);
       });
-      child.stderr.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2000)));
+      errors.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2000)));
       // ffmpeg closes its input once it has the clip; the rest of the file is not needed.
       if (input && child.stdin) {
         child.stdin.on('error', () => undefined);
