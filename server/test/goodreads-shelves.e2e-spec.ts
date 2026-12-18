@@ -67,7 +67,9 @@ describe('Goodreads shelves (e2e)', { timeout: 60_000 }, () => {
   function serviceFor(visibleLibraries: number[] | null): GoodreadsService {
     const scope = { visibleIdsOrAll: () => Promise.resolve(visibleLibraries) } as unknown as LibraryScopeService;
     const books = { findCardsByIds: () => Promise.resolve([]) };
-    const service = new GoodreadsService(repo, items, books as never, scope);
+    // The in-app sync has its own suite (goodreads-sync); here a followed list is only stored, never read from Goodreads.
+    const sync = { request: () => Promise.resolve(null), latestRun: () => Promise.resolve(null) };
+    const service = new GoodreadsService(repo, items, books as never, scope, sync as never);
     service.now = () => clock;
     return service;
   }
