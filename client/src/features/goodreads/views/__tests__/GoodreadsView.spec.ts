@@ -134,7 +134,7 @@ describe('GoodreadsView', () => {
   })
 
   it('offers a retry when the shelf fails to load, instead of saying the shelf is empty, and loads it again', async () => {
-    const loaded = await vi.mocked(fetchGoodreadsShelf)()
+    const loaded = await vi.mocked(fetchGoodreadsShelf)({ source: 'me', shelf: 'read', sort: 'newest', q: '', offset: 0, limit: 50 })
     vi.mocked(fetchGoodreadsShelf).mockRejectedValue(new Error('offline'))
     const wrapper = await mountView()
     expect(wrapper.text()).not.toContain('No books on this shelf')
