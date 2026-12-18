@@ -107,7 +107,9 @@ export function withHiddenEntry(
   const added = { key: hiddenEntryKey(kind, entry.key), label: entry.label, hiddenAt };
   if (!isHiddenEntry(added)) throw new BadRequestException(`A hidden ${kind} entry needs a key and a label of at most 300 characters`);
   const field = HIDDEN_FIELD[kind];
-  return normalizePreferences({ ...stored, [field]: [...stored[field].filter((existing) => existing.key !== added.key), added] });
+  const others = stored[field].filter((existing) => existing.key !== added.key);
+  if (others.length >= HIDDEN_LIMIT) throw new BadRequestException(`At most ${HIDDEN_LIMIT} hidden ${kind} can be kept; show some again first`);
+  return normalizePreferences({ ...stored, [field]: [...others, added] });
 }
 
 /** The stored choices without the hidden entry of that key. */

@@ -4,7 +4,7 @@ import type { DiscoverShelfKey } from '@bookorbit/types';
 
 import { discoverEntry } from './discover.fixtures';
 import { authorKey, hiddenBy, withoutHidden } from './discover-hidden';
-import { normalizePreferences, validatePreferences, withHiddenEntry, withoutHiddenEntry } from './discover-limits';
+import { HIDDEN_LIMIT, normalizePreferences, validatePreferences, withHiddenEntry, withoutHiddenEntry } from './discover-limits';
 import { EMPTY_HISTORY } from './discover-rankings';
 import type { ShelfInput } from './discover-shelf-input';
 import { buildShelves } from './discover-shelves';
@@ -127,6 +127,16 @@ describe('Saving hidden books and authors', () => {
     expect(withoutHiddenEntry(authors, 'authors', 'ANN  AUTHOR!').hiddenAuthors).toEqual([]);
     expect(withoutHiddenEntry(authors, 'books', '1').hiddenBooks).toEqual([]);
     expect(withoutHiddenEntry(authors, 'lists', 'missing')).toEqual(authors);
+  });
+
+  it('refuses a new entry past the limit instead of dropping her oldest one', () => {
+    const full = normalizePreferences({
+      hiddenBooks: Array.from({ length: HIDDEN_LIMIT }, (_, index) => ({ key: String(index), label: `Book ${index}`, hiddenAt: AT })),
+    });
+    expect(() => withHiddenEntry(full, 'books', { key: 'new', label: 'New' }, LATER)).toThrow(BadRequestException);
+    const again = withHiddenEntry(full, 'books', { key: '0', label: 'Book 0' }, LATER);
+    expect(again.hiddenBooks).toHaveLength(HIDDEN_LIMIT);
+    expect(again.hiddenBooks.at(-1)).toEqual({ key: '0', label: 'Book 0', hiddenAt: LATER });
   });
 
   it('refuses an entry it could not keep instead of storing it broken', () => {
