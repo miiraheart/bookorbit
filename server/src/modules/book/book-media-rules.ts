@@ -13,12 +13,22 @@ export type VisibleBooksSql = SQL;
 
 /**
  * Whether this query's user may see read-along states, as a boolean SQL expression: the cards need
- * the read-along right and no demo restriction, so the filters do too. Read from the user's stored
- * rights, so callers that hold only a user id (Kobo sync, saved scopes) need nothing more.
+ * the read-along right and no demo restriction, so the filters do too. Taken from the request's own
+ * rights when the caller has them (an API key holds fewer than its owner), else read from the user's
+ * stored rights, so callers that hold only a user id (Kobo sync, OPDS) need nothing more.
  */
 export type ReadAlongAllowedSql = SQL;
 
-export function readAlongAllowedSql(userId: number | undefined): ReadAlongAllowedSql {
+/** The rights a request holds, which for an API key are narrower than its owner's. */
+export type ReadAlongViewer = { isSuperuser: boolean; permissions?: readonly string[] | null };
+
+export function readAlongAllowedSql(userId: number | undefined, viewer?: ReadAlongViewer): ReadAlongAllowedSql {
+  if (viewer) {
+    const permissions = viewer.permissions ?? [];
+    const allowed =
+      (viewer.isSuperuser || permissions.includes(Permission.LibraryGenerateReadAloud)) && !permissions.includes(Permission.DemoRestricted);
+    return allowed ? sql`true` : sql`false`;
+  }
   if (userId === undefined) return sql`false`;
   return sql`(exists (
     SELECT 1 FROM users ra_user

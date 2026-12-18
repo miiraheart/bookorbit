@@ -103,6 +103,22 @@ describe('BookQueryBuilder and the read-along right', () => {
     expect(where.sql).toMatch(/is_superuser/);
   });
 
+  it("follows the rights of the request itself when it has them, so an API key's narrower rights count", () => {
+    const keyWithout = { isSuperuser: false, permissions: [Permission.BookRequestAccess] };
+    const narrowed = render(builder.buildWhere(group('readAlongState', 'includesAny', ['ready']), { ...ctx, viewer: keyWithout }));
+    expect(narrowed.sql).toMatch(/\(false and /);
+    expect(narrowed.sql).not.toMatch(/user_permissions/);
+    const allowed = render(
+      builder.buildWhere(group('readAlongState', 'includesAny', ['ready']), {
+        ...ctx,
+        viewer: { isSuperuser: false, permissions: [Permission.LibraryGenerateReadAloud] },
+      }),
+    );
+    expect(allowed.sql).toMatch(/^\("books"\."library_id" in \(\$1, \$2\) and \(true and /);
+    const demo = { isSuperuser: true, permissions: [Permission.DemoRestricted] };
+    expect(render(builder.buildWhere(group('readAlongState', 'includesAny', ['ready']), { ...ctx, viewer: demo })).sql).toMatch(/\(false and /);
+  });
+
   it('gives every book no state without a user, so excludesAll keeps them all', () => {
     const none = { accessibleLibraryIds: [14, 16] };
     expect(render(builder.buildWhere(group('readAlongState', 'includesAny', ['ready']), none)).sql).toMatch(/\(false and /);

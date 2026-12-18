@@ -31,11 +31,13 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
   const userIds: number[] = [];
   let reader = 0;
   let plainUser = 0;
+  let demoUser = 0;
+  let superuser = 0;
 
-  async function user(permissions: Permission[]) {
+  async function user(permissions: Permission[], isSuperuser = false) {
     const [row] = await db
       .insert(schema.users)
-      .values({ username: `ras-${run}-${userIds.length}`, name: 'Read-along filter case', passwordHash: 'x' })
+      .values({ username: `ras-${run}-${userIds.length}`, name: 'Read-along filter case', passwordHash: 'x', isSuperuser })
       .returning({ id: schema.users.id });
     userIds.push(row!.id);
     if (permissions.length)
@@ -89,6 +91,8 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     previous = stored?.value ?? null;
     reader = await user([Permission.LibraryGenerateReadAloud]);
     plainUser = await user([]);
+    demoUser = await user([Permission.LibraryGenerateReadAloud, Permission.DemoRestricted]);
+    superuser = await user([], true);
   });
 
   afterAll(async () => {
@@ -169,6 +173,8 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     expect(await matching('readAlongState', 'paired', scope, plainUser)).toEqual([]);
     expect(await matching('readAlongState', 'ready', scope, plainUser, 'excludesAll')).toEqual([audio, ebook].sort((a, b) => a - b));
     expect(await matching('mediaKinds', 'both', scope, plainUser)).toEqual([]);
+    expect(await matching('readAlongState', 'ready', scope, demoUser)).toEqual([]);
+    expect(await matching('readAlongState', 'ready', scope, superuser)).toEqual([audio]);
   });
 
   it('matches nothing from a snapshot of the first version, whose sets meant something else', async () => {

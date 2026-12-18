@@ -153,6 +153,7 @@ export class TaxonomyService {
     const where = this.queryBuilder.buildWhere(query.filter, {
       accessibleLibraryIds: visibility.libraryIds,
       userId: user.id,
+      viewer: user,
       q: query.q,
       timeZone: this.timeZone(user),
       contentFilters: visibility.contentFilters,

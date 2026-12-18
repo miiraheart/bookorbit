@@ -90,6 +90,7 @@ export class CollectionService {
     return this.queryBuilder.buildWhere(undefined, {
       accessibleLibraryIds: libraryIds,
       userId: user.id,
+      viewer: user,
       timeZone,
       contentFilters: user.isSuperuser ? undefined : user.contentFilters,
     });
@@ -328,6 +329,7 @@ export class CollectionService {
     const filterWhere = this.queryBuilder.buildWhere(query.filter, {
       accessibleLibraryIds: libraryIds,
       userId: user.id,
+      viewer: user,
       q: query.q,
       timeZone,
       contentFilters: user.isSuperuser ? undefined : user.contentFilters,

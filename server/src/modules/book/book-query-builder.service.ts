@@ -42,7 +42,7 @@ import { seriesUnitRank } from '../../common/utils/series-unit.utils';
 import * as schema from '../../db/schema';
 import { activeCoverSlotSql, coverMediaSql } from '../book-cover-store/book-cover-store.repository';
 import { BookSortBuilder, customMetadataValueColumn, resolveRandomSortSeed, type BookSortContext } from './book-sort-builder.service';
-import { mediaKindsRuleToSql, readAlongAllowedSql, readAlongStateRuleToSql, type VisibleBooksSql } from './book-media-rules';
+import { mediaKindsRuleToSql, readAlongAllowedSql, readAlongStateRuleToSql, type ReadAlongViewer, type VisibleBooksSql } from './book-media-rules';
 import {
   audiobookProgress,
   aiArtifacts,
@@ -80,6 +80,7 @@ type RuleContext = {
   accessibleLibraryIds: number[];
   implicitLibraryId?: number;
   contentFilters?: ContentFilterRules;
+  viewer?: ReadAlongViewer;
 };
 
 @Injectable()
@@ -98,6 +99,8 @@ export class BookQueryBuilder {
       q?: string;
       timeZone?: string;
       contentFilters?: ContentFilterRules;
+      /** The request's own rights, when the caller has them. */
+      viewer?: ReadAlongViewer;
     },
   ): SQL | undefined {
     if (ctx.accessibleLibraryIds.length === 0) {
@@ -119,6 +122,7 @@ export class BookQueryBuilder {
           accessibleLibraryIds: ctx.accessibleLibraryIds,
           implicitLibraryId: ctx.implicitLibraryId,
           contentFilters: ctx.contentFilters,
+          viewer: ctx.viewer,
         }),
       );
     }
@@ -269,9 +273,9 @@ export class BookQueryBuilder {
       case 'storyGuide':
         return this.storyGuideRuleToSql(operator);
       case 'mediaKinds':
-        return mediaKindsRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx), readAlongAllowedSql(userId));
+        return mediaKindsRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx), readAlongAllowedSql(userId, ctx.viewer));
       case 'readAlongState':
-        return readAlongStateRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx), readAlongAllowedSql(userId));
+        return readAlongStateRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx), readAlongAllowedSql(userId, ctx.viewer));
       case 'fileSize':
         return this.numericRuleToSql(
           sql<number>`(SELECT ${bookFiles.sizeBytes} FROM ${bookFiles} WHERE ${bookFiles.id} = ${books.primaryFileId})`,
