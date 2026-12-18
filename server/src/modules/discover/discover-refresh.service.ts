@@ -185,7 +185,7 @@ export class DiscoverRefreshService {
     if (only) this.rules = onlySource(this.rules, only);
     const feeds = await this.repo.listFeeds();
     this.tracker.planned(feeds.filter((feed) => this.rules.enabled(feed.feedKey)).length);
-    const plan = planNight(feeds, startedAt, full);
+    const plan = planNight(feeds, startedAt, full, (feedKey) => this.rules.enabled(feedKey));
     const matcher = new TitleMatcher(
       fetcher,
       this.french,
