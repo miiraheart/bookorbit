@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { Permission } from '@bookorbit/types';
 import type { BookSeriesIndexSuggestions, SeriesBooksPage, SeriesUnnumberedBooks, SetSeriesIndexesResult } from '@bookorbit/types';
 
+import { normalizeMetadataTextKey } from '../src/common/utils/metadata-text-normalize.utils';
 import * as schema from '../src/db/schema';
 import {
   authHeader,
@@ -103,7 +104,8 @@ describe('Series index suggestions (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
 
     const [series] = await ctx.db
       .insert(schema.bookSeries)
-      .values({ name: 'The Wheel of Time', normalizedName: `the wheel of time ${randomUUID()}` })
+      // The real key: a position is saved through the metadata form path, which finds the series by name.
+      .values({ name: 'The Wheel of Time', normalizedName: normalizeMetadataTextKey('The Wheel of Time')! })
       .returning({ id: schema.bookSeries.id });
     seriesId = series!.id;
 
