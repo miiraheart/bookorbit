@@ -139,7 +139,7 @@ ready=0
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit > /dev/null 2>&1 && { ready=1; break; }; sleep 2; done
 [ "$ready" = 1 ] || { docker logs --tail 20 "$DB"; echo "[FAIL] the throwaway database did not come up in 2 minutes"; exit 1; }
 docker run --rm --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
-  -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
+  -e FORK_GATE_RUNNER=server -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
   -w "$1" "$GATE_IMAGE" bash scripts/fork/gate.sh 4
