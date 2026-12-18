@@ -64,6 +64,7 @@ const {
   onPointerMove: handleCoverPointerMove,
   onPointerUp: handleCoverPointerUp,
   onPointerCancel: handleCoverPointerCancel,
+  onContextMenu: handleContextMenu,
   consumeClick: consumeLongPressClick,
 } = useLongPress(revealTouchOverlay)
 
@@ -112,6 +113,7 @@ function handleToggle() {
       :class="selectionMode ? 'select-none' : ''"
       data-testid="goodreads-open"
       @click="handleCardClick"
+      @contextmenu="handleContextMenu"
     >
       <div
         class="group [-webkit-touch-callout:none]"

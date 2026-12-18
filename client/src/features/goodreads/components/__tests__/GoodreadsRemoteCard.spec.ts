@@ -157,6 +157,15 @@ describe('GoodreadsRemoteCard', () => {
       expect(overlay(wrapper).classes()).toContain('opacity-0')
     })
 
+    it("keeps the browser's own image menu from opening over the panel on a held cover", async () => {
+      const wrapper = mountCard()
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+
+      wrapper.get('.book-cover-surface').element.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+    })
+
     it('never reveals the panel while selecting', async () => {
       const wrapper = mountCard({ selectionMode: true })
 
