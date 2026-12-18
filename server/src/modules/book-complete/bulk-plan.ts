@@ -86,14 +86,15 @@ export function stoppedHalves(action: BulkRequestAction, reason: BulkSkipReason)
 }
 
 /**
- * This item's own earlier requests stay "requested", whatever a later try reads: it finds them as
- * somebody's request already there, fails before asking, or finds the format landed on the shelf
- * because that very request brought it. The request is the item's record, and pacing and the
- * complete book follow it.
+ * This item's own earlier request stays the record when a later try failed, found that same
+ * request, or found the format on the shelf (which that very request may have brought). A later try
+ * that names another request means the earlier one is gone: the item follows the newer one.
  */
 export function keepEarlier(earlier: readonly BulkRequestHalfResult[], later: BulkRequestHalfResult[]): BulkRequestHalfResult[] {
   return later.map((laterHalf) => {
     const before = earlier.find((half) => half.mediaKind === laterHalf.mediaKind);
-    return before?.outcome === 'requested' && before.requestId !== null ? before : laterHalf;
+    if (before?.outcome !== 'requested' || before.requestId === null) return laterHalf;
+    const otherRequest = laterHalf.requestId !== null && laterHalf.requestId !== before.requestId;
+    return otherRequest ? laterHalf : before;
   });
 }

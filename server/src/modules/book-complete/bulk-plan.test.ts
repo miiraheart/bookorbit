@@ -140,4 +140,11 @@ describe('keepEarlier, a request the item made itself', () => {
     const audio = half('audiobook', { reason: 'owned', bookId: 9 });
     expect(keepEarlier([own], [audio])).toEqual([audio]);
   });
+
+  it('gives way to a later request with another id: the earlier one is gone and the item now waits on the new one', () => {
+    const newer = half('ebook', { outcome: 'requested', requestId: 88, requestVisible: true });
+    expect(keepEarlier([own], [newer])).toEqual([newer]);
+    const someoneElses = half('ebook', { reason: 'requested', requestId: 90, requestVisible: false });
+    expect(keepEarlier([own], [someoneElses])).toEqual([someoneElses]);
+  });
 });
