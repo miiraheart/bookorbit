@@ -61,7 +61,7 @@ function handleReadSyncChanged() {
           <span class="text-xs text-muted-foreground" :class="{ 'max-sm:hidden': !page.syncPending }" data-testid="goodreads-sync-label">{{
             page.syncPending ?? page.syncLabel
           }}</span>
-          <Button variant="outline" size="sm" data-testid="goodreads-read-sync-open" @click="handleReadSyncOpen">
+          <Button v-if="page.currentSource?.own" variant="outline" size="sm" data-testid="goodreads-read-sync-open" @click="handleReadSyncOpen">
             <BookCheck class="size-3.5" aria-hidden="true" />
             <span class="max-sm:hidden">{{ gt('readSync.open') }}</span>
           </Button>
