@@ -33,10 +33,8 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
  * Fork work that still runs unseen. Each entry is a debt with its tracker id: give the module a job
  * source, then delete the entry and lower the ceiling. Nothing is added here.
  */
-const FORK_WITHOUT_JOB_YET: Record<string, string> = {
-  'src/modules/discover/discover-refresh.job.ts': 'bookorbit-fork-74i',
-};
-const FORK_DEBT_CEILING = 1;
+const FORK_WITHOUT_JOB_YET: Record<string, string> = {};
+const FORK_DEBT_CEILING = 0;
 
 const SCHEDULES = /@SystemCron\(|@Cron\(|@Interval\(|@Timeout\(|\bsetInterval\(/;
 const JOB_SOURCE_TYPE = /readonly type = '([a-z0-9-]+)' as const/;

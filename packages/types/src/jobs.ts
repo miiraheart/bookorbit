@@ -24,6 +24,7 @@ export const JOB_TYPES = [
   "bulk-run",
   "story-guide-import",
   "storygraph-sync",
+  "discover-refresh",
   "book-complete",
   "bulk-request",
   "read-along-states",

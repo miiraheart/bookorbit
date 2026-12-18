@@ -90,6 +90,16 @@ describe('textTapRange', () => {
     expect(textTapRange(doc, 10, 10)).toBeNull()
   })
 
+  it('takes a character of text that sits right in the body', () => {
+    const doc = page('Bare narrated text in the body.')
+    const text = doc.body.firstChild as Text
+    hitTest(doc, doc.body, { text, offset: 3 }, rect(100, 100, 8, 20))
+
+    const range = textTapRange(doc, 104, 110)!
+
+    expect([range.startContainer, range.startOffset, range.endOffset]).toEqual([text, 3, 4])
+  })
+
   it('is null when nothing is under the point', () => {
     const doc = page(body)
     hitTest(doc, null, null, null)

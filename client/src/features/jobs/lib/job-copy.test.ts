@@ -205,6 +205,15 @@ describe('job copy', () => {
     expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))
   })
 
+  it('words a Discover refresh: what it reads, why a stopped pass stopped, how it ended', () => {
+    expect(jobTypeLabel('discover-refresh')).toBe('Discover refresh')
+    expect(jobPhaseText(job({ type: 'discover-refresh', status: 'running', kind: 'nightly', done: 12 }))).toBe("Reading tonight's Discover lists")
+    expect(jobReasonText(job({ type: 'discover-refresh', status: 'failed', reason: 'challenge' }))).toContain('bot check')
+    expect(jobReasonText(job({ type: 'discover-refresh', status: 'failed', reason: 'crashed' }))).toContain('error')
+    expect(jobOutcomeText(job({ type: 'discover-refresh', status: 'completed', extra: { failed: 2 } }))).toBe('Refreshed, 2 lists failed.')
+    expect(jobTypeIcon('discover-refresh')).not.toBe(jobTypeIcon('time-machine'))
+  })
+
   it('says the AI provider refused a story guide when the row carries its words', () => {
     const guide = { type: 'story-guide' as const, status: 'failed' as const, reason: 'error' }
     expect(jobReasonText(job({ ...guide, extra: { providerMessage: 'Rate limit exceeded' } }))).toBe('The AI provider refused a request.')
