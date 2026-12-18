@@ -42,7 +42,9 @@ function handleCancel() {
 </script>
 
 <template>
+  <!-- Mounted only while asked for: an idle dialog in every card's menu breaks the card list's re-render when the language changes. -->
   <ConfirmDialog
+    v-if="confirmation !== null"
     :open="confirmation !== null"
     :title="title"
     :description="description"
