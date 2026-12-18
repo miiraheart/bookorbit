@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { refreshAccessToken } from '@/lib/api'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { breakpointsTailwind, useBreakpoints, useLocalStorage, useMediaQuery } from '@vueuse/core'
@@ -112,8 +113,21 @@ function openPageText() {
 function onTextOpenChange(open: boolean) {
   showPageText.value = open
 }
+/**
+ * Page images load with the session cookie. One that expired while the book was open fails every page
+ * until the session is renewed, so the first failure renews it and loads the pages again; a page that
+ * still fails soon after keeps the error and its Retry button.
+ */
+const AUTH_RECOVERY_COOLDOWN_MS = 5_000
+let lastAuthRecoveryAt: number | null = null
 function onImageError() {
   imageError.value = true
+  if (lastAuthRecoveryAt !== null && Date.now() - lastAuthRecoveryAt < AUTH_RECOVERY_COOLDOWN_MS) return
+  lastAuthRecoveryAt = Date.now()
+  void refreshAccessToken().then(
+    () => (disposed ? undefined : retryImages()),
+    () => undefined,
+  )
 }
 async function retryImages() {
   await load()
