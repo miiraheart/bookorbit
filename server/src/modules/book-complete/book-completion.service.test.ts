@@ -272,6 +272,27 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
   });
 
+  it('keeps merged editions waiting for a person through an account or right lost and given back', async () => {
+    const longAgo = new Date(NOW.getTime() - 7 * 60 * 60_000);
+    const merged = { state: 'attention' as const, reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, updatedAt: longAgo };
+    const gone = setup({ requests: available, linked: true, user: null });
+    gone.rows.set(1, row(merged));
+    await gone.service.advance(gone.rows.get(1)!);
+    expect(gone.rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
+
+    const noRight = setup({ requests: available, linked: true, user: REQUEST_ONLY });
+    noRight.rows.set(1, row(merged));
+    await noRight.service.advance(noRight.rows.get(1)!);
+    expect(noRight.rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
+  });
+
+  it('still follows to ready a merged book whose read-along a person made by hand', async () => {
+    const { service, rows } = setup({ requests: available, linked: true, job: { id: 'job-9', status: 'completed' } });
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'ready' });
+  });
+
   it('carries on at once when a person links editions import pairing refused', async () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));

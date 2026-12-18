@@ -153,6 +153,11 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const snapshot = await this.snapshot(row, user);
     const step = nextCompletionStep(snapshot);
 
+    // The ebook and the audiobook became one book: what to make of it is a person's call. Only a
+    // read-along a person made by hand moves it on; nothing else overwrites or retries it.
+    const merged = row.state === 'attention' && row.reason === 'EDITIONS_MERGED';
+    if (merged && (step.kind !== 'settle' || step.state === 'attention')) return;
+
     if (step.kind === 'wait') {
       const both = step.ebookBookId !== null && step.audiobookBookId !== null;
       await this.save(row, {
@@ -284,8 +289,6 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
    */
   private refusedRecently(row: CompletionRow, now: Date): boolean {
     if (row.state !== 'attention') return false;
-    // The ebook and the audiobook became one book: what to make of it is a person's call, never retried.
-    if (row.reason === 'EDITIONS_MERGED') return true;
     const fromImport = row.reason?.startsWith('NOT_LINKED') && !LINK_REFUSALS_OF_THIS_SERVICE.has(row.reason);
     const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE';
     return !everyPass && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;

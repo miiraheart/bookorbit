@@ -49,4 +49,22 @@ describe('BookCompletionPanel', () => {
     expect(wrapper.findAll('[data-testid="book-completion"]')).toHaveLength(1)
     wrapper.unmount()
   })
+
+  it('reads once however often Retry is pressed while a read is on its way', async () => {
+    let answer!: (rows: BookCompletion[]) => void
+    vi.mocked(fetchBookCompletions)
+      .mockReset()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const wrapper = render()
+    await flushPromises()
+    const retry = wrapper.get('[data-testid="book-completions-error"] button')
+    await retry.trigger('click')
+    await retry.trigger('click')
+    await retry.trigger('click')
+    expect(fetchBookCompletions).toHaveBeenCalledTimes(2)
+    answer([completion])
+    await flushPromises()
+    wrapper.unmount()
+  })
 })

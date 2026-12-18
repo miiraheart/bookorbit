@@ -31,13 +31,22 @@ const anyOpen = computed(() => completions.value.some(completionOpen))
 /** The first read failed and nothing is shown yet; a later failed read keeps what is shown. */
 const failed = shallowRef(false)
 
+let reading = false
+
+/** One read at a time, and one timer: a retry pressed while a read is on its way does nothing. */
 async function load(): Promise<void> {
+  if (reading) return
+  reading = true
+  if (timer !== null) clearTimeout(timer)
+  timer = null
   try {
     completions.value = await fetchBookCompletions()
     failed.value = false
   } catch {
     // What is shown stays; with nothing shown yet, the person is told and may read again.
     failed.value = completions.value.length === 0
+  } finally {
+    reading = false
   }
   if (!stopped && anyOpen.value) timer = setTimeout(() => void load(), POLL_MS)
 }
