@@ -27,10 +27,15 @@ function patchBody(op: PatchOp) {
   return { ...changed, times: changeTimes(op) }
 }
 
-// Times stamped on this device's clock are moved by the server by how far that clock is off, which it
-// learns from when the request left: set at each attempt, after any token refresh.
-function deviceClock(op: SaveOp) {
-  return op.onDevice ? { headersAtSend: () => ({ 'X-Sent-At': String(Date.now()) }) } : {}
+// The time each attempt leaves, after any token refresh: it measures the server clock, and for times
+// stamped on this device's clock it tells the server how far that clock is off.
+function attempt(op: SaveOp) {
+  const leftAt = { value: Date.now() }
+  const headersAtSend = (): Record<string, string> => {
+    leftAt.value = Date.now()
+    return op.serverClock ? {} : { 'X-Sent-At': String(leftAt.value) }
+  }
+  return { leftAt, headersAtSend }
 }
 
 async function keptSettings(res: Response): Promise<Record<string, unknown> | null | undefined> {
@@ -52,7 +57,7 @@ async function keptSettings(res: Response): Promise<Record<string, unknown> | nu
 // clients editing different fields no longer race over the whole row.
 export async function sendSaveOp(path: string, op: SaveOp, keepalive: boolean, signal: AbortSignal): Promise<SendResult> {
   let res: Response
-  const sentAt = Date.now()
+  const { leftAt, headersAtSend } = attempt(op)
   try {
     res =
       op.kind === 'patch'
@@ -62,14 +67,14 @@ export async function sendSaveOp(path: string, op: SaveOp, keepalive: boolean, s
             body: JSON.stringify(patchBody(op)),
             keepalive,
             signal,
-            ...deviceClock(op),
+            headersAtSend,
           })
-        : await api(`${path}?changedAt=${op.at}`, { method: 'DELETE', keepalive, signal, ...deviceClock(op) })
+        : await api(`${path}?changedAt=${op.at}`, { method: 'DELETE', keepalive, signal, headersAtSend })
   } catch {
     return { kind: 'retry', afterMs: null }
   }
-  learnServerTime(res, sentAt, Date.now())
-  if (res.ok && op.kind === 'patch') return { kind: 'saved', kept: await keptSettings(res) }
+  learnServerTime(res, leftAt.value, Date.now())
+  if (res.ok) return { kind: 'saved', kept: await keptSettings(res) }
   if (res.ok || (op.kind === 'delete' && res.status === 404)) return { kind: 'saved' }
   if (res.status >= 500 || res.status === 408 || res.status === 429) return { kind: 'retry', afterMs: retryAfterMs(res) }
   return { kind: 'rejected' }

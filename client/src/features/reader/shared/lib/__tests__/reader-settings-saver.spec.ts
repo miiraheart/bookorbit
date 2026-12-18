@@ -5,6 +5,7 @@ vi.mock('@/lib/api', () => ({ api: apiMock }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 
 import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
+import { serverNow } from '../server-clock'
 import { mergePatches } from '../reader-settings-queue'
 import { applyTimedChange, applyTimedReset, emptyOrderedSettings } from '@bookorbit/types'
 import { readerSettingsStorage } from '../reader-settings-storage'
@@ -550,6 +551,45 @@ describe('the time a change is stamped with', () => {
     await saver.flush()
     const [, second] = apiMock.mock.calls[1] as [string, RequestInit & { headersAtSend?: () => Record<string, string> }]
     expect(JSON.parse(String(second.body)).times).toEqual({ fontSize: 906_000 })
-    expect(second.headersAtSend).toBeUndefined()
+    expect(second.headersAtSend?.()).toEqual({})
+  })
+})
+
+describe('a change queued before changes said which clock they were stamped on', () => {
+  it('is sent as stamped on this device clock, with the time the request leaves', async () => {
+    const storage = readerSettingsStorage(3, true)
+    storage.write(storage.pendingKey(PATH), { inFlight: null, queue: [{ kind: 'patch', set: { fontSize: 20 }, at: Date.now() - 1_000 }] })
+    apiMock.mockResolvedValue(json({}))
+    await readerSettingsSaver(storage, PATH).flush()
+    const [, init] = apiMock.mock.calls[0] as [string, RequestInit & { headersAtSend?: () => Record<string, string> }]
+    expect(Object.keys(init.headersAtSend?.() ?? {})).toEqual(['X-Sent-At'])
+  })
+})
+
+describe('the server clock measured from a save', () => {
+  it('counts the round trip from when the request left, not from before a token refresh', async () => {
+    vi.setSystemTime(1_000)
+    apiMock.mockImplementationOnce(async (_path, init) => {
+      vi.setSystemTime(6_000)
+      ;(init as { headersAtSend?: () => Record<string, string> }).headersAtSend?.()
+      vi.setSystemTime(6_100)
+      return json({}, 200, { 'X-Server-Time': '1000050' })
+    })
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    expect(serverNow().at).toBe(1_000_050 + 50)
+  })
+})
+
+describe('a timed reset', () => {
+  it('hands on what the server kept, a newer change from elsewhere included', async () => {
+    apiMock.mockResolvedValue(json({ settings: { lineHeight: 2 } }, 200))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    const kept: unknown[] = []
+    saver.onKept((settings) => kept.push(settings))
+    saver.remove()
+    await saver.flush()
+    expect(kept).toEqual([{ lineHeight: 2 }])
   })
 })

@@ -5,11 +5,18 @@ import { serverNow } from './server-clock'
  * `unset` lists keys to drop on the server; a key is never in both `set` and `unset`. `at` is when it
  * was last changed, and `keyAt` when each key changed that changed earlier: the server keeps, per
  * key, the change with the latest time, so changes from several tabs and devices end in the order
- * they were made. Times are on the server's clock (`serverNow`), or on this device's clock when
- * `onDevice` is set, for a change made before the server ever answered.
+ * they were made. Times are on the server's clock (`serverNow`) when `serverClock` is set, otherwise
+ * on this device's clock: a change made before the server ever answered, or queued before changes said.
  */
-export type PatchOp = { kind: 'patch'; set: Record<string, unknown>; unset?: string[]; at: number; keyAt?: Record<string, number>; onDevice?: true }
-export type SaveOp = PatchOp | { kind: 'delete'; at: number; onDevice?: true }
+export type PatchOp = {
+  kind: 'patch'
+  set: Record<string, unknown>
+  unset?: string[]
+  at: number
+  keyAt?: Record<string, number>
+  serverClock?: true
+}
+export type SaveOp = PatchOp | { kind: 'delete'; at: number; serverClock?: true }
 
 /** What is waiting for one server address: the request on its way, if any, then the changes after it. */
 export interface StoredQueue {
@@ -55,12 +62,12 @@ export function mergePatches(older: PatchOp, newer: PatchOp): PatchOp {
     if (!before || change.time >= before.time) changes.set(key, change)
   }
   const merged = patchOf(changes) ?? newer
-  return newer.onDevice ? { ...merged, onDevice: true } : merged
+  return newer.serverClock ? { ...merged, serverClock: true } : merged
 }
 
 /** Times on two clocks cannot be folded into one change. */
 function sameClock(a: SaveOp, b: SaveOp): boolean {
-  return a.onDevice === b.onDevice
+  return a.serverClock === b.serverClock
 }
 
 /** Adds a change after the others, folded into the last one when that is a patch too. */
@@ -90,7 +97,7 @@ function isSaveOp(value: unknown): value is SaveOp {
 /** The valid changes of a queue that are not stale yet, whether it was read from storage or kept in memory. */
 export function freshQueue(raw: Partial<StoredQueue> | null | undefined, now = Date.now()): StoredQueue {
   const serverOffset = serverNow().at - Date.now()
-  const fresh = (op: unknown): op is SaveOp => isSaveOp(op) && now + (op.onDevice ? 0 : serverOffset) - op.at <= STALE_AFTER_MS
+  const fresh = (op: unknown): op is SaveOp => isSaveOp(op) && now + (op.serverClock ? serverOffset : 0) - op.at <= STALE_AFTER_MS
   const queue = Array.isArray(raw?.queue) ? raw.queue.filter(fresh) : []
   return { inFlight: fresh(raw?.inFlight) ? raw.inFlight : null, queue }
 }

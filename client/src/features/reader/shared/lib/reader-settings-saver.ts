@@ -48,9 +48,9 @@ function reportFailure() {
 }
 
 /** When a change is made, on the server's clock once it is known. */
-function stamp(): { at: number; onDevice?: true } {
+function stamp(): { at: number; serverClock?: true } {
   const { at, onDevice } = serverNow()
-  return onDevice ? { at, onDevice: true } : { at }
+  return onDevice ? { at } : { at, serverClock: true }
 }
 
 /** Tabs of one account share the stored queue, so only one of them sends from it at a time. */

@@ -7,9 +7,10 @@ import type { ReaderSettingsStorage } from './reader-settings-storage'
 /** A server read that never throws: `null` data means the request failed and the local copy stands. */
 export async function readRemote(path: string): Promise<{ data: Record<string, unknown> } | null> {
   try {
-    const sentAt = Date.now()
-    const res = await api(path)
-    learnServerTime(res, sentAt, Date.now())
+    // Timed from when the request leaves, after any token refresh, to measure the server clock.
+    let leftAt = Date.now()
+    const res = await api(path, { headersAtSend: () => ((leftAt = Date.now()), {}) })
+    learnServerTime(res, leftAt, Date.now())
     if (!res.ok) return null
     const data: unknown = await res.json()
     return { data: typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {} }

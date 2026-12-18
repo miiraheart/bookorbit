@@ -29,6 +29,15 @@ describe('the server clock seen from this device', () => {
     expect(serverNow().at).toBe(70_000)
   })
 
+  it('takes a newer measure, even from a slower answer, once the kept one is ten minutes old, so a corrected device clock is followed', () => {
+    vi.useFakeTimers({ now: 10_000 })
+    learnServerTime(answer(70_000), 9_900, 10_100)
+    vi.setSystemTime(10_000 + 11 * 60_000)
+    const later = 10_000 + 11 * 60_000
+    learnServerTime(answer(later + 100_000), later - 1_000, later + 1_000)
+    expect(serverNow().at).toBe(later + 100_000)
+  })
+
   it('learns nothing from an answer without the server time', () => {
     learnServerTime(answer(null), 1, 2)
     expect(serverNow().onDevice).toBe(true)

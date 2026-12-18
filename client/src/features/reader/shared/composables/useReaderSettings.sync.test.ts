@@ -304,12 +304,22 @@ describe('another tab saving while the reader reads the server', () => {
 describe('a change the server keeps out because another device changed the setting later', () => {
   it('leaves the screen showing what the server kept', async () => {
     const server = fakeReaderServer(apiMock, BOOK_PATH)
+    const serve = apiMock.getMockImplementation()!
     const reader = useReaderSettings(BOOK, 'epub')
     await reader.load()
-    await apiMock(BOOK_PATH, { method: 'PATCH', body: JSON.stringify({ set: { fontSize: 26 }, times: { fontSize: Date.now() + 60_000 } }) })
 
+    // This tab's change cannot be sent at first.
+    apiMock.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
     reader.updateBookSettings({ fontSize: 22 })
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    expect(server.pref).toBeNull()
+
+    // Meanwhile another device sets the same setting, later than this tab did.
+    await vi.advanceTimersByTimeAsync(2_000)
+    await serve(BOOK_PATH, { method: 'PATCH', body: JSON.stringify({ set: { fontSize: 26 }, times: { fontSize: Date.now() } }) })
+
+    // The retry arrives after it, but carries the older time: the server keeps the other device's value.
+    await vi.advanceTimersByTimeAsync(5_000)
     expect(server.pref).toEqual({ fontSize: 26 })
     expect(epub(reader).fontSize).toBe(26)
     expect(JSON.parse(localStorage.getItem(`reader:u7:book:${BOOK}`)!)).toEqual({ fontSize: 26 })

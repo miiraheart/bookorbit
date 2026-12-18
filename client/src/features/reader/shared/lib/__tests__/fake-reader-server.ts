@@ -80,13 +80,17 @@ export function fakeReaderServer(apiMock: ApiMock, bookPath: string, start: Part
     if ((path === bookPath || group) && init?.method === 'PATCH') {
       const body = JSON.parse(String(init.body)) as SentChange
       const keys = [...Object.keys(body.set ?? {}), ...(body.unset ?? [])]
-      const times = body.times ?? Object.fromEntries(keys.map((key) => [key, now()]))
+      // As the server does: a time is never kept later than its own now.
+      const times = body.times
+        ? Object.fromEntries(Object.entries(body.times).map(([key, time]) => [key, Math.min(time, now())]))
+        : Object.fromEntries(keys.map((key) => [key, now()]))
       const kept = keep(applyTimedChange(ordered(id, holds()), { set: body.set ?? {}, unset: body.unset ?? [], times }))
       return body.times ? json({ settings: kept }, 200, headers) : json({}, 204, headers)
     }
     if ((path === bookPath || group) && init?.method === 'DELETE') {
-      keep(applyTimedReset(ordered(id, holds()), Number(url.searchParams.get('changedAt')) || now()))
-      return json({}, 204, headers)
+      const changedAt = Number(url.searchParams.get('changedAt'))
+      const kept = keep(applyTimedReset(ordered(id, holds()), changedAt ? Math.min(changedAt, now()) : now()))
+      return changedAt ? json({ settings: kept }, 200, headers) : json({}, 204, headers)
     }
     if (init?.method) return json({}, 204, headers)
     if (state.failReads) throw new TypeError('Failed to fetch')
