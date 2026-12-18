@@ -5,10 +5,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { PatchDefaultDto } from './dto/patch-default.dto';
 import { PatchPreferenceDto } from './dto/patch-preference.dto';
-import { ResetSettingsQueryDto } from './dto/reset-settings-query.dto';
 import { UpsertPreferenceDto } from './dto/upsert-preference.dto';
 import { ReaderPreferencesService } from './reader-preferences.service';
-import { SENT_AT_HEADER, answerSave, requestClock, sendServerTime } from './reader-settings-request';
+import { ChangeTimePipe, SENT_AT_HEADER, answerSave, requestClock, sendServerTime } from './reader-settings-request';
 
 @Controller('reader')
 export class ReaderPreferencesController {
@@ -53,14 +52,14 @@ export class ReaderPreferencesController {
   @Delete('preferences/:bookFileId')
   async deletePreference(
     @Param('bookFileId', ParseIntPipe) bookFileId: number,
-    @Query() query: ResetSettingsQueryDto,
+    @Query('changedAt', ChangeTimePipe) changedAt: number | undefined,
     @CurrentUser() user: RequestUser,
     @Headers(SENT_AT_HEADER) sentAt: string | undefined,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const request = requestClock(sentAt);
-    await this.readerPreferencesService.deletePreference(user, bookFileId, query.changedAt, request);
-    return answerSave(reply, request, false, null);
+    const settings = await this.readerPreferencesService.deletePreference(user, bookFileId, changedAt, request);
+    return answerSave(reply, request, changedAt !== undefined, settings);
   }
 
   @Get('defaults')
@@ -98,13 +97,13 @@ export class ReaderPreferencesController {
   @Delete('defaults/:formatGroup')
   async deleteDefault(
     @Param('formatGroup') formatGroup: string,
-    @Query() query: ResetSettingsQueryDto,
+    @Query('changedAt', ChangeTimePipe) changedAt: number | undefined,
     @CurrentUser() user: RequestUser,
     @Headers(SENT_AT_HEADER) sentAt: string | undefined,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const request = requestClock(sentAt);
-    await this.readerPreferencesService.deleteDefault(user.id, formatGroup, query.changedAt, request);
-    return answerSave(reply, request, false, null);
+    const settings = await this.readerPreferencesService.deleteDefault(user.id, formatGroup, changedAt, request);
+    return answerSave(reply, request, changedAt !== undefined, settings);
   }
 }

@@ -4,6 +4,7 @@ import type { Mocked } from 'vitest';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { ReaderPreferencesController } from './reader-preferences.controller';
+import { ChangeTimePipe } from './reader-settings-request';
 import { ReaderPreferencesService } from './reader-preferences.service';
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 
@@ -99,7 +100,7 @@ describe('ReaderPreferencesController', () => {
   it('delegates per-book delete to service', async () => {
     const user = makeUser({ id: 15 });
 
-    const result = await controller.deletePreference(5, {}, user, undefined, reply);
+    const result = await controller.deletePreference(5, undefined, user, undefined, reply);
 
     expect(service.deletePreference).toHaveBeenCalledWith(user, 5, undefined, AT);
     expect(reply.status).toHaveBeenCalledWith(204);
@@ -109,9 +110,24 @@ describe('ReaderPreferencesController', () => {
   it('passes the reset time of a per-book delete to service', async () => {
     const user = makeUser({ id: 15 });
 
-    await controller.deletePreference(5, { changedAt: NOW - 500 }, user, undefined, reply);
+    service.deletePreference.mockResolvedValueOnce({ lineHeight: 2 });
+
+    const result = await controller.deletePreference(5, NOW - 500, user, undefined, reply);
 
     expect(service.deletePreference).toHaveBeenCalledWith(user, 5, NOW - 500, AT);
+    // A timed reset is answered with what the server kept: a newer change made elsewhere survives it.
+    expect(reply.status).toHaveBeenCalledWith(200);
+    expect(result).toEqual({ settings: { lineHeight: 2 } });
+  });
+
+  it('answers a timed defaults reset with what the server kept', async () => {
+    service.deleteDefault.mockResolvedValueOnce(null);
+
+    const result = await controller.deleteDefault('pdf', NOW - 500, makeUser({ id: 55 }), undefined, reply);
+
+    expect(service.deleteDefault).toHaveBeenCalledWith(55, 'pdf', NOW - 500, AT);
+    expect(reply.status).toHaveBeenCalledWith(200);
+    expect(result).toEqual({ settings: null });
   });
 
   it('returns defaults as a format-group keyed map', async () => {
@@ -140,7 +156,7 @@ describe('ReaderPreferencesController', () => {
   });
 
   it('delegates default delete to service', async () => {
-    const result = await controller.deleteDefault('pdf', {}, makeUser({ id: 55 }), undefined, reply);
+    const result = await controller.deleteDefault('pdf', undefined, makeUser({ id: 55 }), undefined, reply);
 
     expect(service.deleteDefault).toHaveBeenCalledWith(55, 'pdf', undefined, AT);
     expect(reply.status).toHaveBeenCalledWith(204);
@@ -210,11 +226,11 @@ describe('ReaderPreferencesController', () => {
     ['GET preference', (c, r) => c.getPreference(5, makeUser(), r)],
     ['PUT preference', (c, r) => c.upsertPreference(5, { settings: { customScale: 1 } }, makeUser(), r)],
     ['PATCH preference', (c, r) => c.patchPreference(5, { set: { isDark: true } }, makeUser(), undefined, r)],
-    ['DELETE preference', (c, r) => c.deletePreference(5, {}, makeUser(), undefined, r)],
+    ['DELETE preference', (c, r) => c.deletePreference(5, undefined, makeUser(), undefined, r)],
     ['GET defaults', (c, r) => c.getAllDefaults(makeUser(), r)],
     ['PUT default', (c, r) => c.upsertDefault('pdf', { settings: { customScale: 1 } }, makeUser(), r)],
     ['PATCH default', (c, r) => c.patchDefault('pdf', { set: { customScale: 1 } }, makeUser(), undefined, r)],
-    ['DELETE default', (c, r) => c.deleteDefault('pdf', {}, makeUser(), undefined, r)],
+    ['DELETE default', (c, r) => c.deleteDefault('pdf', undefined, makeUser(), undefined, r)],
   ];
 
   it.each(routes)('sets the server time header on %s', async (_label, call) => {
@@ -229,9 +245,9 @@ describe('ReaderPreferencesController', () => {
       (sentAt) => controller.patchPreference(5, { set: { isDark: true } }, makeUser(), sentAt, reply),
       () => service.patchPreference,
     ],
-    ['DELETE preference', (sentAt) => controller.deletePreference(5, {}, makeUser(), sentAt, reply), () => service.deletePreference],
+    ['DELETE preference', (sentAt) => controller.deletePreference(5, undefined, makeUser(), sentAt, reply), () => service.deletePreference],
     ['PATCH default', (sentAt) => controller.patchDefault('epub', { set: { isDark: true } }, makeUser(), sentAt, reply), () => service.patchDefault],
-    ['DELETE default', (sentAt) => controller.deleteDefault('epub', {}, makeUser(), sentAt, reply), () => service.deleteDefault],
+    ['DELETE default', (sentAt) => controller.deleteDefault('epub', undefined, makeUser(), sentAt, reply), () => service.deleteDefault],
   ];
 
   it.each(sentAtRoutes)('passes the x-sent-at header of %s to the service as request.sentAt', async (_label, call, method) => {
@@ -246,5 +262,18 @@ describe('ReaderPreferencesController', () => {
     await expect(call('yesterday')).rejects.toThrow(BadRequestException);
 
     expect(method()).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChangeTimePipe', () => {
+  const pipe = new ChangeTimePipe();
+
+  it('takes a reset time given in ms, and no time at all', () => {
+    expect(pipe.transform('1765900000000')).toBe(1765900000000);
+    expect(pipe.transform(undefined)).toBeUndefined();
+  });
+
+  it('refuses a time that is not a positive whole number of ms', () => {
+    for (const value of ['soon', '0', '-5', '1.5', '']) expect(() => pipe.transform(value)).toThrow(BadRequestException);
   });
 });

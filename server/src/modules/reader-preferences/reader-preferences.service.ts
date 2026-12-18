@@ -253,9 +253,15 @@ export class ReaderPreferencesService {
     return written.settings;
   }
 
-  async deletePreference(user: RequestUser, bookFileId: number, changedAt: number | undefined, request: RequestClock) {
+  async deletePreference(
+    user: RequestUser,
+    bookFileId: number,
+    changedAt: number | undefined,
+    request: RequestClock,
+  ): Promise<Record<string, unknown> | null> {
     await this.bookService.verifyFileAccess(bookFileId, user);
-    await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) => orderedReset(stored, changedAt, request, BOOK_SCOPE));
+    const written = await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) => orderedReset(stored, changedAt, request, BOOK_SCOPE));
+    return written.settings;
   }
 
   async getAllDefaults(userId: number) {
@@ -288,8 +294,16 @@ export class ReaderPreferencesService {
     return written.settings;
   }
 
-  async deleteDefault(userId: number, formatGroup: string, changedAt: number | undefined, request: RequestClock) {
+  async deleteDefault(
+    userId: number,
+    formatGroup: string,
+    changedAt: number | undefined,
+    request: RequestClock,
+  ): Promise<Record<string, unknown> | null> {
     const normalizedGroup = normalizeFormatGroup(formatGroup);
-    await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) => orderedReset(stored, changedAt, request, defaultsScope(normalizedGroup)));
+    const written = await this.repo.saveDefaultInOrder(userId, normalizedGroup, (stored) =>
+      orderedReset(stored, changedAt, request, defaultsScope(normalizedGroup)),
+    );
+    return written.settings;
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
 import type { RequestClock } from './reader-settings-ordering';
@@ -7,6 +7,21 @@ import type { RequestClock } from './reader-settings-ordering';
 export const SERVER_TIME_HEADER = 'x-server-time';
 /** On a save whose change times are on the device clock: that clock when the request left. */
 export const SENT_AT_HEADER = 'x-sent-at';
+
+/**
+ * When a reset was made, from `?changedAt=` in ms. Read on its own, so any other query parameter (a
+ * cache buster an older client adds) is left alone instead of refused.
+ */
+@Injectable()
+export class ChangeTimePipe implements PipeTransform<string | undefined, number | undefined> {
+  transform(value: string | undefined): number | undefined {
+    if (value === undefined) return undefined;
+    const time = Number(value);
+    if (value.trim() === '' || !Number.isSafeInteger(time) || time < 1)
+      throw new BadRequestException('"changedAt" must be a positive whole number of ms');
+    return time;
+  }
+}
 
 /** The server's now, read once when the request arrived, with the client's send time if it gave one. */
 export function requestClock(sentAtHeader: string | undefined): RequestClock {

@@ -742,6 +742,19 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
       expect(older.json<{ settings: Record<string, unknown> }>().settings).toMatchObject({ fontSize: 20 });
     });
 
+    it('resets with any other query parameter an older client adds, and answers a timed reset with what it kept', async () => {
+      const t = now();
+      await patchBook({ set: { lineHeight: 2 }, times: { lineHeight: t - 1_000 } });
+      const untimed = await ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?_=12345`, headers: authHeader(userA.accessToken) });
+      expect(untimed.statusCode).toBe(204);
+      expect(await bookSettings()).toBeNull();
+
+      await patchBook({ set: { lineHeight: 2 }, times: { lineHeight: now() } });
+      const older = await ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?changedAt=${t - 5_000}`, headers: authHeader(userA.accessToken) });
+      expect(older.statusCode).toBe(200);
+      expect(older.json()).toEqual({ settings: { lineHeight: 2 } });
+    });
+
     it('refuses times that do not match the changed settings', async () => {
       const missing = await patchBook({ set: { fontSize: 20, lineHeight: 2 }, times: { fontSize: now() } });
       expect(missing.statusCode).toBe(400);

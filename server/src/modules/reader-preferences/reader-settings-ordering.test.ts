@@ -27,6 +27,12 @@ describe('a book save kept in the order the changes were made', () => {
     expect(late.settings).toBeNull();
   });
 
+  it("keeps a font family of null, which means the book's own font, apart from a dropped key", () => {
+    const saved = orderedPatch(nothing, { set: { fontFamily: null }, unset: [], times: { fontFamily: NOW - 10 } }, at(NOW), BOOK);
+    expect(saved.settings).toEqual({ fontFamily: null });
+    expect(Object.hasOwn(saved.settings!, 'fontFamily')).toBe(true);
+  });
+
   it('applies a re-sent change once, with the same value', () => {
     const change = { set: { fontSize: 20 }, unset: [], times: { fontSize: NOW - 1_000 } };
     const once = orderedPatch(nothing, change, at(NOW), BOOK);

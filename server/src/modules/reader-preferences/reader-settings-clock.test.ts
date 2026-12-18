@@ -26,6 +26,10 @@ describe('server times of a change', () => {
     expect(serverTimes(['fontSize'], undefined, undefined, NOW, clock())).toEqual({ fontSize: NOW });
   });
 
+  it('ties a change sent without times with a stored time ahead of now instead of passing it, as later arrival wins ties', () => {
+    expect(serverTimes(['fontSize'], undefined, undefined, NOW, clock({ fontSize: NOW + 3 }))).toEqual({ fontSize: NOW + 3 });
+  });
+
   it('places a reset sent without a time after every change kept', () => {
     expect(untimedResetAt(NOW, clock({ fontSize: NOW + 3 }, NOW + 1))).toBe(NOW + 3);
     expect(untimedResetAt(NOW, clock())).toBe(NOW);

@@ -26,7 +26,8 @@ export function serverTimes(
 ): Record<string, number> {
   const result = new Map<string, number>();
   if (!times) {
-    for (const key of keys) result.set(key, Math.max(now, storedTime(clock, key) + 1, (clock.resetAt ?? -Infinity) + 1));
+    // A tie with the stored time is enough: two changes at one time go to the later arrival.
+    for (const key of keys) result.set(key, Math.max(now, storedTime(clock, key), (clock.resetAt ?? -Infinity) + 1));
     return Object.fromEntries(result);
   }
   const offset = sentAt === undefined ? 0 : now - sentAt;

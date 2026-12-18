@@ -25,6 +25,9 @@ export class ReaderPreferencesRepository {
    */
   async savePreferenceInOrder(userId: number, bookFileId: number, decide: (stored: StoredInOrder) => WrittenInOrder): Promise<WrittenInOrder> {
     return this.db.transaction(async (tx) => {
+      // The book file first, as a duplicate file merge locks it before the clock rows: the same order,
+      // so a save and a merge of the same file wait for each other instead of deadlocking.
+      await tx.execute(sql`select 1 from ${schema.bookFiles} where ${schema.bookFiles.id} = ${bookFileId} for key share`);
       const [clock] = await tx
         .insert(schema.readerPreferenceClocks)
         .values({ userId, bookFileId })

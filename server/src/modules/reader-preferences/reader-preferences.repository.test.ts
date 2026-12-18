@@ -12,6 +12,7 @@ function render(fragment: unknown) {
 
 type Step =
   | { op: 'insert'; table: unknown; values: unknown; conflict: { target: unknown; set: Record<string, unknown> }; returning: unknown }
+  | { op: 'lock'; query: unknown }
   | { op: 'read'; where: unknown }
   | { op: 'delete'; table: unknown; where: unknown }
   | { op: 'update'; table: unknown; set: unknown; where: unknown };
@@ -29,6 +30,10 @@ function makeDb(clockRow: { resetAt: number | null; keyTimes: Record<string, num
   const steps: Step[] = [];
 
   const tx = {
+    execute: vi.fn((query: unknown) => {
+      steps.push({ op: 'lock', query });
+      return Promise.resolve();
+    }),
     insert: vi.fn((table: unknown) => ({
       values: (values: unknown) => ({
         onConflictDoUpdate: (conflict: { target: unknown; set: Record<string, unknown> }) => {
@@ -109,6 +114,26 @@ const cases = [
   },
 ];
 
+/** The statements after a book save's book file lock, whose place its own test pins. */
+const afterLock = (steps: Step[]) => steps.filter((step) => step.op !== 'lock');
+const opsAfterLock = (steps: Step[]) => afterLock(steps).map((step) => step.op);
+
+describe('ReaderPreferencesRepository.savePreferenceInOrder lock order', () => {
+  it('locks the book file before the clock row, in the order a duplicate file merge takes them, so the two cannot deadlock', async () => {
+    const { db, steps } = makeDb(CLOCK, undefined);
+    const repo = new ReaderPreferencesRepository(db as never);
+
+    await repo.savePreferenceInOrder(4, 88, () => ({ settings: { fontSize: 20 }, clock: CLOCK }));
+
+    const first = steps[0];
+    if (first?.op !== 'lock') throw new Error('expected the book file lock first');
+    const query = render(first.query);
+    expect(query.sql).toBe('select 1 from "book_files" where "book_files"."id" = $1 for key share');
+    expect(query.params).toEqual([88]);
+    expect(steps[1]?.op).toBe('insert');
+  });
+});
+
 describe.each(cases)('ReaderPreferencesRepository.$name', (c) => {
   it('creates and locks the clock row first, with a no-op conflict update so the row is returned and locked', async () => {
     const { db, steps } = makeDb(CLOCK, undefined);
@@ -117,8 +142,9 @@ describe.each(cases)('ReaderPreferencesRepository.$name', (c) => {
     await c.save(repo, () => ({ settings: null, clock: CLOCK }));
 
     expect(db.transaction).toHaveBeenCalledTimes(1);
-    const first = steps[0];
-    if (first?.op !== 'insert') throw new Error('expected the clock insert first');
+    // Only the book file lock of a book's save may come before it.
+    const first = steps.find((step) => step.op !== 'lock');
+    if (first?.op !== 'insert') throw new Error('expected the clock insert before any read or write');
     expect(first.table).toBe(c.clockTable);
     expect(first.values).toEqual(c.clockIds);
     expect(first.conflict.target).toEqual(c.clockTarget);
@@ -134,8 +160,8 @@ describe.each(cases)('ReaderPreferencesRepository.$name', (c) => {
 
     await c.save(repo, decide);
 
-    expect(steps.map((step) => step.op).slice(0, 2)).toEqual(['insert', 'read']);
-    const read = steps[1];
+    expect(opsAfterLock(steps).slice(0, 2)).toEqual(['insert', 'read']);
+    const read = afterLock(steps)[1];
     if (read?.op !== 'read') throw new Error('expected a read');
     const where = render(read.where);
     expect(where.sql).toContain(`"${c.tableName}"."user_id" = $1`);
@@ -161,8 +187,8 @@ describe.each(cases)('ReaderPreferencesRepository.$name', (c) => {
 
     const result = await c.save(repo, () => next);
 
-    expect(steps.map((step) => step.op)).toEqual(['insert', 'read', 'delete', 'update']);
-    const del = steps[2];
+    expect(opsAfterLock(steps)).toEqual(['insert', 'read', 'delete', 'update']);
+    const del = afterLock(steps)[2];
     if (del?.op !== 'delete') throw new Error('expected a delete');
     expect(del.table).toBe(c.settingsTable);
     expect(render(del.where).params).toEqual(c.idParams);
@@ -176,8 +202,8 @@ describe.each(cases)('ReaderPreferencesRepository.$name', (c) => {
 
     const result = await c.save(repo, () => next);
 
-    expect(steps.map((step) => step.op)).toEqual(['insert', 'read', 'insert', 'update']);
-    const upsert = steps[2];
+    expect(opsAfterLock(steps)).toEqual(['insert', 'read', 'insert', 'update']);
+    const upsert = afterLock(steps)[2];
     if (upsert?.op !== 'insert') throw new Error('expected an insert');
     expect(upsert.table).toBe(c.settingsTable);
     expect(upsert.values).toEqual({ ...c.clockIds, settings: { isDark: true, fontSize: 20 }, updatedAt: expect.any(Date) });
