@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, ref, shallowRef, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Link2, Loader2, Search, TriangleAlert } from '@lucide/vue'
@@ -36,13 +36,21 @@ const canChange = computed(() => result.value?.canEdit === true)
 const pair = computed(() => result.value?.pair ?? null)
 const list = computed(() => result.value?.candidates ?? [])
 const dismissed = computed(() => result.value?.dismissed ?? [])
+/** Every title an answer named, so a search that hides the paired ebook from the list still lets the header name it. */
+const knownTitles = shallowRef(new Map<number, string>())
+watch(result, (answer) => {
+  if (!answer) return
+  const next = new Map(knownTitles.value)
+  for (const candidate of [...answer.candidates, ...answer.dismissed]) {
+    next.set(candidate.ebookBookId, candidate.title)
+    for (const copy of candidate.otherCopies) next.set(copy.ebookBookId, candidate.title)
+  }
+  knownTitles.value = next
+})
 const pairedTitle = computed(() => {
   const current = pair.value
   if (!current) return result.value?.pairHidden ? t('tools.readAlong.sheet.hiddenEbook') : null
-  const match = [...list.value, ...dismissed.value].find(
-    (candidate) => candidate.ebookBookId === current.ebookBookId || candidate.otherCopies.some((copy) => copy.ebookBookId === current.ebookBookId),
-  )
-  return match?.title ?? t('tools.readAlong.sheet.ebookNumber', { id: current.ebookBookId })
+  return knownTitles.value.get(current.ebookBookId) ?? t('tools.readAlong.sheet.ebookNumber', { id: current.ebookBookId })
 })
 const changing = computed(() => pair.value !== null && selected.value !== null && selected.value.ebookBookId !== pair.value.ebookBookId)
 const storedLanguage = computed(() => language.value || (result.value?.pairAutoLanguage ?? null))
@@ -68,6 +76,7 @@ watch(
   ([open, bookId]) => {
     if (!open || bookId === null) return
     candidates.reset()
+    knownTitles.value = new Map()
     searchText.value = ''
     showDismissed.value = false
     staleNotice.value = false
@@ -75,7 +84,8 @@ watch(
     dismissPrevious.value = false
     selected.value = props.preselect ?? null
     language.value = ''
-    void candidates.load().then(() => {
+    void candidates.load().then((shown) => {
+      if (!shown) return
       if (pair.value) language.value = pair.value.language ?? ''
       if (!selected.value) {
         const best = list.value[0]
@@ -125,14 +135,20 @@ async function handleSave(): Promise<void> {
   const response = await candidates.pair(target, { dismissPrevious: changing.value && dismissPrevious.value, language: language.value || null })
   if (!response) return
   emit('changed')
-  if (response.readAlongStale) staleNotice.value = true
-  else emit('update:open', false)
+  if (!response.readAlongStale) {
+    emit('update:open', false)
+    return
+  }
+  staleNotice.value = true
+  // The sheet stays open on the notice, so its header has to name the ebook now paired.
+  await candidates.load()
 }
 
 async function handleUnpair(): Promise<void> {
   const response = await candidates.unpair()
   if (!response) return
   emit('changed')
+  staleNotice.value = false
   selected.value = null
   if (response.readAlongs.length > 0) unpaired.value = response
 }
