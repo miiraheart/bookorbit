@@ -67,6 +67,17 @@ describe('AiJobRunner', () => {
     expect(h.events.filter((event) => event.code === 'step_finished').at(-1)?.data).toMatchObject({ reused: 1 });
   });
 
+  it('counts no tokens for a step when a provider reported no usage for one of its replies, rather than zero', async () => {
+    const h = createRunnerHarness();
+    h.client.handler = (request) =>
+      request.user.startsWith('Passage 0 ') ? defaultAnswer(request, { input: 0, output: 0, cost: undefined }) : defaultAnswer(request);
+    const outcome = await h.run(h.job(3));
+    if (outcome.kind !== 'completed') throw new Error(`expected completed, got ${outcome.kind}`);
+    const names = outcome.timings.find((timing) => timing.step === 'names');
+    expect(names).toMatchObject({ units: 3, inputTokens: null, outputTokens: null });
+    expect(outcome.timings.find((timing) => timing.step === 'summary')).toMatchObject({ inputTokens: 100, outputTokens: 20 });
+  });
+
   it('times each model step and counts its tokens on the units it sent itself, for the worker to save once the job completes', async () => {
     const h = createRunnerHarness();
     const row = h.job(3);

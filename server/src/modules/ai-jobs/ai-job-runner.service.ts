@@ -206,8 +206,8 @@ export class AiJobRunner {
         units: ran,
         lanes,
         durationMs,
-        inputTokens: run.stepTokens(step.id).input,
-        outputTokens: run.stepTokens(step.id).output,
+        inputTokens: run.stepTokens(step.id)?.input ?? null,
+        outputTokens: run.stepTokens(step.id)?.output ?? null,
         jobId: run.row.id,
       });
     }
@@ -309,7 +309,7 @@ class JobRun {
   readonly timings: AiStepTiming[] = [];
   private readonly ok = new Map<string, Map<string, unknown>>();
   private readonly left = new Map<string, Map<string, AiJobSkipReason>>();
-  private readonly tokens = new Map<string, { input: number; output: number }>();
+  private readonly tokens = new Map<string, { input: number; output: number } | null>();
   private lastStateCheck = 0;
   costMicros: number | null;
 
@@ -366,14 +366,18 @@ class JobRun {
     }
   }
 
-  /** What this run's own requests of a step were billed, for the estimate to learn from. */
-  stepTokens(stepId: string): { input: number; output: number } {
-    return this.tokens.get(stepId) ?? { input: 0, output: 0 };
+  /**
+   * What this run's own requests of a step were billed, for the estimate to learn from; null once
+   * any of them came back without usage, which a provider that does not report it answers as zero.
+   */
+  stepTokens(stepId: string): { input: number; output: number } | null {
+    return this.tokens.has(stepId) ? this.tokens.get(stepId)! : { input: 0, output: 0 };
   }
 
   addStepTokens(stepId: string, spent: AiUsage): void {
     const current = this.stepTokens(stepId);
-    this.tokens.set(stepId, { input: current.input + spent.input, output: current.output + spent.output });
+    const unreported = spent.input === 0 && spent.output === 0;
+    this.tokens.set(stepId, current === null || unreported ? null : { input: current.input + spent.input, output: current.output + spent.output });
   }
 
   spend(costMicros: number | null): void {
