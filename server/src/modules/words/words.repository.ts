@@ -27,6 +27,14 @@ function escapeLike(value: string): string {
 export class WordsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  /** Runs `work` in one transaction, taking this reader's saves in turn, so a word and its occurrence land together. */
+  savingFor<T>(userId: number, work: (inside: WordsRepository) => Promise<T>): Promise<T> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('words'), ${userId})`);
+      return work(new WordsRepository(tx as unknown as Db));
+    });
+  }
+
   async findByLemma(userId: number, language: string, lemma: string): Promise<WordRow | null> {
     const [row] = await this.db
       .select()

@@ -120,35 +120,38 @@ export class WordsService {
       throw new NotFoundException(`Highlight ${request.annotationId} not found in this book`);
     }
 
-    const existing = await this.repo.findByLemma(user.id, 'fr', lemma);
-    const offered = cleanTranslations(request.translations);
-    const word = existing
-      ? ((await this.repo.updateWord(user.id, existing.id, {
-          translations: cleanTranslations([...existing.translations, ...offered]),
-          ...(request.definition && !existing.definition && { definition: request.definition.slice(0, WORD_NOTE_MAX_LENGTH) }),
-        })) ?? existing)
-      : await this.repo.insertWord({
-          userId: user.id,
-          language: 'fr',
-          lemma,
-          pos: request.pos?.slice(0, 32) ?? null,
-          translations: offered,
-          definition: request.definition?.slice(0, WORD_NOTE_MAX_LENGTH) ?? null,
-        });
+    const { word, session } = await this.repo.savingFor(user.id, async (repo) => {
+      const existing = await repo.findByLemma(user.id, 'fr', lemma);
+      const offered = cleanTranslations(request.translations);
+      const word = existing
+        ? ((await repo.updateWord(user.id, existing.id, {
+            translations: cleanTranslations([...existing.translations, ...offered]),
+            ...(request.definition && !existing.definition && { definition: request.definition.slice(0, WORD_NOTE_MAX_LENGTH) }),
+          })) ?? existing)
+        : await repo.insertWord({
+            userId: user.id,
+            language: 'fr',
+            lemma,
+            pos: request.pos?.slice(0, 32) ?? null,
+            translations: offered,
+            definition: request.definition?.slice(0, WORD_NOTE_MAX_LENGTH) ?? null,
+          });
 
-    const session = await this.repo.activeSession(user.id);
-    await this.repo.insertOccurrence({
-      wordId: word.id,
-      userId: user.id,
-      bookId: request.bookId,
-      bookFileId: request.bookFileId ?? null,
-      surface,
-      sentence,
-      cfi: request.cfi ?? null,
-      chapterTitle: request.chapterTitle?.slice(0, 500) ?? null,
-      fragment: request.fragment?.slice(0, 1000) ?? null,
-      sessionId: session?.id ?? null,
-      annotationId: request.annotationId ?? null,
+      const session = await repo.activeSession(user.id);
+      await repo.insertOccurrence({
+        wordId: word.id,
+        userId: user.id,
+        bookId: request.bookId,
+        bookFileId: request.bookFileId ?? null,
+        surface,
+        sentence,
+        cfi: request.cfi ?? null,
+        chapterTitle: request.chapterTitle?.slice(0, 500) ?? null,
+        fragment: request.fragment?.slice(0, 1000) ?? null,
+        sessionId: session?.id ?? null,
+        annotationId: request.annotationId ?? null,
+      });
+      return { word, session };
     });
     await this.lookup.keepLookup(surface, sentence).catch(() => undefined);
     this.logger.log(

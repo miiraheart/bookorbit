@@ -38,6 +38,7 @@ function setup() {
     ownsAnnotation: vi.fn(() => Promise.resolve(true)),
     activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
     occurrencesOf: vi.fn(() => Promise.resolve([])),
+    savingFor: vi.fn(<T>(_userId: number, work: (inside: unknown) => Promise<T>) => work(repo)),
     list: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
     savedLemmas: vi.fn(() => Promise.resolve([{ lemma: 'chuchoter', status: 'learning', surfaces: ['Chuchotait'] }])),
   };
@@ -77,6 +78,8 @@ describe('WordsService', () => {
 
   it('saves a new word for the signed-in reader, in the open lesson, after checking the book and file', async () => {
     await ctx.service.save(reader, request);
+    // The word and its occurrence are written together, one save of this reader at a time.
+    expect(ctx.repo.savingFor).toHaveBeenCalledWith(3, expect.any(Function));
     expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(9, reader);
     expect(ctx.books.verifyFileAccess).toHaveBeenCalledWith(24, reader);
     expect(ctx.repo.ownsAnnotation).toHaveBeenCalledWith(3, 9, 77);
