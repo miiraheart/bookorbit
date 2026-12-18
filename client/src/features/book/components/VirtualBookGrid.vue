@@ -6,6 +6,7 @@ import type { BookCard, ConcreteBookMediaKind, JumpBucketKind } from '@bookorbit
 import BookCoverCard from './BookCoverCard.vue'
 import BookCoverSkeleton from './BookCoverSkeleton.vue'
 import CollapsedSeriesCard from './CollapsedSeriesCard.vue'
+import { bookGridColumns } from '../lib/book-grid'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '../lib/cover-aspect-ratio'
 import { isBookPlaceholder, type BookSlot } from '../composables/useBookWindow'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -131,7 +132,7 @@ const scrollerStyle = computed(() => ({
 
 const staticGridStyle = computed(() => ({
   gap: `${gapPx.value}px`,
-  gridTemplateColumns: `repeat(auto-fill, min(100%, ${coverPx.value}px))`,
+  gridTemplateColumns: bookGridColumns(coverPx.value),
 }))
 
 const staticBooks = computed(() => props.books.filter((slot): slot is BookCard => !isBookPlaceholder(slot)))
