@@ -40,10 +40,18 @@ function makeDb(steps: SelectStep[]) {
     return chain;
   });
 
+  const executed: string[] = [];
+  const execute = vi.fn((statement: { queryChunks?: { value?: string[] }[] }) => {
+    executed.push((statement.queryChunks ?? []).flatMap((chunk) => chunk.value ?? []).join(''));
+    return Promise.resolve();
+  });
+  const transaction = vi.fn((work: (tx: unknown) => Promise<unknown>) => work({ select, execute }));
+
   return {
-    db: { select } as never,
+    db: { select, transaction } as never,
     select,
     chains,
+    executed,
   };
 }
 
@@ -115,7 +123,7 @@ describe('RecommendationRepository', () => {
 
   it('queries ANN candidates with expected query shape when input is valid', async () => {
     const rows = [{ bookId: 11, cosineSim: 0.77, seriesId: null, seriesName: null, rating: 3.8 }];
-    const { db, select, chains } = makeDb([{ terminal: 'limit', result: rows }]);
+    const { db, select, chains, executed } = makeDb([{ terminal: 'limit', result: rows }]);
     const repo = new RecommendationRepository(db);
 
     const result = await repo.findAnnCandidates([0.15, 0.45], 1, [3, 4]);
@@ -127,6 +135,7 @@ describe('RecommendationRepository', () => {
     expect(chains[0].where).toHaveBeenCalledTimes(1);
     expect(chains[0].orderBy).toHaveBeenCalledTimes(1);
     expect(chains[0].limit).toHaveBeenCalledWith(100);
+    expect(executed).toEqual(['SET LOCAL hnsw.ef_search = 200', "SET LOCAL hnsw.iterative_scan = 'relaxed_order'"]);
   });
 
   it('returns empty metadata quickly when no book ids are requested', async () => {

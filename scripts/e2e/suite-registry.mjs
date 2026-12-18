@@ -2082,6 +2082,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "recommendation-ann": {
+    id: "recommendation-ann",
+    name: "Similar Books Search",
+    timeout: 120,
+    lane: "full",
+    description:
+      "Similar books on a real pgvector HNSW index: when the nearest books sit in a library the reader cannot open, the wider iterative scan still returns 100 candidates from the library she can",
+    vitestTarget: "test/recommendation-ann.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/recommendation-ann-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/recommendation/**",
+      "server/test/recommendation-ann.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "push-repository": {
     id: "push-repository",
     name: "Push Queries",
