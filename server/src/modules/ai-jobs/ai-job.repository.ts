@@ -105,6 +105,7 @@ const PAGE_COLUMNS = {
   models: aiJobs.models,
   requestedBy: aiJobs.requestedBy,
   costMicros: aiJobs.costMicros,
+  estimate: aiJobs.estimate,
   createdAt: aiJobs.createdAt,
   startedAt: aiJobs.startedAt,
   pausedAt: aiJobs.pausedAt,

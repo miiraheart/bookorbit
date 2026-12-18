@@ -71,6 +71,7 @@ export class SeriesService {
         truncated: row.membersTruncated,
         bookCount: row.bookCount,
         expectedBookCount: row.expectedBookCount,
+        expectedBookCountSource: row.expectedBookCountSource,
       });
       const counts = ladder.counts ?? { ownedVolumeCount: row.bookCount, readVolumeCount: row.readCount, readingVolumeCount: row.readingCount };
 
@@ -199,10 +200,19 @@ export class SeriesService {
       chapterGaps,
       chapterGapPositions,
     } = members.some((member) => seriesUnitClass(member.unit) === 'chapter')
-      ? computeSeriesClassGaps(members, detail.expectedBookCount)
-      : { gaps: computeSeriesGaps(detail.indices, detail.bookCount, detail.expectedBookCount), chapterGaps: [], chapterGapPositions: [] };
+      ? computeSeriesClassGaps(members, detail.expectedBookCount, detail.expectedBookCountSource)
+      : {
+          gaps: computeSeriesGaps(detail.indices, detail.bookCount, detail.expectedBookCount, detail.expectedBookCountSource),
+          chapterGaps: [],
+          chapterGapPositions: [],
+        };
     const volumeCounts = detail.members
-      ? countSeriesVolumes({ members: detail.members, bookCount: detail.bookCount, expectedBookCount: detail.expectedBookCount })
+      ? countSeriesVolumes({
+          members: detail.members,
+          bookCount: detail.bookCount,
+          expectedBookCount: detail.expectedBookCount,
+          expectedBookCountSource: detail.expectedBookCountSource,
+        })
       : { ownedVolumeCount: detail.bookCount, readVolumeCount: detail.readCount };
 
     let items: BooksPage['items'] = [];

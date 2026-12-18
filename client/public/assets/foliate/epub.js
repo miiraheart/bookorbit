@@ -500,6 +500,15 @@ class MediaOverlay extends EventTarget {
   #pauseHeld = false
   // BookOrbit: the move to repeat when Play is pressed after a file could not be read.
   #retry = null
+  // BookOrbit: skips wait for the move before them (a start or a skip), so quick skips add up and a
+  // skip after a tap goes on from the tapped place. A start or a stop since a skip was asked drops it.
+  #lastMove = Promise.resolve()
+  #moveEpoch = 0
+  // BookOrbit: the SMIL `narrates` read last, reused when the tap it answered then moves narration.
+  #probed = null
+  // BookOrbit: the exact time the last skip aimed at, kept even when its audio could not load, so the
+  // next skip goes on from it rather than from the start of its word. Any other move clears it.
+  #aimed = null
   #frame = null
   #reported = null
   constructor(book, loadXML) {
@@ -511,6 +520,7 @@ class MediaOverlay extends EventTarget {
   // replacing the one playing. Each item keeps the sentence its `<seq epub:textref>` points at.
   async #parseSMIL(item) {
     if (this.#nextSMIL?.item === item) return this.#nextSMIL.entries
+    if (this.#probed?.item === item) return this.#probed.entries
     const doc = await this.loadXML(item.href)
     if (!doc) throw new MediaOverlayLoadError(`Failed to load ${item.href}`)
     const resolve = (href) => (href ? resolveURL(href, item.href) : null)
@@ -681,15 +691,15 @@ class MediaOverlay extends EventTarget {
   }
   #onLoadError() {
     if (!this.#source) return
-    const [audioIndex, itemIndex] = [this.#audioIndex, this.#itemIndex]
+    const [audioIndex, itemIndex, at] = [this.#audioIndex, this.#itemIndex, this.#pendingSeek]
     this.#fail(this.#playbackId, new MediaOverlayLoadError(`Failed to load ${this.#source}`), () => {
       this.#release()
-      this.#replay(audioIndex, itemIndex)
+      this.#replay(audioIndex, itemIndex, at)
     })
   }
-  #replay(audioIndex, itemIndex) {
+  #replay(audioIndex, itemIndex, at = null) {
     const playbackId = ++this.#playbackId
-    this.#play(audioIndex, itemIndex, playbackId).catch((e) => this.#fail(playbackId, e))
+    this.#play(audioIndex, itemIndex, playbackId, false, at).catch((e) => this.#fail(playbackId, e))
   }
   #onTimeUpdate() {
     this.#tick()
@@ -841,12 +851,14 @@ class MediaOverlay extends EventTarget {
   // BookOrbit: one audio element for every file: the same file is only seeked (or, when the next
   // chapter carries straight on, left playing), another file is swapped in by `src`, and `play()`
   // is never held back for `canplaythrough`.
-  #play(audioIndex, itemIndex, playbackId = ++this.#playbackId, contiguous = false) {
+  // `at` plays from that time of the file instead of the item's start (a skip by seconds).
+  #play(audioIndex, itemIndex, playbackId = ++this.#playbackId, contiguous = false, at = null) {
     return this.#track(playbackId, async () => {
       this.#retry = null
       this.#unhighlight()
       this.#audioIndex = audioIndex
       this.#itemIndex = itemIndex
+      this.#aimed = at === null ? null : { sectionIndex: this.#sectionIndex, audioIndex, at }
       const entry = this.#activeAudio
       const item = this.#activeItem
       if (!entry?.src || !item) return await this.#nextSection(playbackId)
@@ -855,7 +867,7 @@ class MediaOverlay extends EventTarget {
       if (playbackId !== this.#playbackId) return false
       this.#pauseHeld = false
       const audio = this.#audio
-      const begin = item.begin ?? 0
+      const begin = at ?? item.begin ?? 0
       const t = audio.currentTime
       const carriesOn = contiguous && this.#pendingSeek === null && t >= begin - CONTIGUOUS_SECONDS && !(t >= item.end)
       if (!carriesOn) this.#seek(begin)
@@ -911,8 +923,9 @@ class MediaOverlay extends EventTarget {
   // The filter applies to the requested section only; a later one starts at its beginning.
   async start(sectionIndex, filter = () => true, playbackId = ++this.#playbackId) {
     if (playbackId !== this.#playbackId) return false
+    this.#moveEpoch++
     if (this.#state === 'stopped' || this.#state === undefined) this.#state = 'paused'
-    const found = await this.#track(playbackId, async () => {
+    const finding = this.#track(playbackId, async () => {
       try {
         for (let index = sectionIndex; index < this.book.sections.length; index++) {
           const section = this.book.sections[index]
@@ -926,6 +939,11 @@ class MediaOverlay extends EventTarget {
         return false
       }
     })
+    this.#lastMove = finding.then(
+      () => {},
+      () => {},
+    )
+    const found = await finding
     if (!found && playbackId === this.#playbackId) this.#keepPlace()
     return found
   }
@@ -968,6 +986,7 @@ class MediaOverlay extends EventTarget {
   }
   stop() {
     this.#playbackId++
+    this.#moveEpoch++
     this.#state = 'stopped'
     this.#pauseHeld = false
     this.#retry = null
@@ -990,13 +1009,15 @@ class MediaOverlay extends EventTarget {
     }
   }
   // BookOrbit: where narration is, for time left: the position inside this chapter's own audio
-  // span (from its SMIL clips), and the book's `media:duration` figures around it. Undefined (no
-  // event) while a seek or a new file is under way, null when the chapter's length is unknown.
+  // span (from its SMIL clips), and the book's `media:duration` figures around it. A seek not applied
+  // yet counts as done. Undefined (no event) while a new file is under way, null when the chapter's
+  // length is unknown.
   #clock() {
     const audio = this.#audio
     const entries = this.#entries
-    if (!this.#source || !entries?.length || this.#pendingSeek !== null) return undefined
+    if (!this.#source || !entries?.length) return undefined
     if (this.#activeAudio?.src !== this.#source) return undefined
+    const now = this.#pendingSeek ?? audio.currentTime
     let position = 0
     let duration = 0
     for (let i = 0; i < entries.length; i++) {
@@ -1005,9 +1026,14 @@ class MediaOverlay extends EventTarget {
       if (!Number.isFinite(end)) return null
       const span = Math.max(0, end - begin)
       if (i < this.#audioIndex) position += span
-      else if (i === this.#audioIndex) position += Math.min(span, Math.max(0, audio.currentTime - begin))
+      else if (i === this.#audioIndex) position += Math.min(span, Math.max(0, now - begin))
       duration += span
     }
+    return { sectionIndex: this.#sectionIndex, position, duration, ...this.#bookTimes(this.#sectionIndex) }
+  }
+  // The book's `media:duration` figures around a chapter: the narrated chapters before and after it,
+  // and the whole book. Null where the book does not give them.
+  #bookTimes(sectionIndex) {
     const durations = this.book.media?.durations ?? {}
     const sum = (sections) =>
       sections.reduce((total, section) => {
@@ -1016,11 +1042,8 @@ class MediaOverlay extends EventTarget {
       }, 0)
     const narrated = this.book.sections.map((section, index) => ({ section, index })).filter(({ section }) => section.mediaOverlay)
     return {
-      sectionIndex: this.#sectionIndex,
-      position,
-      duration,
-      before: sum(narrated.filter(({ index }) => index < this.#sectionIndex).map(({ section }) => section)),
-      after: sum(narrated.filter(({ index }) => index > this.#sectionIndex).map(({ section }) => section)),
+      before: sum(narrated.filter(({ index }) => index < sectionIndex).map(({ section }) => section)),
+      after: sum(narrated.filter(({ index }) => index > sectionIndex).map(({ section }) => section)),
       total: Number.isFinite(this.book.media?.duration) ? this.book.media.duration : null,
     }
   }
@@ -1046,6 +1069,7 @@ class MediaOverlay extends EventTarget {
   }
   prev() {
     if (!this.#activeItem) return
+    this.#moveEpoch++
     this.#reopen()
     const [a, i] = this.#sentenceStart(this.#audioIndex, this.#itemIndex)
     const before = i > 0 ? [a, i - 1] : a > 0 ? [a - 1, this.#entries[a - 1].items.length - 1] : null
@@ -1077,6 +1101,7 @@ class MediaOverlay extends EventTarget {
   next() {
     if (!this.#activeItem) return
     if (this.#reported === 'ended') return
+    this.#moveEpoch++
     const sentence = this.#activeItem?.sentence
     let [a, i] = [this.#audioIndex, this.#itemIndex]
     do {
@@ -1084,6 +1109,149 @@ class MediaOverlay extends EventTarget {
       if (i >= (this.#entries[a]?.items.length ?? 0)) [a, i] = [a + 1, 0]
     } while (sentence && this.#entries[a]?.items[i].sentence === sentence)
     this.#replay(a, i)
+  }
+  // BookOrbit: moves narration by seconds of its audio, from chapter to chapter: before the first
+  // narrated chapter it stays at 0, past the last one the book ends. Paused stays paused. After the
+  // end, going back brings narration back, paused.
+  seekBy(seconds) {
+    const epoch = this.#moveEpoch
+    const run = this.#lastMove.then(() => (epoch === this.#moveEpoch ? this.#skip(seconds) : undefined))
+    this.#lastMove = run.then(
+      () => {},
+      () => {},
+    )
+    return run
+  }
+  async #skip(seconds) {
+    if (!this.#entries?.length || !Number.isFinite(seconds) || seconds === 0) return
+    const ended = this.#reported === 'ended'
+    if (ended ? seconds > 0 : this.#state === 'stopped') return
+    const playbackId = ++this.#playbackId
+    let target = null
+    await this.#track(playbackId, async () => {
+      try {
+        let index = this.#sectionIndex
+        let entries = this.#entries
+        let length = this.#chapterLength(entries, index)
+        let position = (ended ? length : this.#chapterPosition()) + seconds
+        while (position < 0) {
+          const before = await this.#narratedNeighbour(index, -1, playbackId)
+          if (before === undefined) return
+          if (!before) {
+            position = 0
+            break
+          }
+          ;({ index, entries } = before)
+          length = this.#chapterLength(entries, index)
+          position += length
+        }
+        while (position > length) {
+          const after = await this.#narratedNeighbour(index, 1, playbackId)
+          if (after === undefined) return
+          if (!after) {
+            // The end of the book stays the place, so going back from it starts at the last chapter.
+            this.#commitSection(index, entries)
+            this.#audioIndex = entries.length - 1
+            this.#itemIndex = entries[this.#audioIndex].items.length - 1
+            this.dispatchEvent(
+              new CustomEvent('progress', { detail: { sectionIndex: index, position: length, duration: length, ...this.#bookTimes(index) } }),
+            )
+            return this.#end()
+          }
+          position -= length
+          ;({ index, entries } = after)
+          length = this.#chapterLength(entries, index)
+        }
+        this.#reopen()
+        target = this.#locate(entries, position, index)
+        this.#commitSection(index, entries)
+        const [audioIndex, itemIndex, at] = target
+        await this.#play(audioIndex, itemIndex, playbackId, false, at)
+        const clock = playbackId === this.#playbackId ? this.#clock() : undefined
+        if (clock !== undefined) this.dispatchEvent(new CustomEvent('progress', { detail: clock }))
+      } catch (e) {
+        const retry = target
+        this.#fail(playbackId, e, retry ? () => this.#replay(...retry) : null)
+      }
+    })
+  }
+  // The next (step 1) or previous (step -1) narrated section with its entries: null when there is
+  // none, undefined when a newer move replaced this one.
+  async #narratedNeighbour(sectionIndex, step, playbackId) {
+    for (let index = sectionIndex + step; index >= 0 && index < this.book.sections.length; index += step) {
+      const section = this.book.sections[index]
+      if (!section?.mediaOverlay) continue
+      const entries = await this.#sectionEntries(section, playbackId)
+      if (!entries) return undefined
+      if (entries.length) return { index, entries }
+    }
+    return null
+  }
+  // The length of each audio file's clips in a chapter. A file without a clip end runs to the end of
+  // its audio when that is loaded, or takes what the book's `media:duration` for the chapter leaves.
+  #spans(entries, sectionIndex) {
+    const spans = entries.map((entry) => {
+      if (Number.isFinite(entry.end)) return Math.max(0, entry.end - entry.begin)
+      if (entry.src === this.#source && Number.isFinite(this.#audio?.duration)) return Math.max(0, this.#audio.duration - entry.begin)
+      return null
+    })
+    const unknown = spans.filter((span) => span === null).length
+    const duration = this.book.media?.durations?.[this.book.sections[sectionIndex]?.mediaOverlay?.id]
+    const rest = unknown === 1 && Number.isFinite(duration) ? Math.max(0, duration - spans.reduce((total, span) => total + (span ?? 0), 0)) : null
+    return spans.map((span, i) => span ?? rest ?? Math.max(0, (entries[i].items.at(-1)?.begin ?? entries[i].begin) - entries[i].begin))
+  }
+  #chapterLength(entries, sectionIndex) {
+    return this.#spans(entries, sectionIndex).reduce((total, span) => total + span, 0)
+  }
+  // Where narration is in this chapter, in seconds of its clips: the seek on its way when the audio
+  // has not loaded yet, the item's start while its file is being swapped in.
+  #chapterPosition() {
+    const entries = this.#entries
+    const spans = this.#spans(entries, this.#sectionIndex)
+    const audioIndex = Math.min(this.#audioIndex, entries.length - 1)
+    let position = 0
+    for (let i = 0; i < audioIndex; i++) position += spans[i]
+    if (audioIndex !== this.#audioIndex) return position + spans[audioIndex]
+    const entry = entries[audioIndex]
+    const aimed = this.#aimed?.sectionIndex === this.#sectionIndex && this.#aimed.audioIndex === audioIndex ? this.#aimed.at : null
+    const time =
+      entry.src === this.#source && this.#audio ? (this.#pendingSeek ?? this.#audio.currentTime) : (aimed ?? this.#activeItem?.begin ?? entry.begin)
+    return position + Math.min(spans[audioIndex], Math.max(0, time - entry.begin))
+  }
+  // The file, the item and the time of the file for a position in the chapter, picking the item the
+  // way `#tick` does: the last one that has begun.
+  #locate(entries, position, sectionIndex) {
+    const spans = this.#spans(entries, sectionIndex)
+    let rest = position
+    for (let audioIndex = 0; audioIndex < entries.length; audioIndex++) {
+      const span = spans[audioIndex]
+      if (rest < span || audioIndex === entries.length - 1) {
+        const { begin, items } = entries[audioIndex]
+        const at = begin + Math.min(Math.max(0, rest), span)
+        let itemIndex = 0
+        while (items[itemIndex + 1]?.begin <= at) itemIndex++
+        return [audioIndex, itemIndex, at]
+      }
+      rest -= span
+    }
+    return [0, 0, entries[0].begin]
+  }
+  // BookOrbit: whether `filter` accepts a narrated item of this section, without moving anything, so
+  // a tap on text that is not narrated can do what a tap does instead.
+  async narrates(sectionIndex, filter) {
+    const section = this.book.sections[sectionIndex]
+    const item = section?.mediaOverlay
+    if (!section?.id || !item) return false
+    try {
+      let entries = this.#lastMediaOverlayItem === item ? this.#entries : null
+      if (!entries) {
+        entries = await this.#parseSMIL(item)
+        this.#probed = { item, entries }
+      }
+      return entries.some(({ items }) => items.some((it, j) => it.text.split('#')[0] === section.id && filter(it, j, items)))
+    } catch {
+      return false
+    }
   }
   setVolume(volume) {
     this.#volume = volume

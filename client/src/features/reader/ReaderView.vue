@@ -33,6 +33,7 @@ import { useTtsPosition } from '@/features/tts/composables/useTtsPosition'
 import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
+import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import { injectMediaOverlayHighlightCss, MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from './media-overlay/lib/media-overlay-highlight'
 import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
@@ -359,6 +360,7 @@ function applySavedTtsResumeHighlight() {
 // The most recently loaded chapter document, used to re-mark the resume sentence
 // after narration stops (foliate clears its own highlight on stop).
 let currentChapterDoc: Document | null = null
+let currentChapterSection: number | null = null
 
 // The sentence statically highlighted to show where narration will resume from.
 // Tracked so it can be cleared once foliate takes over highlighting on play.
@@ -374,23 +376,26 @@ function clearResumeNarrationHighlight() {
 // On (re)load, mark the saved resume sentence in the freshly loaded chapter so the
 // user can see where playback will pick up. No-op while narration is active -
 // foliate owns the highlight then.
-function showResumeNarrationHighlight(doc: Document) {
+function showResumeNarrationHighlight(doc: Document, section: number | null) {
   clearResumeNarrationHighlight()
   if (mediaOverlay.isActive.value) return
-  const el = narratedElementIn(doc, getCurrentNarrationPos()?.fragment)
+  const position = getCurrentNarrationPos()
+  const el = narratedElementIn(doc, position?.fragment, { docSection: section, section: position?.section })
   if (!el) return
   const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
   resumeNarrationHighlight = { el, cls }
 }
 
-function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
+function onChapterLoadHandler(doc: Document, viewEl: HTMLElement, section: number) {
   currentChapterDoc = doc
+  currentChapterSection = section
   setFoliateSource(doc, viewEl)
-  readerComfort.onChapterLoad(doc)
+  readerComfort.onChapterLoad(doc, section)
+  readAlongTap.watchScroll()
   if (getMediaOverlay()) {
     injectMediaOverlayHighlightCss(doc, mediaActiveClass.value)
-    showResumeNarrationHighlight(doc)
+    showResumeNarrationHighlight(doc, section)
   }
 }
 
@@ -613,7 +618,7 @@ watch([mediaOverlay.currentFragment, mediaOverlay.currentSectionIndex], ([fragme
 watch(
   () => mediaOverlay.isActive.value,
   (active, wasActive) => {
-    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc)
+    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc, currentChapterSection)
   },
 )
 
@@ -920,6 +925,14 @@ function handleBlockedPageInteraction() {
   canRunManualNavigation()
 }
 
+function handleBlockedPointerDown(e: PointerEvent) {
+  readAlongTap.layerPointerDown(e)
+}
+
+async function handleBlockedPointerUp(e: PointerEvent) {
+  if (!(await readAlongTap.layerPointerUp(e))) handleBlockedPageInteraction()
+}
+
 const {
   loading,
   error,
@@ -945,6 +958,7 @@ const {
   getMediaOverlay,
   mediaActiveClass,
   redrawAnnotations,
+  setTextTapHandler,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
 const readerComfort = useReaderComfort({
@@ -999,6 +1013,20 @@ function jumpToLyricsLine(fragment: string) {
   void beginNarration(section, (item) => fragmentId(item.text) === id)
 }
 
+const readAlongTap = useReadAlongTap({
+  getMediaOverlay,
+  getRenderer,
+  lyricsOpen: () => readerComfort.lyricsActive.value,
+  onMove: () => {
+    relocationSource = 'narration'
+    const wasHeld = readerComfort.followPaused.value
+    readerComfort.releaseFollow()
+    return () => {
+      if (wasHeld) readerComfort.holdFollow()
+    }
+  },
+})
+
 function handleBackToNarration() {
   if (readerComfort.lyricsActive.value) lyricsFollowPaused.value = false
   else void readerComfort.resumeFollow()
@@ -1044,8 +1072,14 @@ function handleAnnotationClick(cfi: string, getAnchor: SelectionDetail['getAncho
   selection.show({ text: ann.text, cfi, range: null, getAnchor }, ann.id)
 }
 
+function handleSelectionInteractionStart() {
+  readAlongTap.noteSelectionInteraction(selection.visible.value)
+  selection.dismiss()
+}
+
 setTextSelectedHandler(handleTextSelected)
-setSelectionInteractionStartHandler(selection.dismiss)
+setSelectionInteractionStartHandler(handleSelectionInteractionStart)
+setTextTapHandler(readAlongTap)
 setAnnotationClickHandler(handleAnnotationClick)
 
 onUnmounted(clearFoliateSource)
@@ -1477,9 +1511,10 @@ onUnmounted(() => {
       <div
         v-if="isNavigationLocked && !readerComfort.followsInScroll.value"
         class="absolute inset-0 z-[40] touch-none"
-        @pointerdown.stop.prevent="handleBlockedPageInteraction"
-        @touchstart.stop.prevent="handleBlockedPageInteraction"
-        @click.stop.prevent="handleBlockedPageInteraction"
+        @pointerdown.stop.prevent="handleBlockedPointerDown"
+        @pointerup.stop.prevent="handleBlockedPointerUp"
+        @touchstart.stop.prevent
+        @click.stop.prevent
       />
 
       <!-- Tap/Click Zones Reference Overlay -->
