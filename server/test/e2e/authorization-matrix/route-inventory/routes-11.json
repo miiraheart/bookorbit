@@ -1,0 +1,503 @@
+[
+  {
+    "file": "server/src/modules/collection/next-up.controller.ts",
+    "className": "NextUpController",
+    "methodName": "getState",
+    "httpMethod": "GET",
+    "path": "/next-up",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/collection/next-up.controller.ts",
+    "className": "NextUpController",
+    "methodName": "addBooks",
+    "httpMethod": "POST",
+    "path": "/next-up/books",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/collection/next-up.controller.ts",
+    "className": "NextUpController",
+    "methodName": "removeBooks",
+    "httpMethod": "DELETE",
+    "path": "/next-up/books",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/collection/next-up.controller.ts",
+    "className": "NextUpController",
+    "methodName": "reorder",
+    "httpMethod": "PUT",
+    "path": "/next-up/order",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/discover/discover.controller.ts",
+    "className": "DiscoverController",
+    "methodName": "hide",
+    "httpMethod": "POST",
+    "path": "/discover/preferences/hidden/:kind",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/discover/discover.controller.ts",
+    "className": "DiscoverController",
+    "methodName": "unhide",
+    "httpMethod": "DELETE",
+    "path": "/discover/preferences/hidden/:kind",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "getOverview",
+    "httpMethod": "GET",
+    "path": "/goodreads",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "listItems",
+    "httpMethod": "GET",
+    "path": "/goodreads/items",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "getItem",
+    "httpMethod": "GET",
+    "path": "/goodreads/items/:source/:key",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "replaceSnapshot",
+    "httpMethod": "PUT",
+    "path": "/goodreads/snapshot",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "requestSync",
+    "httpMethod": "POST",
+    "path": "/goodreads/sync",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "addSource",
+    "httpMethod": "POST",
+    "path": "/goodreads/sources",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "renameSource",
+    "httpMethod": "PATCH",
+    "path": "/goodreads/sources/:id",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "removeSource",
+    "httpMethod": "DELETE",
+    "path": "/goodreads/sources/:id",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "methodName": "queueReadAlouds",
+    "httpMethod": "POST",
+    "path": "/books/generation/read-aloud",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "methodName": "previewStoryGuides",
+    "httpMethod": "POST",
+    "path": "/books/generation/story-guides/preview",
+    "permissions": [
+      "Permission.LibraryGenerateStoryGuide",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "methodName": "queueStoryGuides",
+    "httpMethod": "POST",
+    "path": "/books/generation/story-guides",
+    "permissions": [
+      "Permission.LibraryGenerateStoryGuide",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "methodName": "result",
+    "httpMethod": "GET",
+    "path": "/books/generation/:runId",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/reading-history/reading-history.controller.ts",
+    "className": "ReadingHistoryController",
+    "methodName": "sessions",
+    "httpMethod": "GET",
+    "path": "/reading-history/sessions",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/author-works/author-works.controller.ts",
+    "className": "AuthorWorksController",
+    "methodName": "forAuthor",
+    "httpMethod": "GET",
+    "path": "/authors/:id/works",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/author-works/author-works.controller.ts",
+    "className": "AuthorWorksController",
+    "methodName": "forBook",
+    "httpMethod": "GET",
+    "path": "/books/:bookId/author-works",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/community-rating-backfill/community-rating-backfill.controller.ts",
+    "className": "CommunityRatingBackfillController",
+    "methodName": "status",
+    "httpMethod": "GET",
+    "path": "/admin/community-ratings/backfill",
+    "permissions": [
+      "Permission.ManageMetadataConfig"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/community-rating-backfill/community-rating-backfill.controller.ts",
+    "className": "CommunityRatingBackfillController",
+    "methodName": "sample",
+    "httpMethod": "POST",
+    "path": "/admin/community-ratings/backfill/sample",
+    "permissions": [
+      "Permission.ManageMetadataConfig"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/community-rating-backfill/community-rating-backfill.controller.ts",
+    "className": "CommunityRatingBackfillController",
+    "methodName": "start",
+    "httpMethod": "POST",
+    "path": "/admin/community-ratings/backfill/start",
+    "permissions": [
+      "Permission.ManageMetadataConfig"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/community-rating-backfill/community-rating-backfill.controller.ts",
+    "className": "CommunityRatingBackfillController",
+    "methodName": "stop",
+    "httpMethod": "POST",
+    "path": "/admin/community-ratings/backfill/stop",
+    "permissions": [
+      "Permission.ManageMetadataConfig"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "bookStates",
+    "httpMethod": "GET",
+    "path": "/read-aloud/book-states",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "listPairs",
+    "httpMethod": "GET",
+    "path": "/read-aloud/pairs",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "acceptExact",
+    "httpMethod": "POST",
+    "path": "/read-aloud/pairs/accept-exact",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "candidates",
+    "httpMethod": "GET",
+    "path": "/books/:bookId/read-aloud/candidates",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "pairedAudiobooks",
+    "httpMethod": "GET",
+    "path": "/books/:bookId/read-aloud/paired-audiobooks",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "dismiss",
+    "httpMethod": "POST",
+    "path": "/books/:bookId/read-aloud/candidates/dismiss",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "undismiss",
+    "httpMethod": "POST",
+    "path": "/books/:bookId/read-aloud/candidates/undismiss",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "pair",
+    "httpMethod": "PUT",
+    "path": "/books/:bookId/read-aloud/pair",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-aloud-pairs/read-aloud-pair.controller.ts",
+    "className": "ReadAloudPairController",
+    "methodName": "unpair",
+    "httpMethod": "DELETE",
+    "path": "/books/:bookId/read-aloud/pair",
+    "permissions": [
+      "Permission.LibraryGenerateReadAloud",
+      "Permission.DemoRestricted"
+    ],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/koreader/koreader-catalog.controller.ts",
+    "className": "KoreaderCatalogController",
+    "methodName": "downloadBook",
+    "httpMethod": "GET",
+    "path": "/koreader/plugin/catalog/books/:bookId/download",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": true,
+    "allowDefault": false,
+    "useGuards": [
+      "KoreaderAuthGuard"
+    ],
+    "apiKey": "public"
+  }
+]
