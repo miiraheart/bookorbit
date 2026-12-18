@@ -279,10 +279,12 @@ export const makeBook = async (file) => {
  * @param {Function} [fetchFile] - Fetch implementation for EPUB file requests
  * @param {string} [bookType] - Optional book type for alternative format (e.g., 'EPUB')
  * @param {number|null} [fileId] - Optional specific file ID (for books with multiple epub files)
+ * @param {Object} [media] - `prepareMedia` and `recoverMedia` for streamed narration
  * @returns {Promise<EPUB>} Initialized EPUB book object
  */
-export const makeStreamingBook = async (bookId, baseUrl, bookInfo, fetchFile = fetch, bookType = null, fileId = null) => {
-  const loader = makeStreamingLoader(bookId, baseUrl, bookInfo, fetchFile, bookType, fileId)
+// BookOrbit: `media` carries the sign-in refreshes a streamed narration needs (see the loader).
+export const makeStreamingBook = async (bookId, baseUrl, bookInfo, fetchFile = fetch, bookType = null, fileId = null, media = {}) => {
+  const loader = makeStreamingLoader(bookId, baseUrl, bookInfo, fetchFile, bookType, fileId, media)
   const { EPUB } = await import('./epub.js')
   return new EPUB(loader).init()
 }

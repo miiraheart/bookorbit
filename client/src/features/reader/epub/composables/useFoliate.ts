@@ -1,5 +1,6 @@
 import { onUnmounted, readonly, ref, shallowRef } from 'vue'
-import { api, getAccessToken } from '@/lib/api'
+import { api, getAccessToken, getValidToken, refreshAccessToken } from '@/lib/api'
+import { MEDIA_SIGN_IN_MARGIN_MS } from '@/features/reader/media-overlay/lib/media-sign-in'
 import { apiError } from '@/lib/api-json'
 import { i18n } from '@/i18n'
 import { useFoliateAnnotations } from './useFoliateAnnotations'
@@ -74,6 +75,12 @@ function applyEpubOpenOptions(book: unknown, options: EpubOpenOptions | undefine
     ...epubBook.rendition,
     spread: 'none',
   }
+}
+
+/** Narration streamed by range is fetched with the session cookie, kept fresh before each file and renewed after a failure. */
+const STREAMED_MEDIA = {
+  prepareMedia: () => getValidToken({ minValidityMs: MEDIA_SIGN_IN_MARGIN_MS }),
+  recoverMedia: () => refreshAccessToken(),
 }
 
 function makeFoliateFetchFile(): FoliateFetchFile {
@@ -311,10 +318,11 @@ export function useFoliate(
               fetchFile: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
               bookType: null,
               fileId: number,
+              media: { prepareMedia: () => Promise<unknown>; recoverMedia: () => Promise<unknown> },
             ) => Promise<unknown>)
           | undefined
         if (!makeStreamingBook) throw new Error('makeStreamingBook not available')
-        const book = await makeStreamingBook(bookId, '/api/v1/epub', bookInfo, makeFoliateFetchFile(), null, fileId)
+        const book = await makeStreamingBook(bookId, '/api/v1/epub', bookInfo, makeFoliateFetchFile(), null, fileId, STREAMED_MEDIA)
         ensureMediaOverlayActiveClass(book)
         mediaActiveClass.value = (book as { media?: { activeClass?: string } }).media?.activeClass ?? null
         applyEpubOpenOptions(book, options)

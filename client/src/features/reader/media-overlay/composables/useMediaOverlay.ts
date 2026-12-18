@@ -1,11 +1,13 @@
 import { computed, ref } from 'vue'
 import { i18n } from '@/i18n'
+import { getValidToken } from '@/lib/api'
 import { registerAudioFocusOwner, requestAudioFocus } from '@/lib/audio-focus'
 import type { FoliateMediaOverlay } from '@/features/reader/epub/composables/useFoliate'
 import { useTtsMediaSession } from '@/features/tts/composables/useTtsMediaSession'
 import { useTtsSleepTimer } from '@/features/tts/composables/useTtsSleepTimer'
 import type { TtsCurrentBook } from '@/features/tts/lib/tts-state'
 import { narrationTimeLeft, type MediaOverlayClock } from '../lib/media-overlay-clock'
+import { keepMediaSignIn, MEDIA_SIGN_IN_MARGIN_MS } from '../lib/media-sign-in'
 
 const MIN_RATE = 0.5
 const MAX_RATE = 4.0
@@ -101,6 +103,9 @@ function stop() {
 }
 
 const sleepTimer = useTtsSleepTimer(pause)
+
+// A streamed narration file is fetched with the session cookie while it plays and after a pause.
+keepMediaSignIn(isActive, () => getValidToken({ minValidityMs: MEDIA_SIGN_IN_MARGIN_MS }))
 
 // Another player taking the speakers pauses narration even while it is still loading, so a load
 // that finishes later cannot start it alongside that player.

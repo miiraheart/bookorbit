@@ -274,6 +274,26 @@ describe('api wrapper', () => {
       await expect(getValidToken()).resolves.toBe(fresh)
     })
 
+    it('getValidToken renews a token with less than the asked validity left, and keeps one with more', async () => {
+      const fresh = signedToken(900)
+      const fetchMock = vi.fn<typeof fetch>((input: RequestInfo | URL) => {
+        if (urlOf(input).endsWith('/api/v1/auth/refresh')) {
+          return Promise.resolve(new Response(JSON.stringify({ accessToken: fresh }), { status: 200 }))
+        }
+        return Promise.resolve(new Response('', { status: 200 }))
+      })
+      globalThis.fetch = fetchMock as never
+      const longLived = signedToken(600)
+      setAccessToken(longLived)
+      await expect(getValidToken({ minValidityMs: 120_000 })).resolves.toBe(longLived)
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      setAccessToken(signedToken(90))
+      await expect(getValidToken()).resolves.not.toBe(fresh)
+      await expect(getValidToken({ minValidityMs: 120_000 })).resolves.toBe(fresh)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
     it('getValidToken reports no token rather than refreshing when nobody is signed in', async () => {
       const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 200 })))
       globalThis.fetch = fetchMock as never

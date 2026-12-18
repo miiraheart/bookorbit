@@ -151,7 +151,10 @@ describe('useFoliate.open', () => {
     await foliate.open(1, 2, 'epub', null, undefined)
 
     const makeStreamingBook = (window as unknown as { makeStreamingBook: ReturnType<typeof vi.fn> }).makeStreamingBook
-    expect(makeStreamingBook).toHaveBeenCalledWith(1, '/api/v1/epub', {}, expect.any(Function), null, 2)
+    expect(makeStreamingBook).toHaveBeenCalledWith(1, '/api/v1/epub', {}, expect.any(Function), null, 2, {
+      prepareMedia: expect.any(Function),
+      recoverMedia: expect.any(Function),
+    })
     const fetchFile = makeStreamingBook.mock.calls[0]![3] as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
     await fetchFile('/api/v1/epub/1/file/chapter.xhtml')
     expect(api).toHaveBeenCalledWith('/api/v1/epub/1/file/chapter.xhtml', undefined)

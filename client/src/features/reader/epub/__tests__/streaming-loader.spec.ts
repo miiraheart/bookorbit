@@ -71,3 +71,30 @@ describe('makeStreamingLoader auth integration', () => {
     expect(calls).toEqual([{ url: chapterUrl, auth: 'Bearer legacy-token' }])
   })
 })
+
+describe('makeStreamingLoader narration URLs', () => {
+  it('points narration at the range route, each path segment encoded once, without a media fragment', () => {
+    const prepareMedia = vi.fn<() => Promise<void>>(async () => {})
+    const recoverMedia = vi.fn<() => Promise<void>>(async () => {})
+    const loader = makeStreamingLoader(42, '/api/v1/epub', { manifest: [] }, fetch, 'EPUB', 9, { prepareMedia, recoverMedia })
+    expect(loader.getMediaUrl('audio/chapter 1 100%+é?.mp4')).toBe(
+      '/api/v1/epub/42/media-overlay/file/audio/chapter%201%20100%25%2B%C3%A9%3F.mp4?fileId=9',
+    )
+    expect(loader.getMediaUrl('audio/a.mp4#t=3')).toBe('/api/v1/epub/42/media-overlay/file/audio/a.mp4?fileId=9')
+    expect(loader.getMediaUrl('')).toBeNull()
+    expect(loader.prepareMedia).toBe(prepareMedia)
+    expect(loader.recoverMedia).toBe(recoverMedia)
+  })
+
+  it('warms a narration file by asking for its first bytes through the signed-in fetcher', async () => {
+    const calls: { url: string; range: string | null; signal: AbortSignal | null | undefined }[] = []
+    const fetchFile = vi.fn<typeof fetch>(async (input, init) => {
+      calls.push({ url: String(input), range: new Headers(init?.headers).get('Range'), signal: init?.signal })
+      return new Response('x', { status: 206 })
+    })
+    const loader = makeStreamingLoader(42, '/api/v1/epub', { manifest: [] }, fetchFile, null, 9)
+    const controller = new AbortController()
+    await loader.warmMedia('audio/a.mp4', controller.signal)
+    expect(calls).toEqual([{ url: '/api/v1/epub/42/media-overlay/file/audio/a.mp4?fileId=9', range: 'bytes=0-65535', signal: controller.signal }])
+  })
+})
