@@ -43,10 +43,12 @@ describe('reduced motion in the reader', () => {
       '../comfort/components/ComfortAidsSettings.vue',
       '../media-overlay/components/MediaOverlayMiniPlayer.vue',
     ]
+    const offenders: string[] = []
     for (const file of files) {
       const source = readFileSync(join(__dirname, file), 'utf8')
       const moving = [...source.matchAll(/class="([^"]*\btransition(?:-all|-transform|-\[[^\]]*\])?(?![-\w])[^"]*)"/g)].map((match) => match[1]!)
-      for (const classes of moving) expect(classes, file).toMatch(/motion-reduce:transition-none/)
+      for (const classes of moving) if (!classes.includes('motion-reduce:transition-none')) offenders.push(`${file}: ${classes}`)
     }
+    expect(offenders).toEqual([])
   })
 })
