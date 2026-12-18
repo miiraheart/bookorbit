@@ -105,6 +105,9 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** Dollars an AI job was estimated to cost, shown beside `cost` to the same viewers. */
   estimate?: number;
+  /** An open "complete" book's requests, so the page can follow their downloads live. */
+  ebookRequestId?: number;
+  audiobookRequestId?: number;
 }
 
 export interface JobListItem {

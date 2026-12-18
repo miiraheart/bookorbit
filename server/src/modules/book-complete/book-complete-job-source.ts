@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { Permission, type JobActionKind, type JobCounts, type JobStatus, type JobSubject } from '@bookorbit/types';
+import { Permission, type JobActionKind, type JobCounts, type JobExtra, type JobStatus, type JobSubject } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -53,6 +53,15 @@ function holds(user: RequestUser, permission: Permission): boolean {
 }
 
 /** A stored reason is a code, sometimes followed by the service's own sentence after a colon. */
+/** The requests an open "complete" follows; null when it has none. */
+function requestsOf(row: Pick<CompletionJobPageRow, 'ebookRequestId' | 'audiobookRequestId'>): JobExtra | null {
+  const extra: JobExtra = {
+    ...(row.ebookRequestId !== null ? { ebookRequestId: row.ebookRequestId } : {}),
+    ...(row.audiobookRequestId !== null ? { audiobookRequestId: row.audiobookRequestId } : {}),
+  };
+  return Object.keys(extra).length > 0 ? extra : null;
+}
+
 function reasonCode(row: Pick<CompletionJobPageRow, 'state' | 'reason'>, status: JobStatus): string | null {
   if (status !== 'failed' && status !== 'needs-you') return null;
   if (row.state === 'review') return 'review';
@@ -181,7 +190,7 @@ export class BookCompleteJobSource implements JobSource<BookCompleteJobRow>, OnM
       startedAt: status === 'running' ? row.createdAt.toISOString() : null,
       pausedAt: null,
       finishedAt: open ? null : completionChangedAt(row, this.now()).toISOString(),
-      extra: null,
+      extra: open ? requestsOf(row) : null,
     };
   }
 }

@@ -79,6 +79,18 @@ describe('BookCompleteJobSource', () => {
     expect(listed!.item).toMatchObject({ status: 'running', phase: 'waiting', requester: { id: 7, name: 'Mira' }, finishedAt: null, reason: null });
   });
 
+  it('names the requests of an open complete, so the page can show their downloads live; an ended one names none', async () => {
+    const { source } = makeSource([
+      row({ audiobookRequestId: 12 }),
+      row({ id: 4, state: 'attention', reason: 'NO_PLAIN_EPUB' }),
+      row({ id: 5, state: 'ready' }),
+    ]);
+    const [running, needsYou, ready] = await source.list(QUERY);
+    expect(running!.item.extra).toEqual({ ebookRequestId: 11, audiobookRequestId: 12 });
+    expect(needsYou!.item.extra).toEqual({ ebookRequestId: 11 });
+    expect(ready!.item.extra).toBeNull();
+  });
+
   it('lists a stopped complete as failed with the code of its reason, and a ready one as completed', async () => {
     const { source } = makeSource([row({ id: 4, state: 'failed', reason: 'PAIR_REFUSED: no rights' }), row({ id: 5, state: 'ready' })]);
     const [failed, ready] = await source.list({ ...QUERY, view: 'failed' });
