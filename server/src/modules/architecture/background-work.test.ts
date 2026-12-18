@@ -11,30 +11,54 @@ import { JOB_TYPES, type JobType } from '@bookorbit/types';
 
 /** Upstream housekeeping and internals, as shipped in v3.12.0. Not ours to change; nothing is added here for fork code. */
 const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
+  'src/modules/achievement/achievement-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
   'src/modules/ai/ai-budget.service.ts': 'budget counters',
   'src/modules/ai/ai-connection-test.service.ts': 'connection probes',
+  'src/modules/ai/ai-connection.service.ts': 'startup key check',
   'src/modules/ai/ai-usage-fold.job.ts': 'usage roll-up',
   'src/modules/api-key/api-key-cleanup.job.ts': 'cleanup',
+  'src/modules/app-info/app-info.service.ts': 'update check',
   'src/modules/audit/audit-cleanup.job.ts': 'cleanup',
+  'src/modules/audit/audit-label-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
   'src/modules/auth/oidc/oidc-cleanup.job.ts': 'cleanup',
+  'src/modules/authors/author-photo-flag-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
+  'src/modules/book-dock/book-dock-finalize.service.ts': 'startup setup',
+  'src/modules/book-dock/book-dock-ingest.service.ts': 'startup setup',
+  'src/modules/book-dock/book-dock-processing-state.service.ts': 'startup setup',
+  'src/modules/book-dock/book-dock-watcher.service.ts': 'dock folder watcher',
+  'src/modules/book-duplicates/book-duplicate-resolution.service.ts': 'marks interrupted runs failed at startup',
+  'src/modules/book-move/book-move.service.ts': 'marks interrupted runs failed at startup',
   'src/modules/book-request/fulfillment/request-automation.service.ts': 'hourly re-search of due requests',
+  'src/modules/book-request/fulfillment/request-import.service.ts': 'startup setup',
   'src/modules/book-request/indexers/indexer-keepalive.service.ts': 'indexer keep-alive',
   'src/modules/book-request/indexers/plugins/plugin-update.service.ts': 'plugin update check',
+  'src/modules/book/book-author-sort-key-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
   'src/modules/book/delivery-hash-registration.service.ts': 'hash bookkeeping',
+  'src/modules/cover/cover-slot-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
+  'src/modules/email/email-send-log.service.ts': 'marks interrupted sends at startup',
   'src/modules/hardcover/hardcover-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
+  'src/modules/kobo/services/kobo-download-hash-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
   'src/modules/kobo/services/kobo-download-hash-registration.service.ts': 'hash bookkeeping',
+  'src/modules/koreader/koreader-copied-stats-repair.service.ts': 'one-off backfill (maintenance job at the next port)',
+  'src/modules/koreader/koreader-sync-estimate-cleanup.service.ts': 'one-off backfill (maintenance job at the next port)',
+  'src/modules/library/library-scan-scheduler.service.ts': 'registers scheduled scans (each scan is a library-scan job)',
   'src/modules/metadata-cache/metadata-cache-sweeper.service.ts': 'cleanup',
   'src/modules/metadata-http-provider/metadata-http-provider.service.ts': 'provider throttle timer',
+  'src/modules/metadata-preferences/metadata-preferences.service.ts': 'startup seed',
   'src/modules/notification/notification-cleanup.job.ts': 'cleanup',
   'src/modules/reading-help/reading-help.controller.ts': 'stream keep-alive',
   'src/modules/reading-help/reading-help.service.ts': 'cleanup',
   'src/modules/readwise/readwise-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
   'src/modules/scanner/file-watcher.service.ts': 'watcher reconcile',
   'src/modules/seed/cleanup.service.ts': 'cleanup',
+  'src/modules/seed/seed.service.ts': 'startup seed',
+  'src/modules/series-unit-backfill/series-unit-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
   'src/modules/story-guides/copies/story-guide-copies.service.ts': 'copy queue wake',
   'src/modules/story-guides/fixes/story-guide-fixes.service.ts': 'cleanup',
   'src/modules/story-guides/story-text.service.ts': 'text recompute at boot',
   'src/modules/upload/upload-session.service.ts': 'cleanup',
+  'src/modules/user-book-status/reading-attempt-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
+  'src/modules/user-statistics/user-reading-stats-timezone-backfill.service.ts': 'one-off backfill (maintenance job at the next port)',
   'src/modules/user-statistics/user-statistics-aggregation.job.ts': 'statistics roll-up',
 };
 
@@ -44,16 +68,18 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
  */
 const FORK_WITHOUT_JOB_YET: Record<string, string> = {
   'src/modules/book-complete/book-completion.service.ts': 'bookorbit-fork-74i',
+  'src/modules/book-complete/book-request-bulk.service.ts': 'bookorbit-fork-z7u',
   'src/modules/discover/discover-refresh.job.ts': 'bookorbit-fork-74i',
   'src/modules/read-aloud-pairs/read-along-book-states.service.ts': 'bookorbit-fork-74i',
 };
-const FORK_DEBT_CEILING = 3;
+const FORK_DEBT_CEILING = 4;
 
 /** Files that schedule work for a job of their own module: workers, dispatchers, sweeps and watchdogs of that job. */
 const REPORTS_THROUGH: Record<string, JobType> = {
   'src/modules/ai-jobs/ai-job-lifecycle.service.ts': 'story-guide',
   'src/modules/ai-jobs/ai-job-worker.service.ts': 'story-guide',
   'src/modules/authors/author-enrichment-orchestrator.service.ts': 'author-enrichment',
+  'src/modules/book-duplicates/book-duplicates.service.ts': 'duplicate-scan',
   'src/modules/book-metadata-fetch/book-metadata-fetch-orchestrator.service.ts': 'metadata-fetch',
   'src/modules/book-request/download-clients/adapters/torbox.adapter.ts': 'request-download',
   'src/modules/book-request/fulfillment/direct-download.service.ts': 'request-download',
@@ -67,6 +93,7 @@ const REPORTS_THROUGH: Record<string, JobType> = {
   'src/modules/read-aloud/read-aloud-publisher.service.ts': 'read-along',
   'src/modules/read-aloud/read-aloud-worker.service.ts': 'read-along',
   'src/modules/scanner/scan-job-housekeeping.service.ts': 'library-scan',
+  'src/modules/scanner/scanner.service.ts': 'library-scan',
   'src/modules/story-guides/sharing/story-guide-import-checks.service.ts': 'story-guide-import',
   'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'storygraph-sync',
   'src/modules/storygraph/storygraph-server-block.service.ts': 'storygraph-sync',
@@ -77,6 +104,34 @@ const SCHEDULES = /@SystemCron\(|@Cron\(|@Interval\(|@Timeout\(|\bsetInterval\(/
 
 /** A timer that is not an awaited delay: `new Promise((resolve) => setTimeout(resolve, ms))` is left out. */
 const DETACHED_TIMER = /(?<![.\w])setTimeout\((?!\s*resolve\b)/;
+
+/** A boot hook's body, from its opening brace to the matching closing one. */
+const BOOT_HOOK = /\b(onModuleInit|onApplicationBootstrap)\s*\([^)]*\)\s*(?::\s*[^{]+)?\{/g;
+
+function hookBody(text: string, open: number): string {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
+  }
+  return text.slice(open + 1);
+}
+
+/** Work started at boot: any application bootstrap hook, or a module init hook that starts work without waiting for it. */
+function startsWorkAtBoot(text: string): boolean {
+  for (const match of text.matchAll(BOOT_HOOK)) {
+    if (match[1] === 'onApplicationBootstrap') return true;
+    const body = hookBody(text, match.index + match[0].length - 1);
+    // Only at the hook's own level: a `void this.` inside an event listener runs on that event, not at boot.
+    let depth = 0;
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] === '{') depth++;
+      else if (body[i] === '}') depth--;
+      else if (depth === 0 && body.startsWith('void this.', i)) return true;
+    }
+  }
+  return false;
+}
 
 type TimerKind = 'scheduler' | 'queue' | 'debounce' | 'timeout';
 
@@ -173,7 +228,7 @@ describe('Background work is visible', () => {
       if (!file.endsWith('.ts') || /\.(test|spec)\.ts$/.test(file) || file.endsWith('-job-source.ts')) continue;
       const text = await readFile(file, 'utf8');
       if (DETACHED_TIMER.test(text) && !file.includes('/testing/')) timers.push(file);
-      if (SCHEDULES.test(text) || TIMER_KINDS[file] === 'scheduler') scheduling.push(file);
+      if (SCHEDULES.test(text) || TIMER_KINDS[file] === 'scheduler' || startsWorkAtBoot(text)) scheduling.push(file);
     }
     return { sources, sourceTypes, scheduling, timers };
   }
