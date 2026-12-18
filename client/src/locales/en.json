@@ -18725,10 +18725,9 @@
         "failedDefault": "The sync stopped on an error. Its books are still pending.",
         "reasons": {
           "bot-check": "Paused: StoryGraph is blocking the server (bot check). It tries again by itself.",
-          "interrupted": "Stopped when the server restarted. Its books are still pending and go with the next sync.",
+          "interrupted": "Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.",
           "crashed": "The sync stopped on an error. Its books are still pending.",
-          "not-connected": "Cancelled: StoryGraph is no longer connected for this account.",
-          "user": "Cancelled while it waited."
+          "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
       }
     },

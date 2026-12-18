@@ -53,6 +53,10 @@ export class StorygraphClientService {
     return inputToken ?? null;
   }
 
+  private refuseWhileBlocked(): void {
+    if (this.block.isBlocked()) throw new StorygraphBlockedError(this.block.current()?.retryAt ?? null);
+  }
+
   private buildCookieHeader(cookies: StorygraphCookies): string {
     return `${STORYGRAPH_REMEMBER_COOKIE_NAME}=${cookies.rememberToken}; ${STORYGRAPH_SESSION_COOKIE_NAME}=${cookies.sessionCookie}`;
   }
@@ -66,8 +70,11 @@ export class StorygraphClientService {
     attempt: number,
   ): Promise<StorygraphResponse> {
     const startedAt = Date.now();
-    if (this.block.isBlocked()) throw new StorygraphBlockedError(this.block.current()?.retryAt ?? null);
+    this.refuseWhileBlocked();
     await this.queue.throttle(userId);
+    // A bot check met by another request while this one waited its turn stops it too.
+    this.refuseWhileBlocked();
+    const sentAt = Date.now();
 
     const url = path.startsWith('http') ? path : `${STORYGRAPH_BASE_URL}${path}`;
     const headers: Record<string, string> = {
@@ -115,7 +122,7 @@ export class StorygraphClientService {
     }
 
     await this.persistRotatedSessionCookie(userId, response);
-    await this.block.recordSuccess();
+    await this.block.recordSuccess(sentAt);
 
     const redirectedToSignIn = response.url.includes('/users/sign_in') || response.url.includes('/users/sign-in');
 

@@ -58,9 +58,9 @@ describe('StoryGraph sync run queries (e2e)', { timeout: 60_000 }, () => {
     await repo.progress(run.id, { synced: 3, skipped: 1, failed: 0 });
 
     const retryAt = new Date(Date.now() + 30 * 60_000);
-    const paused = await repo.pause(id, retryAt, { synced: 3, skipped: 1, failed: 0 });
+    const paused = await repo.pauseRun(run.id, retryAt, { synced: 3, skipped: 1, failed: 0 });
     expect(paused).toMatchObject({ id: run.id, status: 'paused', processedBooks: 4 });
-    expect(paused.retryAt?.getTime()).toBe(retryAt.getTime());
+    expect(paused!.retryAt?.getTime()).toBe(retryAt.getTime());
     expect(await repo.pausedUserIds()).toContain(id);
 
     const resumed = await repo.start(id, 'retry', 6);
@@ -78,6 +78,29 @@ describe('StoryGraph sync run queries (e2e)', { timeout: 60_000 }, () => {
     expect(await repo.cancelPaused(id, 'not-connected')).toMatchObject({ id: paused.id, status: 'cancelled', errorCode: 'not-connected' });
   });
 
+  it('never reopens a run that ended while a resume or a pause was on its way', async () => {
+    const id = await user('ended');
+    const { run } = await repo.start(id, 'manual', 4);
+    await repo.pauseRun(run.id, new Date(Date.now() + 60_000), { synced: 0, skipped: 0, failed: 0 });
+    expect(await repo.cancelUnfinished({ id: run.id })).toMatchObject({ status: 'cancelled', errorCode: null });
+
+    expect(await repo.start(id, 'retry', 4)).toEqual({ run: null, joined: false });
+    expect(await repo.pauseRun(run.id, new Date(), { synced: 1, skipped: 0, failed: 0 })).toBeNull();
+    expect((await repo.findByIds([run.id]))[0]).toMatchObject({ status: 'cancelled' });
+
+    const fresh = await repo.pause(id, new Date(Date.now() + 60_000));
+    expect(fresh.id).not.toBe(run.id);
+    expect(fresh).toMatchObject({ status: 'paused', trigger: 'auto' });
+  });
+
+  it('cancels a run left running by a restart, by its id or by its account', async () => {
+    const id = await user('orphan');
+    const { run } = await repo.start(id, 'manual', 2);
+
+    expect(await repo.cancelUnfinished({ userId: id })).toMatchObject({ id: run.id, status: 'cancelled' });
+    expect(await repo.cancelUnfinished({ id: run.id })).toBeNull();
+  });
+
   it('fails a running run that stopped reporting and leaves a live one alone', async () => {
     const silent = await user('silent');
     const live = await user('live');
@@ -88,7 +111,12 @@ describe('StoryGraph sync run queries (e2e)', { timeout: 60_000 }, () => {
       .set({ heartbeatAt: new Date(Date.now() - 60 * 60_000) })
       .where(eq(schema.storygraphSyncRuns.id, dead.id));
 
-    const failed = await repo.failStale(new Date(Date.now() - 10 * 60_000));
+    await db
+      .update(schema.storygraphSyncRuns)
+      .set({ heartbeatAt: new Date(Date.now() - 60 * 60_000) })
+      .where(eq(schema.storygraphSyncRuns.id, alive.id));
+
+    const failed = await repo.failStale(new Date(Date.now() - 10 * 60_000), [alive.id]);
 
     expect(failed.map((row) => row.id)).toContain(dead.id);
     expect(failed.map((row) => row.id)).not.toContain(alive.id);

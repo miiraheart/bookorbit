@@ -66,6 +66,8 @@ describe('StorygraphServerBlockService', () => {
   it('runs the retry once the pause ends, and only then', async () => {
     const retry = vi.fn().mockResolvedValue(undefined);
     block.onRetry(retry);
+    await vi.advanceTimersByTimeAsync(0);
+    retry.mockClear();
     await block.recordBlock(1);
 
     await vi.advanceTimersByTimeAsync(30 * MINUTE - 1);
@@ -76,10 +78,35 @@ describe('StorygraphServerBlockService', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a failing retry instead of throwing out of the timer', async () => {
-    const retry = vi.fn().mockRejectedValue(new Error('boom'));
+  it('tries the resume again five minutes after it failed outright', async () => {
+    const retry = vi.fn().mockRejectedValueOnce(new Error('database blip')).mockResolvedValue(undefined);
     block.onRetry(retry);
-    await block.recordBlock(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(retry).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumes paused runs left by the last process at boot even with no saved pause', async () => {
+    const retry = vi.fn().mockResolvedValue(undefined);
+    block.onRetry(retry);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the pause and its resume when saving it fails', async () => {
+    const retry = vi.fn().mockResolvedValue(undefined);
+    block.onRetry(retry);
+    await vi.advanceTimersByTimeAsync(0);
+    retry.mockClear();
+    repo.saveBlock.mockRejectedValueOnce(new Error('disk full'));
+
+    const state = await block.recordBlock(1);
+
+    expect(state.retryAt).toBe('2026-12-17T12:30:00.000Z');
+    expect(block.isBlocked()).toBe(true);
     await vi.advanceTimersByTimeAsync(30 * MINUTE);
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -126,11 +153,50 @@ describe('StorygraphServerBlockService', () => {
     restarted.onModuleDestroy();
   });
 
+  it('lets no answer to a request sent before the pause ended lift it', async () => {
+    await block.recordBlock(1);
+    await block.recordSuccess(Date.parse('2026-12-17T11:59:59.000Z'));
+    vi.setSystemTime(new Date('2026-12-17T12:40:00.000Z'));
+    await block.recordSuccess(Date.parse('2026-12-17T12:29:00.000Z'));
+
+    expect(repo.clearBlock).not.toHaveBeenCalled();
+    const next = await block.recordBlock(1);
+    expect(Date.parse(next.retryAt) - Date.now()).toBe(60 * MINUTE);
+  });
+
+  it('keeps the saved pause in memory when deleting its row fails, and deletes it on the next answer', async () => {
+    await block.recordBlock(1);
+    vi.setSystemTime(new Date('2026-12-17T12:31:00.000Z'));
+    repo.clearBlock.mockRejectedValueOnce(new Error('connection reset'));
+
+    await block.recordSuccess(Date.now());
+    await block.recordSuccess(Date.now());
+
+    expect(repo.clearBlock).toHaveBeenCalledTimes(2);
+    const next = await block.recordBlock(1);
+    expect(Date.parse(next.retryAt) - Date.now()).toBe(30 * MINUTE);
+  });
+
+  it('resumes the paused runs as soon as StoryGraph answers again', async () => {
+    const retry = vi.fn().mockResolvedValue(undefined);
+    block.onRetry(retry);
+    await vi.advanceTimersByTimeAsync(0);
+    await block.recordBlock(1);
+    vi.setSystemTime(new Date('2026-12-17T12:31:00.000Z'));
+    await vi.advanceTimersByTimeAsync(0);
+    retry.mockClear();
+
+    await block.recordSuccess(Date.now());
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it('clears the saved pause on the first real page and starts again from 30 minutes', async () => {
     await block.recordBlock(1);
     vi.setSystemTime(Date.now() + 31 * MINUTE);
     await block.recordBlock(1);
-    await block.recordSuccess();
+    await block.recordSuccess(Date.now() + 61 * MINUTE);
 
     expect(repo.clearBlock).toHaveBeenCalledTimes(1);
     expect(block.current()).toBeNull();
@@ -139,7 +205,7 @@ describe('StorygraphServerBlockService', () => {
   });
 
   it('writes nothing on a success while StoryGraph already answers', async () => {
-    await block.recordSuccess();
+    await block.recordSuccess(Date.now());
     expect(repo.clearBlock).not.toHaveBeenCalled();
   });
 });

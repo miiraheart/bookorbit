@@ -141,15 +141,18 @@ export class StorygraphSyncJobSource implements JobSource<StorygraphSyncJobRow>,
   }
 
   private async actOn(action: JobActionKind, id: string, row: StorygraphSyncRun | null, viewer: JobViewer): Promise<SourceActionResult> {
+    const startedAt = Date.now();
     // Another account's sync reads the same as a missing one to a viewer who does not manage the server.
     if (!row || !(viewer.access.all || row.userId === viewer.user.id)) return { id, outcome: 'not-found', status: null };
     if (!stateAllows(row, action)) return { id, outcome: 'skipped', status: statusOf(row) };
     if (!viewerMay(viewer, row, action)) return { id, outcome: 'refused', status: statusOf(row) };
     try {
       switch (action) {
-        case 'cancel':
-          await this.sync.cancelSync(row.userId);
-          return { id, outcome: 'done', status: 'cancelled' };
+        case 'cancel': {
+          // Bound to this run: a newer pass of the same account is left alone, and the answer is the row as it now stands.
+          const status = await this.sync.cancelRun(row);
+          return { id, outcome: status === 'cancelled' ? 'done' : 'skipped', status };
+        }
         case 'retry':
           // A new pass sends every book still pending, the failed run's included; the failed run then leaves Failed.
           if ((await this.sync.syncAll(viewer.user, 'manual')) === 0) return { id, outcome: 'refused', status: 'failed' };
@@ -163,7 +166,7 @@ export class StorygraphSyncJobSource implements JobSource<StorygraphSyncJobRow>,
       }
     } catch (error) {
       this.logger.warn(
-        `[storygraph.jobs_action] [fail] runId=${id} action=${action} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - StoryGraph sync job action failed`,
+        `[storygraph.jobs_action] [fail] runId=${id} action=${action} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - StoryGraph sync job action failed`,
       );
       return { id, outcome: 'error', status: statusOf(row) };
     }

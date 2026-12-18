@@ -157,11 +157,11 @@ describe('StorygraphSyncProgress', () => {
   })
 
   it('names a run stopped by the bot check as paused, not failed', async () => {
-    lastRunSummary.value = makeStatus({ status: 'paused', processedBooks: 4, syncedBooks: 3, skippedBooks: 1 })
+    lastRunSummary.value = makeStatus({ status: 'paused', processedBooks: 5, syncedBooks: 3, skippedBooks: 1, failedBooks: 1 })
     const wrapper = mount(StorygraphSyncProgress)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Last run paused by the StoryGraph bot check: 3 synced')
+    expect(wrapper.text()).toContain('Last run paused by the StoryGraph bot check: 3 synced · 1 skipped · 1 failed')
   })
 
   it('explains an unreadable StoryGraph page instead of showing the raw code', async () => {

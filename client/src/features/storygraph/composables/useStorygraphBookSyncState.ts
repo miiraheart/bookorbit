@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import type { StorygraphBookSyncEffectiveReason, StorygraphBookSyncState } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { fetchStorygraphBookSyncState, startStorygraphBookSync, updateStorygraphBookSyncState } from '../api/storygraph.api'
+import { st } from '../i18n'
 import { useStorygraphServerBlock } from './useStorygraphServerBlock'
 import { useStorygraphSettings } from './useStorygraphSettings'
 
@@ -57,13 +58,16 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
     return false
   })
   const canSyncNow = computed(() => state.value?.canSyncNow === true)
-  const showsServerBlock = computed(() => Boolean(serverBlockNotice.value && syncEnabled.value && (canSyncNow.value || state.value?.syncError)))
+  /** A sync the server answered as paused, kept until fresh state comes in, in case the settings reload failed. */
+  const pausedLocally = ref(false)
+  const pauseNotice = computed(() => serverBlockNotice.value ?? (pausedLocally.value ? st('serverBlock.bookSoon') : null))
+  const showsServerBlock = computed(() => Boolean(pauseNotice.value && syncEnabled.value && (canSyncNow.value || state.value?.syncError)))
   const statusText = computed(() => {
     if (error.value) return error.value
     if (syncing.value) return 'Syncing...'
     if (saving.value) return 'Saving...'
     if (loading.value) return 'Loading...'
-    if (showsServerBlock.value) return serverBlockNotice.value!
+    if (showsServerBlock.value) return pauseNotice.value!
     if (state.value?.syncError) return `Error: ${state.value.syncError}`
     if (state.value?.effectiveReason === 'unread' && syncEnabled.value) return 'Will sync when reading starts'
     if (!syncEnabled.value) return resolveReasonLabel(state.value?.effectiveReason) ?? 'Excluded'
@@ -87,6 +91,11 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
     { immediate: true },
   )
 
+  // Fresh settings say whether StoryGraph still blocks the server, so they replace the local guess.
+  watch(settings, () => {
+    pausedLocally.value = false
+  })
+
   // bookSyncMode is a fetch source too: when the global scope flips, a mounted item's
   // effectiveReason/toggle would otherwise keep showing state computed under the old mode.
   watch(
@@ -94,6 +103,7 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
     async ([currentBookId, isVisible]) => {
       const requestId = ++stateRequestId
       state.value = null
+      pausedLocally.value = false
       error.value = null
 
       if (!isVisible) {
@@ -159,7 +169,12 @@ export function useStorygraphBookSyncState(bookId: Ref<number>) {
       if (requestId === syncRequestId && bookId.value === targetBookId) {
         state.value = result.state
       }
-      if (result.result === 'paused') await fetchSettings()
+      pausedLocally.value = false
+      if (result.result === 'paused') {
+        const before = settings.value
+        await fetchSettings()
+        pausedLocally.value = settings.value === before
+      }
     } catch {
       if (requestId === syncRequestId && bookId.value === targetBookId) {
         error.value = 'Failed to sync StoryGraph book.'

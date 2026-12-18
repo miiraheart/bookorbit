@@ -280,6 +280,24 @@ describe('StorygraphBookSyncGridItem', () => {
     expect(wrapper.text()).toContain('Paused: StoryGraph bot check')
   })
 
+  it('keeps showing the pause when the settings cannot be reloaded after a paused sync', async () => {
+    setBookState(12, { canSyncNow: true, lastSyncedAt: null })
+    const wrapper = mountItem()
+    wrappers.push(wrapper)
+    await flushPromises()
+    await flushPromises()
+
+    mockApi.mockImplementationOnce(async () => jsonResponse({ result: 'paused', state: getBookState(12) }))
+    mockApi.mockImplementationOnce(async () => jsonResponse({}, false))
+    const syncButton = wrapper.findAll('button').find((button) => button.text().includes('Sync now'))!
+    await syncButton.trigger('click')
+    await flushPromises()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Paused: StoryGraph bot check')
+    expect(wrapper.text()).not.toContain('Pending sync')
+  })
+
   it('shows a load error when the per-book state cannot be fetched', async () => {
     mockApi.mockImplementation(async (input) => {
       const url = String(input)

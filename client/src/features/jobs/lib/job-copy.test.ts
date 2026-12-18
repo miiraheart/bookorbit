@@ -159,7 +159,9 @@ describe('job copy', () => {
     expect(jobReasonText(job({ type: 'storygraph-sync', status: 'paused', reason: 'bot-check' }))).toBe(
       'Paused: StoryGraph is blocking the server (bot check). It tries again by itself.',
     )
-    expect(jobReasonText(job({ type: 'storygraph-sync', status: 'failed', reason: 'interrupted' }))).toContain('server restarted')
+    expect(jobReasonText(job({ type: 'storygraph-sync', status: 'failed', reason: 'interrupted' }))).toBe(
+      'Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.',
+    )
     expect(jobOutcomeText(job({ type: 'storygraph-sync', status: 'completed', extra: { failed: 2 } }))).toBe('Synced, 2 books failed.')
     expect(jobOutcomeText(job({ type: 'storygraph-sync', status: 'cancelled', done: 3, total: 9 }))).toBe('Cancelled after 3 of 9 books.')
     expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))

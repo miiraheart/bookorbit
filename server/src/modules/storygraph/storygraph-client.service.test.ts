@@ -155,12 +155,21 @@ describe('StorygraphClientService', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('ends the pause on the first real page', async () => {
+    it('ends the pause on the first real page, saying when that request was sent', async () => {
+      vi.setSystemTime(new Date('2026-12-17T12:40:00.000Z'));
       fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 200, html: '<html>ok</html>' }));
 
       await service.get(1, cookies, '/books/abc');
 
-      expect(mockBlock.recordSuccess).toHaveBeenCalled();
+      expect(mockBlock.recordSuccess).toHaveBeenCalledWith(Date.parse('2026-12-17T12:40:00.000Z'));
+    });
+
+    it('stops a request the bot check caught while it waited its turn', async () => {
+      mockBlock.isBlocked.mockReturnValueOnce(false).mockReturnValue(true);
+
+      await expect(service.get(1, cookies, '/books/abc')).rejects.toBeInstanceOf(StorygraphBlockedError);
+      expect(mockQueueService.throttle).toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 

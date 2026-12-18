@@ -9,10 +9,19 @@ import { StorygraphSyncRunsRepository } from './storygraph-sync-runs.repository'
 type RetryHandler = () => Promise<unknown>;
 type BlockState = Omit<StorygraphServerBlockRow, 'id'>;
 
+/** When resuming the paused runs fails outright, it is tried again after this long. */
+const RETRY_AGAIN_MS = 5 * 60_000;
+
+function errorFields(err: unknown): string {
+  const errorClass = err instanceof Error ? err.constructor.name : 'Error';
+  return `errorClass=${errorClass} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}"`;
+}
+
 /**
  * StoryGraph's bot check blocks the server's address, not one account, so the pause is shared and kept
  * in the database: while it lasts no request goes out, and when it ends the paused runs pick up again,
- * after a restart too. The row is read once at boot and written on every change.
+ * after a restart too. Memory holds the pause and its timer, so a failed database write never leaves a
+ * pause without its resume; the row is what a restart reads back.
  */
 @Injectable()
 export class StorygraphServerBlockService implements OnModuleInit, OnModuleDestroy {
@@ -23,9 +32,10 @@ export class StorygraphServerBlockService implements OnModuleInit, OnModuleDestr
 
   constructor(private readonly repo: StorygraphSyncRunsRepository) {}
 
+  /** A saved pause is honoured; with none, paused runs left by the last process resume at once. */
   async onModuleInit(): Promise<void> {
     this.state = await this.repo.loadBlock();
-    if (this.state) this.schedule(Math.max(0, this.state.retryAt.getTime() - Date.now()));
+    this.schedule(this.state ? Math.max(0, this.state.retryAt.getTime() - Date.now()) : 0);
   }
 
   onModuleDestroy(): void {
@@ -42,32 +52,58 @@ export class StorygraphServerBlockService implements OnModuleInit, OnModuleDestr
   }
 
   current(): StorygraphServerBlock | null {
-    if (!this.isBlocked()) return null;
-    return { detectedAt: this.state!.detectedAt.toISOString(), retryAt: this.state!.retryAt.toISOString() };
+    const state = this.state;
+    if (!state || !this.isBlocked()) return null;
+    return { detectedAt: state.detectedAt.toISOString(), retryAt: state.retryAt.toISOString() };
   }
 
   /** A challenge seen while a pause already runs belongs to that pause and does not lengthen it. */
   async recordBlock(userId: number): Promise<StorygraphServerBlock> {
-    if (!this.isBlocked()) {
-      const step = (this.state?.step ?? 0) + 1;
-      const pauseMs = Math.min(STORYGRAPH_BLOCK_BASE_PAUSE_MS * 2 ** (step - 1), STORYGRAPH_BLOCK_MAX_PAUSE_MS);
-      const now = Date.now();
-      this.state = { detectedAt: new Date(now), retryAt: new Date(now + pauseMs), step };
-      await this.repo.saveBlock(this.state);
-      this.schedule(pauseMs);
+    const active = this.current();
+    if (active) return active;
+    const startedAt = Date.now();
+    const step = (this.state?.step ?? 0) + 1;
+    const pauseMs = Math.min(STORYGRAPH_BLOCK_BASE_PAUSE_MS * 2 ** (step - 1), STORYGRAPH_BLOCK_MAX_PAUSE_MS);
+    const next: BlockState = { detectedAt: new Date(startedAt), retryAt: new Date(startedAt + pauseMs), step };
+    this.state = next;
+    this.schedule(pauseMs);
+    const block = { detectedAt: next.detectedAt.toISOString(), retryAt: next.retryAt.toISOString() };
+    try {
+      await this.repo.saveBlock(next);
       this.logger.warn(
-        `[storygraph.server_block] [start] userId=${userId} step=${step} pauseMs=${pauseMs} retryAt=${this.state.retryAt.toISOString()} - StoryGraph bot check, sync paused`,
+        `[storygraph.server_block] [start] userId=${userId} step=${step} pauseMs=${pauseMs} retryAt=${block.retryAt} - StoryGraph bot check, sync paused`,
+      );
+    } catch (err) {
+      this.logger.error(
+        `[storygraph.server_block] [fail] userId=${userId} step=${step} durationMs=${Date.now() - startedAt} ${errorFields(err)} - pause holds until ${block.retryAt} but was not saved`,
       );
     }
-    return this.current()!;
+    return block;
   }
 
-  async recordSuccess(): Promise<void> {
-    if (!this.state) return;
-    const step = this.state.step;
+  /**
+   * Only a request sent after the pause ended proves StoryGraph answers again; one already on its way
+   * when the bot check came says nothing. The saved row goes first, so a failed delete is tried again
+   * by the next success instead of coming back at the next restart.
+   */
+  async recordSuccess(sentAt: number): Promise<void> {
+    const state = this.state;
+    if (!state || sentAt < state.retryAt.getTime()) return;
+    const startedAt = Date.now();
+    try {
+      await this.repo.clearBlock();
+    } catch (err) {
+      this.logger.error(
+        `[storygraph.server_block] [fail] step=${state.step} durationMs=${Date.now() - startedAt} ${errorFields(err)} - pause row not cleared, retried on the next answer`,
+      );
+      return;
+    }
+    if (this.state !== state) return;
     this.state = null;
-    await this.repo.clearBlock();
-    this.logger.log(`[storygraph.server_block] [end] step=${step} - StoryGraph answered again, sync resumed`);
+    this.logger.log(
+      `[storygraph.server_block] [end] step=${state.step} durationMs=${Date.now() - state.detectedAt.getTime()} - StoryGraph answered again, sync resumed`,
+    );
+    this.schedule(0);
   }
 
   private schedule(delayMs: number): void {
@@ -78,12 +114,14 @@ export class StorygraphServerBlockService implements OnModuleInit, OnModuleDestr
   private async retry(): Promise<void> {
     this.timer = null;
     if (!this.retryHandler) return;
+    const startedAt = Date.now();
     try {
       await this.retryHandler();
     } catch (err) {
-      const errorClass = err instanceof Error ? err.constructor.name : 'Error';
-      const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
-      this.logger.error(`[storygraph.server_block] [fail] errorClass=${errorClass} error="${error}" - retry after the pause failed`);
+      this.logger.error(
+        `[storygraph.server_block] [fail] durationMs=${Date.now() - startedAt} retryInMs=${RETRY_AGAIN_MS} ${errorFields(err)} - resuming the paused runs failed`,
+      );
+      if (!this.timer) this.schedule(RETRY_AGAIN_MS);
     }
   }
 }

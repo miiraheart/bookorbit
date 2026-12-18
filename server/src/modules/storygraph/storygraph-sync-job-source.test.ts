@@ -56,7 +56,7 @@ function makeSource() {
     dismiss: vi.fn(() => Promise.resolve(page({ status: 'failed', dismissedAt: LATER }))),
   };
   const sync = {
-    cancelSync: vi.fn(() => Promise.resolve()),
+    cancelRun: vi.fn((): Promise<string> => Promise.resolve('cancelled')),
     syncAll: vi.fn(() => Promise.resolve(32)),
   };
   const source = new StorygraphSyncJobSource(registry, repo as never, runs as never, sync as never);
@@ -157,10 +157,16 @@ describe('StorygraphSyncJobSource', () => {
     expect(source.actions(row, viewer(manager, source)).actions).toEqual(['dismiss']);
   });
 
-  it('cancels a sync through the sync service', async () => {
+  it('cancels the chosen run through the sync service', async () => {
     const { source, sync } = makeSource();
     expect(await source.act('cancel', ['31'], viewer(reader, source))).toEqual([{ id: '31', outcome: 'done', status: 'cancelled' }]);
-    expect(sync.cancelSync).toHaveBeenCalledWith(reader.id);
+    expect(sync.cancelRun).toHaveBeenCalledWith(expect.objectContaining({ id: 31, userId: reader.id }));
+  });
+
+  it('reports the run as it stands when it ended before the cancel landed', async () => {
+    const { source, sync } = makeSource();
+    sync.cancelRun.mockResolvedValue('completed');
+    expect(await source.act('cancel', ['31'], viewer(reader, source))).toEqual([{ id: '31', outcome: 'skipped', status: 'completed' }]);
   });
 
   it('retries a failed sync with a new pass and moves the failed one out of Failed', async () => {
@@ -193,6 +199,6 @@ describe('StorygraphSyncJobSource', () => {
       { id: '31', outcome: 'not-found', status: null },
       { id: 'abc', outcome: 'not-found', status: null },
     ]);
-    expect(sync.cancelSync).not.toHaveBeenCalled();
+    expect(sync.cancelRun).not.toHaveBeenCalled();
   });
 });

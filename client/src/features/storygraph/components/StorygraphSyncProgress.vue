@@ -40,7 +40,7 @@ const liveCountsLabel = computed(() => {
 const lastRunLabel = computed(() => {
   const s = lastRunSummary.value
   if (!s) return null
-  if (s.status === 'paused') return st('serverBlock.lastRun', { synced: s.syncedBooks, skipped: s.skippedBooks })
+  if (s.status === 'paused') return st('serverBlock.lastRun', { synced: s.syncedBooks, skipped: s.skippedBooks, failed: s.failedBooks })
   const verb = s.status === 'cancelled' ? 'Last run cancelled' : 'Last run'
   return `${verb}: ${s.syncedBooks} synced · ${s.skippedBooks} skipped · ${s.failedBooks} failed`
 })
