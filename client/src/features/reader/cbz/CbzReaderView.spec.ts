@@ -37,6 +37,12 @@ const mocks = vi.hoisted(() => ({
   editNote: vi.fn<(id: number, note: string, color: string) => Promise<unknown>>().mockResolvedValue({ id: 1 }),
   removeNote: vi.fn<(id: number) => Promise<boolean>>().mockResolvedValue(true),
   toastError: vi.fn<(message: string) => void>(),
+  refreshAccessToken: vi.fn<() => Promise<string>>().mockRejectedValue(new Error('Session expired')),
+}))
+
+vi.mock('@/lib/api', async (original) => ({
+  ...(await original<typeof import('@/lib/api')>()),
+  refreshAccessToken: mocks.refreshAccessToken,
 }))
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -249,6 +255,58 @@ describe('CbzReaderView', () => {
     await retry.trigger('click')
     expect(wrapper.text()).not.toContain('reader.pageImages.pageFailed')
     expect(wrapper.get('img').attributes('alt')).toBe('reader.pageImages.pageAlt')
+    wrapper.unmount()
+  })
+
+  it('renews the session after a page image fails and loads the pages again without a tap', async () => {
+    mocks.savedMode = 'paginated'
+    mocks.savedPageNumber = 1
+    mocks.pageCount = 2
+    mocks.refreshAccessToken.mockResolvedValueOnce('fresh')
+    const wrapper = shallowMount(CbzReaderView, { props: { bookId: 11, fileId: 22 } })
+    await flushPromises()
+    const before = wrapper.get('img').element
+
+    await wrapper.get('img').trigger('error')
+    await flushPromises()
+
+    expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).not.toContain('reader.pageImages.pageFailed')
+    expect(wrapper.get('img').element).not.toBe(before)
+    wrapper.unmount()
+  })
+
+  it('renews at most once in a short while, so a page that keeps failing shows the error', async () => {
+    mocks.savedMode = 'paginated'
+    mocks.savedPageNumber = 1
+    mocks.pageCount = 2
+    mocks.refreshAccessToken.mockResolvedValue('fresh')
+    const wrapper = shallowMount(CbzReaderView, { props: { bookId: 11, fileId: 22 } })
+    await flushPromises()
+
+    await wrapper.get('img').trigger('error')
+    await flushPromises()
+    await wrapper.get('img').trigger('error')
+    await flushPromises()
+
+    expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('reader.pageImages.pageFailed')
+    mocks.refreshAccessToken.mockReset().mockRejectedValue(new Error('Session expired'))
+    wrapper.unmount()
+  })
+
+  it('keeps the error and its Retry button when the session cannot be renewed', async () => {
+    mocks.savedMode = 'paginated'
+    mocks.savedPageNumber = 1
+    mocks.pageCount = 2
+    const wrapper = shallowMount(CbzReaderView, { props: { bookId: 11, fileId: 22 } })
+    await flushPromises()
+
+    await wrapper.get('img').trigger('error')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('reader.pageImages.pageFailed')
+    expect(wrapper.findAll('button').some((button) => button.text() === 'common.retry')).toBe(true)
     wrapper.unmount()
   })
 
