@@ -18,11 +18,14 @@ import HighlightColorPicker from './HighlightColorPicker.vue'
 import { useComfortI18n } from '../i18n'
 import { useReaderDisplayBridge } from '../composables/useReaderDisplayBridge'
 
-defineProps<{
-  comfort: EpubComfortSettings
-  /** The mini player has its own speed control, so it hides this one. */
-  showSpeed?: boolean
-}>()
+withDefaults(
+  defineProps<{
+    comfort: EpubComfortSettings
+    /** The mini player has its own speed control, so it hides this one. */
+    showSpeed?: boolean
+  }>(),
+  { showSpeed: true },
+)
 const emit = defineEmits<{ update: [patch: Partial<EpubComfortSettings>] }>()
 
 const { t, ct } = useComfortI18n()
@@ -94,7 +97,7 @@ function setLyricsScale(scale: number) {
 <template>
   <div class="space-y-4">
     <ReaderRangeField
-      v-if="showSpeed !== false"
+      v-if="showSpeed"
       :model-value="comfort.readAlongRate"
       :min="READ_ALONG_RATE_MIN"
       :max="READ_ALONG_RATE_MAX"

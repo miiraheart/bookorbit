@@ -161,6 +161,17 @@ describe('EbookSettings', () => {
     expect((select.element as HTMLSelectElement).value).toBe('BoComfortLexend, sans-serif')
   })
 
+  it('offers the read-along speed, and the easy-reading fonts only once, in the font menu', async () => {
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Speed')
+    const fontButtons = wrapper
+      .findAll('button')
+      .filter((button) => ['OpenDyslexic', 'Atkinson Hyperlegible Next', 'Lexend', 'Inter'].includes(button.text()))
+    expect(fontButtons).toHaveLength(0)
+  })
+
   it('shows a saved style an easy-reading font cannot draw as the nearest one it can, without saving anything', async () => {
     readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
     readerSettingsMock.effective.value.fontStyle = 'italic'

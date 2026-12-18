@@ -18,7 +18,9 @@ import { useComfortI18n } from '../i18n'
 
 type LookFields = Pick<EpubReaderSettings, 'fontFamily' | 'letterSpacing' | 'wordSpacing'>
 
-const props = defineProps<{ comfort: EpubComfortSettings; look: LookFields; showFonts?: boolean }>()
+// An absent boolean prop reads as false in Vue, so the default is spelled out: the font buttons show unless
+// the page lists the same fonts in its own font menu.
+const props = withDefaults(defineProps<{ comfort: EpubComfortSettings; look: LookFields; showFonts?: boolean }>(), { showFonts: true })
 const emit = defineEmits<{
   updateComfort: [patch: Partial<EpubComfortSettings>]
   updateLook: [patch: Partial<EpubReaderSettings>]
@@ -101,7 +103,7 @@ const presets = computed(() => [
       <p class="mt-2 text-xs text-muted-foreground">{{ ct('presets.hint') }}</p>
     </div>
 
-    <div v-if="showFonts !== false">
+    <div v-if="showFonts">
       <p :class="labelClass">{{ ct('fonts.title') }}</p>
       <div class="grid grid-cols-2 gap-2">
         <button
