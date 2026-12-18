@@ -55,6 +55,21 @@ function patchOf(changes: PresetChange[]): Partial<EpubReaderSettings> {
   return patch as Partial<EpubReaderSettings>
 }
 
+/** What "Turn off reading aids" sets, besides turning both presets off. */
+const AIDS_OFF: Partial<EpubReaderSettings> = {
+  lineFocus: false,
+  bionicReading: false,
+  readingRuler: false,
+  plainAlignment: false,
+  maxLineChars: null,
+  letterSpacing: null,
+  wordSpacing: null,
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+}
+
 function presetName(id: ComfortPresetId): string {
   return i18n.global.t(`${READER_COMFORT_ROOT}.presets.${id}`)
 }
@@ -82,5 +97,32 @@ export function useComfortPresets(defaults: PresetDefaults) {
     toast.success(i18n.global.t(`${READER_COMFORT_ROOT}.${key}`, { name: presetName(id) }))
   }
 
-  return { active, toggle }
+  /**
+   * Turns both presets off (giving back what they replaced) and every aid, in one save. The returned
+   * undo writes back only the keys still as this left them.
+   */
+  async function turnOffAids(): Promise<() => void> {
+    await defaults.refresh()
+    const settings = defaults.current()
+    const pruned = prunePresets(stateOf(settings))
+    let state = applyChange(stateOf(settings), pruned)
+    const changes = [pruned]
+    for (const id of activePresets(state).reverse()) {
+      const change = turnPresetOff(state, id)
+      state = applyChange(state, change)
+      changes.push(change)
+    }
+    const patch = { ...patchOf(changes), ...AIDS_OFF }
+    const source = settings as unknown as Record<string, unknown>
+    const previous = Object.fromEntries(Object.keys(patch).map((key) => [key, source[key] ?? null]))
+    defaults.write(patch)
+    return () => {
+      const now = defaults.current() as unknown as Record<string, unknown>
+      const written = patch as Record<string, unknown>
+      const restore = Object.fromEntries(Object.entries(previous).filter(([key]) => sameValue(now[key], written[key])))
+      if (Object.keys(restore).length > 0) defaults.write(restore as Partial<EpubReaderSettings>)
+    }
+  }
+
+  return { active, toggle, turnOffAids }
 }

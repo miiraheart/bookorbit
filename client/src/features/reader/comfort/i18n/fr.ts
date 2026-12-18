@@ -43,6 +43,9 @@ export const FR: typeof EN = {
   },
   aids: {
     title: 'Aides à la lecture',
+    turnOffAll: 'Désactiver les aides à la lecture',
+    turnedOffAll: 'Aides à la lecture désactivées.',
+    undo: 'Annuler',
     bionic: 'Début des mots en gras',
     bionicHint: 'Met en gras le début de chaque mot pour guider le regard',
     ruler: 'Règle de lecture',

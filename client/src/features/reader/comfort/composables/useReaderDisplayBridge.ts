@@ -15,6 +15,7 @@ export interface ReaderDisplayController {
   activePresets: ComputedRef<ComfortPresetId[]>
   presetPinnedKeys: ComputedRef<string[]>
   togglePreset: (id: ComfortPresetId) => Promise<void>
+  turnOffAids: () => Promise<() => void>
 }
 
 const controller = shallowRef<ReaderDisplayController | null>(null)

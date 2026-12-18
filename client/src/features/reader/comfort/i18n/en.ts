@@ -42,6 +42,9 @@ export const EN = {
   },
   aids: {
     title: 'Reading aids',
+    turnOffAll: 'Turn off reading aids',
+    turnedOffAll: 'Reading aids turned off.',
+    undo: 'Undo',
     bionic: 'Bold word starts',
     bionicHint: 'Bolds the first part of each word to guide the eye',
     ruler: 'Reading ruler',

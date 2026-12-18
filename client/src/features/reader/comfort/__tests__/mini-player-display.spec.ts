@@ -46,6 +46,7 @@ describe('read-along mini player display settings', () => {
       activePresets: computed(() => ['adhd' as const]),
       presetPinnedKeys: computed(() => ['fontSize']),
       togglePreset,
+      turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -71,6 +72,7 @@ describe('read-along mini player display settings', () => {
       activePresets: computed(() => []),
       presetPinnedKeys: computed(() => []),
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
+      turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -111,6 +113,7 @@ describe('read-along mini player display settings', () => {
       activePresets: computed(() => []),
       presetPinnedKeys: computed(() => []),
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
+      turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })

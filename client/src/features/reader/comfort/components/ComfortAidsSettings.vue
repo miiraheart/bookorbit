@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   COMFORT_FONTS,
@@ -11,6 +11,7 @@ import {
   type EpubReaderSettings,
 } from '@bookorbit/types'
 import { Brain, Check, Glasses } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
 import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSegmentedControl.vue'
@@ -29,6 +30,8 @@ const props = defineProps<{
   activePresets?: ComfortPresetId[]
   /** Settings a preset sets that the open book keeps for itself, so the preset does not show there. */
   presetPinnedKeys?: string[]
+  /** Turns both presets and every aid off; resolves to the undo. */
+  turnOffAids?: () => Promise<() => void>
 }>()
 const emit = defineEmits<{
   updateComfort: [patch: Partial<EpubComfortSettings>]
@@ -97,6 +100,34 @@ const pinnedNote = computed(() => {
   return ct('presets.pinned', { keys: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names) })
 })
 
+const anyAidOn = computed(
+  () =>
+    (props.activePresets?.length ?? 0) > 0 ||
+    props.comfort.lineFocus ||
+    props.comfort.bionicReading ||
+    props.comfort.readingRuler ||
+    props.comfort.plainAlignment ||
+    props.comfort.maxLineChars !== null ||
+    props.look.letterSpacing !== null ||
+    props.look.wordSpacing !== null,
+)
+
+/** Held only while this panel is open: closing it ends the chance to undo. */
+const undoAidsOff = ref<(() => void) | null>(null)
+const aidsTurnedOff = ref(false)
+
+async function handleTurnOffAids() {
+  if (!props.turnOffAids) return
+  undoAidsOff.value = await props.turnOffAids()
+  aidsTurnedOff.value = true
+}
+
+function handleUndoAidsOff() {
+  undoAidsOff.value?.()
+  undoAidsOff.value = null
+  aidsTurnedOff.value = false
+}
+
 const presets = computed(() =>
   [
     { id: 'dyslexia' as const, icon: Glasses, label: ct('presets.dyslexia'), hint: ct('presets.dyslexiaHint') },
@@ -162,6 +193,17 @@ const presets = computed(() =>
 
     <div class="space-y-3">
       <p :class="labelClass">{{ ct('aids.title') }}</p>
+      <div v-if="turnOffAids && (anyAidOn || aidsTurnedOff)" class="flex flex-wrap items-center gap-2">
+        <Button v-if="anyAidOn" type="button" variant="outline" size="sm" data-aids-off @click="handleTurnOffAids">
+          {{ ct('aids.turnOffAll') }}
+        </Button>
+        <p role="status" class="flex items-center gap-2 text-xs text-muted-foreground">
+          <template v-if="undoAidsOff">
+            {{ ct('aids.turnedOffAll') }}
+            <Button type="button" variant="link" size="sm" class="h-auto p-0" @click="handleUndoAidsOff">{{ ct('aids.undo') }}</Button>
+          </template>
+        </p>
+      </div>
       <ComfortToggleRow
         :model-value="comfort.bionicReading"
         :label="ct('aids.bionic')"

@@ -1201,6 +1201,12 @@ async function reopenEpubAtCurrentLocation() {
   sectionFractions.value = getSectionFractions()
 }
 
+/** The footer follows a reset too: the book's own footer mode goes with its other changes. */
+async function handleResetSettings() {
+  await resetSettings()
+  footerMode.value = (bookSettings.effective.value as EpubReaderSettings).footerDisplayMode
+}
+
 watch(
   () => footerMode.value,
   (mode) => {
@@ -1479,11 +1485,12 @@ onUnmounted(() => {
             :comfort="readerComfort.comfort.value"
             :active-presets="readerComfort.activePresets.value"
             :preset-pinned-keys="readerComfort.presetPinnedKeys.value"
+            :turn-off-aids="readerComfort.turnOffAids"
             :has-read-along="isMediaOverlayAvailable"
             @update-comfort="readerComfort.updateComfort"
             @preset="readerComfort.togglePreset"
             @update="applyUpdate"
-            @reset="resetSettings"
+            @reset="handleResetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"
             @toggle-toolbar-pin="togglePinned"
           />

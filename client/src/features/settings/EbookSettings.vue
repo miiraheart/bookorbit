@@ -133,7 +133,11 @@ function setGap(event: Event) {
   update({ gap: inputNumber(event) })
 }
 
-const { active: activePresets, toggle: togglePreset } = useComfortPresets({
+const {
+  active: activePresets,
+  toggle: togglePreset,
+  turnOffAids,
+} = useComfortPresets({
   current: () => effective.value,
   refresh: () => refresh(false),
   write: update,
@@ -608,6 +612,7 @@ function setFixedLayoutSpreadNone() {
           :comfort="comfort"
           :look="effective"
           :active-presets="activePresets"
+          :turn-off-aids="turnOffAids"
           @update-comfort="updateComfort"
           @update-look="update"
           @preset="togglePreset"

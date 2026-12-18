@@ -133,9 +133,15 @@ export function useReaderSettings(bookFileId: number, format: string) {
     () => ({ ...(READER_GROUP_DEFAULTS[group] as ReaderSettings), ...(defaultSettings.value ?? undefined) }) as ReaderSettings,
   )
 
+  /** The book's own keys the reader shows: an old preset page and the page-choice mark are not among them. */
+  function shownKeys(value: Partial<ReaderSettings> | null): string[] {
+    if (group !== 'epub') return Object.keys(value ?? {})
+    return Object.keys(withoutOldPresetPage(value) ?? {}).filter((key) => key !== 'pageChosen')
+  }
+
   function setBookDelta(value: Partial<ReaderSettings> | null) {
     bookDelta.value = value
-    isCustomized.value = value !== null && Object.keys(value).length > 0
+    isCustomized.value = shownKeys(value).length > 0
   }
 
   const follow = serverCopies()

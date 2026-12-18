@@ -282,6 +282,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       activePresets: presets.active,
       presetPinnedKeys,
       togglePreset: presets.toggle,
+      turnOffAids: presets.turnOffAids,
     })
   })
   onUnmounted(() => {
@@ -298,6 +299,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     activePresets: presets.active,
     presetPinnedKeys,
     togglePreset: presets.toggle,
+    turnOffAids: presets.turnOffAids,
     rendererFlow,
     rendererOptions,
     beforeNarration,

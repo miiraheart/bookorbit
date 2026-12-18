@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS, type ComfortPresetId, type EpubReaderSettings } from '@bookorbit/types'
 
 const toasts = vi.hoisted(() => ({ success: vi.fn<(message: string) => void>() }))
@@ -88,6 +88,56 @@ describe('useComfortPresets', () => {
   })
 })
 
+describe('turning off every reading aid at once', () => {
+  beforeEach(() => toasts.success.mockClear())
+
+  it('turns off both presets and every aid in one save, giving back what the presets replaced', async () => {
+    const store = fakeDefaults({ fontSize: 18, readingRuler: true, letterSpacing: 0.1, wordSpacing: 0.3 })
+    const presets = useComfortPresets(store.defaults)
+    await presets.toggle('dyslexia')
+    await presets.toggle('adhd')
+    const writesBefore = store.writes.length
+    await presets.turnOffAids()
+    expect(store.writes).toHaveLength(writesBefore + 1)
+    expect(store.settings.value).toMatchObject({
+      fontSize: 18,
+      fontFamily: EPUB_READER_DEFAULTS.fontFamily,
+      lineHeight: EPUB_READER_DEFAULTS.lineHeight,
+      lineFocus: false,
+      bionicReading: false,
+      readingRuler: false,
+      plainAlignment: false,
+      maxLineChars: null,
+      letterSpacing: null,
+      wordSpacing: null,
+      comfortPresetDyslexia: null,
+      comfortPresetAdhd: null,
+    })
+    expect(presets.active.value).toEqual([])
+  })
+
+  it('undoes it, giving back the presets and the aids', async () => {
+    const store = fakeDefaults({ readingRuler: true })
+    const presets = useComfortPresets(store.defaults)
+    await presets.toggle('adhd')
+    const before = { ...store.settings.value }
+    const undo = await presets.turnOffAids()
+    undo()
+    expect(store.settings.value).toEqual(before)
+    expect(presets.active.value).toEqual(['adhd'])
+  })
+
+  it('keeps what was changed after turning off when undoing', async () => {
+    const store = fakeDefaults({ readingRuler: true })
+    const presets = useComfortPresets(store.defaults)
+    await presets.toggle('adhd')
+    const undo = await presets.turnOffAids()
+    store.defaults.write({ readingRuler: true, fontFamily: 'Georgia, serif' })
+    undo()
+    expect(store.settings.value).toMatchObject({ readingRuler: true, fontFamily: 'Georgia, serif', lineFocus: true, bionicReading: true })
+  })
+})
+
 describe('preset switches in the reading aids', () => {
   function mountAids(activePresets: ComfortPresetId[], presetPinnedKeys: string[] = []) {
     return mount(ComfortAidsSettings, {
@@ -137,6 +187,42 @@ describe('preset switches in the reading aids', () => {
     expect(note.text()).toContain('font, text size, and paragraph focus')
     for (const id of ['dyslexia', 'adhd'] as const) expect(describedText(wrapper, id)).toContain(note.text())
     wrapper.unmount()
+  })
+
+  it('turns off every aid with one button and offers to undo it until the panel closes', async () => {
+    const undo = vi.fn<() => void>()
+    const turnOffAids = vi.fn<() => Promise<() => void>>(async () => undo)
+    const wrapper = mount(ComfortAidsSettings, {
+      props: { comfort: { ...EPUB_COMFORT_DEFAULTS, readingRuler: true }, look: EPUB_READER_DEFAULTS, activePresets: [], turnOffAids },
+    })
+    await wrapper.get('[data-aids-off]').trigger('click')
+    await flushPromises()
+    expect(turnOffAids).toHaveBeenCalledTimes(1)
+    const status = wrapper.get('[role="status"]')
+    expect(status.text()).toContain('Reading aids turned off')
+    await status.get('button').trigger('click')
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[role="status"] button').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('offers the button only while a preset, an aid or extra spacing is on', () => {
+    const turnOffAids = vi.fn<() => Promise<() => void>>()
+    const off = mount(ComfortAidsSettings, { props: { comfort: EPUB_COMFORT_DEFAULTS, look: EPUB_READER_DEFAULTS, activePresets: [], turnOffAids } })
+    expect(off.find('[data-aids-off]').exists()).toBe(false)
+    const spaced = mount(ComfortAidsSettings, {
+      props: {
+        comfort: EPUB_COMFORT_DEFAULTS,
+        look: { ...EPUB_READER_DEFAULTS, letterSpacing: 0.05, wordSpacing: 0.15 },
+        activePresets: [],
+        turnOffAids,
+      },
+    })
+    expect(spaced.find('[data-aids-off]').exists()).toBe(true)
+    const preset = mount(ComfortAidsSettings, {
+      props: { comfort: EPUB_COMFORT_DEFAULTS, look: EPUB_READER_DEFAULTS, activePresets: ['adhd'], turnOffAids },
+    })
+    expect(preset.find('[data-aids-off]').exists()).toBe(true)
   })
 
   it('shows no pin note when the book keeps nothing a preset sets', () => {
