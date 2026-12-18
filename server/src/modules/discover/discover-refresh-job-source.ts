@@ -13,6 +13,11 @@ import { DiscoverRefreshService } from './discover-refresh.service';
 /** A failed refresh stays in Failed for a week; the next night's pass reads the feeds again anyway. */
 export const DISCOVER_REFRESH_FAILED_VISIBLE_MS = 7 * 24 * 60 * 60 * 1000;
 const RUN_ID = /^[1-9][0-9]{0,9}$/;
+const MAX_RUN_ID = 2_147_483_647;
+
+function runId(id: string): number | null {
+  return RUN_ID.test(id) && Number(id) <= MAX_RUN_ID ? Number(id) : null;
+}
 /** Where the refresh button and its status are. */
 const SETTINGS_URL = '/discover';
 
@@ -113,7 +118,7 @@ export class DiscoverRefreshJobSource implements JobSource<DiscoverRefreshJobRow
   }
 
   async act(action: JobActionKind, nativeIds: string[], viewer: JobViewer): Promise<SourceActionResult[]> {
-    const ids = [...new Set(nativeIds.filter((id) => RUN_ID.test(id)).map(Number))];
+    const ids = [...new Set(nativeIds.map(runId).filter((id) => id !== null))];
     const rows = new Map((await this.runs.findByIds(ids)).map((row) => [String(row.id), row]));
     const results = new Map<string, SourceActionResult>();
     for (const id of new Set(nativeIds)) results.set(id, await this.actOn(action, id, rows.get(id) ?? null, viewer));
@@ -129,7 +134,7 @@ export class DiscoverRefreshJobSource implements JobSource<DiscoverRefreshJobRow
       if (action === 'retry') {
         // A new pass of the same kind; one already running keeps going and this one is skipped.
         if (this.refresh.status().running) return { id, outcome: 'skipped', status: row.status };
-        if (row.kind === 'slow') void this.refresh.slowPass();
+        if (row.kind === 'slow') void this.refresh.slowPass(viewer.user.id).catch((err: unknown) => this.retryFailed(id, err));
         else this.refresh.start(row.kind === 'full', viewer.user.id);
       }
       await this.runs.dismiss(row);
@@ -140,5 +145,11 @@ export class DiscoverRefreshJobSource implements JobSource<DiscoverRefreshJobRow
       );
       return { id, outcome: 'error', status: row.status };
     }
+  }
+
+  private retryFailed(id: string, err: unknown): void {
+    this.logger.error(
+      `[discover.refresh_jobs_action] [fail] runId=${id} action=retry errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - slow pass retry failed`,
+    );
   }
 }

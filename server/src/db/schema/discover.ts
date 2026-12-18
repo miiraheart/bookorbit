@@ -134,7 +134,7 @@ export type DiscoverRefreshRunStatus = 'running' | 'completed' | 'failed';
 /**
  * One Discover refresh, kept so the Jobs page can show it running, finished or stopped, after a restart too. A pass
  * a site stopped (a bot challenge, a lasting throttle, the request cap) ends failed with that code; a crash ends
- * failed `crashed`; a pass that stopped reporting is failed `interrupted` by a sweep.
+ * failed `crashed`; a run left running by a restart, or whose end was never written, is failed `interrupted` by a sweep.
  */
 export const discoverRefreshRuns = pgTable(
   'discover_refresh_runs',

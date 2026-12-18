@@ -18231,10 +18231,10 @@
         "reasons": {
           "challenge": "Arrêtée : Goodreads a répondu par un contrôle anti-robot. Goodreads est en pause pour six heures ; les listes non atteintes gardent les livres de la veille.",
           "throttled": "Arrêtée : Goodreads refusait les requêtes. Goodreads est en pause pour six heures ; les listes non atteintes gardent les livres de la veille.",
-          "paused": "Non lancée : Goodreads était encore en pause après un contrôle anti-robot.",
+          "paused": "Arrêtée : Goodreads était en pause après un contrôle anti-robot ; les listes non atteintes gardent les livres de la veille.",
           "cap": "Arrêtée à son plafond de requêtes ; les listes non atteintes gardent les livres de la veille.",
           "crashed": "Arrêtée sur une erreur ; les listes non atteintes gardent les livres de la veille.",
-          "interrupted": "A cessé de répondre : redémarrage du serveur ou actualisation bloquée."
+          "interrupted": "Terminée sans résultat : le serveur a redémarré pendant l’actualisation, ou sa fin n’a pas pu être enregistrée."
         }
       }
     },

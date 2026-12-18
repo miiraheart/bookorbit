@@ -14,6 +14,10 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+function errorClass(err: unknown): string {
+  return err instanceof Error ? err.constructor.name : 'Error';
+}
+
 /** The code a stopped pass's run ends with, which the Jobs page words. */
 function stopCode(err: Error): string {
   if (err instanceof DiscoverChallengeError) return 'challenge';
@@ -44,6 +48,15 @@ export class DiscoverPassTracker {
     return this.state.running;
   }
 
+  get runId(): number | null {
+    return this.record?.id ?? null;
+  }
+
+  /** The code the pass will end with when a site stopped it, or none. */
+  get stopCode(): string {
+    return this.failure?.code ?? 'none';
+  }
+
   /** Takes the single pass slot at once, before anything is awaited; false when a pass already holds it. */
   claim(now: number): boolean {
     if (this.state.running) return false;
@@ -64,16 +77,26 @@ export class DiscoverPassTracker {
     this.state.feedsFailed += 1;
   }
 
-  /** The requests sent so far, written to the run at most every couple of seconds as its heartbeat. */
+  /** The requests sent so far, written to the run at most every couple of seconds as its heartbeat; a failed write never decides the pass. */
   async report(requests: number): Promise<void> {
     this.state.requests = requests;
-    await this.record?.report(this.counts());
+    const runId = this.runId;
+    await this.record?.report(this.counts()).catch((err: unknown) => {
+      this.logger.warn(
+        `[discover.refresh_progress] [fail] runId=${runId} requests=${requests} errorClass=${errorClass(err)} error="${sanitizeLogValue(message(err))}" - progress not written`,
+      );
+    });
   }
 
-  /** A site stopped the pass (or the book checks after it): the run ends failed with the stop's code. */
+  /** A site stopped the pass: the run ends failed with the stop's code. */
   stopped(err: Error): void {
     this.state.stopReason = err.message;
     this.failure = { code: stopCode(err), error: err.message };
+  }
+
+  /** A site stopped only the book checks after the lists were read: the admin's status says so, the run still completes. */
+  checksStopped(err: Error): void {
+    this.state.stopReason = `book checks stopped: ${err.message}`;
   }
 
   crashed(err: unknown): void {
@@ -88,7 +111,7 @@ export class DiscoverPassTracker {
     this.record = null;
     await record?.end(this.failure ? 'failed' : 'completed', this.counts(), this.failure).catch((err: unknown) => {
       this.logger.error(
-        `[discover.refresh] [fail] kind=${kind} durationMs=${now - startedAt} errorClass=RunWrite error="${sanitizeLogValue(message(err))}" - run not ended`,
+        `[discover.refresh_end] [fail] runId=${record?.id} kind=${kind} durationMs=${now - startedAt} errorClass=${errorClass(err)} error="${sanitizeLogValue(message(err))}" - run not ended`,
       );
     });
     return this.status();

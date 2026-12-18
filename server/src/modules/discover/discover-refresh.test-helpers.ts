@@ -194,6 +194,7 @@ export function setup(
       const run = { kind, requestedBy, reports: 0, ended: null as (typeof runs)[number]['ended'] };
       runs.push(run);
       return Promise.resolve({
+        id: runs.length,
         report: () => {
           run.reports += 1;
           return Promise.resolve();
@@ -239,7 +240,22 @@ export function setup(
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, stored: sources, clock: () => clock, runs };
+  return {
+    service,
+    repo,
+    calls,
+    paths,
+    replaced,
+    replaceOptions,
+    failed,
+    pace,
+    cache,
+    matches,
+    stored: sources,
+    clock: () => clock,
+    runs,
+    runsService,
+  };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */

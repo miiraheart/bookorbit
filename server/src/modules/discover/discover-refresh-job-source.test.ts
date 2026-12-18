@@ -122,7 +122,16 @@ describe('DiscoverRefreshJobSource', () => {
 
     runs.findByIds.mockResolvedValue([page({ kind: 'slow', status: 'failed', finishedAt: LATER })]);
     await source.act('retry', ['12'], viewer(configurer, source));
-    expect(refresh.slowPass).toHaveBeenCalled();
+    expect(refresh.slowPass).toHaveBeenCalledWith(configurer.id);
+  });
+
+  it('answers an id past the integer range as not found without failing the rest of the batch', async () => {
+    const { source, runs } = makeSource();
+    expect(await source.act('dismiss', ['12', '9999999999'], viewer(configurer, source))).toEqual([
+      { id: '12', outcome: 'done', status: 'failed' },
+      { id: '9999999999', outcome: 'not-found', status: null },
+    ]);
+    expect(runs.findByIds).toHaveBeenCalledWith([12]);
   });
 
   it('skips a retry while another pass runs, and refuses one to a viewer who may not run Discover', async () => {

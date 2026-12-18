@@ -98,7 +98,15 @@ describe('Discover refresh run queries (e2e)', { timeout: 60_000 }, () => {
     expect(ownerless.map((row) => row.id)).toEqual([running.id]);
 
     expect((await repo.pageForJobs({ ...query, view: 'failed' })).map((row) => row.id)).toContain(failed.id);
+    const withScheduled = await repo.pageForJobs({ ...query, owner: { id: by, ownerless: true }, view: 'failed' });
+    expect(withScheduled.map((row) => row.id)).toContain(failed.id);
+    const onlyTheirs = await repo.pageForJobs({ ...query, owner: { id: by, ownerless: false }, view: 'failed' });
+    expect(onlyTheirs.map((row) => row.id)).not.toContain(failed.id);
+    expect(await repo.countForJobs({ id: by, ownerless: false }, query.cutoffAt)).toEqual({ running: 1, failed: 0 });
+    const scheduledBefore = await repo.countForJobs({ id: by, ownerless: true }, query.cutoffAt);
+    expect(scheduledBefore.failed).toBeGreaterThanOrEqual(1);
     await repo.dismiss(failed.id);
+    expect((await repo.countForJobs({ id: by, ownerless: true }, query.cutoffAt)).failed).toBe(scheduledBefore.failed - 1);
     expect((await repo.pageForJobs({ ...query, view: 'failed' })).map((row) => row.id)).not.toContain(failed.id);
     const history = (await repo.pageForJobs({ ...query, view: 'history' })).map((row) => row.id);
     expect(history).toEqual(expect.arrayContaining([failed.id, done.id]));
@@ -107,9 +115,8 @@ describe('Discover refresh run queries (e2e)', { timeout: 60_000 }, () => {
     const next = await repo.pageForJobs({ ...query, view: 'history', after: { ...first!.key, typeIndex: 13 } });
     expect(next.map((row) => row.id)).not.toContain(first!.id);
 
-    const counted = await repo.countForJobs({ id: by, ownerless: true }, query.cutoffAt);
-    expect(counted.running).toBeGreaterThanOrEqual(1);
     await repo.finish(running.id, 'completed', counts);
+    expect(await repo.countForJobs({ id: by, ownerless: false }, query.cutoffAt)).toEqual({ running: 0, failed: 0 });
     await db.update(schema.discoverRefreshRuns).set({ requestedBy: null }).where(eq(schema.discoverRefreshRuns.id, running.id));
   });
 });

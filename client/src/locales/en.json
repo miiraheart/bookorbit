@@ -18752,10 +18752,10 @@
         "reasons": {
           "challenge": "Stopped: Goodreads answered with a bot check. Goodreads is paused for six hours; the lists not reached keep yesterday's books.",
           "throttled": "Stopped: Goodreads kept refusing requests. Goodreads is paused for six hours; the lists not reached keep yesterday's books.",
-          "paused": "Not run: Goodreads was still paused after an earlier bot check.",
+          "paused": "Stopped: Goodreads was paused after a bot check; the lists not reached keep yesterday's books.",
           "cap": "Stopped at its request cap; the lists not reached keep yesterday's books.",
           "crashed": "Stopped on an error; the lists not reached keep yesterday's books.",
-          "interrupted": "Stopped reporting: the server restarted or the refresh hung."
+          "interrupted": "Ended without a result: the server restarted during the refresh, or its end could not be saved."
         }
       }
     },

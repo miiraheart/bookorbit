@@ -56,6 +56,20 @@ describe('DiscoverRefreshRunsService', () => {
     service.onModuleDestroy();
   });
 
+  it('spares a run from the sweep until its end is written', async () => {
+    const { service, repo } = makeService();
+    let written!: () => void;
+    repo.finish.mockReturnValueOnce(new Promise((resolve) => (written = () => resolve({ ...run, status: 'completed' }))));
+    const record = await service.begin('nightly', null);
+    const ending = record.end('completed', counts, null);
+    await service.sweep(NOW);
+    expect(repo.failStale).toHaveBeenLastCalledWith(expect.any(Date), [9]);
+    written();
+    await ending;
+    await service.sweep(NOW);
+    expect(repo.failStale).toHaveBeenLastCalledWith(expect.any(Date), []);
+  });
+
   it('stays quiet when an end finds the run already ended by the sweep', async () => {
     const { service, repo, changes } = makeService();
     repo.finish.mockResolvedValue(null);

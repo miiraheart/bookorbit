@@ -17,6 +17,7 @@ export type DiscoverRunFailure = { code: string; error: string } | null;
 
 /** One pass's run row as the pass sees it: report as it reads, end once. */
 export interface DiscoverPassRecord {
+  readonly id: number;
   report(counts: DiscoverRunCounts): Promise<void>;
   end(status: 'completed' | 'failed', counts: DiscoverRunCounts, failure: DiscoverRunFailure): Promise<void>;
 }
@@ -54,14 +55,18 @@ export class DiscoverRefreshRunsService implements OnModuleInit, OnModuleDestroy
     this.live.add(run.id);
     let lastWriteAt = Date.now();
     return {
+      id: run.id,
       report: async (counts) => {
         if (Date.now() - lastWriteAt < PROGRESS_WRITE_MS) return;
         lastWriteAt = Date.now();
         await this.progress(run, counts);
       },
       end: async (status, counts, failure) => {
-        this.live.delete(run.id);
-        await this.finish(run, status, counts, failure);
+        try {
+          await this.finish(run, status, counts, failure);
+        } finally {
+          this.live.delete(run.id);
+        }
       },
     };
   }

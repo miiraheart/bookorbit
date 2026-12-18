@@ -56,6 +56,17 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** A bot check or a run of refusals: Goodreads is paused for everyone. */
+function pausesGoodreads(err: unknown): boolean {
+  return err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError;
+}
+
+/** What a pass did besides reading lists: book-check requests and orphan items removed. */
+interface PassWork {
+  checks: number;
+  orphans: number;
+}
+
 /** The Discover feeds, refreshed one polite request at a time. One run at a time; the nightly job and the admin button share it. */
 @Injectable()
 export class DiscoverRefreshService {
@@ -104,9 +115,11 @@ export class DiscoverRefreshService {
    * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
    * Livraddict), each turned on in the settings, a few pages 30 s apart. One pass at a time: skipped while another runs.
    */
-  async slowPass(): Promise<DiscoverRefreshStatus> {
+  async slowPass(requestedBy: number | null = null): Promise<DiscoverRefreshStatus> {
+    const rules = sourceRules(await this.sources.settings());
+    if (!rules.enabled(NOOSFERE_FEED_KEY) && !rules.enabled(livraddictFeedKey('fantasy'))) return this.status();
     const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
-    return await this.pass('slow', null, fetcher, () => this.slow(fetcher));
+    return await this.pass('slow', requestedBy, fetcher, () => this.slow(fetcher, rules));
   }
 
   /** One pass at a time, recorded as a run for the Jobs page through the tracker. */
@@ -114,44 +127,48 @@ export class DiscoverRefreshService {
     kind: DiscoverRefreshRunKind,
     requestedBy: number | null,
     fetcher: DiscoverFetcher,
-    body: () => Promise<number>,
+    body: () => Promise<PassWork>,
   ): Promise<DiscoverRefreshStatus> {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     if (!this.tracker.claim(startedAt)) return this.status();
-    let checks = 0;
+    let work: PassWork = { checks: 0, orphans: 0 };
     try {
       await this.tracker.open(kind, requestedBy);
+      this.logger.log(`[discover.refresh] [start] runId=${this.tracker.runId} kind=${kind} requestedBy=${requestedBy} - refresh started`);
       try {
-        checks = await body();
+        work = await body();
       } catch (err) {
         if (!isStop(err)) throw err;
-        if (kind !== 'slow' && (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError))
-          this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
-        this.tracker.stopped(err);
-        this.logger.warn(`[discover.refresh] [stop] kind=${kind} requests=${fetcher.requests} - ${err.message}`);
+        this.halt(err);
       }
       const done = this.tracker.status();
       this.logger.log(
-        `[discover.refresh] [end] kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${done.feedsOk} failed=${done.feedsFailed}`,
+        `[discover.refresh] [end] runId=${this.tracker.runId} kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${work.checks} ok=${done.feedsOk} failed=${done.feedsFailed} stopped=${this.tracker.stopCode} orphans=${work.orphans} - refresh ended`,
       );
     } catch (err) {
       this.tracker.crashed(err);
       this.logger.error(
-        `[discover.refresh] [fail] kind=${kind} durationMs=${deps.now() - startedAt} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(message(err))}" - refresh crashed`,
+        `[discover.refresh] [fail] runId=${this.tracker.runId} kind=${kind} durationMs=${deps.now() - startedAt} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(message(err))}" - refresh crashed`,
       );
     } finally {
       this.cache.clear();
     }
-    return await this.tracker.close(deps.now(), fetcher.requests + checks, kind, startedAt);
+    return await this.tracker.close(deps.now(), fetcher.requests + work.checks, kind, startedAt);
   }
 
-  /** The nightly (or full) feeds, then the book checks and the clean-up; returns the checks' requests. */
-  private async nightly(fetcher: DiscoverFetcher, full: boolean): Promise<number> {
+  /** A site stopped the pass. Goodreads is paused at once, before any clean-up, so nothing else reaches it meanwhile. */
+  private halt(err: Error): void {
+    if (pausesGoodreads(err)) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
+    this.tracker.stopped(err);
+  }
+
+  /** The nightly (or full) feeds, then the book checks and the clean-up. A stop is recorded at once and ends the reading, not the clean-up. */
+  private async nightly(fetcher: DiscoverFetcher, full: boolean): Promise<PassWork> {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     const snapshotDate = localDate(startedAt);
-    let stop: Error | null = null;
+    let stopped = false;
     try {
       if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
       this.rules = sourceRules(await this.sources.settings());
@@ -185,24 +202,24 @@ export class DiscoverRefreshService {
         await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
     } catch (err) {
       if (!isStop(err)) throw err;
-      stop = err;
+      this.halt(err);
+      stopped = true;
     }
-    const checks = stop ? 0 : await this.checkBooks();
+    const checks = stopped ? 0 : await this.checkBooks();
     await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
-    await this.repo.deleteOrphanItems();
-    if (stop) throw stop;
-    return checks;
+    const orphans = await this.repo.deleteOrphanItems();
+    return { checks, orphans };
   }
 
-  private async slow(fetcher: DiscoverFetcher): Promise<number> {
-    this.rules = sourceRules(await this.sources.settings());
+  private async slow(fetcher: DiscoverFetcher, rules: SourceRules): Promise<PassWork> {
+    this.rules = rules;
     const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
     const now = this.fetchDeps.now();
     if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
     const feeds = await this.repo.listFeeds();
     if (this.rules.enabled(livraddictFeedKey('fantasy')))
       await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
-    return 0;
+    return { checks: 0, orphans: 0 };
   }
 
   private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
@@ -224,9 +241,11 @@ export class DiscoverRefreshService {
       await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);
     } catch (err) {
       if (!isStop(err)) throw err;
-      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
-      this.tracker.stopped(err);
-      this.logger.warn(`[discover.refresh] [stop] checks=${fetcher.requests} - ${err.message}`);
+      if (pausesGoodreads(err)) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
+      this.tracker.checksStopped(err);
+      this.logger.warn(
+        `[discover.refresh_checks] [end] runId=${this.tracker.runId} requests=${fetcher.requests} stopped=true error="${sanitizeLogValue(err.message)}" - book checks stopped`,
+      );
     }
     return fetcher.requests;
   }
