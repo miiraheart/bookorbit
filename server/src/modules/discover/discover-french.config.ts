@@ -34,8 +34,10 @@ export const FRENCH_GENRE_PRIZES: readonly JuriedPrize[] = [
     name: 'Prix Elbakin.net',
     language: 'fr',
     tabs: ['fantasy'],
-    category: /^Prix Elbakin\.net for Meilleur roman fantasy (francophone|traduit)$/i,
-    sections: [{ category: /^Prix Elbakin\.net for Meilleur roman fantasy (francophone|traduit) jeunesse$/i, tabs: YOUNG, label: 'jeunesse' }],
+    category: /^Prix Elbakin\.net for Meilleur roman fantasy (francophone|français|traduit)$/i,
+    sections: [
+      { category: /^Prix Elbakin\.net for Meilleur roman fantasy (francophone|français|traduit) jeunesse$/i, tabs: YOUNG, label: 'jeunesse' },
+    ],
     keepNewest: 10,
   },
   {

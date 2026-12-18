@@ -122,7 +122,8 @@ export async function fetchPrizeFeed(fetcher: DiscoverFetcher, prize: JuriedPriz
     const parsed = parseAwardPage(html);
     const selected = selectPrizeRows(stopIfChallenge(path, html, parsed.rows), prize, since);
     for (const row of selected.kept) if (!kept.some((seen) => seen.goodreadsId === row.goodreadsId && seen.category === row.category)) kept.push(row);
-    if (selected.done || selected.kept.length === 0 || (prize.keepNewest && kept.length >= prize.keepNewest)) break;
+    // A page of other categories only is not the end: the prize's own rows can come on the next page.
+    if (selected.done || parsed.rows.length === 0 || (prize.keepNewest && kept.length >= prize.keepNewest)) break;
     path = parsed.nextPath;
   }
   kept.sort((a, b) => b.year - a.year);
