@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocalStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { CheckSquare, LayoutGrid, List, Plus, Sparkles } from '@lucide/vue'
+import { CheckSquare, LayoutGrid, List, ListVideo, Plus, Sparkles } from '@lucide/vue'
 import { PLAYLIST_ITEM_SORTS, type BookCard, type PlaylistFormat, type PlaylistItemSort, type PlaylistItemView } from '@bookorbit/types'
 import EmptyState from '@/components/EmptyState.vue'
 import EntityNotFound from '@/components/EntityNotFound.vue'
@@ -19,7 +19,6 @@ import PlaylistAddBooks from '../components/PlaylistAddBooks.vue'
 import PlaylistBookDialogs, { type PlaylistBookAction } from '../components/PlaylistBookDialogs.vue'
 import PlaylistDetailHeader from '../components/PlaylistDetailHeader.vue'
 import PlaylistEditSheet from '../components/PlaylistEditSheet.vue'
-import PlaylistIcon from '../components/PlaylistIcon.vue'
 import PlaylistItemGrid from '../components/PlaylistItemGrid.vue'
 import PlaylistItemRow from '../components/PlaylistItemRow.vue'
 import PlaylistSelectionBar from '../components/PlaylistSelectionBar.vue'
@@ -225,7 +224,7 @@ async function remove() {
     <EntityNotFound v-else-if="missing || !playlist" :entity="pt('detail.entityName')" />
 
     <template v-else>
-      <PageTitleRow :title="pageTitle" :eyebrow="kindLabel" :icon="PlaylistIcon" heading-test-id="playlist-title" />
+      <PageTitleRow :title="pageTitle" :eyebrow="kindLabel" :icon="ListVideo" heading-test-id="playlist-title" />
 
       <PlaylistDetailHeader
         :playlist="playlist"

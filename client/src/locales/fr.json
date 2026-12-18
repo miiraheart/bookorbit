@@ -7279,21 +7279,6 @@
       "openAs": "Ouvrir en tant que {format}",
       "openReadAlong": "Ouvrir l'EPUB à lecture synchronisée"
     },
-    "nextUpPage": {
-      "subtitle": "Votre file de lecture. Un livre en sort quand vous le marquez comme lu.",
-      "upNext": "À lire ensuite",
-      "empty": "La file est vide",
-      "emptyHint": "Utilisez Ajouter à la file de lecture ou Lire ensuite depuis le menu de n'importe quel livre.",
-      "moveUp": "Monter",
-      "moveDown": "Descendre",
-      "remove": "Retirer de la file de lecture",
-      "dragHandle": "Glisser pour réordonner",
-      "read": "Lire",
-      "listen": "Écouter",
-      "loadFailed": "Impossible de charger la file de lecture",
-      "openCollection": "Ouvrir comme collection",
-      "hidden": "{count} livres de la file ne sont pas affichés car ils sont dans des bibliothèques que vous ne pouvez pas voir."
-    },
     "refreshMetadata": {
       "success": "Métadonnées actualisées",
       "failed": "L'actualisation des métadonnées a échoué"

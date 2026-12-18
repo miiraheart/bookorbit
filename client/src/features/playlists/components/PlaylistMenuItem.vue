@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { ListVideo } from '@lucide/vue'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import PlaylistIcon from './PlaylistIcon.vue'
 import { useAddToPlaylist } from '../composables/useAddToPlaylist'
 import { usePlaylistText } from '../i18n'
 
@@ -24,11 +24,11 @@ function open() {
     data-testid="detail-add-to-playlist"
     @click="open"
   >
-    <PlaylistIcon :size="14" class="shrink-0" />
+    <ListVideo :size="14" class="shrink-0" />
     {{ pt('addTo') }}
   </button>
   <DropdownMenuItem v-else data-testid="book-menu-add-to-playlist" @click="open">
-    <PlaylistIcon :size="16" class="mr-2" />
+    <ListVideo :size="16" class="mr-2" />
     {{ pt('addTo') }}
   </DropdownMenuItem>
 </template>

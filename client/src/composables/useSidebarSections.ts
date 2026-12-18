@@ -1,7 +1,7 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { Aperture, BookCopy, FolderOpen } from '@lucide/vue'
+import { Aperture, BookCopy, FolderOpen, ListVideo } from '@lucide/vue'
 import type { SidebarCappedSectionId } from '@bookorbit/types'
 import type { SidebarEntity } from '@/components/sidebar/SidebarEntitySection.vue'
 import { orderPersister, type PersistOrder } from '@/components/sidebar/sidebar-order'
@@ -12,7 +12,6 @@ import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import { useCollections } from '@/features/collection/composables/useCollections'
 import { canMutateCollection } from '@/features/collection/lib/collection-access'
-import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import { usePlaylists } from '@/features/playlists/composables/usePlaylists'
 import { PLAYLISTS_MESSAGE_ROOT } from '@/features/playlists/i18n'
 
@@ -88,7 +87,7 @@ export const SIDEBAR_SECTIONS: readonly SidebarSectionDefinition[] = [
   {
     id: 'playlists',
     kind: 'playlist',
-    icon: PlaylistIcon,
+    icon: ListVideo,
     routeName: 'playlist',
     indexRouteName: 'playlists',
     copy: {

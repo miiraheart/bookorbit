@@ -7439,21 +7439,6 @@
       "buildStoryGuide": "Build Story Guide…",
       "createReadAloud": "Create Read-along…"
     },
-    "nextUpPage": {
-      "subtitle": "Your reading queue. A book leaves it when you mark it read.",
-      "upNext": "Up next",
-      "empty": "Nothing queued yet",
-      "emptyHint": "Use Add to Next Up or Play next from any book menu.",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "remove": "Remove from Next Up",
-      "dragHandle": "Drag to reorder",
-      "read": "Read",
-      "listen": "Listen",
-      "loadFailed": "Could not load Next Up",
-      "openCollection": "Open as collection",
-      "hidden": "{count} queued books are not shown here because they are in libraries you cannot see right now."
-    },
     "generation": {
       "readAloudTitle": "Create read-alongs",
       "storyGuideTitle": "Build story guides",

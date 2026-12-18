@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { ListVideo } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import PlaylistIcon from './PlaylistIcon.vue'
 import { useAddToPlaylist, type WantedBook } from '../composables/useAddToPlaylist'
 import { usePlaylistText } from '../i18n'
 
@@ -29,7 +29,7 @@ function handleOpen() {
         data-testid="add-to-playlist"
         @click="handleOpen"
       >
-        <PlaylistIcon :size="14" />
+        <ListVideo :size="14" />
       </button>
     </TooltipTrigger>
     <TooltipContent>{{ pt('addTo') }}</TooltipContent>
@@ -41,6 +41,6 @@ function handleOpen() {
     data-testid="add-to-playlist"
     @click="handleOpen"
   >
-    <PlaylistIcon :size="16" />{{ pt('addTo') }}
+    <ListVideo :size="16" />{{ pt('addTo') }}
   </button>
 </template>

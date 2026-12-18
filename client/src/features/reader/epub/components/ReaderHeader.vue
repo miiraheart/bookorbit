@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import PlaylistSessionHint from '@/features/playlists/components/PlaylistSessionHint.vue'
 import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
 import { computed } from 'vue'
@@ -15,6 +14,7 @@ import {
   Columns3,
   FileText,
   Headphones,
+  ListVideo,
   Maximize,
   Minimize,
   Pin,
@@ -178,7 +178,7 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
       <Tooltip v-if="props.bookId !== undefined && !props.peekMode">
         <TooltipTrigger as-child>
           <button class="viewer-btn" :aria-label="pt('addTo')" data-testid="reader-add-to-playlist" @click="openPlaylistPicker([props.bookId])">
-            <PlaylistIcon :size="18" />
+            <ListVideo :size="18" />
           </button>
         </TooltipTrigger>
         <TooltipContent>{{ pt('addTo') }}</TooltipContent>

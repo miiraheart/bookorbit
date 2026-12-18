@@ -2,7 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { FileUp, Pin, Plus, Sparkles } from '@lucide/vue'
+import { FileUp, ListVideo, Pin, Plus, Sparkles } from '@lucide/vue'
 import type { PlaylistDetail, PlaylistKind, PlaylistSummary } from '@bookorbit/types'
 import EmptyState from '@/components/EmptyState.vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
@@ -11,7 +11,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useDraggableList } from '@/features/dashboard/composables/useDraggableList'
 import PlaylistCover from '../components/PlaylistCover.vue'
 import PlaylistEditSheet from '../components/PlaylistEditSheet.vue'
-import PlaylistIcon from '../components/PlaylistIcon.vue'
 import PlaylistImportDialog from '../components/PlaylistImportDialog.vue'
 import UpNextStrip from '../components/UpNextStrip.vue'
 import { usePlaylists } from '../composables/usePlaylists'
@@ -66,7 +65,7 @@ function handleCreateOpen(open: boolean) {
 
 <template>
   <div class="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-    <PageTitleRow :title="pt('title')" :icon="PlaylistIcon">
+    <PageTitleRow :title="pt('title')" :icon="ListVideo">
       <template #subtitle>{{ pt('subtitle') }}</template>
       <template #actions>
         <Button variant="outline" size="sm" data-testid="playlists-import" @click="openImport"

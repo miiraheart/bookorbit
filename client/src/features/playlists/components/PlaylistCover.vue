@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { ListVideo } from '@lucide/vue'
 import { computed } from 'vue'
 import type { PlaylistSummary } from '@bookorbit/types'
 import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
-import PlaylistIcon from './PlaylistIcon.vue'
 import { playlistsApi } from '../lib/playlists-api'
 
 /** A square cover: the uploaded picture, else a mosaic of the first four books, else the playlist mark. */
@@ -28,7 +28,7 @@ const tiles = computed(() => props.playlist.coverBookIds.slice(0, 4))
     </div>
     <BookCoverImage v-else-if="tiles.length > 0" :book-id="tiles[0]!" class="absolute inset-0 h-full w-full object-cover" />
     <div v-else class="absolute inset-0 grid place-items-center text-muted-foreground">
-      <PlaylistIcon :size="28" />
+      <ListVideo :size="28" />
     </div>
   </div>
 </template>

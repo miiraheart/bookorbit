@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { Check, LoaderCircle, Plus } from '@lucide/vue'
+import { Check, ListVideo, LoaderCircle, Plus } from '@lucide/vue'
 import type { PlaylistSummary } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useVirtualKeyboard } from '@/composables/useVirtualKeyboard'
-import PlaylistIcon from './PlaylistIcon.vue'
 import PlaylistCover from './PlaylistCover.vue'
 import { useAddToPlaylist } from '../composables/useAddToPlaylist'
 import { usePlaylists } from '../composables/usePlaylists'
@@ -109,7 +108,7 @@ function setOpen(value: boolean) {
     >
       <SheetHeader>
         <SheetTitle class="flex items-center gap-2">
-          <PlaylistIcon :size="16" />
+          <ListVideo :size="16" />
           {{ pt('picker.title') }}
         </SheetTitle>
       </SheetHeader>

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { ChevronRight } from '@lucide/vue'
+import { ChevronRight, ListVideo } from '@lucide/vue'
 import type { PlaylistItemView } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
-import PlaylistIcon from './PlaylistIcon.vue'
 import { usePlaylists } from '../composables/usePlaylists'
 import { playlistsApi } from '../lib/playlists-api'
 import { usePlaylistText } from '../i18n'
@@ -47,7 +46,7 @@ watch(
 <template>
   <section v-for="playlist in homePlaylists" :key="playlist.id" class="min-w-0 animate-fade-up" :data-testid="`home-playlist-${playlist.id}`">
     <RouterLink :to="{ name: 'playlist', params: { id: playlist.id } }" class="group mb-2 flex items-center gap-2 px-1">
-      <PlaylistIcon :size="16" class="text-primary" />
+      <ListVideo :size="16" class="text-primary" />
       <h2 class="truncate text-[15px] font-semibold">{{ playlist.name }}</h2>
       <span class="text-xs text-muted-foreground">{{ pt('progress', { done: playlist.finishedCount, total: playlist.itemCount }) }}</span>
       <ChevronRight class="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />

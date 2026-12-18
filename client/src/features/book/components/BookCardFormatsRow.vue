@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookImage, BookOpen, Headphones } from '@lucide/vue'
+import { BookImage, BookOpen, Headphones, ListVideo } from '@lucide/vue'
 import type { BookCardLinkInfo, ConcreteBookMediaKind } from '@bookorbit/types'
 import { formatList, formatNumber } from '@/i18n/formatters'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import ReadAlongIcon from '@/features/read-along-pairs/components/ReadAlongIcon.vue'
-import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import { readAlongMarkKey } from '@/features/read-along-pairs/i18n'
 import CardBadgeTip from './CardBadgeTip.vue'
 import { formatKeyCode, formatKeyName } from '../lib/book-formats'
@@ -53,7 +52,7 @@ function kindTooltip(entry: CardFormatKind): string {
   >
     <CardBadgeTip v-if="playlists.length > 0" :label="pt('badge', { names: formatList(playlists) })">
       <span class="flex h-4 items-center justify-center rounded-xs bg-primary px-1 text-primary-foreground shadow-sm" data-testid="card-in-playlist">
-        <PlaylistIcon :size="13" />
+        <ListVideo :size="13" />
       </span>
     </CardBadgeTip>
     <CardBadgeTip v-if="readAlongReady" :label="t(readAlongMarkKey('ready'))">

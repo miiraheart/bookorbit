@@ -3,13 +3,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch, type WatchStopH
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  BookOpen,
   Bookmark,
   BookmarkCheck,
-  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ListVideo,
   Maximize,
   Minimize,
   Minus,
@@ -36,7 +37,6 @@ import { useAudioProgress } from './composables/useAudioProgress'
 import { useAudioQueue } from './composables/useAudioQueue'
 import { usePlaylistPlayback } from '@/features/playlists/composables/usePlaylistPlayback'
 import { useAddToPlaylist } from '@/features/playlists/composables/useAddToPlaylist'
-import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import PlaylistSessionHint from '@/features/playlists/components/PlaylistSessionHint.vue'
 import { useAudioSettings } from './composables/useAudioSettings'
 import { useAudioBookmarks, type AudioBookmark } from './composables/useAudioBookmarks'
@@ -922,7 +922,7 @@ onMounted(async () => {
             data-testid="player-add-to-playlist"
             @click="openPlaylistPicker([props.bookId])"
           >
-            <PlaylistIcon :size="20" />
+            <ListVideo :size="20" />
           </button>
           <button class="p-2 rounded-full hover:bg-white/10 transition-colors text-white/65" @click="showSettings = !showSettings">
             <Settings class="w-5 h-5" />

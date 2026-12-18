@@ -5,19 +5,20 @@ import { useI18n } from 'vue-i18n'
 import {
   AudioLines,
   BookOpen,
-  Galaxy,
   Combine,
   Download,
   FileSpreadsheet,
   FolderInput,
-  Link2,
   FolderMinus,
   FolderPlus,
+  Galaxy,
   ImageDown,
   ImageUp,
+  Link2,
   ListEnd,
-  Lock,
+  ListVideo,
   Loader2,
+  Lock,
   Mail,
   Minimize2,
   MoreHorizontal,
@@ -31,7 +32,6 @@ import {
   Unlock,
   X,
 } from '@lucide/vue'
-import PlaylistIcon from '@/features/playlists/components/PlaylistIcon.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import IgnoreCacheCheckbox from '@/features/metadata-cache/components/IgnoreCacheCheckbox.vue'
 import type { IgnoreCacheOptions } from '@/features/metadata-cache/lib/metadata-cache'
@@ -600,7 +600,7 @@ watch(
                   :aria-label="pt('addTo')"
                   @click="emit('add-to-playlist')"
                 >
-                  <PlaylistIcon :size="ICON_SIZE" />
+                  <ListVideo :size="ICON_SIZE" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top">{{ pt('addTo') }}</TooltipContent>
