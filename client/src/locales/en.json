@@ -7514,6 +7514,7 @@
         "choose-language": "Choose a language from the book’s menu.",
         "unsupported_language": "The speech model doesn’t support this language.",
         "library_read_only": "The library is read-only.",
+        "library_view_only": "You can view this library but not change it.",
         "already-guide": "Already has a story guide.",
         "no-story-text": "No supported ebook file.",
         "same-story-text": "Another selected book has the same text.",
