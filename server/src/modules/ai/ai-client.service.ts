@@ -84,6 +84,8 @@ interface Run {
   effortListed: boolean;
   /** The model's levels, lowest first, or null when unknown or not needed. */
   levels: AiEffort[] | null;
+  /** A reply was retried because its thinking filled it; any later cut fails rather than splits. */
+  thinkingRetried: boolean;
   /** Every attempt the provider billed for, so retries count toward the job as well as the ledger. */
   spent: { usage: AiAdapterUsage; cost: number | null };
   lengthRetried: boolean;
@@ -216,6 +218,7 @@ export class AiClient {
       effort: fitted.effort,
       effortListed: fitted.listed,
       levels,
+      thinkingRetried: false,
       spent: { usage: { input: 0, output: 0, reasoning: 0, cached: 0 }, cost: null },
       lengthRetried: false,
       repaired: false,
@@ -470,7 +473,7 @@ export class AiClient {
 
     if (reply.finish === 'length') {
       await this.record(run, attempt, 'length', reply.usage, cost, response.durationMs);
-      if (thinkingFilled(reply)) return this.onThinkingCut(run);
+      if (run.thinkingRetried || thinkingFilled(reply)) return this.onThinkingCut(run);
       const next = Math.min(run.maxOutputTokens * 2, choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
       if (run.lengthRetried || next <= run.maxOutputTokens) {
         throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', { connectionId: run.connection.id });
@@ -514,6 +517,7 @@ export class AiClient {
       new AiError('reasoning-overrun', "The model's thinking used the whole output allowance", { connectionId: run.connection.id });
     if (run.lengthRetried) throw failed();
     run.lengthRetried = true;
+    run.thinkingRetried = true;
     const lower = !run.choice.effort && run.effort ? lowerEffort(run.effort, run.levels) : null;
     if (lower) {
       this.logger.log(

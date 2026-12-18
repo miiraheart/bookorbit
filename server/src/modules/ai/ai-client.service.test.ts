@@ -369,6 +369,13 @@ describe('AiClient', () => {
       expect(capped.sent).toHaveLength(1);
     });
 
+    it('fails reasoning-overrun, not too-long, when the reply after a thinking retry is cut with less thinking', async () => {
+      const { client, respondInOrder, sent } = setup({ levels: DEEPSEEK });
+      respondInOrder(thinking(790), thinking(100, 800, '{"names":['));
+      await expect(errorOf(client.complete(request({ effort: 'medium' })))).resolves.toMatchObject({ code: 'reasoning-overrun' });
+      expect(sent).toHaveLength(2);
+    });
+
     it('treats a cut reply with no answer at all as thinking that filled it', async () => {
       const { client, respondInOrder, sent } = setup({ levels: DEEPSEEK });
       respondInOrder(thinking(500), reply(VALID_JSON));
