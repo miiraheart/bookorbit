@@ -28,6 +28,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     bothLandedAt: null,
     linkSkip: null,
     mayReadAlong: true,
+    pausedForReadAlongRight: false,
     now: NOW,
     ...overrides,
   };
@@ -119,6 +120,36 @@ describe('nextCompletionStep', () => {
       expect(
         nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, mayReadAlong: false, job: { id: 'j', status: 'processing' } })),
       ).toMatchObject({ kind: 'settle', state: 'building', jobId: 'j' });
+    });
+
+    const paired = { ...landed, linked: true, pairedEbookBookId: 10 };
+
+    it('pauses instead of failing when the job failed after the requester lost the read-along right', () => {
+      expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong: false, job: { id: 'j', status: 'failed' } }))).toEqual({
+        kind: 'settle',
+        state: 'attention',
+        reason: NO_PERMISSION_READ_ALONG,
+        jobId: 'j',
+      });
+    });
+
+    it('builds again once the right comes back after that pause', () => {
+      expect(nextCompletionStep(snapshot({ ...paired, pausedForReadAlongRight: true, job: { id: 'j', status: 'failed' } }))).toEqual({
+        kind: 'build',
+        ebookBookId: 10,
+        audiobookBookId: 20,
+        note: null,
+      });
+    });
+
+    it('still ends on a job a person cancelled, with or without the right', () => {
+      expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong: false, job: { id: 'j', status: 'cancelled' } }))).toMatchObject({
+        state: 'failed',
+        reason: 'READ_ALONG_CANCELLED',
+      });
+      expect(
+        nextCompletionStep(snapshot({ ...paired, pausedForReadAlongRight: true, job: { id: 'j', status: 'cancelled' } })),
+      ).toMatchObject({ state: 'failed', reason: 'READ_ALONG_CANCELLED' });
     });
   });
 
