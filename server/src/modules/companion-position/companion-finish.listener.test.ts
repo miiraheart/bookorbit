@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, AchievementEventsService } from '../achievement/achievement-events.service';
 import { CompanionFinishListener } from './companion-finish.listener';
-import type { StoryCompanionRepository } from './story-companion.repository';
+import type { CompanionPositionRepository } from './companion-position.repository';
 
 function setup(source: 'manual' | 'auto' | null) {
   const events = new AchievementEventsService();
   const repository = { statusSource: vi.fn().mockResolvedValue(source), clearOverride: vi.fn().mockResolvedValue(undefined) };
-  const listener = new CompanionFinishListener(events, repository as unknown as StoryCompanionRepository);
+  const listener = new CompanionFinishListener(events, repository as unknown as CompanionPositionRepository);
   listener.onModuleInit();
   const change = async (previousStatus: string | null, newStatus: string) => {
     events.emit(ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, { userId: 1, bookId: 7, previousStatus, newStatus });

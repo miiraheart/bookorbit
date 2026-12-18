@@ -8,7 +8,7 @@ import {
   type BookStatusChangedPayload,
 } from '../achievement/achievement-events.service';
 import { FINISHED } from './companion-position.service';
-import { StoryCompanionRepository } from './story-companion.repository';
+import { CompanionPositionRepository } from './companion-position.repository';
 
 const isFinished = (status: string | null) => status !== null && FINISHED.includes(status as ReadStatus);
 
@@ -24,7 +24,7 @@ export class CompanionFinishListener implements OnModuleInit {
 
   constructor(
     private readonly achievementEvents: AchievementEventsService,
-    private readonly repository: StoryCompanionRepository,
+    private readonly repository: CompanionPositionRepository,
   ) {}
 
   onModuleInit() {

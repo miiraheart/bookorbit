@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StoryGuideEntity, StoryGuidePayloadV1 } from '@bookorbit/types';
 
-import { comparePeople, guideFacts, modelNamesOf, sectionReached } from './guide-facts';
+import { comparePeople, guideFacts, modelNamesOf } from './guide-facts';
 
 const person = (
   name: string,
@@ -45,29 +45,6 @@ describe('guideFacts', () => {
   });
 });
 
-describe('sectionReached', () => {
-  const sections = [
-    { s: 3, chars: 100 },
-    { s: 4, chars: 100 },
-    { s: 6, chars: 100 },
-    { s: 7, chars: 100 },
-  ];
-
-  it('counts only whole sections, and leaves room for pages that are not part of the story', () => {
-    expect(sectionReached(0, sections)).toBe(-1);
-    expect(sectionReached(25, sections)).toBe(-1);
-    expect(sectionReached(30, sections)).toBe(3);
-    expect(sectionReached(54.9, sections)).toBe(3);
-    expect(sectionReached(55, sections)).toBe(4);
-    expect(sectionReached(97, sections)).toBe(6);
-  });
-
-  it('counts everything once the book is finished', () => {
-    expect(sectionReached(98, sections)).toBe(7);
-    expect(sectionReached(100, [])).toBe(-1);
-  });
-});
-
 describe('comparePeople', () => {
   it('gives the latest each guide says by the section somebody has finished', () => {
     const says: [string, number][] = [
@@ -82,6 +59,25 @@ describe('comparePeople', () => {
     expect(comparePeople(now, file, 6)[0].current).toBe('A doctor who is married.');
     expect(comparePeople(now, file, 1)).toEqual([]);
     expect(comparePeople(now, file, -1)).toEqual([]);
+  });
+
+  it('puts first those the book has said most about by the section somebody has finished', () => {
+    const lateTalker = person('Lestrade', {
+      says: [
+        ['A detective.', 1],
+        ['A detective who', 7],
+        ['A detective who errs', 8],
+        ['A detective who errs again', 9],
+      ],
+    });
+    const early = person('Gregson', {
+      says: [
+        ['Another detective.', 1],
+        ['Another detective, a rival.', 2],
+      ],
+    });
+    const both = guide(lateTalker, early);
+    expect(comparePeople(both, both, 3).map((compared) => compared.name)).toEqual(['Gregson', 'Lestrade']);
   });
 
   it('never joins two people by a name the book gives later', () => {

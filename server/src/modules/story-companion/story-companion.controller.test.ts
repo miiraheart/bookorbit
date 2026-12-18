@@ -1,10 +1,11 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { StoryGuideStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { StoryGuidesService } from '../story-guides/story-guides.service';
-import { CompanionPositionService } from './companion-position.service';
+import { CompanionPositionRepository } from '../companion-position/companion-position.repository';
+import { CompanionPositionService } from '../companion-position/companion-position.service';
 import { companionEntityId } from './cut/companion-cut';
 import { StoryCompanionController } from './story-companion.controller';
 import { StoryCompanionRepository } from './story-companion.repository';
@@ -23,29 +24,49 @@ const readyStatus: StoryGuideStatus = {
   job: null,
 };
 
-async function setup(override: { s: number; textKey?: string } | null, status: StoryGuideStatus = readyStatus) {
+interface ReaderPlace {
+  cfi: string;
+  confirmedS?: number;
+}
+
+async function setup(override: { s: number; textKey?: string } | null, status: StoryGuideStatus = readyStatus, reader: ReaderPlace | null = null) {
   const guides = {
     status: vi.fn().mockResolvedValue({ status, etag: '"x"' }),
     content: vi.fn().mockResolvedValue({ kind: 'found', body: structuredClone(PLANTED_GUIDE), etag: '"g"' }),
   };
   const repository = {
-    readStatus: vi.fn().mockResolvedValue({ status: 'reading', origin: 'bookorbit' }),
-    position: vi.fn().mockResolvedValue(
-      override
-        ? {
-            userId: user.id,
-            bookId: BOOK,
-            textKey: override.textKey ?? PLANTED_GUIDE.textKey,
-            overrideS: override.s,
-            overrideWhole: false,
-            overrideSetAt: new Date('2026-12-02'),
-          }
-        : null,
-    ),
-    setOverride: vi.fn().mockResolvedValue(undefined),
-    clearOverride: vi.fn().mockResolvedValue(undefined),
     contentFormats: vi.fn().mockResolvedValue(['m4b', 'mp3']),
     bookTitle: vi.fn().mockResolvedValue('A Planted Tale'),
+  };
+  const positions = {
+    readStatus: vi.fn().mockResolvedValue({ status: 'reading', origin: 'bookorbit' }),
+    position: vi.fn().mockResolvedValue({
+      userId: user.id,
+      bookId: BOOK,
+      textKey: override?.textKey ?? PLANTED_GUIDE.textKey,
+      overrideS: override?.s ?? null,
+      overrideWhole: false,
+      overrideSetAt: override ? new Date('2026-12-02') : null,
+      confirmedS: reader?.confirmedS ?? null,
+      confirmedAt: reader?.confirmedS === undefined ? null : new Date('2026-12-01'),
+      pendingJumpS: 3,
+      refusedJumpS: null,
+    }),
+    progress: vi
+      .fn()
+      .mockResolvedValue(
+        reader ? { percentage: 50, cfi: reader.cfi, textUpdatedAt: new Date('2026-12-03'), narrationSection: null, narrationUpdatedAt: null } : null,
+      ),
+    fileText: vi.fn().mockResolvedValue({
+      textKey: PLANTED_GUIDE.textKey,
+      story: PLANTED_GUIDE.sections.map((section) => ({ s: section.s, chars: section.chars })),
+    }),
+    readingSeconds: vi.fn().mockResolvedValue(0),
+    confirm: vi.fn().mockResolvedValue(undefined),
+    setPending: vi.fn().mockResolvedValue(undefined),
+    refusePending: vi.fn().mockResolvedValue(undefined),
+    setOverride: vi.fn().mockResolvedValue(undefined),
+    clearOverride: vi.fn().mockResolvedValue(undefined),
   };
   const module = await Test.createTestingModule({
     controllers: [StoryCompanionController],
@@ -54,9 +75,10 @@ async function setup(override: { s: number; textKey?: string } | null, status: S
       CompanionPositionService,
       { provide: StoryGuidesService, useValue: guides },
       { provide: StoryCompanionRepository, useValue: repository },
+      { provide: CompanionPositionRepository, useValue: positions },
     ],
   }).compile();
-  return { controller: module.get(StoryCompanionController), guides, repository };
+  return { controller: module.get(StoryCompanionController), guides, repository, positions };
 }
 
 async function caught(promise: Promise<unknown>): Promise<unknown> {
@@ -101,7 +123,30 @@ describe('StoryCompanionController', () => {
     expect((await (await setup({ s: CUT_AT })).controller.overview(BOOK, {}, user)).fromCopy).toBe(false);
   });
 
-  it('opens nothing from a place set in another text of the book', async () => {
+  it('sends nothing past a reader position, and names a pending jump by number only', async () => {
+    const { controller } = await setup(null, readyStatus, { cfi: 'epubcfi(/6/10!/4/2/1:0)', confirmedS: 1 });
+    const sent: unknown[] = [await controller.entry(BOOK, user), await controller.overview(BOOK, {}, user)];
+    const page = await controller.entities(BOOK, {}, user);
+    sent.push(page);
+    for (const item of page.items) sent.push(await controller.entity(BOOK, item.id, {}, user));
+    const overview = sent[1] as Awaited<ReturnType<StoryCompanionController['overview']>>;
+    expect(overview.cut).toEqual({ kind: 'section', s: 1, reason: 'reader-position' });
+    expect(overview.pendingJump).toEqual({ s: 3, number: 3 });
+    expect(planted(sent)).toEqual([]);
+  });
+
+  it('settles only the jump she was shown', async () => {
+    const { controller, positions } = await setup(null);
+    await controller.setPosition(BOOK, { mode: 'accept-jump', s: 3 }, user);
+    expect(positions.confirm).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, 3);
+    await controller.setPosition(BOOK, { mode: 'refuse-jump', s: 3 }, user);
+    expect(positions.refusePending).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, 3);
+    await expect(controller.setPosition(BOOK, { mode: 'accept-jump', s: 4 }, user)).rejects.toBeInstanceOf(ConflictException);
+    await expect(controller.setPosition(BOOK, { mode: 'accept-jump' }, user)).rejects.toThrow('Unknown section');
+    expect(positions.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens nothing from a place kept for another text of the book', async () => {
     const { controller } = await setup({ s: 4, textKey: 'another-text' });
     const overview = await controller.overview(BOOK, {}, user);
     expect(overview.cut).toEqual({ kind: 'none', reason: 'position-unknown' });
@@ -134,14 +179,14 @@ describe('StoryCompanionController', () => {
   });
 
   it('refuses a section the guide does not have, and stores a known one', async () => {
-    const { controller, repository } = await setup(null);
+    const { controller, positions } = await setup(null);
     await expect(controller.setPosition(BOOK, { mode: 'section', s: 99 }, user)).rejects.toThrow('Unknown section');
     await controller.setPosition(BOOK, { mode: 'section', s: 3 }, user);
-    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 });
+    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 });
     await controller.setPosition(BOOK, { mode: 'whole' }, user);
-    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true });
+    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true });
     await controller.setPosition(BOOK, { mode: 'clear' }, user);
-    expect(repository.clearOverride).toHaveBeenCalledWith(user.id, BOOK);
+    expect(positions.clearOverride).toHaveBeenCalledWith(user.id, BOOK);
   });
 
   it('says a book has only audio, without reading any guide', async () => {

@@ -1345,6 +1345,13 @@
       "when": 1797612466575,
       "tag": "0191_fork_companion_positions",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797612792891,
+      "tag": "0192_fork_companion_reader_place",
+      "breakpoints": true
     }
   ]
 }

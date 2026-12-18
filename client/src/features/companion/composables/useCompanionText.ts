@@ -20,7 +20,7 @@ export function useCompanionText() {
 
   function positionLabel(cut: CompanionCut, sections: readonly CompanionSection[]): string {
     if (cut.kind === 'whole') return ct('position.whole')
-    if (cut.kind === 'none') return ct('position.notSet')
+    if (cut.kind === 'none') return cut.reason === 'reader-position' ? ct('position.firstChapter') : ct('position.notSet')
     const index = sections.findIndex((section) => section.s === cut.s)
     const title = sections[index]?.title
     return title ? ct('position.section', { title }) : ct('position.sectionNumber', { number: index + 1 })

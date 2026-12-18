@@ -65,7 +65,14 @@ function handleRetry() {
       </template>
     </PageTitleRow>
 
-    <CompanionPositionBar v-if="overview?.state === 'ready'" :cut="overview.cut" :sections="overview.sections" :saving="saving" @set="handleSet" />
+    <CompanionPositionBar
+      v-if="overview?.state === 'ready'"
+      :cut="overview.cut"
+      :pending-jump="overview.pendingJump"
+      :sections="overview.sections"
+      :saving="saving"
+      @set="handleSet"
+    />
 
     <LoadErrorPanel v-if="failed && !detail" :message="ct('states.loadFailed')" @retry="handleRetry" />
     <div v-else-if="loading && !detail" class="flex flex-col gap-4">

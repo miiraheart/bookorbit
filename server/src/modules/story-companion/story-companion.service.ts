@@ -13,8 +13,8 @@ import {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { CompanionPositionService, type CompanionPlace } from '../companion-position/companion-position.service';
 import { StoryGuidesService } from '../story-guides/story-guides.service';
-import { CompanionPositionService } from './companion-position.service';
 import { cutGuide, entityDetail, entityPage, guideOverview, type CutGuide, type EntityPageQuery } from './cut/companion-cut';
 import { StoryCompanionRepository } from './story-companion.repository';
 
@@ -23,7 +23,7 @@ const GUIDE_FORMATS = [1];
 interface BookGuide {
   status: StoryGuideStatus;
   state: CompanionState;
-  cut: CompanionCut;
+  place: CompanionPlace;
   guide: StoryGuidePayloadV1 | null;
 }
 
@@ -47,19 +47,19 @@ export class StoryCompanionService {
   /** What a book's link shows. It never reads the guide. */
   async entry(bookId: number, user: RequestUser): Promise<CompanionEntry> {
     const { status } = await this.guides.status(bookId, undefined, user);
-    const [state, cut] = await Promise.all([this.stateOf(bookId, status), this.positions.cutFor(user.id, bookId, status.textKey)]);
-    return { bookId, state, cut, canManage: status.canManage };
+    const [state, place] = await Promise.all([this.stateOf(bookId, status), this.positions.cutFor(user.id, bookId, status.fileId)]);
+    return { bookId, state, ...place, canManage: status.canManage };
   }
 
   async overview(bookId: number, fileId: number | undefined, user: RequestUser): Promise<CompanionBookOverview> {
     const book = await this.load(bookId, fileId, user);
-    const seen = book.guide ? guideOverview(cutGuide(book.guide, limitOf(book.cut))) : null;
+    const seen = book.guide ? guideOverview(cutGuide(book.guide, limitOf(book.place.cut))) : null;
     return {
       bookId,
       title: await this.repository.bookTitle(bookId),
       fileId: book.status.fileId,
       state: book.state,
-      cut: book.cut,
+      ...book.place,
       language: seen?.language ?? null,
       canManage: book.status.canManage,
       coverage: book.guide ? book.guide.coverage : null,
@@ -83,33 +83,36 @@ export class StoryCompanionService {
     return detail;
   }
 
-  /** Sets where she is, or goes back to what her reading says. A section must be one of the guide's. */
+  /** Sets where she is, goes back to what her reading says, or answers a jump. A section must be one of the guide's. */
   async setPosition(bookId: number, request: CompanionPositionRequest, user: RequestUser): Promise<CompanionEntry> {
     if (request.mode === 'clear') {
       await this.guides.status(bookId, request.fileId, user);
-      await this.repository.clearOverride(user.id, bookId);
+      await this.positions.clearOverride(user.id, bookId);
       return await this.entry(bookId, user);
     }
     const { status, guide } = await this.load(bookId, request.fileId, user);
     if (!guide || !status.textKey) throw new BadRequestException('No guide to set a place in');
+    const s = request.s;
     if (request.mode === 'whole') {
-      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: true });
+      await this.positions.setOverride(user.id, bookId, status.textKey, { whole: true });
+    } else if (s === undefined || !guide.sections.some((section) => section.s === s)) {
+      throw new BadRequestException('Unknown section');
+    } else if (request.mode === 'section') {
+      await this.positions.setOverride(user.id, bookId, status.textKey, { whole: false, s });
     } else {
-      const s = request.s;
-      if (s === undefined || !guide.sections.some((section) => section.s === s)) throw new BadRequestException('Unknown section');
-      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: false, s });
+      await this.positions.answerJump(user.id, bookId, status.textKey, s, request.mode === 'accept-jump');
     }
     return await this.entry(bookId, user);
   }
 
   private async cutOf(bookId: number, fileId: number | undefined, user: RequestUser): Promise<CutGuide | null> {
     const book = await this.load(bookId, fileId, user);
-    return book.guide ? cutGuide(book.guide, limitOf(book.cut)) : null;
+    return book.guide ? cutGuide(book.guide, limitOf(book.place.cut)) : null;
   }
 
   private async load(bookId: number, fileId: number | undefined, user: RequestUser): Promise<BookGuide> {
     const { status } = await this.guides.status(bookId, fileId, user);
-    const cut = await this.positions.cutFor(user.id, bookId, status.textKey);
+    const place = await this.positions.cutFor(user.id, bookId, status.fileId);
     let state = await this.stateOf(bookId, status);
     let guide: StoryGuidePayloadV1 | null = null;
     if (state === 'ready' && status.fileId !== null) {
@@ -117,7 +120,7 @@ export class StoryCompanionService {
       if (content.kind === 'found') guide = content.body as StoryGuidePayloadV1;
       else state = 'no-guide';
     }
-    return { status, state, cut, guide };
+    return { status, state, place, guide };
   }
 
   private async stateOf(bookId: number, status: StoryGuideStatus): Promise<CompanionState> {

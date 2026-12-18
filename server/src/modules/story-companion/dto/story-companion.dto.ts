@@ -41,7 +41,7 @@ export class CompanionPositionDto implements CompanionPositionRequest {
   @IsIn(COMPANION_POSITION_MODES)
   mode!: CompanionPositionMode;
 
-  @ValidateIf((dto: CompanionPositionDto) => dto.mode === 'section')
+  @ValidateIf((dto: CompanionPositionDto) => dto.mode !== 'whole' && dto.mode !== 'clear')
   @IsInt()
   @Min(0)
   @Max(MAX_SECTION)

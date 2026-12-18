@@ -14,6 +14,7 @@ import {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../../common/types/request-user';
+import { CompanionPositionService } from '../../companion-position/companion-position.service';
 import { isUniqueViolation, queryFailureReason } from '../../../common/utils/db-error.utils';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import type { StoryGuideImportDetails, StoryGuideImportRow } from '../../../db/schema';
@@ -36,7 +37,7 @@ import { BookTextError } from '../text/book-text.types';
 import { GuideBookFinder } from './guide-book-finder.service';
 import type { GuideFile } from './guide-file';
 import { GuideFileError, readGuideFile } from './guide-file-reader';
-import { comparePeople, guideFacts, sectionReached } from './guide-facts';
+import { comparePeople, guideFacts } from './guide-facts';
 import { builtAtOf, importedFixes, importedGuide } from './imported-guide';
 import { StoryGuideImportBatches, type ArrivedGuide } from './story-guide-import-batches.service';
 import { StoryGuideSharingRepository, type StoryGuideImportInfo } from './story-guide-sharing.repository';
@@ -143,6 +144,7 @@ export class StoryGuideImportChecks implements OnModuleInit, OnModuleDestroy {
     private readonly users: UserService,
     private readonly audit: AuditService,
     private readonly batches: StoryGuideImportBatches,
+    private readonly positions: CompanionPositionService,
     @Optional() @Inject(STORY_PRINT_READER) private readonly reader: StoryPrintReader = (path, request) => readStoryPrint(path, request),
   ) {}
 
@@ -292,6 +294,13 @@ export class StoryGuideImportChecks implements OnModuleInit, OnModuleDestroy {
     this.arrived.push({ userId, bookId, status: status as StoryGuideImportStatus, since: createdAt });
   }
 
+  /** The last section somebody has finished, as Constellations count it, looking only: -1 before any. */
+  private async reachedBy(userId: number, bookId: number, fileId: number): Promise<number> {
+    const { cut } = await this.positions.cutFor(userId, bookId, fileId, { settle: false });
+    if (cut.kind === 'whole') return Number.POSITIVE_INFINITY;
+    return cut.kind === 'section' ? cut.s : -1;
+  }
+
   private async run(row: StoryGuideImportRow): Promise<void> {
     const guide = await this.read(row);
     row.sketch ??= guide.sketch;
@@ -361,7 +370,7 @@ export class StoryGuideImportChecks implements OnModuleInit, OnModuleDestroy {
     }
     if (await this.jobs.isUnfinished(STORY_GUIDE_FEATURE, textKey)) throw new Refused('building', details, true);
     if (current) {
-      const reached = sectionReached(await this.repository.percentRead(user.id, bookId), sections);
+      const reached = await this.reachedBy(user.id, bookId, place.asked.id);
       const { fixesStaying, located } = await this.inUse(textKey, fixes);
       details.compare = {
         current: { ...current.facts, fixes: fixesStaying },

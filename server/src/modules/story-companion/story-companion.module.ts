@@ -1,16 +1,14 @@
 import { Module } from '@nestjs/common';
 
-import { AchievementModule } from '../achievement/achievement.module';
+import { CompanionPositionModule } from '../companion-position/companion-position.module';
 import { StoryGuidesModule } from '../story-guides/story-guides.module';
-import { CompanionFinishListener } from './companion-finish.listener';
-import { CompanionPositionService } from './companion-position.service';
 import { StoryCompanionController } from './story-companion.controller';
 import { StoryCompanionRepository } from './story-companion.repository';
 import { StoryCompanionService } from './story-companion.service';
 
 @Module({
-  imports: [StoryGuidesModule, AchievementModule],
+  imports: [StoryGuidesModule, CompanionPositionModule],
   controllers: [StoryCompanionController],
-  providers: [StoryCompanionService, CompanionPositionService, StoryCompanionRepository, CompanionFinishListener],
+  providers: [StoryCompanionService, StoryCompanionRepository],
 })
 export class StoryCompanionModule {}

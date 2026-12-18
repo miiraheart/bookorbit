@@ -5,8 +5,8 @@
 import { randomUUID } from 'crypto';
 
 import * as schema from '../src/db/schema';
-import { CompanionPositionService } from '../src/modules/story-companion/companion-position.service';
-import { StoryCompanionRepository } from '../src/modules/story-companion/story-companion.repository';
+import { CompanionPositionRepository } from '../src/modules/companion-position/companion-position.repository';
+import { CompanionPositionService } from '../src/modules/companion-position/companion-position.service';
 import { ReadingAttemptService } from '../src/modules/user-book-status/reading-attempt.service';
 import { UserBookStatusService } from '../src/modules/user-book-status/user-book-status.service';
 import {
@@ -19,23 +19,22 @@ import {
 } from './e2e/authorization-matrix/authorization-matrix-harness';
 
 const TEXT = 'text-finish-case';
-const SAID = { kind: 'section', s: 4, reason: 'set-by-you' };
 
 describe('Constellations place and her finishes (e2e)', { timeout: 90_000 }, () => {
   let ctx!: AuthorizationMatrixE2EContext;
   let library!: CreatedLibrary;
   let statuses!: UserBookStatusService;
   let attempts!: ReadingAttemptService;
-  let places!: StoryCompanionRepository;
-  let cuts!: CompanionPositionService;
+  let stored!: CompanionPositionRepository;
+  let places!: CompanionPositionService;
   let userId = 0;
 
   beforeAll(async () => {
     ctx = await createAuthorizationMatrixE2EContext();
     statuses = ctx.app.get(UserBookStatusService);
     attempts = ctx.app.get(ReadingAttemptService);
-    places = ctx.app.get(StoryCompanionRepository);
-    cuts = ctx.app.get(CompanionPositionService);
+    stored = ctx.app.get(CompanionPositionRepository);
+    places = ctx.app.get(CompanionPositionService);
     userId = (await createUserAndLogin(ctx)).userId;
     library = await createLibraryWithFolder(ctx);
   });
@@ -52,8 +51,12 @@ describe('Constellations place and her finishes (e2e)', { timeout: 90_000 }, () 
       .returning({ id: schema.books.id });
     await statuses.setManual(userId, book!.id, 'reading', 'UTC');
     await places.setOverride(userId, book!.id, TEXT, { whole: false, s: 4 });
-    expect(await cuts.cutFor(userId, book!.id, TEXT)).toEqual(SAID);
+    expect(await saidPlace(book!.id)).toBe(4);
     return book!.id;
+  }
+
+  async function saidPlace(bookId: number): Promise<number | null> {
+    return (await stored.position(userId, bookId))?.overrideS ?? null;
   }
 
   async function settled(): Promise<void> {
@@ -64,14 +67,16 @@ describe('Constellations place and her finishes (e2e)', { timeout: 90_000 }, () 
     const bookId = await startedAndPlaced();
     await statuses.setManual(userId, bookId, 'read', 'UTC');
     await settled();
-    expect(await cuts.cutFor(userId, bookId, TEXT)).toEqual({ kind: 'whole', reason: 'marked-read' });
+    expect(await saidPlace(bookId)).toBeNull();
+    expect((await places.cutFor(userId, bookId, null)).cut).toEqual({ kind: 'whole', reason: 'marked-read' });
   });
 
   it('opens the whole book when she marks it read among others', async () => {
     const bookId = await startedAndPlaced();
     await statuses.bulkSetManual(userId, [bookId], 'read');
     await settled();
-    expect(await cuts.cutFor(userId, bookId, TEXT)).toEqual({ kind: 'whole', reason: 'marked-read' });
+    expect(await saidPlace(bookId)).toBeNull();
+    expect((await places.cutFor(userId, bookId, null)).cut).toEqual({ kind: 'whole', reason: 'marked-read' });
   });
 
   it('keeps her place when her Kobo or KOReader finishes the read she started by hand', async () => {
@@ -80,7 +85,7 @@ describe('Constellations place and her finishes (e2e)', { timeout: 90_000 }, () 
       await statuses.autoUpdate(userId, bookId, 100, null, null, { origin, occurredAt: new Date(), meaningfulActivity: true });
       await settled();
       expect((await statuses.findOne(userId, bookId))?.status).toBe('read');
-      expect(await cuts.cutFor(userId, bookId, TEXT)).toEqual(SAID);
+      expect(await saidPlace(bookId)).toBe(4);
     }
   });
 
@@ -91,6 +96,6 @@ describe('Constellations place and her finishes (e2e)', { timeout: 90_000 }, () 
     await attempts.update(userId, bookId, attempt!.id, { startedOn: '2026-01-02' });
     await settled();
     expect((await statuses.findOne(userId, bookId))?.source).toBe('manual');
-    expect(await cuts.cutFor(userId, bookId, TEXT)).toEqual(SAID);
+    expect(await saidPlace(bookId)).toBe(4);
   });
 });

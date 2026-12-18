@@ -6,10 +6,6 @@ import type { GuideBody, GuideEntity, GuideLine } from '../print/guide-body';
 
 /** People compared at most; the two guides of a long novel can share hundreds. */
 export const COMPARED_PEOPLE_MAX = 12;
-/** A reader who is this far has finished: what is left is notes and adverts. */
-const FINISHED_PERCENT = 98;
-/** A percentage counts the pages before and after the story too, so this much is not taken as read. */
-const UNSURE_PERCENT = 5;
 
 type ModelNames = Partial<Record<'fast' | 'careful', string>>;
 
@@ -34,25 +30,6 @@ export function guideFacts(body: GuideBody<unknown>, facts: { builtAt: string; m
   };
 }
 
-/**
- * The last story section somebody has surely finished, from how much of the file they have read, or
- * -1 before the end of the first. Only whole sections count, as what a guide says of a person holds
- * from the end of one.
- */
-export function sectionReached(percent: number, sections: readonly { s: number; chars: number }[]): number {
-  const all = sections.at(-1)?.s ?? -1;
-  if (percent >= FINISHED_PERCENT) return all;
-  const total = sections.reduce((sum, section) => sum + section.chars, 0);
-  let left = (total * (percent - UNSURE_PERCENT)) / 100;
-  let reached = -1;
-  for (const section of sections) {
-    left -= section.chars;
-    if (left < 0) break;
-    reached = section.s;
-  }
-  return reached;
-}
-
 /** What a guide says about somebody once a section is finished: the profile, else the line. */
 function saidBy(entity: GuideEntity<StoryGuideAnchor>, section: number): string | null {
   const last = (lines: readonly GuideLine<StoryGuideAnchor>[] | undefined) => lines?.filter((line) => line.through.s <= section).at(-1)?.text;
@@ -72,7 +49,7 @@ export function comparePeople(current: StoryGuidePayloadV1, imported: GuideBody<
       const names = entity.names.filter((name) => name.at.s <= section).map((name) => name.text);
       const name = nameAt(entity, names);
       const says = saidBy(entity, section);
-      return name === null || says === null ? [] : [{ name, names, says, lines: entity.lines.length }];
+      return name === null || says === null ? [] : [{ name, names, says, lines: entity.lines.filter((line) => line.through.s <= section).length }];
     });
   const theirs = met(imported.entities);
   const byName = new Map(theirs.map((person) => [storyGuideKey(person.name), person]));
