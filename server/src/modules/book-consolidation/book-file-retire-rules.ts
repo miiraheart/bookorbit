@@ -9,8 +9,10 @@
  * - `survivor-wins`: the surviving file's row is kept, the loser's moves only when the survivor has none.
  * - `drop`: the loser's rows are derived data and are deleted.
  * - `primary`: the book's primary file moves to the survivor.
+ * - `follows-settings`: goes wherever the reader settings row of the same user goes; with no settings on
+ *   either file, the later reset and the newer time of each setting are kept.
  */
-export type BookFileRetireRuleKind = 'repoint' | 'newer-wins' | 'survivor-wins' | 'drop' | 'primary';
+export type BookFileRetireRuleKind = 'repoint' | 'newer-wins' | 'survivor-wins' | 'drop' | 'primary' | 'follows-settings';
 
 export const BOOK_FILE_RETIRE_RULES: Readonly<Record<string, BookFileRetireRuleKind>> = {
   'books.primary_file_id': 'primary',
@@ -18,6 +20,7 @@ export const BOOK_FILE_RETIRE_RULES: Readonly<Record<string, BookFileRetireRuleK
   'reading_sessions.book_file_id': 'repoint',
   'audiobook_progress.current_file_id': 'repoint',
   'reader_preferences.book_file_id': 'survivor-wins',
+  'reader_preference_clocks.book_file_id': 'follows-settings',
   'tts_reading_position.book_file_id': 'newer-wins',
   'annotation_positions.book_file_id': 'survivor-wins',
   'bookmarks.book_file_id': 'repoint',

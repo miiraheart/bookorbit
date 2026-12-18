@@ -95,6 +95,24 @@ describe('api wrapper', () => {
     expect(calls[2]!.auth).toBe('Bearer fresh-token')
   })
 
+  it('computes the late headers again for the retry after a 401, at the moment each attempt leaves', async () => {
+    const sent: (string | null)[] = []
+    let refreshed = false
+    globalThis.fetch = vi.fn<typeof fetch>((input: RequestInfo | URL, init?: RequestInit) => {
+      if (urlOf(input).endsWith('/api/v1/auth/refresh')) {
+        refreshed = true
+        return Promise.resolve(new Response(JSON.stringify({ accessToken: 'fresh-token' }), { status: 200 }))
+      }
+      sent.push(new Headers(init?.headers).get('X-Attempt'))
+      return Promise.resolve(new Response('', { status: refreshed ? 200 : 401 }))
+    }) as never
+    setAccessToken('stale-token')
+    let attempt = 0
+
+    await api('/api/v1/reader/defaults/epub', { method: 'PATCH', headersAtSend: () => ({ 'X-Attempt': String(++attempt) }) })
+    expect(sent).toEqual(['1', '2'])
+  })
+
   it('invokes onAuthFailure when refresh itself fails', async () => {
     const fetchMock = vi.fn<typeof fetch>((input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url

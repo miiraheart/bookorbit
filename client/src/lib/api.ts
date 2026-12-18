@@ -198,11 +198,19 @@ export async function refreshAccessToken(): Promise<string> {
   return _refreshPromise
 }
 
-export async function api(input: RequestInfo | URL, init?: RequestInit & { _isRetry?: boolean }): Promise<Response> {
+export interface ApiInit extends RequestInit {
+  /** Headers computed when each attempt leaves, after any token refresh, such as the client's clock at sending. */
+  headersAtSend?: () => Record<string, string>
+}
+
+export async function api(input: RequestInfo | URL, init?: ApiInit & { _isRetry?: boolean }): Promise<Response> {
   const isRetry = init?._isRetry
-  const { _isRetry: _, ...rest } = init ?? {}
+  const { _isRetry: _, headersAtSend, ...rest } = init ?? {}
   if (!isRetry) await ensureFreshToken()
-  const res = await rawFetch(input, rest)
+  const res = await rawFetch(
+    input,
+    headersAtSend ? { ...rest, headers: { ...Object.fromEntries(new Headers(rest.headers)), ...headersAtSend() } } : rest,
+  )
 
   if (res.status !== 401) return res
   _sawAuthFailure = true
@@ -221,5 +229,5 @@ export async function api(input: RequestInfo | URL, init?: RequestInit & { _isRe
     throw new Error('Session expired')
   }
 
-  return api(input, { ...rest, _isRetry: true })
+  return api(input, { ...rest, headersAtSend, _isRetry: true })
 }

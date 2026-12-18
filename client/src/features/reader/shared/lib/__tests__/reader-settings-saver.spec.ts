@@ -5,10 +5,12 @@ vi.mock('@/lib/api', () => ({ api: apiMock }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 
 import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
+import { serverNow } from '../server-clock'
 import { mergePatches } from '../reader-settings-queue'
+import { applyTimedChange, applyTimedReset, emptyOrderedSettings } from '@bookorbit/types'
 import { readerSettingsStorage } from '../reader-settings-storage'
 import { readerSettingsScope } from '../reader-settings-scope'
-import { json } from './fake-reader-server'
+import { json, sentChange } from './fake-reader-server'
 
 const PATH = '/api/v1/reader/preferences/5'
 const DEFAULTS_PATH = '/api/v1/reader/defaults/epub'
@@ -16,7 +18,7 @@ const AT = 1_000
 const failed = () => new TypeError('Failed to fetch')
 
 function sentBodies() {
-  return apiMock.mock.calls.map(([, init]) => (init?.body ? (JSON.parse(String(init.body)) as unknown) : null))
+  return apiMock.mock.calls.map(([path, init]) => sentChange(path, init).body)
 }
 
 describe('mergePatches', () => {
@@ -387,17 +389,20 @@ function fillableStorage() {
 }
 
 /** What the server holds after the sent requests, applied in order like the real one does. */
+/**
+ * What the server holds after the sent requests, in the order they arrived, kept as the real server
+ * keeps them: per setting the change with the latest time, a reset at its own time.
+ */
 function serverAfterSends(): Record<string, unknown> {
-  let row: Record<string, unknown> = {}
-  for (const [, init] of apiMock.mock.calls) {
-    if (init?.method === 'DELETE') row = {}
+  let row = emptyOrderedSettings()
+  for (const [path, init] of apiMock.mock.calls) {
+    if (init?.method === 'DELETE') row = applyTimedReset(row, Number(new URL(path, 'http://reader.test').searchParams.get('changedAt')))
     else if (init?.body) {
-      const body = JSON.parse(String(init.body)) as { set: Record<string, unknown>; unset?: string[] }
-      row = Object.fromEntries(Object.entries(row).filter(([key]) => !body.unset?.includes(key)))
-      Object.assign(row, body.set)
+      const body = JSON.parse(String(init.body)) as { set: Record<string, unknown>; unset?: string[]; times: Record<string, number> }
+      row = applyTimedChange(row, { set: body.set, unset: body.unset ?? [], times: body.times })
     }
   }
-  return row
+  return row.settings
 }
 
 describe('an older change one tab could not store, and a newer one another tab stored', () => {
@@ -419,6 +424,16 @@ describe('an older change one tab could not store, and a newer one another tab s
 
     expect(serverAfterSends()).toEqual({ fontSize: 26 })
     b.reset()
+  })
+
+  it('keeps a change made right after a reset in the same millisecond, as the reader made it after', async () => {
+    const saver = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    apiMock.mockResolvedValue(json({}))
+    vi.setSystemTime(1_000)
+    saver.remove()
+    saver.patch({ lineHeight: 2 })
+    await saver.flush()
+    expect(serverAfterSends()).toEqual({ lineHeight: 2 })
   })
 
   it('does not let an older reset wipe the newer change', async () => {
@@ -465,7 +480,7 @@ describe('an older change one tab could not store, and a newer one another tab s
 })
 
 describe('a stored change sent while the storage refused to mark it on its way', () => {
-  it('is not sent again when another tab folds a change into it meanwhile', async () => {
+  it('changes nothing on the server when sent again with a change another tab folded into it meanwhile', async () => {
     const b = await secondTab(6, DEFAULTS_PATH)
     const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
     const storage = fillableStorage()
@@ -485,7 +500,12 @@ describe('a stored change sent while the storage refused to mark it on its way',
     await b.saver.flush()
     storage.restore()
 
-    expect(sentBodies()).toEqual([{ set: { fontSize: 20 } }, { set: { lineHeight: 2 } }])
+    expect(serverAfterSends()).toEqual({ fontSize: 20, lineHeight: 2 })
+    const fontSizeTimes = apiMock.mock.calls.flatMap(([, init]) => {
+      const times = (JSON.parse(String(init?.body ?? '{}')) as { times?: Record<string, number> }).times ?? {}
+      return 'fontSize' in times ? [times.fontSize] : []
+    })
+    expect(new Set(fontSizeTimes)).toEqual(new Set([1_000]))
     b.reset()
   })
 })
@@ -521,5 +541,65 @@ describe('a save the server refuses', () => {
     saver.patch({ fontSize: 20 })
     await expect(saver.flush()).resolves.toBe(false)
     expect(saver.pending()).toEqual([])
+  })
+})
+
+describe('the time a change is stamped with', () => {
+  it('is this device clock, said so when the request leaves, until the server has answered once; then the server clock', async () => {
+    vi.setSystemTime(5_000)
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    apiMock.mockResolvedValueOnce(json({}, 200, { 'X-Server-Time': '905000' }))
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    const [, first] = apiMock.mock.calls[0] as [string, RequestInit & { headersAtSend?: () => Record<string, string> }]
+    expect(JSON.parse(String(first.body)).times).toEqual({ fontSize: 5_000 })
+    expect(first.headersAtSend?.()).toEqual({ 'X-Sent-At': '5000' })
+
+    apiMock.mockResolvedValue(json({}))
+    vi.setSystemTime(6_000)
+    saver.patch({ fontSize: 22 })
+    await saver.flush()
+    const [, second] = apiMock.mock.calls[1] as [string, RequestInit & { headersAtSend?: () => Record<string, string> }]
+    expect(JSON.parse(String(second.body)).times).toEqual({ fontSize: 906_000 })
+    expect(second.headersAtSend?.()).toEqual({})
+  })
+})
+
+describe('a change queued before changes said which clock they were stamped on', () => {
+  it('is sent as stamped on this device clock, with the time the request leaves', async () => {
+    const storage = readerSettingsStorage(3, true)
+    storage.write(storage.pendingKey(PATH), { inFlight: null, queue: [{ kind: 'patch', set: { fontSize: 20 }, at: Date.now() - 1_000 }] })
+    apiMock.mockResolvedValue(json({}))
+    await readerSettingsSaver(storage, PATH).flush()
+    const [, init] = apiMock.mock.calls[0] as [string, RequestInit & { headersAtSend?: () => Record<string, string> }]
+    expect(Object.keys(init.headersAtSend?.() ?? {})).toEqual(['X-Sent-At'])
+  })
+})
+
+describe('the server clock measured from a save', () => {
+  it('counts the round trip from when the request left, not from before a token refresh', async () => {
+    vi.setSystemTime(1_000)
+    apiMock.mockImplementationOnce(async (_path, init) => {
+      vi.setSystemTime(6_000)
+      ;(init as { headersAtSend?: () => Record<string, string> }).headersAtSend?.()
+      vi.setSystemTime(6_100)
+      return json({}, 200, { 'X-Server-Time': '1000050' })
+    })
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    expect(serverNow().at).toBe(1_000_050 + 50)
+  })
+})
+
+describe('a timed reset', () => {
+  it('hands on what the server kept, a newer change from elsewhere included', async () => {
+    apiMock.mockResolvedValue(json({ settings: { lineHeight: 2 } }, 200))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    const kept: unknown[] = []
+    saver.onKept((settings) => kept.push(settings))
+    saver.remove()
+    await saver.flush()
+    expect(kept).toEqual([{ lineHeight: 2 }])
   })
 })

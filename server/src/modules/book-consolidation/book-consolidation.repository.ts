@@ -904,6 +904,7 @@ export class BookConsolidationRepository {
         and y.user_id = x.user_id and y.device = x.device and y.device_id = x.device_id and x.updated_at > y.updated_at
     `);
     await tx.execute(sql`update koreader_device_progress set book_file_id = ${w} where book_file_id = ${l}`);
+    await this.retireSettingsClock(tx, l, w);
     await survivorWins(sql`reader_preferences`, sql`y.user_id = x.user_id`);
     await survivorWins(
       sql`koreader_page_stats`,
@@ -927,6 +928,41 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update story_guide_imports set file_id = ${w} where file_id = ${l}`);
     await tx.execute(sql`delete from kobo_device_deliveries where source_file_id = ${l}`);
     await deleteBookFilesWithHashInvalidation(tx, eq(schema.bookFiles.id, l));
+  }
+
+  /**
+   * The reader settings clock of a retired file follows its settings (`follows-settings`): it is
+   * dropped when the surviving file keeps its own settings, replaces the survivor's clock when the
+   * retired file's settings move over, and when neither file has settings the later reset and the
+   * newer time of each setting are kept. Runs before `reader_preferences` moves.
+   */
+  private async retireSettingsClock(tx: ConsolidationTx, l: number, w: number): Promise<void> {
+    const settingsOn = (file: number, alias: SQL) =>
+      sql`exists (select 1 from reader_preferences p where p.book_file_id = ${file} and p.user_id = ${alias}.user_id)`;
+    await tx.execute(sql`delete from reader_preference_clocks x where x.book_file_id = ${l} and ${settingsOn(w, sql`x`)}`);
+    await tx.execute(sql`
+      delete from reader_preference_clocks y
+      where y.book_file_id = ${w} and ${settingsOn(l, sql`y`)} and not ${settingsOn(w, sql`y`)}
+    `);
+    await tx.execute(sql`
+      update reader_preference_clocks y set
+        reset_at = greatest(y.reset_at, x.reset_at),
+        key_times = (
+          select coalesce(jsonb_object_agg(key, newest), '{}'::jsonb)
+          from (
+            select key, max(value::bigint) as newest
+            from (select * from jsonb_each_text(y.key_times) union all select * from jsonb_each_text(x.key_times)) times
+            group by key
+          ) merged
+        )
+      from reader_preference_clocks x
+      where y.book_file_id = ${w} and x.book_file_id = ${l} and y.user_id = x.user_id
+    `);
+    await tx.execute(sql`
+      delete from reader_preference_clocks x
+      where x.book_file_id = ${l} and exists (select 1 from reader_preference_clocks y where y.book_file_id = ${w} and y.user_id = x.user_id)
+    `);
+    await tx.execute(sql`update reader_preference_clocks set book_file_id = ${w} where book_file_id = ${l}`);
   }
 
   /** Raw access for checks that read one value. */

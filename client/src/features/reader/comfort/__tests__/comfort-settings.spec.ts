@@ -11,6 +11,7 @@ vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: 
 import { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import { flushReaderSettingsSaves, resetReaderSettingsSavers } from '../../shared/lib/reader-settings-saver'
 import { sanitizeEpubComfortSettings } from '../../shared/lib/sanitize-epub-comfort'
+import { sentChange } from '../../shared/lib/__tests__/fake-reader-server'
 import { useReaderState } from '../../epub/composables/useReaderState'
 import { pickComfort } from '../lib/pick-comfort'
 
@@ -21,7 +22,7 @@ const calm: CustomReaderTheme = { id: 'calm-1', name: 'Calm', bg: '#f4efe4', fg:
 function patchCalls(path: string) {
   return apiMock.mock.calls
     .filter(([url, init]) => url === path && (init as RequestInit | undefined)?.method === 'PATCH')
-    .map(([, init]) => JSON.parse(String((init as RequestInit).body)) as { set: Record<string, unknown> })
+    .map(([url, init]) => sentChange(url as string, init as RequestInit).body as { set: Record<string, unknown> })
 }
 
 beforeEach(() => {

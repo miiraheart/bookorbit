@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { i18n } from '@/i18n'
@@ -57,6 +57,20 @@ function signedInAs(currentId: () => number | null) {
   }
 }
 
+/** Keeps following what the server kept after this screen's saves; the last follow is dropped when the screen goes. */
+function serverCopies() {
+  let stops: (() => void)[] = []
+  const stop = () => {
+    for (const unfollow of stops) unfollow()
+    stops = []
+  }
+  if (getCurrentScope()) onScopeDispose(stop)
+  return (follows: (() => void)[]) => {
+    stop()
+    stops = follows
+  }
+}
+
 /** Before the first read with sync on, sends what this device still holds for any book or format of the account. */
 function sendLeftovers(account: Account) {
   if (account.sync) sendLeftoverReaderSettings(readerSettingsStorage(account.id, account.sync))
@@ -95,10 +109,13 @@ export function useReaderSettings(bookFileId: number, format: string) {
     isCustomized.value = value !== null && Object.keys(value).length > 0
   }
 
+  const follow = serverCopies()
+
   /** Never throws: when the server cannot be reached the book opens with what this device knows. */
   async function load() {
     setBookDelta(book().readLocal())
     defaultSettings.value = defaults().readLocal()
+    follow([book().onServerCopy(setBookDelta), defaults().onServerCopy((value) => (defaultSettings.value = value))])
     if (syncEnabled.value) await syncFromDb()
   }
 
@@ -181,10 +198,13 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
   const sameAccount = signedInAs(() => user.value?.id ?? null)
   const scope = () => defaultsScope(account(), group)
 
+  const follow = serverCopies()
+
   /** Never throws: when the server cannot be reached the page shows what this device knows. */
   async function load() {
     const copy = scope()
     settings.value = copy.readLocal() as T | null
+    follow([copy.onServerCopy((value) => (settings.value = value as T | null))])
     if (!syncEnabled.value) return
     const stillSignedIn = sameAccount()
     sendLeftovers(account())

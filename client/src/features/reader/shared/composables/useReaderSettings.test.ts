@@ -2,13 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { CBX_READER_DEFAULTS, READER_GROUP_DEFAULTS, type PdfReaderSettings } from '@bookorbit/types'
 
+import { sentChange } from '../lib/__tests__/fake-reader-server'
+
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 
 /** The JSON body of a recorded `api()` call, so an assertion can read what was actually sent. */
 function sentBody(call = 0): Record<string, unknown> {
-  const init = apiMock.mock.calls[call]?.[1] as RequestInit | undefined
-  return JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+  const [path, init] = apiMock.mock.calls[call] as [string, RequestInit | undefined]
+  return sentChange(path, init).body ?? {}
 }
 
 const toastMock = vi.hoisted(() => ({
@@ -406,7 +408,7 @@ describe('useReaderSettings - updateBookSettings with keys to drop', () => {
     const patch = apiMock.mock.calls.find(
       ([url, init]) => String(url).includes(`/preferences/${BOOK_FILE_ID}`) && (init as RequestInit)?.method === 'PATCH',
     )
-    expect(JSON.parse((patch![1] as RequestInit).body as string)).toEqual({ set: { isDark: true }, unset: ['themeName'] })
+    expect(sentChange(patch![0] as string, patch![1] as RequestInit).body).toEqual({ set: { isDark: true }, unset: ['themeName'] })
   })
 })
 
@@ -440,7 +442,10 @@ describe('useReaderSettings - resetBookSettings', () => {
     s.resetBookSettings()
 
     await flushReaderSettingsSaves()
-    expect(apiMock).toHaveBeenCalledWith(`/api/v1/reader/preferences/${BOOK_FILE_ID}`, expect.objectContaining({ method: 'DELETE' }))
+    expect(apiMock).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`^/api/v1/reader/preferences/${BOOK_FILE_ID}\\?changedAt=\\d+$`)),
+      expect.objectContaining({ method: 'DELETE' }),
+    )
   })
 })
 
@@ -510,7 +515,10 @@ describe('useReaderSettings - resetDefaultSettings', () => {
     s.resetDefaultSettings()
 
     await flushReaderSettingsSaves()
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/reader/defaults/epub', expect.objectContaining({ method: 'DELETE' }))
+    expect(apiMock).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/reader\/defaults\/epub\?changedAt=\d+$/),
+      expect.objectContaining({ method: 'DELETE' }),
+    )
   })
 
   it('does not call api() when sync is disabled', () => {
@@ -761,7 +769,10 @@ describe('useReaderDefaultSettings - reset', () => {
     s.reset()
 
     await flushReaderSettingsSaves()
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/reader/defaults/epub', expect.objectContaining({ method: 'DELETE' }))
+    expect(apiMock).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/reader\/defaults\/epub\?changedAt=\d+$/),
+      expect.objectContaining({ method: 'DELETE' }),
+    )
   })
 
   it('does not call api() when sync is disabled', () => {

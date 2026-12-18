@@ -12,6 +12,7 @@ import {
   audiobookProgress,
   bookmarks,
   readerPreferences,
+  readerPreferenceClocks,
   readingAttempts,
   readingSessions,
   userReadingDailyStats,
@@ -38,6 +39,7 @@ const cascadeIndexCases = [
   ['annotation book', annotations, ['book_id']],
   ['annotation position book file', annotationPositions, ['book_file_id']],
   ['reader preferences book file', readerPreferences, ['book_file_id']],
+  ['reader settings clock book file', readerPreferenceClocks, ['book_file_id']],
   ['StoryGraph state book', storygraphBookState, ['book_id']],
   ['story edit book', storyEdits, ['book_id']],
 ] as const;

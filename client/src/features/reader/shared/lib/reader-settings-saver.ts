@@ -1,7 +1,8 @@
 import { toast } from 'vue-sonner'
-import { api } from '@/lib/api'
 import { i18n } from '@/i18n'
 import { sharedQueue, type PatchOp, type SaveOp } from './reader-settings-queue'
+import { sendSaveOp } from './reader-settings-send'
+import { forgetServerTime, serverNow } from './server-clock'
 import type { ReaderSettingsStorage } from './reader-settings-storage'
 
 /** Slider drags and quick taps settle into one request sent this long after the last change. */
@@ -12,9 +13,6 @@ export const PENDING_SAVE_WAIT_MS = 3_000
 
 /** Waits before trying a failed save again: the last one repeats until the save goes through. */
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000]
-const MAX_RETRY_AFTER_MS = 10 * 60_000
-
-type SendResult = { kind: 'saved' } | { kind: 'rejected' } | { kind: 'retry'; afterMs: number | null }
 
 export interface ReaderSettingsSaver {
   patch: (set: Record<string, unknown>, unset?: string[]) => void
@@ -29,6 +27,11 @@ export interface ReaderSettingsSaver {
   revision: () => number
   /** Moves on every write to the stored queue, from any tab. */
   saves: () => number
+  /**
+   * Called with what the server kept after a timed change, once nothing else is pending for this
+   * address: a change the server dropped as older than one from elsewhere does not linger here.
+   */
+  onKept: (listener: (settings: Record<string, unknown> | null) => void) => () => void
 }
 
 const savers = new Map<string, ReaderSettingsSaver & { stop: () => void }>()
@@ -44,45 +47,20 @@ function reportFailure() {
   toast.error(i18n.global.t('reader.toast.settingsSaveFailed'))
 }
 
-function retryAfterMs(res: Response): number | null {
-  const header = res.headers?.get?.('Retry-After')
-  if (!header) return null
-  const seconds = Number(header)
-  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now()
-  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_RETRY_AFTER_MS) : null
-}
+/** The last time given out on each clock, so two changes made in one millisecond keep their order. */
+const lastStamp = { device: -Infinity, server: -Infinity }
 
-// The defaults address takes no `unset`, so it is only sent when there is something to drop.
-function patchBody(op: PatchOp) {
-  return op.unset && op.unset.length > 0 ? { set: op.set, unset: op.unset } : { set: op.set }
-}
-
-// Sends only what changed.
-//
-// These used to PUT the whole object. PUT replaces the stored row, so a write from here threw
-// away every field another client had set since this page loaded: the iOS reader owns the look
-// fields and keeps the layout fields on the device, and a full snapshot from this tab silently
-// reverted whatever it had just changed. PATCH merges field by field on the server, so two
-// clients editing different fields no longer race over the whole row.
-async function send(path: string, op: SaveOp, keepalive: boolean, signal: AbortSignal): Promise<SendResult> {
-  let res: Response
-  try {
-    res =
-      op.kind === 'patch'
-        ? await api(path, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patchBody(op)),
-            keepalive,
-            signal,
-          })
-        : await api(path, { method: 'DELETE', keepalive, signal })
-  } catch {
-    return { kind: 'retry', afterMs: null }
-  }
-  if (res.ok || (op.kind === 'delete' && res.status === 404)) return { kind: 'saved' }
-  if (res.status >= 500 || res.status === 408 || res.status === 429) return { kind: 'retry', afterMs: retryAfterMs(res) }
-  return { kind: 'rejected' }
+/**
+ * When a change is made, on the server's clock once it is known. Each time is later than the one
+ * before it from this tab: a reset and a change made right after it in the same millisecond would
+ * otherwise tie, and a tie goes to the reset.
+ */
+function stamp(): { at: number; serverClock?: true } {
+  const { at: now, onDevice } = serverNow()
+  const clock = onDevice ? 'device' : 'server'
+  const at = Math.max(now, lastStamp[clock] + 1)
+  lastStamp[clock] = at
+  return onDevice ? { at } : { at, serverClock: true }
 }
 
 /** Tabs of one account share the stored queue, so only one of them sends from it at a time. */
@@ -130,7 +108,7 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
         shared.takeUnstored()
         sendingUnstored = op
       }
-      const result = await send(path, op, keepalive, signal)
+      const result = await sendSaveOp(path, op, keepalive, signal)
       sendingUnstored = null
       if (result.kind === 'retry') {
         // Unmarked and still stored, it is first in the stored queue already.
@@ -143,6 +121,7 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       shared.settle(op)
       // A read made while this was on its way may hold the value from before it.
       revision++
+      if (result.kind === 'saved' && result.kept !== undefined && pending().length === 0) for (const listener of keptListeners) listener(result.kept)
       failures = 0
       if (result.kind === 'rejected') {
         refused = true
@@ -166,6 +145,13 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
     return flush(keepalive)
   }
 
+  const keptListeners = new Set<(settings: Record<string, unknown> | null) => void>()
+
+  function pending(): SaveOp[] {
+    const current = shared.read()
+    return [current.inFlight, sendingUnstored, ...current.queue].filter((op): op is SaveOp => op !== null)
+  }
+
   function change(op: SaveOp, delay: number) {
     if (!alive()) return
     revision++
@@ -177,12 +163,11 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
     patch(set: Record<string, unknown>, unset: string[] = []) {
       const dropped = unset.filter((name) => !Object.hasOwn(set, name))
       if (Object.keys(set).length === 0 && dropped.length === 0) return
-      const op: PatchOp =
-        dropped.length > 0 ? { kind: 'patch', set: { ...set }, unset: dropped, at: Date.now() } : { kind: 'patch', set: { ...set }, at: Date.now() }
+      const op: PatchOp = { kind: 'patch', set: { ...set }, ...(dropped.length > 0 ? { unset: dropped } : {}), ...stamp() }
       change(op, SAVE_DELAY_MS)
     },
     remove() {
-      change({ kind: 'delete', at: Date.now() }, 0)
+      change({ kind: 'delete', ...stamp() }, 0)
     },
     flush: flushAfterRunning,
     flushBeforeRead() {
@@ -190,9 +175,10 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       const gaveUp = new Promise<boolean>((resolve) => (wait = setTimeout(() => resolve(false), PENDING_SAVE_WAIT_MS)))
       return Promise.race([flushAfterRunning(), gaveUp]).finally(() => clearTimeout(wait))
     },
-    pending() {
-      const current = shared.read()
-      return [current.inFlight, sendingUnstored, ...current.queue].filter((op): op is SaveOp => op !== null)
+    pending,
+    onKept(listener: (settings: Record<string, unknown> | null) => void) {
+      keptListeners.add(listener)
+      return () => keptListeners.delete(listener)
     },
     revision: () => revision,
     saves: shared.saves,
@@ -242,6 +228,9 @@ export function resetReaderSettingsSavers(): void {
   savers.clear()
   sweptPrefixes.clear()
   failureShown = false
+  forgetServerTime()
+  lastStamp.device = -Infinity
+  lastStamp.server = -Infinity
 }
 
 if (typeof window !== 'undefined') {

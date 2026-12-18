@@ -1,22 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SQL, and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
+import type { StoredInOrder, WrittenInOrder } from './reader-settings-ordering';
 
 type Db = NodePgDatabase<typeof schema>;
-
-/** A parameterised `text[]` literal, so `jsonb - text[]` never interpolates a key. */
-function textArray(values: string[]): SQL {
-  if (values.length === 0) {
-    return sql`ARRAY[]::text[]`;
-  }
-  return sql`ARRAY[${sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  )}]::text[]`;
-}
 
 @Injectable()
 export class ReaderPreferencesRepository {
@@ -28,56 +18,49 @@ export class ReaderPreferencesRepository {
     });
   }
 
-  async upsertPreference(userId: number, bookFileId: number, settings: Record<string, unknown>) {
-    const now = new Date();
-    await this.db
-      .insert(schema.readerPreferences)
-      .values({ userId, bookFileId, settings, updatedAt: now })
-      .onConflictDoUpdate({
-        target: [schema.readerPreferences.userId, schema.readerPreferences.bookFileId],
-        set: { settings, updatedAt: now },
-      });
-  }
-
   /**
-   * Merges `set` into the stored per-book row and drops every key in `unset`, in one statement so
-   * a concurrent patch cannot lose a field to a read-modify-write. A row left with no keys is
-   * deleted, because an empty row and an absent row mean the same thing to every reader.
-   *
-   * Never `jsonb_strip_nulls`: a null `fontFamily` is the value "use the book's own font", not an
-   * absent key.
+   * One save of a book's settings, in the order the changes were made. The clock row is created if
+   * missing and locked first, so two saves of the same book (one may be a reset) run one after the
+   * other even when neither row exists yet. `decide` gets what is stored and returns what to keep.
    */
-  async patchPreference(userId: number, bookFileId: number, set: Record<string, unknown>, unset: string[]) {
-    const now = new Date();
-    const patch = JSON.stringify(set);
-    const removed = textArray(unset);
-
-    await this.db
-      .insert(schema.readerPreferences)
-      .values({ userId, bookFileId, settings: sql`${patch}::jsonb`, updatedAt: now })
-      .onConflictDoUpdate({
-        target: [schema.readerPreferences.userId, schema.readerPreferences.bookFileId],
-        set: {
-          settings: sql`(${schema.readerPreferences.settings} - ${removed}) || ${patch}::jsonb`,
-          updatedAt: now,
-        },
+  async savePreferenceInOrder(userId: number, bookFileId: number, decide: (stored: StoredInOrder) => WrittenInOrder): Promise<WrittenInOrder> {
+    return this.db.transaction(async (tx) => {
+      // The book file first, as a duplicate file merge locks it before the clock rows: the same order,
+      // so a save and a merge of the same file wait for each other instead of deadlocking.
+      await tx.execute(sql`select 1 from ${schema.bookFiles} where ${schema.bookFiles.id} = ${bookFileId} for key share`);
+      const [clock] = await tx
+        .insert(schema.readerPreferenceClocks)
+        .values({ userId, bookFileId })
+        .onConflictDoUpdate({
+          target: [schema.readerPreferenceClocks.userId, schema.readerPreferenceClocks.bookFileId],
+          set: { userId: sql`excluded.user_id` },
+        })
+        .returning({ resetAt: schema.readerPreferenceClocks.resetAt, keyTimes: schema.readerPreferenceClocks.keyTimes });
+      const where = and(eq(schema.readerPreferences.userId, userId), eq(schema.readerPreferences.bookFileId, bookFileId));
+      const row = await tx.query.readerPreferences.findFirst({ where });
+      const next = decide({
+        settings: (row?.settings as Record<string, unknown> | undefined) ?? null,
+        rowChangedAt: row ? row.updatedAt.getTime() : null,
+        clock: { resetAt: clock!.resetAt, keyTimes: clock!.keyTimes },
       });
 
-    await this.db
-      .delete(schema.readerPreferences)
-      .where(
-        and(
-          eq(schema.readerPreferences.userId, userId),
-          eq(schema.readerPreferences.bookFileId, bookFileId),
-          sql`${schema.readerPreferences.settings} = '{}'::jsonb`,
-        ),
-      );
-  }
-
-  async deletePreference(userId: number, bookFileId: number) {
-    await this.db
-      .delete(schema.readerPreferences)
-      .where(and(eq(schema.readerPreferences.userId, userId), eq(schema.readerPreferences.bookFileId, bookFileId)));
+      if (next.settings === null) await tx.delete(schema.readerPreferences).where(where);
+      else {
+        const now = new Date();
+        await tx
+          .insert(schema.readerPreferences)
+          .values({ userId, bookFileId, settings: next.settings, updatedAt: now })
+          .onConflictDoUpdate({
+            target: [schema.readerPreferences.userId, schema.readerPreferences.bookFileId],
+            set: { settings: next.settings, updatedAt: now },
+          });
+      }
+      await tx
+        .update(schema.readerPreferenceClocks)
+        .set({ resetAt: next.clock.resetAt, keyTimes: next.clock.keyTimes })
+        .where(and(eq(schema.readerPreferenceClocks.userId, userId), eq(schema.readerPreferenceClocks.bookFileId, bookFileId)));
+      return next;
+    });
   }
 
   async findAllDefaults(userId: number) {
@@ -86,42 +69,41 @@ export class ReaderPreferencesRepository {
     });
   }
 
-  async upsertDefault(userId: number, formatGroup: string, settings: Record<string, unknown>) {
-    const now = new Date();
-    await this.db
-      .insert(schema.readerDefaultPreferences)
-      .values({ userId, formatGroup, settings, updatedAt: now })
-      .onConflictDoUpdate({
-        target: [schema.readerDefaultPreferences.userId, schema.readerDefaultPreferences.formatGroup],
-        set: { settings, updatedAt: now },
+  /** The same for the default settings of a format. */
+  async saveDefaultInOrder(userId: number, formatGroup: string, decide: (stored: StoredInOrder) => WrittenInOrder): Promise<WrittenInOrder> {
+    return this.db.transaction(async (tx) => {
+      const [clock] = await tx
+        .insert(schema.readerDefaultClocks)
+        .values({ userId, formatGroup })
+        .onConflictDoUpdate({
+          target: [schema.readerDefaultClocks.userId, schema.readerDefaultClocks.formatGroup],
+          set: { userId: sql`excluded.user_id` },
+        })
+        .returning({ resetAt: schema.readerDefaultClocks.resetAt, keyTimes: schema.readerDefaultClocks.keyTimes });
+      const where = and(eq(schema.readerDefaultPreferences.userId, userId), eq(schema.readerDefaultPreferences.formatGroup, formatGroup));
+      const row = await tx.query.readerDefaultPreferences.findFirst({ where });
+      const next = decide({
+        settings: (row?.settings as Record<string, unknown> | undefined) ?? null,
+        rowChangedAt: row ? row.updatedAt.getTime() : null,
+        clock: { resetAt: clock!.resetAt, keyTimes: clock!.keyTimes },
       });
-  }
 
-  /**
-   * Merges `set` into the stored defaults row in one statement. The built-in defaults are folded
-   * in underneath so the row stays a full object: the web client reads defaults as a complete
-   * settings struct, and a client that owns only some of the fields must not leave holes for it.
-   */
-  async patchDefault(userId: number, formatGroup: string, builtinDefaults: Record<string, unknown>, set: Record<string, unknown>) {
-    const now = new Date();
-    const builtin = JSON.stringify(builtinDefaults);
-    const patch = JSON.stringify(set);
-
-    await this.db
-      .insert(schema.readerDefaultPreferences)
-      .values({ userId, formatGroup, settings: sql`${builtin}::jsonb || ${patch}::jsonb`, updatedAt: now })
-      .onConflictDoUpdate({
-        target: [schema.readerDefaultPreferences.userId, schema.readerDefaultPreferences.formatGroup],
-        set: {
-          settings: sql`(${builtin}::jsonb || ${schema.readerDefaultPreferences.settings}) || ${patch}::jsonb`,
-          updatedAt: now,
-        },
-      });
-  }
-
-  async deleteDefault(userId: number, formatGroup: string) {
-    await this.db
-      .delete(schema.readerDefaultPreferences)
-      .where(and(eq(schema.readerDefaultPreferences.userId, userId), eq(schema.readerDefaultPreferences.formatGroup, formatGroup)));
+      if (next.settings === null) await tx.delete(schema.readerDefaultPreferences).where(where);
+      else {
+        const now = new Date();
+        await tx
+          .insert(schema.readerDefaultPreferences)
+          .values({ userId, formatGroup, settings: next.settings, updatedAt: now })
+          .onConflictDoUpdate({
+            target: [schema.readerDefaultPreferences.userId, schema.readerDefaultPreferences.formatGroup],
+            set: { settings: next.settings, updatedAt: now },
+          });
+      }
+      await tx
+        .update(schema.readerDefaultClocks)
+        .set({ resetAt: next.clock.resetAt, keyTimes: next.clock.keyTimes })
+        .where(and(eq(schema.readerDefaultClocks.userId, userId), eq(schema.readerDefaultClocks.formatGroup, formatGroup)));
+      return next;
+    });
   }
 }
