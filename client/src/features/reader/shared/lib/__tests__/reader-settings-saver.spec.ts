@@ -92,6 +92,37 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
+describe('a copy made while sync was off, of keys this device creates', () => {
+  it('sends up the keys the server lacks as created, and takes the server copy of the others', async () => {
+    const storage = readerSettingsStorage(8, false)
+    const local = readerSettingsScope<Record<string, unknown>>({
+      storage,
+      key: 'reader:u8:custom-themes',
+      path: '/api/v1/reader/custom-themes',
+      sanitize: (raw) => raw as Record<string, unknown>,
+      localOnlyWins: false,
+      createsKeys: true,
+    })
+    local.change({ 'a-1': { name: 'Mine' }, 'b-1': { name: 'Old' } }, { 'a-1': { name: 'Mine' } }, false)
+
+    const synced = readerSettingsStorage(8, true)
+    const scope = readerSettingsScope<Record<string, unknown>>({
+      storage: synced,
+      key: 'reader:u8:custom-themes',
+      path: '/api/v1/reader/custom-themes',
+      sanitize: (raw) => raw as Record<string, unknown>,
+      localOnlyWins: false,
+      createsKeys: true,
+    })
+    apiMock.mockResolvedValue(json({ settings: {} }))
+    const merged = scope.reconcile({ 'b-1': { name: 'Server' } }, scope.readLocal(), scope.mark())
+    expect(merged).toEqual({ 'a-1': { name: 'Mine' }, 'b-1': { name: 'Server' } })
+    await flushReaderSettingsSaves()
+    const sent = apiMock.mock.calls.map(([path, init]) => sentChange(path, init).body)
+    expect(sent).toEqual([expect.objectContaining({ set: { 'a-1': { name: 'Mine' } }, createOnly: ['a-1'] })])
+  })
+})
+
 describe('a change that creates', () => {
   it('tells the server which keys it creates, and says nothing of it otherwise', async () => {
     const saver = readerSettingsSaver(readerSettingsStorage(3, true), '/api/v1/reader/custom-themes')

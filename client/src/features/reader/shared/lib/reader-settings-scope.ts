@@ -53,10 +53,22 @@ export interface ReaderSettingsScopeOptions<T> {
    * the defaults holds every field, chosen or not, so the server's copy is kept.
    */
   localOnlyWins: boolean
+  /**
+   * Keys are things this device creates (custom page colours, keyed by id): a copy made while sync
+   * was off sends up only the keys the server lacks, as created, and takes the server copy of the others.
+   */
+  createsKeys?: boolean
 }
 
 /** One stored copy of reader settings (a book's changes, or the defaults of a format) kept in step with the server. */
-export function readerSettingsScope<T extends object>({ storage, key, path, sanitize, localOnlyWins }: ReaderSettingsScopeOptions<T>) {
+export function readerSettingsScope<T extends object>({
+  storage,
+  key,
+  path,
+  sanitize,
+  localOnlyWins,
+  createsKeys = false,
+}: ReaderSettingsScopeOptions<T>) {
   const saver = readerSettingsSaver(storage, path)
 
   function store(value: T | null, localOnly: boolean) {
@@ -79,10 +91,12 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
    * server. A copy the server has never seen is sent whole, or the row this change creates there
    * would later replace it, and stays marked so until a server read merges it.
    */
-  function change(value: T, patch: Record<string, unknown>, sync: boolean, unset: string[] = []) {
+  function change(value: T, patch: Record<string, unknown>, sync: boolean, unset: string[] = [], create: string[] = []) {
     const unseen = storage.isLocalOnly(key)
     store(value, !sync || unseen)
-    if (sync) saver.patch(unseen ? (value as Record<string, unknown>) : patch, unset)
+    if (!sync) return
+    if (!unseen) saver.patch(patch, unset, create)
+    else saver.patch(value as Record<string, unknown>, unset, createsKeys ? Object.keys(value) : create)
   }
 
   function clear(sync: boolean) {
@@ -102,6 +116,14 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
     if (saver.revision() !== since.revision) return local
     if (saver.saves() !== since.saves) return readLocal()
     const pending = saver.pending()
+    if (createsKeys && local !== null && storage.isLocalOnly(key)) {
+      const server = (applyPending(remote, pending) ?? {}) as Record<string, unknown>
+      const missing = Object.fromEntries(Object.entries(local).filter(([id]) => !Object.hasOwn(server, id)))
+      if (Object.keys(missing).length > 0) saver.patch(missing, [], Object.keys(missing))
+      const merged = sanitize({ ...missing, ...server })
+      store(merged, false)
+      return merged
+    }
     if (local !== null && storage.isLocalOnly(key) && (remote === null || localOnlyWins)) {
       const merged = remote === null ? local : sanitize({ ...(applyPending(remote, pending) as object), ...local })
       saver.patch(local as Record<string, unknown>)
