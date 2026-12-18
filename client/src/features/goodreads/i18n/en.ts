@@ -124,7 +124,7 @@ export const EN = {
     downloads: '{count, plural, one {{shown} download} other {{shown} downloads}}',
     whyUnabridged: 'Not abridged, dramatized or split',
     whyLanguage: 'Same language as the audiobook',
-    swap: 'Swap ({count} matches)',
+    swap: 'Swap ({count, plural, one {# match} other {# matches}})',
     sent: 'Sent to the download client',
     failed: 'Not sent: {reason}',
     grabFailed: 'The download client did not take it',
