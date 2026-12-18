@@ -23,7 +23,7 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverRefreshStatus: mocks.refreshStatus,
   refreshDiscoverSource: mocks.refreshSource,
   testDiscoverSource: mocks.testSource,
-  startDiscoverRefresh: vi.fn(),
+  startDiscoverRefresh: vi.fn<() => Promise<unknown>>(),
 }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),

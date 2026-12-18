@@ -63,7 +63,7 @@ const TONE: Record<State, string> = {
     <Tooltip v-if="!item.coverUrl">
       <TooltipTrigger as-child>
         <span
-          class="pointer-events-auto absolute bottom-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-white/90 text-zinc-500 shadow-sm"
+          class="pointer-events-auto absolute bottom-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm"
           role="img"
           :aria-label="dt('holdings.noCover')"
           data-testid="discover-no-cover"
