@@ -19,6 +19,7 @@ The live branch is `audibox/3.12.0`. Nothing reaches it except through a pull re
 
 - Merge only with the gate green and the findings handled.
 - After a merge, every other open branch is rebased onto the live branch before more work goes into it. Branches do not sit unmerged for days.
+- Many open pull requests at once: merge them in the order `scripts/fork/merge-order-facts.py <folder>` then `scripts/fork/merge-order-plan.py <folder>` give (stacks first, migrations late and regenerated in that order, conflicts named). Run both again before each wave of merges.
 
 ## 3. Build and deploy, on the server
 
