@@ -38,6 +38,7 @@ function setup(options: { raw?: string | null; imported?: boolean; books?: numbe
       return Promise.resolve(true);
     }),
     failStale: vi.fn(() => Promise.resolve([] as Run[])),
+    heartbeat: vi.fn(() => Promise.resolve()),
   };
   const writeImport = vi.fn((plan: { pairs: unknown[]; dismissals: unknown[]; suggestions: unknown[] }) =>
     Promise.resolve({ pairs: plan.pairs.length, dismissals: plan.dismissals.length, suggestions: plan.suggestions.length }),
@@ -90,7 +91,8 @@ describe('ReadAlongIndexService', () => {
   });
 
   it('fails the run and writes nothing when the counts do not add up', async () => {
-    const raw = JSON.stringify({ version: 1, pairs: {}, dismissed: { 1001: [2002, 2002] }, suggested: {} });
+    // An unreadable list of two ebooks is kept in the old row as one entry, so the two sides disagree.
+    const raw = JSON.stringify({ version: 1, pairs: {}, dismissed: { abc: [2002, 2003] }, suggested: {} });
     const { service, runs, writeImport } = setup({ raw });
     await service.onApplicationBootstrap();
     await service.kick();
@@ -107,18 +109,31 @@ describe('ReadAlongIndexService', () => {
     expect(writeImport).not.toHaveBeenCalled();
   });
 
-  it('logs every entry of a gone audiobook whole, one line each, and imports the rest', async () => {
+  it('imports what names a gone audiobook too, for the pair prune to handle as it does today, and reports the counts as it goes', async () => {
     const gone = { ebookBookId: 2002, ebookFileId: 3002, fileHash: 'hash-gone', pairedAt: AT, pairedBy: 7, language: 'fr' };
-    const { service, runs } = setup({ raw: legacy({ 1001: { ...gone, ebookBookId: 2001 }, 1009: gone }) });
+    const { service, runs, repo, writeImport } = setup({ raw: legacy({ 1001: { ...gone, ebookBookId: 2001 }, 9999: gone }) });
     await service.onApplicationBootstrap();
     await service.kick();
     expect(runs[0]!.status).toBe('completed');
-    const skipped = logs.warn.filter((line) => line.startsWith('[read_along.import] [end] outcome=skipped'));
-    expect(skipped).toHaveLength(1);
-    expect(skipped[0]).toContain('audiobookBookId=1009');
-    expect(skipped[0]).toContain('fileHash=hash-gone');
-    expect(skipped[0]).toContain(`pairedAt=${AT}`);
-    expect(skipped[0]).toContain('language=fr');
+    expect(writeImport.mock.calls[0]![0].pairs).toHaveLength(2);
+    expect(repo.heartbeat).toHaveBeenCalledWith(1, {
+      import: { counts: expect.objectContaining({ pairs: { stored: 2, imported: 2, unreadable: 0 } }) },
+    });
+  });
+
+  it('fails a run left running by the previous process as soon as the server starts', async () => {
+    const { service, repo } = setup({ imported: true });
+    const before = Date.now();
+    await service.onApplicationBootstrap();
+    expect(repo.failStale.mock.calls[0]![0].getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('says so when a run ends after a sweep already marked it failed', async () => {
+    const { service, repo } = setup({ imported: true });
+    repo.finish.mockResolvedValueOnce(false);
+    await service.request('manual', 7);
+    await service.kick();
+    expect(logs.warn.join('\n')).toContain('index run finished after it was marked failed');
   });
 
   it('queues nothing at boot once the import is done, and a retry runs again without importing twice', async () => {

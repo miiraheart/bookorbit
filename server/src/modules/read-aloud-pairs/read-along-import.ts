@@ -1,10 +1,9 @@
 import type { ReadAlongPairSource } from '@bookorbit/types';
 
-import { parseReadAlongPairsStore, unreadableKeys, type ReadAlongPairEntry } from './read-aloud-pairs-store';
+import { parseReadAlongPairsStore, unreadableKeys } from './read-aloud-pairs-store';
 
-/** The books and users that exist now. */
+/** The users that exist now: `paired_by` is the one link of a pair that is a foreign key. */
 export interface ReadAlongImportExisting {
-  books: ReadonlySet<number>;
   users: ReadonlySet<number>;
 }
 
@@ -24,14 +23,9 @@ export interface ReadAlongImportLink {
   ebookBookId: number;
 }
 
-export type ReadAlongImportSkip =
-  | { kind: 'pair'; audiobookBookId: number; ebookBookId: number; reason: 'audiobook-gone'; entry: ReadAlongPairEntry }
-  | { kind: 'dismissal' | 'suggestion'; audiobookBookId: number; ebookBookId: number; reason: 'audiobook-gone' | 'ebook-gone' };
-
 export interface ReadAlongImportCount {
   stored: number;
   imported: number;
-  skipped: number;
   unreadable: number;
 }
 
@@ -39,96 +33,77 @@ export interface ReadAlongImportPlan {
   pairs: ReadAlongImportPair[];
   dismissals: ReadAlongImportLink[];
   suggestions: ReadAlongImportLink[];
-  skipped: ReadAlongImportSkip[];
   /** Keys of the stored row this version cannot read; they stay in the old row. */
   unreadable: string[];
   counts: { pairs: ReadAlongImportCount; dismissals: ReadAlongImportCount; suggestions: ReadAlongImportCount };
-  /** Every stored entry is imported, skipped or left unread, counted against the raw row. */
+  /** Every stored entry is imported or left unread, counted against the raw row. */
   balanced: boolean;
 }
 
 /**
  * What moving the `read_aloud_pairs_v1` row into tables would write. Pure, so the counts can be
- * checked before anything is written; the row itself is never changed. A pair whose ebook or file
- * is gone keeps their ids, as the row does today, so the hash repair and merges can follow them; a
- * gone user becomes no user. Anything naming an
- * audiobook that is gone, or a dismissal or suggestion naming a gone ebook, is skipped and reported.
+ * checked before anything is written; the row itself is never changed. Every entry it can read is
+ * imported as it is, a deleted or merged book's included: the pair prune moves or removes those
+ * afterwards, as it does today. A user who is gone becomes no user.
  */
 export function planReadAlongImport(raw: string | null | undefined, existing: ReadAlongImportExisting): ReadAlongImportPlan {
   const store = parseReadAlongPairsStore(raw);
-  const plan: ReadAlongImportPlan = {
-    pairs: [],
-    dismissals: [],
-    suggestions: [],
-    skipped: [],
-    unreadable: unreadableKeys(store),
-    counts: { pairs: emptyCount(), dismissals: emptyCount(), suggestions: emptyCount() },
-    balanced: false,
-  };
-
+  const unreadable = unreadableKeys(store);
+  const pairs: ReadAlongImportPair[] = [];
   for (const [key, entry] of Object.entries(store.pairs)) {
-    const audiobookBookId = Number(key);
-    if (!existing.books.has(audiobookBookId)) {
-      plan.skipped.push({ kind: 'pair', audiobookBookId, ebookBookId: entry.ebookBookId, reason: 'audiobook-gone', entry });
+    const pairedAt = new Date(entry.pairedAt);
+    if (Number.isNaN(pairedAt.getTime())) {
+      unreadable.push(key);
       continue;
     }
-    plan.pairs.push({
-      audiobookBookId,
+    pairs.push({
+      audiobookBookId: Number(key),
       ebookBookId: entry.ebookBookId,
       ebookFileId: entry.ebookFileId,
       ebookFileHash: entry.fileHash,
       language: entry.language ?? null,
       source: entry.source ?? 'manual',
       pairedBy: entry.pairedBy !== null && existing.users.has(entry.pairedBy) ? entry.pairedBy : null,
-      pairedAt: new Date(entry.pairedAt),
+      pairedAt,
     });
   }
-  for (const [field, kind, rows] of [
-    ['dismissed', 'dismissal', plan.dismissals],
-    ['suggested', 'suggestion', plan.suggestions],
-  ] as const) {
-    for (const [key, ebookIds] of Object.entries(store[field])) {
-      const audiobookBookId = Number(key);
-      for (const ebookBookId of ebookIds) {
-        const reason = !existing.books.has(audiobookBookId) ? 'audiobook-gone' : !existing.books.has(ebookBookId) ? 'ebook-gone' : null;
-        if (reason) plan.skipped.push({ kind, audiobookBookId, ebookBookId, reason });
-        else rows.push({ audiobookBookId, ebookBookId });
-      }
-    }
-  }
+  const links = (lists: Record<string, number[]>): ReadAlongImportLink[] =>
+    Object.entries(lists).flatMap(([key, ebookIds]) => ebookIds.map((ebookBookId) => ({ audiobookBookId: Number(key), ebookBookId })));
+  const dismissals = links(store.dismissed);
+  const suggestions = links(store.suggested);
 
   const unread = store.unreadable ?? { pairs: {}, dismissed: {}, suggested: {} };
-  plan.counts.pairs = count(plan.pairs.length, plan.skipped, 'pair', Object.keys(unread.pairs).length);
-  plan.counts.dismissals = count(plan.dismissals.length, plan.skipped, 'dismissal', Object.keys(unread.dismissed).length);
-  plan.counts.suggestions = count(plan.suggestions.length, plan.skipped, 'suggestion', Object.keys(unread.suggested ?? {}).length);
+  const counts = {
+    pairs: countOf(pairs.length, unreadable.length - Object.keys(unread.dismissed).length - Object.keys(unread.suggested ?? {}).length),
+    dismissals: countOf(dismissals.length, Object.keys(unread.dismissed).length),
+    suggestions: countOf(suggestions.length, Object.keys(unread.suggested ?? {}).length),
+  };
   const stored = rawCounts(raw);
-  plan.balanced =
-    plan.counts.pairs.stored === stored.pairs &&
-    plan.counts.dismissals.stored === stored.dismissed &&
-    plan.counts.suggestions.stored === stored.suggested;
-  return plan;
+  return {
+    pairs,
+    dismissals,
+    suggestions,
+    unreadable,
+    counts,
+    balanced: counts.pairs.stored === stored.pairs && counts.dismissals.stored === stored.dismissed && counts.suggestions.stored === stored.suggested,
+  };
 }
 
-function emptyCount(): ReadAlongImportCount {
-  return { stored: 0, imported: 0, skipped: 0, unreadable: 0 };
+function countOf(imported: number, unreadable: number): ReadAlongImportCount {
+  return { stored: imported + unreadable, imported, unreadable };
 }
 
-function count(
-  imported: number,
-  skipped: readonly ReadAlongImportSkip[],
-  kind: ReadAlongImportSkip['kind'],
-  unreadable: number,
-): ReadAlongImportCount {
-  const skippedCount = skipped.filter((skip) => skip.kind === kind).length;
-  return { stored: imported + skippedCount + unreadable, imported, skipped: skippedCount, unreadable };
-}
-
-/** Entries in the raw row, counted without the parser: a pair per key, a dismissal or suggestion per listed ebook, an unreadable list as one. */
+/**
+ * Entries in the raw row, counted without the parser: a pair per key, a dismissal or suggestion per
+ * distinct ebook id in a list (the store has always dropped repeats and ids that are not ids), and a
+ * value that is not a list as one entry, which stays unread.
+ */
 function rawCounts(raw: string | null | undefined): { pairs: number; dismissed: number; suggested: number } {
   // The store parser has already refused a row that is not a JSON object of a known version.
   const value: Record<string, unknown> = raw && raw.trim() ? (JSON.parse(raw) as Record<string, unknown>) : {};
+  const ids = (list: unknown[]) => new Set(list.filter((id) => typeof id === 'number' && Number.isInteger(id) && id > 0)).size;
   const lists = (field: unknown) =>
-    Object.values(isObject(field) ? field : {}).reduce<number>((total, ids) => total + (Array.isArray(ids) ? ids.length : 1), 0);
+    Object.values(isObject(field) ? field : {}).reduce<number>((total, entry) => total + (Array.isArray(entry) ? ids(entry) : 1), 0);
   return {
     pairs: Object.keys(isObject(value.pairs) ? value.pairs : {}).length,
     dismissed: lists(value.dismissed),

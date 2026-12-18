@@ -8,7 +8,6 @@ import {
   ReadAlongPairsStorage,
   UnreadablePairsStoreError,
   type ReadAlongImportPlan,
-  type ReadAlongImportSkip,
 } from '../read-aloud-pairs/read-along-pairs.storage';
 import { ReadAlongIndexRunsRepository, type ReadAlongIndexTrigger } from './read-along-index-runs.repository';
 
@@ -44,7 +43,8 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.sweep();
+    // One server runs the index; a run still marked running at boot died with the previous process.
+    await this.failInterrupted(new Date());
     if (!(await this.storage.isImported())) await this.request('boot', null);
     else void this.kick();
   }
@@ -64,7 +64,11 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
   /** Marks runs whose process died as failed, and picks up a run left queued. */
   @SystemCron('*/5 * * * *', { name: 'read-along-index-sweep' })
   async sweep(): Promise<void> {
-    const stale = await this.runs.failStale(new Date(Date.now() - READ_ALONG_INDEX_STALE_MS));
+    await this.failInterrupted(new Date(Date.now() - READ_ALONG_INDEX_STALE_MS));
+  }
+
+  private async failInterrupted(heartbeatBefore: Date): Promise<void> {
+    const stale = await this.runs.failStale(heartbeatBefore);
     for (const run of stale) {
       this.logger.warn(`[read_along.index] [fail] runId=${run.id} errorClass=Interrupted error="heartbeat stopped" - index run marked failed`);
     }
@@ -93,8 +97,13 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
     try {
       if (!(await this.storage.isImported())) report[READ_ALONG_IMPORT_REPORT_KEY] = await this.importLegacyRow(runId);
       else report[READ_ALONG_IMPORT_REPORT_KEY] = { alreadyImported: true };
-      await this.runs.finish(runId, 'completed', report, null);
-      this.logger.log(`[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} - index run completed`);
+      if (await this.runs.finish(runId, 'completed', report, null)) {
+        this.logger.log(`[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} - index run completed`);
+      } else {
+        this.logger.warn(
+          `[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} - index run finished after it was marked failed; its work is kept, a retry records it`,
+        );
+      }
     } catch (error) {
       const code = error instanceof ReadAlongIndexFailure ? error.code : 'error';
       const message = error instanceof Error ? error.message : String(error);
@@ -107,8 +116,8 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
   }
 
   /**
-   * Reads the old row, plans every row it holds, refuses when the counts do not add up, writes the
-   * plan (a row already there wins), and logs every skipped entry whole so it can be put back by hand.
+   * Plans every entry of the old row, refuses when the counts do not add up, and writes the plan;
+   * a row already in a table wins, so a second import changes nothing.
    */
   private async importLegacyRow(runId: number): Promise<Record<string, unknown>> {
     let plan: ReadAlongImportPlan;
@@ -119,21 +128,17 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
       throw error;
     }
     if (!plan.balanced) throw new ReadAlongIndexFailure('import-unbalanced', `counts do not add up: ${JSON.stringify(plan.counts)}`);
-    for (const skip of plan.skipped) this.logSkip(runId, skip);
+    await this.runs.heartbeat(runId, { [READ_ALONG_IMPORT_REPORT_KEY]: { counts: plan.counts } });
     const written = await this.storage.writeImport(plan);
     this.logger.log(
-      `[read_along.import] [end] runId=${runId} pairs=${plan.counts.pairs.imported} dismissals=${plan.counts.dismissals.imported} suggestions=${plan.counts.suggestions.imported} written=${written.pairs}/${written.dismissals}/${written.suggestions} skipped=${plan.skipped.length} unreadable=${plan.unreadable.length} - old pairs row read into tables, row left as it was`,
+      `[read_along.import] [end] runId=${runId} pairs=${plan.counts.pairs.imported} dismissals=${plan.counts.dismissals.imported} suggestions=${plan.counts.suggestions.imported} written=${written.pairs}/${written.dismissals}/${written.suggestions} unreadable=${plan.unreadable.length} - old pairs row read into tables, row left as it was`,
     );
-    return { counts: plan.counts, written, skipped: plan.skipped.length, unreadable: plan.unreadable };
-  }
-
-  private logSkip(runId: number, skip: ReadAlongImportSkip): void {
-    const base = `runId=${runId} kind=${skip.kind} audiobookBookId=${skip.audiobookBookId} ebookBookId=${skip.ebookBookId} reason=${skip.reason}`;
-    const whole =
-      skip.kind === 'pair'
-        ? ` ebookFileId=${skip.entry.ebookFileId} fileHash=${skip.entry.fileHash ?? 'none'} pairedAt=${skip.entry.pairedAt} pairedBy=${skip.entry.pairedBy ?? 'none'} source=${skip.entry.source ?? 'manual'} language=${skip.entry.language ?? 'none'}`
-        : '';
-    this.logger.warn(`[read_along.import] [end] outcome=skipped ${base}${whole} - entry of a gone book not imported, still in the old row`);
+    if (written.pairs !== plan.pairs.length || written.dismissals !== plan.dismissals.length || written.suggestions !== plan.suggestions.length) {
+      this.logger.warn(
+        `[read_along.import] [end] runId=${runId} planned=${plan.pairs.length}/${plan.dismissals.length}/${plan.suggestions.length} written=${written.pairs}/${written.dismissals}/${written.suggestions} - some rows were already in the tables and were kept as they were`,
+      );
+    }
+    return { counts: plan.counts, written, unreadable: plan.unreadable };
   }
 
   private notify(state: boolean): void {

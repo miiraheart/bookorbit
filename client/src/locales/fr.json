@@ -18227,7 +18227,7 @@
         "completed": "Paires de lecture synchronisée à jour.",
         "failedDefault": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé.",
         "reasons": {
-          "interrupted": "Plus de nouvelles : le serveur a redémarré pendant l'exécution. Réessayer la relance.",
+          "interrupted": "Plus de nouvelles : le serveur a redémarré pendant l'exécution. « Réessayer » la relance.",
           "import-unbalanced": "Les comptes des paires enregistrées ne concordaient pas, aucune n'a été transférée. Les anciennes paires sont intactes.",
           "import-unreadable": "Les paires enregistrées n'ont pas pu être lues, aucune n'a été transférée. Les anciennes paires sont intactes.",
           "error": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé."

@@ -5,9 +5,9 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { parseReadAlongPairsStore, READ_ALOUD_PAIRS_SETTING_KEY, type ReadAlongPairsStore } from './read-aloud-pairs-store';
-import { planReadAlongImport, type ReadAlongImportExisting, type ReadAlongImportPlan } from './read-along-import';
+import { planReadAlongImport, type ReadAlongImportPlan } from './read-along-import';
 
-export type { ReadAlongImportPlan, ReadAlongImportSkip } from './read-along-import';
+export type { ReadAlongImportPlan } from './read-along-import';
 export { UnreadablePairsStoreError } from './read-aloud-pairs-store';
 import { diffReadAlongStores, storeFromRows, type ReadAlongLinkRow, type ReadAlongStoreChanges } from './read-along-store-rows';
 
@@ -32,9 +32,10 @@ export class ReadAlongPairsStorage {
 
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  /** One consistent view of the three tables, so a write that changes a pair and a dismissal together is seen whole. */
   async read(): Promise<ReadAlongPairsStore> {
     await this.requireImported();
-    return this.load(this.db);
+    return this.db.transaction((tx) => this.load(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' });
   }
 
   async update<T>(apply: (store: ReadAlongPairsStore, tx: PairsTx) => T | Promise<T>, actorId: number | null = null): Promise<T> {
@@ -56,13 +57,8 @@ export class ReadAlongPairsStorage {
   async planImport(): Promise<ReadAlongImportPlan> {
     const raw = await this.readLegacyRow();
     const store = parseReadAlongPairsStore(raw);
-    const bookIds = [
-      ...Object.keys(store.pairs).map(Number),
-      ...Object.values(store.pairs).map((entry) => entry.ebookBookId),
-      ...(['dismissed', 'suggested'] as const).flatMap((field) => Object.entries(store[field]).flatMap(([key, ids]) => [Number(key), ...ids])),
-    ];
     const userIds = Object.values(store.pairs).flatMap((entry) => (entry.pairedBy === null ? [] : [entry.pairedBy]));
-    return planReadAlongImport(raw, await this.existing(bookIds, userIds));
+    return planReadAlongImport(raw, { users: await this.existingUsers(userIds) });
   }
 
   /** The old settings row as stored, for the import. It is only ever read. */
@@ -74,23 +70,14 @@ export class ReadAlongPairsStorage {
     return row?.value ?? null;
   }
 
-  /** The books and users of these ids that exist, for the import plan. */
-  private async existing(bookIds: readonly number[], userIds: readonly number[]): Promise<ReadAlongImportExisting> {
-    const [books, users] = await Promise.all([
-      bookIds.length === 0
-        ? []
-        : this.db
-            .select({ id: schema.books.id })
-            .from(schema.books)
-            .where(inArray(schema.books.id, [...new Set(bookIds)])),
-      userIds.length === 0
-        ? []
-        : this.db
-            .select({ id: schema.users.id })
-            .from(schema.users)
-            .where(inArray(schema.users.id, [...new Set(userIds)])),
-    ]);
-    return { books: new Set(books.map((row) => row.id)), users: new Set(users.map((row) => row.id)) };
+  /** The users of these ids that still exist, for the import plan. */
+  private async existingUsers(userIds: readonly number[]): Promise<Set<number>> {
+    if (userIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(inArray(schema.users.id, [...new Set(userIds)]));
+    return new Set(rows.map((row) => row.id));
   }
 
   /** Writes a checked plan under the pair lock. A row already in a table wins, so running it again changes nothing. */
