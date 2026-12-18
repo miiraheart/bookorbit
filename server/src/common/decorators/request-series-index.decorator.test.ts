@@ -13,12 +13,13 @@ const dtos = [
 
 describe.each(dtos)('%s seriesIndex', (_name, build) => {
   it.each([
-    [3.5, 3.5],
-    [3, 3],
-    [0, 0],
-    ['3.5', 3.5],
-    ['02', 2],
-  ])('reads %j as the position %j', async (input, stored) => {
+    [3.5, '3.5'],
+    [3, '3'],
+    [0, '0'],
+    ['3.5', '3.5'],
+    ['3.10', '3.10'],
+    ['02', '02'],
+  ])('keeps %j as the position %j, a label sent as text exactly as written', async (input, stored) => {
     const dto = build(input);
     expect(await validate(dto)).toEqual([]);
     expect(dto.seriesIndex).toBe(stored);

@@ -268,6 +268,23 @@ describe('IndexerSearchService', () => {
     expect(result.releases.find((item) => item.guid === 'book3')?.score).toBeLessThan(50);
   });
 
+  it('keeps a whole-number request filed before fractions were kept lenient toward its half-numbered novella', async () => {
+    const torznab = {
+      search: vi
+        .fn()
+        .mockResolvedValue([
+          release({ guid: 'novella', title: 'Rebecca Yarros - Threshing Day [EPUB]', series: [{ name: 'The Empyrean', position: '3.5' }] }),
+        ]),
+    };
+    const { service } = makeService([indexer()], { torznab });
+
+    const result = await service.search(
+      request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3' }),
+    );
+
+    expect(result.releases.find((item) => item.guid === 'novella')?.score).toBeGreaterThanOrEqual(50);
+  });
+
   it('records the outcome of every source that took part in a real search', async () => {
     const torznab = { search: vi.fn().mockResolvedValue([release()]) };
     const archive = { search: vi.fn().mockRejectedValue(new Error('tracker is offline')) };

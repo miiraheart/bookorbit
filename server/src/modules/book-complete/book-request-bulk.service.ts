@@ -8,7 +8,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS, seriesIndexAsNumber } from '@bookorbit/types';
+import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS, parseSeriesIndex } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
   BulkRequestAction,
@@ -390,7 +390,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   private work(payload: BulkRequestItemPayload) {
-    const seriesIndex = seriesIndexAsNumber(payload.seriesIndex);
+    const seriesIndex = parseSeriesIndex(payload.seriesIndex);
     return {
       title: payload.title,
       ...(payload.subtitle ? { subtitle: payload.subtitle } : {}),

@@ -28,6 +28,7 @@ describe('mapBookRequestRow', () => {
   it.each([
     ['3.5', 3.5],
     ['02', 2],
+    ['3.10', 3.1],
     [null, null],
   ])('hands the stored position %j back to clients as the number %j', (stored, sent) => {
     expect(mapBookRequestRow(joined(stored), [], null, false).seriesIndex).toBe(sent);

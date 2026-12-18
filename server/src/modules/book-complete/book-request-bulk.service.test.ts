@@ -412,12 +412,12 @@ describe('BookRequestBulkService', () => {
     expect(result.halves.every((half) => half.outcome === 'requested')).toBe(true);
   });
 
-  it('asks for a half-numbered book at its own position, as a number like any other', async () => {
+  it('asks for a half-numbered book at its own position, and reads a position stored as a number', async () => {
     const { service, requests } = setup();
     await service.submitItem('ebook', book('Threshing Day', { seriesName: 'The Empyrean', seriesIndex: 3.5 }), USER);
     await service.submitItem('ebook', book('Onyx Storm', { seriesName: 'The Empyrean', seriesIndex: 3 }), USER);
-    expect(requests.submit).toHaveBeenNthCalledWith(1, expect.objectContaining({ title: 'Threshing Day', seriesIndex: 3.5 }), USER);
-    expect(requests.submit).toHaveBeenNthCalledWith(2, expect.objectContaining({ title: 'Onyx Storm', seriesIndex: 3 }), USER);
+    expect(requests.submit).toHaveBeenNthCalledWith(1, expect.objectContaining({ title: 'Threshing Day', seriesIndex: '3.5' }), USER);
+    expect(requests.submit).toHaveBeenNthCalledWith(2, expect.objectContaining({ title: 'Onyx Storm', seriesIndex: '3' }), USER);
   });
 
   it('asks in the requester default language when the book names none', async () => {
