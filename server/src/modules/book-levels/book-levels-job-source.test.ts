@@ -27,6 +27,12 @@ function page(change: Partial<BookLevelRunPageRow> = {}): BookLevelRunPageRow {
     lexiconId: null,
     lexiconImported: null,
     errorCode: null,
+    totalBooks: 0,
+    processedBooks: 0,
+    measuredBooks: 0,
+    skippedBooks: 0,
+    failedBooks: 0,
+    cancelRequestedAt: null,
     createdAt: AT,
     startedAt: AT,
     heartbeatAt: AT,
@@ -79,7 +85,18 @@ describe('BookLevelsJobSource', () => {
 
     const [row] = await source.list(query({ view: 'failed', after, owner: { id: 2, ownerless: true } }));
     expect(repo.pageForJobs).toHaveBeenCalledWith({ view: 'failed', cutoffAt: AT, after, typeIndex: 13, limit: 20 });
-    expect(row!.item).toMatchObject({ kind: 'manual', status: 'running', phase: 'lexicon', requester: { id: 2, name: 'Owner' } });
+    expect(row!.item).toMatchObject({
+      kind: 'manual',
+      status: 'running',
+      phase: 'lexicon',
+      done: null,
+      total: null,
+      requester: { id: 2, name: 'Owner' },
+    });
+
+    const measuring = makeSource([page({ phase: 'measuring', totalBooks: 40, processedBooks: 12, failedBooks: 2 })]);
+    const [progress] = await measuring.source.list(query());
+    expect(progress!.item).toMatchObject({ phase: 'measuring', done: 12, total: 40, extra: { failed: 2 } });
 
     expect(await source.list(query({ owner: { id: 2, ownerless: false } }))).toEqual([]);
     expect(await source.counts({ owner: { id: 2, ownerless: false }, cutoffAt: AT })).toMatchObject({ queue: 0, needsYou: 0, failed: 0 });
@@ -96,7 +113,7 @@ describe('BookLevelsJobSource', () => {
     expect(failed!.item).toMatchObject({ status: 'failed', reason: 'interrupted', finishedAt: AT.toISOString() });
   });
 
-  it('offers cancel on a waiting run, retry and dismiss on a failed one, nothing on a running one', () => {
+  it('offers cancel on a waiting or running run, retry and dismiss on a failed one', () => {
     const { source } = makeSource();
     const asManager = viewer(manager, source);
     const actionsOf = (change: Partial<BookLevelRunPageRow>) =>
@@ -105,7 +122,8 @@ describe('BookLevelsJobSource', () => {
     expect(actionsOf({ status: 'needs-you' })).toEqual(['cancel', 'retry']);
     expect(actionsOf({ status: 'failed' })).toEqual(['retry', 'dismiss']);
     expect(actionsOf({ status: 'failed', dismissedAt: AT })).toEqual([]);
-    expect(actionsOf({ status: 'running' })).toEqual([]);
+    expect(actionsOf({ status: 'running' })).toEqual(['cancel']);
+    expect(actionsOf({ status: 'running', cancelRequestedAt: AT })).toEqual([]);
     expect(
       source.actions({ nativeId: '5', key: page().key, run: page({ status: 'failed' }), item: {} as never }, viewer(reader, source)).actions,
     ).toEqual([]);
@@ -124,7 +142,7 @@ describe('BookLevelsJobSource', () => {
   });
 
   it('cancels a queued run, skips what cannot move, and hides runs from those who may not see them', async () => {
-    const { source, levels } = makeSource([page({ status: 'queued' }), page({ id: 9, status: 'running' })]);
+    const { source, levels } = makeSource([page({ status: 'queued' }), page({ id: 9, status: 'running', cancelRequestedAt: AT })]);
     expect(await source.act('cancel', ['5', '9', '77', 'x'], viewer(manager, source))).toEqual([
       { id: '5', outcome: 'done', status: 'cancelled' },
       { id: '9', outcome: 'skipped', status: 'running' },

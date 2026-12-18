@@ -27,12 +27,12 @@ export interface BookLevelsJobRow extends SourceRow {
   run: BookLevelRunPageRow;
 }
 
-type RunState = Pick<BookLevelRun, 'status' | 'dismissedAt'>;
+type RunState = Pick<BookLevelRun, 'status' | 'dismissedAt' | 'cancelRequestedAt'>;
 
 function stateAllows(run: RunState, action: JobActionKind): boolean {
   switch (action) {
     case 'cancel':
-      return run.status === 'queued' || run.status === 'needs-you';
+      return run.status === 'queued' || run.status === 'needs-you' || (run.status === 'running' && run.cancelRequestedAt === null);
     case 'retry':
       return (run.status === 'failed' && run.dismissedAt === null) || run.status === 'needs-you';
     case 'dismiss':
@@ -49,7 +49,7 @@ function coversServerWork(owner: JobOwnerFilter): boolean {
 
 /**
  * Reading level runs in the Jobs area: the server's own work, seen and handled by the accounts that
- * manage the levels. A run importing the word list takes seconds and is not cancelled midway.
+ * manage the levels. A running run is cancelled between books; the word list import itself is one transaction.
  */
 @Injectable()
 export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModuleInit {
@@ -94,8 +94,8 @@ export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModul
           status,
           reason: status === 'failed' || status === 'needs-you' ? run.errorCode : null,
           phase: status === 'running' ? run.phase : null,
-          done: null,
-          total: null,
+          done: run.phase === 'measuring' || ended ? run.processedBooks : null,
+          total: run.totalBooks > 0 ? run.totalBooks : null,
           percent: null,
           position: null,
           requester: run.requestedByUserId === null ? null : { id: run.requestedByUserId, name: run.requesterName ?? '' },
@@ -104,7 +104,7 @@ export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModul
           startedAt: run.startedAt?.toISOString() ?? null,
           pausedAt: null,
           finishedAt: ended ? (run.finishedAt?.toISOString() ?? null) : null,
-          extra: null,
+          extra: run.failedBooks > 0 ? { failed: run.failedBooks } : null,
         },
       };
     });

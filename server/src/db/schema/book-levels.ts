@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -15,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { users } from './auth';
+import { bookFiles, books } from './books';
 
 /**
  * A French word list (Lexique 3.83) the owner supplied, imported once per distinct file. The file and
@@ -64,7 +66,7 @@ export const BOOK_LEVEL_RUN_STATUSES = ['queued', 'running', 'needs-you', 'compl
 export type BookLevelRunStatus = (typeof BOOK_LEVEL_RUN_STATUSES)[number];
 export const BOOK_LEVEL_RUN_TRIGGERS = ['manual', 'retry'] as const;
 export type BookLevelRunTrigger = (typeof BOOK_LEVEL_RUN_TRIGGERS)[number];
-export const BOOK_LEVEL_RUN_PHASES = ['lexicon'] as const;
+export const BOOK_LEVEL_RUN_PHASES = ['lexicon', 'measuring'] as const;
 export type BookLevelRunPhase = (typeof BOOK_LEVEL_RUN_PHASES)[number];
 
 /** Server work, so a run has no owner: `requested_by_user_id` only names who asked. */
@@ -82,6 +84,14 @@ export const bookLevelRuns = pgTable(
     /** True when this run imported a new word list, false when the file was one already imported. */
     lexiconImported: boolean('lexicon_imported'),
     errorCode: varchar('error_code', { length: 50 }),
+    /** Books whose preferred file needed measuring when the measuring began, and how each one ended. */
+    totalBooks: integer('total_books').notNull().default(0),
+    processedBooks: integer('processed_books').notNull().default(0),
+    measuredBooks: integer('measured_books').notNull().default(0),
+    skippedBooks: integer('skipped_books').notNull().default(0),
+    failedBooks: integer('failed_books').notNull().default(0),
+    /** Set by a cancel while running: the run stops before the next book. */
+    cancelRequestedAt: timestamp('cancel_requested_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
@@ -100,9 +110,50 @@ export const bookLevelRuns = pgTable(
       .where(sql`${t.status} in ('running', 'needs-you')`),
     check('book_level_runs_status_chk', sql`${t.status} in ('queued', 'running', 'needs-you', 'completed', 'failed', 'cancelled')`),
     check('book_level_runs_trigger_chk', sql`${t.trigger} in ('manual', 'retry')`),
-    check('book_level_runs_phase_chk', sql`${t.phase} is null or ${t.phase} in ('lexicon')`),
+    check('book_level_runs_phase_chk', sql`${t.phase} is null or ${t.phase} in ('lexicon', 'measuring')`),
   ],
 );
 
+export const BOOK_LEVEL_OUTCOMES = ['measured', 'too-little-text', 'not-french', 'unreadable', 'sections-failed'] as const;
+export type BookLevelOutcome = (typeof BOOK_LEVEL_OUTCOMES)[number];
+
+/**
+ * The last measure of a book's file, whatever it came to: a file is measured again only when its size, its
+ * time, its language, the measurer or the word list changed. Numbers are kept unrounded, as measured.
+ */
+export const bookLevelMeasures = pgTable(
+  'book_level_measures',
+  {
+    bookFileId: integer('book_file_id')
+      .primaryKey()
+      .references(() => bookFiles.id, { onDelete: 'cascade' }),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    outcome: varchar('outcome', { length: 20 }).$type<BookLevelOutcome>().notNull(),
+    fileSize: bigint('file_size', { mode: 'number' }),
+    fileMtime: timestamp('file_mtime', { withTimezone: true }),
+    /** The language the file was taken to be in, from its text or its book's metadata; null when unknown. */
+    language: varchar('language', { length: 16 }),
+    measurerVersion: integer('measurer_version').notNull(),
+    lexiconId: integer('lexicon_id').references(() => lexicons.id, { onDelete: 'set null' }),
+    words: integer('words'),
+    lemmas: integer('lemmas'),
+    n95: integer('n95'),
+    n98: integer('n98'),
+    cov8k: doublePrecision('cov8k'),
+    unknownPerPage: doublePrecision('unknown_per_page'),
+    sentenceMean: doublePrecision('sentence_mean'),
+    pages: doublePrecision('pages'),
+    cefr: varchar('cefr', { length: 4 }),
+    measuredAt: timestamp('measured_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('book_level_measures_book_idx').on(t.bookId),
+    check('book_level_measures_outcome_chk', sql`${t.outcome} in ('measured', 'too-little-text', 'not-french', 'unreadable', 'sections-failed')`),
+  ],
+);
+
+export type BookLevelMeasure = typeof bookLevelMeasures.$inferSelect;
 export type Lexicon = typeof lexicons.$inferSelect;
 export type BookLevelRun = typeof bookLevelRuns.$inferSelect;

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { sql, type SQL } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CEFR_LEVELS, type CefrLevel } from '@bookorbit/types';
 
@@ -111,8 +111,24 @@ export class DiscoverLevelsRepository {
             measuredAt: sql`excluded.measured_at`,
             importedAt: now,
           },
+          // A level the server measured wins: an import never replaces it.
+          setWhere: eq(discoverBookLevels.source, 'import'),
         });
     }
+  }
+
+  /** A level the server measured, replacing any imported one; the genres an import gave the book are kept. */
+  async saveMeasured(
+    level: { bookId: number; cefr: CefrLevel; unknownPerPage: number; n95: number | null; pagesEst: number },
+    now: Date,
+  ): Promise<void> {
+    await this.db
+      .insert(discoverBookLevels)
+      .values({ ...level, measuredAt: now, importedAt: now, source: 'measure' })
+      .onConflictDoUpdate({
+        target: discoverBookLevels.bookId,
+        set: { cefr: level.cefr, unknownPerPage: level.unknownPerPage, n95: level.n95, pagesEst: level.pagesEst, measuredAt: now, source: 'measure' },
+      });
   }
 
   /** Books at these levels, at most so many unknown words a page, easiest first (level, then unknown words). */

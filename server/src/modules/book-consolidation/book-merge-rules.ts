@@ -91,6 +91,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_merges.target_book_id': 'flatten',
 
   'discover_book_levels.book_id': 'drop',
+  'book_level_measures.book_id': 'drop',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */

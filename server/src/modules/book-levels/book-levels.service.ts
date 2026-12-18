@@ -10,6 +10,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { bookLevelsConfig } from '../../config/config';
 import type { BookLevelRun, BookLevelRunTrigger } from '../../db/schema';
 import { JobChangesService } from '../jobs/job-changes.service';
+import { BookLevelMeasuring } from './book-level-measuring';
 import { BookLevelsRepository } from './book-levels.repository';
 import { readLexiconFile } from './lexicon-file';
 
@@ -50,6 +51,7 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly repo: BookLevelsRepository,
     private readonly changes: JobChangesService,
+    private readonly measuring: BookLevelMeasuring,
     @Inject(bookLevelsConfig.KEY) private readonly config: Pick<ConfigType<typeof bookLevelsConfig>, 'lexiconPath'>,
   ) {}
 
@@ -74,8 +76,9 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
     return run;
   }
 
+  /** A waiting run ends now; a running one stops before its next book. */
   async cancel(id: number): Promise<BookLevelRun | null> {
-    const run = await this.repo.cancel(id);
+    const run = (await this.repo.cancel(id)) ?? (await this.repo.requestCancel(id));
     if (run) this.notify(true);
     return run;
   }
@@ -140,9 +143,10 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
     beat.unref?.();
     try {
       const { lexiconId, imported } = await this.lexiconPhase(path);
-      await this.repo.finish(run.id, 'completed', { lexiconId, lexiconImported: imported });
+      const counts = await this.measuring.run(run.id, lexiconId, () => this.notify(false));
+      await this.repo.finish(run.id, counts.cancelled ? 'cancelled' : 'completed', { lexiconId, lexiconImported: imported });
       this.logger.log(
-        `[book_levels.run] [end] runId=${run.id} durationMs=${Date.now() - startedAt} lexiconId=${lexiconId} imported=${imported} - reading level run completed`,
+        `[book_levels.run] [end] runId=${run.id} durationMs=${Date.now() - startedAt} lexiconId=${lexiconId} imported=${imported} processed=${counts.processed} measured=${counts.measured} skipped=${counts.skipped} failed=${counts.failed} cancelled=${counts.cancelled} - reading level run ended`,
       );
     } catch (error) {
       const code = error instanceof RunError ? error.code : 'internal';

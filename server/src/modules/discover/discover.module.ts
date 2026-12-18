@@ -53,5 +53,6 @@ import { DiscoverService } from './discover.service';
     DiscoverBookService,
     DiscoverService,
   ],
+  exports: [DiscoverLevelsService],
 })
 export class DiscoverModule {}

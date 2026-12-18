@@ -128,8 +128,9 @@ export const discoverSourceCache = pgTable('discover_source_cache', {
 });
 
 /**
- * How hard a library book reads in French, as measured outside the app and imported: its CEFR level,
- * unknown words per page, 95 % coverage frequency rank, estimated pages and genres. One row per book.
+ * How hard a library book reads in French: its CEFR level, unknown words per page, 95 % coverage frequency
+ * rank, estimated pages and genres. One row per book, either imported from the measuring script's file or
+ * measured by the server (`source`); a measured level wins and an import never replaces it.
  */
 export const discoverBookLevels = pgTable('discover_book_levels', {
   bookId: integer('book_id')
@@ -142,4 +143,5 @@ export const discoverBookLevels = pgTable('discover_book_levels', {
   genres: jsonb('genres').$type<string[]>().notNull().default([]),
   measuredAt: timestamp('measured_at', { withTimezone: true }),
   importedAt: timestamp('imported_at', { withTimezone: true }).notNull().defaultNow(),
+  source: varchar('source', { length: 10 }).$type<'import' | 'measure'>().notNull().default('import'),
 });

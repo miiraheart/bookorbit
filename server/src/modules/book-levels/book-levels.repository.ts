@@ -6,6 +6,7 @@ import type { JobView } from '@bookorbit/types';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
+  bookLevelMeasures,
   bookLevelRuns,
   lexiconForms,
   lexiconLemmas,
@@ -35,6 +36,51 @@ export interface BookLevelRunPageQuery {
   limit: number;
 }
 
+/** A book's file to measure: the one the measurer reads for the book, by format, and what it is now. */
+export interface MeasureCandidate {
+  bookFileId: number;
+  bookId: number;
+  absolutePath: string;
+  fileSize: number | null;
+  fileMtime: Date | null;
+  /** From the file's stored text, else the book's metadata; lowercased, null when neither says. */
+  language: string | null;
+}
+
+export interface RunCounts {
+  processed: number;
+  measured: number;
+  skipped: number;
+  failed: number;
+}
+
+/** Books the measurer reads: their preferred file (EPUB, KEPUB, AZW3, then MOBI), present in a library. */
+function preferredFiles(afterBookId: number): SQL {
+  return sql`
+    select distinct on (f.book_id) f.id, f.book_id, f.absolute_path, f.size_bytes, f.mtime
+    from book_files f
+    join books b on b.id = f.book_id and b.status = 'present'
+    where f.role = 'content' and lower(f.format) in ('epub', 'kepub', 'azw3', 'mobi') and f.book_id > ${afterBookId}
+    order by f.book_id, case lower(f.format) when 'epub' then 0 when 'kepub' then 1 when 'azw3' then 2 else 3 end, f.id`;
+}
+
+/** Those whose last measure no longer holds: none yet, or the file, its language, the measurer or the word list changed. */
+function stale(afterBookId: number, version: number, lexiconId: number): SQL {
+  return sql`
+    select p.id as "bookFileId", p.book_id as "bookId", p.absolute_path as "absolutePath", p.size_bytes::float8 as "fileSize", p.mtime as "fileMtime",
+      lower(coalesce(nullif(t.language, 'und'), nullif(m.language, ''))) as "language"
+    from (${preferredFiles(afterBookId)}) p
+    left join book_file_texts t on t.file_id = p.id
+    left join book_metadata m on m.book_id = p.book_id
+    left join book_level_measures lm on lm.book_file_id = p.id
+    where lm.book_file_id is null
+      or lm.file_size is distinct from p.size_bytes
+      or lm.file_mtime is distinct from p.mtime
+      or lm.language is distinct from lower(coalesce(nullif(t.language, 'und'), nullif(m.language, '')))
+      or lm.measurer_version <> ${version}
+      or lm.lexicon_id is distinct from ${lexiconId}`;
+}
+
 export interface RunEnding {
   errorCode?: string | null;
   lexiconId?: number | null;
@@ -44,6 +90,73 @@ export interface RunEnding {
 @Injectable()
 export class BookLevelsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
+
+  /** A word list as the measurer reads it, read in one pass (about 170 thousand rows for Lexique). */
+  async loadLexicon(lexiconId: number): Promise<{ forms: Map<string, string>; lemmas: Map<string, { rank: number }> }> {
+    const forms = new Map<string, string>();
+    for (const row of await this.db
+      .select({ form: lexiconForms.form, lemma: lexiconForms.lemma })
+      .from(lexiconForms)
+      .where(eq(lexiconForms.lexiconId, lexiconId)))
+      forms.set(row.form, row.lemma);
+    const lemmas = new Map<string, { rank: number }>();
+    for (const row of await this.db
+      .select({ lemma: lexiconLemmas.lemma, rank: lexiconLemmas.rank })
+      .from(lexiconLemmas)
+      .where(eq(lexiconLemmas.lexiconId, lexiconId)))
+      lemmas.set(row.lemma, { rank: row.rank });
+    return { forms, lemmas };
+  }
+
+  async countStale(version: number, lexiconId: number): Promise<number> {
+    const result = await this.db.execute<{ n: number }>(sql`select count(*)::int as n from (${stale(0, version, lexiconId)}) s`);
+    return result.rows[0]?.n ?? 0;
+  }
+
+  /** The next books to measure after `afterBookId`, in book order, at most `limit`. */
+  async nextStale(afterBookId: number, version: number, lexiconId: number, limit: number): Promise<MeasureCandidate[]> {
+    const result = await this.db.execute<MeasureCandidate>(sql`${stale(afterBookId, version, lexiconId)} order by p.book_id limit ${limit}`);
+    return result.rows.map((row) => ({ ...row, fileMtime: row.fileMtime === null ? null : new Date(row.fileMtime) }));
+  }
+
+  async saveMeasure(row: typeof bookLevelMeasures.$inferInsert): Promise<void> {
+    await this.db
+      .insert(bookLevelMeasures)
+      .values(row)
+      .onConflictDoUpdate({ target: bookLevelMeasures.bookFileId, set: { ...row, measuredAt: new Date() } });
+  }
+
+  async startMeasuring(id: number, totalBooks: number): Promise<void> {
+    await this.db
+      .update(bookLevelRuns)
+      .set({ phase: 'measuring', totalBooks, heartbeatAt: new Date() })
+      .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running')));
+  }
+
+  /** Writes the counts and the heartbeat; true when a cancel was asked meanwhile. */
+  async progress(id: number, counts: RunCounts): Promise<boolean> {
+    const [row] = await this.db
+      .update(bookLevelRuns)
+      .set({
+        processedBooks: counts.processed,
+        measuredBooks: counts.measured,
+        skippedBooks: counts.skipped,
+        failedBooks: counts.failed,
+        heartbeatAt: new Date(),
+      })
+      .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running')))
+      .returning({ cancelRequestedAt: bookLevelRuns.cancelRequestedAt });
+    return !row || row.cancelRequestedAt !== null;
+  }
+
+  async requestCancel(id: number): Promise<BookLevelRun | null> {
+    const [row] = await this.db
+      .update(bookLevelRuns)
+      .set({ cancelRequestedAt: new Date() })
+      .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running'), isNull(bookLevelRuns.cancelRequestedAt)))
+      .returning();
+    return row ?? null;
+  }
 
   async latestLexicon(): Promise<Lexicon | null> {
     const [row] = await this.db.select().from(lexicons).orderBy(desc(lexicons.importedAt), desc(lexicons.id)).limit(1);
@@ -122,7 +235,7 @@ export class BookLevelsRepository {
   }
 
   /** Ends a running run; one already ended (cancelled or swept meanwhile) keeps its ending. */
-  async finish(id: number, status: 'completed' | 'failed', ending: RunEnding = {}): Promise<BookLevelRun | null> {
+  async finish(id: number, status: 'completed' | 'failed' | 'cancelled', ending: RunEnding = {}): Promise<BookLevelRun | null> {
     const [row] = await this.db
       .update(bookLevelRuns)
       .set({

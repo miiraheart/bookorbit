@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import {
   CEFR_LEVELS,
+  type CefrLevel,
   type DiscoverLevelImportResult,
   type DiscoverLevelRows,
   type DiscoverGenreTab,
@@ -72,11 +73,23 @@ export class DiscoverLevelsService {
     };
   }
 
+  /**
+   * A level the server measured for a book: it replaces an imported one (whose genres stay) and goes to the
+   * book's CEFR field, as an import's does.
+   */
+  async saveMeasured(
+    level: { bookId: number; cefr: CefrLevel; unknownPerPage: number; n95: number | null; pagesEst: number },
+    now = new Date(),
+  ): Promise<void> {
+    await this.levels.saveMeasured(level, now);
+    await this.writeCefrField([level]);
+  }
+
   private async folderRoots(): Promise<FolderRoot[]> {
     return Promise.all((await this.levels.folderPaths()).map(async (folder) => ({ folder, real: await realpath(folder).catch(() => folder) })));
   }
 
-  private async writeCefrField(books: readonly (MeasuredBook & { bookId: number })[]): Promise<void> {
+  private async writeCefrField(books: readonly { bookId: number; cefr: CefrLevel }[]): Promise<void> {
     if (books.length === 0) return;
     const libraryIds = await this.levels.libraryIdsOf(books.map((book) => book.bookId));
     const own = await this.customRepo.findFieldByKey(CEFR_FIELD.key);
