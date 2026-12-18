@@ -423,3 +423,15 @@ export interface DiscoverSourceStatus {
   /** A source that reads with an API key nobody has set yet (Google Books). */
   needsKey: boolean;
 }
+
+/** The French word list the reading levels are measured with, and the last run that looked for it. */
+export interface BookLevelsWordList {
+  lexicon: { name: string; formCount: number; lemmaCount: number; importedAt: string } | null;
+  lastRun: {
+    id: number;
+    status: "queued" | "running" | "needs-you" | "completed" | "failed" | "cancelled";
+    errorCode: string | null;
+    imported: boolean | null;
+    finishedAt: string | null;
+  } | null;
+}

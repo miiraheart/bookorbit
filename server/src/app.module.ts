@@ -16,6 +16,7 @@ import {
   dbConfig,
   djvuConfig,
   bookTextConfig,
+  bookLevelsConfig,
   emailConfig,
   fileWriteConfig,
   migrationConfig,
@@ -96,6 +97,7 @@ import { AchievementModule } from './modules/achievement/achievement.module';
 import { HardcoverModule } from './modules/hardcover/hardcover.module';
 import { ReadwiseModule } from './modules/readwise/readwise.module';
 import { StorygraphModule } from './modules/storygraph/storygraph.module';
+import { BookLevelsModule } from './modules/book-levels/book-levels.module';
 import { GoodreadsModule } from './modules/goodreads/goodreads.module';
 import { CustomMetadataModule } from './modules/custom-metadata/custom-metadata.module';
 import { CustomIconModule } from './modules/custom-icon/custom-icon.module';
@@ -153,6 +155,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
         audiolessEpubConfig,
         djvuConfig,
         bookTextConfig,
+        bookLevelsConfig,
         readAloudConfig,
         bulkRunsConfig,
         audioToolsConfig,
@@ -240,6 +243,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     HardcoverModule,
     ReadwiseModule,
     StorygraphModule,
+    BookLevelsModule,
     GoodreadsModule,
     AccountActivityModule,
     SharedReadingInsightsModule,

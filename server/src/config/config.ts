@@ -68,6 +68,11 @@ export const bookTextConfig = registerAs('bookText', () => ({
   maxConcurrentWorkers: parsePositiveInteger(process.env.BOOK_TEXT_MAX_CONCURRENT_WORKERS, 2),
 }));
 
+/** The French word list the reading levels need, supplied by the owner (never shipped: CC BY-SA 4.0). */
+export const bookLevelsConfig = registerAs('bookLevels', () => ({
+  lexiconPath: resolve(process.env.LEXICON_PATH?.trim() || join(resolve(process.env.APP_DATA_PATH ?? '/data'), 'lexicons', 'Lexique383.tsv')),
+}));
+
 export const audiolessEpubConfig = registerAs('audiolessEpub', () => ({
   maxConcurrentBuilds: parsePositiveInteger(process.env.AUDIOLESS_EPUB_MAX_CONCURRENT_BUILDS, 2),
   maxSourceEntries: parsePositiveInteger(process.env.AUDIOLESS_EPUB_MAX_SOURCE_ENTRIES, 50_000),
