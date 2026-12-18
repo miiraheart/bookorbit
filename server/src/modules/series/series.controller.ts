@@ -10,7 +10,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { FindNextSeriesBookDto } from './dto/find-next-series-book.dto';
 import { ListSeriesBooksDto } from './dto/list-series-books.dto';
 import { ListSeriesDto } from './dto/list-series.dto';
-import { SeriesIndexSuggestionsQueryDto, SetSeriesIndexesDto } from './dto/series-index-suggestions.dto';
+import { SeriesIndexSuggestionsQueryDto, SeriesUnnumberedQueryDto, SetSeriesIndexesDto } from './dto/series-index-suggestions.dto';
 import { SeriesNumberingService } from './series-numbering.service';
 import { SeriesService } from './series.service';
 
@@ -34,8 +34,12 @@ export class SeriesController {
 
   @Get(':seriesId/unnumbered')
   @RequirePermission(Permission.LibraryEditMetadata)
-  findUnnumbered(@CurrentUser() user: RequestUser, @Param('seriesId', ParseIntPipe) seriesId: number): Promise<SeriesUnnumberedBooks> {
-    return this.numbering.findUnnumbered(user, seriesId);
+  findUnnumbered(
+    @CurrentUser() user: RequestUser,
+    @Param('seriesId', ParseIntPipe) seriesId: number,
+    @Query() query: SeriesUnnumberedQueryDto,
+  ): Promise<SeriesUnnumberedBooks> {
+    return this.numbering.findUnnumbered(user, seriesId, query.offset ?? 0);
   }
 
   @Patch(':seriesId/members/index')

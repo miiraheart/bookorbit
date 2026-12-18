@@ -10,6 +10,7 @@ vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<(message: string) => void
 const LIST: SeriesUnnumberedBooks = {
   seriesId: 7367,
   total: 3,
+  offset: 0,
   items: [
     {
       bookId: 2172,
@@ -77,5 +78,70 @@ describe('SeriesNumberingSheet', () => {
     await flushPromises()
 
     expect(rows()[1]!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true)
+  })
+})
+
+describe('SeriesNumberingSheet with more books than one page', () => {
+  const page = (offset: number): SeriesUnnumberedBooks => ({
+    seriesId: 7367,
+    total: 250,
+    offset,
+    items: [{ bookId: 3000 + offset, title: `Book at ${offset}`, singleVolumeName: false, suggestions: [] }],
+  })
+
+  beforeEach(() => {
+    apiMock.mockReset()
+    apiMock.mockImplementation((url: string) => Promise.resolve(json(page(url.includes('offset=200') ? 200 : 0))))
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reaches the books after the first page, so books left unnumbered there do not hide the rest', async () => {
+    const attachTo = document.createElement('div')
+    document.body.appendChild(attachTo)
+    mount(SeriesNumberingSheet, { attachTo, props: { open: true, seriesId: 7367, seriesName: 'The Wheel of Time' } })
+    await flushPromises()
+
+    document.querySelector<HTMLButtonElement>('[data-testid="series-numbering-next"]')!.click()
+    await flushPromises()
+
+    expect(apiMock).toHaveBeenLastCalledWith('/api/v1/series/7367/unnumbered?offset=200')
+    expect(rows()[0]!.textContent).toContain('Book at 200')
+  })
+
+  it('will not leave a page holding positions typed by hand', async () => {
+    const attachTo = document.createElement('div')
+    document.body.appendChild(attachTo)
+    mount(SeriesNumberingSheet, { attachTo, props: { open: true, seriesId: 7367, seriesName: 'The Wheel of Time' } })
+    await flushPromises()
+
+    const input = rows()[0]!.querySelector<HTMLInputElement>('input[type="text"]')!
+    input.value = '4'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="series-numbering-next"]')!.disabled).toBe(true)
+  })
+
+  it('keeps the newest load when an older one finishes last', async () => {
+    let finishFirst!: (response: Response) => void
+    apiMock
+      .mockReset()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (finishFirst = resolve)))
+      .mockImplementation(() => Promise.resolve(json(page(200))))
+    const attachTo = document.createElement('div')
+    document.body.appendChild(attachTo)
+    const wrapper = mount(SeriesNumberingSheet, { attachTo, props: { open: true, seriesId: 7367, seriesName: 'The Wheel of Time' } })
+    await flushPromises()
+
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+    finishFirst(json(page(0)))
+    await flushPromises()
+
+    expect(rows()[0]!.textContent).toContain('Book at 200')
   })
 })

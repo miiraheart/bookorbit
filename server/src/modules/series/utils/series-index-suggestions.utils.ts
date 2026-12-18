@@ -17,7 +17,7 @@ export type SeriesIndexSuggestionResult = {
 const NUMBER = String.raw`(\d{1,3}(?:\.\d{1,2})?)`;
 // A letter, a further digit or a range after the number means it is not a position: 14b, 1999, 1-3.
 const END = String.raw`(?![\p{L}\d]|\.\d|\s*[-\u2013]\s*\d)`;
-const BOOK_WORD = String.raw`\b(?:book|volume|vol\.?|tome|band|livre|libro|teil)\b`;
+const BOOK_WORD = String.raw`\b(?:book|volume|vol|tome|band|livre|libro|teil)\b\.?`;
 const LABELLED = new RegExp(String.raw`${BOOK_WORD}\s*#?\s*${NUMBER}${END}`, 'iu');
 const HASH = new RegExp(String.raw`#\s*${NUMBER}${END}`, 'u');
 const BRACKETED = new RegExp(String.raw`\[\s*${NUMBER}\s*\]`, 'u');
@@ -40,29 +40,46 @@ export function suggestSeriesIndexes(input: SeriesIndexSuggestionInput): SeriesI
   const title = input.title ?? '';
   const folder = input.folderName && !DISC_FOLDER.test(input.folderName.trim()) ? input.folderName : '';
 
+  // A title speaks for a position only when it names the series; then each kind of number in it is read.
   const titleText = withoutSeriesName(withoutNoise(title), seriesName);
   if (containsWords(title, coreWords(seriesName))) {
-    const labelled = matchNumber(titleText, LABELLED) ?? matchNumber(titleText, HASH);
-    if (labelled) found.push({ ...labelled, source: 'title' });
+    const titleNumber = firstNumber(titleText, [LABELLED, HASH, BRACKETED]);
+    if (titleNumber) found.push({ ...titleNumber, source: 'title' });
   }
-  const titleBracket = matchNumber(titleText, BRACKETED);
-  if (titleBracket) found.push({ ...titleBracket, source: 'title' });
 
   const folderText = withoutSeriesName(withoutNoise(folder), seriesName).trim();
   const folderNumber =
-    matchNumber(folderText, BRACKETED) ??
-    matchNumber(folderText, LABELLED) ??
-    matchNumber(folderText, HASH) ??
-    leadingFolderNumber(folderText, title);
+    firstNumber(folderText, [BRACKETED, LABELLED, HASH]) ??
+    (hasNumber(folderText, [BRACKETED, LABELLED, HASH]) ? null : leadingFolderNumber(folderText, title));
   if (folderNumber) found.push({ ...folderNumber, source: 'folder' });
 
   return { suggestions: merge(found), singleVolumeName: false };
 }
 
-function matchNumber(text: string, pattern: RegExp): { value: string; evidence: string } | null {
-  const match = pattern.exec(text);
-  const value = match?.[1] && canonical(match[1]);
-  return value ? { value, evidence: match[0].trim() } : null;
+/** Every position one kind of number names in a text, so two different ones can be told apart. */
+function matchNumbers(text: string, pattern: RegExp): { value: string; evidence: string }[] {
+  const all = new RegExp(pattern.source, `${pattern.flags}g`);
+  return [...text.matchAll(all)].flatMap((match) => {
+    const value = match[1] && canonical(match[1]);
+    return value ? [{ value, evidence: match[0].trim() }] : [];
+  });
+}
+
+function hasNumber(text: string, patterns: RegExp[]): boolean {
+  return patterns.some((pattern) => matchNumbers(text, pattern).length > 0);
+}
+
+/**
+ * The position the first kind of number that appears names. A source naming two different positions
+ * ("Book 1 & Book 2") names none, since either could be the one meant.
+ */
+function firstNumber(text: string, patterns: RegExp[]): { value: string; evidence: string } | null {
+  for (const pattern of patterns) {
+    const matches = matchNumbers(text, pattern);
+    if (matches.length === 0) continue;
+    return new Set(matches.map((match) => match.value)).size === 1 ? matches[0]! : null;
+  }
+  return null;
 }
 
 /** "07 A Crown of Swords" is book 7 only when the rest names the book; "11 22 63" is a title. */

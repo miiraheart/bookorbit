@@ -50,10 +50,12 @@ describe('SeriesController', () => {
     numbering.setIndexes.mockResolvedValue({ updated: [5], conflicts: [], locked: [], failed: [] });
 
     await expect(controller.suggestIndexes(user, { bookId: 5 })).resolves.toEqual({ bookId: 5, memberships: [] });
-    await expect(controller.findUnnumbered(user, 9)).resolves.toEqual({ seriesId: 9, items: [], total: 0 });
+    await expect(controller.findUnnumbered(user, 9, {})).resolves.toEqual({ seriesId: 9, items: [], total: 0 });
+    await controller.findUnnumbered(user, 9, { offset: 200 });
     await expect(controller.setIndexes(user, 9, { items: [{ bookId: 5, seriesIndex: '2' }] })).resolves.toMatchObject({ updated: [5] });
     expect(numbering.suggestForBook).toHaveBeenCalledWith(user, 5);
-    expect(numbering.findUnnumbered).toHaveBeenCalledWith(user, 9);
+    expect(numbering.findUnnumbered).toHaveBeenNthCalledWith(1, user, 9, 0);
+    expect(numbering.findUnnumbered).toHaveBeenNthCalledWith(2, user, 9, 200);
     expect(numbering.setIndexes).toHaveBeenCalledWith(user, 9, { items: [{ bookId: 5, seriesIndex: '2' }] });
   });
 

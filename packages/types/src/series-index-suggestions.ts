@@ -38,8 +38,10 @@ export interface SeriesUnnumberedBook {
 export interface SeriesUnnumberedBooks {
   seriesId: number;
   items: SeriesUnnumberedBook[];
-  /** All such books; `items` stops at `SERIES_UNNUMBERED_LIMIT`. */
+  /** All such books; `items` holds at most `SERIES_UNNUMBERED_LIMIT` of them, from `offset`. */
   total: number;
+  /** Where this page starts, so books left unnumbered on an earlier page do not hide later ones. */
+  offset: number;
 }
 
 export const SERIES_UNNUMBERED_LIMIT = 200;

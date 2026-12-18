@@ -89,6 +89,13 @@ const ROWS: Row[] = [
   { title: '1984', folder: '1984', series: 'Penguin Modern Classics', values: [] },
   { title: 'Leviathan Wakes', folder: '064k Leviathan Wakes', series: 'The Expanse', values: [] },
   { title: 'Dune', folder: 'Disc 2', series: 'Dune Chronicles', values: [] },
+  // Review findings: a space after "Vol.", a bracketed number in a title that names another series,
+  // and two numbers in one source.
+  { title: 'Dune Vol. 2', folder: '', series: 'Dune', values: ['2'] },
+  { title: 'Other Saga [03]', folder: '', series: 'Mistborn', values: [] },
+  { title: 'Mistborn [03]', folder: '', series: 'Mistborn', values: ['3'] },
+  { title: 'Dune Book 1 & Book 2', folder: 'Dune Book 1 & Book 2', series: 'Dune', values: [] },
+  { title: 'Dune #1 and #2', folder: '', series: 'Dune', values: [] },
   { title: 'The Expanse Book 1 - Leviathan Wakes', folder: '02 Leviathan Wakes', series: 'The Expanse', values: ['1', '2'] },
 ];
 

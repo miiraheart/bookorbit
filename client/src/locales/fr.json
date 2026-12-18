@@ -16383,7 +16383,10 @@
       "singleVolumeName": "Ce nom de série contient un numéro : il ressemble à un seul livre. Corrigez la série dans les détails du livre.",
       "suggestion": "#{value} d'après « {text} »",
       "noSuggestion": "Rien trouvé. Saisissez la position.",
-      "more": "{count, plural, one {# autre livre n'est pas listé. Enregistrez ceux-ci, puis rouvrez la liste.} other {# autres livres ne sont pas listés. Enregistrez ceux-ci, puis rouvrez la liste.}}"
+      "pageRange": "Livres {from} à {to} sur {total}",
+      "previous": "Précédents",
+      "next": "Suivants",
+      "saveBeforePaging": "Enregistrez ou annulez vos changements pour voir les autres livres."
     }
   },
   "smartScope": {

@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -88,6 +88,16 @@ describe('SeriesNumberingService', () => {
     });
   });
 
+  it('reads further pages, so books after a first page that stays unnumbered can still be reached', async () => {
+    const { service, repo } = makeService();
+    repo.findUnnumberedInSeries.mockResolvedValue({ total: 450, rows: [] });
+
+    const result = await service.findUnnumbered(makeUser(), WOT.seriesId, 200);
+
+    expect(repo.findUnnumberedInSeries).toHaveBeenCalledWith(expect.objectContaining({ seriesId: WOT.seriesId, limit: 200, offset: 200 }));
+    expect(result).toMatchObject({ total: 450, offset: 200 });
+  });
+
   it('lists the series books with no position and their suggestions', async () => {
     const { service, repo } = makeService();
     repo.findUnnumberedInSeries.mockResolvedValue({
@@ -132,7 +142,41 @@ describe('SeriesNumberingService', () => {
           ],
         },
         user,
+        { seriesMembershipsFromCurrent: expect.any(Function) },
       );
+    });
+
+    it('checks the position is still empty inside the save itself, and reports a conflict when another save got there first', async () => {
+      const { service, repo, bookService, memberships } = makeService();
+      repo.findStillUnnumbered.mockResolvedValue(new Set([2172]));
+      memberships.findByBookId.mockResolvedValue([membership(7367, 'The Wheel of Time', null), membership(50, 'Cosmere', null)]);
+      bookService.updateMetadata.mockRejectedValueOnce(new ConflictException('series position already set'));
+
+      const result = await service.setIndexes(makeUser(), 7367, { items: [{ bookId: 2172, seriesIndex: '7' }] });
+
+      expect(result).toEqual({ updated: [], conflicts: [2172], locked: [], failed: [] });
+      const fromCurrent = bookService.updateMetadata.mock.calls[0]![3].seriesMembershipsFromCurrent as (current: unknown[]) => unknown;
+      expect(fromCurrent([membership(7367, 'The Wheel of Time', '6')])).toBeNull();
+      expect(fromCurrent([membership(7367, 'The Wheel of Time', null), membership(50, 'Cosmere', '2')])).toEqual([
+        { seriesName: 'The Wheel of Time', seriesIndex: '7', unit: null, volumeIndex: null },
+        { seriesName: 'Cosmere', seriesIndex: '2', unit: null, volumeIndex: null },
+      ]);
+    });
+
+    it('counts a position the save committed as written, even when work after the commit fails', async () => {
+      const { service, repo, bookService, memberships } = makeService();
+      repo.findStillUnnumbered.mockResolvedValue(new Set([2172]));
+      memberships.findByBookId
+        .mockResolvedValueOnce([membership(7367, 'The Wheel of Time', null)])
+        .mockResolvedValueOnce([membership(7367, 'The Wheel of Time', '7')]);
+      bookService.updateMetadata.mockRejectedValueOnce(new Error('score calculation failed'));
+
+      await expect(service.setIndexes(makeUser(), 7367, { items: [{ bookId: 2172, seriesIndex: '7' }] })).resolves.toEqual({
+        updated: [2172],
+        conflicts: [],
+        locked: [],
+        failed: [],
+      });
     });
 
     it('never overwrites a position, even one set after the list was read', async () => {

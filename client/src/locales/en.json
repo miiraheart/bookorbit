@@ -16889,7 +16889,10 @@
       "singleVolumeName": "This series name holds a number, so it looks like one book. Fix the series in the book's details.",
       "suggestion": "#{value} from \"{text}\"",
       "noSuggestion": "Nothing found. Type the position.",
-      "more": "{count, plural, one {# more book is not listed. Save these, then open the list again.} other {# more books are not listed. Save these, then open the list again.}}"
+      "pageRange": "Books {from} to {to} of {total}",
+      "previous": "Previous",
+      "next": "Next",
+      "saveBeforePaging": "Save or undo your changes to see other books."
     }
   },
   "smartScope": {

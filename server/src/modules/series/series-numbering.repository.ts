@@ -19,10 +19,12 @@ export type UnnumberedMemberRow = { bookId: number; title: string | null; folder
 export class SeriesNumberingRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async findUnnumberedInSeries(params: Scope & { seriesId: number; limit: number }): Promise<{ rows: UnnumberedMemberRow[]; total: number }> {
+  async findUnnumberedInSeries(
+    params: Scope & { seriesId: number; limit: number; offset: number },
+  ): Promise<{ rows: UnnumberedMemberRow[]; total: number }> {
     const where = and(eq(bookSeriesMemberships.seriesId, params.seriesId), ...this.unnumbered(), ...this.visible(params));
     const [rows, [totalRow]] = await Promise.all([
-      this.selectRows().where(where).orderBy(asc(bookMetadata.title), asc(books.id)).limit(params.limit),
+      this.selectRows().where(where).orderBy(asc(bookMetadata.title), asc(books.id)).limit(params.limit).offset(params.offset),
       this.db.select({ total: count() }).from(bookSeriesMemberships).innerJoin(books, eq(books.id, bookSeriesMemberships.bookId)).where(where),
     ]);
     return { rows, total: Number(totalRow?.total ?? 0) };

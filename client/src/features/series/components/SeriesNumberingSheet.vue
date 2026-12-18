@@ -3,9 +3,10 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Info } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import { SERIES_INDEX_MAX_LENGTH, type SeriesIndexSuggestion } from '@bookorbit/types'
+import { SERIES_INDEX_MAX_LENGTH, SERIES_UNNUMBERED_LIMIT, type SeriesIndexSuggestion } from '@bookorbit/types'
 import FormSheet from '@/components/FormSheet.vue'
 import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSeriesUnnumbered } from '../composables/useSeriesNumbering'
 import { suggestionSourcesLabel } from '../lib/series-index-suggestion-label'
@@ -24,19 +25,51 @@ const unnumbered = useSeriesUnnumbered()
 const rows = ref<SeriesNumberingRow[]>([])
 const error = ref<string | null>(null)
 
-const selected = computed(() => selectedNumberingItems(rows.value))
-const hiddenCount = computed(() => Math.max(0, (unnumbered.result.value?.total ?? 0) - rows.value.length))
-const dirty = computed(() => rows.value.some((row) => row.checked))
+const offset = ref(0)
+const initial = ref(new Map<number, { value: string; checked: boolean }>())
 
-async function handleOpened() {
+const selected = computed(() => selectedNumberingItems(rows.value))
+const dirty = computed(() => rows.value.some((row) => row.checked))
+const total = computed(() => unnumbered.result.value?.total ?? 0)
+const paged = computed(() => total.value > SERIES_UNNUMBERED_LIMIT)
+const hasPrevious = computed(() => offset.value > 0)
+const hasNext = computed(() => offset.value + SERIES_UNNUMBERED_LIMIT < total.value)
+/** A position typed or a tick changed by hand; the page's own suggestions are not lost by leaving it. */
+const changedByHand = computed(() =>
+  rows.value.some((row) => {
+    const before = initial.value.get(row.bookId)
+    return !before || before.value !== row.value || before.checked !== row.checked
+  }),
+)
+const pageRange = computed(() =>
+  t('series.numbering.pageRange', { from: offset.value + 1, to: offset.value + rows.value.length, total: total.value }),
+)
+
+async function loadPage() {
   error.value = null
   rows.value = []
-  await unnumbered.load(props.seriesId)
+  if (!(await unnumbered.load(props.seriesId, offset.value))) return
   rows.value = initialNumberingRows(unnumbered.result.value?.items ?? [])
+  initial.value = new Map(rows.value.map((row) => [row.bookId, { value: row.value, checked: row.checked }]))
+}
+
+async function handleOpened() {
+  offset.value = 0
+  await loadPage()
 }
 
 function handleRetry() {
-  void handleOpened()
+  void loadPage()
+}
+
+function handleNext() {
+  offset.value += SERIES_UNNUMBERED_LIMIT
+  void loadPage()
+}
+
+function handlePrevious() {
+  offset.value = Math.max(0, offset.value - SERIES_UNNUMBERED_LIMIT)
+  void loadPage()
 }
 
 function handleOpenChange(open: boolean) {
@@ -138,7 +171,23 @@ async function handleSubmit() {
           </div>
         </li>
       </ul>
-      <p v-if="hiddenCount > 0" class="pt-3 text-xs text-muted-foreground">{{ t('series.numbering.more', { count: hiddenCount }) }}</p>
+      <div v-if="paged && !unnumbered.loading.value && !unnumbered.failed.value" class="flex flex-wrap items-center justify-between gap-2 pt-3">
+        <span class="text-xs text-muted-foreground">{{ changedByHand ? t('series.numbering.saveBeforePaging') : pageRange }}</span>
+        <div class="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            :disabled="!hasPrevious || changedByHand"
+            data-testid="series-numbering-previous"
+            @click="handlePrevious"
+          >
+            {{ t('series.numbering.previous') }}
+          </Button>
+          <Button variant="outline" size="sm" :disabled="!hasNext || changedByHand" data-testid="series-numbering-next" @click="handleNext">
+            {{ t('series.numbering.next') }}
+          </Button>
+        </div>
+      </div>
     </div>
   </FormSheet>
 </template>

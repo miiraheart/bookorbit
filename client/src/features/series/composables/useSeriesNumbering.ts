@@ -39,19 +39,27 @@ export function useSeriesUnnumbered() {
   const saving = ref(false)
   const failed = ref(false)
   const result = ref<SeriesUnnumberedBooks | null>(null)
+  let generation = 0
 
-  async function load(seriesId: number): Promise<void> {
+  /** One page of the series' unnumbered books. False when a newer load started meanwhile, whose answer wins. */
+  async function load(seriesId: number, offset = 0): Promise<boolean> {
+    const current = ++generation
     loading.value = true
     failed.value = false
     try {
-      const res = await api(`/api/v1/series/${seriesId}/unnumbered`)
+      const res = await api(`/api/v1/series/${seriesId}/unnumbered${offset > 0 ? `?offset=${offset}` : ''}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      result.value = (await res.json()) as SeriesUnnumberedBooks
+      const page = (await res.json()) as SeriesUnnumberedBooks
+      if (current !== generation) return false
+      result.value = page
+      return true
     } catch {
+      if (current !== generation) return false
       result.value = null
       failed.value = true
+      return true
     } finally {
-      loading.value = false
+      if (current === generation) loading.value = false
     }
   }
 

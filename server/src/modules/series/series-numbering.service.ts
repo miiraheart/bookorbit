@@ -1,8 +1,8 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import type { BookSeriesIndexSuggestions, SeriesUnnumberedBooks, SetSeriesIndexesRequest, SetSeriesIndexesResult } from '@bookorbit/types';
 import { SERIES_UNNUMBERED_LIMIT } from '@bookorbit/types';
-import { SeriesMembershipService } from '../../common/services/series-membership.service';
+import { SeriesMembershipService, type SeriesMembershipInput, type SeriesMembershipRef } from '../../common/services/series-membership.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
@@ -39,9 +39,9 @@ export class SeriesNumberingService {
     };
   }
 
-  async findUnnumbered(user: RequestUser, seriesId: number): Promise<SeriesUnnumberedBooks> {
-    const { rows, total } = await this.repo.findUnnumberedInSeries({ seriesId, limit: SERIES_UNNUMBERED_LIMIT, ...(await this.scope(user)) });
-    return { seriesId, total, items: rows.map((row) => ({ bookId: row.bookId, title: row.title, ...suggest(row) })) };
+  async findUnnumbered(user: RequestUser, seriesId: number, offset = 0): Promise<SeriesUnnumberedBooks> {
+    const { rows, total } = await this.repo.findUnnumberedInSeries({ seriesId, limit: SERIES_UNNUMBERED_LIMIT, offset, ...(await this.scope(user)) });
+    return { seriesId, total, offset, items: rows.map((row) => ({ bookId: row.bookId, title: row.title, ...suggest(row) })) };
   }
 
   /** Each book goes through the same save as an edit in its metadata form, so files, locks and search follow. */
@@ -75,30 +75,41 @@ export class SeriesNumberingService {
   }
 
   private async writeIndex(user: RequestUser, seriesId: number, bookId: number, seriesIndex: string): Promise<'updated' | 'conflicts' | 'failed'> {
-    try {
-      const current = await this.memberships.findByBookId(bookId);
+    // Rebuilt inside the save from the memberships as they are then, so a position set meanwhile is never overwritten.
+    const withPosition = (current: SeriesMembershipRef[]): SeriesMembershipInput[] | null => {
       const target = current.find((membership) => membership.seriesId === seriesId);
-      if (!target || target.seriesIndex !== null) return 'conflicts';
-      await this.bookService.updateMetadata(
-        bookId,
-        {
-          seriesMemberships: current.map((membership) => ({
-            seriesName: membership.seriesName,
-            seriesIndex: membership.seriesId === seriesId ? seriesIndex : membership.seriesIndex,
-            unit: membership.unit,
-            volumeIndex: membership.volumeIndex,
-          })),
-        },
-        user,
-      );
+      if (!target || target.seriesIndex !== null) return null;
+      return current.map((membership) => ({
+        seriesName: membership.seriesName,
+        seriesIndex: membership.seriesId === seriesId ? seriesIndex : membership.seriesIndex,
+        unit: membership.unit,
+        volumeIndex: membership.volumeIndex,
+      }));
+    };
+    try {
+      const seriesMemberships = withPosition(await this.memberships.findByBookId(bookId));
+      if (!seriesMemberships) return 'conflicts';
+      await this.bookService.updateMetadata(bookId, { seriesMemberships }, user, { seriesMembershipsFromCurrent: withPosition });
       return 'updated';
     } catch (err) {
+      if (err instanceof ConflictException) return 'conflicts';
+      // The save can fail after its transaction committed (scores, the reloaded detail): the position is then set.
+      if (await this.holdsPosition(bookId, seriesId, seriesIndex)) return 'updated';
       const errorClass = err instanceof Error ? err.name : 'Error';
       const message = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(
         `[series.set_indexes] [fail] seriesId=${seriesId} bookId=${bookId} errorClass=${errorClass} error="${message}" - series position not written`,
       );
       return 'failed';
+    }
+  }
+
+  private async holdsPosition(bookId: number, seriesId: number, seriesIndex: string): Promise<boolean> {
+    try {
+      const current = await this.memberships.findByBookId(bookId);
+      return current.some((membership) => membership.seriesId === seriesId && membership.seriesIndex === seriesIndex);
+    } catch {
+      return false;
     }
   }
 

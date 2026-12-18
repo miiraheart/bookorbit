@@ -177,6 +177,7 @@ function handleNumberingOpenChange(open: boolean) {
 
 function handleNumberingSaved() {
   void loadBooks({ reset: true, keepPreviousData: true })
+  void loadLeadBookPreview(true)
 }
 const addToCollectionOpen = ref(false)
 const addToCollectionBookId = ref<number | null>(null)
