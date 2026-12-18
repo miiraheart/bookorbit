@@ -248,10 +248,41 @@ describe('IndexerSearchService', () => {
     };
     const { service } = makeService([indexer()], { torznab });
 
-    const result = await service.search(request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: 1 }));
+    const result = await service.search(request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' }));
 
     expect(result.releases.map((item) => item.guid)).toEqual(['right', 'wrong']);
     expect(result.releases.find((item) => item.guid === 'wrong')?.score).toBeLessThan(50);
+  });
+
+  it('ranks a half-numbered request by its own position, not the whole number below it', async () => {
+    const stated = (guid: string, position: string) =>
+      release({ guid, title: 'Rebecca Yarros - Threshing Day [EPUB]', series: [{ name: 'The Empyrean', position }] });
+    const torznab = { search: vi.fn().mockResolvedValue([stated('book3', '3'), stated('novella', '3.5')]) };
+    const { service } = makeService([indexer()], { torznab });
+
+    const result = await service.search(
+      request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3.5' }),
+    );
+
+    expect(result.releases.map((item) => item.guid)).toEqual(['novella', 'book3']);
+    expect(result.releases.find((item) => item.guid === 'book3')?.score).toBeLessThan(50);
+  });
+
+  it('keeps a whole-number request filed before fractions were kept lenient toward its half-numbered novella', async () => {
+    const torznab = {
+      search: vi
+        .fn()
+        .mockResolvedValue([
+          release({ guid: 'novella', title: 'Rebecca Yarros - Threshing Day [EPUB]', series: [{ name: 'The Empyrean', position: '3.5' }] }),
+        ]),
+    };
+    const { service } = makeService([indexer()], { torznab });
+
+    const result = await service.search(
+      request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3' }),
+    );
+
+    expect(result.releases.find((item) => item.guid === 'novella')?.score).toBeGreaterThanOrEqual(50);
   });
 
   it('records the outcome of every source that took part in a real search', async () => {

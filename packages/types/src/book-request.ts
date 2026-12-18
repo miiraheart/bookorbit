@@ -1,4 +1,5 @@
 import type { BookRequestDownloadItem } from "./download-client";
+import type { SeriesIndex } from "./series-index";
 import { AUDIO_FORMAT_LIST, COMIC_FORMAT_LIST, EBOOK_FORMAT_LIST } from "./book";
 
 /** What a book can be requested as: an ebook or an audiobook, alone or as a pair. */
@@ -532,7 +533,13 @@ export interface BookRequestRequesterOption {
   name: string;
 }
 
-export interface CreateBookRequestPayload extends Partial<BookRequestWorkSnapshot> {
+/**
+ * The work as a request form sends it. The series position may be the label the book carries
+ * ("3.10", "02"), which is stored exactly as written; responses give it back as a number.
+ */
+export type BookRequestWorkInput = Omit<Partial<BookRequestWorkSnapshot>, "seriesIndex"> & { seriesIndex?: number | SeriesIndex | null };
+
+export interface CreateBookRequestPayload extends BookRequestWorkInput {
   title: string;
   mediaKind: BookRequestMediaKind;
   targetLibraryId?: number | null;
@@ -580,7 +587,7 @@ export interface BookRequestPairHalfPayload {
  * rules a single request is, so either one may join a request that already exists or arrive
  * already available, and the two are linked whichever way each one went.
  */
-export interface CreateBookRequestPairPayload extends Partial<BookRequestWorkSnapshot> {
+export interface CreateBookRequestPairPayload extends BookRequestWorkInput {
   title: string;
   note?: string | null;
   selfServe?: boolean;

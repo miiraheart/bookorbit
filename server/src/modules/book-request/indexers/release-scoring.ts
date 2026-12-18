@@ -331,9 +331,10 @@ function positionCovers(position: string, index: number): boolean | null {
 }
 
 /**
- * Whether positions `from` to `to` can hold the requested book. A request keeps a whole number and
- * the request form drops the fraction, so a novella numbered 3.5 is asked for as 3: a whole-number
- * request stands for anything from that number up to the next, and the title tells 3 from 3.5.
+ * Whether positions `from` to `to` can hold the requested book. A request now keeps its fraction, so
+ * a novella numbered 3.5 is asked for as 3.5 and must be stated as such. Requests filed before that
+ * hold only the whole number, a novella among them, so a whole-number request still stands for
+ * anything from that number up to the next, and the title tells 3 from 3.5.
  */
 function holdsRequested(from: number, to: number, requested: number): boolean {
   if (!Number.isInteger(requested)) return requested >= from && requested <= to;
