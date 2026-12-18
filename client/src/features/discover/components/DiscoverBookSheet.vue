@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import GoodreadsDetailCover from '@/features/goodreads/components/detail/GoodreadsDetailCover.vue'
 import GoodreadsDetailMain from '@/features/goodreads/components/detail/GoodreadsDetailMain.vue'
 import GoodreadsDetailRail from '@/features/goodreads/components/detail/GoodreadsDetailRail.vue'
+import GoodreadsReadAlongPairButton from '@/features/goodreads/components/readalong/GoodreadsReadAlongPairButton.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
@@ -117,6 +118,9 @@ function handleReload() {
             @request="handleRequest"
             @reload="handleReload"
           >
+            <template #read-along-pair="{ row: slotRow, reload }">
+              <GoodreadsReadAlongPairButton :row="slotRow" :cards="cards" @changed="reload" />
+            </template>
             <template #after-requests>
               <GetCompleteButton v-if="completePayload" :payload="completePayload" />
               <RouterLink

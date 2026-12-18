@@ -54,7 +54,7 @@ vi.mock('@/features/goodreads/api/goodreads.api', async (importOriginal) => ({
   requestGoodreadsBook: mocks.request,
 }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
+  usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name), isDemoRestrictedAccount: { value: false } }),
 }))
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
   useRequestLanguageDefault: () => ({ load: async () => true, resolveLanguage: () => 'fr' }),
@@ -642,6 +642,19 @@ describe('DiscoverView', () => {
     const shelf = wrapper.find('[data-testid="discover-shelf-top-month"]')
     expect(shelf.find('[data-testid="discover-shelf-notice"]').text()).toBe('The month ranking starts in 5 nights.')
     expect(shelf.find('[data-testid="discover-scroller"]').exists()).toBe(false)
+  })
+
+  it('offers the read-along pair in the sheet as the Goodreads book page does, to a reader who may fetch books herself', async () => {
+    mocks.permissions.add('book_request_access')
+    mocks.permissions.add('book_request_self_fulfill')
+    try {
+      const { wrapper } = await render('/discover?book=1001')
+      await flushPromises()
+      const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
+      expect(sheet.find('[data-testid="goodreads-detail-read-along"]').exists()).toBe(true)
+    } finally {
+      mocks.permissions.delete('book_request_self_fulfill')
+    }
   })
 
   it('says a shelf is filling while a refresh runs, instead of saying it has nothing', async () => {
