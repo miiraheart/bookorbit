@@ -132,7 +132,7 @@ describe('ReadAloudPairService.pair', () => {
     const outputs = [{ bookId: 2238, fileId: 900, filename: 'Circe.readaloud.epub', epubFileId: 27120, epubHash: 'hash-27120', language: 'en' }];
     const { service, index } = setup({ outputs });
     const view = await index.forUser();
-    vi.spyOn(view, 'findAudio').mockReturnValue({ ...view.findAudio(2238)!, language: 'gd' });
+    vi.spyOn(view, 'findAudio').mockReturnValue({ ...view.findAudio(2238)!, language: 'nl' });
     expect((await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120 }, EDITOR)).readAlongStale).toBe(false);
   });
 });

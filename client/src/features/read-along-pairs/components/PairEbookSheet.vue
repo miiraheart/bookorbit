@@ -3,7 +3,7 @@ import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Link2, Loader2, Search, TriangleAlert } from '@lucide/vue'
-import { READ_ALOUD_LANGUAGES, type UnpairEbookResponse } from '@bookorbit/types'
+import { READ_ALOUD_QUARTZNET_LANGUAGES, type UnpairEbookResponse } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,7 +56,7 @@ const preselectListed = computed(() => {
   )
 })
 const languageOptions = computed(() =>
-  READ_ALOUD_LANGUAGES.map((code) => ({ code, name: formatLanguageName(code) })).sort((a, b) => a.name.localeCompare(b.name, locale.value)),
+  READ_ALOUD_QUARTZNET_LANGUAGES.map((code) => ({ code, name: formatLanguageName(code) })).sort((a, b) => a.name.localeCompare(b.name, locale.value)),
 )
 
 watch(

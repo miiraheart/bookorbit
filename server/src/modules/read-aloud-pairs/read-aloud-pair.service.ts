@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   isAudioFormat,
   normalizeReadAlongLanguage,
-  READ_ALOUD_LANGUAGES,
+  READ_ALOUD_QUARTZNET_LANGUAGES,
   type PairEbookRequest,
   type PairEbookResponse,
   type ReadAlongDismissalsResponse,
@@ -28,7 +28,7 @@ import {
 import { ReadAlongPairBuildService } from './read-along-pair-build.service';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 
-const READ_ALOUD_LANGUAGE_SET = new Set<string>(READ_ALOUD_LANGUAGES);
+const QUARTZNET_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
 
 export function isPlainEpubContent(file: ReadAlongBookFile | undefined, ebookBookId: number): file is ReadAlongBookFile {
   return (
@@ -174,7 +174,7 @@ export class ReadAloudPairService {
   private chosenLanguage(value: string | undefined): string | null {
     if (value === undefined) return null;
     const code = normalizeReadAlongLanguage(value);
-    if (!code || !READ_ALOUD_LANGUAGE_SET.has(code)) throw new BadRequestException(`Read-along does not support language "${value}"`);
+    if (!code || !QUARTZNET_LANGUAGES.has(code)) throw new BadRequestException(`Read-along does not support language "${value}"`);
     return code;
   }
 }
