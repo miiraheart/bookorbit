@@ -1,6 +1,7 @@
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DISCOVER_GENRE_TABS, type DiscoverLanguageFilter, type DiscoverOverview, type DiscoverTabKey, type DiscoverTabPage } from '@bookorbit/types'
+import { useAuth } from '@/features/auth/composables/useAuth'
 import { fetchDiscoverOverview, fetchDiscoverTab } from '../api/discover.api'
 import { installDiscoverMessages } from '../i18n'
 import { discoverPageCache, pageKey } from '../lib/discoverPageCache'
@@ -30,6 +31,7 @@ export function queryLang(value: unknown): DiscoverLanguageFilter {
 export function useDiscover() {
   const route = useRoute()
   const router = useRouter()
+  const { user } = useAuth()
   const overview = shallowRef<DiscoverOverview | null>(null)
   const page = shallowRef<DiscoverTabPage | null>(null)
   const loading = ref(true)
@@ -43,14 +45,15 @@ export function useDiscover() {
   async function loadTab(quiet = false): Promise<void> {
     const mine = ++generation
     const key = pageKey(tab.value, lang.value)
-    const kept = quiet ? null : discoverPageCache.page(key)
+    const userId = user.value?.id ?? null
+    const kept = quiet || userId === null ? null : discoverPageCache.page(userId, key)
     if (kept) page.value = kept
     if (!quiet && !kept) loading.value = true
     try {
       const next = await fetchDiscoverTab(tab.value, lang.value)
       if (mine !== generation) return
       page.value = next
-      discoverPageCache.savePage(key, next)
+      if (userId !== null) discoverPageCache.savePage(userId, key, next)
       failed.value = false
     } catch {
       if (mine === generation && !quiet) failed.value = true
@@ -61,12 +64,13 @@ export function useDiscover() {
 
   /** The overview and the tab are asked together; a kept overview lets the kept tab paint before either answers. */
   async function load(): Promise<void> {
-    overview.value ??= discoverPageCache.overview()
+    const userId = user.value?.id ?? null
+    if (userId !== null) overview.value ??= discoverPageCache.overview(userId)
     loading.value = overview.value === null
     const tabLoad = loadTab()
     try {
       overview.value = await fetchDiscoverOverview()
-      discoverPageCache.saveOverview(overview.value)
+      if (userId !== null) discoverPageCache.saveOverview(userId, overview.value)
     } catch {
       if (!overview.value) {
         failed.value = true

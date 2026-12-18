@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { WritableComputedRef } from 'vue'
 import type { Locale } from '@bookorbit/types'
+import { useAuth } from '@/features/auth/composables/useAuth'
 import { renderAt, stubs } from './discoverHarness'
+import { discoverPageCache, pageKey } from '../lib/discoverPageCache'
 import { bookDetail, discoverItem, overview, tabPage } from './fixtures'
 
 const mocks = vi.hoisted(() => ({
@@ -602,5 +604,28 @@ describe('DiscoverView', () => {
     mocks.fetchOverview.mockResolvedValue({ ...overview(), refreshing: true })
     const { wrapper } = await render()
     expect(wrapper.find('[data-testid="discover-shelf-notice"]').text()).toContain('Filling now')
+  })
+
+  it("paints her last answer for a tab at once from this browser's cache, then the fresh one, and never another user's", async () => {
+    const { user } = useAuth()
+    user.value = { id: 7 } as never
+    try {
+      const kept = tabPage({
+        shelves: [
+          { ...tabPage().shelves[4], id: 'kept-shelf', items: [discoverItem('k1'), discoverItem('k2'), discoverItem('k3'), discoverItem('k4')] },
+        ],
+      })
+      mocks.fetchTab.mockReturnValue(new Promise(() => {}))
+      const seed = (owner: number) => () => {
+        discoverPageCache.saveOverview(owner, overview())
+        discoverPageCache.savePage(owner, pageKey('all', 'all'), kept)
+      }
+      const mine = await renderAt(DiscoverView, '/discover', undefined, seed(7))
+      expect(mine.wrapper.text()).toContain('Book k1')
+      const theirs = await renderAt(DiscoverView, '/discover', undefined, seed(8))
+      expect(theirs.wrapper.text()).not.toContain('Book k1')
+    } finally {
+      user.value = null
+    }
   })
 })

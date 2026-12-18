@@ -41,9 +41,13 @@ function sidebarContext(setOpenMobile: (value: boolean) => void) {
   }
 }
 
-/** Mounts a Discover view at `path` with the app's Discover routes, optionally inside a phone sidebar. */
-export async function renderAt(view: Component, path: string, setOpenMobile?: (value: boolean) => void) {
+/**
+ * Mounts a Discover view at `path` with the app's Discover routes, optionally inside a phone sidebar. The page
+ * cache starts empty; `seed` may fill it before the view mounts.
+ */
+export async function renderAt(view: Component, path: string, setOpenMobile?: (value: boolean) => void, seed?: () => void) {
   discoverPageCache.clear()
+  seed?.()
   const Empty = defineComponent({ render: () => null })
   const router = createRouter({
     history: createMemoryHistory(),
