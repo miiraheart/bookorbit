@@ -66,7 +66,8 @@ export function isDependencyOutage(error: unknown): boolean {
     if (current instanceof DatabaseError && OUTAGE_SQLSTATE.test(current.code ?? '')) return true;
     const code = (current as { code?: unknown }).code;
     if (typeof code === 'string' && OUTAGE_SOCKET_CODES.has(code)) return true;
-    const message = (current as { message?: unknown }).message;
+    // A failed query's message is its SQL and the values it sent, so only the driver's error under it is read.
+    const message = current instanceof DrizzleQueryError ? undefined : (current as { message?: unknown }).message;
     if (typeof message === 'string' && OUTAGE_MESSAGES.some((pattern) => pattern.test(message))) return true;
     current = (current as { cause?: unknown }).cause;
   }

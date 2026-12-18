@@ -120,6 +120,13 @@ describe('isDependencyOutage', () => {
     expect(isDependencyOutage(new GatewayTimeoutException())).toBe(true);
   });
 
+  it('never reads the outage words out of the values a failed query sent', () => {
+    const badTitle = new DrizzleQueryError('insert into book_requests (title) values ($1)', ['Connection Refused\u0000'], pgError('22021'));
+    expect(isDependencyOutage(badTitle)).toBe(false);
+    const dropped = new DrizzleQueryError('select 1', [], new Error('Connection terminated unexpectedly'));
+    expect(isDependencyOutage(dropped)).toBe(true);
+  });
+
   it('leaves out what is wrong with the work itself', () => {
     expect(isDependencyOutage(pgError('23505'))).toBe(false);
     expect(isDependencyOutage(pgError('22P02'))).toBe(false);
