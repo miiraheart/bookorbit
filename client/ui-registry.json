@@ -971,6 +971,7 @@
     "src/features/words/components/WordPopup.vue",
     "src/features/words/components/WordPopupBody.vue",
     "src/features/words/components/WordsExportBar.vue",
+    "src/features/words/views/WordsAnkiSettings.vue",
     "src/features/words/views/WordsLessonSheet.vue",
     "src/features/words/views/WordsView.vue"
   ]

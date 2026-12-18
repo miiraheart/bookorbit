@@ -3,6 +3,7 @@ import { toast } from 'vue-sonner'
 import { WORD_HIGHLIGHT_COLOR, WORD_HIGHLIGHT_STYLE, type Word, type WordAiKind, type WordLookupResult, type WordStatus } from '@bookorbit/types'
 import { wordsApi, WordsApiError } from '../api/words.api'
 import { wordContext, type WordContext } from '../lib/sentence'
+import { useAnki } from './useAnki'
 import { useWordSession } from './useWordSession'
 import { useWordsI18n } from '../i18n'
 
@@ -45,6 +46,7 @@ const info = shallowRef<{ aiEnabled: boolean } | null>(null)
 export function useWordPopup(options: WordPopupOptions) {
   const { wt } = useWordsI18n()
   const session = useWordSession()
+  const anki = useAnki()
 
   const open = ref(false)
   const target = shallowRef<(WordContext & { cfi: string | null; anchor: WordAnchor }) | null>(null)
@@ -175,12 +177,18 @@ export function useWordPopup(options: WordPopupOptions) {
       const lesson = session.active.value
       toast.success(lesson ? wt('savedInLesson', { word: t.word, lesson: lesson.title }) : wt('savedToast', { word: t.word }))
       options.onSaved?.(word)
+      if (anki.prefs.value.sendOnSave) void sendToAnki(word.id)
     } catch (e) {
       if (drawn !== null) await options.removeHighlight(drawn).catch(() => undefined)
       toast.error(e instanceof Error && e.message ? `${wt('saveFailed')}: ${e.message}` : wt('saveFailed'))
     } finally {
       saving.value = false
     }
+  }
+
+  async function sendToAnki(wordId: number): Promise<void> {
+    const outcome = await anki.send({ ids: [wordId] })
+    if (outcome.failure) toast.error(wt('anki.sendFailed', { reason: wt(`anki.failure.${outcome.failure}`, { message: outcome.message ?? '' }) }))
   }
 
   async function setStatus(status: WordStatus): Promise<void> {

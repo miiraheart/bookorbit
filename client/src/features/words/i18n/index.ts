@@ -8,6 +8,8 @@ import { FR } from './fr'
 
 export const WORDS_ROOT = 'vocab'
 export const WORDS_TITLE_KEY = `${WORDS_ROOT}.page.title`
+export const WORDS_ANKI_TITLE_KEY = `${WORDS_ROOT}.anki.navLabel`
+export const WORDS_ANKI_DESCRIPTION_KEY = `${WORDS_ROOT}.anki.navDescription`
 
 function catalogFor(locale: string) {
   return { [WORDS_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }

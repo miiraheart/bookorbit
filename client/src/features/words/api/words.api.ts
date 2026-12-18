@@ -1,4 +1,6 @@
 import type {
+  AnkiNotesPage,
+  AnkiSyncedRequest,
   SavedLemma,
   SaveWordRequest,
   UpdateWordRequest,
@@ -73,5 +75,8 @@ export const wordsApi = {
   },
   clipPath: (bookId: number, fileId: number, fragment: string) => `${BASE}/clip${query({ bookId, fileId, fragment })}`,
   csvPath: (scope: WordExportScope, id?: number) => `${BASE}/export.csv${query({ scope, id })}`,
-  apkgPath: (scope: WordExportScope, id?: number) => `${BASE}/export.apkg${query({ scope, id })}`,
+  apkgPath: (scope: WordExportScope, id?: number, deck?: string) => `${BASE}/export.apkg${query({ scope, id, deck })}`,
+  ankiNotes: (target: { ids: number[] } | { scope: WordExportScope; id?: number; page: number }) =>
+    json<AnkiNotesPage>(`/anki/notes${query('ids' in target ? { ids: target.ids.join(',') } : target)}`),
+  ankiSynced: (request: AnkiSyncedRequest) => send<void>('/anki/synced', 'POST', request),
 }

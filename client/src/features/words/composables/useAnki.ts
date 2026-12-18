@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
+import { ANKI_DEFAULT_DECK_NAME, type AnkiNotesPage, type WordExportScope } from '@bookorbit/types'
 import { wordsApi } from '../api/words.api'
 import { ANKI_CONNECT_DEFAULT_URL, AnkiConnectClient, AnkiConnectError, isSafari, type AnkiFailure } from '../lib/anki-connect'
 
@@ -13,12 +14,16 @@ export interface AnkiPreferences {
 /** AnkiConnect lives on this computer, so its settings stay in this browser. */
 const prefs = useLocalStorage<AnkiPreferences>(
   'words:anki',
-  { url: ANKI_CONNECT_DEFAULT_URL, apiKey: '', deck: 'BookOrbit Words', sendOnSave: false },
+  { url: ANKI_CONNECT_DEFAULT_URL, apiKey: '', deck: ANKI_DEFAULT_DECK_NAME, sendOnSave: false },
   { mergeDefaults: true },
 )
 
+export type AnkiSendTarget = { ids: number[] } | { scope: WordExportScope; id?: number }
+
 export interface AnkiSendResult {
   sent: number
+  /** Notes Anki already had as they are, so they were not sent again. */
+  unchanged: number
   failure: AnkiFailure | null
   message: string | null
 }
@@ -30,23 +35,39 @@ export function useAnki(makeClient = (p: AnkiPreferences) => new AnkiConnectClie
     return makeClient(prefs.value).version()
   }
 
-  /** Sends the words' notes, adding or updating each by its BookOrbitId, and records what was sent. */
-  async function send(wordIds: number[]): Promise<AnkiSendResult> {
-    if (wordIds.length === 0) return { sent: 0, failure: null, message: null }
+  /**
+   * Sends the notes of the named words, or of a whole scope page by page, adding or updating each by
+   * its BookOrbitId and recording what Anki received. Notes Anki already has as they are are skipped.
+   */
+  async function send(target: AnkiSendTarget): Promise<AnkiSendResult> {
+    if ('ids' in target && target.ids.length === 0) return { sent: 0, unchanged: 0, failure: null, message: null }
     const client = makeClient(prefs.value)
     let sent = 0
+    let unchanged = 0
+    let noteTypeReady = false
     try {
-      await client.ensureNoteType()
-      for (const note of await wordsApi.ankiNotes(wordIds)) {
-        const audio = note.audio ? await wordsApi.blob(note.audio.url) : null
-        const noteId = await client.upsertNote(note, audio)
-        await wordsApi.ankiSynced({ wordId: note.wordId, noteId, hash: note.hash })
-        sent++
+      for (let page: number | null = 1; page !== null;) {
+        const step: AnkiNotesPage = 'ids' in target ? await wordsApi.ankiNotes({ ids: target.ids }) : await wordsApi.ankiNotes({ ...target, page })
+        for (const note of step.notes) {
+          if (note.unchanged) {
+            unchanged++
+            continue
+          }
+          if (!noteTypeReady) {
+            await client.ensureNoteType()
+            noteTypeReady = true
+          }
+          const audio = note.audio ? await wordsApi.blob(note.audio.url) : null
+          const noteId = await client.upsertNote(note, audio)
+          await wordsApi.ankiSynced({ wordId: note.wordId, noteId, hash: note.hash })
+          sent++
+        }
+        page = step.nextPage
       }
-      return { sent, failure: null, message: null }
+      return { sent, unchanged, failure: null, message: null }
     } catch (error) {
-      if (error instanceof AnkiConnectError) return { sent, failure: error.failure, message: error.message }
-      return { sent, failure: 'bad-response', message: error instanceof Error ? error.message : String(error) }
+      if (error instanceof AnkiConnectError) return { sent, unchanged, failure: error.failure, message: error.message }
+      return { sent, unchanged, failure: 'bad-response', message: error instanceof Error ? error.message : String(error) }
     }
   }
 

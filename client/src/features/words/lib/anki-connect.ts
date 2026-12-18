@@ -1,4 +1,4 @@
-import { ANKI_NOTE_FIELDS, ANKI_NOTE_TYPE_NAME, type AnkiNotePayload } from '@bookorbit/types'
+import { ANKI_NOTE_CSS, ANKI_NOTE_FIELDS, ANKI_NOTE_TEMPLATE, ANKI_NOTE_TYPE_NAME, type AnkiNotePayload } from '@bookorbit/types'
 
 /** Why a call to AnkiConnect failed, in terms the reader can act on. */
 export type AnkiFailure = 'safari' | 'not-running' | 'cors' | 'local-network' | 'api-key' | 'anki-error' | 'bad-response'
@@ -105,14 +105,8 @@ export class AnkiConnectClient {
       await this.invoke('createModel', {
         modelName: ANKI_NOTE_TYPE_NAME,
         inOrderFields: [...ANKI_NOTE_FIELDS],
-        css: '.card{font-family:system-ui,sans-serif;font-size:20px;text-align:center}.muted{color:#777;font-size:16px}',
-        cardTemplates: [
-          {
-            Name: 'Meaning',
-            Front: '<div>{{Sentence}}</div>{{Audio}}<div class="muted">{{Word}}</div>',
-            Back: '{{FrontSide}}<hr id="answer"><div><b>{{Lemma}}</b> <span class="muted">{{POS}}</span></div><div>{{Translation}}</div><div class="muted">{{Definition}}</div><div class="muted">{{Examples}}</div><div class="muted">{{Conjugation}}</div><div class="muted">{{Book}}</div>',
-          },
-        ],
+        css: ANKI_NOTE_CSS,
+        cardTemplates: [{ Name: ANKI_NOTE_TEMPLATE.name, Front: ANKI_NOTE_TEMPLATE.front, Back: ANKI_NOTE_TEMPLATE.back }],
       })
     }
     await this.invoke('createDeck', { deck: this.settings.deck })

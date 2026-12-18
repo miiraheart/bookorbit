@@ -2,22 +2,24 @@
 import { ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { Download, FileSpreadsheet, Printer } from '@lucide/vue'
+import { Download, FileSpreadsheet, Printer, Send } from '@lucide/vue'
 import type { WordExportScope } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { wordsApi } from '../api/words.api'
+import { useAnki } from '../composables/useAnki'
 import { useWordsI18n } from '../i18n'
 
-type Format = 'apkg' | 'csv'
+type Format = 'apkg' | 'csv' | 'anki'
 
 const props = defineProps<{ scope: WordExportScope; id?: number; sheetRoute?: RouteLocationRaw | null }>()
 const { wt } = useWordsI18n()
 const busy = ref<Format | null>(null)
+const anki = useAnki()
 
-async function download(format: Format) {
+async function download(format: Exclude<Format, 'anki'>) {
   busy.value = format
   try {
-    const path = format === 'apkg' ? wordsApi.apkgPath(props.scope, props.id) : wordsApi.csvPath(props.scope, props.id)
+    const path = format === 'apkg' ? wordsApi.apkgPath(props.scope, props.id, anki.prefs.value.deck) : wordsApi.csvPath(props.scope, props.id)
     const blob = await wordsApi.blob(path)
     if (!blob) throw new Error(wt('export.failed'))
     const url = URL.createObjectURL(blob)
@@ -40,6 +42,22 @@ function handleApkg() {
 function handleCsv() {
   void download('csv')
 }
+
+async function handleSendToAnki() {
+  busy.value = 'anki'
+  try {
+    const outcome = await anki.send({ scope: props.scope, id: props.id })
+    if (outcome.failure) {
+      toast.error(wt('anki.sendFailed', { reason: wt(`anki.failure.${outcome.failure}`, { message: outcome.message ?? '' }) }))
+    } else if (outcome.sent === 0 && outcome.unchanged > 0) {
+      toast.success(wt('anki.upToDate'))
+    } else {
+      toast.success(wt('anki.sent', { count: outcome.sent }))
+    }
+  } finally {
+    busy.value = null
+  }
+}
 </script>
 
 <template>
@@ -50,6 +68,16 @@ function handleCsv() {
     </Button>
     <Button variant="outline" size="sm" :disabled="busy !== null" data-testid="words-export-csv" @click="handleCsv">
       <FileSpreadsheet :size="15" />{{ busy === 'csv' ? wt('export.exporting') : wt('export.csv') }}
+    </Button>
+    <Button
+      v-if="!anki.unsupported.value"
+      variant="outline"
+      size="sm"
+      :disabled="busy !== null"
+      data-testid="words-send-anki"
+      @click="handleSendToAnki"
+    >
+      <Send :size="15" />{{ busy === 'anki' ? wt('anki.sending') : wt('anki.sendToAnki') }}
     </Button>
     <Button v-if="sheetRoute" variant="outline" size="sm" as-child data-testid="words-export-sheet">
       <RouterLink :to="sheetRoute"><Printer :size="15" />{{ wt('export.sheet') }}</RouterLink>
