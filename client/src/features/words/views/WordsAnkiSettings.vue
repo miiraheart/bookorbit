@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import SettingsPageHeader from '@/features/settings/SettingsPageHeader.vue'
 import { copyToClipboard } from '@/lib/clipboard'
+import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { useAnki } from '../composables/useAnki'
 import { AnkiConnectError, corsConfigLine } from '../lib/anki-connect'
 import { useWordsI18n } from '../i18n'
@@ -57,7 +58,7 @@ async function copy() {
       </label>
       <label class="block space-y-1 text-xs font-medium text-muted-foreground sm:col-span-2">
         <span>{{ wt('anki.apiKey') }}</span>
-        <Input v-model="prefs.apiKey" type="password" autocomplete="off" data-testid="anki-key" />
+        <Input v-model="prefs.apiKey" v-bind="SECRET_INPUT_ATTRS" type="text" class="input-secret" data-testid="anki-key" />
       </label>
     </div>
 
