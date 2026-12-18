@@ -32,12 +32,15 @@ function sharesAuthor(wanted: readonly string[], found: readonly string[] | unde
 
 /**
  * The metadata behind a Goodreads row. The exact Goodreads book is read by its id; only when that
- * fails does a provider search stand in, by ISBN then by title, and then only results whose title and an author surname match.
+ * fails does a provider search stand in, by ISBN then by title, and then only results whose title matches; a title search
+ * result must also share an author surname, an ISBN result is the same edition already.
  */
 export function useGoodreadsBookLookup(row: () => GoodreadsShelfRow | null) {
   const { results, isStreaming, loadProviders, search } = useMetadataSearch()
   const exact = ref<MetadataCandidate | null>(null)
   const lookingUp = ref(false)
+  /** Whether the provider results on hand came from the ISBN search, which needs no author check. */
+  const byIsbn = ref(false)
   let providersLoaded = false
   let generation = 0
 
@@ -46,7 +49,9 @@ export function useGoodreadsBookLookup(row: () => GoodreadsShelfRow | null) {
     const wanted = titleKey(current?.title)
     return results.value.filter(
       (candidate) =>
-        (candidate.title || candidate.description) && titleKey(candidate.title) === wanted && sharesAuthor(current?.authors ?? [], candidate.authors),
+        (candidate.title || candidate.description) &&
+        titleKey(candidate.title) === wanted &&
+        (byIsbn.value || sharesAuthor(current?.authors ?? [], candidate.authors)),
     )
   })
   const candidate = computed<MetadataCandidate | null>(() => exact.value ?? candidates.value[0] ?? null)
@@ -57,6 +62,7 @@ export function useGoodreadsBookLookup(row: () => GoodreadsShelfRow | null) {
   async function lookUp(target: GoodreadsShelfRow) {
     const mine = ++generation
     exact.value = null
+    byIsbn.value = false
     lookingUp.value = false
     if (target.goodreadsId) {
       lookingUp.value = true
@@ -74,9 +80,11 @@ export function useGoodreadsBookLookup(row: () => GoodreadsShelfRow | null) {
     }
     if (mine !== generation) return
     if (target.isbn13) {
+      byIsbn.value = true
       await search({ isbn: target.isbn13, mediaKind: 'ebook', resultsPerProvider: 3 })
       if (mine !== generation || candidates.value.length > 0) return
     }
+    byIsbn.value = false
     await search({ title: target.title, author: target.authors[0] ?? '', mediaKind: 'ebook', resultsPerProvider: 3 })
   }
 

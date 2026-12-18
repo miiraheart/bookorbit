@@ -3,7 +3,11 @@ import { flushPromises } from '@vue/test-utils'
 import { effectScope, ref } from 'vue'
 import type { GoodreadsShelfRow, MetadataCandidate } from '@bookorbit/types'
 
-const search = vi.hoisted(() => ({ results: null as unknown as ReturnType<typeof ref<MetadataCandidate[]>> }))
+const search = vi.hoisted(() => ({
+  results: null as unknown as ReturnType<typeof ref<MetadataCandidate[]>>,
+  /** What a provider search answers, by query; none by default. */
+  answer: (_query: { isbn?: string; title?: string }): MetadataCandidate[] => [],
+}))
 
 vi.mock('@/features/book/composables/useMetadataSearch', async () => {
   const { ref: vueRef } = await import('vue')
@@ -13,7 +17,10 @@ vi.mock('@/features/book/composables/useMetadataSearch', async () => {
       results: search.results,
       isStreaming: vueRef(false),
       loadProviders: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-      search: vi.fn<(query: unknown) => Promise<void>>(() => Promise.resolve()),
+      search: vi.fn<(query: { isbn?: string; title?: string }) => Promise<void>>((query) => {
+        search.results.value = search.answer(query)
+        return Promise.resolve()
+      }),
     }),
   }
 })
@@ -28,7 +35,8 @@ function candidate(title: string, authors: string[] | undefined): MetadataCandid
 }
 
 describe('useGoodreadsBookLookup fallback search', () => {
-  it('keeps only results whose title and an author surname match, never another author’s book with the same title', async () => {
+  it('keeps only title search results whose title and an author surname match, never another author’s book with the same title', async () => {
+    search.answer = () => []
     const scope = effectScope()
     const lookup = scope.run(() => useGoodreadsBookLookup(() => row))!
     await flushPromises()
@@ -40,6 +48,15 @@ describe('useGoodreadsBookLookup fallback search', () => {
     expect(lookup.candidate.value?.authors).toEqual(['A. Fukuda'])
     search.results.value = [candidate('The Hunt', ['Lucy Foley'])]
     expect(lookup.candidate.value).toBeNull()
+    scope.stop()
+  })
+
+  it('trusts an ISBN result without an author check: the same edition can spell its author another way', async () => {
+    search.answer = (query) => (query.isbn ? [candidate('The Hunt', ['A. F. Writer'])] : [])
+    const scope = effectScope()
+    const lookup = scope.run(() => useGoodreadsBookLookup(() => ({ ...row, isbn13: '9780316005104' }) as GoodreadsShelfRow))!
+    await flushPromises()
+    expect(lookup.candidate.value?.authors).toEqual(['A. F. Writer'])
     scope.stop()
   })
 })
