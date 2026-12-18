@@ -170,6 +170,8 @@
   --nav-shadow: var(--shell-shadow);
   --nav-blur: var(--shell-backdrop);
   --nav-radius: var(--shell-radius);
+  --nav-icon: var(--sidebar-foreground);
+  --nav-icon-active: var(--primary);
   /* Overlays, by role: floating menus and popovers, sheets and toasts, dialogs. An appearance look overrides these. */
   --overlay-float-fill: var(--popover);
   --overlay-float-edge: var(--border);

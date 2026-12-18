@@ -72,7 +72,7 @@ const trailingRoomClass = 'pr-6'
             v-if="typeof icon !== 'string'"
             :size="NAV_ICON_SIZE"
             :data-signal="activity"
-            class="nav-signal-glyph text-sidebar-foreground transition-colors duration-150 group-data-[active=true]/item:text-primary"
+            class="nav-signal-glyph text-(--nav-icon) transition-colors duration-150 group-data-[active=true]/item:text-(--nav-icon-active)"
           />
           <AppIcon
             v-else
@@ -80,7 +80,7 @@ const trailingRoomClass = 'pr-6'
             :fallback="fallbackIcon"
             :size="NAV_ICON_SIZE"
             :data-signal="activity"
-            class="nav-signal-glyph text-sidebar-foreground transition-colors duration-150 group-data-[active=true]/item:text-primary"
+            class="nav-signal-glyph text-(--nav-icon) transition-colors duration-150 group-data-[active=true]/item:text-(--nav-icon-active)"
           />
           <span
             v-if="signal?.attention"

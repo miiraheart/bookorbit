@@ -38,13 +38,8 @@ function handleGripBlur() {
   <li class="list-none rounded-md transition-colors duration-150" :class="lifted ? 'bg-(--shell-accent-wash)' : ''">
     <div class="flex h-7 min-w-0 items-center gap-2 ps-2 pe-2">
       <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-        <component
-          :is="icon"
-          v-if="typeof icon !== 'string'"
-          :size="NAV_ICON_SIZE"
-          :class="hidden ? 'text-muted-foreground' : 'text-sidebar-foreground'"
-        />
-        <AppIcon v-else :icon="icon" :size="NAV_ICON_SIZE" :class="hidden ? 'text-muted-foreground' : 'text-sidebar-foreground'" />
+        <component :is="icon" v-if="typeof icon !== 'string'" :size="NAV_ICON_SIZE" :class="hidden ? 'text-muted-foreground' : 'text-(--nav-icon)'" />
+        <AppIcon v-else :icon="icon" :size="NAV_ICON_SIZE" :class="hidden ? 'text-muted-foreground' : 'text-(--nav-icon)'" />
       </span>
       <span class="min-w-0 flex-1 truncate text-[14px]" :class="hidden ? 'text-muted-foreground' : 'text-sidebar-foreground'">{{ label }}</span>
       <SidebarCustomizeControls
