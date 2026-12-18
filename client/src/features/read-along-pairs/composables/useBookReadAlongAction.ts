@@ -1,8 +1,9 @@
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { isContentBookFile, recordMediaKinds, type BookDetail, type ReadAlongPairedAudiobook } from '@bookorbit/types'
+import { isContentBookFile, Permission, recordMediaKinds, type BookDetail, type ReadAlongPairedAudiobook } from '@bookorbit/types'
 
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
+import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { fetchPairedAudiobooks, onReadAlongPairWrite } from '../api/read-along-pairs.api'
 import type { PairTarget } from './usePairCandidates'
 import { useReadAlongBookStates } from './useReadAlongBookStates'
@@ -33,6 +34,9 @@ function createRoute(bookId: number): RouteLocationRaw {
  */
 export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolean>) {
   const states = useReadAlongBookStates()
+  const { hasLibraryPermission } = useLibraryPermissions()
+  /** Pairing needs edit access to the audiobook's library; the server already leaves other suggestions out. */
+  const mayPairIn = (libraryId: number | null | undefined) => hasLibraryPermission(Permission.LibraryGenerateReadAloud, libraryId, 'editor')
   const paired = shallowRef<ReadAlongPairedAudiobook[]>([])
   let generation = 0
 
@@ -59,8 +63,8 @@ export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolea
   watch([() => book.value.id, ebookOnly, () => ownFile.value?.id, states.enabled], () => void loadPaired(), { immediate: true })
   onScopeDispose(onReadAlongPairWrite(() => void loadPaired()))
 
-  function linkedOf(mediaKind: 'audiobook' | 'ebook'): number | null {
-    return book.value.linkedBooks?.find((linked) => linked.status === 'present' && linked.mediaKind === mediaKind)?.bookId ?? null
+  function linkedOf(mediaKind: 'audiobook' | 'ebook'): { bookId: number; libraryId: number } | null {
+    return book.value.linkedBooks?.find((linked) => linked.status === 'present' && linked.mediaKind === mediaKind) ?? null
   }
 
   const step = computed<BookReadAlongStep>(() => {
@@ -70,7 +74,7 @@ export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolea
     const ready = paired.value.find((audiobook) => audiobook.readAlongFileId !== null)
     if (ready) return { kind: 'open', to: readerRoute(ready.bookId, ready.readAlongFileId!) }
     const pairedAudiobook = paired.value[0]
-    if (pairedAudiobook) return { kind: 'create', to: createRoute(pairedAudiobook.bookId) }
+    if (pairedAudiobook) return pairedAudiobook.canEdit ? { kind: 'create', to: createRoute(pairedAudiobook.bookId) } : { kind: 'none' }
 
     if (invite.value) return { kind: 'create', to: null }
     if (!states.enabled.value) return { kind: 'none' }
@@ -82,8 +86,14 @@ export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolea
     if (suggested !== null) return { kind: 'pair', audiobookId: suggested, preselect, partner: ebookOnly.value ? 'audiobook' : 'ebook' }
 
     const linkedAudiobook = ebookOnly.value && plainEpub.value ? linkedOf('audiobook') : null
-    if (linkedAudiobook !== null) return { kind: 'pair', audiobookId: linkedAudiobook, preselect, partner: 'audiobook' }
-    if (audiobookOnly.value && linkedOf('ebook') !== null) return { kind: 'pair', audiobookId: current.id, preselect: null, partner: 'ebook' }
+    if (linkedAudiobook !== null) {
+      return mayPairIn(linkedAudiobook.libraryId)
+        ? { kind: 'pair', audiobookId: linkedAudiobook.bookId, preselect, partner: 'audiobook' }
+        : { kind: 'none' }
+    }
+    if (audiobookOnly.value && linkedOf('ebook') !== null && mayPairIn(current.libraryId)) {
+      return { kind: 'pair', audiobookId: current.id, preselect: null, partner: 'ebook' }
+    }
     return { kind: 'none' }
   })
 

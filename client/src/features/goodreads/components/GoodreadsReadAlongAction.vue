@@ -31,6 +31,8 @@ const copies = computed(() => pickCopies(props.cards))
 const audioId = computed(() => copies.value.audio?.id ?? null)
 
 const pair = shallowRef<ReadAlongPair | null>(null)
+/** Pairing and making the read-along both need edit access to the audiobook's library. */
+const canEdit = ref(false)
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
 const sheetOpen = ref(false)
 
@@ -57,6 +59,7 @@ async function loadPair(): Promise<void> {
     const result = await fetchCandidates(id)
     if (current !== generation) return
     pair.value = result.pair
+    canEdit.value = result.canEdit
     state.value = 'ready'
   } catch {
     if (current === generation) state.value = 'failed'
@@ -80,7 +83,7 @@ function handleRegenerate(): void {
 
 <template>
   <p v-if="!canPair || state === 'failed'" class="text-xs text-muted-foreground" data-testid="goodreads-read-along-note">{{ gt('readAlongNote') }}</p>
-  <template v-else-if="state === 'ready'">
+  <template v-else-if="state === 'ready' && canEdit">
     <Button v-if="pair && createLink" as-child size="sm" variant="outline" class="self-start">
       <RouterLink :to="createLink" data-testid="goodreads-create-read-along"
         ><Sparkles class="size-3.5" aria-hidden="true" />{{ gt('createReadAlong') }}</RouterLink
