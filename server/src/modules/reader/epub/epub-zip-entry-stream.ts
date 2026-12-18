@@ -9,6 +9,23 @@ const COMPRESSION_STORED = 0;
 const COMPRESSION_DEFLATED = 8;
 const FLAG_ENCRYPTED = 0x01;
 
+/** What reading an entry's bytes needs of it: kept instead of unzipper's record, which holds the whole directory alive. */
+export type EpubZipEntryRecord = Pick<
+  unzipper.File,
+  'path' | 'offsetToLocalFileHeader' | 'compressedSize' | 'uncompressedSize' | 'flags' | 'compressionMethod'
+>;
+
+export function epubZipEntryRecord(file: EpubZipEntryRecord): EpubZipEntryRecord {
+  return {
+    path: file.path,
+    offsetToLocalFileHeader: file.offsetToLocalFileHeader,
+    compressedSize: file.compressedSize,
+    uncompressedSize: file.uncompressedSize,
+    flags: file.flags,
+    compressionMethod: file.compressionMethod,
+  };
+}
+
 async function readBytes(path: string, start: number, length: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of createReadStream(path, { start, end: start + length - 1 })) chunks.push(chunk as Buffer);
@@ -16,7 +33,7 @@ async function readBytes(path: string, start: number, length: number): Promise<B
 }
 
 /** The entry's data follows its local header, whose name and extra field can differ in length from the central directory's. */
-async function entryDataOffset(archivePath: string, entry: unzipper.File): Promise<number> {
+export async function epubZipEntryDataOffset(archivePath: string, entry: EpubZipEntryRecord): Promise<number> {
   const header = await readBytes(archivePath, entry.offsetToLocalFileHeader, LOCAL_FILE_HEADER_LENGTH);
   if (header.length < LOCAL_FILE_HEADER_LENGTH || header.readUInt32LE(0) !== LOCAL_FILE_HEADER_SIGNATURE) {
     throw new Error(`Invalid local file header for zip entry: ${entry.path}`);
@@ -50,12 +67,19 @@ async function* inflatedSlice(archivePath: string, dataStart: number, compressed
  * the entry in memory. A stored entry, as narration audio usually is, is read straight from its
  * offset; a deflated one is inflated from the start and the bytes before `start` dropped.
  */
-export async function openEpubZipEntryRange(archivePath: string, entry: unzipper.File, start: number, end: number): Promise<Readable> {
+export async function openEpubZipEntryRange(
+  archivePath: string,
+  entry: EpubZipEntryRecord,
+  start: number,
+  end: number,
+  /** Where the entry's data starts, when the caller already read it. */
+  knownDataStart?: number,
+): Promise<Readable> {
   if (start < 0 || end < start || end >= entry.uncompressedSize) {
     throw new RangeError(`Range ${start}-${end} is outside zip entry ${entry.path}`);
   }
   if (entry.flags & FLAG_ENCRYPTED) throw new Error(`Encrypted zip entry: ${entry.path}`);
-  const dataStart = await entryDataOffset(archivePath, entry);
+  const dataStart = knownDataStart ?? (await epubZipEntryDataOffset(archivePath, entry));
 
   if (entry.compressionMethod === COMPRESSION_STORED) {
     if (entry.compressedSize !== entry.uncompressedSize) throw new Error(`Stored zip entry sizes disagree: ${entry.path}`);
