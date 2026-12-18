@@ -28,6 +28,12 @@ step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
+# The commits this change adds, listed by the runner (no merges, no upstream commits): the fork's message rules.
+if [ -n "${FORK_GATE_COMMITS:-}" ]; then
+  step "commit messages"       . node scripts/fork/check-commits.mjs "$FORK_GATE_COMMITS"
+else
+  echo "[SKIPPED] commit messages: the runner gave no commit list (FORK_GATE_COMMITS)"
+fi
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every

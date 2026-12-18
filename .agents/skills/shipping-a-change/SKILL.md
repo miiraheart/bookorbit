@@ -19,6 +19,7 @@ The live branch is `audibox/3.12.0`. Nothing reaches it except through a pull re
 
 - Merge only with the gate green and the findings handled.
 - After a merge, every other open branch is rebased onto the live branch before more work goes into it. Branches do not sit unmerged for days.
+- Commit messages: `type: description` (feat, fix, docs, style, refactor, test, chore), at most 50 characters, no trailers, no em or en dash, no assistant, model or vendor name. The gate checks every commit a change adds (`scripts/fork/check-commits.mjs`); a breaking one is reworded before the pull request merges.
 
 ## 3. Build and deploy, on the server
 
