@@ -544,6 +544,10 @@ function handleBulkToggle(group: CandidateGroup) {
   bulkSelection.toggle(groupPayload(group))
 }
 
+function handleBulkSent() {
+  emit('submitted')
+}
+
 function searchChoiceProviders(choice: CandidateIsbnChoice): string {
   return choice.providers.map(providerLabel).join(', ')
 }
@@ -1668,6 +1672,6 @@ function mediaIconFor(kind: BookRequestMediaKind) {
         </div>
       </li>
     </ul>
-    <BulkRequestDock :selection="bulkSelection" :page-items="bulkPageItems" />
+    <BulkRequestDock :selection="bulkSelection" :page-items="bulkPageItems" @sent="handleBulkSent" />
   </div>
 </template>
