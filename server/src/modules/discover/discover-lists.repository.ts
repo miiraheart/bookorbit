@@ -78,6 +78,14 @@ export class DiscoverListsRepository {
       })
       .where(eq(discoverLists.id, id));
   }
+
+  /** Every cover a stored list card shows. */
+  async coverUrls(): Promise<string[]> {
+    const rows = await this.db.execute<{ url: string }>(
+      sql`select distinct jsonb_array_elements_text(${discoverLists.covers}) as url from ${discoverLists}`,
+    );
+    return rows.rows.map((row) => row.url);
+  }
 }
 
 /** The lists a genre shows first in its catalogue, best placed first. */

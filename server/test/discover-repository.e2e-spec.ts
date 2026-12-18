@@ -135,6 +135,9 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     expect(await repo.deleteOrphanItems()).toBeGreaterThanOrEqual(1);
     expect(await itemRow(4)).toBeUndefined();
     expect(await itemRow(5)).toBeDefined();
+    const covers = await repo.coverUrls();
+    expect(covers).toContain('https://img/5.jpg');
+    expect(covers).not.toContain('https://img/4.jpg');
   });
 
   it('keeps a failed feed rows and its last success, and records the error', async () => {

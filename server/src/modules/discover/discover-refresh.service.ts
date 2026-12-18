@@ -16,6 +16,7 @@ import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
 import { proxiesByHost } from './discover-source-proxy';
+import { DiscoverCoverService, type CoverPrune } from './discover-cover.service';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
 import {
@@ -88,6 +89,7 @@ export class DiscoverRefreshService {
     private readonly french: DiscoverFrenchRepository,
     private readonly holdings: DiscoverHoldingsRepository,
     private readonly sources: DiscoverSourcesRepository,
+    private readonly covers: DiscoverCoverService,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -234,8 +236,9 @@ export class DiscoverRefreshService {
       if (!only && !goodreadsStop && !this.state.stopReason) checks = await this.checkBooks();
       await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
       const orphans = await this.repo.deleteOrphanItems();
+      const covers = only ? null : await this.pruneCovers();
       this.logger.log(
-        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
+        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans} coversRemoved=${covers?.removed ?? 0}`,
       );
     } finally {
       this.state.requests = fetcher.requests + checks;
@@ -244,6 +247,16 @@ export class DiscoverRefreshService {
       this.cache.clear();
     }
     return this.status();
+  }
+
+  /** The kept covers of books and lists that left Discover; a failure here leaves the covers for the next pass. */
+  private async pruneCovers(): Promise<CoverPrune | null> {
+    try {
+      const [items, lists] = await Promise.all([this.repo.coverUrls(), this.lists.coverUrls()]);
+      return await this.covers.prune([...items, ...lists]);
+    } catch {
+      return null;
+    }
   }
 
   private frenchPass(fetcher: DiscoverFetcher, matcher: TitleMatcher): DiscoverFrenchPass {

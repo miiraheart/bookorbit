@@ -284,6 +284,15 @@ export class DiscoverRepository {
     return rows.length;
   }
 
+  /** Every cover a stored book may show, its own and its French edition's. */
+  async coverUrls(): Promise<string[]> {
+    const rows = await this.db.execute<{ url: string }>(
+      sql`select ${discoverItems.coverUrl} as url from ${discoverItems} where ${discoverItems.coverUrl} is not null
+          union select ${discoverItems.frCoverUrl} from ${discoverItems} where ${discoverItems.frCoverUrl} is not null`,
+    );
+    return rows.rows.map((row) => row.url);
+  }
+
   /** Entries matching every given condition, with their books, best place first. */
   async entries(filter: EntryFilter): Promise<StoredDiscoverEntry[]> {
     const conditions: SQL[] = [];

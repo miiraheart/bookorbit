@@ -21,6 +21,7 @@ import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdi
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
+import type { DiscoverCoverService } from './discover-cover.service';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
 import type { DiscoverRepository, ReplaceFeedOptions, StoredDiscoverFeed } from './discover.repository';
@@ -126,7 +127,7 @@ export function setup(
   const failed: [string, string][] = [];
   const feeds = (options.feeds ?? []).map((feed) => ({ lastAttemptAt: null, lastSuccessAt: null, lastError: null, itemCount: 0, ...feed }));
   const lists = new Map((options.lists ?? []).map((list) => [list.id, { ...list, tagRanks: { ...list.tagRanks } }]));
-  const calls = { replaceFeed: 0, deleteOrphanItems: 0, prune: 0, deleteFeeds: [] as string[][] };
+  const calls = { replaceFeed: 0, deleteOrphanItems: 0, prune: 0, coverPrunes: [] as string[][], deleteFeeds: [] as string[][] };
   const repo = {
     replaceFeed: (feed: FeedResult, _now?: Date, opts?: ReplaceFeedOptions) => {
       calls.replaceFeed += 1;
@@ -148,6 +149,7 @@ export function setup(
       calls.deleteOrphanItems += 1;
       return Promise.resolve(0);
     },
+    coverUrls: () => Promise.resolve(['https://i.gr-assets.com/item.jpg']),
   };
   const listsRepo = {
     all: () => Promise.resolve([...lists.values()]),
@@ -162,6 +164,7 @@ export function setup(
       return Promise.resolve();
     },
     markFetched: () => Promise.resolve(),
+    coverUrls: () => Promise.resolve(['https://i.gr-assets.com/list.jpg']),
   };
   const matches = new Map<string, { goodreadsId: string | null; checkedAt: Date }>();
   const sources = new Map<string, unknown>();
@@ -187,6 +190,12 @@ export function setup(
   };
   const pace = options.pace ?? new DiscoverPace();
   const cache = new DiscoverPageCache();
+  const covers = {
+    prune: (inUse: Iterable<string>) => {
+      calls.coverPrunes.push([...inUse]);
+      return Promise.resolve({ kept: 0, removed: 0 });
+    },
+  };
   const service = new DiscoverRefreshService(
     repo as unknown as DiscoverRepository,
     listsRepo as unknown as DiscoverListsRepository,
@@ -203,6 +212,7 @@ export function setup(
       settings: () => Promise.resolve(normalizeSources(options.sources ?? null)),
       googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
     } as unknown as DiscoverSourcesRepository,
+    covers as unknown as DiscoverCoverService,
   );
   service.fetchDeps = {
     now: () => clock,

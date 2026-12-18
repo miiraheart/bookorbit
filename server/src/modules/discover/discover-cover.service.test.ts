@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CoverService } from '../cover/cover.service';
 import { DiscoverCoverService } from './discover-cover.service';
-import { localCover } from './discover-covers';
+import { coverFileName, localCover } from './discover-covers';
 
 const COVER = 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1/1._SY475_.jpg';
 
@@ -49,5 +49,30 @@ describe('Discover covers', () => {
     clock += 6 * 60 * 60 * 1000 + 1;
     await service.file(COVER);
     expect(covers.proxyImage).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes the kept covers nothing shows any more and old half-written files, keeping those in use and any from the last day', async () => {
+    const { service, dir: root } = await setup(() => Promise.reject(new Error('unused')));
+    const dir = join(root, 'discover-covers');
+    await mkdir(dir);
+    const OTHER = 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/2/2._SY475_.jpg';
+    const NEW = 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/3/3._SY475_.jpg';
+    const day = 24 * 60 * 60 * 1000;
+    service.now = () => Date.now();
+    const old = new Date(Date.now() - 2 * day);
+    for (const name of [coverFileName(COVER), coverFileName(OTHER), `${coverFileName(OTHER)}.123.part`, 'notes.txt']) {
+      await writeFile(join(dir, name), 'x');
+      await utimes(join(dir, name), old, old);
+    }
+    await writeFile(join(dir, coverFileName(NEW)), 'x');
+    expect(await service.prune([COVER, 'https://evil.example.com/a.jpg'])).toEqual({ kept: 3, removed: 2 });
+    expect((await readdir(dir)).sort()).toEqual([coverFileName(COVER), coverFileName(NEW), 'notes.txt'].sort());
+  });
+
+  it('prunes nothing when no cover was ever kept', async () => {
+    const { service, dir } = await setup(() => Promise.reject(new Error('unused')));
+    const missing = new DiscoverCoverService({ get: () => join(dir, 'nowhere') } as unknown as ConfigService, {} as CoverService);
+    expect(await missing.prune([COVER])).toEqual({ kept: 0, removed: 0 });
+    expect(service).toBeDefined();
   });
 });

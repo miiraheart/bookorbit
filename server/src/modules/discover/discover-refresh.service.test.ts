@@ -336,6 +336,15 @@ describe('DiscoverRefreshService', () => {
     expect(first.paths.some((path) => path.includes('noosfere.org'))).toBe(false);
   }, 60_000);
 
+  it('prunes the kept covers after a whole pass, keeping those of stored books and lists, never after a one-source run', async () => {
+    const whole = setup({ feeds: quietNight });
+    await whole.service.run(false);
+    expect(whole.calls.coverPrunes).toEqual([['https://i.gr-assets.com/item.jpg', 'https://i.gr-assets.com/list.jpg']]);
+    const one = setup({ feeds: [{ feedKey: 'ap:chart:fr:all' }] as never });
+    await one.service.run(true, 'apple-fr');
+    expect(one.calls.coverPrunes).toEqual([]);
+  });
+
   it('refreshes one source alone, saying which source it reads, how many feeds it expects and which it finished', async () => {
     const { service, paths } = setup({ feeds: [{ feedKey: 'ap:chart:fr:all' }, { feedKey: 'gr:chart:global:week' }] as never });
     const status = await service.run(true, 'apple-fr');
