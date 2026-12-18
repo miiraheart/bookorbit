@@ -136,9 +136,12 @@ export class ReadAloudPairService {
   /** Removes the pair only. Read-alongs made from that EPUB are reported so the person can choose to delete them. */
   async unpair(bookId: number, user: RequestUser): Promise<UnpairEbookResponse> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
-    const removed = await this.pairs.update((store) => removeReadAlongPair(store, bookId));
+    // Visibility is read inside the write: if it fails, the pair stays and the unpair can be retried with its cleanup offer.
+    const { removed, shown } = await this.pairs.update(async (store) => {
+      const entry = removeReadAlongPair(store, bookId);
+      return { removed: entry, shown: entry ? await this.index.visibleAmong(user, [entry.ebookBookId]) : new Set<number>() };
+    });
     this.index.invalidate();
-    const shown = removed ? await this.index.visibleAmong(user, [removed.ebookBookId]) : new Set<number>();
     const outputs = removed ? await this.files.findReadAlongOutputs([bookId]) : [];
     this.logger.log(
       `[read_along.unpair] [end] bookId=${bookId} ebookBookId=${removed?.ebookBookId ?? 'none'} userId=${user.id} removed=${removed !== null} - audiobook unpaired`,

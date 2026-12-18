@@ -153,6 +153,27 @@ describe('GeneratedBookFileService', () => {
     expect(await readdir(folder)).toEqual([]);
   });
 
+  it('asks again for edit access right before the file joins the book, so a grant lost while copying stops the write', async () => {
+    const { service, folder, uploads, libraries } = makeService(null);
+    await import('node:fs/promises').then((fs) => fs.mkdir(folder, { recursive: true }));
+    libraries.verifyAccessLevel
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new ForbiddenException('You do not have editor access to this library'));
+    const add = {
+      bookId: 12,
+      sourcePath: source,
+      partialKey: 'abc',
+      maxBytes: 1e12,
+      user: USER,
+      filename: 'novel.readaloud.epub',
+      access: 'editor' as const,
+    };
+    await expect(service.addFile(add)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(libraries.verifyAccessLevel).toHaveBeenCalledTimes(2);
+    expect(uploads.registerBookFile).not.toHaveBeenCalled();
+    expect(await readdir(folder)).toEqual([]);
+  });
+
   it('never overwrites: a taken name gets a numbered sibling', async () => {
     const { service, folder } = makeService(null);
     const fs = await import('node:fs/promises');
