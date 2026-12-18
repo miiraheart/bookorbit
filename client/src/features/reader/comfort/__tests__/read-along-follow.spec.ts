@@ -49,6 +49,27 @@ describe('read-along following', () => {
     expect(scrollToOffset).not.toHaveBeenCalled()
   })
 
+  it('brings the narrated sentence back into view in a vertical chapter when following resumes', async () => {
+    const scrollToAnchor = vi.fn<(anchor: Element) => void>()
+    const renderer: FollowRenderer = {
+      scrolled: true,
+      scrollProp: 'scrollLeft',
+      size: 800,
+      viewSize: 20_000,
+      scrollToOffset: () => false,
+      scrollToAnchor,
+    }
+    const view = Object.assign(new EventTarget(), { renderer }) as EventTarget & FollowView
+    const follow = useReadAlongFollow({ active: () => true, position: () => 'middle', reopenCurrent: async () => null, reducedMotion: () => false })
+    follow.install(view)
+    const sentence = sentenceAt(5000)
+    view.mediaOverlayFollower!.follow(sentence, false)
+    follow.hold()
+    await follow.resume()
+    expect(scrollToAnchor).toHaveBeenCalledWith(sentence)
+    expect(follow.paused.value).toBe(false)
+  })
+
   it('jumps without animation after a chapter change, and when motion is reduced', () => {
     const { view, scrollToOffset } = setup()
     view.mediaOverlayFollower!.follow(sentenceAt(100), true)
