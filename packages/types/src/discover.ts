@@ -239,6 +239,10 @@ export interface DiscoverHiddenEntry {
   hiddenAt: string;
 }
 
+/** What a user can hide in Discover, each edited one entry at a time. */
+export const DISCOVER_HIDDEN_KINDS = ["books", "authors", "lists"] as const;
+export type DiscoverHiddenKind = (typeof DISCOVER_HIDDEN_KINDS)[number];
+
 export interface DiscoverShelfPreferences {
   /** Every shelf key once, in the order the user wants them. */
   order: DiscoverShelfKey[];

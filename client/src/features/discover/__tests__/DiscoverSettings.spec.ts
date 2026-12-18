@@ -6,7 +6,7 @@ import { renderAt } from './discoverHarness'
 const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
   fetchPreferences: vi.fn<() => Promise<unknown>>(),
-  saveHidden: vi.fn<(part: unknown) => Promise<unknown>>(),
+  unhideEntry: vi.fn<(kind: string, key: string) => Promise<unknown>>(),
   fetchSources: vi.fn<() => Promise<unknown>>(),
   saveSources: vi.fn<(settings: { order: string[]; disabled: string[] }) => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>() },
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../api/discover.api', () => ({
   fetchDiscoverPreferences: mocks.fetchPreferences,
-  saveDiscoverHidden: mocks.saveHidden,
+  unhideDiscoverEntry: mocks.unhideEntry,
   fetchDiscoverSources: mocks.fetchSources,
   saveDiscoverSources: mocks.saveSources,
 }))
@@ -58,7 +58,16 @@ describe('Discover settings', () => {
     })
     mocks.fetchSources.mockResolvedValue(sources())
     mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled)))
-    mocks.saveHidden.mockImplementation((part) => Promise.resolve(part))
+    mocks.unhideEntry.mockImplementation((kind) =>
+      Promise.resolve({
+        order: [],
+        hidden: [],
+        hiddenBooks: [],
+        hiddenAuthors: [],
+        hiddenLists: [],
+        [kind === 'authors' ? 'hiddenAuthors' : 'hiddenBooks']: [],
+      }),
+    )
   })
 
   it('lists her hidden authors and books with their dates, and shows one again', async () => {
@@ -69,7 +78,7 @@ describe('Discover settings', () => {
     expect(entries.map((entry) => entry.find('p').text())).toEqual(['Colleen Hoover', 'Fourth Wing'])
     await entries[0].find('[data-testid="discover-unhide"]').trigger('click')
     await flushPromises()
-    expect(mocks.saveHidden).toHaveBeenCalledWith({ hiddenAuthors: [] })
+    expect(mocks.unhideEntry).toHaveBeenCalledWith('authors', 'colleen hoover')
   })
 
   it('lets an admin turn sources off and reorder them, with how each fared and the private use note', async () => {
@@ -83,7 +92,9 @@ describe('Discover settings', () => {
     expect(wrapper.find('[data-testid="discover-source-paris"] [data-testid="discover-source-error"]').text()).toBe('Last error: HTTP 503')
     expect(wrapper.find('[data-testid="discover-source-hardcover"]').text()).toContain('Not connected yet')
     expect(wrapper.find('[data-testid="discover-source-noosfere"] [data-testid="discover-source-slow"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="discover-source-livraddict"] [data-testid="discover-source-stopped"]').text()).toContain('bot challenge on www.livraddict.com')
+    expect(wrapper.find('[data-testid="discover-source-livraddict"] [data-testid="discover-source-stopped"]').text()).toContain(
+      'bot challenge on www.livraddict.com',
+    )
     await apple.find('[role="switch"]').trigger('click')
     await flushPromises()
     expect(mocks.saveSources).toHaveBeenLastCalledWith({ order: [...DISCOVER_SOURCE_KEYS], disabled: ['apple-fr'] })

@@ -1,7 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 
 import { authorKey } from './discover-hidden';
-import { DISCOVER_SHELF_KEYS, type DiscoverHiddenEntry, type DiscoverShelfKey, type DiscoverShelfPreferences } from '@bookorbit/types';
+import {
+  DISCOVER_SHELF_KEYS,
+  type DiscoverHiddenEntry,
+  type DiscoverHiddenKind,
+  type DiscoverShelfKey,
+  type DiscoverShelfPreferences,
+} from '@bookorbit/types';
 
 /** At most `limit` uses per user in any `windowMs`. Only uses that are taken count, so a refused one costs nothing. */
 export class UserRateLimiter {
@@ -82,23 +88,40 @@ export function normalizePreferences(data: Record<string, unknown> | null): Disc
 export interface PreferencesBody {
   order?: unknown;
   hidden?: unknown;
-  hiddenBooks?: unknown;
-  hiddenAuthors?: unknown;
-  hiddenLists?: unknown;
+}
+
+const HIDDEN_FIELD = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const satisfies Record<
+  DiscoverHiddenKind,
+  keyof DiscoverShelfPreferences
+>;
+
+const hiddenEntryKey = (kind: DiscoverHiddenKind, key: string) => (kind === 'authors' ? authorKey(key) : key);
+
+/** The stored choices with one more hidden entry, last and dated now; an entry with the same key moves there. */
+export function withHiddenEntry(
+  stored: DiscoverShelfPreferences,
+  kind: DiscoverHiddenKind,
+  entry: { key: string; label: string },
+  hiddenAt: string,
+): DiscoverShelfPreferences {
+  const added = { key: hiddenEntryKey(kind, entry.key), label: entry.label, hiddenAt };
+  if (!isHiddenEntry(added)) throw new BadRequestException(`A hidden ${kind} entry needs a key and a label of at most 300 characters`);
+  const field = HIDDEN_FIELD[kind];
+  return normalizePreferences({ ...stored, [field]: [...stored[field].filter((existing) => existing.key !== added.key), added] });
+}
+
+/** The stored choices without the hidden entry of that key. */
+export function withoutHiddenEntry(stored: DiscoverShelfPreferences, kind: DiscoverHiddenKind, key: string): DiscoverShelfPreferences {
+  const field = HIDDEN_FIELD[kind];
+  const removed = hiddenEntryKey(kind, key);
+  return { ...stored, [field]: stored[field].filter((existing) => existing.key !== removed) };
 }
 
 /**
- * A save names only known shelves, each once, and well formed hidden entries; anything else is refused
- * rather than silently dropped. A part the save leaves out keeps what is stored.
+ * A shelf save names only known shelves, each once; anything else is refused rather than silently dropped.
+ * A part the save leaves out keeps what is stored, and hidden entries are only ever edited one at a time.
  */
 export function validatePreferences(body: PreferencesBody, stored: DiscoverShelfPreferences): DiscoverShelfPreferences {
-  const entries = (value: unknown, field: 'hiddenBooks' | 'hiddenAuthors' | 'hiddenLists'): DiscoverHiddenEntry[] => {
-    if (value === undefined) return stored[field];
-    if (!Array.isArray(value) || value.length > HIDDEN_LIMIT || !value.every(isHiddenEntry)) {
-      throw new BadRequestException(`${field} must list at most ${HIDDEN_LIMIT} entries with a key, a label and a date`);
-    }
-    return value;
-  };
   const check = (value: unknown, field: string): DiscoverShelfKey[] => {
     if (!Array.isArray(value) || value.some((key) => typeof key !== 'string' || !KNOWN.has(key)) || new Set(value).size !== value.length) {
       throw new BadRequestException(`${field} must list known Discover shelves, each once`);
@@ -106,10 +129,8 @@ export function validatePreferences(body: PreferencesBody, stored: DiscoverShelf
     return value as DiscoverShelfKey[];
   };
   return normalizePreferences({
+    ...stored,
     order: body.order === undefined ? stored.order : check(body.order, 'order'),
     hidden: body.hidden === undefined ? stored.hidden : check(body.hidden, 'hidden'),
-    hiddenBooks: entries(body.hiddenBooks, 'hiddenBooks'),
-    hiddenAuthors: entries(body.hiddenAuthors, 'hiddenAuthors'),
-    hiddenLists: entries(body.hiddenLists, 'hiddenLists'),
   });
 }

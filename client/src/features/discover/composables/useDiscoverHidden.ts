@@ -1,12 +1,10 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import type { DiscoverHiddenEntry, DiscoverItem, DiscoverShelfPreferences } from '@bookorbit/types'
+import type { DiscoverHiddenEntry, DiscoverHiddenKind, DiscoverItem, DiscoverShelfPreferences } from '@bookorbit/types'
 import { ApiError, errorMessage } from '@/lib/api-json'
-import { fetchDiscoverPreferences, saveDiscoverHidden } from '../api/discover.api'
+import { hideDiscoverEntry, unhideDiscoverEntry } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-
-export type HiddenKind = 'books' | 'authors' | 'lists'
 
 const FIELD = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const
 
@@ -33,21 +31,20 @@ export function useDiscoverHidden() {
   const dt = (key: string, params: Record<string, unknown> = {}) => t(`${DISCOVER_MESSAGE_ROOT}.hidden.${key}`, params)
 
   /**
-   * Reads the stored choices, saves the edit and checks the answer kept it; only then do the open views reload
-   * without the book. No answer within a few seconds counts as a failure, so nothing ever looks hidden unsaved.
+   * Sends one entry to add or remove, never the whole list, so two hides at once both stay; the answer must show
+   * the change kept before the open views reload. No answer within a few seconds counts as a failure, so nothing
+   * ever looks hidden unsaved.
    */
   async function change(
-    kind: HiddenKind,
-    edit: (entries: DiscoverHiddenEntry[]) => DiscoverHiddenEntry[],
+    kind: DiscoverHiddenKind,
+    send: () => Promise<DiscoverShelfPreferences>,
     expected: (saved: DiscoverHiddenEntry[]) => boolean,
-  ): Promise<DiscoverShelfPreferences> {
+  ): Promise<DiscoverHiddenEntry[]> {
     const field = FIELD[kind]
-    const saved = await withinTime(
-      fetchDiscoverPreferences().then((stored) => saveDiscoverHidden({ [field]: edit(stored[field]) } as Pick<DiscoverShelfPreferences, typeof field>)),
-    )
+    const saved = await withinTime(send())
     if (!Array.isArray(saved?.[field]) || !expected(saved[field])) throw new Error(dt('notStored'))
     version.value += 1
-    return saved
+    return saved[field]
   }
 
   function failure(reason: unknown): string {
@@ -56,22 +53,22 @@ export function useDiscoverHidden() {
     return `${errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.hidden.failed`)}${status}`
   }
 
-  async function unhide(kind: HiddenKind, key: string): Promise<void> {
+  async function unhide(kind: DiscoverHiddenKind, key: string): Promise<void> {
     await change(
       kind,
-      (entries) => entries.filter((entry) => entry.key !== key),
+      () => unhideDiscoverEntry(kind, key),
       (saved) => !saved.some((entry) => entry.key === key),
     )
   }
 
-  async function hide(kind: HiddenKind, key: string, label: string): Promise<void> {
+  async function hide(kind: DiscoverHiddenKind, key: string, label: string): Promise<void> {
     try {
       const saved = await change(
         kind,
-        (entries) => [...entries.filter((entry) => entry.key !== key), { key, label, hiddenAt: new Date().toISOString() }],
+        () => hideDiscoverEntry(kind, { key, label }),
         (stored) => stored.some((entry) => entry.label === label || entry.key === key),
       )
-      const storedKey = saved[FIELD[kind]].at(-1)?.key ?? key
+      const storedKey = saved.find((entry) => entry.key === key)?.key ?? [...saved].reverse().find((entry) => entry.label === label)?.key ?? key
       toast.success(dt({ books: 'bookHidden', authors: 'authorHidden', lists: 'listHidden' }[kind], { label }), {
         action: { label: dt('undo'), onClick: () => void unhide(kind, storedKey).catch((reason: unknown) => toast.error(failure(reason))) },
       })

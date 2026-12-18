@@ -4,7 +4,7 @@ import type { DiscoverShelfKey } from '@bookorbit/types';
 
 import { discoverEntry } from './discover.fixtures';
 import { authorKey, hiddenBy, withoutHidden } from './discover-hidden';
-import { normalizePreferences, validatePreferences } from './discover-limits';
+import { normalizePreferences, validatePreferences, withHiddenEntry, withoutHiddenEntry } from './discover-limits';
 import { EMPTY_HISTORY } from './discover-rankings';
 import type { ShelfInput } from './discover-shelf-input';
 import { buildShelves } from './discover-shelves';
@@ -99,17 +99,39 @@ describe('Saving hidden books and authors', () => {
     hiddenBooks: [{ key: '1', label: 'One', hiddenAt: AT }],
     hiddenAuthors: [],
   });
+  const LATER = '2026-12-18T10:00:00.000Z';
 
-  it('keeps what a save leaves out, so the Customize panel never drops her hidden books', () => {
+  it('keeps her hidden entries when only the shelf choices are saved', () => {
     const saved = validatePreferences({ order: stored.order, hidden: [] }, stored);
     expect(saved.hiddenBooks).toEqual([{ key: '1', label: 'One', hiddenAt: AT }]);
     expect(saved.hidden).toEqual([]);
-    const authors = validatePreferences({ hiddenAuthors: [{ key: 'ann author', label: 'Ann Author', hiddenAt: AT }] }, stored);
-    expect(authors).toMatchObject({ hidden: ['for-you'], hiddenAuthors: [{ key: 'ann author', label: 'Ann Author', hiddenAt: AT }] });
   });
 
-  it('refuses a malformed entry instead of dropping it', () => {
-    expect(() => validatePreferences({ hiddenBooks: [{ key: '', label: 'x', hiddenAt: AT }] }, stored)).toThrow(BadRequestException);
-    expect(() => validatePreferences({ hiddenAuthors: [{ key: 'a', label: 'A', hiddenAt: 'yesterday' }] }, stored)).toThrow(BadRequestException);
+  it('adds one entry to the stored ones, the newest last, and keeps everything else', () => {
+    const books = withHiddenEntry(stored, 'books', { key: '2', label: 'Two' }, LATER);
+    expect(books.hiddenBooks).toEqual([
+      { key: '1', label: 'One', hiddenAt: AT },
+      { key: '2', label: 'Two', hiddenAt: LATER },
+    ]);
+    expect(books).toMatchObject({ order: stored.order, hidden: ['for-you'], hiddenAuthors: [], hiddenLists: [] });
+    const again = withHiddenEntry(books, 'books', { key: '1', label: 'One' }, LATER);
+    expect(again.hiddenBooks.map((entry) => [entry.key, entry.hiddenAt])).toEqual([
+      ['2', LATER],
+      ['1', LATER],
+    ]);
+  });
+
+  it('keys an author by the folded name and removes it by either spelling', () => {
+    const authors = withHiddenEntry(stored, 'authors', { key: 'Ann Author', label: 'Ann Author' }, LATER);
+    expect(authors.hiddenAuthors).toEqual([{ key: 'ann author', label: 'Ann Author', hiddenAt: LATER }]);
+    expect(withoutHiddenEntry(authors, 'authors', 'ANN  AUTHOR!').hiddenAuthors).toEqual([]);
+    expect(withoutHiddenEntry(authors, 'books', '1').hiddenBooks).toEqual([]);
+    expect(withoutHiddenEntry(authors, 'lists', 'missing')).toEqual(authors);
+  });
+
+  it('refuses an entry it could not keep instead of storing it broken', () => {
+    expect(() => withHiddenEntry(stored, 'books', { key: '', label: 'x' }, LATER)).toThrow(BadRequestException);
+    expect(() => withHiddenEntry(stored, 'books', { key: '3', label: 'x'.repeat(301) }, LATER)).toThrow(BadRequestException);
+    expect(() => withHiddenEntry(stored, 'authors', { key: '...', label: '...' }, LATER)).toThrow(BadRequestException);
   });
 });
