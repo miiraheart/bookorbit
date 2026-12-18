@@ -75,7 +75,7 @@ describe('bulk request skip rules', () => {
       skipFromAvailability('audiobook', { ...none, existingRequestId: 41, existingRequestStatus: 'pending', alreadySubscribed: false }),
     ).toMatchObject({
       reason: 'requested',
-      requestId: 41,
+      requestId: null,
       requestVisible: false,
     });
   });

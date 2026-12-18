@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchSettings: vi.fn<() => Promise<void>>(),
   saveSettings: vi.fn<(payload: UpsertStorygraphSettingsPayload) => Promise<boolean>>(),
   disconnect: vi.fn<() => Promise<void>>(),
-  validateCookies: vi.fn<(sessionCookie?: string, rememberToken?: string) => Promise<{ valid: boolean }>>(),
+  validateCookies: vi.fn<(sessionCookie?: string, rememberToken?: string) => Promise<{ valid: boolean; blocked?: boolean }>>(),
 }))
 
 const toastSuccess = vi.hoisted(() => vi.fn<(message: string) => void>())
@@ -52,6 +52,7 @@ function makeSettings(overrides: Partial<StorygraphSettings> = {}): StorygraphSe
     autoSyncOnProgressUpdate: true,
     excludedLibraryIds: [],
     lastSyncedAt: null,
+    serverBlock: null,
     ...overrides,
   }
 }
@@ -110,6 +111,22 @@ describe('StorygraphConnectionCard', () => {
 
     expect(mocks.validateCookies).toHaveBeenCalledWith('sess-value', 'remember-value')
     expect(hasValidationBadge(wrapper)).toBe(true)
+  })
+
+  it('does not call the cookies invalid when the StoryGraph bot check stopped the test', async () => {
+    mocks.validateCookies.mockResolvedValueOnce({ valid: false, blocked: true })
+    const wrapper = mount(StorygraphConnectionCard)
+    await flushPromises()
+
+    const { session, remember } = cookieInputs(wrapper)
+    await session.setValue('sess-value')
+    await remember.setValue('remember-value')
+    await findButton(wrapper, 'Validate cookies')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Invalid or expired cookies')
+    expect(wrapper.text()).toContain('StoryGraph is blocking the server (bot check)')
+    expect(mocks.fetchSettings).toHaveBeenCalled()
   })
 
   it('clears a stale validation badge when a cookie input changes', async () => {
