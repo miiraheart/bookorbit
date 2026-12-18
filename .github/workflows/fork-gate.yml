@@ -79,6 +79,12 @@ jobs:
         with:
           node-version: "24"
 
+      # The tools the server shells out to, as the app image and the server runner's gate image have them
+      # (scripts/fork/gate-image/Dockerfile): audiobook chapter writes, PDF covers and DjVu pages need them.
+      - name: Install ffmpeg, poppler and djvulibre
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils djvulibre-bin
+
       - name: Run the gate database cases
         shell: bash
         env:
