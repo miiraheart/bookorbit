@@ -207,7 +207,8 @@ export class MaintenanceRunsRepository {
     const columns: KeysetColumns = {
       prefix: [
         { kind: 'number', expr: group },
-        { kind: 'number', expr: sql`0` },
+        // A cast, not a bare 0: Postgres reads a bare integer in ORDER BY as a column position.
+        { kind: 'number', expr: sql`0::int` },
       ],
       suffix: [{ kind: 'time', expr: at }],
       id: { kind: 'number', expr: sql`${maintenanceRuns.id}` },
