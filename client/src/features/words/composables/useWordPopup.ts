@@ -27,6 +27,8 @@ export interface WordPopupOptions {
     note: string
     chapterTitle: string | null
   }) => Promise<number | null>
+  /** Takes back a highlight the popup drew when the word itself could not be saved. */
+  removeHighlight: (id: number) => Promise<void>
   /** Called after a word is saved, to refresh underlines. */
   onSaved?: (word: Word) => void
 }
@@ -141,10 +143,11 @@ export function useWordPopup(options: WordPopupOptions) {
     const t = target.value
     if (!t || saving.value || saved.value || !canSave.value) return
     saving.value = true
+    let drawn: number | null = null
     try {
       const translations = (result.value?.translations ?? []).slice(0, 3).map((tr) => tr.text)
       const note = translations.length ? `${lemma.value}: ${translations.join(', ')}` : lemma.value
-      const annotationId = t.cfi
+      drawn = t.cfi
         ? await options.saveHighlight({
             cfi: t.cfi,
             text: t.word,
@@ -165,7 +168,7 @@ export function useWordPopup(options: WordPopupOptions) {
         cfi: t.cfi,
         chapterTitle: options.chapterTitle(),
         fragment: t.fragment,
-        annotationId,
+        annotationId: drawn,
         definition: ai.define.text,
       })
       saved.value = word
@@ -173,6 +176,7 @@ export function useWordPopup(options: WordPopupOptions) {
       toast.success(lesson ? wt('savedInLesson', { word: t.word, lesson: lesson.title }) : wt('savedToast', { word: t.word }))
       options.onSaved?.(word)
     } catch (e) {
+      if (drawn !== null) await options.removeHighlight(drawn).catch(() => undefined)
       toast.error(e instanceof Error && e.message ? `${wt('saveFailed')}: ${e.message}` : wt('saveFailed'))
     } finally {
       saving.value = false
@@ -181,13 +185,17 @@ export function useWordPopup(options: WordPopupOptions) {
 
   async function setStatus(status: WordStatus): Promise<void> {
     if (!saved.value) return
-    saved.value = await wordsApi.update(saved.value.id, { status })
+    try {
+      saved.value = await wordsApi.update(saved.value.id, { status })
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? `${wt('statusFailed')}: ${e.message}` : wt('statusFailed'))
+    }
   }
 
   async function play(): Promise<void> {
     const t = target.value
     if (!t?.fragment) return
-    const occurrence = saved.value?.occurrences.at(-1)
+    const occurrence = saved.value?.occurrences.find((o) => o.cfi === t.cfi)
     const path = occurrence?.hasAudio
       ? `/api/v1/words/occurrences/${occurrence.id}/audio`
       : wordsApi.clipPath(options.bookId, options.fileId, t.fragment)
@@ -197,8 +205,9 @@ export function useWordPopup(options: WordPopupOptions) {
       return
     }
     audio?.pause()
-    audio = new Audio(URL.createObjectURL(blob))
-    audio.addEventListener('ended', () => URL.revokeObjectURL(audio?.src ?? ''), { once: true })
+    const url = URL.createObjectURL(blob)
+    audio = new Audio(url)
+    audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true })
     await audio.play().catch(() => toast.error(wt('playFailed')))
   }
 

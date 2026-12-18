@@ -59,16 +59,24 @@ function route(path: string, init?: RequestInit) {
 
 function setup() {
   const saveHighlight = vi.fn<(data: { cfi: string; color: string; note: string }) => Promise<number | null>>(() => Promise.resolve(55))
+  const removeHighlight = vi.fn<(id: number) => Promise<void>>(() => Promise.resolve())
   let popup!: WordPopupController
   mount(
     defineComponent({
       setup() {
-        popup = useWordPopup({ bookId: 6498, fileId: 24283, hasNarration: () => true, chapterTitle: () => 'Chapitre 3', saveHighlight })
+        popup = useWordPopup({
+          bookId: 6498,
+          fileId: 24283,
+          hasNarration: () => true,
+          chapterTitle: () => 'Chapitre 3',
+          saveHighlight,
+          removeHighlight,
+        })
         return () => h('div')
       },
     }),
   )
-  return { popup, saveHighlight }
+  return { popup, saveHighlight, removeHighlight }
 }
 
 function sentenceRange(): Range {
@@ -143,6 +151,73 @@ describe('word popup', () => {
     await nextTick()
     expect(wrapper.text()).toContain('Saved')
     expect(wrapper.text()).toContain('Learning')
+  })
+
+  it('takes back the highlight it drew when the word could not be saved, so a second Save never doubles it', async () => {
+    const { popup, removeHighlight } = setup()
+    apiMock.mockImplementation((path, init) =>
+      path.endsWith('/words') && init?.method === 'POST' ? respond({ message: 'boom' }, 500) : route(path, init),
+    )
+    await popup.openFor(sentenceRange(), 'epubcfi(/6/4!/4/2,/1:5,/1:15)', { x: 100, top: 50, bottom: 70 })
+    await popup.save()
+    expect(removeHighlight).toHaveBeenCalledWith(55)
+    expect(popup.saved.value).toBeNull()
+  })
+
+  it('says so when a status change fails, and keeps the status shown', async () => {
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), 'epubcfi(/6/4!/4/2,/1:5,/1:15)', { x: 100, top: 50, bottom: 70 })
+    await popup.save()
+    const before = popup.saved.value!.status
+    apiMock.mockImplementation((path, init) => (init?.method === 'PATCH' ? respond({ message: 'boom' }, 500) : route(path, init)))
+    await expect(popup.setStatus('known')).resolves.toBeUndefined()
+    expect(popup.saved.value!.status).toBe(before)
+    expect(toastMock.error).toHaveBeenCalled()
+  })
+
+  it('plays the sentence of this spot, never the last place the word was saved elsewhere', async () => {
+    const cfi = 'epubcfi(/6/4!/4/2,/1:5,/1:15)'
+    const place = (id: number, at: string) => ({
+      id,
+      wordId: 7,
+      bookId: 6498,
+      bookTitle: 'B',
+      bookFileId: 24283,
+      surface: 'chuchotait',
+      sentence: 'Elle chuchotait des mots.',
+      cfi: at,
+      chapterTitle: null,
+      sessionId: null,
+      annotationId: 55,
+      hasAudio: true,
+      createdAt: SAVED.createdAt,
+    })
+    const saved = { ...SAVED, occurrences: [place(3, cfi), place(4, 'epubcfi(/6/8!/4/2,/1:0,/1:5)')] }
+    apiMock.mockImplementation((path, init) =>
+      path.includes('/words?') ? respond({ items: [saved], total: 1, page: 1, pageSize: 20 }) : route(path, init),
+    )
+    vi.stubGlobal(
+      'Audio',
+      class {
+        src = ''
+        constructor(src: string) {
+          this.src = src
+        }
+        addEventListener() {}
+        pause() {}
+        play() {
+          return Promise.resolve()
+        }
+      },
+    )
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:clip', revokeObjectURL: () => undefined }))
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), cfi, { x: 0, top: 0, bottom: 0 })
+    await flushPromises()
+    await popup.play()
+    expect(apiMock.mock.calls.some(([path]) => path === '/api/v1/words/occurrences/3/audio')).toBe(true)
+    expect(apiMock.mock.calls.some(([path]) => path === '/api/v1/words/occurrences/4/audio')).toBe(false)
+    vi.unstubAllGlobals()
   })
 
   it('opens as saved when the word is already saved at this spot, so Save cannot add a second highlight', async () => {

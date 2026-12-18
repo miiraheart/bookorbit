@@ -1034,6 +1034,9 @@ const readerWords = useReaderWords({
     addAnnotation(data.cfi, data.color, data.style)
     return created.id
   },
+  removeHighlight: async (id) => {
+    await deleteReaderAnnotation(id)
+  },
 })
 
 function handleWordLookup() {

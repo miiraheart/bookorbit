@@ -98,10 +98,10 @@ export class WordsAiService {
     if (cached) return { kind: request.kind, text: cached.text, cached: true };
 
     await this.checkReaderCap(user, snapshot, choice);
+    const startedAt = Date.now();
     try {
       await this.budget.checkRequest({ feature: WORDS_AI_FEATURE, worstCaseMicros: null });
       const prompt = wordAiPrompt(request);
-      const startedAt = Date.now();
       const result = await this.ai.complete({
         feature: WORDS_AI_FEATURE,
         slot: 'careful',
@@ -127,7 +127,7 @@ export class WordsAiService {
       }
       const err = error instanceof Error ? error : new Error(String(error));
       this.logger.warn(
-        `[words.ai] [fail] userId=${user.id} kind=${request.kind} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - answer failed`,
+        `[words.ai] [fail] userId=${user.id} kind=${request.kind} durationMs=${Date.now() - startedAt} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - answer failed`,
       );
       throw new HttpException({ message: 'The AI model did not answer', errorCode: 'WORDS_AI_PROVIDER' }, HttpStatus.BAD_GATEWAY);
     }

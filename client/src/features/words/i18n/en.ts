@@ -25,6 +25,7 @@ export const EN = {
   save: 'Save',
   saved: 'Saved',
   saveFailed: 'Could not save the word',
+  statusFailed: 'Could not change the status',
   savedToast: '{word} saved',
   savedInLesson: '{word} saved in {lesson}',
   status: { new: 'New', learning: 'Learning', known: 'Known' },

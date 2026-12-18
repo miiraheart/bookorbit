@@ -26,6 +26,7 @@ export const FR: typeof EN = {
   save: 'Enregistrer',
   saved: 'Enregistré',
   saveFailed: "Le mot n'a pas pu être enregistré",
+  statusFailed: "Le statut n'a pas pu être changé",
   savedToast: '{word} enregistré',
   savedInLesson: '{word} enregistré dans {lesson}',
   status: { new: 'Nouveau', learning: 'En cours', known: 'Connu' },
