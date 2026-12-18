@@ -24,7 +24,10 @@ async function loadRows() {
     homePlaylists.value.map(async (playlist) => {
       try {
         const { items } = await playlistsApi.items(playlist.id)
-        next[playlist.id] = [...items.filter((item) => item.book && !item.finished), ...items.filter((item) => item.book && item.finished)].slice(0, SHELF_SIZE)
+        next[playlist.id] = [...items.filter((item) => item.book && !item.finished), ...items.filter((item) => item.book && item.finished)].slice(
+          0,
+          SHELF_SIZE,
+        )
       } catch {
         next[playlist.id] = []
       }
@@ -34,7 +37,11 @@ async function loadRows() {
 }
 
 onMounted(() => void ensureLoaded())
-watch(() => homePlaylists.value.map((playlist) => `${playlist.id}:${playlist.updatedAt}`).join(','), () => void loadRows(), { immediate: true })
+watch(
+  () => homePlaylists.value.map((playlist) => `${playlist.id}:${playlist.updatedAt}`).join(','),
+  () => void loadRows(),
+  { immediate: true },
+)
 </script>
 
 <template>

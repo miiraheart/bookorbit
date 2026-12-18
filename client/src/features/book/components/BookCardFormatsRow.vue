@@ -52,7 +52,7 @@ function kindTooltip(entry: CardFormatKind): string {
     data-testid="card-formats-row"
   >
     <CardBadgeTip v-if="playlists.length > 0" :label="pt('badge', { names: formatList(playlists) })">
-      <span class="flex h-4 items-center justify-center rounded-xs bg-violet-600 px-1 text-white shadow-sm" data-testid="card-in-playlist">
+      <span class="flex h-4 items-center justify-center rounded-xs bg-primary px-1 text-primary-foreground shadow-sm" data-testid="card-in-playlist">
         <PlaylistIcon :size="13" />
       </span>
     </CardBadgeTip>

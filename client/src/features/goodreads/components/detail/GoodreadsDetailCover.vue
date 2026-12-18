@@ -5,6 +5,7 @@ import { BookPlus, ExternalLink, Headphones, Library, Loader2 } from '@lucide/vu
 import type { BookCard, BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
+import AddToPlaylistButton from '@/features/playlists/components/AddToPlaylistButton.vue'
 import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../../i18n'
 
 /**
@@ -37,6 +38,7 @@ function handleRequest(kind: BookRequestMediaKind) {
 function handleReload() {
   emit('reload')
 }
+const playlistWanted = computed(() => ({ title: props.row.title, author: props.row.authors[0] ?? null, isbn: props.row.isbn13 ?? null }))
 </script>
 
 <template>
@@ -80,6 +82,7 @@ function handleReload() {
         <component :is="kind === 'ebook' ? BookPlus : Headphones" v-else class="size-4" aria-hidden="true" />
         {{ gt(goodreadsRequestKeys(kind).request) }}
       </button>
+      <AddToPlaylistButton :book-id="libraryCopy?.id ?? null" :wanted="playlistWanted" />
       <RouterLink
         v-if="libraryCopy"
         :to="{ name: 'book-detail', params: { bookId: libraryCopy.id }, query: { tab: 'details' } }"

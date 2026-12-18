@@ -11,6 +11,7 @@ import { getProviderColor } from '@/lib/provider-colors'
 import { createBookProviderLinks } from '@/features/book/lib/provider-links'
 import { useBookDetail } from '../composables/useBookDetail'
 import { useNextUp } from '@/features/next-up/composables/useNextUp'
+import AddToPlaylistButton from '@/features/playlists/components/AddToPlaylistButton.vue'
 import { useCoverVersions } from '../composables/useCoverVersions'
 import BookFormatChip from './BookFormatChip.vue'
 import { bookFormatEntries, fileFormatKey } from '../lib/book-formats'
@@ -494,6 +495,7 @@ function handleDelete() {
               </TooltipTrigger>
               <TooltipContent>{{ queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp') }}</TooltipContent>
             </Tooltip>
+            <AddToPlaylistButton :book-id="bookId" icon />
             <Tooltip v-if="canDeleteBook">
               <TooltipTrigger as-child>
                 <button

@@ -39,7 +39,14 @@ export type PlaylistFields = Partial<
   >
 >
 
-export type PlaylistItemPatch = Partial<{ note: string | null; dueDate: string | null; label: string | null; format: PlaylistFormat; requestId: number | null; position: number }>
+export type PlaylistItemPatch = Partial<{
+  note: string | null
+  dueDate: string | null
+  label: string | null
+  format: PlaylistFormat
+  requestId: number | null
+  position: number
+}>
 
 export class PlaylistRequestError extends Error {
   constructor(
@@ -77,11 +84,13 @@ export const playlistsApi = {
       method: 'POST',
       body: { bookIds, playlistIds, ...(createName ? { create: { name: createName } } : {}) },
     }),
-  removeItems: (id: number, body: { itemIds?: number[]; bookIds?: number[] }) => request<{ removed: number }>(`/${id}/items`, { method: 'DELETE', body }),
+  removeItems: (id: number, body: { itemIds?: number[]; bookIds?: number[] }) =>
+    request<{ removed: number }>(`/${id}/items`, { method: 'DELETE', body }),
   reorderItems: (id: number, itemIds: number[]) => request<void>(`/${id}/items/order`, { method: 'PUT', body: { itemIds } }),
   moveItems: (id: number, itemIds: number[], toPlaylistId: number, copy: boolean) =>
     request<PlaylistAddResult>(`/${id}/items/move`, { method: 'POST', body: { itemIds, toPlaylistId, copy } }),
-  updateItem: (id: number, itemId: number, patch: PlaylistItemPatch) => request<{ ok: true }>(`/${id}/items/${itemId}`, { method: 'PATCH', body: patch }),
+  updateItem: (id: number, itemId: number, patch: PlaylistItemPatch) =>
+    request<{ ok: true }>(`/${id}/items/${itemId}`, { method: 'PATCH', body: patch }),
   next: (id: number, mode: 'any' | 'audio' = 'any') => request<{ item: PlaylistItemView | null }>(`/${id}/next?mode=${mode}`),
   freeze: (id: number) => request<PlaylistDetail>(`/${id}/freeze`, { method: 'POST' }),
   duplicate: (id: number) => request<PlaylistDetail>(`/${id}/duplicate`, { method: 'POST' }),

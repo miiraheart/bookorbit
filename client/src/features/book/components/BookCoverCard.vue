@@ -530,7 +530,9 @@ const { stateOf: readAlongStateOf } = useReadAlongBookStates()
 const readAlongReady = computed(() => readAlongStateOf(props.book.id) === 'ready' || hasBuiltInReadAlong(ownFormatKeys.value))
 const seriesPositionTooltip = computed(() => {
   const name = props.book.seriesName?.trim()
-  return name ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex) : seriesPositionLabel.value
+  return name
+    ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex)
+    : seriesPositionLabel.value
 })
 const ratingTooltip = computed(() =>
   props.book.rating != null
@@ -722,16 +724,18 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             :class="restFadeClass"
           >
             <CardBadgeTip :label="ratingTooltip">
-            <span class="flex items-center gap-0.5">
-            <template v-if="book.rating != null">
-              <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-              <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
-            </template>
-            <template v-else>
-              <Star class="size-3 text-white/80" />
-              <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
-            </template>
-            </span>
+              <span class="flex items-center gap-0.5">
+                <template v-if="book.rating != null">
+                  <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
+                  <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{
+                    formatNumber(book.ratingExact ?? book.rating ?? 0)
+                  }}</span>
+                </template>
+                <template v-else>
+                  <Star class="size-3 text-white/80" />
+                  <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
+                </template>
+              </span>
             </CardBadgeTip>
           </div>
 

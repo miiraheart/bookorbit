@@ -155,7 +155,8 @@ export function usePlaylistDetail(routeId: Ref<PlaylistRouteId>) {
     if (!item.id || !item.wanted || requesting.value !== null) return
     requesting.value = item.id
     try {
-      const isbn = item.wanted.isbn?.length === 13 ? { isbn13: item.wanted.isbn } : item.wanted.isbn?.length === 10 ? { isbn10: item.wanted.isbn } : {}
+      const isbn =
+        item.wanted.isbn?.length === 13 ? { isbn13: item.wanted.isbn } : item.wanted.isbn?.length === 10 ? { isbn10: item.wanted.isbn } : {}
       const res = await api('/api/v1/book-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

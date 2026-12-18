@@ -74,11 +74,20 @@ export function usePlaylists() {
   const sidebarEntities = computed(() =>
     playlists.value
       .filter((playlist) => !playlist.archived)
-      .map((playlist) => ({ id: playlist.id, name: playlist.name, icon: null, displayOrder: playlist.displayOrder, bookCount: playlist.itemCount, pinned: playlist.pinnedSidebar }))
+      .map((playlist) => ({
+        id: playlist.id,
+        name: playlist.name,
+        icon: null,
+        displayOrder: playlist.displayOrder,
+        bookCount: playlist.itemCount,
+        pinned: playlist.pinnedSidebar,
+      }))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.displayOrder - b.displayOrder),
   )
   const homePlaylists = computed(() =>
-    playlists.value.filter((playlist) => playlist.pinnedHome && !playlist.archived).sort((a, b) => a.pinOrder - b.pinOrder || a.displayOrder - b.displayOrder),
+    playlists.value
+      .filter((playlist) => playlist.pinnedHome && !playlist.archived)
+      .sort((a, b) => a.pinOrder - b.pinOrder || a.displayOrder - b.displayOrder),
   )
 
   async function reorder(ids: number[]): Promise<void> {

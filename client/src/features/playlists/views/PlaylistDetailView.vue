@@ -3,16 +3,23 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocalStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { CheckSquare, LayoutGrid, List, Play, Plus, Sparkles } from '@lucide/vue'
-import { PLAYLIST_ITEM_SORTS, type PlaylistItemSort } from '@bookorbit/types'
+import { CheckSquare, LayoutGrid, List, Plus, Sparkles } from '@lucide/vue'
+import { PLAYLIST_ITEM_SORTS, type BookCard, type PlaylistFormat, type PlaylistItemSort, type PlaylistItemView } from '@bookorbit/types'
+import EmptyState from '@/components/EmptyState.vue'
+import EntityNotFound from '@/components/EntityNotFound.vue'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { Select } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useDraggableList } from '@/features/dashboard/composables/useDraggableList'
 import { useRefreshOnBookChanges } from '@/features/book/composables/useRefreshOnBookChanges'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import PlaylistAddBooks from '../components/PlaylistAddBooks.vue'
+import PlaylistBookDialogs, { type PlaylistBookAction } from '../components/PlaylistBookDialogs.vue'
 import PlaylistDetailHeader from '../components/PlaylistDetailHeader.vue'
 import PlaylistEditSheet from '../components/PlaylistEditSheet.vue'
+import PlaylistIcon from '../components/PlaylistIcon.vue'
 import PlaylistItemGrid from '../components/PlaylistItemGrid.vue'
 import PlaylistItemRow from '../components/PlaylistItemRow.vue'
 import PlaylistSelectionBar from '../components/PlaylistSelectionBar.vue'
@@ -47,6 +54,14 @@ const confirmDelete = ref(false)
 const shown = computed(() => sortItems(items.value, sort.value))
 const canDrag = computed(() => editable.value && sort.value === 'manual' && !selecting.value && layout.value === 'list')
 const canRequest = computed(() => hasPermission('book_request_access'))
+const bookDialogs = ref<InstanceType<typeof PlaylistBookDialogs> | null>(null)
+const pageTitle = computed(() => (playlist.value?.kind === 'queue' ? pt('upNext.title') : (playlist.value?.name ?? '')))
+const kindLabel = computed(() => {
+  const kind = playlist.value?.kind
+  return kind === 'smart' ? pt('smartBadge') : kind === 'queue' ? pt('queueBadge') : pt('kindManual')
+})
+const emptyTitle = computed(() => (playlist.value?.kind === 'smart' ? pt('smart.empty') : pt('detail.empty')))
+const emptyHint = computed(() => (playlist.value?.kind === 'smart' ? pt('smart.emptyHint') : pt('detail.emptyHint')))
 const nextItem = computed(() => items.value.find((item) => item.book && !item.finished) ?? null)
 
 const { dragOverIndex, onDragStart, onDragOver, onDrop, onDragEnd, moveUp, moveDown } = useDraggableList(items)
@@ -75,6 +90,91 @@ function continueNext() {
 function exitSelect() {
   selecting.value = false
   selected.value = new Set()
+}
+
+function handleToggleSelecting() {
+  if (selecting.value) exitSelect()
+  else selecting.value = true
+}
+
+function handleToggleAdding() {
+  adding.value = !adding.value
+}
+
+function handleListLayout() {
+  layout.value = 'list'
+}
+
+function handleGridLayout() {
+  layout.value = 'grid'
+}
+
+function handleSort(value: string | number) {
+  sort.value = String(value) as PlaylistItemSort
+}
+
+function openEdit() {
+  editOpen.value = true
+}
+
+function askDelete() {
+  confirmDelete.value = true
+}
+
+function cancelDelete() {
+  confirmDelete.value = false
+}
+
+function reloadQuietly() {
+  void detail.load(true)
+}
+
+function handleBookAction(book: BookCard, action: PlaylistBookAction) {
+  bookDialogs.value?.handle(book, action)
+}
+
+function handleDragStart(index: number) {
+  if (canDrag.value) onDragStart(index)
+}
+
+function handleDragOver(event: DragEvent, index: number) {
+  if (canDrag.value) onDragOver(event, index)
+}
+
+function handleDrop(index: number) {
+  if (canDrag.value) reorderWith(() => onDrop(index))
+}
+
+function handleMoveUp(index: number) {
+  reorderWith(() => moveUp(index))
+}
+
+function handleMoveDown(index: number) {
+  reorderWith(() => moveDown(index))
+}
+
+function handleRemoveItem(item: PlaylistItemView) {
+  if (item.id !== null) void detail.removeItems([item.id])
+}
+
+function handleToggleItem(item: PlaylistItemView) {
+  detail.toggleSelected(item.id)
+}
+
+function handleUpdateItem(item: PlaylistItemView, patch: { note?: string | null; dueDate?: string | null; format?: PlaylistFormat }) {
+  if (item.id !== null) void detail.updateItem(item.id, patch)
+}
+
+function handleRequestItem(item: PlaylistItemView) {
+  void detail.requestWanted(item)
+}
+
+function handleRemoveSelected() {
+  void detail.removeItems([...selected.value])
+}
+
+function handleMoveSelected(target: number, copy: boolean, name: string) {
+  void detail.moveItems([...selected.value], target, copy, name)
 }
 
 async function freeze() {
@@ -115,25 +215,28 @@ async function remove() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6">
+  <div class="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 pb-28 sm:px-6">
     <div v-if="loading" class="space-y-3" aria-busy="true">
-      <div class="h-40 animate-pulse rounded-xl bg-muted" />
-      <div v-for="n in 4" :key="n" class="h-20 animate-pulse rounded-lg bg-muted" />
+      <Skeleton class="h-11 w-64" />
+      <Skeleton class="h-40 rounded-xl" />
+      <Skeleton v-for="n in 4" :key="n" class="h-20 rounded-lg" />
     </div>
 
-    <p v-else-if="missing || !playlist" class="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">{{ pt('detail.notFound') }}</p>
+    <EntityNotFound v-else-if="missing || !playlist" :entity="pt('detail.entityName')" />
 
     <template v-else>
+      <PageTitleRow :title="pageTitle" :eyebrow="kindLabel" :icon="PlaylistIcon" heading-test-id="playlist-title" />
+
       <PlaylistDetailHeader
         :playlist="playlist"
         :items="items"
         :next-title="nextItem?.book?.title ?? null"
         @play-all="playAll"
         @continue="continueNext"
-        @edit="editOpen = true"
+        @edit="openEdit"
         @duplicate="duplicate"
         @freeze="freeze"
-        @delete="confirmDelete = true"
+        @delete="askDelete"
       />
 
       <UpNextExtras
@@ -141,53 +244,82 @@ async function remove() {
         :now="detail.now.value"
         :history="detail.history.value"
         @undo="detail.undoFinished"
-        @changed="detail.load(true)"
+        @changed="reloadQuietly"
       />
 
-      <div class="mt-6 flex flex-wrap items-center gap-2">
-        <Button v-if="editable" variant="outline" size="sm" data-testid="playlist-toggle-add" @click="adding = !adding">
+      <div class="flex flex-wrap items-center gap-2">
+        <Button v-if="editable" variant="outline" size="sm" data-testid="playlist-toggle-add" @click="handleToggleAdding">
           <Plus class="mr-1 size-4" />{{ pt('detail.addBooks') }}
         </Button>
-        <Button v-if="editable" variant="outline" size="sm" :class="selecting ? 'border-primary text-primary' : ''" data-testid="playlist-select" @click="selecting ? exitSelect() : (selecting = true)">
+        <Button
+          v-if="editable"
+          variant="outline"
+          size="sm"
+          :class="selecting ? 'border-primary text-primary' : ''"
+          data-testid="playlist-select"
+          @click="handleToggleSelecting"
+        >
           <CheckSquare class="mr-1 size-4" />{{ selecting ? pt('detail.doneSelecting') : pt('detail.select') }}
         </Button>
-        <span v-if="playlist.kind === 'smart'" class="flex items-center gap-1 text-xs text-muted-foreground"><Sparkles class="size-3.5" />{{ pt('smart.liveNote') }}</span>
+        <span v-if="playlist.kind === 'smart'" class="flex items-center gap-1 text-xs text-muted-foreground"
+          ><Sparkles class="size-3.5" />{{ pt('smart.liveNote') }}</span
+        >
         <div class="ml-auto flex items-center gap-2">
-          <select v-model="sort" class="h-8 rounded-md border border-border bg-background px-2 text-xs" :aria-label="pt('detail.sortLabel')" data-testid="playlist-sort">
+          <Select
+            :model-value="sort"
+            class="h-8 w-auto text-xs"
+            :aria-label="pt('detail.sortLabel')"
+            data-testid="playlist-sort"
+            @update:model-value="handleSort"
+          >
             <option v-for="option in PLAYLIST_ITEM_SORTS" :key="option" :value="option">{{ pt(`sort.${option}`) }}</option>
-          </select>
+          </Select>
           <div class="flex rounded-md border border-border">
-            <button class="flex size-8 items-center justify-center" :class="layout === 'list' ? 'bg-muted text-foreground' : 'text-muted-foreground'" :aria-label="pt('detail.listView')" @click="layout = 'list'"><List class="size-4" /></button>
-            <button class="flex size-8 items-center justify-center" :class="layout === 'grid' ? 'bg-muted text-foreground' : 'text-muted-foreground'" :aria-label="pt('detail.gridView')" @click="layout = 'grid'"><LayoutGrid class="size-4" /></button>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="size-8 rounded-none"
+              :class="layout === 'list' ? 'bg-muted' : 'text-muted-foreground'"
+              :aria-label="pt('detail.listView')"
+              :aria-pressed="layout === 'list'"
+              @click="handleListLayout"
+              ><List class="size-4"
+            /></Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="size-8 rounded-none"
+              :class="layout === 'grid' ? 'bg-muted' : 'text-muted-foreground'"
+              :aria-label="pt('detail.gridView')"
+              :aria-pressed="layout === 'grid'"
+              @click="handleGridLayout"
+              ><LayoutGrid class="size-4"
+            /></Button>
           </div>
         </div>
       </div>
 
-      <PlaylistAddBooks v-if="adding && editable" class="mt-3" :held-book-ids="detail.heldBookIds.value" @add="detail.addBook" />
+      <PlaylistAddBooks v-if="adding && editable" :held-book-ids="detail.heldBookIds.value" @add="detail.addBook" />
 
-      <div v-if="items.length === 0" class="mt-6 flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center">
-        <Play class="size-6 text-muted-foreground" />
-        <p class="text-sm font-medium">{{ playlist.kind === 'smart' ? pt('smart.empty') : pt('detail.empty') }}</p>
-        <p class="text-sm text-muted-foreground">{{ playlist.kind === 'smart' ? pt('smart.emptyHint') : pt('detail.emptyHint') }}</p>
-      </div>
+      <EmptyState v-if="items.length === 0" icon="ListVideo" :title="emptyTitle" :hint="emptyHint" data-testid="playlist-empty" />
 
       <PlaylistItemGrid
         v-else-if="layout === 'grid'"
-        class="mt-4"
         :items="shown"
         :selecting="selecting"
         :selected="selected"
         @toggle-select="detail.toggleSelected"
+        @action="handleBookAction"
       />
 
-      <ol v-else class="mt-4 space-y-2">
+      <ol v-else class="space-y-1">
         <li
           v-for="(item, index) in shown"
           :key="item.id ?? `book-${item.bookId}`"
           :draggable="canDrag"
-          @dragstart="canDrag && onDragStart(index)"
-          @dragover="canDrag && onDragOver($event, index)"
-          @drop="canDrag && reorderWith(() => onDrop(index))"
+          @dragstart="handleDragStart(index)"
+          @dragover="handleDragOver($event, index)"
+          @drop="handleDrop(index)"
           @dragend="onDragEnd"
         >
           <PlaylistItemRow
@@ -200,27 +332,29 @@ async function remove() {
             :drag-over="dragOverIndex === index"
             :can-request="canRequest"
             :requesting="detail.requesting.value === item.id"
-            @move-up="reorderWith(() => moveUp(index))"
-            @move-down="reorderWith(() => moveDown(index))"
-            @remove="item.id !== null && detail.removeItems([item.id])"
-            @toggle-select="detail.toggleSelected(item.id)"
-            @update="item.id !== null && detail.updateItem(item.id, $event)"
-            @request="detail.requestWanted(item)"
+            @move-up="handleMoveUp(index)"
+            @move-down="handleMoveDown(index)"
+            @remove="handleRemoveItem(item)"
+            @toggle-select="handleToggleItem(item)"
+            @update="handleUpdateItem(item, $event)"
+            @request="handleRequestItem(item)"
+            @action="handleBookAction"
           />
         </li>
       </ol>
     </template>
 
     <PlaylistSelectionBar
-      v-if="selecting && playlist"
+      v-if="playlist"
+      :visible="selecting"
       :playlist-id="playlist.id"
       :selected="selected"
-      :items="items"
-      @remove="detail.removeItems([...selected])"
-      @move="(target, copy, name) => detail.moveItems([...selected], target, copy, name)"
+      @remove="handleRemoveSelected"
+      @move="handleMoveSelected"
       @exit="exitSelect"
     />
 
+    <PlaylistBookDialogs ref="bookDialogs" @deleted="reloadQuietly" />
     <PlaylistEditSheet v-model:open="editOpen" :playlist="playlist" @saved="detail.changed" />
     <ConfirmDialog
       :open="confirmDelete"
@@ -228,7 +362,7 @@ async function remove() {
       :description="pt('detail.deleteBody', { name: playlist?.name ?? '' })"
       :confirm-label="pt('detail.delete')"
       @confirm="remove"
-      @cancel="confirmDelete = false"
+      @cancel="cancelDelete"
     />
   </div>
 </template>

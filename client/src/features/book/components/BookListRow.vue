@@ -75,6 +75,9 @@ const props = defineProps<{
 }>()
 
 type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
+/** What a page adds to its rows: a position or drag handle before, facts under the title, controls before the menu. */
+defineSlots<{ lead?: () => unknown; facts?: () => unknown; actions?: () => unknown }>()
+
 const emit = defineEmits<{
   action: [type: BookActionType]
   select: [event: MouseEvent]
@@ -399,6 +402,8 @@ function handleRowAuxClick(event: MouseEvent) {
     @click="handleRowClick"
     @auxclick="handleRowAuxClick"
   >
+    <slot name="lead" />
+
     <!-- Selection checkbox -->
     <div
       v-if="selectionMode"
@@ -467,10 +472,12 @@ function handleRowAuxClick(event: MouseEvent) {
           <div class="h-full rounded-full bg-primary/60 transition-all" :style="{ width: `${book.readingProgress}%` }" />
         </div>
       </div>
+      <slot name="facts" />
     </div>
 
     <!-- Right badges + actions -->
     <div v-if="!selectionMode" class="flex items-center gap-1.5 shrink-0" @click.stop @auxclick.stop>
+      <slot name="actions" />
       <!-- Star rating -->
       <div class="hidden sm:flex items-center">
         <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="12" @rate="setRating" />

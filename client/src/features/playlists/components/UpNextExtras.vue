@@ -6,6 +6,7 @@ import { BookOpen, Headphones, History, ListPlus, LoaderCircle, Undo2 } from '@l
 import type { PlaylistItemView, SeriesSummary, UpNextFillMode, UpNextHistoryEntry } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { formatRelativeTimeFromNow } from '@/i18n/formatters'
 import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
 import { fetchSeries } from '@/features/series/api/series'
@@ -56,6 +57,33 @@ watch(seriesQuery, (query) => {
   }, 250)
 })
 
+const canFill = computed(() => !filling.value && (source.value === 'playlist' ? playlistId.value !== null : seriesId.value !== null))
+
+function handleUndo(bookId: number) {
+  emit('undo', bookId)
+}
+
+function pickSource(option: 'playlist' | 'series') {
+  source.value = option
+}
+
+function pickPlaylist(value: string | number) {
+  playlistId.value = value === '' ? null : Number(value)
+}
+
+function pickSeries(series: SeriesSummary) {
+  seriesId.value = series.id
+  seriesQuery.value = series.name
+}
+
+function fillAppend() {
+  void fill('append')
+}
+
+function fillReplace() {
+  void fill('replace')
+}
+
 async function fill(mode: UpNextFillMode) {
   const id = source.value === 'playlist' ? playlistId.value : seriesId.value
   if (id === null || filling.value) return
@@ -92,17 +120,21 @@ async function fill(mode: UpNextFillMode) {
     </section>
 
     <section class="rounded-xl border border-border bg-card/70 p-3 backdrop-blur-md" data-testid="up-next-history">
-      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><History class="size-3.5" />{{ pt('upNext.recentlyFinished') }}</p>
+      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <History class="size-3.5" />{{ pt('upNext.recentlyFinished') }}
+      </p>
       <ul v-if="history.length > 0" class="mt-2 max-h-36 space-y-1 overflow-y-auto">
         <li v-for="entry in history" :key="entry.bookId" class="flex items-center gap-2 text-sm">
-          <RouterLink :to="{ name: 'book-detail', params: { bookId: entry.bookId } }" class="min-w-0 flex-1 truncate hover:underline">{{ entry.title }}</RouterLink>
+          <RouterLink :to="{ name: 'book-detail', params: { bookId: entry.bookId } }" class="min-w-0 flex-1 truncate hover:underline">{{
+            entry.title
+          }}</RouterLink>
           <span class="shrink-0 text-xs text-muted-foreground">{{ formatRelativeTimeFromNow(entry.finishedAt) }}</span>
           <button
             class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
             :aria-label="pt('upNext.undo', { title: entry.title ?? '' })"
             :title="pt('upNext.undo', { title: entry.title ?? '' })"
             :data-testid="`up-next-undo-${entry.bookId}`"
-            @click="emit('undo', entry.bookId)"
+            @click="handleUndo(entry.bookId)"
           >
             <Undo2 class="size-3.5" />
           </button>
@@ -112,7 +144,9 @@ async function fill(mode: UpNextFillMode) {
     </section>
 
     <section class="rounded-xl border border-border bg-card/70 p-3 backdrop-blur-md" data-testid="up-next-fill">
-      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><ListPlus class="size-3.5" />{{ pt('upNext.fill') }}</p>
+      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <ListPlus class="size-3.5" />{{ pt('upNext.fill') }}
+      </p>
       <div class="mt-2 flex gap-1">
         <button
           v-for="option in ['playlist', 'series'] as const"
@@ -120,28 +154,36 @@ async function fill(mode: UpNextFillMode) {
           type="button"
           class="rounded-md border px-2 py-0.5 text-xs"
           :class="source === option ? 'border-primary bg-primary/10 text-primary' : 'border-border'"
-          @click="source = option"
+          @click="pickSource(option)"
         >
           {{ pt(`upNext.fillFrom.${option}`) }}
         </button>
       </div>
-      <select v-if="source === 'playlist'" v-model="playlistId" class="mt-2 h-8 w-full rounded-md border border-border bg-background px-2 text-sm" :aria-label="pt('upNext.fillFrom.playlist')">
-        <option :value="null" disabled>{{ pt('upNext.pickPlaylist') }}</option>
+      <Select
+        v-if="source === 'playlist'"
+        :model-value="playlistId ?? ''"
+        class="mt-2 h-8 text-sm"
+        :aria-label="pt('upNext.fillFrom.playlist')"
+        @update:model-value="pickPlaylist"
+      >
+        <option value="" disabled>{{ pt('upNext.pickPlaylist') }}</option>
         <option v-for="playlist in manualPlaylists" :key="playlist.id" :value="playlist.id">{{ playlist.name }}</option>
-      </select>
+      </Select>
       <div v-else class="mt-2">
         <Input v-model="seriesQuery" class="h-8" :placeholder="pt('upNext.searchSeries')" />
         <ul v-if="seriesResults.length > 0 && seriesId === null" class="mt-1 max-h-28 overflow-y-auto rounded-md border border-border">
           <li v-for="series in seriesResults" :key="series.id">
-            <button type="button" class="w-full truncate px-2 py-1 text-start text-sm hover:bg-muted" @click="(seriesId = series.id), (seriesQuery = series.name)">{{ series.name }}</button>
+            <button type="button" class="w-full truncate px-2 py-1 text-start text-sm hover:bg-muted" @click="pickSeries(series)">
+              {{ series.name }}
+            </button>
           </li>
         </ul>
       </div>
       <div class="mt-2 flex gap-2">
-        <Button size="sm" variant="outline" class="h-7 flex-1" :disabled="filling || (source === 'playlist' ? playlistId === null : seriesId === null)" @click="fill('append')">
+        <Button size="sm" variant="outline" class="h-7 flex-1" :disabled="!canFill" @click="fillAppend">
           <LoaderCircle v-if="filling" class="mr-1 size-3.5 animate-spin motion-reduce:animate-none" />{{ pt('upNext.append') }}
         </Button>
-        <Button size="sm" variant="outline" class="h-7 flex-1" :disabled="filling || (source === 'playlist' ? playlistId === null : seriesId === null)" @click="fill('replace')">{{ pt('upNext.replace') }}</Button>
+        <Button size="sm" variant="outline" class="h-7 flex-1" :disabled="!canFill" @click="fillReplace">{{ pt('upNext.replace') }}</Button>
       </div>
     </section>
   </div>

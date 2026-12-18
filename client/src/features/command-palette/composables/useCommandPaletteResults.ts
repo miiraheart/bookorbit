@@ -87,7 +87,9 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   const { smartScopes } = useSmartScopes()
   const { collections } = useCollections()
   const { playlists: playlistRows } = usePlaylists()
-  const playlistEntities = computed(() => playlistRows.value.map((playlist) => ({ id: playlist.id, name: playlist.name, icon: null, bookCount: playlist.itemCount })))
+  const playlistEntities = computed(() =>
+    playlistRows.value.map((playlist) => ({ id: playlist.id, name: playlist.name, icon: null, bookCount: playlist.itemCount })),
+  )
   const themeStore = useThemeStore()
   const { startCustomizing } = useSidebarCustomizeMode()
 

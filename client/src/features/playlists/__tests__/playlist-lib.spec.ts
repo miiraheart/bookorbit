@@ -17,7 +17,16 @@ function item(overrides: Partial<PlaylistItemView> & { title?: string; files?: B
     note: null,
     dueDate: null,
     addedAt: '2026-01-01T00:00:00Z',
-    book: { id: 1, title, authors: ['A'], files, seriesName: null, seriesIndex: null, publishedDate: null, readingProgress: null } as unknown as BookCard,
+    book: {
+      id: 1,
+      title,
+      authors: ['A'],
+      files,
+      seriesName: null,
+      seriesIndex: null,
+      publishedDate: null,
+      readingProgress: null,
+    } as unknown as BookCard,
     wanted: null,
     durationSeconds: null,
     hasEbook: false,
@@ -71,7 +80,11 @@ describe('playlist plan', () => {
 
 describe('playlist sort', () => {
   it('keeps my order for manual and sorts the rest naturally', () => {
-    const rows = [item({ id: 1, title: 'Book 10', durationSeconds: 50 }), item({ id: 2, title: 'Book 9', durationSeconds: null }), item({ id: 3, title: 'apple', durationSeconds: 10 })]
+    const rows = [
+      item({ id: 1, title: 'Book 10', durationSeconds: 50 }),
+      item({ id: 2, title: 'Book 9', durationSeconds: null }),
+      item({ id: 3, title: 'apple', durationSeconds: 10 }),
+    ]
 
     expect(sortItems(rows, 'manual').map((row) => row.id)).toEqual([1, 2, 3])
     expect(sortItems(rows, 'title').map((row) => row.id)).toEqual([3, 2, 1])

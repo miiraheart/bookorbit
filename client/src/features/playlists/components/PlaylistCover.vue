@@ -8,7 +8,11 @@ import { playlistsApi } from '../lib/playlists-api'
 /** A square cover: the uploaded picture, else a mosaic of the first four books, else the playlist mark. */
 const props = defineProps<{ playlist: Pick<PlaylistSummary, 'id' | 'coverMode' | 'coverVersion' | 'coverBookIds' | 'color'> }>()
 
-const custom = computed(() => (props.playlist.coverMode === 'custom' && props.playlist.coverVersion > 0 ? playlistsApi.coverUrl(props.playlist.id, props.playlist.coverVersion) : null))
+const custom = computed(() =>
+  props.playlist.coverMode === 'custom' && props.playlist.coverVersion > 0
+    ? playlistsApi.coverUrl(props.playlist.id, props.playlist.coverVersion)
+    : null,
+)
 const tiles = computed(() => props.playlist.coverBookIds.slice(0, 4))
 </script>
 

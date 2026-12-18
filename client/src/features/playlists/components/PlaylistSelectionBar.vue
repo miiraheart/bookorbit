@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Copy, FolderInput, Trash2, X } from '@lucide/vue'
-import type { PlaylistItemView } from '@bookorbit/types'
+import SelectionActionBar from '@/components/SelectionActionBar.vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { usePlaylists } from '../composables/usePlaylists'
 import { usePlaylistText } from '../i18n'
 
-/** The bar a playlist page shows in select mode: remove, move or copy the chosen rows. */
-const props = defineProps<{ playlistId: number; selected: Set<number>; items: PlaylistItemView[] }>()
+/** The library's selection bar with a playlist's own actions: move or copy the chosen rows, or remove them. */
+const props = defineProps<{ visible: boolean; playlistId: number; selected: Set<number> }>()
 const emit = defineEmits<{ remove: []; move: [targetId: number, copy: boolean, name: string]; exit: [] }>()
 
 const pt = usePlaylistText()
@@ -17,32 +17,63 @@ void ensureLoaded()
 
 const targets = computed(() => manualPlaylists.value.filter((playlist) => playlist.id !== props.playlistId))
 const count = computed(() => props.selected.size)
+const canMove = computed(() => count.value > 0 && targets.value.length > 0)
+
+function handleMove(target: { id: number; name: string }, copy: boolean) {
+  emit('move', target.id, copy, target.name)
+}
+
+function handleRemove() {
+  emit('remove')
+}
+
+function handleExit() {
+  emit('exit')
+}
 </script>
 
 <template>
-  <div
-    class="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-xl items-center gap-2 rounded-xl border border-border bg-popover/90 p-2 shadow-lg backdrop-blur-md"
-    data-testid="playlist-selection-bar"
-  >
-    <span class="px-2 text-sm tabular-nums">{{ pt('detail.selectedCount', { count }) }}</span>
-    <div class="ml-auto flex items-center gap-1">
+  <SelectionActionBar :visible="visible" :count="count" @exit="handleExit">
+    <template #content>
+      <span
+        class="rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-primary tabular-nums"
+        data-testid="playlist-selection-count"
+        >{{ pt('detail.selectedCount', { count }) }}</span
+      >
+      <div class="mx-1 h-5 w-px shrink-0 bg-border" />
       <DropdownMenu v-for="copy in [false, true]" :key="String(copy)">
         <DropdownMenuTrigger as-child>
-          <Button variant="ghost" size="sm" :disabled="count === 0 || targets.length === 0">
-            <Copy v-if="copy" class="mr-1 size-4" />
-            <FolderInput v-else class="mr-1 size-4" />
+          <Button variant="ghost" size="sm" class="rounded-full" :disabled="!canMove">
+            <Copy v-if="copy" class="size-4" />
+            <FolderInput v-else class="size-4" />
             <span class="hidden sm:inline">{{ copy ? pt('detail.copyTo') : pt('detail.moveTo') }}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="max-h-72 overflow-y-auto">
           <DropdownMenuLabel>{{ copy ? pt('detail.copyTo') : pt('detail.moveTo') }}</DropdownMenuLabel>
-          <DropdownMenuItem v-for="target in targets" :key="target.id" @click="emit('move', target.id, copy, target.name)">{{ target.name }}</DropdownMenuItem>
+          <DropdownMenuItem v-for="target in targets" :key="target.id" @click="handleMove(target, copy)">{{ target.name }}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant="ghost" size="sm" class="text-destructive" :disabled="count === 0" data-testid="playlist-bulk-remove" @click="emit('remove')">
-        <Trash2 class="mr-1 size-4" /><span class="hidden sm:inline">{{ pt('detail.remove') }}</span>
+      <Button
+        variant="ghost"
+        size="sm"
+        class="rounded-full text-destructive"
+        :disabled="count === 0"
+        data-testid="playlist-bulk-remove"
+        @click="handleRemove"
+      >
+        <Trash2 class="size-4" /><span class="hidden sm:inline">{{ pt('detail.remove') }}</span>
       </Button>
-      <Button variant="ghost" size="icon" :aria-label="pt('detail.doneSelecting')" @click="emit('exit')"><X class="size-4" /></Button>
-    </div>
-  </div>
+      <div class="mx-1 h-5 w-px shrink-0 bg-border" />
+      <Button
+        variant="ghost"
+        size="icon"
+        class="rounded-full"
+        :aria-label="pt('detail.doneSelecting')"
+        data-testid="playlist-selection-exit"
+        @click="handleExit"
+        ><X class="size-4"
+      /></Button>
+    </template>
+  </SelectionActionBar>
 </template>

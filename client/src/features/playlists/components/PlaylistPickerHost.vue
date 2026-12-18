@@ -90,6 +90,10 @@ async function create() {
   }
 }
 
+function close() {
+  setOpen(false)
+}
+
 function setOpen(value: boolean) {
   if (!value) closePicker(changed.value)
 }
@@ -154,7 +158,7 @@ function setOpen(value: boolean) {
         <p v-else class="text-center py-4 border-t border-border text-xs text-muted-foreground">{{ pt('picker.empty') }}</p>
 
         <div class="pt-2 border-t border-border">
-          <Button variant="outline" class="w-full" @click="setOpen(false)">{{ pt('picker.done') }}</Button>
+          <Button variant="outline" class="w-full" @click="close">{{ pt('picker.done') }}</Button>
         </div>
       </div>
     </SheetContent>

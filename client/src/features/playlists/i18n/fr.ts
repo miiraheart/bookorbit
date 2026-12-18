@@ -56,7 +56,7 @@ export const FR: typeof EN = {
     done: 'Terminé',
   },
   detail: {
-    notFound: 'Cette playlist n’existe pas, ou elle n’est pas à vous.',
+    entityName: 'Playlist',
     playAll: 'Tout écouter',
     continue: 'Reprendre : {title}',
     more: 'Plus d’actions',
@@ -69,7 +69,6 @@ export const FR: typeof EN = {
     addBooks: 'Ajouter des livres',
     add: 'Ajouter',
     searchPlaceholder: 'Chercher un livre dans votre bibliothèque…',
-    searching: 'Recherche…',
     noResults: 'Aucun livre ne correspond.',
     select: 'Sélectionner',
     doneSelecting: 'Terminé',
@@ -129,7 +128,8 @@ export const FR: typeof EN = {
     title: 'Plan de lecture',
     targetDate: 'Finir avant le',
     hint: 'Choisissez une date et la page de la playlist indique le rythme à tenir.',
-    running: '{count, plural, one {# livre restant} other {# livres restants}} pour le {date} ({days, plural, one {# jour} other {# jours}}) : environ {perWeek} par semaine.',
+    running:
+      '{count, plural, one {# livre restant} other {# livres restants}} pour le {date} ({days, plural, one {# jour} other {# jours}}) : environ {perWeek} par semaine.',
     minutesPerDay: 'Environ {minutes} min d’écoute par jour.',
     overdue: '{count, plural, one {# livre restant} other {# livres restants}}, date dépassée de {days, plural, one {# jour} other {# jours}}.',
     done: 'Tout est terminé, avant le {date}.',
@@ -168,7 +168,8 @@ export const FR: typeof EN = {
     saved: 'File enregistrée dans {name}',
     offer: 'Ensuite : {title}',
     open: 'Ouvrir',
-    pageHint: 'Votre file de lecture. Les livres terminés partent d’eux-mêmes ; « Lire ensuite » et « Ajouter à la file de lecture » dans le menu d’un livre arrivent ici.',
+    pageHint:
+      'Votre file de lecture. Les livres terminés partent d’eux-mêmes ; « Lire ensuite » et « Ajouter à la file de lecture » dans le menu d’un livre arrivent ici.',
     now: 'En cours',
     resume: 'Reprendre',
     nothingNow: 'Rien en cours.',

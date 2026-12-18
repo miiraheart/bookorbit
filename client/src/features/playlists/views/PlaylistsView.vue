@@ -4,7 +4,10 @@ import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { FileUp, Pin, Plus, Sparkles } from '@lucide/vue'
 import type { PlaylistDetail, PlaylistKind, PlaylistSummary } from '@bookorbit/types'
+import EmptyState from '@/components/EmptyState.vue'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useDraggableList } from '@/features/dashboard/composables/useDraggableList'
 import PlaylistCover from '../components/PlaylistCover.vue'
 import PlaylistEditSheet from '../components/PlaylistEditSheet.vue'
@@ -43,33 +46,50 @@ function drop(index: number) {
 function opened(playlist: PlaylistDetail) {
   void router.push({ name: 'playlist', params: { id: playlist.id } })
 }
+
+function openImport() {
+  importOpen.value = true
+}
+
+function createSmart() {
+  createKind.value = 'smart'
+}
+
+function createManual() {
+  createKind.value = 'manual'
+}
+
+function handleCreateOpen(open: boolean) {
+  if (!open) createKind.value = null
+}
 </script>
 
 <template>
   <div class="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 class="flex items-center gap-2 text-xl font-semibold"><PlaylistIcon :size="20" class="text-primary" />{{ pt('title') }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">{{ pt('subtitle') }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" data-testid="playlists-import" @click="importOpen = true"><FileUp class="mr-1 size-4" />{{ pt('import.open') }}</Button>
-        <Button variant="outline" size="sm" data-testid="playlists-new-smart" @click="createKind = 'smart'"><Sparkles class="mr-1 size-4" />{{ pt('newSmart') }}</Button>
-        <Button size="sm" data-testid="playlists-new" @click="createKind = 'manual'"><Plus class="mr-1 size-4" />{{ pt('new') }}</Button>
-      </div>
-    </div>
+    <PageTitleRow :title="pt('title')" :icon="PlaylistIcon">
+      <template #subtitle>{{ pt('subtitle') }}</template>
+      <template #actions>
+        <Button variant="outline" size="sm" data-testid="playlists-import" @click="openImport"
+          ><FileUp class="mr-1 size-4" />{{ pt('import.open') }}</Button
+        >
+        <Button variant="outline" size="sm" data-testid="playlists-new-smart" @click="createSmart"
+          ><Sparkles class="mr-1 size-4" />{{ pt('newSmart') }}</Button
+        >
+        <Button size="sm" data-testid="playlists-new" @click="createManual"><Plus class="mr-1 size-4" />{{ pt('new') }}</Button>
+      </template>
+    </PageTitleRow>
 
     <UpNextStrip />
 
     <div v-if="!loaded" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5" aria-busy="true">
-      <div v-for="n in 5" :key="n" class="aspect-square animate-pulse rounded-lg bg-muted" />
+      <Skeleton v-for="n in 5" :key="n" class="aspect-square rounded-lg" />
     </div>
 
-    <div v-else-if="tiles.length === 0" class="flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center" data-testid="playlists-empty">
-      <PlaylistIcon :size="24" class="text-muted-foreground" />
-      <p class="text-sm font-medium">{{ pt('empty') }}</p>
-      <p class="text-sm text-muted-foreground">{{ pt('emptyHint') }}</p>
-    </div>
+    <EmptyState v-else-if="tiles.length === 0" icon="ListVideo" :title="pt('empty')" :hint="pt('emptyHint')" data-testid="playlists-empty">
+      <template #actions>
+        <Button size="sm" @click="createManual"><Plus class="mr-1 size-4" />{{ pt('new') }}</Button>
+      </template>
+    </EmptyState>
 
     <ol v-else class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5" data-testid="playlists-grid">
       <li
@@ -82,7 +102,11 @@ function opened(playlist: PlaylistDetail) {
         @drop="drop(index)"
         @dragend="onDragEnd"
       >
-        <RouterLink :to="{ name: 'playlist', params: { id: playlist.id } }" class="group block rounded-lg p-1.5 transition-colors hover:bg-card/70" :data-testid="`playlist-tile-${playlist.id}`">
+        <RouterLink
+          :to="{ name: 'playlist', params: { id: playlist.id } }"
+          class="group block rounded-lg p-1.5 transition-colors hover:bg-card/70"
+          :data-testid="`playlist-tile-${playlist.id}`"
+        >
           <PlaylistCover :playlist="playlist" class="w-full shadow-sm transition-transform group-hover:-translate-y-0.5" />
           <p class="mt-2 flex items-center gap-1 truncate text-sm font-medium">
             <Sparkles v-if="playlist.kind === 'smart'" class="size-3.5 shrink-0 text-primary" />
@@ -90,7 +114,8 @@ function opened(playlist: PlaylistDetail) {
             <Pin v-if="playlist.pinnedHome || playlist.pinnedSidebar" class="size-3 shrink-0 text-muted-foreground" />
           </p>
           <p class="truncate text-xs text-muted-foreground">
-            {{ pt('bookCount', { count: playlist.itemCount }) }}<template v-if="playlist.totalSeconds > 0"> · {{ pt('length', splitLength(playlist.totalSeconds)) }}</template>
+            {{ pt('bookCount', { count: playlist.itemCount })
+            }}<template v-if="playlist.totalSeconds > 0"> · {{ pt('length', splitLength(playlist.totalSeconds)) }}</template>
           </p>
           <div v-if="playlist.itemCount > 0" class="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
             <div class="h-full rounded-full bg-primary" :style="{ width: `${Math.round((playlist.finishedCount / playlist.itemCount) * 100)}%` }" />
@@ -99,7 +124,13 @@ function opened(playlist: PlaylistDetail) {
       </li>
     </ol>
 
-    <PlaylistEditSheet :open="createKind !== null" :playlist="null" :create-kind="createKind ?? 'manual'" @update:open="(open) => !open && (createKind = null)" @saved="opened" />
+    <PlaylistEditSheet
+      :open="createKind !== null"
+      :playlist="null"
+      :create-kind="createKind ?? 'manual'"
+      @update:open="handleCreateOpen"
+      @saved="opened"
+    />
     <PlaylistImportDialog v-model:open="importOpen" @imported="opened" />
   </div>
 </template>

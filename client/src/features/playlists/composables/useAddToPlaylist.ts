@@ -17,7 +17,12 @@ let afterPick: (() => void) | null = null
 export function useAddToPlaylist() {
   const { refresh } = usePlaylists()
 
-  async function addBooks(playlistId: number, bookIds: number[], at?: 'end' | 'start' | number, wanted: WantedBook[] = []): Promise<PlaylistAddResult> {
+  async function addBooks(
+    playlistId: number,
+    bookIds: number[],
+    at?: 'end' | 'start' | number,
+    wanted: WantedBook[] = [],
+  ): Promise<PlaylistAddResult> {
     const result = await playlistsApi.addBooks(playlistId, { bookIds, ...(at !== undefined ? { at } : {}), ...(wanted.length ? { wanted } : {}) })
     void refresh()
     return result

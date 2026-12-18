@@ -54,7 +54,7 @@ export const EN = {
     done: 'Done',
   },
   detail: {
-    notFound: 'This playlist does not exist, or it is not yours.',
+    entityName: 'Playlist',
     playAll: 'Play all',
     continue: 'Continue: {title}',
     more: 'More actions',
@@ -67,7 +67,6 @@ export const EN = {
     addBooks: 'Add books',
     add: 'Add',
     searchPlaceholder: 'Search your library to add a book…',
-    searching: 'Searching…',
     noResults: 'No book matches.',
     select: 'Select',
     doneSelecting: 'Done',
@@ -127,7 +126,8 @@ export const EN = {
     title: 'Reading plan',
     targetDate: 'Finish by',
     hint: 'Set a date and the playlist page shows the pace it takes.',
-    running: '{count, plural, one {# book left} other {# books left}} for {date} ({days, plural, one {# day} other {# days}}): about {perWeek} a week.',
+    running:
+      '{count, plural, one {# book left} other {# books left}} for {date} ({days, plural, one {# day} other {# days}}): about {perWeek} a week.',
     minutesPerDay: 'About {minutes} min of listening a day.',
     overdue: '{count, plural, one {# book left} other {# books left}}, {days, plural, one {# day} other {# days}} past the date.',
     done: 'All done, ahead of {date}.',

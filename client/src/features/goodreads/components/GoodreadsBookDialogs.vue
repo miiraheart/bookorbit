@@ -25,6 +25,10 @@ const props = defineProps<{ library: GoodreadsLibrary }>()
 const nextUp = useNextUp()
 const playlistPicker = useAddToPlaylist()
 
+function handleAddToPlaylist() {
+  playlistPicker.openPicker([...props.library.selectedIds], props.library.exitSelectionMode)
+}
+
 function handleAddToNextUp() {
   void nextUp.add({ bookIds: [...props.library.selectedIds] })
 }
@@ -62,7 +66,7 @@ function handleAddToNextUp() {
     @export-metadata="library.openMetadataExport"
     offer-next-up
     offer-playlist
-    @add-to-playlist="playlistPicker.openPicker([...library.selectedIds], library.exitSelectionMode)"
+    @add-to-playlist="handleAddToPlaylist"
     @add-to-collection="library.openAddToCollection"
     @add-to-next-up="handleAddToNextUp"
     @edit="library.handleEditSelected"

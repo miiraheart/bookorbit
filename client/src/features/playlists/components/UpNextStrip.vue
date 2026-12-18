@@ -61,14 +61,26 @@ useRefreshOnBookChanges(load, false)
 <template>
   <section v-if="loaded" class="rounded-xl border border-border bg-card/70 p-4 backdrop-blur-md" data-testid="up-next-strip">
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <RouterLink :to="{ name: 'playlists-up-next' }" class="flex items-center gap-2 text-sm font-semibold hover:underline" data-testid="up-next-open-page">
+      <RouterLink
+        :to="{ name: 'playlists-up-next' }"
+        class="flex items-center gap-2 text-sm font-semibold hover:underline"
+        data-testid="up-next-open-page"
+      >
         <ListOrdered class="size-4 text-primary" />{{ pt('upNext.title') }}
-        <span class="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{{ pt('queueBadge') }}</span>
+        <span class="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{{
+          pt('queueBadge')
+        }}</span>
       </RouterLink>
       <span class="text-xs text-muted-foreground">{{ pt('upNext.hint') }}</span>
       <div class="ml-auto flex items-center gap-2">
-        <Button v-if="books.length > 0" variant="ghost" size="sm" :disabled="saving" @click="saveAsPlaylist"><ListPlus class="mr-1 size-4" />{{ pt('upNext.saveAs') }}</Button>
-        <RouterLink :to="{ name: 'playlists-up-next' }" class="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{{ pt('upNext.manage') }}</RouterLink>
+        <Button v-if="books.length > 0" variant="ghost" size="sm" :disabled="saving" @click="saveAsPlaylist"
+          ><ListPlus class="mr-1 size-4" />{{ pt('upNext.saveAs') }}</Button
+        >
+        <RouterLink
+          :to="{ name: 'playlists-up-next' }"
+          class="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >{{ pt('upNext.manage') }}</RouterLink
+        >
       </div>
     </div>
     <p v-if="books.length === 0" class="text-sm text-muted-foreground">{{ pt('upNext.empty') }}</p>

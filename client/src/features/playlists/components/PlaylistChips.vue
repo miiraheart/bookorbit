@@ -26,7 +26,7 @@ const holding = computed(() => {
       :to="{ name: 'playlist', params: { id: playlist.id } }"
       class="inline-flex items-center gap-1 rounded-full border border-border bg-background/70 px-2 py-0.5 text-xs hover:bg-muted"
     >
-      <PlaylistIcon :size="12" class="text-violet-600" />{{ playlist.name }}
+      <PlaylistIcon :size="12" class="text-primary" />{{ playlist.name }}
     </RouterLink>
   </div>
 </template>
