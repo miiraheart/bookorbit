@@ -124,6 +124,20 @@ describe('HardcoverPace', () => {
 
     expect(sent[1].at - sent[0].at).toBe(20_000);
   });
+
+  it('treats a reset longer than a day as a refusal for a minute, not a wait of years', async () => {
+    const { pace, sent, call, advance } = pacedWithClock();
+
+    await call('a');
+    pace.observe(new Headers({ RateLimit: 'limit=60, remaining=0, reset=1797600000' }));
+    const refused = await call('b').catch((err: unknown) => err);
+    advance(60_000);
+    await call('c');
+
+    expect(refused).toBeInstanceOf(ProviderThrottleError);
+    expect((refused as ProviderThrottleError).retryAfterSeconds).toBe(60);
+    expect(sent.map((s) => s.label)).toEqual(['a', 'c']);
+  });
 });
 
 describe('HardcoverPace with a slow answer', () => {
@@ -168,7 +182,7 @@ describe('readRateLimitWait', () => {
     ['limit=60, remaining=12, reset=20', 0],
     ['"default";r=4;t=15', 0],
   ])('reads %s', (value, wait) => {
-    expect(readRateLimitWait(new Headers({ RateLimit: value }))).toBe(wait);
+    expect(readRateLimitWait(new Headers({ RateLimit: value })).waitMs).toBe(wait);
   });
 
   // Hardcover's own answer, captured 2026-12-18: one header carries the minute and the daily policy.
@@ -178,10 +192,24 @@ describe('readRateLimitWait', () => {
     ['"Free (JWT)";r=4;t=0, "daily";r=0;t=23777', 23_777_000],
     ['"Free (JWT)";r=0;t=12, "daily";r=0;t=23777', 23_777_000],
   ])('waits for the longest reset among the policies with nothing left: %s', (value, wait) => {
-    expect(readRateLimitWait(new Headers({ RateLimit: value }))).toBe(wait);
+    expect(readRateLimitWait(new Headers({ RateLimit: value })).waitMs).toBe(wait);
+  });
+
+  it.each([
+    ['"default";r=0;t=60', { waitMs: 60_000, refuse: false }],
+    ['"default";r=0;t=61', { waitMs: 61_000, refuse: true }],
+    ['"daily";r=0;t=86400', { waitMs: 86_400_000, refuse: true }],
+    ['"daily";r=0;t=86401', { waitMs: 60_000, refuse: true }],
+    ['limit=60, remaining=0, reset=1797600000', { waitMs: 60_000, refuse: true }],
+    ['"Free (JWT)";r=0;t=12, "daily";r=0;t=1797600000', { waitMs: 60_000, refuse: true }],
+  ])('refuses past the minute, and reads a reset past a day as a one minute refusal: %s', (value, expected) => {
+    expect(readRateLimitWait(new Headers({ RateLimit: value }))).toEqual(expected);
   });
 
   it.each([null, '', 'nonsense', 'remaining=0'])('changes nothing for an unreadable header: %j', (value) => {
-    expect(readRateLimitWait(new Headers(value === null ? {} : { RateLimit: value }))).toBe(0);
+    expect(readRateLimitWait(new Headers(value === null ? {} : { RateLimit: value }))).toEqual({
+      waitMs: 0,
+      refuse: false,
+    });
   });
 });
