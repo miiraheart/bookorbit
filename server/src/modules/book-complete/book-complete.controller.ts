@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { AuditAction, AuditResource, Permission } from '@bookorbit/types';
 
 import { Auditable } from '../../common/decorators/auditable.decorator';
@@ -27,6 +27,13 @@ export class BookRequestBatchController {
   })
   create(@Body() dto: CreateBulkRequestDto, @CurrentUser() user: RequestUser) {
     return this.bulk.enqueue(dto, user);
+  }
+
+  /** What sending these books would do, with nothing sent: the confirm dialog reads it. */
+  @Post('preview')
+  @HttpCode(200)
+  preview(@Body() dto: CreateBulkRequestDto, @CurrentUser() user: RequestUser) {
+    return this.bulk.preview(dto, user);
   }
 
   @Get(':id')
