@@ -106,6 +106,7 @@ export class WordsService {
 
   /** Saves a word met in a book: the word once per lemma, plus this occurrence, in the open lesson if any. */
   async save(user: RequestUser, request: SaveWordRequest): Promise<Word> {
+    const startedAt = Date.now();
     const lemma = normalizeWord(request.lemma).slice(0, WORD_MAX_LENGTH);
     const surface = request.surface.replace(/\s+/g, ' ').trim().slice(0, WORD_MAX_LENGTH);
     const sentence = request.sentence.replace(/\s+/g, ' ').trim().slice(0, WORD_SENTENCE_MAX_LENGTH);
@@ -150,7 +151,9 @@ export class WordsService {
       annotationId: request.annotationId ?? null,
     });
     await this.lookup.keepLookup(surface, sentence).catch(() => undefined);
-    this.logger.log(`[words.save] [end] userId=${user.id} wordId=${word.id} bookId=${request.bookId} session=${session?.id ?? 'none'} - word saved`);
+    this.logger.log(
+      `[words.save] [end] userId=${user.id} wordId=${word.id} bookId=${request.bookId} session=${session?.id ?? 'none'} durationMs=${Date.now() - startedAt} - word saved`,
+    );
     return this.get(user, word.id);
   }
 
@@ -216,13 +219,14 @@ export class WordsService {
   }
 
   private async removeHighlight(user: RequestUser, bookId: number, annotationId: number): Promise<void> {
+    const startedAt = Date.now();
     try {
       await this.annotations.deleteAnnotation(bookId, annotationId, user);
     } catch (error) {
       if (error instanceof NotFoundException) return;
       const err = error instanceof Error ? error : new Error(String(error));
       this.logger.warn(
-        `[words.highlight] [fail] userId=${user.id} annotationId=${annotationId} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - could not remove a word highlight`,
+        `[words.highlight] [fail] userId=${user.id} bookId=${bookId} annotationId=${annotationId} durationMs=${Date.now() - startedAt} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - could not remove a word highlight`,
       );
     }
   }
