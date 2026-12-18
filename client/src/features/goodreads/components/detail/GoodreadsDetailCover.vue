@@ -5,14 +5,21 @@ import { BookPlus, ExternalLink, Headphones, Library, Loader2 } from '@lucide/vu
 import type { BookCard, BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
+import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
+import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
+import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
+import BookReadAlongAction from '@/features/read-along-pairs/components/BookReadAlongAction.vue'
+import GoodreadsReadAlongPairButton from '../readalong/GoodreadsReadAlongPairButton.vue'
 import { GOODREADS_MESSAGE_ROOT, goodreadsRequestKeys } from '../../i18n'
 
 /**
- * The cover column of a Goodreads book page. The `read-along-pair` slot sits above the single
- * requests and receives the row and a reload callback, for the action that requests both halves.
+ * The cover column of a Goodreads book, on its own page and in the Discover sheet: the read-along
+ * step of the row's library copies, "Download both for read-along", the single requests and
+ * "Get complete", so both views offer the same actions.
  */
 const props = defineProps<{
   row: GoodreadsShelfRow
+  cards: BookCard[]
   coverSrc: string | null
   requestableKinds: BookRequestMediaKind[]
   requesting: BookRequestMediaKind | null
@@ -21,12 +28,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{ request: [kind: BookRequestMediaKind]; reload: [] }>()
 
-defineSlots<{ 'read-along-pair'?: (props: { row: GoodreadsShelfRow; reload: () => void }) => unknown }>()
-
 const { t } = useI18n()
 function gt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${GOODREADS_MESSAGE_ROOT}.${key}`, params)
 }
+
+const canGetComplete = useGetCompleteAccess()
+const { payloadFor } = useGoodreadsBulkPayloads()
+const completePayload = computed(() => (canGetComplete.value ? payloadFor(props.row) : null))
 
 const goodreadsUrl = computed(() => (props.row.goodreadsId ? `https://www.goodreads.com/book/show/${props.row.goodreadsId}` : null))
 
@@ -66,7 +75,8 @@ function handleReload() {
     </div>
 
     <div class="flex flex-col gap-2">
-      <slot name="read-along-pair" :row="row" :reload="handleReload" />
+      <BookReadAlongAction :cards="cards" />
+      <GoodreadsReadAlongPairButton :row="row" :cards="cards" @changed="handleReload" />
       <button
         v-for="kind in requestableKinds"
         :key="kind"
@@ -80,6 +90,7 @@ function handleReload() {
         <component :is="kind === 'ebook' ? BookPlus : Headphones" v-else class="size-4" aria-hidden="true" />
         {{ gt(goodreadsRequestKeys(kind).request) }}
       </button>
+      <GetCompleteButton v-if="completePayload" :payload="completePayload" />
       <RouterLink
         v-if="libraryCopy"
         :to="{ name: 'book-detail', params: { bookId: libraryCopy.id }, query: { tab: 'details' } }"

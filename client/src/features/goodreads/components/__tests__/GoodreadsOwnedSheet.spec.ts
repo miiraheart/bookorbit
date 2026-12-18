@@ -23,7 +23,14 @@ vi.mock('@/features/library/composables/useLibraries', () => ({
 }))
 vi.mock('@/features/auth/composables/usePermissions', async () => {
   const { computed } = await import('vue')
-  return { usePermissions: () => ({ hasPermission: () => true, isDemoRestrictedAccount: computed(() => false) }) }
+  return {
+    usePermissions: () => ({
+      hasPermission: () => true,
+      isDemoRestrictedAccount: computed(() => false),
+      isSuperuser: computed(() => true),
+      userId: computed(() => 1),
+    }),
+  }
 })
 vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', () => ({
   fetchCandidates: vi.fn<() => Promise<unknown>>(async () => ({
@@ -34,7 +41,11 @@ vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', () => ({
     dismissed: [],
     canEdit: true,
   })),
+  fetchPairedAudiobooks: vi.fn<() => Promise<unknown>>(async () => ({ audiobooks: [] })),
+  fetchReadAlongBookStates: vi.fn<() => Promise<unknown>>(async () => ({ states: {}, both: [], pairWith: {} })),
+  onReadAlongPairWrite: vi.fn<() => () => boolean>(() => () => true),
 }))
+vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<Response>>(async () => new Response(null, { status: 404 })) }))
 vi.mock('../../api/bookmarks.api', () => ({
   fetchEbookBookmarks: vi.fn<() => Promise<unknown[]>>(async () => []),
   fetchAudioBookmarks: vi.fn<() => Promise<unknown[]>>(async () => []),
@@ -160,28 +171,30 @@ describe('GoodreadsOwnedSheet', () => {
     expect(fetchDetail).toHaveBeenCalledWith(2611)
   })
 
-  it('offers Pair ebook for separate records instead of the note, and no Read along button', async () => {
+  it('offers to set up the read-along of separate records with the shared read-along action', async () => {
     const wrapper = await mountSheet([audiobook(), ebook()], 2611)
 
-    expect(wrapper.get('[data-testid="goodreads-pair-ebook"]').text()).toContain(t('goodreads.pairEbook'))
-    expect(wrapper.find('[data-testid="goodreads-read-along-note"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="goodreads-read-along"]').exists()).toBe(false)
+    const action = wrapper.get('[data-test="read-along-action"]')
+    expect(action.attributes('data-step')).toBe('pair')
+    expect(action.text()).toBe('Set up read-along')
   })
 
   it('reads along from the read-along published into the audiobook record of a pair', async () => {
     const narrated = card(2444, 1, [file(501, 'm4b'), file(702, 'epub', { mediaOverlay: { available: true, durationSeconds: 60 } })])
     const wrapper = await mountSheet([narrated, ebook()], 2611)
 
-    expect(wrapper.get('[data-testid="goodreads-read-along"]').attributes('href')).toBe('/read/2444/702?format=epub')
-    expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(false)
+    const action = wrapper.get('[data-test="read-along-action"]')
+    expect(action.attributes('data-step')).toBe('open')
+    expect(action.attributes('href')).toBe('/read/2444/702?format=epub')
   })
 
   it('offers Read along for a narrated EPUB', async () => {
     const narrated = card(2484, 2, [file(701, 'epub', { mediaOverlay: { available: true, durationSeconds: 60 } })])
     const wrapper = await mountSheet([narrated], 2484)
 
-    expect(wrapper.get('[data-testid="goodreads-read-along"]').attributes('href')).toBe('/read/2484/701?format=epub')
-    expect(wrapper.find('[data-testid="goodreads-read-along-note"]').exists()).toBe(false)
+    const action = wrapper.get('[data-test="read-along-action"]')
+    expect(action.attributes('data-step')).toBe('open')
+    expect(action.attributes('href')).toBe('/read/2484/701?format=epub')
   })
 
   it('mounts the book page tabs for the picked copy, with Chapters only for audio', async () => {

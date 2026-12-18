@@ -20,7 +20,8 @@ vi.mock('@/features/book/composables/useMetadataSearch', () => ({
     search: vi.fn<() => Promise<void>>(async () => undefined),
   }),
 }))
-vi.mock('../../api/goodreads.api', () => ({
+vi.mock('../../api/goodreads.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/goodreads.api')>()),
   fetchGoodreadsItem: vi.fn<() => Promise<unknown>>(),
   lookupGoodreadsBook: vi.fn<() => Promise<unknown>>(),
   requestGoodreadsBook: vi.fn<() => Promise<unknown>>(),
@@ -98,13 +99,24 @@ describe('GoodreadsDetailView', () => {
   beforeEach(() => {
     vi.mocked(fetchGoodreadsItem).mockReset().mockResolvedValue(fixture)
     vi.mocked(lookupGoodreadsBook).mockReset().mockResolvedValue(candidate)
-    vi.mocked(requestGoodreadsBook).mockReset().mockResolvedValue({ request: { id: 6, status: 'pending' }, subscribed: false })
+    vi.mocked(requestGoodreadsBook)
+      .mockReset()
+      .mockResolvedValue({ request: { id: 6, status: 'pending' }, subscribed: false })
   })
 
   it('reads the book by the source and key in its address, so a reload lands on it', async () => {
     await mountAt('/goodreads/book/me/55401')
     expect(fetchGoodreadsItem).toHaveBeenCalledWith('me', '55401')
     expect(lookupGoodreadsBook).toHaveBeenCalledWith('55401')
+  })
+
+  it('offers Get complete and the read-along step of the copies in the cover column, as the Discover sheet does', async () => {
+    const { wrapper } = await mountAt('/goodreads/book/me/55401')
+    const cover = wrapper.get('[data-testid="goodreads-detail-cover"]')
+
+    expect(cover.find('[data-testid="get-complete"]').exists()).toBe(true)
+    // The book itself has no library copy here; only a related one does.
+    expect(cover.findComponent({ name: 'BookReadAlongAction' }).props('cards')).toEqual([])
   })
 
   it('renders the library details layout from the fixture', async () => {

@@ -6,9 +6,9 @@ import type { BookCard } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import { useLibraries } from '@/features/library/composables/useLibraries'
+import BookReadAlongAction from '@/features/read-along-pairs/components/BookReadAlongAction.vue'
 import { GOODREADS_MESSAGE_ROOT } from '../i18n'
-import GoodreadsReadAlongAction from './GoodreadsReadAlongAction.vue'
-import { openableEntries, pickCopies, readerLocation } from '../lib/copies'
+import { openableEntries, readerLocation } from '../lib/copies'
 
 /**
  * Every owned copy of the row with a Read, Listen and Peek button per edition, which the library's
@@ -32,20 +32,6 @@ const copies = computed(() =>
     entries: openableEntries(card),
   })),
 )
-
-const readAlong = computed(() => {
-  for (const copy of copies.value) {
-    if (copy.missing) continue
-    const entry = copy.entries.find((candidate) => candidate.readAlong)
-    if (entry) return readerLocation(copy.card, entry.file)
-  }
-  return null
-})
-
-const separateRecords = computed(() => {
-  const { ebook, audio } = pickCopies(props.cards)
-  return ebook !== null && audio !== null && ebook !== audio
-})
 
 function handleSelect(bookId: number) {
   emit('select', bookId)
@@ -89,11 +75,6 @@ function handleSelect(bookId: number) {
       </div>
     </div>
 
-    <Button v-if="readAlong" as-child size="sm" class="self-start">
-      <RouterLink :to="readAlong" data-testid="goodreads-read-along"
-        ><Headphones class="size-3.5" aria-hidden="true" />{{ gt('readAlong') }}</RouterLink
-      >
-    </Button>
-    <GoodreadsReadAlongAction v-else-if="separateRecords" :cards="cards" />
+    <BookReadAlongAction :cards="cards" />
   </section>
 </template>

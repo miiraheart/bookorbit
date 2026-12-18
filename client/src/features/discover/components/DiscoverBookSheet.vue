@@ -10,9 +10,6 @@ import GoodreadsDetailCover from '@/features/goodreads/components/detail/Goodrea
 import GoodreadsDetailMain from '@/features/goodreads/components/detail/GoodreadsDetailMain.vue'
 import GoodreadsDetailRail from '@/features/goodreads/components/detail/GoodreadsDetailRail.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
-import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
-import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
-import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
 import { formatNumber } from '@/i18n/formatters'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
@@ -24,7 +21,7 @@ import { appearanceLine } from '../lib/discoverLabels'
 
 /**
  * A book that is not on the shelf, inside BookOrbit: the Goodreads book page's cover, synopsis and
- * details in a sheet, why it is on Discover, and its requests. "View on Goodreads" stays a quiet
+ * details in a sheet, why it is on Discover, and the cover column's read-along and requests. "View on Goodreads" stays a quiet
  * link inside it, never the default. Esc or the back button closes it.
  */
 const props = defineProps<{ goodreadsId: string | null }>()
@@ -42,9 +39,6 @@ const book = useDiscoverBook(
 )
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
-const canGetComplete = useGetCompleteAccess()
-const { payloadFor } = useGoodreadsBulkPayloads()
-const completePayload = computed(() => (item.value && canGetComplete.value ? payloadFor(item.value) : null))
 const { version: hiddenVersion } = useDiscoverHidden()
 const why = computed(() => {
   const current = item.value
@@ -105,6 +99,7 @@ function handleReload() {
         >
           <GoodreadsDetailCover
             :row="item"
+            :cards="cards"
             :cover-src="item.coverUrl"
             :requestable-kinds="requestableKinds"
             :requesting="requesting"
@@ -149,9 +144,6 @@ function handleReload() {
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
             </section>
-            <div v-if="completePayload" class="flex">
-              <GetCompleteButton :payload="completePayload" />
-            </div>
             <section v-if="cards.length" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-library">
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">
