@@ -63,8 +63,12 @@ export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolea
   watch([() => book.value.id, ebookOnly, () => ownFile.value?.id, states.enabled], () => void loadPaired(), { immediate: true })
   onScopeDispose(onReadAlongPairWrite(() => void loadPaired()))
 
-  function linkedOf(mediaKind: 'audiobook' | 'ebook'): { bookId: number; libraryId: number } | null {
-    return book.value.linkedBooks?.find((linked) => linked.status === 'present' && linked.mediaKind === mediaKind) ?? null
+  /** The first present linked edition of this kind that passes `usable`. */
+  function linkedOf(mediaKind: 'audiobook' | 'ebook', usable: (libraryId: number) => boolean = () => true): number | null {
+    return (
+      book.value.linkedBooks?.find((linked) => linked.status === 'present' && linked.mediaKind === mediaKind && usable(linked.libraryId))?.bookId ??
+      null
+    )
   }
 
   const step = computed<BookReadAlongStep>(() => {
@@ -73,8 +77,9 @@ export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolea
 
     const ready = paired.value.find((audiobook) => audiobook.readAlongFileId !== null)
     if (ready) return { kind: 'open', to: readerRoute(ready.bookId, ready.readAlongFileId!) }
-    const pairedAudiobook = paired.value[0]
-    if (pairedAudiobook) return pairedAudiobook.canEdit ? { kind: 'create', to: createRoute(pairedAudiobook.bookId) } : { kind: 'none' }
+    const changeable = paired.value.find((audiobook) => audiobook.canEdit)
+    if (changeable) return { kind: 'create', to: createRoute(changeable.bookId) }
+    if (paired.value.length > 0) return { kind: 'none' }
 
     if (invite.value) return { kind: 'create', to: null }
     if (!states.enabled.value) return { kind: 'none' }
@@ -85,12 +90,8 @@ export function useBookReadAlongAction(book: Ref<BookDetail>, invite: Ref<boolea
     const suggested = state === 'pairable' ? states.pairTarget(current.id) : null
     if (suggested !== null) return { kind: 'pair', audiobookId: suggested, preselect, partner: ebookOnly.value ? 'audiobook' : 'ebook' }
 
-    const linkedAudiobook = ebookOnly.value && plainEpub.value ? linkedOf('audiobook') : null
-    if (linkedAudiobook !== null) {
-      return mayPairIn(linkedAudiobook.libraryId)
-        ? { kind: 'pair', audiobookId: linkedAudiobook.bookId, preselect, partner: 'audiobook' }
-        : { kind: 'none' }
-    }
+    const linkedAudiobook = ebookOnly.value && plainEpub.value ? linkedOf('audiobook', mayPairIn) : null
+    if (linkedAudiobook !== null) return { kind: 'pair', audiobookId: linkedAudiobook, preselect, partner: 'audiobook' }
     if (audiobookOnly.value && linkedOf('ebook') !== null && mayPairIn(current.libraryId)) {
       return { kind: 'pair', audiobookId: current.id, preselect: null, partner: 'ebook' }
     }

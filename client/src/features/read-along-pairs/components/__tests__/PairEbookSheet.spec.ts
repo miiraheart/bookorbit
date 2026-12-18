@@ -285,6 +285,14 @@ describe('PairEbookSheet', () => {
     }
   })
 
+  it('shows no edit control before it knows the person may change the pair', async () => {
+    api.fetchCandidates.mockReturnValue(new Promise(() => undefined))
+    const wrapper = await mountSheet()
+    for (const id of ['pair-save', 'pair-search', 'pair-language', 'pair-unpair']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
+  })
+
   it('starts on a preselected ebook the matcher did not list', async () => {
     api.fetchCandidates.mockResolvedValue(candidates({ candidates: [] }))
     const wrapper = await mountSheet({ preselect: { ebookBookId: 4000, ebookFileId: 4001 } })

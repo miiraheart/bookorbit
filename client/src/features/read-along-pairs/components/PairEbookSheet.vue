@@ -31,6 +31,8 @@ const unpaired = ref<UnpairEbookResponse | null>(null)
 const result = computed(() => candidates.result.value)
 /** Someone who may only view the audiobook's library sees the pair and nothing the server would refuse. */
 const viewOnly = computed(() => result.value?.canEdit === false)
+/** Edit controls show only once the answer says the person may change the pair. */
+const canChange = computed(() => result.value?.canEdit === true)
 const pair = computed(() => result.value?.pair ?? null)
 const list = computed(() => result.value?.candidates ?? [])
 const dismissed = computed(() => result.value?.dismissed ?? [])
@@ -176,7 +178,7 @@ function handleClose(): void {
             }}</span>
           </p>
           <Button
-            v-if="!viewOnly"
+            v-if="canChange"
             size="sm"
             variant="destructive-outline"
             :disabled="candidates.busy.value"
@@ -189,7 +191,10 @@ function handleClose(): void {
         <UnpairReadAlongOffer v-if="unpaired" :result="unpaired" @done="handleUnpairDone" />
 
         <p v-if="viewOnly" class="text-sm text-muted-foreground" data-testid="pair-view-only">{{ t('tools.readAlong.sheet.viewOnly') }}</p>
-        <template v-else>
+        <div v-else-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
+          <Loader2 class="size-5 animate-spin text-muted-foreground" aria-hidden="true" /><span class="sr-only">{{ t('common.loading') }}</span>
+        </div>
+        <template v-else-if="canChange">
           <label class="relative block">
             <Search class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <span class="sr-only">{{ t('tools.readAlong.sheet.search') }}</span>
@@ -202,10 +207,7 @@ function handleClose(): void {
             />
           </label>
 
-          <div v-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
-            <Loader2 class="size-5 animate-spin text-muted-foreground" aria-hidden="true" /><span class="sr-only">{{ t('common.loading') }}</span>
-          </div>
-          <p v-else-if="list.length === 0" class="text-sm text-muted-foreground">{{ t('tools.readAlong.sheet.empty') }}</p>
+          <p v-if="list.length === 0" class="text-sm text-muted-foreground">{{ t('tools.readAlong.sheet.empty') }}</p>
           <p v-if="!preselectListed" class="text-xs text-muted-foreground" data-testid="pair-preselected">
             {{ t('tools.readAlong.sheet.preselected') }}
           </p>
@@ -239,7 +241,7 @@ function handleClose(): void {
         </template>
       </div>
 
-      <div v-if="!viewOnly" class="space-y-2 border-t border-border bg-background px-4 py-3">
+      <div v-if="canChange" class="space-y-2 border-t border-border bg-background px-4 py-3">
         <div v-if="staleNotice" class="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="pair-stale">
           <p class="min-w-0 flex-1">{{ t('tools.readAlong.sheet.stale') }}</p>
           <Button size="sm" data-testid="pair-regenerate" @click="handleRegenerate">{{ t('tools.readAlong.actions.regenerate') }}</Button>

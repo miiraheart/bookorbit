@@ -153,6 +153,25 @@ describe('BookReadAlongAction', () => {
     expect(wrapper.find('[data-step="create"]').exists()).toBe(false)
   })
 
+  it('offers to create on a later paired audiobook the person may change when the first is not theirs to change', async () => {
+    api.fetchPairedAudiobooks.mockResolvedValue({
+      audiobooks: [
+        { bookId: 22, title: 'Circe', readAlongFileId: null, canEdit: false },
+        { bookId: 23, title: 'Circe (other narrator)', readAlongFileId: null, canEdit: true },
+      ],
+    })
+    const wrapper = await render(book([EPUB]))
+    expect(wrapper.get('[data-step="create"]').exists()).toBe(true)
+    expect(JSON.stringify(wrapper.getComponent(RouterLinkStub).props('to'))).toContain('23')
+  })
+
+  it('pairs with a later linked audiobook the person may change when the first is in a library they may only view', async () => {
+    view.viewOnly = new Set([2])
+    const wrapper = await render(book([EPUB], [linked(40, 'audiobook'), { ...linked(41, 'audiobook'), libraryId: 3 }]))
+    await wrapper.get('[data-test="read-along-action"]').trigger('click')
+    expect(wrapper.getComponent(PairEbookSheetStub).props('bookId')).toBe(41)
+  })
+
   it('asks the page to create the read-along of a book that can make one itself', async () => {
     const wrapper = await render(book([EPUB, M4B]), true)
 
