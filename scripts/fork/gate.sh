@@ -28,6 +28,10 @@ step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
+# Ratchets: today's findings are written down in scripts/fork/baselines, only a new one fails (ratchet.mjs).
+step "unwired code (knip)"     . sh -c 'npx knip --reporter json > "$1/knip.json" 2> "$1/knip.err"; node scripts/fork/ratchet.mjs knip "$1/knip.json"' _ "$OUT"
+step "feature boundaries (dependency-cruiser)" . sh -c 'npx depcruise client/src server/src --config .dependency-cruiser.cjs --output-type json > "$1/depcruise.json" 2> "$1/depcruise.err"; node scripts/fork/ratchet.mjs depcruise "$1/depcruise.json"' _ "$OUT"
+step "copy-paste (jscpd)"      . sh -c 'pnpm -s check:duplicates --output "$1/jscpd" > "$1/jscpd.out" 2>&1; node scripts/fork/ratchet.mjs jscpd "$1/jscpd/jscpd-report.json"' _ "$OUT"
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every
