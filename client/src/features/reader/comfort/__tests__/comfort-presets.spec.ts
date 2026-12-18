@@ -88,6 +88,27 @@ describe('useComfortPresets', () => {
   })
 })
 
+describe('putting presets back after a reset', () => {
+  it('turns the given presets on again in order, in one save and without a message', async () => {
+    const store = fakeDefaults({ fontSize: 18 })
+    const presets = useComfortPresets(store.defaults)
+    await presets.toggle('dyslexia')
+    await presets.toggle('adhd')
+    const order = [...presets.active.value]
+    store.settings.value = { ...EPUB_READER_DEFAULTS }
+    toasts.success.mockClear()
+    const writes = store.writes.length
+    await presets.restorePresets(order)
+    expect(store.writes).toHaveLength(writes + 1)
+    expect(presets.active.value).toEqual(['dyslexia', 'adhd'])
+    expect(store.settings.value.fontFamily).toBe(comfortPreset('adhd', EPUB_READER_DEFAULTS).look.fontFamily)
+    expect(toasts.success).not.toHaveBeenCalled()
+    await presets.toggle('adhd')
+    await presets.toggle('dyslexia')
+    expect(store.settings.value).toMatchObject({ fontSize: EPUB_READER_DEFAULTS.fontSize, fontFamily: EPUB_READER_DEFAULTS.fontFamily })
+  })
+})
+
 describe('turning off every reading aid at once', () => {
   beforeEach(() => toasts.success.mockClear())
 

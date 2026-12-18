@@ -83,6 +83,28 @@ describe('EbookSettings', () => {
     })
   })
 
+  it('keeps the presets that were on through a reset of the settings', async () => {
+    const before = { ...readerSettingsMock.effective.value }
+    readerSettingsMock.effective.value = {
+      ...before,
+      lineFocus: true,
+      bionicReading: true,
+      comfortPresetAdhd: { order: 1, keys: { lineFocus: { before: false, set: true }, bionicReading: { before: false, set: true } } },
+    } as EpubReaderSettings
+    readerSettingsMock.reset.mockImplementation(() => {
+      readerSettingsMock.effective.value = { ...before }
+    })
+    const wrapper = mount(EbookSettings)
+    await flushPromises()
+    await wrapper.get('[data-testid="settings-reset-action"] button').trigger('click')
+    await flushPromises()
+    expect(readerSettingsMock.reset).toHaveBeenCalledTimes(1)
+    expect(readerSettingsMock.update).toHaveBeenCalledWith(
+      expect.objectContaining({ lineFocus: true, bionicReading: true, comfortPresetAdhd: expect.objectContaining({ order: 1 }) }),
+    )
+    readerSettingsMock.effective.value = before
+  })
+
   it('places one reset action at the end of the settings form', async () => {
     const wrapper = mount(EbookSettings, { props: { embedded: true } })
     await flushPromises()

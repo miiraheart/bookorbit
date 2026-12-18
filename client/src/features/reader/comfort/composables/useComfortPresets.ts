@@ -105,5 +105,23 @@ export function useComfortPresets(defaults: PresetDefaults) {
     }
   }
 
-  return { active, toggle, turnOffAids }
+  /** Turns presets on again in the given order, in one save and quietly: after a reset of the settings. */
+  async function restorePresets(ids: ComfortPresetId[]) {
+    if (ids.length === 0) return
+    await defaults.refresh()
+    const settings = defaults.current()
+    const pruned = prunePresets(presetStateOf(settings))
+    let state = applyChange(presetStateOf(settings), pruned)
+    const changes = [pruned]
+    for (const id of ids) {
+      const preset = comfortPreset(id, settings)
+      const change = turnPresetOn(state, id, { ...preset.look, ...preset.comfort } as PresetState['values'])
+      state = applyChange(state, change)
+      changes.push(change)
+    }
+    const patch = patchOf(changes)
+    if (Object.keys(patch).length > 0) defaults.write(patch)
+  }
+
+  return { active, toggle, turnOffAids, restorePresets }
 }

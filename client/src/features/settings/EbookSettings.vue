@@ -137,11 +137,19 @@ const {
   active: activePresets,
   toggle: togglePreset,
   turnOffAids,
+  restorePresets,
 } = useComfortPresets({
   current: () => effective.value,
   refresh: () => refresh(false),
   write: update,
 })
+
+/** Reset clears the reader's own defaults; the presets that were on stay on. */
+async function handleReset() {
+  const wasOn = [...activePresets.value]
+  reset()
+  await restorePresets(wasOn)
+}
 
 const customFontOptions = computed(() =>
   customFonts.families.value.map((f) => ({
@@ -983,6 +991,6 @@ function setFixedLayoutSpreadNone() {
       </div>
     </div>
 
-    <SettingsResetAction @reset="reset" />
+    <SettingsResetAction @reset="handleReset" />
   </div>
 </template>
