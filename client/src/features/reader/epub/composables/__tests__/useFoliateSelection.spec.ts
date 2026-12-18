@@ -77,6 +77,7 @@ describe('useFoliateSelection', () => {
     expect(onSelected).toHaveBeenCalledWith({
       text: 'picked text',
       cfi: 'epubcfi(/6/2)',
+      sectionIndex: 5,
       range: expect.objectContaining({ toString: expect.any(Function) }),
       getAnchor: expect.any(Function),
     })
@@ -85,6 +86,34 @@ describe('useFoliateSelection', () => {
     iframeRect.top = 20
     expect(anchor?.()).toEqual({ x: 40, top: 45, bottom: 60 })
 
+    vi.useRealTimers()
+  })
+
+  it("gives a selection on the second page of a spread that page's section, for its location and Read from here", () => {
+    vi.useFakeTimers()
+    const range = makeRange('right page', { left: 0, top: 0, bottom: 10, width: 10 })
+    const selection = { isCollapsed: false, rangeCount: 1, getRangeAt: () => range } as unknown as Selection
+    const left = makeDoc({ selection: null })
+    const right = makeDoc({ selection })
+    const getCFI = vi.fn<(index: number, rangeArg: Range) => string | null>(() => 'epubcfi(/6/14)')
+    const getView = () => ({
+      renderer: {
+        getContents: () => [
+          { index: 6, doc: left },
+          { index: 7, doc: right },
+        ],
+      },
+      getCFI,
+    })
+    const foliateSelection = useFoliateSelection(getView)
+    const onSelected = vi.fn<(detail: SelectionDetail) => void>()
+    foliateSelection.setHandler(onSelected)
+
+    foliateSelection.handleSelectionEnd(right)
+    vi.advanceTimersByTime(10)
+
+    expect(getCFI).toHaveBeenCalledWith(7, range)
+    expect(onSelected).toHaveBeenCalledWith(expect.objectContaining({ cfi: 'epubcfi(/6/14)', sectionIndex: 7 }))
     vi.useRealTimers()
   })
 

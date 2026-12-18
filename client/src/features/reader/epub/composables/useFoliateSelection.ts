@@ -4,9 +4,13 @@ export interface SelectionAnchor {
   bottom: number
 }
 
+import { sectionOfDocument } from '../lib/section-of-document'
+
 export interface SelectionDetail {
   text: string
   cfi: string | null
+  /** The section the selection is in, which on a fixed layout spread may be either page's. */
+  sectionIndex?: number | null
   range: Range | null
   getAnchor: () => SelectionAnchor
 }
@@ -57,15 +61,21 @@ export function useFoliateSelection(getView: () => unknown) {
     if (!text) return
 
     const view = getView() as {
-      renderer?: { getContents?: () => { index: number }[] }
+      renderer?: { getContents?: () => { index: number; doc?: Document }[] }
       getCFI?: (index: number, range: Range) => string | null
     } | null
     const contents = view?.renderer?.getContents?.()
-    const content = contents?.[0]
-    const selectionCfi = content ? (view?.getCFI?.(content.index, range) ?? null) : null
+    const sectionIndex = sectionOfDocument(contents, doc) ?? contents?.[0]?.index ?? null
+    const selectionCfi = sectionIndex !== null ? (view?.getCFI?.(sectionIndex, range) ?? null) : null
 
     const selectionRange = range.cloneRange()
-    onTextSelected?.({ text, cfi: selectionCfi, range: selectionRange, getAnchor: () => getSelectionAnchor(selectionRange, doc) })
+    onTextSelected?.({
+      text,
+      cfi: selectionCfi,
+      sectionIndex,
+      range: selectionRange,
+      getAnchor: () => getSelectionAnchor(selectionRange, doc),
+    })
   }
 
   function scheduleSelection(doc: Document, delay: number) {

@@ -721,6 +721,8 @@ async function handleStartMediaOverlay() {
 async function handleReadFromHere() {
   if (!ensureTtsAvailable()) return
   const range = selection.selectionRange.value
+  // The selection's own section: on a fixed layout spread it may be the other page's.
+  const selectedSection = (range && selection.sectionIndex.value) ?? sectionIndex.value
 
   // Embedded narration takes precedence: play the pre-recorded audio from the
   // selected sentence rather than synthesizing TTS.
@@ -729,7 +731,7 @@ async function handleReadFromHere() {
     showSettings.value = false
     showTapZones.value = false
     hideOverlays(true)
-    await beginNarration(sectionIndex.value, range ? mediaOverlayEntriesOverlapping(range) : null)
+    await beginNarration(selectedSection, range ? mediaOverlayEntriesOverlapping(range) : null)
     return
   }
 
@@ -743,7 +745,7 @@ async function handleReadFromHere() {
       toast.error(t('reader.toast.noTtsVoices'))
       return
     }
-    const chapterIdx = sectionIndex.value
+    const chapterIdx = selectedSection
     // Map the selection directly to its paragraph index. The block ranges come
     // from the same segmentation the server uses, so this index matches the
     // audio block exactly - no fuzzy text matching.
