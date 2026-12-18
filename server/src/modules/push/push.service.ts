@@ -5,7 +5,7 @@ import type { PushDeliveryResult, PushMessage, SavePushSubscriptionRequest } fro
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { appConfig } from '../../config/config';
-import { ConcurrencyGate, GateQueueFullError } from './lib/concurrency-gate';
+import { ConcurrencyGate, GateQueueFullError } from '../../common/utils/concurrency-gate';
 import { buildPushMessage, isAllowedPushEndpoint, pushEndpointHost } from './lib/push-message';
 import { resolveVapidSubject, VAPID_SUBJECT_SETTING } from './lib/vapid-subject';
 import { PushRepository, type PushPrunePolicy, type PushTarget } from './push.repository';
