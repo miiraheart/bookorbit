@@ -262,6 +262,16 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)!.state).toBe('ready');
   });
 
+  it('leaves editions merged into one book for a person to decide, however long ago that was', async () => {
+    const { service, builds, pairs, rows } = setup({ requests: available, linked: true });
+    const longAgo = new Date(NOW.getTime() - 7 * 60 * 60_000);
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, updatedAt: longAgo }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
+  });
+
   it('carries on at once when a person links editions import pairing refused', async () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));
