@@ -46,6 +46,26 @@ describe('PageTitleRow', () => {
     expect(wrapper.get('[data-testid="settings-page-title"]').element.tagName).toBe('H2')
   })
 
+  it('renders only the heading in hero mode, for a title that lives in a page hero', () => {
+    const wrapper = mount(PageTitleRow, {
+      props: { hero: true, title: 'The Great Hunt' },
+      attrs: { class: 'text-2xl font-bold', id: 'book-title' },
+    })
+
+    const heading = wrapper.get('h1')
+    expect(heading.text()).toBe('The Great Hunt')
+    expect(heading.classes()).toContain('text-2xl')
+    expect(heading.attributes('id')).toBe('book-title')
+    expect(wrapper.find('[data-testid="page-title-row"]').exists()).toBe(false)
+    expect(wrapper.find('button').exists()).toBe(false)
+  })
+
+  it('takes a hero title from its slot', () => {
+    const wrapper = mount(PageTitleRow, { props: { hero: true }, slots: { title: '<span>Series name</span>' } })
+
+    expect(wrapper.get('h1').html()).toContain('<span>Series name</span>')
+  })
+
   it('leaves the phone menu button out when there is no sidebar to open', () => {
     const wrapper = mount(PageTitleRow, { props: { title: 'Libraries' } })
 

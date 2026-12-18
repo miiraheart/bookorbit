@@ -234,9 +234,9 @@ async function saveUnsorted() {
     :subtitle="t('settings.reader.bookDock.docks.subtitle')"
   />
   <div v-if="!props.embedded" class="md:hidden px-1">
-    <h1 class="text-xl font-semibold tracking-tight text-foreground">
+    <h2 class="text-xl font-semibold tracking-tight text-foreground">
       {{ t('settings.reader.bookDock.title') }}
-    </h1>
+    </h2>
     <p
       class="mt-1 text-sm text-muted-foreground leading-5 overflow-hidden text-ellipsis [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
     >

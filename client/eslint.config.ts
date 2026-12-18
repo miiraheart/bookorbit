@@ -125,6 +125,19 @@ export default defineConfigWithVueTs(
     },
   },
 
+  // A page title has one home, PageTitleRow (its `hero` mode for a title inside a page hero), so the
+  // heading level, the phone menu button and the search stay the same on every page.
+  {
+    files: ['src/**/*.vue'],
+    ignores: ['src/components/page-header/PageTitleRow.vue'],
+    rules: {
+      'vue/no-restricted-html-elements': [
+        'error',
+        { element: 'h1', message: 'Render a page title with PageTitleRow (hero mode for a title inside a page hero).' },
+      ],
+    },
+  },
+
   ...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
 
   skipFormatting,

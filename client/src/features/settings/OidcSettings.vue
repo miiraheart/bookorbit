@@ -394,9 +394,9 @@ async function deleteGroupMapping(id: number) {
   <template v-if="viewMode === 'list'">
     <SettingsPageHeader v-if="!props.embedded" class="hidden md:flex" :title="t('settings.oidc.title')" :subtitle="t('settings.oidc.subtitle')" />
     <div v-if="!props.embedded" class="md:hidden px-1">
-      <h1 class="text-xl font-semibold tracking-tight text-foreground">
+      <h2 class="text-xl font-semibold tracking-tight text-foreground">
         {{ t('settings.oidc.title') }}
-      </h1>
+      </h2>
       <p
         class="mt-1 text-sm text-muted-foreground leading-5 overflow-hidden text-ellipsis [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
       >
@@ -490,9 +490,9 @@ async function deleteGroupMapping(id: number) {
         <ArrowLeft class="w-4 h-4" />
         {{ t('common.back') }}
       </Button>
-      <h1 class="text-xl font-semibold tracking-tight text-foreground">
+      <h2 class="text-xl font-semibold tracking-tight text-foreground">
         {{ viewMode === 'create' ? t('settings.oidc.addProvider') : form.displayName || t('settings.oidc.editProvider') }}
-      </h1>
+      </h2>
     </div>
 
     <div v-if="loading" class="settings-loading-state">

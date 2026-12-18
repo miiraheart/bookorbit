@@ -344,7 +344,7 @@ function closeUnlinkDialog() {
 <template>
   <SettingsPageHeader v-if="!props.embedded" class="hidden md:flex" :title="t('settings.account.title')" :subtitle="t('settings.account.subtitle')" />
   <div v-if="!props.embedded" class="md:hidden px-1">
-    <h1 class="text-xl font-semibold tracking-tight text-foreground">{{ t('settings.account.title') }}</h1>
+    <h2 class="text-xl font-semibold tracking-tight text-foreground">{{ t('settings.account.title') }}</h2>
     <p
       class="mt-1 overflow-hidden text-ellipsis text-sm leading-5 text-muted-foreground [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]"
     >

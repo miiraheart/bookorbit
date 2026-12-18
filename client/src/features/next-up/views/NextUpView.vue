@@ -9,6 +9,7 @@ import { useRefreshOnBookChanges } from '@/features/book/composables/useRefreshO
 import NextUpRow from '../components/NextUpRow.vue'
 import { useNextUp } from '../composables/useNextUp'
 import { orderQueueCards } from '../lib/order-queue-cards'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 const PAGE_SIZE = 100
 const MAX_PAGES = 5
@@ -104,22 +105,17 @@ function handleRemove(bookId: number) {
 
 <template>
   <div class="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-    <div class="mb-5 flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <h1 class="flex items-center gap-2 text-xl font-semibold text-foreground">
-          <ListOrdered class="size-5 text-primary" />
-          {{ t('titles.nextUp') }}
-        </h1>
-        <p class="mt-1 text-sm text-muted-foreground">{{ t('book.nextUpPage.subtitle') }}</p>
-      </div>
-      <RouterLink
-        v-if="collectionId !== null"
-        :to="{ name: 'collection', params: { id: collectionId } }"
-        class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        {{ t('book.nextUpPage.openCollection') }}
-      </RouterLink>
-    </div>
+    <PageTitleRow class="mb-5" :icon="ListOrdered" :title="t('titles.nextUp')">
+      <template #subtitle>{{ t('book.nextUpPage.subtitle') }}</template>
+      <template v-if="collectionId !== null" #actions>
+        <RouterLink
+          :to="{ name: 'collection', params: { id: collectionId } }"
+          class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {{ t('book.nextUpPage.openCollection') }}
+        </RouterLink>
+      </template>
+    </PageTitleRow>
 
     <div v-if="loading" class="space-y-2" aria-busy="true">
       <div v-for="n in 3" :key="n" class="h-20 animate-pulse rounded-lg bg-muted" />
@@ -127,7 +123,11 @@ function handleRemove(bookId: number) {
 
     <p v-else-if="failed" class="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">{{ t('book.nextUpPage.loadFailed') }}</p>
 
-    <div v-else-if="cards.length === 0" class="flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center" data-testid="next-up-empty">
+    <div
+      v-else-if="cards.length === 0"
+      class="flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center"
+      data-testid="next-up-empty"
+    >
       <ListOrdered class="size-6 text-muted-foreground" />
       <p class="text-sm font-medium text-foreground">{{ t('book.nextUpPage.empty') }}</p>
       <p class="text-sm text-muted-foreground">{{ t('book.nextUpPage.emptyHint') }}</p>
