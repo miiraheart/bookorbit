@@ -177,12 +177,12 @@ describe('Discover settings', () => {
     expect(mocks.fetchWordList).not.toHaveBeenCalled()
   })
 
-  it('lets an admin import the French word list as a job, follows the run, and credits the list', async () => {
+  it('lets an admin measure the reading levels as a job, follows the run, and credits the word list', async () => {
     mocks.permissions.add('manage_metadata_config')
     const lexicon = { name: 'Lexique 3.83', formCount: 142694, lemmaCount: 46947, importedAt: AT }
     mocks.importWordList.mockResolvedValue({
       lexicon: null,
-      lastRun: { id: 3, status: 'running', errorCode: null, imported: null, finishedAt: null },
+      lastRun: { id: 3, status: 'running', errorCode: null, imported: null, totalBooks: 0, measuredBooks: 0, failedBooks: 0, finishedAt: null },
     })
     const { wrapper } = await renderAt(DiscoverSettings, '/discover')
     await flushPromises()
@@ -195,25 +195,38 @@ describe('Discover settings', () => {
     try {
       await wrapper.find('[data-testid="discover-word-list-import"]').trigger('click')
       await flushPromises()
-      expect(mocks.toast.success).toHaveBeenCalledWith('Import asked: follow it on the Jobs page.')
-      expect(wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('Importing the word list')
+      expect(mocks.toast.success).toHaveBeenCalledWith('Measuring asked: follow it on the Jobs page.')
+      expect(wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('Measuring…')
       expect(wrapper.find('[data-testid="discover-word-list-import"]').attributes('disabled')).toBeDefined()
 
-      mocks.fetchWordList.mockResolvedValue({ lexicon, lastRun: { id: 3, status: 'completed', errorCode: null, imported: true, finishedAt: AT } })
+      mocks.fetchWordList.mockResolvedValue({
+        lexicon,
+        lastRun: { id: 3, status: 'completed', errorCode: null, imported: true, totalBooks: 40, measuredBooks: 37, failedBooks: 1, finishedAt: AT },
+      })
       await vi.advanceTimersByTimeAsync(2000)
       await flushPromises()
     } finally {
       vi.useRealTimers()
     }
     expect(wrapper.find('[data-testid="discover-word-list-current"]').text()).toMatch(/^Lexique 3\.83: 142,694 forms, 46,947 words, imported /)
+    expect(wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('37 of 40 books measured, 1 could not be read')
     expect(wrapper.find('[data-testid="discover-word-list-import"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('tells an admin when the word list file is missing, or is the one already imported', async () => {
+  it('tells an admin when the word list file is missing, or every book is already measured', async () => {
     mocks.permissions.add('manage_metadata_config')
     mocks.fetchWordList.mockResolvedValue({
       lexicon: null,
-      lastRun: { id: 1, status: 'needs-you', errorCode: 'lexicon-missing', imported: null, finishedAt: null },
+      lastRun: {
+        id: 1,
+        status: 'needs-you',
+        errorCode: 'lexicon-missing',
+        imported: null,
+        totalBooks: 0,
+        measuredBooks: 0,
+        failedBooks: 0,
+        finishedAt: null,
+      },
     })
     const missing = await renderAt(DiscoverSettings, '/discover')
     await flushPromises()
@@ -221,10 +234,10 @@ describe('Discover settings', () => {
 
     mocks.fetchWordList.mockResolvedValue({
       lexicon: { name: 'Lexique 3.83', formCount: 1, lemmaCount: 1, importedAt: AT },
-      lastRun: { id: 2, status: 'completed', errorCode: null, imported: false, finishedAt: AT },
+      lastRun: { id: 2, status: 'completed', errorCode: null, imported: false, totalBooks: 0, measuredBooks: 0, failedBooks: 0, finishedAt: AT },
     })
     const unchanged = await renderAt(DiscoverSettings, '/discover')
     await flushPromises()
-    expect(unchanged.wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('The file is the one already imported.')
+    expect(unchanged.wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('Every book is already measured.')
   })
 })

@@ -424,7 +424,7 @@ export interface DiscoverSourceStatus {
   needsKey: boolean;
 }
 
-/** The French word list the reading levels are measured with, and the last run that looked for it. */
+/** The French word list the reading levels are measured with, and the last run that measured with it. */
 export interface BookLevelsWordList {
   lexicon: { name: string; formCount: number; lemmaCount: number; importedAt: string } | null;
   lastRun: {
@@ -432,6 +432,10 @@ export interface BookLevelsWordList {
     status: "queued" | "running" | "needs-you" | "completed" | "failed" | "cancelled";
     errorCode: string | null;
     imported: boolean | null;
+    /** Books whose last measure no longer held when the run began, and how they ended. */
+    totalBooks: number;
+    measuredBooks: number;
+    failedBooks: number;
     finishedAt: string | null;
   } | null;
 }

@@ -18742,13 +18742,17 @@
         "label": "Reading levels",
         "title": "Reading levels",
         "kinds": {
-          "manual": "Importing the French word list",
-          "retry": "Importing the French word list again"
+          "manual": "Measuring reading levels",
+          "retry": "Measuring reading levels again"
         },
         "phases": {
-          "lexicon": "Reading the word list"
+          "lexicon": "Reading the word list",
+          "measuring": "Measuring French books"
         },
-        "completed": "Word list ready.",
+        "progress": "{done} of {total} books",
+        "completed": "Reading levels up to date.",
+        "completedFailed": "{count, plural, one {Measured, # book could not be read.} other {Measured, # books could not be read.}}",
+        "cancelledAt": "Cancelled after {done} of {total} books.",
         "failedDefault": "The run stopped on an error.",
         "reasons": {
           "lexicon-missing": "No French word list: put Lexique383.tsv in the configured place (by default the app data folder, lexicons), then retry.",

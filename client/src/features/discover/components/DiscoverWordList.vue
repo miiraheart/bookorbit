@@ -10,8 +10,8 @@ import { fetchBookLevelsWordList, importBookLevelsWordList } from '../api/discov
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 
 /**
- * Settings > Discover, for an admin: the French word list the reading levels are measured with, its
- * import (a run on the Jobs page), and the attribution its licence asks for.
+ * Settings > Discover, for an admin: the French word list the reading levels are measured with, the run that
+ * imports it and measures the French books (on the Jobs page), and the attribution its licence asks for.
  */
 const POLL_MS = 2000
 
@@ -42,7 +42,10 @@ const lastRunNote = computed(() => {
   if (busy.value) return dt('running')
   if (run.status === 'needs-you') return dt('missing')
   if (run.status === 'failed') return dt('failed')
-  if (run.status === 'completed' && run.imported === false) return dt('unchanged')
+  if (run.status === 'completed' && run.totalBooks === 0) return dt('upToDate')
+  if (run.status === 'completed' || run.status === 'cancelled') {
+    return dt('lastRun', { measured: run.measuredBooks, total: run.totalBooks, failed: run.failedBooks })
+  }
   return null
 })
 

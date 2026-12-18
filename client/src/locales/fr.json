@@ -18221,13 +18221,17 @@
         "label": "Niveaux de lecture",
         "title": "Niveaux de lecture",
         "kinds": {
-          "manual": "Import de la liste de mots française",
-          "retry": "Nouvel import de la liste de mots française"
+          "manual": "Mesure des niveaux de lecture",
+          "retry": "Nouvelle mesure des niveaux de lecture"
         },
         "phases": {
-          "lexicon": "Lecture de la liste de mots"
+          "lexicon": "Lecture de la liste de mots",
+          "measuring": "Mesure des livres français"
         },
-        "completed": "Liste de mots prête.",
+        "progress": "{done} livres sur {total}",
+        "completed": "Niveaux de lecture à jour.",
+        "completedFailed": "{count, plural, one {Mesuré, # livre illisible.} other {Mesuré, # livres illisibles.}}",
+        "cancelledAt": "Annulée après {done} livres sur {total}.",
         "failedDefault": "L’exécution s’est arrêtée sur une erreur.",
         "reasons": {
           "lexicon-missing": "Pas de liste de mots française : placez Lexique383.tsv à l’endroit configuré (par défaut le dossier de données de l’application, lexicons), puis relancez.",

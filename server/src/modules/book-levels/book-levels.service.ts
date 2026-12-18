@@ -104,6 +104,9 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
         status: run.status,
         errorCode: run.errorCode,
         imported: run.lexiconImported,
+        totalBooks: run.totalBooks,
+        measuredBooks: run.measuredBooks,
+        failedBooks: run.failedBooks,
         finishedAt: run.finishedAt?.toISOString() ?? null,
       },
     };
