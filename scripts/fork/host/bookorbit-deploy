@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts a built BookOrbit image live. Refuses any image whose commit the gate did not pass or that is not merged
 # into the live branch on GitHub.
-# Usage: bookorbit-deploy <image tag, for example 3.12.0-gate1> [--check]
+# Usage: bookorbit-deploy <image tag, for example <live tag>-gate1> [--check]
 #        bookorbit-deploy --resume
 #   --check   runs every refusal check and stops before changing anything.
 #   --resume  finishes a deploy that was interrupted after the switch: records it if the new image runs healthy on
@@ -17,7 +17,7 @@ FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 LOGS="$FORK_HOME/gate-logs"
 REPO="$FORK_HOME/bookorbit"
 STATE="$LOGS/deploy.state"
-LIVE_BRANCH=audibox/3.12.0
+. "$FORK_HOME/live-branch.sh" || { echo "no $FORK_HOME/live-branch.sh: install it from scripts/fork/host"; exit 2; }
 q() { docker exec bookorbit-db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"$1\""; }
 refuse() { echo "REFUSED: $1"; exit 1; }
 # Brings the app up on whatever image the live tag points at. A failed compose command is a failure here,
@@ -105,7 +105,7 @@ close_state() { mv "$STATE" "$LOGS/deploy.state.$1-$stamp"; }
 roll_back() {
   echo "NOT HEALTHY ($1): switching back to the previous image"
   write_state rolling-back
-  docker tag "$OLD" bookorbit-custom:3.12.0
+  docker tag "$OLD" "bookorbit-custom:$LIVE_TAG"
   [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$OLDSHA"
   settled_on "$OLD" || bring_up || echo "the compose command failed while switching back"
   local db=""
@@ -136,7 +136,7 @@ finish() {
   [ "$errors" = 0 ] || roll_back "errors=$errors in the log"
   reason=$(same_database) || roll_back "$reason"
   # Pointed at the new image again before the record, so it never names an image the next recreation would not start.
-  docker tag "$NEW" bookorbit-custom:3.12.0
+  docker tag "$NEW" "bookorbit-custom:$LIVE_TAG"
   [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" = "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$SHA"
   record "live image ${NEW:7:12} tag $TAG commit $SHA replaced ${OLD:7:12} commit $OLDSHA rollback bookorbit-custom:rollback-$stamp dump $dump migrations $before->$(q "select count(*) from drizzle.__drizzle_migrations")$1"
   close_state deployed
@@ -196,7 +196,7 @@ assert_idle
 assert_window
 docker tag "$OLD" "bookorbit-custom:rollback-$stamp"
 write_state forward
-docker tag "$NEW" bookorbit-custom:3.12.0
+docker tag "$NEW" "bookorbit-custom:$LIVE_TAG"
 bring_up || roll_back "the compose command failed"
 wait_settled "$NEW" 60 || roll_back "state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null) image=$(running_image | cut -c8-19)"
 finish ""
