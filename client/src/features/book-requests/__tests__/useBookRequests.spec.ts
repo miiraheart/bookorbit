@@ -302,6 +302,15 @@ describe('useBookRequestActions with more than one row in flight', () => {
     expect(outcome).toMatchObject({ item: null, errorCode: 'GRAB_SOURCE_REFUSED', reason: 'the tracker answered 406' })
   })
 
+  it('keeps a refusal made during a server update on the grab, so the picker can word it', async () => {
+    const actions = await freshActions()
+    apiMock.mockResolvedValue(response({ message: 'held', errorCode: 'WORK_HELD', errorMeta: { until: '2026-12-18T10:30:00.000Z' } }, false))
+
+    const outcome = await actions.grab(1, { indexerId: 9, releaseGuid: 'g1' })
+
+    expect(outcome).toMatchObject({ item: null, errorCode: 'WORK_HELD', errorMeta: { until: '2026-12-18T10:30:00.000Z' } })
+  })
+
   it('reports a deletion refusal on the call rather than on the composable', async () => {
     const actions = await freshActions()
     apiMock.mockResolvedValue(response({ message: 'remove the download from its client first' }, false))

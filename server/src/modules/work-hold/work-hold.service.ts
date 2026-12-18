@@ -60,9 +60,10 @@ export class WorkHoldService implements OnApplicationBootstrap {
 
   /** Ends an active hold on an admin's word, and frees work at once rather than at the next tick. */
   async lift(id: string, userId: number): Promise<boolean> {
+    const startedAt = Date.now();
     const lifted = await this.holds.lift(id, userId);
+    this.logger.log(`[work_hold.lift] [end] holdId=${id} userId=${userId} durationMs=${Date.now() - startedAt} lifted=${lifted} - work hold lift asked`);
     if (!lifted) return false;
-    this.logger.log(`[work_hold.lift] [end] holdId=${id} userId=${userId} - work hold lifted early`);
     // A read already under way may predate the lift.
     await this.reading;
     await this.refresh();
@@ -70,6 +71,7 @@ export class WorkHoldService implements OnApplicationBootstrap {
   }
 
   private async read(): Promise<void> {
+    const startedAt = Date.now();
     let expired: string[];
     let active: Awaited<ReturnType<WorkHoldRepository['findActive']>>;
     try {
@@ -79,7 +81,7 @@ export class WorkHoldService implements OnApplicationBootstrap {
     } catch (error) {
       if (!this.readFailing) {
         this.logger.warn(
-          `[work_hold.watch] [fail] held=${this.held} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(
+          `[work_hold.watch] [fail] held=${this.held} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(
             error instanceof Error ? error.message : String(error),
           )}" - work hold read failed, keeping the last answer`,
         );
@@ -94,15 +96,16 @@ export class WorkHoldService implements OnApplicationBootstrap {
     this.hold = active ? { id: active.id, expiresAt: active.expiresAt } : null;
     this.known = true;
 
-    for (const id of expired) this.logger.warn(`[work_hold.expire] [end] holdId=${id} - work hold expired before it was released`);
+    const durationMs = Date.now() - startedAt;
+    for (const id of expired) this.logger.warn(`[work_hold.expire] [end] holdId=${id} durationMs=${durationMs} - work hold expired before it was released`);
     if (expired.length > 0 || previousId !== (active?.id ?? null)) {
       this.changes.notify({ type: 'work-hold', ownerId: null, state: true });
     }
     if (active && active.id !== previousId) {
-      this.logger.log(`[work_hold.watch] [end] holdId=${active.id} held=true - new work is held`);
+      this.logger.log(`[work_hold.watch] [end] holdId=${active.id} durationMs=${durationMs} held=true - new work is held`);
     }
     if (wasHeld && !this.held) {
-      this.logger.log(`[work_hold.watch] [end] held=false - new work is free to start`);
+      this.logger.log(`[work_hold.watch] [end] durationMs=${durationMs} held=false - new work is free to start`);
       this.emitFree();
     }
   }

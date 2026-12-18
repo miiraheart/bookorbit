@@ -52,12 +52,13 @@ export class RequestAutomationDrainService implements OnModuleInit, OnModuleDest
         if (taken === 0) this.logger.log(`[${event}] [start] - running automated attempts deferred by a work hold`);
         if (taken > 0) await this.searchDelay.wait();
         taken++;
+        const attemptStartedAt = Date.now();
         try {
           await this.automation.runDeferred(next.requestId, next.trigger);
         } catch (error) {
           failed++;
           this.logger.warn(
-            `[${event}] [fail] requestId=${next.requestId} trigger=${next.trigger} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(
+            `[${event}] [fail] requestId=${next.requestId} trigger=${next.trigger} durationMs=${Date.now() - attemptStartedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(
               error instanceof Error ? error.message : String(error),
             )}" - deferred attempt failed`,
           );
