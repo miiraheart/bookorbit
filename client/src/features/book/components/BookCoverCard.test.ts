@@ -720,9 +720,12 @@ describe('BookCoverCard', () => {
     })
 
     it('refreshes the cover after a successful regeneration', async () => {
+      // The card also loads the Next Up queue and read-along states, so each call gets its own body.
       vi.stubGlobal(
         'fetch',
-        vi.fn<() => Promise<Response>>().mockResolvedValue(new Response(JSON.stringify({ processed: 1, updated: 1 }), { status: 201 })),
+        vi
+          .fn<() => Promise<Response>>()
+          .mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ processed: 1, updated: 1 }), { status: 201 }))),
       )
       const wrapper = mountCard({ book: makeBook({ id: 42 }) })
       const regenerate = wrapper.findAll('[data-testid="dropdown-item"]').find((item) => item.text().trim() === 'Regenerate Cover')
