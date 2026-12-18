@@ -130,25 +130,23 @@ describe('Measuring reading levels (e2e)', { timeout: 120_000 }, () => {
 
   it('never lets an imported level replace a measured one', async () => {
     const before = await levelOf('french');
-    await ctx.app
-      .get(DiscoverLevelsRepository)
-      .save(
-        [
-          {
-            bookId: books.french!.bookId,
-            path: null,
-            title: 'french',
-            author: '',
-            cefr: 'A2',
-            unknownPerPage: 1,
-            n95: 100,
-            pagesEst: 3,
-            genres: ['polar'],
-            measuredAt: null,
-          },
-        ],
-        new Date(),
-      );
+    await ctx.app.get(DiscoverLevelsRepository).save(
+      [
+        {
+          bookId: books.french!.bookId,
+          path: null,
+          title: 'french',
+          author: '',
+          cefr: 'A2',
+          unknownPerPage: 1,
+          n95: 100,
+          pagesEst: 3,
+          genres: ['polar'],
+          measuredAt: null,
+        },
+      ],
+      new Date(),
+    );
     expect(await levelOf('french')).toMatchObject({ source: 'measure', cefr: before!.cefr, n95: before!.n95 });
   });
 });
