@@ -9,7 +9,7 @@ export const FR: typeof EN = {
   clear: 'Effacer',
   barLabel: 'Demande groupée',
   actions: {
-    ebook: 'Demander l’ebook',
+    ebook: 'Demander le livre numérique',
     audiobook: 'Demander le livre audio',
     both: 'Demander les deux',
     complete: 'Version complète',
