@@ -57,7 +57,7 @@ describe('lookups and their cache', () => {
     const { fetchImpl, service } = setup();
     await service.lookup({ word: 'chuchotait', sentence: '  Elle   chuchotait.', wordPos: 9 });
     const [, init] = fetchImpl.mock.calls.find(([url]) => String(url).includes('TranslateWord'))! as [string, RequestInit];
-    const body = JSON.parse(String(init.body)) as { Source: string; WordPos: string };
+    const body = JSON.parse(init.body as string) as { Source: string; WordPos: string };
     expect(body.Source).toBe('Elle chuchotait.');
     expect(body.Source.slice(Number(body.WordPos))).toMatch(/^chuchotait/);
   });
