@@ -42,7 +42,7 @@ import { seriesUnitRank } from '../../common/utils/series-unit.utils';
 import * as schema from '../../db/schema';
 import { activeCoverSlotSql, coverMediaSql } from '../book-cover-store/book-cover-store.repository';
 import { BookSortBuilder, customMetadataValueColumn, resolveRandomSortSeed, type BookSortContext } from './book-sort-builder.service';
-import { mediaKindsRuleToSql, readAlongStateRuleToSql, type VisibleBooksSql } from './book-media-rules';
+import { mediaKindsRuleToSql, readAlongAllowedSql, readAlongStateRuleToSql, type VisibleBooksSql } from './book-media-rules';
 import {
   audiobookProgress,
   aiArtifacts,
@@ -269,9 +269,9 @@ export class BookQueryBuilder {
       case 'storyGuide':
         return this.storyGuideRuleToSql(operator);
       case 'mediaKinds':
-        return mediaKindsRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx));
+        return mediaKindsRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx), readAlongAllowedSql(userId));
       case 'readAlongState':
-        return readAlongStateRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx));
+        return readAlongStateRuleToSql(operator, value as string[] | undefined, this.visibleBooksSql(ctx), readAlongAllowedSql(userId));
       case 'fileSize':
         return this.numericRuleToSql(
           sql<number>`(SELECT ${bookFiles.sizeBytes} FROM ${bookFiles} WHERE ${bookFiles.id} = ${books.primaryFileId})`,
