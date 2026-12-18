@@ -97,6 +97,38 @@ describe('account look changes made from the open book', () => {
   })
 })
 
+describe('a preset on a book that keeps its own formatting', () => {
+  const dyslexiaFont = COMFORT_FONTS.find((font) => font.id === 'opendyslexic')!.stack
+  const record = {
+    order: 1,
+    keys: { fontFamily: { before: null, set: dyslexiaFont }, lineHeight: { before: 1.5, set: 1.8 } },
+  }
+
+  it('shows the preset font and spacing, and keeps the rest of the publisher layout', async () => {
+    saved({ overrideBookFormatting: false, fontFamily: dyslexiaFont, lineHeight: 1.8, maxColumnCount: 1, comfortPresetDyslexia: record })
+    const reader = await open()
+    expect(reader.look.shouldApplyStyles.value).toBe(true)
+    expect(reader.state.state.value).toMatchObject({ fontFamily: dyslexiaFont, lineHeight: 1.8, maxColumnCount: 2 })
+    reader.close()
+  })
+
+  it('lets a value the book pins win over the preset', async () => {
+    saved({ overrideBookFormatting: false, fontFamily: dyslexiaFont, lineHeight: 1.8, comfortPresetDyslexia: record }, { lineHeight: 1.3 })
+    const reader = await open()
+    expect(reader.state.state.value).toMatchObject({ fontFamily: dyslexiaFont, lineHeight: 1.3 })
+    reader.close()
+  })
+
+  it('gives the book its own look back once the preset is off', async () => {
+    saved({ overrideBookFormatting: false, fontFamily: dyslexiaFont, lineHeight: 1.8, comfortPresetDyslexia: record })
+    const reader = await open()
+    reader.look.applyAccountLook({ fontFamily: null, lineHeight: 1.5, comfortPresetDyslexia: null })
+    expect(reader.look.shouldApplyStyles.value).toBe(false)
+    expect(reader.state.state.value).toMatchObject({ fontFamily: null, lineHeight: 1.5 })
+    reader.close()
+  })
+})
+
 describe('the reader keeps the account dark mode whatever "keep book formatting" says', () => {
   it('opens a book that keeps its formatting dark, with the book typography and the dark page', async () => {
     saved({ isDark: true, overrideBookFormatting: false })

@@ -1,4 +1,11 @@
-import type { ComfortPresetId, ComfortPresetRecord, ComfortPresetValue } from '@bookorbit/types'
+import {
+  COMFORT_PRESET_RECORD_KEY,
+  COMFORT_PRESET_SETTING_KEYS,
+  type ComfortPresetId,
+  type ComfortPresetRecord,
+  type ComfortPresetValue,
+  type EpubReaderSettings,
+} from '@bookorbit/types'
 
 export type PresetValues = Record<string, ComfortPresetValue>
 export type PresetRecords = Partial<Record<ComfortPresetId, ComfortPresetRecord>>
@@ -14,7 +21,7 @@ export interface PresetChange {
   records: Partial<Record<ComfortPresetId, ComfortPresetRecord | null>>
 }
 
-const PRESET_IDS: ComfortPresetId[] = ['dyslexia', 'adhd']
+const PRESET_IDS = Object.keys(COMFORT_PRESET_RECORD_KEY) as ComfortPresetId[]
 
 class Draft {
   readonly values: PresetValues
@@ -130,4 +137,22 @@ export function turnPresetOff(state: PresetState, id: ComfortPresetId): PresetCh
   const draft = new Draft(state)
   removePreset(draft, id)
   return draft.result()
+}
+
+/** The preset values and records held in account defaults. */
+export function presetStateOf(settings: EpubReaderSettings): PresetState {
+  const source = settings as unknown as Record<string, unknown>
+  const values = Object.fromEntries(COMFORT_PRESET_SETTING_KEYS.map((key) => [key, source[key] ?? null])) as PresetValues
+  const records: PresetRecords = {}
+  for (const id of PRESET_IDS) {
+    const record = settings[COMFORT_PRESET_RECORD_KEY[id]]
+    if (record) records[id] = record
+  }
+  return { values, records }
+}
+
+/** Every setting the presets that are on have set, in the account defaults. */
+export function presetHeldKeys(settings: EpubReaderSettings): string[] {
+  const state = presetStateOf(settings)
+  return [...new Set(activePresets(state).flatMap((id) => Object.keys(state.records[id]!.keys)))]
 }

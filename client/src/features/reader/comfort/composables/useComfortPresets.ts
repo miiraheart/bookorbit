@@ -1,16 +1,10 @@
 import { computed } from 'vue'
 import { toast } from 'vue-sonner'
-import {
-  COMFORT_PRESET_RECORD_KEY,
-  COMFORT_PRESET_SETTING_KEYS,
-  type ComfortPresetId,
-  type ComfortPresetRecord,
-  type EpubReaderSettings,
-} from '@bookorbit/types'
+import { COMFORT_PRESET_RECORD_KEY, type ComfortPresetId, type ComfortPresetRecord, type EpubReaderSettings } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { installReaderComfortMessages, READER_COMFORT_ROOT } from '../i18n'
 import { comfortPreset } from '../lib/presets'
-import { activePresets, prunePresets, turnPresetOff, turnPresetOn, type PresetChange, type PresetState } from '../lib/preset-records'
+import { activePresets, presetStateOf, prunePresets, turnPresetOff, turnPresetOn, type PresetChange, type PresetState } from '../lib/preset-records'
 
 /** The account defaults a preset changes: in the reader, or on the settings page. */
 export interface PresetDefaults {
@@ -19,19 +13,6 @@ export interface PresetDefaults {
   refresh: () => Promise<void>
   /** Saves values and records together, as one change. */
   write: (patch: Partial<EpubReaderSettings>) => void
-}
-
-const PRESET_IDS = Object.keys(COMFORT_PRESET_RECORD_KEY) as ComfortPresetId[]
-
-function stateOf(settings: EpubReaderSettings): PresetState {
-  const source = settings as unknown as Record<string, unknown>
-  const values = Object.fromEntries(COMFORT_PRESET_SETTING_KEYS.map((key) => [key, source[key] ?? null])) as PresetState['values']
-  const records: PresetState['records'] = {}
-  for (const id of PRESET_IDS) {
-    const record = settings[COMFORT_PRESET_RECORD_KEY[id]]
-    if (record) records[id] = record
-  }
-  return { values, records }
 }
 
 function applyChange(state: PresetState, change: PresetChange): PresetState {
@@ -81,13 +62,13 @@ function presetName(id: ComfortPresetId): string {
 export function useComfortPresets(defaults: PresetDefaults) {
   installReaderComfortMessages()
 
-  const active = computed(() => activePresets(stateOf(defaults.current())))
+  const active = computed(() => activePresets(presetStateOf(defaults.current())))
 
   async function toggle(id: ComfortPresetId) {
     await defaults.refresh()
     const settings = defaults.current()
-    const pruned = prunePresets(stateOf(settings))
-    const state = applyChange(stateOf(settings), pruned)
+    const pruned = prunePresets(presetStateOf(settings))
+    const state = applyChange(presetStateOf(settings), pruned)
     const turningOn = !activePresets(state).includes(id)
     const preset = comfortPreset(id, settings)
     const change = turningOn ? turnPresetOn(state, id, { ...preset.look, ...preset.comfort } as PresetState['values']) : turnPresetOff(state, id)
@@ -104,8 +85,8 @@ export function useComfortPresets(defaults: PresetDefaults) {
   async function turnOffAids(): Promise<() => void> {
     await defaults.refresh()
     const settings = defaults.current()
-    const pruned = prunePresets(stateOf(settings))
-    let state = applyChange(stateOf(settings), pruned)
+    const pruned = prunePresets(presetStateOf(settings))
+    let state = applyChange(presetStateOf(settings), pruned)
     const changes = [pruned]
     for (const id of activePresets(state).reverse()) {
       const change = turnPresetOff(state, id)
