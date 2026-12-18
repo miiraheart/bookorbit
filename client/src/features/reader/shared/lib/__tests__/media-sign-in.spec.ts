@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { MEDIA_SIGN_IN_CHECK_MS, keepMediaSignIn } from './media-sign-in'
+import { MEDIA_SIGN_IN_CHECK_MS, keepMediaSignIn } from '../media-sign-in'
 
 describe('keepMediaSignIn', () => {
   beforeEach(() => vi.useFakeTimers())

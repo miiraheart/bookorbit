@@ -7,7 +7,7 @@ import { useTtsMediaSession } from '@/features/tts/composables/useTtsMediaSessio
 import { useTtsSleepTimer } from '@/features/tts/composables/useTtsSleepTimer'
 import type { TtsCurrentBook } from '@/features/tts/lib/tts-state'
 import { narrationTimeLeft, type MediaOverlayClock } from '../lib/media-overlay-clock'
-import { keepMediaSignIn, MEDIA_SIGN_IN_MARGIN_MS } from '../lib/media-sign-in'
+import { keepMediaSignIn, MEDIA_SIGN_IN_MARGIN_MS } from '@/features/reader/shared/lib/media-sign-in'
 
 const MIN_RATE = 0.5
 const MAX_RATE = 4.0

@@ -1,6 +1,6 @@
 import { onUnmounted, readonly, ref, shallowRef } from 'vue'
 import { api, getAccessToken, getValidToken, refreshAccessToken } from '@/lib/api'
-import { MEDIA_SIGN_IN_MARGIN_MS } from '@/features/reader/media-overlay/lib/media-sign-in'
+import { MEDIA_SIGN_IN_MARGIN_MS } from '@/features/reader/shared/lib/media-sign-in'
 import { apiError } from '@/lib/api-json'
 import { i18n } from '@/i18n'
 import { useFoliateAnnotations } from './useFoliateAnnotations'
