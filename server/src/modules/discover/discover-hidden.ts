@@ -5,15 +5,17 @@ import type { StoredDiscoverItem } from './discover.repository';
 
 /**
  * How an author is hidden: by name with no case, accents or punctuation (Discover keeps no Goodreads author ids).
- * Letters of every script count, so a name in Cyrillic, Greek or Japanese keeps a key of its own.
+ * Letters of every script count, so a name in Cyrillic, Greek or Japanese keeps a key of its own. Only Latin and
+ * Greek accents are dropped: elsewhere a mark is part of the letter (a Hindi vowel sign, a Japanese voicing mark).
  */
 export const authorKey = (name: string) =>
   name
     .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+    .replace(/(\p{Script=Latin}|\p{Script=Greek})\p{M}+/gu, '$1')
+    .normalize('NFC')
     .toLowerCase()
     .replace(/œ/g, 'oe')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 
 /** Whether a book is one she said she is not interested in, or by an author she hid. */

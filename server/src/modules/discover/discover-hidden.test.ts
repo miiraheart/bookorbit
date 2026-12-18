@@ -113,6 +113,23 @@ describe('Hidden authors in any script', () => {
     expect(nesbo(item(['Jo Nesb']))).toBe(false);
   });
 
+  it('keeps the marks that make a different name outside Latin and Greek, and still ignores accents', () => {
+    for (const [one, other] of [
+      ['कमला दास', 'कमल दास'],
+      ['অমীর', 'অমর'],
+      ['よしもとばなな', 'よしもとはなな'],
+      ['ジョン', 'ション'],
+      ['Йосиф', 'Иосиф'],
+    ]) {
+      expect(authorKey(one)).not.toBe(authorKey(other));
+    }
+    expect(authorKey('Νίκος Καζαντζάκης')).toBe(authorKey('ΝΙΚΟΣ καζαντζακης'));
+    expect(authorKey('Émile Zola')).toBe('emile zola');
+    expect(hiddenBy({ hiddenBooks: [], hiddenAuthors: [{ key: authorKey('कमला दास'), label: 'कमला दास', hiddenAt: AT }] })(item(['कमल दास']))).toBe(
+      false,
+    );
+  });
+
   it('keys a stored author again from its name when read, so an empty or old key starts working', () => {
     const read = normalizePreferences({
       hiddenAuthors: [
