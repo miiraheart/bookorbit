@@ -112,6 +112,23 @@ describe('ReadAlongPairsView', () => {
     expect(button.attributes('disabled')).toBeUndefined()
   })
 
+  it('pairs the library that was counted, even when another is picked while the count is on its way', async () => {
+    let answer!: (value: { paired: number; skipped: number }) => void
+    api.acceptExact.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await mountView()
+
+    await wrapper.get('[data-testid="read-along-accept-exact"]').trigger('click')
+    await wrapper.get('select').setValue('14')
+    answer({ paired: 3, skipped: 0 })
+    await flushPromises()
+    api.acceptExact.mockResolvedValueOnce({ paired: 3, skipped: 0 })
+    wrapper.findComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(api.acceptExact).toHaveBeenNthCalledWith(1, undefined, true)
+    expect(api.acceptExact).toHaveBeenLastCalledWith(undefined)
+  })
+
   it('opens the pair sheet for ?book= and the create dialog for a row', async () => {
     const { wrapper, router } = await mountView('/tools/read-along?book=2238')
 
