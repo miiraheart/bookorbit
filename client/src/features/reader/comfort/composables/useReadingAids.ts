@@ -11,6 +11,8 @@ export interface RulerBand {
   /** The column the line sits in; the rest of the row is shaded too, so the facing page stays dim. */
   left: number
   width: number
+  /** Vertical text: the band stands upright on its line, as tall as the line's column. */
+  vertical?: boolean
 }
 
 export interface ReadingAidsOptions {
@@ -59,6 +61,18 @@ function columnAt(block: Element | null, x: number, y: number): { left: number; 
   const rects = Array.from(block.getClientRects())
   const hit = rects.find((r) => y >= r.top && y <= r.bottom && x >= r.left && x <= r.right) ?? rects.find((r) => y >= r.top && y <= r.bottom)
   return hit ? { left: hit.left, right: hit.right } : null
+}
+
+/** The vertical extent of the column holding a point in vertical text, from the block's own boxes. */
+function rowAt(block: Element | null, x: number, y: number): { top: number; bottom: number } | null {
+  if (!block) return null
+  const rects = Array.from(block.getClientRects())
+  const hit = rects.find((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) ?? rects.find((r) => x >= r.left && x <= r.right)
+  return hit ? { top: hit.top, bottom: hit.bottom } : null
+}
+
+function isVertical(doc: Document): boolean {
+  return Boolean(doc.body && doc.defaultView?.getComputedStyle(doc.body).writingMode.startsWith('vertical'))
 }
 
 /** How many text nodes the first-line search looks through before giving up. */
@@ -114,6 +128,39 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return { top, height: line.height, left, width: column.right - column.left }
   }
 
+  /** A band upright on a line of vertical text, `line` in the chapter's own coordinates. */
+  function placeVertical(
+    doc: Document,
+    host: HTMLElement,
+    line: { left: number; width: number; y: number },
+    block: Element | null,
+  ): RulerBand | null {
+    const offset = frameOffset(doc, host)
+    if (!offset) return null
+    const left = offset.x + line.left
+    if (left + line.width <= 0 || (host.clientWidth > 0 && left >= host.clientWidth)) return null
+    const row = rowAt(block, line.left + line.width / 2, line.y)
+    if (!row) return { vertical: true, top: 0, height: host.clientHeight, left, width: line.width }
+    return { vertical: true, top: offset.y + row.top, height: row.bottom - row.top, left, width: line.width }
+  }
+
+  /** The band around a line box (or a point), at least `MIN_BAND_LINES` lines of `lineOf` thick, along the text's own lines. */
+  function bandAround(
+    doc: Document,
+    host: HTMLElement,
+    box: { left: number; top: number; width: number; height: number },
+    lineOf: Element | null,
+    block: Element | null,
+  ) {
+    const thickness = lineHeightOf(lineOf) * MIN_BAND_LINES
+    if (isVertical(doc)) {
+      const width = Math.max(box.width, thickness)
+      return placeVertical(doc, host, { left: box.left - (width - box.width) / 2, width, y: box.top + Math.min(box.height, 1) / 2 }, block)
+    }
+    const height = Math.max(box.height, thickness)
+    return place(doc, host, { top: box.top - (height - box.height) / 2, height, x: box.left + Math.min(box.width, 1) / 2 }, block)
+  }
+
   function measure() {
     const host = options.host()
     if (!host || !options.comfort().readingRuler) {
@@ -121,15 +168,17 @@ export function useReadingAids(options: ReadingAidsOptions) {
       return
     }
     if ((options.narrating() || stepped) && sentence?.isConnected) {
-      const rect = sentence.getBoundingClientRect()
-      const height = Math.max(rect.height, lineHeightOf(sentence) * MIN_BAND_LINES)
-      const line = { top: rect.top - (height - rect.height) / 2, height, x: rect.left + Math.min(rect.width, 1) / 2 }
-      band.value = place(sentence.ownerDocument, host, line, focusBlockOf(sentence))
+      band.value = bandAround(sentence.ownerDocument, host, sentence.getBoundingClientRect(), sentence, focusBlockOf(sentence))
       return
     }
     if (pointer?.doc.defaultView) {
-      const height = lineHeightOf(pointer.target) * MIN_BAND_LINES
-      const atPointer = place(pointer.doc, host, { top: pointer.y - height / 2, height, x: pointer.x }, focusBlockOf(pointer.target))
+      const atPointer = bandAround(
+        pointer.doc,
+        host,
+        { left: pointer.x, top: pointer.y, width: 0, height: 0 },
+        pointer.target,
+        focusBlockOf(pointer.target),
+      )
       if (atPointer) {
         band.value = atPointer
         return
@@ -151,11 +200,9 @@ export function useReadingAids(options: ReadingAidsOptions) {
       (r) => r.height > 0 && offset.x + r.left >= 0 && offset.x + r.left < host.clientWidth && offset.y + r.top >= 0,
     )
     if (!found) return null
-    const line = found.rect
     // The block that line sits in, which may not be the one the range starts in (clipped above the view).
     const block = focusBlockOf(found.node)
-    const height = Math.max(line.height, lineHeightOf(block) * MIN_BAND_LINES)
-    return place(doc, host, { top: line.top - (height - line.height) / 2, height, x: line.left + Math.min(line.width, 1) / 2 }, block)
+    return bandAround(doc, host, found.rect, block, block)
   }
 
   function focus(doc: Document, block: Element | null) {

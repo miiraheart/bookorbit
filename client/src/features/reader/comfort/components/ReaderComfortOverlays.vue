@@ -25,29 +25,60 @@ function handleBackToNarration() {
     data-testid="reading-ruler"
     aria-hidden="true"
   >
-    <div class="absolute inset-x-0 top-0" :style="{ height: `${Math.max(0, band.top)}px`, background: shade }" />
-    <div
-      class="absolute left-0"
-      data-testid="reading-ruler-before"
-      :style="{ top: `${band.top}px`, height: `${band.height}px`, width: `${Math.max(0, band.left)}px`, background: shade }"
-    />
-    <div
-      class="absolute border-y border-current/20"
-      data-testid="reading-ruler-band"
-      :style="{
-        top: `${band.top}px`,
-        left: `${band.left}px`,
-        width: `${band.width}px`,
-        height: `${band.height}px`,
-        boxShadow: '0 0 0 1px color-mix(in srgb, currentColor 12%, transparent)',
-      }"
-    />
-    <div
-      class="absolute right-0"
-      data-testid="reading-ruler-after"
-      :style="{ top: `${band.top}px`, height: `${band.height}px`, left: `${band.left + band.width}px`, background: shade }"
-    />
-    <div class="absolute inset-x-0 bottom-0" :style="{ top: `${band.top + band.height}px`, background: shade }" />
+    <template v-if="band.vertical">
+      <div
+        class="absolute inset-y-0 left-0"
+        data-testid="reading-ruler-before"
+        :style="{ width: `${Math.max(0, band.left)}px`, background: shade }"
+      />
+      <div
+        class="absolute top-0"
+        data-testid="reading-ruler-above"
+        :style="{ left: `${band.left}px`, width: `${band.width}px`, height: `${Math.max(0, band.top)}px`, background: shade }"
+      />
+      <div
+        class="absolute border-x border-current/20"
+        data-testid="reading-ruler-band"
+        :style="{
+          top: `${band.top}px`,
+          left: `${band.left}px`,
+          width: `${band.width}px`,
+          height: `${band.height}px`,
+          boxShadow: '0 0 0 1px color-mix(in srgb, currentColor 12%, transparent)',
+        }"
+      />
+      <div
+        class="absolute bottom-0"
+        data-testid="reading-ruler-below"
+        :style="{ left: `${band.left}px`, width: `${band.width}px`, top: `${band.top + band.height}px`, background: shade }"
+      />
+      <div class="absolute inset-y-0 right-0" data-testid="reading-ruler-after" :style="{ left: `${band.left + band.width}px`, background: shade }" />
+    </template>
+    <template v-else>
+      <div class="absolute inset-x-0 top-0" data-testid="reading-ruler-above" :style="{ height: `${Math.max(0, band.top)}px`, background: shade }" />
+      <div
+        class="absolute left-0"
+        data-testid="reading-ruler-before"
+        :style="{ top: `${band.top}px`, height: `${band.height}px`, width: `${Math.max(0, band.left)}px`, background: shade }"
+      />
+      <div
+        class="absolute border-y border-current/20"
+        data-testid="reading-ruler-band"
+        :style="{
+          top: `${band.top}px`,
+          left: `${band.left}px`,
+          width: `${band.width}px`,
+          height: `${band.height}px`,
+          boxShadow: '0 0 0 1px color-mix(in srgb, currentColor 12%, transparent)',
+        }"
+      />
+      <div
+        class="absolute right-0"
+        data-testid="reading-ruler-after"
+        :style="{ top: `${band.top}px`, height: `${band.height}px`, left: `${band.left + band.width}px`, background: shade }"
+      />
+      <div class="absolute inset-x-0 bottom-0" data-testid="reading-ruler-below" :style="{ top: `${band.top + band.height}px`, background: shade }" />
+    </template>
   </div>
   <Transition name="back-fade">
     <button

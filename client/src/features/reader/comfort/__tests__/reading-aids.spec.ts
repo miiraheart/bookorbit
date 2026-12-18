@@ -198,6 +198,18 @@ describe('reading aids', () => {
       expect(band.top + band.height / 2).toBe(10 + 200)
     })
 
+    it('stands upright on the pointer line in vertical text, as tall as the column the line is in', () => {
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 250, 200)
+      const band = reading.band.value!
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+      expect(band.left + band.width / 2).toBe(20 + 250)
+    })
+
     it('lights only the column the line is in on a two page spread', () => {
       document.getElementById('b')!.getClientRects = () => [rect(0, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
       const reading = aids(host)
