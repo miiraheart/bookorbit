@@ -121,6 +121,19 @@ describe('ReadAlongMatchIndex', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('drops its corpus and tells its listeners on every write to the pairs store, a request import included', () => {
+    const writes = new Set<() => void>();
+    const pairs = { onWrite: vi.fn((listener: () => void) => (writes.add(listener), () => writes.delete(listener))) };
+    const index = new ReadAlongMatchIndex({} as never, {} as never, pairs as never);
+    const heard = vi.fn();
+    index.onInvalidate(heard);
+    index.onModuleInit();
+    for (const write of writes) write();
+    expect(heard).toHaveBeenCalledTimes(1);
+    index.onModuleDestroy();
+    expect(writes.size).toBe(0);
+  });
+
   it('loads the corpus once for every user and filters it per user', async () => {
     const { repo, index } = setup({ 7: [14, 16], 8: [14, 16, 17, 18] });
     const narrow = await index.forUser(EDITOR);

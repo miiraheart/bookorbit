@@ -244,14 +244,13 @@ describe('ReadAlongBookStatesService', () => {
 
 describe('ReadAlongBookStatesService pruning', () => {
   it('drops the pair of an audiobook whose record was deleted before it builds the states', async () => {
-    const { service, pairs, saved, index } = setup();
+    const { service, pairs, saved } = setup();
     pairs.state.fates.set(2254, { exists: false, mergedInto: null });
 
     await service.refresh();
 
     expect(pairs.state.store.pairs['2254']).toBeUndefined();
     expect(saved.value!.pairs.some(([audio]) => audio === 2254)).toBe(false);
-    expect(index.invalidate).toHaveBeenCalled();
   });
 
   it('writes nothing when every audiobook is still there', async () => {

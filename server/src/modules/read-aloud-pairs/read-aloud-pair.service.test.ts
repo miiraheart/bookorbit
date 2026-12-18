@@ -50,14 +50,14 @@ describe('ReadAloudPairService.pair', () => {
   });
 
   it('pairs the audiobook with the chosen EPUB, storing its hash and the language from the ebook', async () => {
-    const { service, pairs, books, index } = setup();
+    const { service, pairs, books } = setup();
     const result = await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
     expect(books.verifyBookAccess).toHaveBeenCalledWith(2238, EDITOR, 'editor');
     expect(books.verifyBookAccess).toHaveBeenCalledWith(2614, EDITOR);
     expect(result.pair).toMatchObject({ audiobookBookId: 2238, ebookBookId: 2614, ebookFileId: 11728, fileHash: 'hash-11728', language: 'en' });
     expect(result.readAlongStale).toBe(false);
     expect(pairs.state.store.pairs['2238']).toMatchObject({ ebookFileId: 11728, source: 'manual', pairedBy: 7 });
-    expect(index.invalidate).toHaveBeenCalled();
+    expect(pairs.state.writes).toBe(1);
   });
 
   it.each([
@@ -162,7 +162,7 @@ describe('ReadAloudPairService.unpair', () => {
 
 describe('ReadAloudPairService dismissals', () => {
   it('dismisses and un-dismisses a candidate', async () => {
-    const { service, pairs, books, index } = setup();
+    const { service, pairs, books } = setup();
     expect(await service.dismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [2614] });
     expect(await service.dismiss(2238, 2712, EDITOR)).toEqual({ dismissedEbookBookIds: [2614, 2712] });
     expect(books.verifyBookAccess).toHaveBeenCalledWith(2238, EDITOR, 'editor');
@@ -170,7 +170,7 @@ describe('ReadAloudPairService dismissals', () => {
     expect(await service.undismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [2712] });
     expect(await service.undismiss(2238, 2712, EDITOR)).toEqual({ dismissedEbookBookIds: [] });
     expect(pairs.state.store.dismissed).toEqual({});
-    expect(index.invalidate).toHaveBeenCalledTimes(4);
+    expect(pairs.state.writes).toBe(4);
   });
 
   it('refuses to dismiss the audiobook itself', async () => {

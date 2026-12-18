@@ -167,14 +167,14 @@ describe('ReadAloudPairListService.candidates', () => {
 
 describe('ReadAloudPairListService.acceptExact', () => {
   it('pairs only unflagged exact matches without an EPUB of their own, and starts no job', async () => {
-    const { service, pairs, index } = setup();
+    const { service, pairs } = setup();
     const result = await service.acceptExact(undefined, EDITOR);
     expect(result).toEqual({ paired: 1, skipped: 0 });
     expect(Object.keys(pairs.state.store.pairs).sort()).toEqual(['2238', '2254']);
     expect(pairs.state.store.pairs['2238']).toMatchObject({ ebookBookId: 2614, ebookFileId: 26140, source: 'accepted', language: 'en' });
     expect(pairs.state.store.pairs['2600']).toBeUndefined();
     expect(pairs.state.store.pairs['2484']).toBeUndefined();
-    expect(index.invalidate).toHaveBeenCalled();
+    expect(pairs.state.writes).toBe(1);
   });
 
   it('pairs nothing in libraries the user cannot edit or outside the chosen library', async () => {
@@ -183,11 +183,10 @@ describe('ReadAloudPairListService.acceptExact', () => {
   });
 
   it('counts on a dry run with the same rules and writes nothing', async () => {
-    const { service, pairs, index } = setup();
+    const { service, pairs } = setup();
     expect(await service.acceptExact(undefined, EDITOR, true)).toEqual({ paired: 1, skipped: 0 });
     expect(await setup({ editable: [16] }).service.acceptExact(undefined, EDITOR, true)).toEqual({ paired: 0, skipped: 0 });
     expect(pairs.state.writes).toBe(0);
-    expect(index.invalidate).not.toHaveBeenCalled();
   });
 
   it('skips a row paired or dismissed by someone else after it was read', async () => {

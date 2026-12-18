@@ -152,7 +152,6 @@ export class ReadAloudPairListService {
       return { paired, skipped: targets.length - paired };
     }
     const paired = await this.pairs.update(apply);
-    this.index.invalidate();
     this.logger.log(
       `[read_along.accept_exact] [end] userId=${user.id} libraryId=${libraryId ?? 'all'} paired=${paired} skipped=${targets.length - paired} - exact read-along matches paired`,
     );

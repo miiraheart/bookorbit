@@ -110,6 +110,26 @@ describe('ReadAloudPairsRepository storage', () => {
     expect(state.locked[0]).toContain('pg_advisory_xact_lock(hashtext(');
   });
 
+  it('tells its listeners once a write that changed the store is committed, whoever wrote it; never for a failed or empty write', async () => {
+    const { db } = makeDb();
+    const repo = new ReadAloudPairsRepository(db as never);
+    const heard = vi.fn();
+    const stop = repo.onWrite(heard);
+    await repo.update((store) => setReadAlongPair(store, 2238, entry));
+    expect(heard).toHaveBeenCalledTimes(1);
+    await expect(
+      repo.update(() => {
+        throw new Error('refused');
+      }),
+    ).rejects.toThrow('refused');
+    expect(heard).toHaveBeenCalledTimes(1);
+    await repo.update((store) => setReadAlongPair(store, 2238, entry));
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    await repo.update((store) => setReadAlongPair(store, 2254, entry));
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses to write over a value it cannot read', async () => {
     const { db, state } = makeDb('{broken');
     const repo = new ReadAloudPairsRepository(db as never);
