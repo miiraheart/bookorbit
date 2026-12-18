@@ -8,6 +8,7 @@ import {
   type CompanionEntry,
   type CompanionPositionRequest,
   type CompanionState,
+  type ReadStatus,
   type StoryGuidePayloadV1,
   type StoryGuideStatus,
 } from '@bookorbit/types';
@@ -93,13 +94,17 @@ export class StoryCompanionService {
     const { status, guide } = await this.load(bookId, request.fileId, user);
     if (!guide || !status.textKey) throw new BadRequestException('No guide to set a place in');
     if (request.mode === 'whole') {
-      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: true });
+      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: true }, await this.statusOf(user.id, bookId));
     } else {
       const s = request.s;
       if (s === undefined || !guide.sections.some((section) => section.s === s)) throw new BadRequestException('Unknown section');
-      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: false, s });
+      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: false, s }, await this.statusOf(user.id, bookId));
     }
     return await this.entry(bookId, user);
+  }
+
+  private async statusOf(userId: number, bookId: number): Promise<ReadStatus | null> {
+    return (await this.repository.readStatus(userId, bookId))?.status ?? null;
   }
 
   private async cutOf(bookId: number, fileId: number | undefined, user: RequestUser): Promise<CutGuide | null> {

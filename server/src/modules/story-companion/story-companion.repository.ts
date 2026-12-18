@@ -11,12 +11,6 @@ type Db = NodePgDatabase<typeof schema>;
 
 export interface CompanionReadStatus {
   status: ReadStatus;
-  /**
-   * When she last set the status herself (or it was imported), the time it was written; null for a
-   * status her reading set. A manual status is kept out of progress updates, so this moves only when
-   * a person changes it.
-   */
-  markedAt: Date | null;
   /** Where her latest read of the book came from; null when the status has no read behind it. */
   origin: ReadingAttemptOrigin | null;
 }
@@ -38,7 +32,7 @@ export class StoryCompanionRepository {
 
   async readStatus(userId: number, bookId: number): Promise<CompanionReadStatus | null> {
     const [status] = await this.db
-      .select({ status: userBookStatus.status, source: userBookStatus.source, updatedAt: userBookStatus.updatedAt })
+      .select({ status: userBookStatus.status })
       .from(userBookStatus)
       .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
       .limit(1);
@@ -49,11 +43,18 @@ export class StoryCompanionRepository {
       .where(and(eq(readingAttempts.userId, userId), eq(readingAttempts.bookId, bookId), isNull(readingAttempts.deletedAt)))
       .orderBy(desc(readingAttempts.id))
       .limit(1);
-    return { status: status.status, markedAt: status.source === 'manual' ? status.updatedAt : null, origin: attempt?.origin ?? null };
+    return { status: status.status, origin: attempt?.origin ?? null };
   }
 
-  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
-    const values = { textKey, overrideS: override.whole ? null : override.s, overrideWhole: override.whole, overrideSetAt: new Date() };
+  /** `status` is her read status as she sets it, so a later finish she marks herself can be told apart. */
+  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride, status: ReadStatus | null): Promise<void> {
+    const values = {
+      textKey,
+      overrideS: override.whole ? null : override.s,
+      overrideWhole: override.whole,
+      overrideSetAt: new Date(),
+      overrideStatus: status,
+    };
     await this.db
       .insert(companionPositions)
       .values({ userId, bookId, ...values })
