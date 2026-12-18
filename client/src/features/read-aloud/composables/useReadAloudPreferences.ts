@@ -12,13 +12,20 @@ export function useReadAloudPreferences() {
   const defaultLanguage = ref<string | null>(null)
   const defaultGranularity = ref<ReadAloudGranularity | null>(null)
   const autoBuildPairs = ref(false)
+  /** The read finished, whether or not it worked: the dialogs go on without saved defaults. */
   const loaded = ref(false)
+  /** The settings are unknown, so nothing may be shown as their value. */
+  const loadFailed = ref(false)
   const saving = ref(false)
 
   async function load(): Promise<void> {
+    loadFailed.value = false
     try {
       const response = await api(ENDPOINT)
-      if (!response.ok) return
+      if (!response.ok) {
+        loadFailed.value = true
+        return
+      }
       const body = (await response.json()) as { settings?: Partial<ReadAloudPreferences> }
       const stored = body.settings?.defaultLanguage
       defaultLanguage.value = typeof stored === 'string' && stored ? stored : null
@@ -27,6 +34,7 @@ export function useReadAloudPreferences() {
       autoBuildPairs.value = body.settings?.autoBuildPairs === true
     } catch {
       // Without a saved default nothing is preselected, which the dialog already handles.
+      loadFailed.value = true
     } finally {
       loaded.value = true
     }
@@ -64,5 +72,16 @@ export function useReadAloudPreferences() {
     return save({ autoBuildPairs: value })
   }
 
-  return { defaultLanguage, defaultGranularity, autoBuildPairs, loaded, saving, load, saveDefaultLanguage, saveDefaultGranularity, saveAutoBuildPairs }
+  return {
+    defaultLanguage,
+    defaultGranularity,
+    autoBuildPairs,
+    loaded,
+    loadFailed,
+    saving,
+    load,
+    saveDefaultLanguage,
+    saveDefaultGranularity,
+    saveAutoBuildPairs,
+  }
 }

@@ -128,5 +128,6 @@ export const FR: typeof EN = {
     label: 'Créer automatiquement la lecture synchronisée des nouvelles paires livre numérique et livre audio',
     hint: 'À chaque association d’un livre numérique à un livre audio, sa lecture synchronisée est mise en file. Les paires faites avant l’activation ne sont pas touchées.',
     failed: 'Impossible d’enregistrer le réglage',
+    loadFailed: 'Impossible de lire le réglage',
   },
 }
