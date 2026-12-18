@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { BulkRequestAction, BulkRequestHalfResult, BulkRequestItemPayload, BulkSkipReason } from '@bookorbit/types';
 
@@ -11,6 +11,11 @@ type Db = NodePgDatabase<typeof schema>;
 
 export type BulkBatchRow = typeof bookRequestBulkBatches.$inferSelect;
 export type BulkItemRow = typeof bookRequestBulkItems.$inferSelect;
+
+/** A book a cancel or the self-serve limit closed before it was reached: every half of it carries that stop. */
+export function closedByStop(items: typeof bookRequestBulkItems): SQL {
+  return sql`(jsonb_array_length(${items.halves}) > 0 and not exists (select 1 from jsonb_array_elements(${items.halves}) h where coalesce(h->>'reason', '') not in ('cancelled', 'selfServeLimit')))`;
+}
 
 @Injectable()
 export class BookRequestBulkRepository {
@@ -71,15 +76,24 @@ export class BookRequestBulkRepository {
   }
 
   /** The item goes running, and its batch with it when this is the batch's first. True when the batch just started. */
-  async markRunning(itemId: number, batchId: number): Promise<boolean> {
+  /**
+   * Starts a book, unless a cancel or a stop closed it since it was picked. `batchStarted`: this was
+   * the batch's first book.
+   */
+  async markRunning(itemId: number, batchId: number): Promise<{ claimed: boolean; batchStarted: boolean }> {
     return this.db.transaction(async (tx) => {
-      await tx.update(bookRequestBulkItems).set({ status: 'running', updatedAt: new Date() }).where(eq(bookRequestBulkItems.id, itemId));
+      const claimed = await tx
+        .update(bookRequestBulkItems)
+        .set({ status: 'running', updatedAt: new Date() })
+        .where(and(eq(bookRequestBulkItems.id, itemId), inArray(bookRequestBulkItems.status, ['queued', 'running'])))
+        .returning({ id: bookRequestBulkItems.id });
+      if (claimed.length === 0) return { claimed: false, batchStarted: false };
       const started = await tx
         .update(bookRequestBulkBatches)
         .set({ status: 'running', startedAt: sql`coalesce(${bookRequestBulkBatches.startedAt}, now())` })
         .where(and(eq(bookRequestBulkBatches.id, batchId), eq(bookRequestBulkBatches.status, 'queued')))
         .returning({ id: bookRequestBulkBatches.id });
-      return started.length > 0;
+      return { claimed: true, batchStarted: started.length > 0 };
     });
   }
 
@@ -92,17 +106,16 @@ export class BookRequestBulkRepository {
     const b = bookRequestBulkBatches;
     const i = bookRequestBulkItems;
     const scope = batchId === undefined ? undefined : eq(b.id, batchId);
+    const reached = sql`(${i.status} = 'running' or (${i.status} = 'done' and not ${closedByStop(i)}))`;
     await this.db
       .update(b)
       .set({ status: 'running', startedAt: sql`coalesce(${b.startedAt}, ${b.createdAt})` })
-      .where(
-        and(scope, eq(b.status, 'queued'), sql`exists (select 1 from ${i} where ${i.batchId} = ${b.id} and ${i.status} in ('running', 'done'))`),
-      );
+      .where(and(scope, eq(b.status, 'queued'), sql`exists (select 1 from ${i} where ${i.batchId} = ${b.id} and ${reached})`));
     return this.db
       .update(b)
       .set({
         status: sql`case ${b.stoppedReason} when 'cancelled' then 'cancelled' when 'selfServeLimit' then 'failed' else 'completed' end`,
-        startedAt: sql`coalesce(${b.startedAt}, ${b.createdAt})`,
+        startedAt: sql`case when exists (select 1 from ${i} where ${i.batchId} = ${b.id} and ${reached}) then coalesce(${b.startedAt}, ${b.createdAt}) else ${b.startedAt} end`,
         finishedAt: sql`coalesce((select max(${i.updatedAt}) from ${i} where ${i.batchId} = ${b.id}), now())`,
       })
       .where(

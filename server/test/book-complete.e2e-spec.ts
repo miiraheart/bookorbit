@@ -132,7 +132,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const [p1, p2] = (await bulk.findBatch(batch))!.items;
     expect(await bulk.batchProgress(batch)).toEqual({ open: 2, stoppedReason: null });
 
-    await bulk.markRunning(p1!.id);
+    await bulk.markRunning(p1!.id, batch);
     await bulk.finishItem(p1!.id, [], null);
     expect(await bulk.batchProgress(batch)).toEqual({ open: 1, stoppedReason: null });
 

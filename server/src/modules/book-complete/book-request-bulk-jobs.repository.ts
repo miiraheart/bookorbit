@@ -8,7 +8,7 @@ import * as schema from '../../db/schema';
 import { bookRequestBulkBatches, bookRequestBulkItems } from '../../db/schema';
 import type { JobKey, JobPosition, KeysetColumns } from '../jobs/job-keyset';
 import { afterPosition, keysetOrder, microseconds } from '../jobs/job-keyset';
-import type { BulkBatchRow } from './book-request-bulk.repository';
+import { closedByStop, type BulkBatchRow } from './book-request-bulk.repository';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -61,7 +61,7 @@ export class BookRequestBulkJobsRepository {
   private counts() {
     return {
       total: sql<number>`(select count(*) from ${i} where ${i.batchId} = ${b.id})`.mapWith(Number),
-      done: sql<number>`(select count(*) from ${i} where ${i.batchId} = ${b.id} and ${i.status} = 'done')`.mapWith(Number),
+      done: sql<number>`(select count(*) from ${i} where ${i.batchId} = ${b.id} and ${i.status} = 'done' and not ${closedByStop(i)})`.mapWith(Number),
       failedBooks: sql<number>`(select count(*) from ${i} where ${i.batchId} = ${b.id} and ${i.halves} @> '[{"outcome":"failed"}]'::jsonb)`.mapWith(
         Number,
       ),

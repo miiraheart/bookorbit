@@ -67,11 +67,13 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
       return item ? { item, batch: batches.get(item.batchId)! } : null;
     }),
     markRunning: vi.fn((id: number, batchId: number) => {
-      items.find((item) => item.id === id)!.status = 'running';
+      const item = items.find((row) => row.id === id)!;
+      if (item.status === 'done') return { claimed: false, batchStarted: false };
+      item.status = 'running';
       const batch = batches.get(batchId)!;
-      if (batch.status !== 'queued') return false;
+      if (batch.status !== 'queued') return { claimed: true, batchStarted: false };
       Object.assign(batch, { status: 'running', startedAt: new Date(clock) });
-      return true;
+      return { claimed: true, batchStarted: true };
     }),
     settleBatches: vi.fn((batchId?: number) => {
       const ended: (typeof batches extends Map<number, infer Batch> ? Batch : never)[] = [];
@@ -601,6 +603,35 @@ describe('BookRequestBulkService', () => {
     expect(items.slice(1).map((item) => item.halves[0]?.reason)).toEqual(['cancelled', 'cancelled']);
     expect(requests.submit).toHaveBeenCalledTimes(1);
     expect(await service.cancel(1, USER)).toBeNull();
+  });
+
+  it('reports a cancel as done and tells the Jobs page even when ending the batch must wait for the queue', async () => {
+    const { service, repository, jobChanges } = setup({ searchMs: 1_000 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    repository.settleBatches.mockRejectedValueOnce(new Error('connection reset'));
+    jobChanges.notify.mockClear();
+    const kick = vi.spyOn(service, 'kick').mockReturnValue(null as never);
+    expect(await service.cancel(1, USER)).toMatchObject({ id: 1, stoppedReason: 'cancelled' });
+    expect(jobChanges.notify).toHaveBeenCalledWith({ type: 'bulk-request', ownerId: 7, state: true });
+    expect(kick).toHaveBeenCalled();
+  });
+
+  it('never asks for a book a cancel closed between picking it and starting it', async () => {
+    const { service, items, requests, repository } = setup({ searchMs: 1_000 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    const pick = repository.nextItem.getMockImplementation()!;
+    repository.nextItem.mockImplementationOnce(() => {
+      const next = pick();
+      void service.cancel(1, USER);
+      return next;
+    });
+    await service.kick();
+    expect(requests.submit).not.toHaveBeenCalled();
+    expect(items.map((item) => item.halves[0]?.reason)).toEqual(['cancelled', 'cancelled']);
   });
 
   it('ends a batch stopped at the self-serve limit as failed', async () => {

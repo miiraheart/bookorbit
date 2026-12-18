@@ -79,8 +79,8 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     expect(await jobs.pageForJobs(page('queue', other))).toEqual([]);
 
     const [first, second] = (await bulk.findBatch(batchId))!.items;
-    expect(await bulk.markRunning(first!.id, batchId)).toBe(true);
-    expect(await bulk.markRunning(first!.id, batchId)).toBe(false);
+    expect(await bulk.markRunning(first!.id, batchId)).toEqual({ claimed: true, batchStarted: true });
+    expect(await bulk.markRunning(first!.id, batchId)).toEqual({ claimed: true, batchStarted: false });
     await bulk.finishItem(first!.id, [], null);
     expect(await bulk.settleBatches(batchId)).toEqual([]);
     const running = (await jobs.pageForJobs(page('queue', owner))).find((row) => row.id === batchId)!;
@@ -109,6 +109,9 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     expect(await bulk.stopBatch(batchId, 'cancelled', () => [cancelledHalf])).toBe(true);
     expect(await bulk.stopBatch(batchId, 'cancelled', () => [cancelledHalf])).toBe(false);
     expect(await bulk.settleBatches(batchId)).toEqual([]);
+    const second = (await bulk.findBatch(batchId))!.items[1]!;
+    expect(await bulk.markRunning(second.id, batchId)).toEqual({ claimed: false, batchStarted: false });
+    expect((await bulk.findBatch(batchId))!.items[1]!.status).toBe('done');
     // After a restart the book that was under way is still taken up and finished, so the batch can end.
     expect((await bulk.nextItem())?.item.id).toBe(first!.id);
     await bulk.finishItem(first!.id, [], null);
@@ -116,7 +119,18 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     const [batch] = await bulk.findBatchesByIds([batchId]);
     expect(batch).toMatchObject({ status: 'cancelled', stoppedReason: 'cancelled' });
     expect((await bulk.findBatch(batchId))!.items[1]!.halves[0]!.reason).toBe('cancelled');
-    expect((await jobs.pageForJobs(page('history', owner))).map((row) => row.id)).toContain(batchId);
+    // Books closed by the cancel were never reached: "cancelled after 1 of 2", not "2 of 2".
+    expect((await jobs.pageForJobs(page('history', owner))).find((row) => row.id === batchId)).toMatchObject({ done: 1, total: 2 });
+  });
+
+  it('ends a batch cancelled before any book was reached as cancelled, with no start time', async () => {
+    const bulk = new BookRequestBulkRepository(db as never);
+    const owner = await user('cancel-queued');
+    const batchId = await bulk.createBatch(owner, 'ebook', [{ key: 'a', title: 'A' }]);
+    expect(await bulk.stopBatch(batchId, 'cancelled', () => [cancelledHalf])).toBe(true);
+    expect(await bulk.settleBatches(batchId)).toEqual([expect.objectContaining({ id: batchId, status: 'cancelled' })]);
+    const [batch] = await bulk.findBatchesByIds([batchId]);
+    expect(batch).toMatchObject({ status: 'cancelled', startedAt: null });
   });
 
   it('ends a batch stopped at the self-serve limit as failed, in Failed then History', async () => {
