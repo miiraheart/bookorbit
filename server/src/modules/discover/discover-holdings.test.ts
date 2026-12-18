@@ -7,7 +7,7 @@ import type { BookRequestAvailability } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import type { BookService } from '../book/book.service';
 import type { BookRequestService } from '../book-request/book-request.service';
-import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import type { GoodreadsShelvesService } from '../goodreads/goodreads-shelves.service';
 import { discoverEntry } from './discover.fixtures';
 import { DiscoverChallengeError, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { holdingsOf } from './discover-holdings';
@@ -162,7 +162,7 @@ describe('Ownership on the page', () => {
     const service = new DiscoverItemsService(
       { entriesOfItems: () => Promise.resolve([]) } as unknown as DiscoverRepository,
       { all: () => Promise.resolve([]) } as unknown as DiscoverListsRepository,
-      { findSnapshot: () => Promise.resolve(null), findRequests: () => Promise.resolve(new Map()) } as unknown as GoodreadsRepository,
+      { bookIdsByGoodreadsIds: () => Promise.resolve(new Map()), requests: () => Promise.resolve(new Map()) } as unknown as GoodreadsShelvesService,
       { checkAvailability: () => Promise.resolve(answers) } as unknown as BookRequestService,
       {
         findCardsByIds: (_: unknown, ids: number[]) => Promise.resolve(ids.filter((id) => visible.includes(id)).map((id) => ({ id }))),
