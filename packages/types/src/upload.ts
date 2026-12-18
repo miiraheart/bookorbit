@@ -1,3 +1,4 @@
+import type { BookFileContentProblem } from "./book";
 import type { EpubMediaOverlayCapability } from "./epub";
 
 export const UPLOAD_SUPPORTED_FORMATS = [
@@ -121,5 +122,6 @@ export type AddBookFileResult = {
   filename: string;
   durationSeconds: number | null;
   mediaOverlay?: EpubMediaOverlayCapability | null;
+  contentProblem?: BookFileContentProblem | null;
   bookStatus: string;
 };

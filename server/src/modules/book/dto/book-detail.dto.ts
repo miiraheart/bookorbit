@@ -16,6 +16,7 @@ import type {
   ReadAloudProgressSync,
   UserBookStatus,
   EpubMediaOverlayCapability,
+  BookFileContentProblem,
 } from '@bookorbit/types';
 
 export class BookFileDto {
@@ -30,6 +31,7 @@ export class BookFileDto {
   filename: string | null;
   durationSeconds: number | null;
   mediaOverlay: EpubMediaOverlayCapability | null;
+  contentProblem: BookFileContentProblem | null;
 }
 
 export class AudioMetadataDto {

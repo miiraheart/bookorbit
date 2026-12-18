@@ -14,7 +14,7 @@ import { FileLockService, bookOperationLockKey } from '../file-write/file-lock.s
 import { FileWriteRepository } from '../file-write/file-write.repository';
 import { LibraryService } from '../library/library.service';
 import { PathPolicyService } from '../path/path-policy.service';
-import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields } from '../reader/epub/epub-file-inspection';
 import { computeFileHash } from '../scanner/lib/hash';
 import { GeneratedBookFileRepository } from './generated-book-file.repository';
 import { UploadProcessorService } from './upload-processor.service';
@@ -226,7 +226,7 @@ export class GeneratedBookFileService {
       partial = await this.stage(folder, source);
       const staged = partial;
       const fileHash = await this.validateStaged(staged, format);
-      const overlay = await inspectEpubMediaOverlayFields(staged, format);
+      const overlay = await inspectEpubFileFields(staged, format);
       await this.assertAccess(source.user, book.libraryId, source.access ?? 'viewer');
       await this.fileLocks.withLock(target.absolutePath, async () => {
         const previous = await this.keepPrevious(target.absolutePath, folder, source);

@@ -95,7 +95,7 @@ import type {
   WriteResult,
   EpubMediaOverlayCapability,
 } from '@bookorbit/types';
-import type { BookIsbnCandidates, ContentFilterRules, LinkedBookSummary } from '@bookorbit/types';
+import type { BookFileContentProblem, BookIsbnCandidates, ContentFilterRules, LinkedBookSummary } from '@bookorbit/types';
 import { assembleBookCards, assembleCollapsedBookCards } from './utils/assemble-book-cards';
 import type { RequestUser } from '../../common/types/request-user';
 import { UpdateBookFileDto } from './dto/update-book-file.dto';
@@ -154,7 +154,8 @@ import { buildBookDetailSupplementalFields } from './utils/build-book-detail-sup
 import type { SetStatusDto } from '../user-book-status/dto/set-status.dto';
 import { READING_DATE_ERROR_CODES } from '../user-book-status/user-book-status.constants';
 import { readEpubAudioTimelineSeconds } from '../reader/epub/epub-audio-timeline';
-import { inspectEpubMediaOverlayFields, mediaOverlayCapabilityFromFields } from '../reader/epub/epub-media-overlay-capability';
+import { mediaOverlayCapabilityFromFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields } from '../reader/epub/epub-file-inspection';
 import { readAloudDurationsMatch } from '../reader/epub/epub-media-overlay-timeline';
 import { computeFileHash } from '../scanner/lib/hash';
 import { compareCfi } from '../position-converter/cfi.utils';
@@ -3954,7 +3955,7 @@ export class BookService {
       comicMeta,
       collections: collectionRows,
     });
-    const mediaOverlayByFileId = await this.resolveMediaOverlayCapabilities(fileRows);
+    const { mediaOverlayByFileId, contentProblemByFileId } = await this.resolveMediaOverlayCapabilities(fileRows);
     const readAloudSync = await this.resolveReadAloudProgressSync(fileRows, mediaOverlayByFileId, book.books.primaryFileId, readAloudSyncMode);
 
     return {
@@ -4026,6 +4027,7 @@ export class BookService {
         contentVersion: f.updatedAt.toISOString(),
         durationSeconds: f.durationSeconds,
         mediaOverlay: mediaOverlayByFileId.get(f.id) ?? null,
+        contentProblem: contentProblemByFileId.get(f.id) ?? null,
       })),
       lastWrittenAt: meta?.lastWrittenAt ?? null,
       metadataScore: meta?.metadataScore ?? null,
@@ -4080,25 +4082,35 @@ export class BookService {
       mediaOverlayAvailable?: boolean | null;
       mediaOverlayDurationSeconds?: number | null;
       mediaOverlayCheckedAt: Date | null;
+      contentProblem: BookFileContentProblem | null;
     }>,
-  ): Promise<Map<number, EpubMediaOverlayCapability | null>> {
+  ): Promise<{
+    mediaOverlayByFileId: Map<number, EpubMediaOverlayCapability | null>;
+    contentProblemByFileId: Map<number, BookFileContentProblem | null>;
+  }> {
     const entries = await Promise.all(
       fileRows.map(async (file) => {
-        if (file.format?.toLowerCase() !== 'epub') return [file.id, null] as const;
+        if (file.format?.toLowerCase() !== 'epub') return [file.id, null, null] as const;
 
-        if (file.mediaOverlayCheckedAt) return [file.id, mediaOverlayCapabilityFromFields(file)] as const;
+        if (file.mediaOverlayCheckedAt || file.contentProblem) {
+          return [file.id, mediaOverlayCapabilityFromFields(file), file.contentProblem] as const;
+        }
 
-        const fields = await inspectEpubMediaOverlayFields(file.absolutePath, file.format, (err) => {
+        const { contentProblem, ...overlayFields } = await inspectEpubFileFields(file.absolutePath, file.format, (err) => {
           const error = err instanceof Error ? err : new Error(String(err));
           this.logger.warn(
             `[book.media_overlay_capability] [fail] fileId=${file.id} errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - EPUB media-overlay inspection failed`,
           );
         });
-        await this.bookRepo.updateBookFile(file.id, fields);
-        return [file.id, mediaOverlayCapabilityFromFields({ ...file, ...fields })] as const;
+        // The stored problem is already empty here, so it is written only when one was found.
+        await this.bookRepo.updateBookFile(file.id, contentProblem ? { ...overlayFields, contentProblem } : overlayFields);
+        return [file.id, mediaOverlayCapabilityFromFields({ ...file, ...overlayFields }), contentProblem] as const;
       }),
     );
-    return new Map(entries);
+    return {
+      mediaOverlayByFileId: new Map(entries.map(([id, overlay]) => [id, overlay])),
+      contentProblemByFileId: new Map(entries.map(([id, , problem]) => [id, problem])),
+    };
   }
 
   private selectReadAloudOverlay<T extends { id: number; format: string | null }>(

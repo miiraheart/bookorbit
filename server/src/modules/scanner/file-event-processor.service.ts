@@ -11,7 +11,7 @@ import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { CoverSlotReconciler } from '../metadata/cover-slot-reconciler.service';
 import { classifyFile, DEFAULT_FORMAT_PRIORITY } from './lib/classify';
 import { ScannerRepository } from './scanner.repository';
-import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields } from '../reader/epub/epub-file-inspection';
 
 export type FileEventResult =
   | { type: 'book-missing'; libraryId: number; bookIds: number[] }
@@ -37,7 +37,7 @@ export class FileEventProcessorService {
   ) {}
 
   private async inspectMediaOverlayFields(absolutePath: string, format: string | null) {
-    return inspectEpubMediaOverlayFields(absolutePath, format, (err) => {
+    return inspectEpubFileFields(absolutePath, format, (err) => {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.warn(
         `[scanner.file_event.media_overlay_capability] [fail] path="${sanitizeLogValue(absolutePath)}" errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - EPUB media-overlay inspection failed`,

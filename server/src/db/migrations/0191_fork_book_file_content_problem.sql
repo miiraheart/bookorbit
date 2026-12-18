@@ -1,0 +1,1 @@
+ALTER TABLE "book_files" ADD COLUMN "content_problem" varchar(20);

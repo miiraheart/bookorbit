@@ -506,6 +506,7 @@ export class ScannerRepository {
         durationSeconds: bookFiles.durationSeconds,
         mediaOverlayAvailable: bookFiles.mediaOverlayAvailable,
         mediaOverlayCheckedAt: bookFiles.mediaOverlayCheckedAt,
+        contentProblem: bookFiles.contentProblem,
       })
       .from(bookFiles)
       .where(eq(bookFiles.libraryFolderId, libraryFolderId));
