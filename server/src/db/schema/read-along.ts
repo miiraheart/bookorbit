@@ -76,3 +76,7 @@ export const readAlongIndexRuns = pgTable(
     check('read_along_index_runs_trigger_chk', sql`${t.trigger} in ('boot', 'schedule', 'manual')`),
   ],
 );
+
+export type ReadAlongPairRow = typeof readAlongPairs.$inferSelect;
+export type NewReadAlongPairRow = typeof readAlongPairs.$inferInsert;
+export type ReadAlongIndexRunRow = typeof readAlongIndexRuns.$inferSelect;
