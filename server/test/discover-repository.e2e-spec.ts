@@ -142,9 +142,9 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
 
   it('keeps the ISBN a store lists a title-only book under now, and never clears it for a listing without one', async () => {
     const titleBook = (isbn13: string | null) => book(60, { goodreadsId: `${run}-t60`, source: 'title', isbn13 });
-    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000001'), tab: 'all', rank: 1, award: null }]));
-    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000002'), tab: 'all', rank: 1, award: null }]));
-    await repo.replaceFeed(feed('isbn', [{ book: titleBook(null), tab: 'all', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000001'), tab: 'romance', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000002'), tab: 'romance', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook(null), tab: 'romance', rank: 1, award: null }]));
     const [row] = await db
       .select()
       .from(schema.discoverItems)
