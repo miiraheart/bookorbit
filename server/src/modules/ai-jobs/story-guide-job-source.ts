@@ -30,15 +30,25 @@ export interface StoryGuideJobRow extends SourceRow {
   job: AiJobPageRow;
 }
 
-function extraOf(providerMessage: string | undefined, quota: JobExtra['quota'], estimate: number | undefined): JobExtra | null {
-  if (!providerMessage && !quota && estimate === undefined) return null;
-  return { ...(providerMessage ? { providerMessage } : {}), ...(quota ? { quota } : {}), ...(estimate !== undefined ? { estimate } : {}) };
+function extraOf(providerMessage: string | undefined, quota: JobExtra['quota'], estimate: number | undefined, aiModels: string[]): JobExtra | null {
+  if (!providerMessage && !quota && estimate === undefined && aiModels.length === 0) return null;
+  return {
+    ...(providerMessage ? { providerMessage } : {}),
+    ...(quota ? { quota } : {}),
+    ...(estimate !== undefined ? { estimate } : {}),
+    ...(aiModels.length ? { aiModels } : {}),
+  };
 }
 
 /** What the build was estimated to cost, for the viewers who see its cost. */
 function estimateOf(job: AiJobPageRow, managed: boolean): number | undefined {
   const cost = job.estimate?.cost;
   return managed && cost != null ? cost : undefined;
+}
+
+/** The models the build was given, each named once. */
+function aiModelsOf(models: AiJobModels | null): string[] {
+  return [...new Set(Object.values(models ?? {}).map((slot) => slot.model))];
 }
 
 /** A job waiting on, or stopped by, a used-up quota; a paused one says when it tries again. */
@@ -132,7 +142,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         startedAt: job.startedAt?.toISOString() ?? null,
         pausedAt: job.pausedAt?.toISOString() ?? null,
         finishedAt: job.finishedAt?.toISOString() ?? null,
-        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds), estimateOf(job, viewer.access.all)),
+        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds), estimateOf(job, viewer.access.all), aiModelsOf(job.models)),
       },
     }));
   }
