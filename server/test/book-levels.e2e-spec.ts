@@ -3,7 +3,7 @@
  * winner when two instances import at once, one run waiting and one running at a time, and a run the
  * server stopped mid-way swept to failed. The word list here is made up: Lexique rows never go in tests.
  */
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -138,5 +138,28 @@ describe('French word list import (e2e)', { timeout: 90_000 }, () => {
     const failed = await jobs.list({ view: 'failed', owner: null, cutoffAt: new Date(0), after: null, typeIndex: 13, limit: 10 });
     expect(failed.map((item) => item.nativeId)).toContain(String(running.id));
     await levels.drain();
+  });
+
+  it('lets the waiting run wait on the owner when the running one finds no file, and finishes once the file is back', async () => {
+    await unlink(lexiconPath);
+    await ctx.db.delete(schema.lexicons);
+
+    const running = (await repo.queue('manual', userId)).id;
+    expect((await repo.claim())?.id).toBe(running);
+    const waiting = (await repo.queue('manual', userId)).id;
+    expect(waiting).not.toBe(running);
+
+    expect(await repo.needsYou(running, 'lexicon-missing')).toMatchObject({ id: running, status: 'cancelled', errorCode: 'superseded' });
+    await levels.drain();
+    expect((await repo.findByIds([waiting]))[0]).toMatchObject({ status: 'needs-you', errorCode: 'lexicon-missing' });
+
+    await writeFile(lexiconPath, FIRST);
+    await levels.request('retry', userId);
+    await levels.drain();
+    const ends = await repo.findByIds([running, waiting]);
+    expect(ends.map((run) => [run.id, run.status]).sort()).toEqual([
+      [running, 'cancelled'],
+      [waiting, 'completed'],
+    ]);
   });
 });

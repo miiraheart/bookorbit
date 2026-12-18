@@ -68,7 +68,9 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
   async request(trigger: BookLevelRunTrigger, requestedByUserId: number | null, retryOfRunId: number | null = null): Promise<BookLevelRun> {
     const run = await this.repo.queue(trigger, requestedByUserId, retryOfRunId);
     this.notify(true);
-    void this.drain();
+    void this.drain().catch((error: unknown) =>
+      this.logger.warn(`[book_levels.drain] [fail] runId=${run.id} durationMs=0 ${this.errorFields(error)} - reading level runs did not start`),
+    );
     return run;
   }
 

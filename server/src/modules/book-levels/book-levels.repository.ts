@@ -137,14 +137,26 @@ export class BookLevelsRepository {
     return row ?? null;
   }
 
-  /** A running run that cannot go on without the owner: it waits, and asking again queues it. */
+  /**
+   * A running run that cannot go on without the owner waits, and asking again queues it. When another run is
+   * already queued, that one does the waiting instead: this run ends (`superseded`), so a waiting run and a
+   * queued one never stand side by side.
+   */
   async needsYou(id: number, errorCode: string): Promise<BookLevelRun | null> {
-    const [row] = await this.db
-      .update(bookLevelRuns)
-      .set({ status: 'needs-you', errorCode, heartbeatAt: new Date() })
-      .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running')))
-      .returning();
-    return row ?? null;
+    return await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${RUN_LOCK}))`);
+      const [queued] = await tx.select({ id: bookLevelRuns.id }).from(bookLevelRuns).where(eq(bookLevelRuns.status, 'queued'));
+      const [row] = await tx
+        .update(bookLevelRuns)
+        .set(
+          queued
+            ? { status: 'cancelled', errorCode: 'superseded', finishedAt: new Date() }
+            : { status: 'needs-you', errorCode, heartbeatAt: new Date() },
+        )
+        .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running')))
+        .returning();
+      return row ?? null;
+    });
   }
 
   /** Only a run that has not started, or waits on the owner: the import itself is one transaction of seconds. */
