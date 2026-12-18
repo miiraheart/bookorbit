@@ -36,6 +36,7 @@ const showSurfaceBrightness = computed(() => themeStore.resolvedTheme === 'dark'
 
 // Swatches and pattern tiles carry no text, so each section names its current pick.
 const accentLabel = computed(() => {
+  if (themeStore.accent === 'custom') return t('settings.appearance.theme.accentColor.custom.label')
   const option = ACCENT_OPTIONS.find((candidate) => candidate.id === themeStore.accent)
   return option ? t(option.labelKey) : ''
 })

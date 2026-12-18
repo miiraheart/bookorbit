@@ -287,7 +287,26 @@
         },
         "accentColor": {
           "label": "Couleur d'accentuation",
-          "hint": "Contrôle les points forts et les éléments interactifs"
+          "hint": "Contrôle les points forts et les éléments interactifs",
+          "custom": {
+            "label": "Personnalisée",
+            "title": "Votre couleur",
+            "hue": "Teinte",
+            "intensity": "Intensité",
+            "brightness": "Luminosité",
+            "pick": "Choisir une couleur",
+            "hex": "Code hexadécimal",
+            "hexError": "Saisissez une couleur comme #7c3aed.",
+            "adjusted": "Luminosité ajustée pour que le texte sur cette couleur reste lisible.",
+            "faint": "Cette couleur est pâle sur les pages claires : boutons et repères peuvent être difficiles à voir.",
+            "stronger": "La renforcer",
+            "preview": {
+              "light": "Clair",
+              "dark": "Sombre",
+              "button": "Bouton",
+              "link": "Lien"
+            }
+          }
         },
         "cornerRadius": {
           "label": "Rayon d'angle",

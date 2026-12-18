@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
 import { computed } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { Monitor, Moon, Sun } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { THEME_STYLES, type ThemeStyleDefinition } from '@/lib/theme-styles'
-import { ACCENT_ROWS, BACKGROUND_OPTIONS, RADIUS_OPTIONS, useThemeStore } from '@/stores/theme'
+import { BACKGROUND_OPTIONS, RADIUS_OPTIONS, useThemeStore } from '@/stores/theme'
+import AccentPicker from '@/components/AccentPicker.vue'
 import SurfacePalettePicker from '@/components/SurfacePalettePicker.vue'
 import GlowReachPicker from '@/components/GlowReachPicker.vue'
 import GlowTexturePicker from '@/components/GlowTexturePicker.vue'
@@ -62,6 +64,9 @@ function resetBrightness() {
 function handleBrightnessInput(event: Event) {
   themeStore.setBrightness(Number((event.target as HTMLInputElement).value))
 }
+
+/** The same phone width as the sidebar drawer: the picker lays its swatches out for touch there. */
+const isPhone = useMediaQuery('(max-width: 768px)')
 </script>
 
 <template>
@@ -171,29 +176,7 @@ function handleBrightnessInput(event: Event) {
           <p class="text-xs text-muted-foreground mb-3">
             {{ t('settings.appearance.theme.accentColor.hint') }}
           </p>
-          <div class="overflow-x-auto no-scrollbar px-1 py-0.5">
-            <div class="space-y-2 w-max">
-              <div v-for="(row, rowIndex) in ACCENT_ROWS" :key="rowIndex" class="flex items-center gap-1.5">
-                <Tooltip v-for="opt in row" :key="opt.id">
-                  <TooltipTrigger as-child>
-                    <button
-                      class="w-7 h-7 md:w-5 md:h-5 rounded-full transition-all hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card shrink-0"
-                      :class="opt.swatchClass"
-                      :aria-label="t(opt.labelKey)"
-                      :style="{
-                        backgroundColor: opt.color,
-                        outline: themeStore.accent === opt.id ? `2px solid ${opt.color}` : 'none',
-                        outlineOffset: '2px',
-                        transform: themeStore.accent === opt.id ? 'scale(1.25)' : '',
-                      }"
-                      @click="themeStore.setAccent(opt.id)"
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>{{ t(opt.labelKey) }}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          </div>
+          <AccentPicker editable :touch="isPhone" />
         </div>
 
         <div class="settings-row">

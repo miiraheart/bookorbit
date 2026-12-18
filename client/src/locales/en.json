@@ -287,7 +287,26 @@
         },
         "accentColor": {
           "label": "Accent color",
-          "hint": "Controls highlights and interactive elements"
+          "hint": "Controls highlights and interactive elements",
+          "custom": {
+            "label": "Custom",
+            "title": "Your color",
+            "hue": "Hue",
+            "intensity": "Intensity",
+            "brightness": "Brightness",
+            "pick": "Pick a color",
+            "hex": "Hex code",
+            "hexError": "Type a color like #7c3aed.",
+            "adjusted": "Brightness adjusted so text on this color stays readable.",
+            "faint": "This color is faint on light pages, so buttons and marks may be hard to see.",
+            "stronger": "Make it stronger",
+            "preview": {
+              "light": "Light",
+              "dark": "Dark",
+              "button": "Button",
+              "link": "Link"
+            }
+          }
         },
         "cornerRadius": {
           "label": "Corner radius",
