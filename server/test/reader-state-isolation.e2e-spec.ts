@@ -684,7 +684,8 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
 
     it('never lets two adds at once go past twelve themes', async () => {
       const t = Date.now();
-      for (let i = 0; i < 11; i++) await patchThemes(userA, { set: { [`t-${i}`]: theme(`T${i}`) }, times: { [`t-${i}`]: t - 5_000 }, createOnly: [`t-${i}`] });
+      for (let i = 0; i < 11; i++)
+        await patchThemes(userA, { set: { [`t-${i}`]: theme(`T${i}`) }, times: { [`t-${i}`]: t - 5_000 }, createOnly: [`t-${i}`] });
       const both = await Promise.all(
         ['x-1', 'x-2'].map((id) => patchThemes(userA, { set: { [id]: theme(id) }, times: { [id]: t - 1_000 }, createOnly: [id] })),
       );
@@ -709,13 +710,25 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
 
     it('applies the whole list an older client saves as a diff that deletes nothing and loses nothing', async () => {
       const t = Date.now();
-      await patchThemes(userA, { set: { 'a-1': theme('Calm'), 'b-1': theme('Night') }, times: { 'a-1': t - 9_000, 'b-1': t - 9_000 }, createOnly: ['a-1', 'b-1'] });
+      await patchThemes(userA, {
+        set: { 'a-1': theme('Calm'), 'b-1': theme('Night') },
+        times: { 'a-1': t - 9_000, 'b-1': t - 9_000 },
+        createOnly: ['a-1', 'b-1'],
+      });
       await patchThemes(userA, { unset: ['b-1'], times: { 'b-1': t - 8_000 } });
       const put = await ctx.app.inject({
         method: 'PUT',
         url: `${DEFAULTS}/epub`,
         headers: as(userA),
-        payload: { settings: { ...EPUB_READER_DEFAULTS, customThemes: [{ id: 'b-1', ...theme('Night') }, { id: 'c-1', ...theme('Sand') }] } },
+        payload: {
+          settings: {
+            ...EPUB_READER_DEFAULTS,
+            customThemes: [
+              { id: 'b-1', ...theme('Night') },
+              { id: 'c-1', ...theme('Sand') },
+            ],
+          },
+        },
       });
       expect(put.statusCode).toBe(204);
       expect((await listOf(userA)).map((item) => item.id)).toEqual(['a-1', 'c-1']);
@@ -743,9 +756,19 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
     it('saves the account defaults and the themes at the same moment without either waiting forever', async () => {
       const t = Date.now();
       const answers = await Promise.all([
-        ctx.app.inject({ method: 'PATCH', url: `${DEFAULTS}/epub`, headers: as(userA), payload: { set: { lineHeight: 1.7 }, times: { lineHeight: t - 500 } } }),
+        ctx.app.inject({
+          method: 'PATCH',
+          url: `${DEFAULTS}/epub`,
+          headers: as(userA),
+          payload: { set: { lineHeight: 1.7 }, times: { lineHeight: t - 500 } },
+        }),
         patchThemes(userA, { set: { 'a-1': theme('Calm') }, times: { 'a-1': t - 500 }, createOnly: ['a-1'] }),
-        ctx.app.inject({ method: 'PATCH', url: `${DEFAULTS}/epub`, headers: as(userA), payload: { set: { fontSize: 19 }, times: { fontSize: t - 400 } } }),
+        ctx.app.inject({
+          method: 'PATCH',
+          url: `${DEFAULTS}/epub`,
+          headers: as(userA),
+          payload: { set: { fontSize: 19 }, times: { fontSize: t - 400 } },
+        }),
       ]);
       expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200, 200]);
     });
@@ -756,7 +779,10 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
         method: 'PATCH',
         url,
         headers: as(userA),
-        payload: { set: { fontSize: 21, customThemes: [{ id: 'z-1', ...theme('Book') }] }, times: { fontSize: Date.now() - 100, customThemes: Date.now() - 100 } },
+        payload: {
+          set: { fontSize: 21, customThemes: [{ id: 'z-1', ...theme('Book') }] },
+          times: { fontSize: Date.now() - 100, customThemes: Date.now() - 100 },
+        },
       });
       expect(saved.statusCode).toBe(200);
       expect(saved.json<{ settings: Record<string, unknown> }>().settings).not.toHaveProperty('customThemes');

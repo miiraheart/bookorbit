@@ -19,7 +19,7 @@ const night: CustomReaderTheme = { id: 't-b-bbbb', name: 'Night', bg: '#101418',
 function sent() {
   return apiMock.mock.calls
     .filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
-    .map(([path, init]) => ({ path, ...sentChange(path, init) }))
+    .map(([path, init]) => sentChange(path as string, init as RequestInit))
 }
 
 /** Keeps the list as the server would: sets and deletes by id, and answers with what it kept. */
