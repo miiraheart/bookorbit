@@ -1,6 +1,6 @@
 import { WIKIPEDIA_FR_ORIGIN } from './discover.config';
 import { wikiFeedKey, type WikiPrize } from './discover-french.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { FeedEntry, FeedResult } from './discover-feeds';
 import type { TitleMatcher } from './discover-title-matcher';
 import { parseWikiPrize } from './parsers/wikipedia-prize.parser';

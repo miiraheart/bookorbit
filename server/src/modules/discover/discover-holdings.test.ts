@@ -9,7 +9,7 @@ import type { BookService } from '../book/book.service';
 import type { BookRequestService } from '../book-request/book-request.service';
 import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
-import { DiscoverChallengeError, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { holdingsOf } from './discover-holdings';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
 import { DiscoverItemsService } from './discover-items.service';

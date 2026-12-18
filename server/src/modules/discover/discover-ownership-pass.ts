@@ -1,6 +1,6 @@
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import type { DiscoverHoldingsRepository } from './discover-holdings.repository';
-import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { MatchStore } from './discover-title-matcher';
 import { parseAutocomplete } from './parsers/goodreads-autocomplete.parser';
 import { parseEditionFacts, type EditionFacts } from './parsers/goodreads-work.parser';

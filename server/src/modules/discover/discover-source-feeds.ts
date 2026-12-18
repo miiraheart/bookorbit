@@ -1,7 +1,7 @@
 import type { DiscoverChartCountry, DiscoverGenreTab, DiscoverPeriod, DiscoverTabKey } from '@bookorbit/types';
 
 import { DISCOVER_LISTS } from './discover-sources.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { stopIfChallenge, type FeedEntry, type FeedResult } from './discover-feeds';
 import { parsePopularByDate } from './parsers/goodreads-dated.parser';
 import { parseGenreMostRead } from './parsers/goodreads-genre.parser';
