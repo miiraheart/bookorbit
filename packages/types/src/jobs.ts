@@ -108,6 +108,9 @@ export interface JobExtra {
   estimate?: number;
   /** The language models an AI job was given, by name. */
   aiModels?: string[];
+  /** An open "complete" book's requests, so the page can follow their downloads live. */
+  ebookRequestId?: number;
+  audiobookRequestId?: number;
   /** A book request download: where its release came from and which client holds it. */
   route?: JobDownloadRoute;
 }
