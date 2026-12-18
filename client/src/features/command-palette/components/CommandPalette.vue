@@ -262,7 +262,7 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-[60] bg-scrim" />
       <DialogContent
-        class="fixed top-[12vh] left-1/2 z-[60] flex max-h-[min(76vh,46rem)] w-[min(42.5rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border bg-card text-foreground shadow-xl outline-none max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0"
+        class="fixed top-[12vh] left-1/2 z-[60] flex max-h-[min(76vh,46rem)] w-[min(42.5rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-(--overlay-dialog-radius) border border-(--overlay-dialog-edge) bg-(--overlay-dialog-fill) text-foreground shadow-(--overlay-dialog-shadow) outline-none max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0"
         @open-auto-focus="handleOpenAutoFocus"
       >
         <DialogTitle class="sr-only">{{ t('commandPalette.title') }}</DialogTitle>

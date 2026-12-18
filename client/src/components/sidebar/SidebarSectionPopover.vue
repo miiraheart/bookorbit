@@ -26,7 +26,7 @@ defineProps<{
         {{ formatCompactNumber(count) }}
       </span>
     </PopoverTrigger>
-    <PopoverContent side="right" align="start" :side-offset="8" class="w-72 border-(--shell-border) bg-(--shell-surface) p-1 shell-backdrop">
+    <PopoverContent side="right" align="start" :side-offset="8" class="w-72 border-(--nav-edge) bg-(--nav-fill) p-1 nav-backdrop">
       <slot />
     </PopoverContent>
   </Popover>

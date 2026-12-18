@@ -170,6 +170,19 @@
   --nav-shadow: var(--shell-shadow);
   --nav-blur: var(--shell-backdrop);
   --nav-radius: var(--shell-radius);
+  /* Overlays, by role: floating menus and popovers, sheets and toasts, dialogs. An appearance look overrides these. */
+  --overlay-float-fill: var(--popover);
+  --overlay-float-edge: var(--border);
+  --overlay-float-radius: calc(var(--radius) - 2px);
+  --overlay-float-shadow: var(--elevation-md);
+  --overlay-float-raised-shadow: var(--elevation-lg);
+  --overlay-sheet-fill: var(--background);
+  --overlay-sheet-edge: var(--border);
+  --overlay-sheet-shadow: var(--elevation-lg);
+  --overlay-dialog-fill: var(--card);
+  --overlay-dialog-edge: var(--border);
+  --overlay-dialog-radius: var(--radius);
+  --overlay-dialog-shadow: var(--elevation-xl);
 
   /* Accent glow behind the top of the main column (.shell-glow). --glow-band is the style's own reach and
      --glow-reach the user's multiplier on it, written on <html>. A texture keeps its tile size at any reach;
