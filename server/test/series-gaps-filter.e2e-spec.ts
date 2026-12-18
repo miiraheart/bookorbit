@@ -37,17 +37,32 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
   let reader!: TestUserSession;
   let admin!: TestUserSession;
 
-  const seriesIds = { gapped: 0, complete: 0, split: 0, shortOfTotal: 0, lone: 0 };
+  const seriesIds = {
+    gapped: 0,
+    complete: 0,
+    split: 0,
+    shortOfTotal: 0,
+    lone: 0,
+    prequelGapped: 0,
+    prequelComplete: 0,
+    paddedPrequel: 0,
+    prequelLastNumber: 0,
+    novellaLastNumber: 0,
+    novellaCount: 0,
+    paddedFirst: 0,
+    unsafeIndex: 0,
+    novellaManual: 0,
+  };
   const booksBySeries = new Map<number, number[]>();
   let gappedFirst = 0;
   let splitMiddle = 0;
 
   let inoSequence = 950_000;
 
-  async function createSeries(name: string, expectedBookCount: number | null = null): Promise<number> {
+  async function createSeries(name: string, expectedBookCount: number | null = null, expectedBookCountSource: string | null = null): Promise<number> {
     const [series] = await ctx.db
       .insert(schema.bookSeries)
-      .values({ name, normalizedName: `${name.toLowerCase()} ${randomUUID()}`, expectedBookCount })
+      .values({ name, normalizedName: `${name.toLowerCase()} ${randomUUID()}`, expectedBookCount, expectedBookCountSource })
       .returning({ id: schema.bookSeries.id });
     booksBySeries.set(series!.id, []);
     return series!.id;
@@ -151,6 +166,33 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
 
     seriesIds.lone = await createSeries('Lone');
     await seedBook(shelf, seriesIds.lone, 'Lone 2', '2');
+
+    seriesIds.prequelGapped = await createSeries('Prequel gapped', 4);
+    for (const index of ['0', '1', '2', '4']) await seedBook(shelf, seriesIds.prequelGapped, `Prequel gapped ${index}`, index);
+
+    seriesIds.prequelComplete = await createSeries('Prequel complete', 3);
+    for (const index of ['0', '1', '2']) await seedBook(shelf, seriesIds.prequelComplete, `Prequel complete ${index}`, index);
+
+    seriesIds.paddedPrequel = await createSeries('Padded prequel');
+    for (const index of ['0000000000', '1', '3']) await seedBook(shelf, seriesIds.paddedPrequel, `Padded prequel ${index}`, index);
+
+    seriesIds.prequelLastNumber = await createSeries('Prequel last number', 4, 'hardcover');
+    for (const index of ['0', '1', '2']) await seedBook(shelf, seriesIds.prequelLastNumber, `Prequel last number ${index}`, index);
+
+    seriesIds.novellaLastNumber = await createSeries('Novella last number', 3, 'hardcover');
+    for (const index of ['1', '2', '2.5']) await seedBook(shelf, seriesIds.novellaLastNumber, `Novella last number ${index}`, index);
+
+    seriesIds.novellaCount = await createSeries('Novella count', 4, 'amazon');
+    for (const index of ['1', '2', '2.5']) await seedBook(shelf, seriesIds.novellaCount, `Novella count ${index}`, index);
+
+    seriesIds.novellaManual = await createSeries('Novella manual count', 3, 'manual');
+    for (const index of ['1', '2', '2.5']) await seedBook(shelf, seriesIds.novellaManual, `Novella manual count ${index}`, index);
+
+    seriesIds.paddedFirst = await createSeries('Padded first');
+    for (const index of ['0000000001', '3']) await seedBook(shelf, seriesIds.paddedFirst, `Padded first ${index}`, index);
+
+    seriesIds.unsafeIndex = await createSeries('Unsafe index');
+    for (const index of ['1', '3', '99999999999999999999']) await seedBook(shelf, seriesIds.unsafeIndex, `Unsafe index ${index}`, index);
   });
 
   afterAll(async () => {
@@ -159,7 +201,16 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
 
   it('keeps the books of the series the Gaps tab lists, judged on the libraries the reader can see', async () => {
     const bookIds = await filteredBookIds(reader.accessToken, group(HAS_GAPS));
-    const expected = booksOf(seriesIds.gapped, seriesIds.split, seriesIds.shortOfTotal).filter((id) => id !== splitMiddle);
+    const expected = booksOf(
+      seriesIds.gapped,
+      seriesIds.split,
+      seriesIds.shortOfTotal,
+      seriesIds.prequelGapped,
+      seriesIds.paddedPrequel,
+      seriesIds.prequelLastNumber,
+      seriesIds.novellaLastNumber,
+      seriesIds.paddedFirst,
+    ).filter((id) => id !== splitMiddle);
 
     expect(bookIds).toEqual(expected);
     expect(seriesOfBooks(bookIds)).toEqual(await gapsTabSeriesIds(reader.accessToken));
@@ -168,13 +219,32 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
   it('lets a volume the asker can see fill the gap', async () => {
     const bookIds = await filteredBookIds(admin.accessToken, group(HAS_GAPS));
 
-    expect(bookIds).toEqual(booksOf(seriesIds.gapped, seriesIds.shortOfTotal));
+    expect(bookIds).toEqual(
+      booksOf(
+        seriesIds.gapped,
+        seriesIds.shortOfTotal,
+        seriesIds.prequelGapped,
+        seriesIds.paddedPrequel,
+        seriesIds.prequelLastNumber,
+        seriesIds.novellaLastNumber,
+        seriesIds.paddedFirst,
+      ),
+    );
     expect(seriesOfBooks(bookIds)).toEqual(await gapsTabSeriesIds(admin.accessToken));
   });
 
   it('judges a series on the library being browsed, as the Series page does for that library', async () => {
     const bookIds = await filteredBookIds(admin.accessToken, group(HAS_GAPS), shelf.libraryId);
-    const expected = booksOf(seriesIds.gapped, seriesIds.split, seriesIds.shortOfTotal).filter((id) => id !== splitMiddle);
+    const expected = booksOf(
+      seriesIds.gapped,
+      seriesIds.split,
+      seriesIds.shortOfTotal,
+      seriesIds.prequelGapped,
+      seriesIds.paddedPrequel,
+      seriesIds.prequelLastNumber,
+      seriesIds.novellaLastNumber,
+      seriesIds.paddedFirst,
+    ).filter((id) => id !== splitMiddle);
 
     expect(bookIds).toEqual(expected);
     expect(seriesOfBooks(bookIds)).toEqual(await gapsTabSeriesIds(admin.accessToken, shelf.libraryId));

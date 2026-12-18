@@ -108,6 +108,7 @@ describe('SeriesRepository', () => {
           unplacedCount: 1,
           unplacedReadCount: 0,
           expectedBookCount: 6,
+          expectedBookCountSource: 'hardcover',
           lastAddedAt: '2024-01-01',
         },
         {
@@ -159,6 +160,7 @@ describe('SeriesRepository', () => {
         unplacedCount: 1,
         unplacedReadCount: 0,
         expectedBookCount: 6,
+        expectedBookCountSource: 'hardcover',
         authors: ['Frank Herbert'],
         coverBookIds: [100, 101],
         lastAddedAt: '2024-01-01',
@@ -179,6 +181,7 @@ describe('SeriesRepository', () => {
         unplacedCount: 0,
         unplacedReadCount: 0,
         expectedBookCount: null,
+        expectedBookCountSource: null,
         authors: ['Isaac Asimov'],
         coverBookIds: [200],
         lastAddedAt: '2023-06-15',

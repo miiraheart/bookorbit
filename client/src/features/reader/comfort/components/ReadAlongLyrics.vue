@@ -10,6 +10,7 @@ import { decideFollow, followCause, type FollowAction, type WordBox } from '../l
 import { currentLineIndex, fragmentId, LYRICS_WORD_CLASS, mutedLyricsColor, type LyricsChapter } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 import ReadAlongLyricsLine from './ReadAlongLyricsLine.vue'
+import { useLyricsOwnInput } from '../composables/useLyricsOwnInput'
 
 const props = defineProps<{
   chapter: LyricsChapter | null
@@ -28,6 +29,10 @@ const props = defineProps<{
   highlightCss: string
   /** False when she lights whole sentences: the line is the sentence and no word is marked. */
   markWords: boolean
+  /** The page's own spacing and line limit, in em and characters; null keeps the font's own. */
+  letterSpacing: number | null
+  wordSpacing: number | null
+  maxLineChars: number | null
 }>()
 const emit = defineEmits<{ jump: [fragment: string]; toggleChrome: [] }>()
 const followPaused = defineModel<boolean>('followPaused', { default: false })
@@ -35,6 +40,7 @@ const followPaused = defineModel<boolean>('followPaused', { default: false })
 const { ct } = useComfortI18n()
 
 const scroller = ref<HTMLElement | null>(null)
+const ownInput = useLyricsOwnInput(scroller, followPaused)
 const { height: viewport } = useElementSize(scroller)
 
 const style = document.createElement('style')
@@ -64,6 +70,9 @@ const textStyle = computed(() => ({
   fontFamily: props.fontFamily ?? 'serif',
   fontSize: `clamp(16px, ${fontPx.value}px, 8vw)`,
   lineHeight: String(props.lineHeight),
+  ...(props.letterSpacing === null ? {} : { letterSpacing: `${props.letterSpacing}em` }),
+  ...(props.wordSpacing === null ? {} : { wordSpacing: `${props.wordSpacing}em` }),
+  ...(props.maxLineChars === null ? {} : { maxWidth: `min(${props.maxLineChars}ch, 100%)` }),
 }))
 const muted = computed(() => mutedLyricsColor(props.fg, props.bg))
 
@@ -100,17 +109,23 @@ function prefersReducedMotion(): boolean {
 }
 
 let pendingTop: number | null = null
+/** Where the view last moved itself to: a scroll that lands there is the voice's, not her drag. */
+let ownTop: number | null = null
 
 function scrollTo(el: HTMLElement, top: number, smooth: boolean) {
   const behavior = smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
   const native = typeof el.scrollTo === 'function'
   pendingTop = native && behavior === 'smooth' ? top : null
+  ownTop = top
   if (native) el.scrollTo({ top, behavior })
   else el.scrollTop = top
 }
 
 function handleScroll() {
-  if (pendingTop !== null && scroller.value && Math.abs(scroller.value.scrollTop - pendingTop) <= 1) pendingTop = null
+  const position = scroller.value?.scrollTop ?? 0
+  const ours = pendingTop !== null || (ownTop !== null && Math.abs(position - ownTop) <= 1)
+  if (pendingTop !== null && Math.abs(position - pendingTop) <= 1) pendingTop = null
+  if (!ours) ownInput.onScroll()
 }
 
 function handleScrollEnd() {
@@ -199,7 +214,11 @@ function rowClass(index: number): string {
 }
 
 function handleUserScroll() {
-  if (!followPaused.value) followPaused.value = true
+  ownInput.pauseFollow()
+}
+
+function handlePointerDown(event: PointerEvent) {
+  ownInput.onPointerDown(event)
 }
 
 function handleClick(event: MouseEvent) {
@@ -217,9 +236,10 @@ function handleClick(event: MouseEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter' && event.key !== ' ') return
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
+  if (ownInput.onScrollKey(event)) return
+  if (event.key !== 'Enter' && event.key !== ' ') return
   if (!fragment) return
   event.preventDefault()
   event.stopPropagation()
@@ -231,7 +251,11 @@ function handleKeydown(event: KeyboardEvent) {
 <template>
   <div
     ref="scroller"
-    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 sm:px-10"
+    tabindex="-1"
+    role="region"
+    :aria-label="ct('readAlong.lyricsView')"
+    data-reader-own-keys
+    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/55 sm:px-10"
     :style="{ background: bg, color: fg }"
     data-testid="read-along-lyrics"
     @click="handleClick"
@@ -240,6 +264,7 @@ function handleKeydown(event: KeyboardEvent) {
     @scrollend="handleScrollEnd"
     @wheel.passive="handleUserScroll"
     @touchmove.passive="handleUserScroll"
+    @pointerdown="handlePointerDown"
   >
     <div
       v-if="!chapter"

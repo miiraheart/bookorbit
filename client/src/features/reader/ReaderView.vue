@@ -54,8 +54,9 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
+import { spokenBlockOf } from './comfort/lib/comfort-css'
 import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
-import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
+import { fragmentId, lyricsHighlightCss, lyricsMarksWords, narratedElementIn } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
@@ -289,6 +290,7 @@ const {
   getVisibleRange,
   getBlockIndexForRange,
   highlightBlock,
+  blockStart,
   showResumeHighlightFromCfi,
   showResumeHighlightFromBlock,
   clearHighlight,
@@ -357,6 +359,7 @@ function applySavedTtsResumeHighlight() {
 // The most recently loaded chapter document, used to re-mark the resume sentence
 // after narration stops (foliate clears its own highlight on stop).
 let currentChapterDoc: Document | null = null
+let currentChapterSection: number | null = null
 
 // The sentence statically highlighted to show where narration will resume from.
 // Tracked so it can be cleared once foliate takes over highlighting on play.
@@ -372,26 +375,25 @@ function clearResumeNarrationHighlight() {
 // On (re)load, mark the saved resume sentence in the freshly loaded chapter so the
 // user can see where playback will pick up. No-op while narration is active -
 // foliate owns the highlight then.
-function showResumeNarrationHighlight(doc: Document) {
+function showResumeNarrationHighlight(doc: Document, section: number | null) {
   clearResumeNarrationHighlight()
   if (mediaOverlay.isActive.value) return
-  const saved = getCurrentNarrationPos()
-  const id = saved?.fragment.split('#')[1]
-  if (!id) return
-  const el = doc.getElementById(id)
+  const position = getCurrentNarrationPos()
+  const el = narratedElementIn(doc, position?.fragment, { docSection: section, section: position?.section })
   if (!el) return
   const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
   resumeNarrationHighlight = { el, cls }
 }
 
-function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
+function onChapterLoadHandler(doc: Document, viewEl: HTMLElement, section: number) {
   currentChapterDoc = doc
+  currentChapterSection = section
   setFoliateSource(doc, viewEl)
-  readerComfort.onChapterLoad(doc)
+  readerComfort.onChapterLoad(doc, section)
   if (getMediaOverlay()) {
     injectMediaOverlayHighlightCss(doc, mediaActiveClass.value)
-    showResumeNarrationHighlight(doc)
+    showResumeNarrationHighlight(doc, section)
   }
 }
 
@@ -614,7 +616,7 @@ watch([mediaOverlay.currentFragment, mediaOverlay.currentSectionIndex], ([fragme
 watch(
   () => mediaOverlay.isActive.value,
   (active, wasActive) => {
-    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc)
+    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc, currentChapterSection)
   },
 )
 
@@ -963,6 +965,12 @@ const readerComfort = useReaderComfort({
   applyLook: (partial) => void applyUpdate(partial),
   reapplyRenderer,
   goTo: (target) => goTo(target),
+  speech: {
+    active: () => isTtsActive.value,
+    playing: () => isTtsActive.value && playbackState.value === 'playing',
+    element: () =>
+      foliateReady.value && currentChapterIndex.value === sectionIndex.value ? spokenBlockOf(blockStart(currentBlockIndex.value)) : null,
+  },
 })
 
 const lyricsFontFamily = computed(() => {
@@ -1441,7 +1449,8 @@ onUnmounted(() => {
         </Transition>
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
-          :page-bg="activeMode.bg"
+          :page-bg="readerComfort.veilColour.value"
+          :page-fg="readerComfort.veilInk.value"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
         />
@@ -1462,6 +1471,9 @@ onUnmounted(() => {
         :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
         :highlight-css="lyricsHighlight"
         :mark-words="lyricsMarksWords(readerComfort.comfort.value)"
+        :letter-spacing="state.letterSpacing"
+        :word-spacing="state.wordSpacing"
+        :max-line-chars="readerComfort.comfort.value.maxLineChars"
         @jump="jumpToLyricsLine"
         @toggle-chrome="onMiddleTapHandler"
       />

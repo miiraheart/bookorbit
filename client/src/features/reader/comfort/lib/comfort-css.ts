@@ -1,5 +1,7 @@
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { readerTextAlignRule } from '../../epub/lib/book-alignment'
+import { DIV_PARAGRAPH_ATTRIBUTE, SEMANTIC_BLOCKS } from '../../epub/lib/text-blocks'
+import { HYPHENATED_TEXT, HYPHENS_OFF } from '../../epub/lib/reader-typography-css'
 import { BIONIC_CLASS, INERT_ATTRIBUTE } from './bionic'
 import { narrationHighlightCss, type NarrationHighlightInput } from './narration-highlight'
 
@@ -8,11 +10,8 @@ export const LINE_FOCUS_CURRENT_CLASS = 'bo-line-focus-current'
 const LINE_FOCUS_WITHIN_CLASS = 'bo-line-focus-within'
 /** On the body only while a block is current, so the rest of the page can never be dimmed alone. */
 const LINE_FOCUS_ON_CLASS = 'bo-line-focus-on'
-/** Marks a `div` that holds running text itself, for books whose paragraphs are divs. */
-const FOCUS_BLOCK_ATTRIBUTE = 'data-bo-focus-block'
 const COMFORT_STYLE_ID = 'bo-reader-comfort'
-const SEMANTIC_BLOCKS = 'p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, td, th'
-const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${FOCUS_BLOCK_ATTRIBUTE}]`
+const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${DIV_PARAGRAPH_ATTRIBUTE}]`
 
 export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'> {
   comfort: EpubComfortSettings
@@ -27,8 +26,10 @@ export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'
 
 function lineFocusRules(): string[] {
   const current = `.${LINE_FOCUS_CURRENT_CLASS}`
+  const dimmed = `:is(${FOCUS_BLOCKS}):not(${current}):not(.${LINE_FOCUS_WITHIN_CLASS})`
   return [
-    `body.${LINE_FOCUS_ON_CLASS} :is(${FOCUS_BLOCKS}):not(${current}):not(.${LINE_FOCUS_WITHIN_CLASS}):not(${current} *) { opacity: 0.3; }`,
+    // Opacity multiplies down the tree, so a block inside one already dimmed is left to its parent.
+    `body.${LINE_FOCUS_ON_CLASS} ${dimmed}:not(${current} *):not(${dimmed} *) { opacity: 0.3; }`,
     `body ${current} { opacity: 1 !important; }`,
     `@media (prefers-reduced-motion: no-preference) { body :is(${FOCUS_BLOCKS}) { transition: opacity 0.2s ease; } }`,
   ]
@@ -42,7 +43,7 @@ export function comfortCss(input: ComfortCssInput): string {
     `b.${BIONIC_CLASS}[${INERT_ATTRIBUTE}] { font-weight: bolder !important; font-style: inherit; color: inherit; background-color: transparent !important; }`,
   ]
   if (comfort.plainAlignment) {
-    rules.push(readerTextAlignRule(false), 'p, li, blockquote, dd { hyphens: manual !important; -webkit-hyphens: manual !important; }')
+    rules.push(readerTextAlignRule(false), `${HYPHENATED_TEXT} { ${HYPHENS_OFF} }`)
   } else if (input.largeText) {
     rules.push(readerTextAlignRule(false))
   }
@@ -83,25 +84,38 @@ export function focusBlockOf(node: Node | null): Element | null {
   return el?.closest(FOCUS_BLOCKS) ?? null
 }
 
-/** Lets the line focus work in books that set their paragraphs as plain divs. */
-export function markDivBlocks(doc: Document): void {
-  for (const div of Array.from(doc.body?.getElementsByTagName('div') ?? [])) {
-    if (div.hasAttribute(FOCUS_BLOCK_ATTRIBUTE) || div.querySelector(`${SEMANTIC_BLOCKS}, div`)) continue
-    if (div.textContent?.trim()) div.setAttribute(FOCUS_BLOCK_ATTRIBUTE, '')
-  }
+/**
+ * The block a spoken range starts in, for the aids to follow: the nearest block around it, or the
+ * element itself when it holds the text directly and no paragraph of its own.
+ */
+export function spokenBlockOf(node: Node | null): Element | null {
+  if (!node) return null
+  const block = focusBlockOf(node)
+  if (block) return block
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement
+  // An element that also holds paragraphs would light them too: then nothing is better than too much.
+  return el && !el.querySelector(FOCUS_BLOCKS) ? el : null
 }
 
 export function hasLineFocus(doc: Document): boolean {
   return doc.getElementsByClassName(LINE_FOCUS_CURRENT_CLASS).length > 0
 }
 
-/** In a scrolled view, the innermost block in the range that reaches the reading line at `y`. */
-export function blockAtLine(range: Range, y: number): Element | null {
+/**
+ * In a scrolled view, the innermost block in the range that reaches the reading line: a height `y`
+ * in horizontal text, a distance `x` from the right (vertical-rl) or the left (vertical-lr) in vertical text.
+ */
+export function blockAtLine(range: Range, line: { x: number; y: number }, writingMode = 'horizontal-tb'): Element | null {
   const root = range.commonAncestorContainer
   const doc = root.nodeType === 9 ? (root as Document) : root.ownerDocument
+  const reaches = (box: DOMRect) => {
+    if (writingMode === 'vertical-rl') return box.left <= line.x
+    if (writingMode === 'vertical-lr') return box.right >= line.x
+    return box.bottom >= line.y
+  }
   for (const el of Array.from(doc?.body?.querySelectorAll(FOCUS_BLOCKS) ?? [])) {
     if (el.querySelector(FOCUS_BLOCKS) || !range.intersectsNode(el)) continue
-    if (el.getBoundingClientRect().bottom >= y) return el
+    if (reaches(el.getBoundingClientRect())) return el
   }
   return firstBlockIn(range)
 }

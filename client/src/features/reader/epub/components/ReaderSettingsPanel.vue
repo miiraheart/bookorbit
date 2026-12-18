@@ -43,7 +43,15 @@ import { useComfortI18n } from '../../comfort/i18n'
 import { BUILTIN_READER_FONT_OPTIONS, type ReaderBuiltInFontOption } from '@/features/reader/shared/constants/font-options'
 import { formatFontFamilyLabel } from '@/features/reader/shared/lib/font-display'
 import { formatNumber } from '@/i18n/formatters'
-import { builtInVariants, closestVariant, familyVariants, fontVariantLabel, isSameVariant } from '@/features/reader/shared/lib/font-variants'
+import {
+  builtInVariants,
+  closestVariant,
+  comfortFontVariants,
+  drawnVariant,
+  familyVariants,
+  fontVariantLabel,
+  isSameVariant,
+} from '@/features/reader/shared/lib/font-variants'
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
 import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSegmentedControl.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
@@ -276,6 +284,9 @@ function setColumnGap(value: number) {
   emit('update', { gap: Math.round(value) / 100 })
 }
 
+/** Plain alignment from the reading aids sets text ragged and unhyphenated, whatever these two say. */
+const plainAlignmentHolds = computed(() => props.comfort?.plainAlignment === true)
+
 function setJustify(value: boolean) {
   emit('update', { justify: value })
 }
@@ -358,10 +369,9 @@ function isCustomFontSelected(family: FontFamily): boolean {
   return props.customFonts.isFontFamilySelected(family.name, props.state.fontFamily, family.scope)
 }
 
-const currentVariant = computed<FontVariant>(() => ({
-  weight: props.state.fontWeight,
-  style: props.state.fontStyle,
-}))
+const currentVariant = computed<FontVariant>(() =>
+  drawnVariant(props.state.fontFamily, { weight: props.state.fontWeight, style: props.state.fontStyle }),
+)
 
 /**
  * The styles the selected family offers. Built-in stacks have no file list to read, so
@@ -370,6 +380,8 @@ const currentVariant = computed<FontVariant>(() => ({
 const availableVariants = computed<FontNamedInstance[]>(() => {
   const customFonts = props.customFonts
   const selected = props.state.fontFamily
+  const comfort = comfortFontVariants(selected)
+  if (comfort) return comfort
   if (!customFonts || !isCustomFontCssFamily(selected)) return builtInVariants()
 
   const family = [...customFonts.visibleServerFamilies.value, ...customFonts.families.value].find((candidate) => candidate.cssFamilyName === selected)
@@ -400,9 +412,11 @@ function selectVariant(variant: FontVariant) {
  * style it does offer takes over.
  */
 function variantUpdateFor(variants: FontVariant[]): Partial<ReaderState> {
-  if (variants.some((variant) => isSameVariant(variant, currentVariant.value))) return {}
+  // The saved style, not the one shown: an easy-reading font may show a saved italic as upright.
+  const saved: FontVariant = { weight: props.state.fontWeight, style: props.state.fontStyle }
+  if (variants.some((variant) => isSameVariant(variant, saved))) return {}
 
-  const fallback = closestVariant(variants, currentVariant.value)
+  const fallback = closestVariant(variants, saved)
   return fallback ? { fontWeight: fallback.weight, fontStyle: fallback.style } : {}
 }
 
@@ -768,13 +782,24 @@ const stepperButtonClass =
 
           <div class="flex items-center justify-between gap-3">
             <span :id="justifyLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.justifyText') }}</span>
-            <ToggleSwitch :model-value="state.justify" :aria-labelledby="justifyLabelId" @update:model-value="setJustify" />
+            <ToggleSwitch
+              :model-value="state.justify && !plainAlignmentHolds"
+              :disabled="plainAlignmentHolds"
+              :aria-labelledby="justifyLabelId"
+              @update:model-value="setJustify"
+            />
           </div>
 
           <div class="flex items-center justify-between gap-3">
             <span :id="hyphenationLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.hyphenation') }}</span>
-            <ToggleSwitch :model-value="state.hyphenate" :aria-labelledby="hyphenationLabelId" @update:model-value="setHyphenate" />
+            <ToggleSwitch
+              :model-value="state.hyphenate && !plainAlignmentHolds"
+              :disabled="plainAlignmentHolds"
+              :aria-labelledby="hyphenationLabelId"
+              @update:model-value="setHyphenate"
+            />
           </div>
+          <p v-if="plainAlignmentHolds" class="text-xs leading-snug text-muted-foreground">{{ ct('aids.plainAlignmentHolds') }}</p>
         </div>
       </details>
 

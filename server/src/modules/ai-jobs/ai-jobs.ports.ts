@@ -56,6 +56,7 @@ export const AI_ERROR_CODES = [
   'provider-down',
   'invalid-json',
   'too-long',
+  'reasoning-overrun',
   'bad-request',
   'cancelled',
   'quota',
