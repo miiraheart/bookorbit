@@ -43,6 +43,10 @@ flock -n 7 || { echo "a gate of $SHA is already running"; exit 2; }
 git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUSTED" || { echo "cannot read $LIVE_BRANCH from GitHub"; exit 2; }
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
+# The live-branch check comes from live too, like gate.sh: a branch cut before it existed is still judged by it,
+# and it still fails such a branch where that branch writes the live branch out, until live is merged in.
+CHECK_SH="$LOGS/$SHA.check-live-branch.sh"
+git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/check-live-branch.sh" > "$CHECK_SH" 2>/dev/null || CHECK_SH=""
 
 # The listed upstream failures this runner may skip or waive: those whose file in the judged commit is the file of
 # the upstream release tag. The mode column says which; an entry with any other mode gets nothing.
@@ -91,7 +95,8 @@ snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 
 # Runs in one heavy slot: the install, then the checks. $1 copy, $2 step logs, $3 store, $4 container name,
 # $5 user, $6 waivable files, $7 reviewed gate.sh, $8 install log, $9 skipped files, $10 reviewed list of upstream
-# failures, mounted over the copy's own so gate.sh checks and prints the reviewed entries. The install log is written
+# failures, mounted over the copy's own so gate.sh checks and prints the reviewed entries; $11 the reviewed
+# live-branch check, mounted the same way, or empty while live has none. The install log is written
 # by this host into a folder no container mounts, so the judged code cannot turn it into a link to another file before
 # it is read here.
 IN_SLOT='
@@ -105,13 +110,14 @@ docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_
 echo "[PASS] install from the lockfile"
 docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
+  ${11:+-v "${11}:$1/scripts/fork/check-live-branch.sh:ro"} \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
-  echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
+  echo "note: gate.sh, the live-branch check and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST"
+  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" "$CHECK_SH"
   code=$?
   verdict=FAIL
   if [ "$code" = 0 ]; then
