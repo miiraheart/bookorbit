@@ -79,6 +79,7 @@ const envSchema = z.object({
   FILE_WRITE_MAX_CONCURRENT_WRITES: z.coerce.number().int().positive().optional(),
   BULK_RUNS_MAX_CONCURRENT: z.coerce.number().int().positive().max(20).optional(),
   DJVU_MAX_CONCURRENT: z.coerce.number().int().positive().max(8).optional(),
+  BOOK_TEXT_MAX_CONCURRENT_WORKERS: z.coerce.number().int().positive().max(8).optional(),
   DJVU_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).optional(),
   DJVU_MAX_SOURCE_BYTES: z.coerce
     .number()

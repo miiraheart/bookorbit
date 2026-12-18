@@ -63,6 +63,11 @@ export const djvuConfig = registerAs('djvu', () => ({
   cacheBytes: parsePositiveInteger(process.env.DJVU_CACHE_BYTES, 64 * 1024 * 1024),
 }));
 
+/** Text workers (each a reader that may take over a gigabyte) running at once, across story guides, prints and levels. */
+export const bookTextConfig = registerAs('bookText', () => ({
+  maxConcurrentWorkers: parsePositiveInteger(process.env.BOOK_TEXT_MAX_CONCURRENT_WORKERS, 2),
+}));
+
 export const audiolessEpubConfig = registerAs('audiolessEpub', () => ({
   maxConcurrentBuilds: parsePositiveInteger(process.env.AUDIOLESS_EPUB_MAX_CONCURRENT_BUILDS, 2),
   maxSourceEntries: parsePositiveInteger(process.env.AUDIOLESS_EPUB_MAX_SOURCE_ENTRIES, 50_000),
