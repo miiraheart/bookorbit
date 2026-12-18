@@ -1,21 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, h, ref } from 'vue'
 import type { ReadAlongBookStatesResponse } from '@bookorbit/types'
 
-const auth = vi.hoisted(() => ({ user: null as unknown as import('vue').Ref<{ id: number } | null> }))
+const auth = vi.hoisted(() => ({
+  user: null as unknown as import('vue').Ref<{ id: number } | null>,
+  allowed: null as unknown as import('vue').Ref<boolean>,
+}))
 const api = vi.hoisted(() => ({ fetch: vi.fn<() => Promise<ReadAlongBookStatesResponse>>() }))
 
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({
-    hasPermission: () => true,
+    hasPermission: () => auth.allowed.value,
     isDemoRestrictedAccount: computed(() => false),
     userId: computed(() => auth.user.value?.id ?? null),
   }),
 }))
 vi.mock('../../api/read-along-pairs.api', () => ({ fetchReadAlongBookStates: api.fetch, onReadAlongPairWrite: () => undefined }))
 
-import { resetReadAlongBookStates, useReadAlongBookStates } from '../useReadAlongBookStates'
+import { READ_ALONG_BOOK_STATES_REFRESH_MS, resetReadAlongBookStates, useReadAlongBookStates } from '../useReadAlongBookStates'
 
 function mountStates() {
   let states!: ReturnType<typeof useReadAlongBookStates>
@@ -34,6 +37,7 @@ describe('useReadAlongBookStates', () => {
   beforeEach(() => {
     resetReadAlongBookStates()
     auth.user = ref({ id: 1 })
+    auth.allowed = ref(true)
     api.fetch.mockReset()
   })
 
@@ -81,5 +85,48 @@ describe('useReadAlongBookStates', () => {
 
     expect(api.fetch).toHaveBeenCalledTimes(2)
     expect(second.states().stateOf(20)).toBe('paired')
+  })
+
+  describe('when the read-along right changes after the page opened', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('starts loading and refreshing once the right is given', async () => {
+      vi.useFakeTimers()
+      auth.allowed.value = false
+      api.fetch.mockResolvedValue({ states: { 10: 'ready' }, both: [], pairWith: {} })
+      const view = mountStates()
+      await flushPromises()
+      expect(api.fetch).not.toHaveBeenCalled()
+
+      auth.allowed.value = true
+      await flushPromises()
+      expect(api.fetch).toHaveBeenCalledTimes(1)
+      expect(view.states().stateOf(10)).toBe('ready')
+
+      await vi.advanceTimersByTimeAsync(READ_ALONG_BOOK_STATES_REFRESH_MS)
+      expect(api.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('stops refreshing once the right is taken away, and after the page closes', async () => {
+      vi.useFakeTimers()
+      api.fetch.mockResolvedValue({ states: {}, both: [], pairWith: {} })
+      const view = mountStates()
+      await flushPromises()
+      expect(api.fetch).toHaveBeenCalledTimes(1)
+
+      auth.allowed.value = false
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(READ_ALONG_BOOK_STATES_REFRESH_MS * 2)
+      expect(api.fetch).toHaveBeenCalledTimes(1)
+
+      auth.allowed.value = true
+      await flushPromises()
+      view.wrapper.unmount()
+      const calls = api.fetch.mock.calls.length
+      await vi.advanceTimersByTimeAsync(READ_ALONG_BOOK_STATES_REFRESH_MS * 2)
+      expect(api.fetch).toHaveBeenCalledTimes(calls)
+    })
   })
 })
