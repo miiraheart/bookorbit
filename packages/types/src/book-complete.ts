@@ -64,9 +64,9 @@ export interface BulkRequestPreview {
   autoApproved: boolean;
   /** Formats that would be asked for. */
   toRequest: number;
-  /** Formats somebody already asked for, which would be joined instead. */
-  joined: number;
-  /** Formats already on the shelf. */
+  /** Formats somebody already asked for: not asked again, and not joined. */
+  alreadyAsked: number;
+  /** Formats already on the shelf (`certain`), or that may be (not `certain`): neither is asked for, and a "complete" links only a certain copy. */
   onShelf: BulkRequestPreviewCopy[];
 }
 

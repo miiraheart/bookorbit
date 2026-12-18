@@ -95,7 +95,7 @@ function setup() {
 
 describe('BulkRequestDock', () => {
   beforeEach(() => {
-    mockPreview.mockResolvedValue({ books: 2, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 4, joined: 0, onShelf: [] })
+    mockPreview.mockResolvedValue({ books: 2, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 4, alreadyAsked: 0, onShelf: [] })
     vi.useFakeTimers()
     mockCreate.mockReset()
     mockFetch.mockReset()

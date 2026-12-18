@@ -18,7 +18,7 @@ import { createBulkRequest, fetchBulkRequest, previewBulkRequest } from '../api/
 const mockCreate = vi.mocked(createBulkRequest)
 const mockFetch = vi.mocked(fetchBulkRequest)
 const mockPreview = vi.mocked(previewBulkRequest)
-const PREVIEW: BulkRequestPreview = { books: 1, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 2, joined: 0, onShelf: [] }
+const PREVIEW: BulkRequestPreview = { books: 1, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 2, alreadyAsked: 0, onShelf: [] }
 
 /** Sends, waits for the confirm dialog, then answers it. */
 async function sendAnswered(run: ReturnType<typeof useBulkRequestRun>, action: BulkRequestAction, answer: boolean): Promise<boolean> {

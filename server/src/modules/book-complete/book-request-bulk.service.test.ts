@@ -143,7 +143,7 @@ describe('BookRequestBulkService', () => {
       formats: ['ebook', 'audiobook'],
       autoApproved: true,
       toRequest: 3,
-      joined: 1,
+      alreadyAsked: 1,
       onShelf: [
         { key: 'Owned', title: 'Owned', mediaKind: 'audiobook', bookId: 40, certain: true },
         { key: 'Maybe', title: 'Maybe', mediaKind: 'ebook', bookId: 41, certain: false },

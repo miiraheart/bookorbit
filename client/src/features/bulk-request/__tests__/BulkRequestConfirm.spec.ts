@@ -9,7 +9,7 @@ const SLOT = { template: '<div><slot /></div>' }
 const stubs = { DialogRoot: SLOT, DialogPortal: SLOT, DialogOverlay: true, DialogContent: SLOT, DialogTitle: SLOT, DialogDescription: SLOT }
 
 function preview(overrides: Partial<BulkRequestPreview> = {}): BulkRequestPreview {
-  return { books: 3, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 4, joined: 0, onShelf: [], ...overrides }
+  return { books: 3, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 4, alreadyAsked: 0, onShelf: [], ...overrides }
 }
 
 function render(confirmation: BulkRequestConfirmation) {
@@ -24,13 +24,13 @@ describe('BulkRequestConfirm', () => {
     expect(text).toContain('They wait for approval before any search starts.')
   })
 
-  it('says when they skip approval and go straight to search and download, and names requests joined', () => {
-    const text = render({ action: 'ebook', items: [], preview: preview({ autoApproved: true, formats: ['ebook'], joined: 2 }) }).text()
+  it('says when they skip approval and go straight to search and download, and names formats someone already asked for', () => {
+    const text = render({ action: 'ebook', items: [], preview: preview({ autoApproved: true, formats: ['ebook'], alreadyAsked: 2 }) }).text()
     expect(text).toContain('They skip approval: search and download start at once.')
-    expect(text).toContain('2 already asked for by someone: you join those requests.')
+    expect(text).toContain('2 already asked for by someone, so not asked again.')
   })
 
-  it('lists the books a complete links with a copy already on the shelf, marking the uncertain ones', () => {
+  it('lists the copies a complete links with apart from the ones that only may be this book, which it neither asks for nor links', () => {
     const wrapper = render({
       action: 'complete',
       items: [],
@@ -42,9 +42,12 @@ describe('BulkRequestConfirm', () => {
       }),
     })
     expect(wrapper.text()).toContain('Get 3 books complete?')
-    expect(wrapper.text()).toContain('Already on the shelf: these will be linked with the copy there.')
-    const rows = wrapper.findAll('[data-testid="bulk-confirm-on-shelf"] li').map((row) => row.text())
-    expect(rows).toEqual(['Circe (audiobook)', 'The Keep (ebook, may be this book: check it)'])
+    expect(wrapper.get('[data-testid="bulk-confirm-on-shelf"]').text()).toContain('Already on the shelf: these will be linked with the copy there.')
+    expect(wrapper.findAll('[data-testid="bulk-confirm-on-shelf"] li').map((row) => row.text())).toEqual(['Circe (audiobook)'])
+    expect(wrapper.get('[data-testid="bulk-confirm-maybe"]').text()).toContain(
+      'May already be on the shelf, so not asked for or linked: check these.',
+    )
+    expect(wrapper.findAll('[data-testid="bulk-confirm-maybe"] li').map((row) => row.text())).toEqual(['The Keep (ebook)'])
   })
 
   it('emits confirm and cancel', async () => {

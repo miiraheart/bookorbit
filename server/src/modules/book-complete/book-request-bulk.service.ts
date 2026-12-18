@@ -127,14 +127,14 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       formats: kinds,
       autoApproved: this.requests.canAutoApprove(user),
       toRequest: 0,
-      joined: 0,
+      alreadyAsked: 0,
       onShelf: [],
     };
     items.forEach((item, itemIndex) =>
       kinds.forEach((mediaKind, kindIndex) => {
         const skip = skipFromAvailability(mediaKind, availability[itemIndex * kinds.length + kindIndex]);
         if (!skip) preview.toRequest += 1;
-        else if (skip.reason === 'requested') preview.joined += 1;
+        else if (skip.reason === 'requested') preview.alreadyAsked += 1;
         else if (skip.bookId !== null) {
           preview.onShelf.push({ key: item.key, title: item.title, mediaKind, bookId: skip.bookId, certain: skip.reason === 'owned' });
         }

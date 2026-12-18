@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { BookRequestMediaKind } from '@bookorbit/types'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import type { BulkRequestConfirmation } from '../composables/useBulkRequestRun'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
@@ -30,9 +29,8 @@ const formatNames = computed(() => {
 
 const description = computed(() => (preview.value ? ct('requests', { count: preview.value.toRequest, formats: formatNames.value }) : ''))
 
-function shelfLine(kind: BookRequestMediaKind, certain: boolean): string {
-  return ct(certain ? 'shelfFormat' : 'shelfFormatMaybe', { format: ct(`kind.${kind}`) })
-}
+const certain = computed(() => preview.value?.onShelf.filter((copy) => copy.certain) ?? [])
+const maybe = computed(() => preview.value?.onShelf.filter((copy) => !copy.certain) ?? [])
 
 function handleConfirm() {
   emit('confirm')
@@ -56,12 +54,20 @@ function handleCancel() {
   >
     <div v-if="preview" class="mt-3 space-y-2 text-sm text-foreground" data-testid="bulk-confirm">
       <p>{{ preview.autoApproved ? ct('autoApproved') : ct('needsApproval') }}</p>
-      <p v-if="preview.joined > 0">{{ ct('joined', { count: preview.joined }) }}</p>
-      <div v-if="preview.onShelf.length > 0" data-testid="bulk-confirm-on-shelf">
+      <p v-if="preview.alreadyAsked > 0">{{ ct('alreadyAsked', { count: preview.alreadyAsked }) }}</p>
+      <div v-if="certain.length > 0" data-testid="bulk-confirm-on-shelf">
         <p>{{ complete ? ct('onShelfLinked') : ct('onShelfSkipped') }}</p>
         <ul class="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto ps-5 text-muted-foreground">
-          <li v-for="copy in preview.onShelf" :key="`${copy.key}-${copy.mediaKind}`" class="break-words">
-            {{ copy.title }} ({{ shelfLine(copy.mediaKind, copy.certain) }})
+          <li v-for="copy in certain" :key="`${copy.key}-${copy.mediaKind}`" class="break-words">
+            {{ copy.title }} ({{ ct(`kind.${copy.mediaKind}`) }})
+          </li>
+        </ul>
+      </div>
+      <div v-if="maybe.length > 0" data-testid="bulk-confirm-maybe">
+        <p>{{ complete ? ct('maybeOnShelfComplete') : ct('maybeOnShelf') }}</p>
+        <ul class="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto ps-5 text-muted-foreground">
+          <li v-for="copy in maybe" :key="`${copy.key}-${copy.mediaKind}`" class="break-words">
+            {{ copy.title }} ({{ ct(`kind.${copy.mediaKind}`) }})
           </li>
         </ul>
       </div>
