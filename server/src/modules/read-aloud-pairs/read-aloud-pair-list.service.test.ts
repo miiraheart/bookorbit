@@ -152,6 +152,11 @@ describe('ReadAloudPairListService.candidates', () => {
     expect((await service.candidates(2238, {}, EDITOR)).dismissedEbookBookIds).toEqual([2614]);
   });
 
+  it('says whether the caller may change the pair, so the sheet offers only what will be accepted', async () => {
+    expect((await setup().service.candidates(2238, {}, EDITOR)).canEdit).toBe(true);
+    expect((await setup({ editable: [] }).service.candidates(2238, {}, EDITOR)).canEdit).toBe(false);
+  });
+
   it('reports the stored pair', async () => {
     const { service } = setup();
     expect(await service.candidates(2254, {}, EDITOR)).toMatchObject({ pair: { ebookBookId: 2699 }, pairState: 'ok' });
@@ -229,10 +234,14 @@ describe('ReadAloudPairListService.pairedAudiobooks', () => {
 
   it('lists the audiobooks paired with an ebook and the read-along made from it', async () => {
     expect(await setup().service.pairedAudiobooks(2699, EDITOR)).toEqual({
-      audiobooks: [{ bookId: 2254, title: 'Empire of Silence', readAlongFileId: null }],
+      audiobooks: [{ bookId: 2254, title: 'Empire of Silence', readAlongFileId: null, canEdit: true }],
     });
     expect((await setup({ outputs: [output(26990)] }).service.pairedAudiobooks(2699, EDITOR)).audiobooks[0]!.readAlongFileId).toBe(9);
     expect((await setup({ outputs: [output(1)] }).service.pairedAudiobooks(2699, EDITOR)).audiobooks[0]!.readAlongFileId).toBeNull();
+  });
+
+  it('says for each audiobook whether the person may make its read-along', async () => {
+    expect((await setup({ editable: [] }).service.pairedAudiobooks(2699, EDITOR)).audiobooks[0]!.canEdit).toBe(false);
   });
 
   it('checks the ebook and leaves out audiobooks the user cannot open', async () => {

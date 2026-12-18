@@ -66,9 +66,22 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
   /** Waits for a refresh in flight, so a read right after a pair write sees it. */
   async forUser(user: RequestUser): Promise<ReadAlongBookStatesResponse> {
     if (this.running) await this.running;
-    const libraryIds = await this.libraries.findAccessibleLibraryIds(user);
+    const [libraryIds, editableIds] = await Promise.all([this.libraries.findAccessibleLibraryIds(user), this.libraries.findEditableLibraryIds(user)]);
     const [snapshot, visible] = await Promise.all([this.store.read(), this.files.visibleBookIds(user, libraryIds)]);
-    return readAlongStatesForUser(snapshot, visible);
+    const states = readAlongStatesForUser(snapshot, visible);
+    return this.offerablePairs(states, new Set(editableIds));
+  }
+
+  /** A book is offered for pairing only with an audiobook whose library this user may edit, as pairing needs. */
+  private async offerablePairs(states: ReadAlongBookStatesResponse, editableIds: ReadonlySet<number>): Promise<ReadAlongBookStatesResponse> {
+    const entries = Object.entries(states.pairWith);
+    if (entries.length === 0) return states;
+    const view = await this.index.forAll();
+    const editable = (audiobookId: number) => {
+      const libraryId = view.findAudio(audiobookId)?.libraryId;
+      return libraryId !== undefined && editableIds.has(libraryId);
+    };
+    return { ...states, pairWith: Object.fromEntries(entries.filter(([, audiobookId]) => editable(audiobookId))) };
   }
 
   private async drain(): Promise<void> {
