@@ -8,6 +8,7 @@
  * translated conflict was expected. Both shapes are checked here so neither can regress.
  */
 
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 
@@ -43,4 +44,31 @@ export function queryFailureReason(error: unknown): string | null {
 export function postgresErrorCode(error: unknown): string | null {
   const driverError = error instanceof DrizzleQueryError ? error.cause : error;
   return driverError instanceof DatabaseError ? (driverError.code ?? null) : null;
+}
+
+/** SQLSTATE classes and codes that say the database is out of reach, not that the query was wrong. */
+const OUTAGE_SQLSTATE = /^(08|53|57P0[1-3])/;
+/** Node socket and name lookup failures: the other end is down or unreachable. */
+const OUTAGE_SOCKET_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH']);
+/** The pg pool and client say these without a code when a connection drops or none can be had. */
+const OUTAGE_MESSAGES = [/connection terminated/i, /timeout exceeded when trying to connect/i, /connection refused/i];
+const OUTAGE_STATUSES = new Set<number>([HttpStatus.BAD_GATEWAY, HttpStatus.SERVICE_UNAVAILABLE, HttpStatus.GATEWAY_TIMEOUT]);
+
+/**
+ * Whether a failure says the database or a service the work needs is out of reach, rather than that
+ * something is wrong with the work itself. Work that failed this way can be tried again later as it
+ * is; counting it as the work's own failure would give up on it during an outage. The whole `cause`
+ * chain is read, since Drizzle and callers wrap the driver's error.
+ */
+export function isDependencyOutage(error: unknown): boolean {
+  for (let current: unknown = error, depth = 0; current && typeof current === 'object' && depth < 8; depth++) {
+    if (current instanceof HttpException && OUTAGE_STATUSES.has(current.getStatus())) return true;
+    if (current instanceof DatabaseError && OUTAGE_SQLSTATE.test(current.code ?? '')) return true;
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === 'string' && OUTAGE_SOCKET_CODES.has(code)) return true;
+    const message = (current as { message?: unknown }).message;
+    if (typeof message === 'string' && OUTAGE_MESSAGES.some((pattern) => pattern.test(message))) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
