@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import parity from './test-fixtures/level-parity.json';
 import { LexiconBuilder } from './lexicon-file';
-import { levelBand, measureProfile, profileText, rawTokens } from './level-measure';
+import { profileText, rawTokens } from '../story-guides/text/level-text';
+import { levelBand, measureProfile } from './level-measure';
 
 /** A generated word: letters only, so the tokenizer keeps it whole. Same as the generator's word(). */
 function word(index: number): string {

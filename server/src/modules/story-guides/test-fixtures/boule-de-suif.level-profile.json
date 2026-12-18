@@ -1,0 +1,20 @@
+{
+  "about": "book-level.py's epub reader and raw_tokens on this book with its head <title> elements removed, the one listed difference (the server reads section bodies only). headTitleTokens are what Python counts on top.",
+  "words": 39495,
+  "distinct": 7862,
+  "tokensSha256": "395ed3a940567eb7aaceb394c019ae80352fbc959fb9fb414ebe192a0b117b2e",
+  "sentenceWords": 39292,
+  "sentences": 2350,
+  "headTitleTokens": {
+    "Bombard": 1,
+    "Boule": 1,
+    "Bûche": 1,
+    "Cover": 1,
+    "Découverte": 1,
+    "La": 1,
+    "Suif": 1,
+    "TABLE": 1,
+    "de": 1,
+    "Épave": 1
+  }
+}

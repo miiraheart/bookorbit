@@ -1,5 +1,7 @@
 import type { CefrLevel } from '@bookorbit/types';
 
+import type { LevelProfile } from '../story-guides/text/book-text.service';
+
 /**
  * Measurer version 1: a port of `book-level.py` (raw_tokens, band, measure) that gives the same numbers
  * on the same text and word list, unrounded. Its known faults (curly apostrophes, invisible characters)
@@ -7,40 +9,11 @@ import type { CefrLevel } from '@bookorbit/types';
  */
 export const LEVEL_MEASURER_VERSION = 1;
 
-const WORD = /[A-Za-zÀ-ÖØ-öø-ÿŒœÆæ]+(?:[’'][A-Za-zÀ-ÖØ-öø-ÿŒœÆæ]+)*/gu;
-const ELISION = /^(?:l|d|j|n|s|c|m|t|qu|jusqu|lorsqu|puisqu|quoiqu)[’']/iu;
-const SENTENCE_END = /[.!?…]+/u;
-/** The characters Python's `str.split()` splits on (`str.isspace`), which differ from JS's `\s`. */
-const PYTHON_SPACE = new Set([
-  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
-  0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
-]);
-
-/** How many pieces Python's `text.split()` gives, without building them. */
-function pythonWordCount(text: string): number {
-  let count = 0;
-  let inWord = false;
-  for (const char of text) {
-    const space = PYTHON_SPACE.has(char.codePointAt(0)!);
-    if (!space && !inWord) count++;
-    inWord = !space;
-  }
-  return count;
-}
 const UPPER_FIRST = /^\p{Lu}/u;
 const NAME = '\u0000name';
 const UNKNOWN_RANK = 10 ** 9;
 const MIN_WORDS = 1500;
 const WORDS_PER_PAGE = 250;
-
-/** What a book's text gives the measure: its words with their counts, case kept, and sentence lengths. */
-export interface LevelProfile {
-  words: number;
-  /** Each token as written (case kept), and how many times it occurs. */
-  tokens: Map<string, number>;
-  sentenceWords: number;
-  sentences: number;
-}
 
 export interface LevelWordList {
   forms: ReadonlyMap<string, string>;
@@ -63,33 +36,6 @@ export type LevelMeasure =
       pages: number;
       cefr: CefrLevel;
     };
-
-/** The word tokens of a text, each stripped of its leading elisions (l’, qu’, jusqu’…), as Python does. */
-export function rawTokens(text: string): string[] {
-  const tokens: string[] = [];
-  for (const match of text.matchAll(WORD)) {
-    let word = match[0];
-    for (let elision = ELISION.exec(word); elision; elision = ELISION.exec(word)) word = word.slice(elision[0].length);
-    if (word) tokens.push(word);
-  }
-  return tokens;
-}
-
-export function profileText(text: string): LevelProfile {
-  const tokens = new Map<string, number>();
-  const raw = rawTokens(text);
-  for (const token of raw) tokens.set(token, (tokens.get(token) ?? 0) + 1);
-  let sentenceWords = 0;
-  let sentences = 0;
-  for (const sentence of text.split(SENTENCE_END)) {
-    if (pythonWordCount(sentence) <= 1) continue;
-    const length = rawTokens(sentence).length;
-    if (length === 0) continue;
-    sentenceWords += length;
-    sentences++;
-  }
-  return { words: raw.length, tokens, sentenceWords, sentences };
-}
 
 /** The band from N95: up to 3000 B1, 5000 B1+, 8000 B2, 12000 B2+, then C1; never reaching 95% is C1+. */
 export function levelBand(n95: number | null): CefrLevel {
