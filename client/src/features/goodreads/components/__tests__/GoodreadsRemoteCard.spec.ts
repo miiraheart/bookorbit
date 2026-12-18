@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -78,9 +78,11 @@ describe('GoodreadsRemoteCard', () => {
 
   it('says what the page knows instead of Not in library, but never over a held copy or a request', () => {
     expect(mountCard({ pillLabel: 'Maybe in library' }).find('[data-testid="goodreads-remote-pill"]').text()).toBe('Maybe in library')
-    expect(mountCard({ row: row({ bookIds: [5] }), pillLabel: 'Maybe in library' }).find('[data-testid="goodreads-remote-pill"]').text()).toBe(
-      t('goodreads.inLibrary'),
-    )
+    expect(
+      mountCard({ row: row({ bookIds: [5] }), pillLabel: 'Maybe in library' })
+        .find('[data-testid="goodreads-remote-pill"]')
+        .text(),
+    ).toBe(t('goodreads.inLibrary'))
     const pending = { id: 4, status: 'pending' as const }
     expect(
       mountCard({ row: row({ request: pending, requests: { ebook: pending } }), pillLabel: 'Maybe in library' })
@@ -104,5 +106,63 @@ describe('GoodreadsRemoteCard', () => {
 
     expect(wrapper.find('[data-testid="goodreads-remote-label"]').text()).toContain('Le Petit Prince')
     expect(wrapper.findAllComponents({ name: 'GoodreadsRemoteMenu' })).toHaveLength(1)
+  })
+
+  describe('touch long-press', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    const overlay = (wrapper: ReturnType<typeof mountCard>) => wrapper.get('[data-testid="goodreads-remote-overlay"]')
+
+    async function longPress(wrapper: ReturnType<typeof mountCard>) {
+      await wrapper.get('.group').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+      await vi.advanceTimersByTimeAsync(500)
+      await wrapper.get('.group').trigger('pointerup', { pointerType: 'touch' })
+    }
+
+    it('reveals the hover panel on a held touch, so its buttons can be tapped, without opening the book', async () => {
+      const wrapper = mountCard({ showLabel: true })
+
+      expect(overlay(wrapper).classes()).toContain('pointer-events-none')
+      await longPress(wrapper)
+      await wrapper.get('[data-testid="goodreads-open"]').trigger('click')
+
+      expect(overlay(wrapper).classes()).toContain('opacity-100')
+      expect(overlay(wrapper).classes()).not.toContain('pointer-events-none')
+      expect(wrapper.emitted('open')).toBeUndefined()
+      await wrapper.get('[data-testid="goodreads-remote-info"]').trigger('click')
+      expect(wrapper.emitted('open')).toHaveLength(1)
+    })
+
+    it('closes the revealed panel on the next tap instead of opening the book', async () => {
+      const wrapper = mountCard()
+      await longPress(wrapper)
+      await wrapper.get('[data-testid="goodreads-open"]').trigger('click')
+
+      await wrapper.get('[data-testid="goodreads-open"]').trigger('click')
+
+      expect(overlay(wrapper).classes()).toContain('opacity-0')
+      expect(wrapper.emitted('open')).toBeUndefined()
+    })
+
+    it('ignores a mouse press and a finger that moves, as a scroll does', async () => {
+      const wrapper = mountCard()
+
+      await wrapper.get('.group').trigger('pointerdown', { pointerType: 'mouse' })
+      await vi.advanceTimersByTimeAsync(500)
+      await wrapper.get('.group').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+      await wrapper.get('.group').trigger('pointermove', { pointerType: 'touch', clientX: 10, clientY: 40 })
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(overlay(wrapper).classes()).toContain('opacity-0')
+    })
+
+    it('never reveals the panel while selecting', async () => {
+      const wrapper = mountCard({ selectionMode: true })
+
+      await longPress(wrapper)
+
+      expect(wrapper.find('[data-testid="goodreads-remote-overlay"]').exists()).toBe(false)
+    })
   })
 })
