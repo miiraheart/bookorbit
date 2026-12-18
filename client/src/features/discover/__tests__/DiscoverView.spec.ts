@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   fetchOverview: vi.fn<() => Promise<unknown>>(),
   fetchTab: vi.fn<(tab: string, lang: string) => Promise<unknown>>(),
   fetchBook: vi.fn<(id: string) => Promise<unknown>>(),
+  fetchBookDetails: vi.fn<(id: string) => Promise<unknown>>(),
   savePreferences: vi.fn<(preferences: unknown) => Promise<unknown>>(),
   fetchPreferences: vi.fn<() => Promise<unknown>>(),
   hideEntry: vi.fn<(kind: string, entry: { key: string; label: string }) => Promise<unknown>>(),
@@ -26,6 +27,7 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverOverview: mocks.fetchOverview,
   fetchDiscoverTab: mocks.fetchTab,
   fetchDiscoverBook: mocks.fetchBook,
+  fetchDiscoverBookDetails: mocks.fetchBookDetails,
   saveDiscoverPreferences: mocks.savePreferences,
   fetchDiscoverPreferences: mocks.fetchPreferences,
   hideDiscoverEntry: mocks.hideEntry,
@@ -244,6 +246,24 @@ describe('DiscoverView', () => {
     sheetStub!.vm.$emit('update:open', false)
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ tab: 'fantasy' })
+  })
+
+  it('shows the book at once, then fills in the details looked up after it', async () => {
+    let answer!: (details: unknown) => void
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'pending' }))
+    mocks.fetchBookDetails.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await render('/discover?book=1001')
+    const sheet = () => wrapper.find('[data-testid="discover-book-sheet"]')
+    expect(sheet().find('[data-testid="goodreads-detail-title"]').exists()).toBe(true)
+    expect(mocks.fetchBookDetails).toHaveBeenCalledWith('1001')
+
+    answer({
+      candidate: { provider: 'google', providerId: 'g1', title: 'Iron Flame', description: '<p>From Google</p>', pageCount: 600 },
+      detailStatus: 'fallback',
+    })
+    await flushPromises()
+    expect(sheet().find('[data-testid="goodreads-detail-facts"]').text()).toContain('600')
+    expect(sheet().html()).toContain('From Google')
   })
 
   it('says plainly when Goodreads gave no details, and tries again on asking', async () => {
