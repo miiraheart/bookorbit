@@ -157,8 +157,6 @@ const overlayOptions = computed<{ key: CardOverlayKey; label: string; hint: stri
   },
 ])
 
-// One book in three formats, so every style has something to fold; sample data like the placeholder books.
-
 const bookSpineOptions = computed<{ id: BookSpineOverlay; label: string; hint: string }[]>(() => [
   {
     id: 'off',
