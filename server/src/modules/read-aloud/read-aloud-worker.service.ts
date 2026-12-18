@@ -50,6 +50,7 @@ const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Failures a retry cannot fix; their work folder is removed instead of kept for the retry window. */
 const NOT_RETRYABLE = new Set<ReadAloudErrorCode>([
   'source_missing',
+  'requester_not_permitted',
   'source_changed',
   'invalid_source',
   'unsupported_language',

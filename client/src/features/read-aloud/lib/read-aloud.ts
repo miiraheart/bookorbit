@@ -130,6 +130,7 @@ const ERROR_KEYS: Record<ReadAloudErrorCode, string> = {
   worker_crashed: 'book.detail.files.readAloud.errors.job.worker_crashed',
   library_not_mounted: 'book.detail.files.readAloud.errors.job.library_not_mounted',
   source_missing: 'book.detail.files.readAloud.errors.job.source_missing',
+  requester_not_permitted: 'book.detail.files.readAloud.errors.job.requester_not_permitted',
   source_changed: 'book.detail.files.readAloud.errors.job.source_changed',
   invalid_source: 'book.detail.files.readAloud.errors.job.invalid_source',
   unsupported_language: 'book.detail.files.readAloud.errors.job.unsupported_language',

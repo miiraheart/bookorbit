@@ -81,6 +81,8 @@ export const READ_ALOUD_ERROR_CODES = [
   "worker_crashed",
   "library_not_mounted",
   "source_missing",
+  /** The account that asked for the job no longer holds the read-along right. */
+  "requester_not_permitted",
   "source_changed",
   "invalid_source",
   "unsupported_language",
