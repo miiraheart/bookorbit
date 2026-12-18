@@ -8,6 +8,7 @@ import { formatKeyName } from '@/features/book/lib/book-formats'
 import { splitExtension } from '@/features/book/lib/filename-stem'
 import type { FileGroup, TreeFile } from '@/features/book/composables/useBookFileTree'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import FileContentProblemBadge from '@/features/book/components/FileContentProblemBadge.vue'
 import FileFormatGlyph from './FileFormatGlyph.vue'
 import FileRoleBadge from './FileRoleBadge.vue'
 
@@ -226,6 +227,7 @@ function handleCopyPath(file: TreeFile) {
               <span class="row-stacked mt-1 hidden text-[11.5px] leading-none text-muted-foreground tabular-nums">{{ stackedMeta(file) }}</span>
             </span>
             <FileRoleBadge v-if="file.role !== 'content' && file.role !== 'primary'" :role="file.role" class="pointer-events-none relative" />
+            <FileContentProblemBadge v-if="file.contentProblem" :problem="file.contentProblem" class="pointer-events-none relative" />
             <span
               v-if="progressOf(file) > 0"
               class="pointer-events-none relative inline-flex h-[18px] shrink-0 items-center rounded-xs bg-primary/15 px-1.5 text-[9.5px] font-bold uppercase tracking-wider text-primary tabular-nums"

@@ -277,6 +277,9 @@ export type BookCard = {
   linked?: import("./book-link").BookCardLinkInfo;
 };
 
+/** What a file named as an EPUB really holds when it cannot be read as one. */
+export type BookFileContentProblem = "pdf" | "mobi" | "cut-off" | "not-epub";
+
 export type BookDetailFile = {
   fileHash?: string | null;
   contentVersion?: string;
@@ -289,6 +292,7 @@ export type BookDetailFile = {
   filename: string | null;
   durationSeconds: number | null;
   mediaOverlay?: EpubMediaOverlayCapability | null;
+  contentProblem?: BookFileContentProblem | null;
 };
 
 export type ProviderIds = Partial<Record<MetadataProviderKey, string | null>>;

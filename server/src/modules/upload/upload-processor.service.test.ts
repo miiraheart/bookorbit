@@ -261,6 +261,20 @@ describe('UploadProcessorService', () => {
     );
   });
 
+  it('stores what an imported EPUB really holds when it cannot be read as one', async () => {
+    mockStat.mockResolvedValueOnce({ ino: 42n, mtime: new Date('2024-01-01') } as Awaited<ReturnType<typeof stat>>);
+    vi.spyOn(service as unknown as { inspectMediaOverlayFields: () => Promise<unknown> }, 'inspectMediaOverlayFields').mockResolvedValueOnce({
+      mediaOverlayAvailable: false,
+      mediaOverlayDurationSeconds: null,
+      mediaOverlayCheckedAt: null,
+      contentProblem: 'mobi',
+    });
+
+    await service.createBookRecord(1, 2, '/folder', '/folder/book.epub', 'book/book.epub', 'epub', 12345);
+
+    expect(insertBookFilesValues).toHaveBeenCalledWith(expect.objectContaining({ mediaOverlayCheckedAt: null, contentProblem: 'mobi' }));
+  });
+
   it('preserves oversized MergerFS inode values in existing-book upserts', async () => {
     selectLimit.mockResolvedValueOnce([{ id: 99 }]);
     mockStat.mockResolvedValueOnce({ ino: 14351917807348929000n, mtime: new Date('2024-01-01') } as Awaited<ReturnType<typeof stat>>);

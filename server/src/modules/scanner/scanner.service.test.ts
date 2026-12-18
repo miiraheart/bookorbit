@@ -6,6 +6,10 @@ vi.mock('../reader/epub/epub-media-overlay-capability', async (importOriginal) =
   const actual = await importOriginal<typeof import('../reader/epub/epub-media-overlay-capability')>();
   return { ...actual, inspectEpubMediaOverlayFields: vi.fn(actual.inspectEpubMediaOverlayFields) };
 });
+vi.mock('../reader/epub/epub-file-inspection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../reader/epub/epub-file-inspection')>();
+  return { ...actual, inspectEpubFileFields: vi.fn(actual.inspectEpubFileFields) };
+});
 vi.mock('fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('fs/promises')>();
   return {
@@ -32,6 +36,7 @@ import { findBookCandidates, findLooseFileCandidates, buildSingleBookCandidate }
 import { computeFileHash } from './lib/hash';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields } from '../reader/epub/epub-file-inspection';
 import * as assembleBookCardsModule from '../book/utils/assemble-book-cards';
 
 const mockFindCandidates = findBookCandidates as MockedFunction<typeof findBookCandidates>;
@@ -40,6 +45,7 @@ const mockBuildSingleCandidate = buildSingleBookCandidate as MockedFunction<type
 const mockFingerprint = computeFileHash as MockedFunction<typeof computeFileHash>;
 const mockPathsReferToSameEntry = pathsReferToSameEntry as MockedFunction<typeof pathsReferToSameEntry>;
 const mockInspectMediaOverlayFields = vi.mocked(inspectEpubMediaOverlayFields);
+const mockInspectEpubFileFields = vi.mocked(inspectEpubFileFields);
 const mockReaddir = readdir as MockedFunction<typeof readdir>;
 const mockStat = stat as MockedFunction<typeof stat>;
 
@@ -1678,6 +1684,94 @@ describe('file identity resolution', () => {
       }),
     );
     expect(repo.createBookFile).not.toHaveBeenCalled();
+  });
+
+  it('stores what an unchanged EPUB really holds when it cannot be read as one', async () => {
+    mockInspectEpubFileFields.mockResolvedValueOnce({
+      mediaOverlayAvailable: false,
+      mediaOverlayDurationSeconds: null,
+      mediaOverlayCheckedAt: null,
+      contentProblem: 'pdf',
+    });
+    const mtime = new Date('2024-01-01T00:00:00Z');
+    const fileStat = makeFileStat({ absolutePath: '/library/Author/Book/book.epub', sizeBytes: 1024, mtime });
+    const repo = makeRepo({
+      findBookFilesByLibraryFolder: vi.fn().mockResolvedValue([makeBookFile({ mtime, sizeBytes: fileStat.sizeBytes, mediaOverlayCheckedAt: null })]),
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Author/Book', status: 'present' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Author/Book', [fileStat])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(repo.updateBookFile).toHaveBeenCalledWith(1, expect.objectContaining({ mediaOverlayCheckedAt: null, contentProblem: 'pdf' }));
+  });
+
+  it('does not inspect an unchanged EPUB again once its problem is stored', async () => {
+    const mtime = new Date('2024-01-01T00:00:00Z');
+    const fileStat = makeFileStat({ absolutePath: '/library/Author/Book/book.epub', sizeBytes: 1024, mtime });
+    const repo = makeRepo({
+      findBookFilesByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([makeBookFile({ mtime, sizeBytes: fileStat.sizeBytes, mediaOverlayCheckedAt: null, contentProblem: 'mobi' })]),
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Author/Book', status: 'present' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Author/Book', [fileStat])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(mockInspectEpubFileFields).not.toHaveBeenCalled();
+    expect(mockInspectMediaOverlayFields).not.toHaveBeenCalled();
+    expect(repo.updateBookFile).not.toHaveBeenCalledWith(1, expect.objectContaining({ contentProblem: expect.anything() }));
+  });
+
+  it('inspects an EPUB with a stored problem again once the file changes', async () => {
+    const fileStat = makeFileStat({ absolutePath: '/library/Author/Book/book.epub', sizeBytes: 2048, mtime: new Date('2024-02-01T00:00:00Z') });
+    const repo = makeRepo({
+      findBookFilesByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([makeBookFile({ sizeBytes: 1024, mediaOverlayCheckedAt: null, contentProblem: 'cut-off' })]),
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Author/Book', status: 'present' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Author/Book', [fileStat])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+    mockInspectMediaOverlayFields.mockResolvedValueOnce({
+      mediaOverlayAvailable: false,
+      mediaOverlayDurationSeconds: null,
+      mediaOverlayCheckedAt: new Date(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(repo.updateBookFile).toHaveBeenCalledWith(1, expect.objectContaining({ sizeBytes: 2048, contentProblem: null }));
   });
 
   it('updates path when inode matches a known file at a different path (renamed file)', async () => {

@@ -9329,6 +9329,20 @@
           "failed": "Write failed",
           "indexed": "{name} indexed",
           "indexedMany": "{count} {format} files indexed"
+        },
+        "contentProblem": {
+          "label": {
+            "pdf": "PDF inside",
+            "mobi": "Kindle file",
+            "cutOff": "Cut off",
+            "notEpub": "Not an EPUB"
+          },
+          "sentence": {
+            "pdf": "This file is named .epub but holds a PDF, so it cannot open as an EPUB. Rename it to .pdf or replace it with a real EPUB.",
+            "mobi": "This file is named .epub but holds a Kindle (MOBI) book, so it cannot open as an EPUB. Rename it to .mobi or replace it with a real EPUB.",
+            "cutOff": "This EPUB is cut off: its end is missing, so it cannot be opened. Download it again or replace it.",
+            "notEpub": "This file is named .epub but is not an EPUB, so it cannot be opened. Replace it with a real EPUB."
+          }
         }
       },
       "chapters": {

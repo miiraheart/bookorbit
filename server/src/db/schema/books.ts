@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { BookFileContentProblem } from '@bookorbit/types';
 import {
   type AnyPgColumn,
   bigint,
@@ -105,6 +106,8 @@ export const bookFiles = pgTable(
     mediaOverlayAvailable: boolean('media_overlay_available').notNull().default(false),
     mediaOverlayDurationSeconds: doublePrecision('media_overlay_duration_seconds'),
     mediaOverlayCheckedAt: timestamp('media_overlay_checked_at', { withTimezone: true }),
+    // Set when a file named as an EPUB cannot be read as one; an unchanged file with a problem is not inspected again.
+    contentProblem: varchar('content_problem', { length: 20 }).$type<BookFileContentProblem>(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

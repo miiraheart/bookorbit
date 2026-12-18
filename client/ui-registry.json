@@ -214,6 +214,7 @@
     "src/features/book/components/CoverMediumSwitch.vue",
     "src/features/book/components/CustomMetadataValueInput.vue",
     "src/features/book/components/DeleteBookDialog.vue",
+    "src/features/book/components/FileContentProblemBadge.vue",
     "src/features/book/components/FilterSummary.vue",
     "src/features/book/components/GridShapePicker.vue",
     "src/features/book/components/JumpRail.vue",

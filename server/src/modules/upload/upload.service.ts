@@ -41,7 +41,8 @@ import { type FiledSeriesVolume, RegexMetadataService } from '../metadata/regex/
 import { computeFileHash } from '../scanner/lib/hash';
 import { resolveExistingPathSpelling } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
-import { inspectEpubMediaOverlayFields, mediaOverlayCapabilityFromFields } from '../reader/epub/epub-media-overlay-capability';
+import { mediaOverlayCapabilityFromFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields } from '../reader/epub/epub-file-inspection';
 import { PathPolicyService } from '../path/path-policy.service';
 import { FORMATS_WITH_UNBOUNDED_METADATA_READS, MAX_BUFFERED_METADATA_BYTES } from '../../common/constants/upload.constants';
 import { UploadDestinationExistsError } from './upload-storage.service';
@@ -78,7 +79,7 @@ export class UploadService {
   }
 
   private async inspectMediaOverlayFields(absolutePath: string, format: string | null) {
-    return inspectEpubMediaOverlayFields(absolutePath, format, (err) => {
+    return inspectEpubFileFields(absolutePath, format, (err) => {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.warn(
         `[upload.media_overlay_capability] [fail] path="${sanitizeLogValue(absolutePath)}" errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - EPUB media-overlay inspection failed`,
@@ -445,6 +446,7 @@ export class UploadService {
       filename: basename(destination),
       durationSeconds: inserted.durationSeconds,
       mediaOverlay: mediaOverlayCapabilityFromFields({ format: inserted.format, ...mediaOverlayFields }),
+      contentProblem: mediaOverlayFields.contentProblem,
       bookStatus: finalStatus,
     };
   }

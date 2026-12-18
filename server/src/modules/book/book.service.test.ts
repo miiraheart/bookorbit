@@ -33,7 +33,8 @@ import { BookService } from './book.service';
 import { BookMetadataLockService } from '../book-metadata-lock/book-metadata-lock.service';
 import { readEpubAudioTimelineSeconds } from '../reader/epub/epub-audio-timeline';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
-import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
+import { inspectEpubFileFields } from '../reader/epub/epub-file-inspection';
+import { EMPTY_CONTENT_FILTER_RULES, type BookFileContentProblem } from '@bookorbit/types';
 
 vi.mock('fs/promises', async () => {
   const actual = await vi.importActual('fs/promises');
@@ -80,6 +81,11 @@ vi.mock('../reader/epub/epub-media-overlay-capability', async (importOriginal) =
   return { ...actual, inspectEpubMediaOverlayFields: vi.fn(actual.inspectEpubMediaOverlayFields) };
 });
 
+vi.mock('../reader/epub/epub-file-inspection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../reader/epub/epub-file-inspection')>();
+  return { ...actual, inspectEpubFileFields: vi.fn(actual.inspectEpubFileFields) };
+});
+
 const mockRm = rm as MockedFunction<typeof rm>;
 const mockStat = stat as MockedFunction<typeof stat>;
 const mockExtractEpubMetadata = extractEpubMetadata as MockedFunction<typeof extractEpubMetadata>;
@@ -91,6 +97,7 @@ const mockParseFb2File = parseFb2File as MockedFunction<typeof parseFb2File>;
 const mockParseMobiFile = parseMobiFile as MockedFunction<typeof parseMobiFile>;
 const mockParsePdfFile = parsePdfFile as MockedFunction<typeof parsePdfFile>;
 const mockInspectMediaOverlayFields = vi.mocked(inspectEpubMediaOverlayFields);
+const mockInspectEpubFileFields = vi.mocked(inspectEpubFileFields);
 const mockReadAudioTimelineSeconds = vi.mocked(readEpubAudioTimelineSeconds);
 
 function makeUser(overrides?: Partial<RequestUser>): RequestUser {
@@ -5687,7 +5694,12 @@ describe('BookService', () => {
 
     function mockReadAlongDetail(
       bookRepo: ReturnType<typeof makeService>['bookRepo'],
-      overlay: { mediaOverlayDurationSeconds: number | null; mediaOverlayCheckedAt: Date | null },
+      overlay: {
+        mediaOverlayDurationSeconds: number | null;
+        mediaOverlayCheckedAt: Date | null;
+        mediaOverlayAvailable?: boolean;
+        contentProblem?: BookFileContentProblem | null;
+      },
     ) {
       mockStat.mockResolvedValue({ size: 10, mtimeMs: 1_790_000_000_000.25 } as Awaited<ReturnType<typeof stat>>);
       bookRepo.findAudioTimeline.mockResolvedValue(null);
@@ -5768,6 +5780,41 @@ describe('BookService', () => {
           unavailableReason: null,
         }),
       );
+    });
+
+    it('records what an EPUB really holds when the book page finds it cannot be read as one', async () => {
+      const { service, bookRepo } = makeService();
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      mockReadAlongDetail(bookRepo, { mediaOverlayAvailable: false, mediaOverlayDurationSeconds: null, mediaOverlayCheckedAt: null });
+      mockInspectEpubFileFields.mockResolvedValueOnce({
+        mediaOverlayAvailable: false,
+        mediaOverlayDurationSeconds: null,
+        mediaOverlayCheckedAt: null,
+        contentProblem: 'pdf',
+      });
+
+      const result = await service.getDetail(31, makeUser());
+
+      expect(bookRepo.updateBookFile).toHaveBeenCalledWith(300, expect.objectContaining({ mediaOverlayCheckedAt: null, contentProblem: 'pdf' }));
+      expect(result.files.find((file) => file.id === 300)?.contentProblem).toBe('pdf');
+    });
+
+    it('shows a stored problem without opening the EPUB again', async () => {
+      const { service, bookRepo } = makeService();
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      mockReadAlongDetail(bookRepo, {
+        mediaOverlayAvailable: false,
+        mediaOverlayDurationSeconds: null,
+        mediaOverlayCheckedAt: null,
+        contentProblem: 'mobi',
+      });
+
+      const result = await service.getDetail(31, makeUser());
+
+      expect(mockInspectMediaOverlayFields).not.toHaveBeenCalled();
+      expect(bookRepo.updateBookFile).not.toHaveBeenCalled();
+      expect(result.files.find((file) => file.id === 300)?.contentProblem).toBe('mobi');
+      expect(result.files.find((file) => file.id === 301)?.contentProblem).toBeNull();
     });
 
     it.each([

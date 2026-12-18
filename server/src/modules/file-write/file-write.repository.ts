@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import type { WriteResult, WriteLogEntry } from '@bookorbit/types';
+import type { BookFileContentProblem, WriteResult, WriteLogEntry } from '@bookorbit/types';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
@@ -186,6 +186,7 @@ export class FileWriteRepository {
       mediaOverlayAvailable?: boolean;
       mediaOverlayDurationSeconds?: number | null;
       mediaOverlayCheckedAt?: Date | null;
+      contentProblem?: BookFileContentProblem | null;
     },
   ): Promise<void> {
     const updateFile = (db: Pick<Db, 'update'>) =>

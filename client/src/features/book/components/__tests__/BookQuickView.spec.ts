@@ -186,6 +186,28 @@ describe('BookQuickView', () => {
     expect(fetchMock).toHaveBeenCalledWith(42)
   })
 
+  it('labels a primary file named as an EPUB that holds a PDF', () => {
+    detailRef.value = makeDetail({
+      files: [
+        {
+          id: 11,
+          role: 'primary',
+          format: 'epub',
+          filename: 'book.epub',
+          sizeBytes: 1024,
+          absolutePath: '/books/book.epub',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          durationSeconds: null,
+          contentProblem: 'pdf',
+        },
+      ],
+    })
+
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    expect(wrapper.find('[data-slot="badge"]').text()).toBe('PDF inside')
+  })
+
   it('emits close and add-to-collection action from the add button', async () => {
     const wrapper = mount(BookQuickView, {
       props: {

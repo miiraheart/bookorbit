@@ -16,7 +16,13 @@ import type {
   TemporalJumpBucketPrecision,
   TemporalJumpBucketUnit,
 } from '@bookorbit/types';
-import type { BookCardLinkInfo, BookCardPublicRating, MetadataProviderKey, UnscopedBookRecommendation } from '@bookorbit/types';
+import type {
+  BookCardLinkInfo,
+  BookCardPublicRating,
+  BookFileContentProblem,
+  MetadataProviderKey,
+  UnscopedBookRecommendation,
+} from '@bookorbit/types';
 import {
   PLAIN_EPUB_FILTER_FORMAT,
   READ_ALONG_FORMAT_PRIORITY,
@@ -1748,6 +1754,7 @@ export class BookRepository {
           mediaOverlayAvailable: bookFiles.mediaOverlayAvailable,
           mediaOverlayDurationSeconds: bookFiles.mediaOverlayDurationSeconds,
           mediaOverlayCheckedAt: bookFiles.mediaOverlayCheckedAt,
+          contentProblem: bookFiles.contentProblem,
         })
         .from(bookFiles)
         .where(eq(bookFiles.bookId, id))
@@ -1899,6 +1906,7 @@ export class BookRepository {
       mediaOverlayAvailable?: boolean;
       mediaOverlayDurationSeconds?: number | null;
       mediaOverlayCheckedAt?: Date | null;
+      contentProblem?: BookFileContentProblem | null;
     },
   ): Promise<void> {
     await this.db

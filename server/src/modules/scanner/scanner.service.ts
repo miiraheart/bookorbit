@@ -60,7 +60,9 @@ import { directoriesOwnedElsewhere, foldersYieldingTo, owningRoot, type LibraryR
 import { ScannerRepository } from './scanner.repository';
 import { assembleBookCards } from '../book/utils/assemble-book-cards';
 import { LIBRARY_METADATA_PRECEDENCE_DEFAULT } from '../library/library.constants';
-import { inspectEpubMediaOverlayFields, type EpubMediaOverlayColumnFields } from '../reader/epub/epub-media-overlay-capability';
+import type { BookFileContentProblem } from '@bookorbit/types';
+import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields, type EpubFileInspectionFields } from '../reader/epub/epub-file-inspection';
 
 interface BookEntry {
   id: number;
@@ -81,6 +83,7 @@ interface FileByPathEntry {
   sortOrder: number | null;
   mediaOverlayAvailable: boolean;
   mediaOverlayCheckedAt: Date | null;
+  contentProblem: BookFileContentProblem | null;
   /** Absent when the caller did not load it, which leaves the stored role alone. */
   role?: string | null;
 }
@@ -452,6 +455,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sortOrder?: number | null;
       mediaOverlayAvailable?: boolean | null;
       mediaOverlayCheckedAt?: Date | null;
+      contentProblem?: BookFileContentProblem | null;
       role?: string | null;
     }>,
   ): ScanLookupMaps {
@@ -498,6 +502,7 @@ export class ScannerService implements OnApplicationBootstrap {
           sortOrder: f.sortOrder ?? null,
           mediaOverlayAvailable: f.mediaOverlayAvailable === true,
           mediaOverlayCheckedAt: f.mediaOverlayCheckedAt ?? null,
+          contentProblem: f.contentProblem ?? null,
           role: f.role,
         },
       ]),
@@ -523,12 +528,14 @@ export class ScannerService implements OnApplicationBootstrap {
   }
 
   private async inspectMediaOverlayFields(absolutePath: string, format: string | null) {
-    return inspectEpubMediaOverlayFields(absolutePath, format, (err) => {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.warn(
-        `[scanner.media_overlay_capability] [fail] path="${sanitizeLogValue(absolutePath)}" errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - EPUB media-overlay inspection failed`,
-      );
-    });
+    return inspectEpubFileFields(absolutePath, format, (err) => this.logMediaOverlayFailure(absolutePath, err));
+  }
+
+  private logMediaOverlayFailure(absolutePath: string, err: unknown): void {
+    const error = err instanceof Error ? err : new Error(String(err));
+    this.logger.warn(
+      `[scanner.media_overlay_capability] [fail] path="${sanitizeLogValue(absolutePath)}" errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - EPUB media-overlay inspection failed`,
+    );
   }
 
   private bufferBookForEmit(libraryId: number, bookId: number): void {
@@ -1509,6 +1516,7 @@ export class ScannerService implements OnApplicationBootstrap {
         sortOrder: f.sortOrder,
         mediaOverlayAvailable: f.mediaOverlayAvailable,
         mediaOverlayCheckedAt: f.mediaOverlayCheckedAt,
+        contentProblem: f.contentProblem,
         role: f.role,
       })),
     );
@@ -2184,7 +2192,9 @@ export class ScannerService implements OnApplicationBootstrap {
 
     await mapWithConcurrency(filesToRepair, MEDIA_OVERLAY_REPAIR_CONCURRENCY, async (file) => {
       try {
-        const fields = await this.inspectMediaOverlayFields(file.absolutePath, file.format);
+        const fields = await inspectEpubMediaOverlayFields(file.absolutePath, file.format, (err) =>
+          this.logMediaOverlayFailure(file.absolutePath, err),
+        );
         if (fields.mediaOverlayAvailable) await this.scannerRepo.updateBookFile(file.id, fields);
       } catch (err) {
         this.logger.warn(
@@ -3272,14 +3282,16 @@ export class ScannerService implements OnApplicationBootstrap {
     const roleUnchanged = byPath.role == null || byPath.role === role;
     let mediaOverlayAvailable = byPath.mediaOverlayAvailable;
     let mediaOverlayCheckedAt = byPath.mediaOverlayCheckedAt;
+    let contentProblem = byPath.contentProblem;
 
     if (sizeUnchanged && mtimeUnchanged && inoUnchanged && relPathUnchanged && !reassigned && sortOrderUnchanged && roleUnchanged) {
-      if (format?.toLowerCase() === 'epub' && byPath.mediaOverlayCheckedAt == null) {
+      if (format?.toLowerCase() === 'epub' && byPath.mediaOverlayCheckedAt == null && byPath.contentProblem == null) {
         const mediaOverlayFields = await this.inspectMediaOverlayFields(fileStat.absolutePath, format);
         await this.scannerRepo.updateBookFile(byPath.id, mediaOverlayFields);
         const mediaOverlayChanged = byPath.mediaOverlayAvailable !== mediaOverlayFields.mediaOverlayAvailable;
         byPath.mediaOverlayAvailable = mediaOverlayFields.mediaOverlayAvailable;
         byPath.mediaOverlayCheckedAt = mediaOverlayFields.mediaOverlayCheckedAt;
+        byPath.contentProblem = mediaOverlayFields.contentProblem;
         counts.updatedCount++;
         return { isNew: false, reassigned: false, changed: false, fileId: byPath.id, mediaOverlayChanged };
       }
@@ -3288,11 +3300,12 @@ export class ScannerService implements OnApplicationBootstrap {
 
     await waitForStability(fileStat.absolutePath, fileStat.mtime.getTime());
 
-    const mediaOverlayFields: Partial<EpubMediaOverlayColumnFields> =
+    const mediaOverlayFields: Partial<EpubFileInspectionFields> =
       !sizeUnchanged || !mtimeUnchanged || reassigned ? await this.inspectMediaOverlayFields(fileStat.absolutePath, format) : {};
     if ('mediaOverlayCheckedAt' in mediaOverlayFields) {
       mediaOverlayAvailable = mediaOverlayFields.mediaOverlayAvailable === true;
       mediaOverlayCheckedAt = mediaOverlayFields.mediaOverlayCheckedAt ?? null;
+      contentProblem = mediaOverlayFields.contentProblem ?? null;
     }
 
     const fileHash = !sizeUnchanged || !mtimeUnchanged ? await hashFile(fileStat.absolutePath) : byPath.fileHash;
@@ -3331,6 +3344,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sortOrder,
       mediaOverlayAvailable,
       mediaOverlayCheckedAt,
+      contentProblem,
       role,
     });
     if (fileStat.ino !== 0n) {
@@ -3399,6 +3413,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sortOrder,
       mediaOverlayAvailable: mediaOverlayFields.mediaOverlayAvailable,
       mediaOverlayCheckedAt: mediaOverlayFields.mediaOverlayCheckedAt,
+      contentProblem: mediaOverlayFields.contentProblem,
     });
     fileByIno.set(fileStat.ino, { id: byIno.id, bookId, absolutePath: fileStat.absolutePath, sizeBytes: fileStat.sizeBytes, mtime: fileStat.mtime });
     return {
@@ -3477,6 +3492,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sortOrder,
       mediaOverlayAvailable: mediaOverlayFields.mediaOverlayAvailable,
       mediaOverlayCheckedAt: mediaOverlayFields.mediaOverlayCheckedAt,
+      contentProblem: mediaOverlayFields.contentProblem,
     });
     fileByIno.set(fileStat.ino, {
       id: globalByIno.file.id,
@@ -3560,6 +3576,7 @@ export class ScannerService implements OnApplicationBootstrap {
           sortOrder,
           mediaOverlayAvailable: mediaOverlayFields.mediaOverlayAvailable,
           mediaOverlayCheckedAt: mediaOverlayFields.mediaOverlayCheckedAt,
+          contentProblem: mediaOverlayFields.contentProblem,
         });
         if (fileStat.ino !== 0n) {
           fileByIno.set(fileStat.ino, {
@@ -3632,6 +3649,7 @@ export class ScannerService implements OnApplicationBootstrap {
           sortOrder,
           mediaOverlayAvailable: mediaOverlayFields.mediaOverlayAvailable,
           mediaOverlayCheckedAt: mediaOverlayFields.mediaOverlayCheckedAt,
+          contentProblem: mediaOverlayFields.contentProblem,
         });
         if (fileStat.ino !== 0n) {
           fileByIno.set(fileStat.ino, {
@@ -3686,6 +3704,7 @@ export class ScannerService implements OnApplicationBootstrap {
           sortOrder: concurrent.file.sortOrder,
           mediaOverlayAvailable: concurrent.file.mediaOverlayAvailable,
           mediaOverlayCheckedAt: concurrent.file.mediaOverlayCheckedAt ?? null,
+          contentProblem: concurrent.file.contentProblem ?? null,
         },
         fileStat,
         format,
@@ -3711,6 +3730,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sortOrder,
       mediaOverlayAvailable: mediaOverlayFields.mediaOverlayAvailable,
       mediaOverlayCheckedAt: mediaOverlayFields.mediaOverlayCheckedAt,
+      contentProblem: mediaOverlayFields.contentProblem,
     });
     if (fileStat.ino !== 0n) {
       fileByIno.set(fileStat.ino, {

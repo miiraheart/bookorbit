@@ -8,6 +8,7 @@ import { formatColorVar } from '@/features/book/lib/format-colors'
 import type { TreeFile } from '@/features/book/composables/useBookFileTree'
 import type { BookFileWriteTargetSkipReason } from '@bookorbit/types'
 import { FILE_WRITE_SKIP_MESSAGE_KEYS } from '@/features/book/lib/file-write-targets'
+import { FILE_CONTENT_PROBLEM_KEYS } from '@/features/book/lib/file-content-problem'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import FileFormatGlyph from './FileFormatGlyph.vue'
@@ -38,6 +39,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const contentProblemSentence = computed(() => (props.file.contentProblem ? t(FILE_CONTENT_PROBLEM_KEYS[props.file.contentProblem].sentence) : null))
 
 const writeSkipLabel = computed(() => (props.writeSkipReason ? t(FILE_WRITE_SKIP_MESSAGE_KEYS[props.writeSkipReason]) : null))
 
@@ -144,6 +147,14 @@ function handleCopyPath() {
           </div>
         </div>
       </div>
+
+      <p
+        v-if="contentProblemSentence"
+        role="note"
+        class="rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-[12.5px] leading-snug text-destructive"
+      >
+        {{ contentProblemSentence }}
+      </p>
 
       <div class="flex h-[34px] items-center gap-2 rounded-lg border border-border bg-muted/40 px-2">
         <code class="path-tail min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground" :title="file.absolutePath">

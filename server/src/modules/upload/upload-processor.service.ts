@@ -25,7 +25,7 @@ import type { FiledSeriesVolume } from '../metadata/regex/regex-metadata.service
 import { ScannerService } from '../scanner/scanner.service';
 import { METADATA_AUDIO_FORMATS } from '../metadata/metadata-extraction.service';
 import { computeFileHash } from '../scanner/lib/hash';
-import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
+import { inspectEpubFileFields, type EpubFileInspectionFields } from '../reader/epub/epub-file-inspection';
 import { insertOrAdoptBookRow } from './raced-book-row';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -70,13 +70,10 @@ interface JoinedBook {
   formatPriority: string[];
 }
 
-interface MeasuredFile {
+interface MeasuredFile extends EpubFileInspectionFields {
   ino: bigint;
   mtime: Date;
   fileHash: string;
-  mediaOverlayAvailable: boolean;
-  mediaOverlayDurationSeconds: number | null;
-  mediaOverlayCheckedAt: Date | null;
 }
 
 const METADATA_FORMATS = new Set([
@@ -158,7 +155,7 @@ export class UploadProcessorService {
   }
 
   private async inspectMediaOverlayFields(absolutePath: string, format: string | null) {
-    return inspectEpubMediaOverlayFields(absolutePath, format, (err) => {
+    return inspectEpubFileFields(absolutePath, format, (err) => {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.warn(
         `[upload.processor.media_overlay_capability] [fail] path="${sanitizeLogValue(absolutePath)}" errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - EPUB media-overlay inspection failed`,
@@ -323,6 +320,7 @@ export class UploadProcessorService {
       mediaOverlayAvailable: measured.mediaOverlayAvailable,
       mediaOverlayDurationSeconds: measured.mediaOverlayDurationSeconds,
       mediaOverlayCheckedAt: measured.mediaOverlayCheckedAt,
+      contentProblem: measured.contentProblem,
     };
 
     const [existingBook] = await tx
