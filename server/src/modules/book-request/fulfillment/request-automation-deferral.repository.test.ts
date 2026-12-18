@@ -45,7 +45,9 @@ describe('RequestAutomationDeferralRepository', () => {
     const { repository, sent } = makeRepository();
     await repository.finish(7, '00000000-0000-4000-8000-000000000001');
     const { text, params } = sent();
-    expect(text).toMatch(/^delete from "request_automation_deferrals" where \("request_automation_deferrals"\."request_id" = \$1 and "request_automation_deferrals"\."claim_id" = \$2\)/);
+    expect(text).toMatch(
+      /^delete from "request_automation_deferrals" where \("request_automation_deferrals"\."request_id" = \$1 and "request_automation_deferrals"\."claim_id" = \$2\)/,
+    );
     expect(params).toEqual([7, '00000000-0000-4000-8000-000000000001']);
   });
 

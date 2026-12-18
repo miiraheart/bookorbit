@@ -87,9 +87,12 @@ describe('Work hold and deferral queries (e2e)', { timeout: 60_000 }, () => {
     await expect(db.update(schema.workHolds).set({ status: 'released' }).where(eq(schema.workHolds.id, first))).rejects.toMatchObject(
       refusedBy('work_holds_ended_chk'),
     );
-    await expect(db.update(schema.workHolds).set({ endedAt: sql`now()` }).where(eq(schema.workHolds.id, first))).rejects.toMatchObject(
-      refusedBy('work_holds_ended_chk'),
-    );
+    await expect(
+      db
+        .update(schema.workHolds)
+        .set({ endedAt: sql`now()` })
+        .where(eq(schema.workHolds.id, first)),
+    ).rejects.toMatchObject(refusedBy('work_holds_ended_chk'));
   });
 
   it('reads the active hold, acknowledges it once, and lets an admin lift it', async () => {
