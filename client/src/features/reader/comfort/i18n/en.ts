@@ -105,6 +105,7 @@ export const EN = {
     contrastOk: 'Text contrast {ratio}:1',
     contrastLow: 'Low contrast: {ratio}:1. Text needs at least 4.5:1 to stay easy to read.',
     limit: 'You can keep up to {count} themes.',
+    notSaved: 'Not saved: you already have {count} page colours. Delete one to keep {name}.',
     preview: 'The quick brown fox jumps over the lazy dog.',
   },
 }

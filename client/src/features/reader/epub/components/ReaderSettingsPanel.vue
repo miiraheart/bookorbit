@@ -180,10 +180,6 @@ function updateComfort(patch: Partial<EpubComfortSettings>) {
   emit('updateComfort', patch)
 }
 
-function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
-  updateComfort({ customThemes })
-}
-
 function applyPreset(id: ComfortPresetId) {
   emit('preset', id)
 }
@@ -520,14 +516,7 @@ const stepperButtonClass =
       <div class="border-b border-border px-4 py-3.5">
         <p :class="groupLabelClass">{{ t('reader.settings.pageColor') }}</p>
         <ReaderThemeGrid :theme-name="state.themeName" :is-dark="state.isDark" :custom-themes="comfort?.customThemes ?? []" @select="selectTheme" />
-        <CustomThemeEditor
-          v-if="comfort"
-          class="mt-3"
-          :custom-themes="comfort.customThemes"
-          :theme-name="state.themeName"
-          @save="saveCustomThemes"
-          @select="selectTheme"
-        />
+        <CustomThemeEditor v-if="comfort" class="mt-3" :theme-name="state.themeName" @select="selectTheme" />
       </div>
 
       <template v-if="!isFixedLayout">

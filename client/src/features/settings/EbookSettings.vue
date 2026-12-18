@@ -20,12 +20,13 @@ import {
 import { useReaderDefaultSettings } from '@/features/reader/shared/composables/useReaderSettings'
 import { useCustomFonts } from '@/features/reader/epub/composables/useCustomFonts'
 import { allBuiltInThemes, type Theme } from '@/features/reader/epub/constants/themes'
-import { customThemeToTheme, themeSelection } from '@/features/reader/comfort/lib/custom-themes'
+import { customThemeToTheme, shownThemeName, themeSelection } from '@/features/reader/comfort/lib/custom-themes'
 import { comfortPreset, type ComfortPresetId } from '@/features/reader/comfort/lib/presets'
 import { pickComfort } from '@/features/reader/comfort/lib/pick-comfort'
 import { useComfortI18n } from '@/features/reader/comfort/i18n'
 import ComfortAidsSettings from '@/features/reader/comfort/components/ComfortAidsSettings.vue'
 import CustomThemeEditor from '@/features/reader/comfort/components/CustomThemeEditor.vue'
+import { useCustomThemes } from '@/features/reader/comfort/composables/useCustomThemes'
 import ReadAlongSettings from '@/features/reader/comfort/components/ReadAlongSettings.vue'
 import { BUILTIN_READER_FONT_OPTIONS } from '@/features/reader/shared/constants/font-options'
 import { formatFontFamilyLabel } from '@/features/reader/shared/lib/font-display'
@@ -69,8 +70,11 @@ const { effective, load, update, reset } = useReaderDefaultSettings<EpubReaderSe
 const customFonts = useCustomFonts()
 const { ct } = useComfortI18n()
 
-const comfort = computed(() => pickComfort(effective.value))
+const customThemes = useCustomThemes()
+/** Page colours come from their own list, never from the copy the account defaults still carry. */
+const comfort = computed(() => ({ ...pickComfort(effective.value), customThemes: customThemes.themes.value }))
 const themes = computed<Theme[]>(() => [...allBuiltInThemes, ...comfort.value.customThemes.map(customThemeToTheme)])
+const chosenTheme = computed(() => shownThemeName(effective.value.themeName, comfort.value.customThemes))
 
 function selectTheme(theme: Theme) {
   update(themeSelection(theme))
@@ -78,10 +82,6 @@ function selectTheme(theme: Theme) {
 
 function updateComfort(patch: Partial<EpubComfortSettings>) {
   update(patch)
-}
-
-function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
-  updateComfort({ customThemes })
 }
 
 const inputNumber = (event: Event) => Number((event.target as HTMLInputElement).value)
@@ -331,6 +331,7 @@ watch(
 )
 
 onMounted(async () => {
+  void customThemes.load()
   await load()
   await customFonts.fetchAllFonts()
   fontCatalogLoaded.value = true
@@ -511,13 +512,13 @@ function setFixedLayoutSpreadNone() {
             v-for="theme in themes"
             :key="theme.name"
             class="flex flex-col items-center gap-1.5 group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
-            :aria-pressed="effective.themeName === theme.name"
+            :aria-pressed="chosenTheme === theme.name"
             data-theme-option
             @click="selectTheme(theme)"
           >
             <div
               class="relative w-full aspect-[4/3] rounded-lg overflow-hidden transition-all ring-2 ring-offset-2 ring-offset-card"
-              :class="effective.themeName === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
+              :class="chosenTheme === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
               :style="{
                 background: effective.isDark ? theme.dark.bg : theme.light.bg,
               }"
@@ -574,7 +575,7 @@ function setFixedLayoutSpreadNone() {
                 leave-to-class="opacity-0"
               >
                 <div
-                  v-if="effective.themeName === theme.name"
+                  v-if="chosenTheme === theme.name"
                   class="absolute bottom-[5px] right-[6px] w-4 h-4 rounded-full bg-primary flex items-center justify-center shadow"
                 >
                   <Check :size="9" class="text-primary-foreground" :stroke-width="3" />
@@ -583,19 +584,13 @@ function setFixedLayoutSpreadNone() {
             </div>
             <span
               class="text-xs font-medium transition-colors leading-none text-center"
-              :class="effective.themeName === theme.name ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'"
+              :class="chosenTheme === theme.name ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'"
             >
               {{ theme.label ?? t(theme.labelKey) }}
             </span>
           </button>
         </div>
-        <CustomThemeEditor
-          class="mt-4"
-          :custom-themes="comfort.customThemes"
-          :theme-name="effective.themeName"
-          @save="saveCustomThemes"
-          @select="update"
-        />
+        <CustomThemeEditor class="mt-4" :theme-name="effective.themeName" @select="update" />
       </div>
     </div>
 

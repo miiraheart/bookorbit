@@ -9,6 +9,8 @@ vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: 
 import { flushReaderSettingsSaves, resetReaderSettingsSavers } from '../../shared/lib/reader-settings-saver'
 import { json, sentChange } from '../../shared/lib/__tests__/fake-reader-server'
 import { resetCustomThemes, useCustomThemes } from '../composables/useCustomThemes'
+import { mount } from '@vue/test-utils'
+import CustomThemeEditor from '../components/CustomThemeEditor.vue'
 
 const PATH = '/api/v1/reader/custom-themes'
 const calm: CustomReaderTheme = { id: 't-a-aaaa', name: 'Calm', bg: '#f4efe4', fg: '#2b2620', link: '#1f5f8b', highlight: '#ffd54f' }
@@ -83,8 +85,13 @@ describe('custom page colours of the account', () => {
     await flushReaderSettingsSaves()
     expect(store.themes.value).toEqual([])
     expect(store.unsaved.value).toEqual([calm])
-    store.discardUnsaved(calm.id)
+    const editor = mount(CustomThemeEditor, { props: { themeName: 'default' } })
+    const row = editor.get('[data-unsaved-theme]')
+    expect(row.text()).toContain('Calm')
+    expect(row.text()).toContain('12')
+    await row.get('button').trigger('click')
     expect(store.unsaved.value).toEqual([])
+    editor.unmount()
   })
 
   it('keeps the list on this device only while settings do not sync', async () => {

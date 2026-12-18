@@ -6,12 +6,17 @@ import { formatNumber } from '@/i18n/formatters'
 import { canAddCustomTheme, customThemeName, customThemeToTheme, newCustomThemeId, themeSelection } from '../lib/custom-themes'
 import { contrastRatio, meetsTextContrast } from '../lib/contrast'
 import { useComfortI18n } from '../i18n'
+import { useCustomThemes } from '../composables/useCustomThemes'
 
-const props = defineProps<{ customThemes: readonly CustomReaderTheme[]; themeName: string }>()
+/** The account's custom page colours: one list, shared with every other place that shows it. */
+const props = defineProps<{ themeName: string }>()
 const emit = defineEmits<{
-  save: [themes: CustomReaderTheme[]]
   select: [patch: { themeName: string; isDark?: boolean }]
 }>()
+
+const store = useCustomThemes()
+const customThemes = computed(() => store.themes.value)
+const unsaved = computed(() => store.unsaved.value)
 
 const { ct } = useComfortI18n()
 
@@ -34,7 +39,7 @@ const canSave = computed(() => !!draft.value && draft.value.name.trim().length >
 function startNew() {
   isNew.value = true
   draft.value = {
-    id: newCustomThemeId(props.customThemes),
+    id: newCustomThemeId(customThemes.value),
     name: ct('customThemes.defaultName'),
     bg: '#f6f1e7',
     fg: '#2a2622',
@@ -57,10 +62,8 @@ function save() {
   const theme = draft.value
   if (!theme || !canSave.value) return
   const cleaned = { ...theme, name: theme.name.trim().slice(0, CUSTOM_THEME_NAME_MAX) }
-  const next = isNew.value
-    ? [...props.customThemes, cleaned]
-    : props.customThemes.map((existing) => (existing.id === cleaned.id ? cleaned : existing))
-  emit('save', next)
+  if (isNew.value) store.add(cleaned)
+  else store.edit(cleaned)
   emit('select', themeSelection(customThemeToTheme(cleaned)))
   draft.value = null
 }
@@ -70,11 +73,12 @@ function cancel() {
 }
 
 function remove(theme: CustomReaderTheme) {
-  emit(
-    'save',
-    props.customThemes.filter((existing) => existing.id !== theme.id),
-  )
+  store.remove(theme.id)
   if (props.themeName === customThemeName(theme.id)) emit('select', { themeName: 'default' })
+}
+
+function discard(theme: CustomReaderTheme) {
+  store.discardUnsaved(theme.id)
 }
 
 const iconButtonClass =
@@ -98,6 +102,18 @@ const iconButtonClass =
     <p v-if="!canAddCustomTheme(customThemes) && !draft" class="text-xs text-muted-foreground">
       {{ ct('customThemes.limit', { count: CUSTOM_THEMES_MAX }) }}
     </p>
+
+    <ul v-if="unsaved.length && !draft" class="space-y-1">
+      <li v-for="theme in unsaved" :key="theme.id" data-unsaved-theme class="flex items-center gap-2">
+        <span class="size-5 shrink-0 rounded border border-border" :style="{ background: theme.bg }" aria-hidden="true" />
+        <span class="min-w-0 flex-1 text-xs text-muted-foreground">{{
+          ct('customThemes.notSaved', { name: theme.name, count: CUSTOM_THEMES_MAX })
+        }}</span>
+        <button type="button" :class="iconButtonClass" :aria-label="ct('customThemes.remove', { name: theme.name })" @click="discard(theme)">
+          <Trash2 :size="15" aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
 
     <ul v-if="customThemes.length && !draft" class="space-y-1">
       <li v-for="theme in customThemes" :key="theme.id" class="flex items-center gap-2">
