@@ -40,6 +40,7 @@ const SAVED: Word = {
   notes: null,
   definition: null,
   occurrences: [],
+  occurrenceCount: 0,
   createdAt: '2026-12-11T10:00:00.000Z',
   updatedAt: '2026-12-11T10:00:00.000Z',
 }
