@@ -1,7 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { computed, defineComponent } from 'vue'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BookDetail, LinkedBookSummary, ReadAlongBookState } from '@bookorbit/types'
+import type { BookCard, BookDetail, LinkedBookSummary, ReadAlongBookState } from '@bookorbit/types'
 import { activateI18nLocale } from '@/i18n'
 
 import * as pairsApi from '../../api/read-along-pairs.api'
@@ -291,5 +291,55 @@ describe('BookReadAlongAction', () => {
     const wrapper = await render(book([EPUB]))
 
     expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
+  })
+
+  it('offers no step until the paired lookup answers, so an existing pair is never offered to pair again', async () => {
+    view.states = { 10: 'pairable' }
+    view.pairWith = { 10: 31 }
+    let answer: (value: { audiobooks: never[] }) => void = () => {}
+    api.fetchPairedAudiobooks.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const wrapper = mount(BookReadAlongAction, {
+      props: { book: book([EPUB]), invite: false },
+      global: { stubs: { RouterLink: RouterLinkStub, PairEbookSheet: PairEbookSheetStub } },
+    })
+    await flushPromises()
+    expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
+
+    answer({ audiobooks: [] })
+    await flushPromises()
+    expect(wrapper.get('[data-test="read-along-action"]').attributes('data-step')).toBe('pair')
+  })
+
+  it('shows no Pair mark when the person may not pair, since it would promise an action', async () => {
+    view.states = { 10: 'pairable' }
+    view.viewOnly = new Set([7])
+    const wrapper = await render({ ...book([M4B], [linked(41, 'ebook')]), libraryId: 7 })
+
+    expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="media-mark-read-along"]').exists()).toBe(false)
+  })
+
+  it('does not tell the page it navigates when a link opens in a new tab', async () => {
+    const wrapper = await render(book([M4B, { id: 3, format: 'epub', readAlong: true }]))
+
+    await wrapper.get('[data-test="read-along-action"]').trigger('click', { metaKey: true })
+    expect(wrapper.emitted('navigate')).toBeUndefined()
+    await wrapper.get('[data-test="read-along-action"]').trigger('click')
+    expect(wrapper.emitted('navigate')).toHaveLength(1)
+  })
+
+  it('names the audiobook of a Goodreads row in the pair sheet', async () => {
+    const cards = [
+      { id: 10, libraryId: 1, status: 'present', title: 'Circe', files: [{ id: 1, format: 'epub', role: 'content', sizeBytes: 1 }] },
+      { id: 22, libraryId: 2, status: 'present', title: 'Circe (Unabridged)', files: [{ id: 2, format: 'm4b', role: 'content', sizeBytes: 1 }] },
+    ] as unknown as BookCard[]
+    const wrapper = mount(BookReadAlongAction, {
+      props: { cards, invite: false },
+      global: { stubs: { RouterLink: RouterLinkStub, PairEbookSheet: PairEbookSheetStub } },
+    })
+    await flushPromises()
+    await wrapper.get('[data-test="read-along-action"]').trigger('click')
+
+    expect(wrapper.getComponent(PairEbookSheetStub).props()).toMatchObject({ bookId: 22, title: 'Circe (Unabridged)' })
   })
 })

@@ -43,13 +43,16 @@ const { step, stateRecord, reload } = useBookReadAlongAction(subject, inviteBook
 const sheetOpen = ref(false)
 /** The pair the sheet was opened for, kept while it is open even after pairing changes the step. */
 const sheetTarget = ref<{ audiobookId: number; preselect: PairTarget | null } | null>(null)
+const sheetTitle = computed(() => props.cards.find((card) => card.id === sheetTarget.value?.audiobookId)?.title ?? null)
 
 const label = (key: Parameters<typeof readAlongMarkKey>[0]) => t(readAlongMarkKey(key))
 const pairHint = computed(() => (step.value.kind === 'pair' && step.value.partner === 'ebook' ? label('pairHintEbook') : label('pairHintAudiobook')))
 const buttonClass =
   'flex h-9 w-full items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-function handleNavigate(): void {
+/** A click that opens the link in another tab or window leaves this view where it is. */
+function handleNavigate(event: MouseEvent): void {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
   emit('navigate')
 }
 
@@ -113,7 +116,7 @@ function handleRegenerate(bookId: number): void {
     v-if="sheetTarget"
     v-model:open="sheetOpen"
     :book-id="sheetTarget.audiobookId"
-    :title="null"
+    :title="sheetTitle"
     :preselect="sheetTarget.preselect"
     @changed="handleChanged"
     @regenerate="handleRegenerate"

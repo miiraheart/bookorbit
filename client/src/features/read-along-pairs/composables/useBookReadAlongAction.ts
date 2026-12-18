@@ -69,9 +69,11 @@ export function useBookReadAlongAction(subject: Ref<ReadAlongSubject>, inviteBoo
     return ebook && file ? { ebookBookId: ebook.id, ebookFileId: file.id } : null
   })
 
-  const { audiobooks: paired, reload } = usePairedAudiobooks(() =>
-    states.enabled.value && ebookOnly.value && !own.value ? ebookOnly.value.id : null,
-  )
+  const {
+    audiobooks: paired,
+    settled,
+    reload,
+  } = usePairedAudiobooks(() => (states.enabled.value && ebookOnly.value && !own.value ? ebookOnly.value.id : null))
 
   function stateOfRecords(): { state: ReadAlongBookState; record: ReadAlongRecord } | null {
     for (const record of records.value) {
@@ -90,6 +92,7 @@ export function useBookReadAlongAction(subject: Ref<ReadAlongSubject>, inviteBoo
 
   const step = computed<BookReadAlongStep>(() => {
     if (own.value) return { kind: 'open', to: readAlongReaderRoute(own.value.bookId, own.value.fileId) }
+    if (!settled.value) return { kind: 'none' }
 
     const ready = paired.value.find((audiobook) => audiobook.readAlongFileId !== null)
     if (ready) return { kind: 'open', to: readAlongReaderRoute(ready.bookId, ready.readAlongFileId!) }
@@ -117,8 +120,12 @@ export function useBookReadAlongAction(subject: Ref<ReadAlongSubject>, inviteBoo
     return { kind: 'none' }
   })
 
-  /** The record whose read-along state is worth showing when there is no step to take. */
-  const stateRecord = computed(() => (step.value.kind === 'none' ? (stateOfRecords()?.record ?? null) : null))
+  /** The record whose read-along state is worth showing when there is no step to take; "Pair" without a step would promise one. */
+  const stateRecord = computed(() => {
+    if (step.value.kind !== 'none' || !settled.value) return null
+    const known = stateOfRecords()
+    return known && known.state !== 'pairable' ? known.record : null
+  })
 
   return { step, stateRecord, reload }
 }

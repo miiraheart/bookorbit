@@ -84,7 +84,9 @@ const possiblyOwnedText = computed(() =>
   audio.value ? t('bookRequests.missingFormat.possiblyOwnedAudiobook') : t('bookRequests.missingFormat.possiblyOwnedEbook'),
 )
 
-function handleNavigate() {
+/** A click that opens the link in another tab or window leaves the view around it where it is. */
+function handleNavigate(event: MouseEvent) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
   emit('navigate')
 }
 

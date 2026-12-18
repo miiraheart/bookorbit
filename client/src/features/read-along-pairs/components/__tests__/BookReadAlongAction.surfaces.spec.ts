@@ -284,6 +284,15 @@ describe('the read-along step is the same from a book and from its copies', () =
     const fromCopies = await render({ cards: [narrated, AUDIO].map(asCard) })
 
     expect(fromCopies).toEqual({ step: 'open', to: reader(10, 1) })
-    expect(fromAudiobookPage.step).not.toBe('open')
+    expect(fromAudiobookPage).toEqual({ step: 'pair', audiobookId: 22, preselect: null })
+  })
+
+  it('pairs the same audiobook from the audiobook page, without the EPUB a linked edition cannot name', async () => {
+    expect(await render({ book: asDetail(AUDIO, [EBOOK]) })).toEqual({ step: 'pair', audiobookId: 22, preselect: null })
+    expect(await render({ cards: [EBOOK, AUDIO].map(asCard) })).toEqual({
+      step: 'pair',
+      audiobookId: 22,
+      preselect: { ebookBookId: 10, ebookFileId: 1 },
+    })
   })
 })

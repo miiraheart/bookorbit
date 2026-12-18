@@ -110,7 +110,7 @@ describe('GoodreadsDetailView', () => {
     expect(lookupGoodreadsBook).toHaveBeenCalledWith('55401')
   })
 
-  it('offers Get complete and the read-along step of the copies in the cover column, as the Discover sheet does', async () => {
+  it('offers Get complete in the cover column, and gives its read-along action only the row own copies', async () => {
     const { wrapper } = await mountAt('/goodreads/book/me/55401')
     const cover = wrapper.get('[data-testid="goodreads-detail-cover"]')
 

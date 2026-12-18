@@ -1186,7 +1186,7 @@ describe('DetailsTab cover surface', () => {
 
     const canCreate = { workerConfigured: true, eligible: true, reason: null, existingReadAlongs: [] }
 
-    it('offers a read-along in the book actions and in the sync row, and sends both to the Files tab', async () => {
+    it('offers a read-along in the book actions and in the sync row, the sync row sending to the Files tab', async () => {
       answerCapability(canCreate)
       const wrapper = mountDetails(makeBook({ files: [epub, m4b] }))
       await flushPromises()

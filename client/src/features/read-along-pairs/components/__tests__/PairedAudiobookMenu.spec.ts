@@ -75,15 +75,27 @@ describe('PairedAudiobookMenu', () => {
     expect(api.fetchPairedAudiobooks).not.toHaveBeenCalled()
   })
 
-  it('shares one lookup with every part showing the same ebook', async () => {
+  it('shares one lookup between parts that show the same ebook at once', async () => {
     api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe', readAlongFileId: 9001, canEdit: true }] })
     const first = mountMenu()
-    await flushPromises()
     const second = mountMenu()
     await flushPromises()
 
     expect(api.fetchPairedAudiobooks).toHaveBeenCalledTimes(1)
     expect(first.find('[data-testid="paired-audiobook-read-along"]').exists()).toBe(true)
     expect(second.find('[data-testid="paired-audiobook-read-along"]').exists()).toBe(true)
+  })
+
+  it('asks again when a part joins a load already shown, so a menu opened later is not stale', async () => {
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe', readAlongFileId: null, canEdit: true }] })
+    mountMenu()
+    await flushPromises()
+
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe', readAlongFileId: 9001, canEdit: true }] })
+    const later = mountMenu()
+    await flushPromises()
+
+    expect(api.fetchPairedAudiobooks).toHaveBeenCalledTimes(2)
+    expect(later.find('[data-testid="paired-audiobook-read-along"]').exists()).toBe(true)
   })
 })

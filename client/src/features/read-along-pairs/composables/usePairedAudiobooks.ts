@@ -7,6 +7,8 @@ interface SharedLoad {
   ebookBookId: number
   users: number
   audiobooks: ShallowRef<ReadAlongPairedAudiobook[]>
+  /** False until the first answer, so a caller never acts on an empty list it has not been given yet. */
+  settled: ShallowRef<boolean>
   inFlight: Promise<void> | null
   again: boolean
   stopListening: () => void
@@ -24,6 +26,7 @@ async function fetchInto(load: SharedLoad): Promise<void> {
       load.audiobooks.value = []
     }
   } while (load.again)
+  load.settled.value = true
 }
 
 function refresh(load: SharedLoad): Promise<void> {
@@ -60,11 +63,22 @@ export function usePairedAudiobooks(ebookBookId: () => number | null) {
     if (id === null) return
     let load = loads.get(id)
     if (!load) {
-      const created: SharedLoad = { ebookBookId: id, users: 0, audiobooks: shallowRef([]), inFlight: null, again: false, stopListening: () => {} }
+      const created: SharedLoad = {
+        ebookBookId: id,
+        users: 0,
+        audiobooks: shallowRef([]),
+        settled: shallowRef(false),
+        inFlight: null,
+        again: false,
+        stopListening: () => {},
+      }
       created.stopListening = onReadAlongPairWrite(() => void refresh(created))
       loads.set(id, created)
       void refresh(created)
       load = created
+    } else if (!load.inFlight) {
+      // Joining a settled load asks again: a read-along built since its answer fires no pair write.
+      void refresh(load)
     }
     load.users += 1
     current.value = load
@@ -75,6 +89,7 @@ export function usePairedAudiobooks(ebookBookId: () => number | null) {
 
   return {
     audiobooks: computed(() => current.value?.audiobooks.value ?? []),
+    settled: computed(() => current.value?.settled.value ?? true),
     reload: (): Promise<void> => (current.value ? refresh(current.value) : Promise.resolve()),
   }
 }
