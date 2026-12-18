@@ -27,7 +27,6 @@ function source(id: number, ref: string, overrides: Partial<GoodreadsSourceRow> 
     name: `List ${ref}`,
     nameLocked: false,
     own: false,
-    enabled: true,
     syncEngine: 'app',
     readingStateMode: 'off',
     baselineAt: null,

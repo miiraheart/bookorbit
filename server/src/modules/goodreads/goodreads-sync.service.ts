@@ -64,7 +64,7 @@ export class GoodreadsSyncService implements OnModuleInit {
 
   /** The sources of an account the app reads. */
   private async appSources(userId: number): Promise<GoodreadsSourceRow[]> {
-    return (await this.sources.sources(userId)).filter((source) => source.syncEngine === 'app' && source.enabled && source.kind === 'list');
+    return (await this.sources.sources(userId)).filter((source) => source.syncEngine === 'app' && source.kind === 'list');
   }
 
   /**
