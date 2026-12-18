@@ -94,6 +94,8 @@ const positionRows = computed(() => {
   return rows
 })
 
+const playerTitle = computed(() => currentBook.value?.title ?? t('reader.narration.fallbackTitle'))
+
 const lyricsOn = computed(() => controller.value?.comfort.value.readAlongLyrics ?? false)
 
 /** Picking a timer here also makes it the one each read-along starts with. */
@@ -146,7 +148,7 @@ function handleStop() {
   <Transition name="slide-up">
     <div
       v-if="isActive"
-      class="fixed z-50 left-1/2 -translate-x-1/2 w-[min(480px,calc(100vw-16px))] sm:w-[min(560px,calc(100vw-16px))] transition-[bottom] duration-300 motion-reduce:transition-none"
+      class="fixed z-50 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] max-w-[480px] sm:max-w-[600px] lg:max-w-[720px] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
     >
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
@@ -201,7 +203,7 @@ function handleStop() {
             :aria-expanded="showPanel"
             @click="togglePanel"
           >
-            <div class="text-sm font-medium truncate text-foreground">{{ currentBook?.title ?? t('reader.narration.fallbackTitle') }}</div>
+            <div class="text-sm font-medium truncate text-foreground" :title="playerTitle" data-testid="narration-title">{{ playerTitle }}</div>
             <div class="text-xs text-muted-foreground truncate">{{ t('reader.narration.meta', { speed: rate }) }}</div>
           </button>
 
