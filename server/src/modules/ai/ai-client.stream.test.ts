@@ -8,6 +8,7 @@ import { AiJobsBridge } from './ai-jobs-bridge.service';
 import type { AiLedgerRepository } from './ai-ledger.repository';
 import { createInMemoryAiQuota } from './testing/in-memory-ai-quota';
 import { AiLimiterService } from './ai-limiter';
+import type { AiModelLevels } from './ai-model-levels.service';
 import type { AiHttpOptions, AiHttpRequest, AiHttpResponse, AiHttpService, AiHttpStream } from './ai-network';
 import { defaultFeatureSettings, emptySlot, type AiSettingsService, type AiSettingsSnapshot } from './ai-settings.service';
 
@@ -96,6 +97,7 @@ function setup(options: { careful?: boolean } = {}) {
     new AiJobsBridge(),
     events,
     quota,
+    { levelsFor: () => Promise.resolve(null) } as unknown as AiModelLevels,
   );
   client.streamRetryDelaysMs = [1];
   return { client, snapshot, rows, sent, http, connections, budget, quotaRows, reply: (...next: (() => Opened)[]) => (replies = next) };

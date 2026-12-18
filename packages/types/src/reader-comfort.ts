@@ -35,8 +35,9 @@ function subsets(prefix: string, weight: string, style: "normal" | "italic"): Co
   ];
 }
 
-function latinOnly(prefix: string, weight: string, style: "normal" | "italic"): ComfortFontFile {
-  return { file: `${prefix}-${weight}-${style}.woff2`, weight, style, unicodeRange: LATIN };
+/** One file per style that carries Latin and Latin Extended letters together. */
+function wholeLatin(prefix: string, weight: string, style: "normal" | "italic"): ComfortFontFile {
+  return { file: `${prefix}-${weight}-${style}.woff2`, weight, style, unicodeRange: `${LATIN}, ${LATIN_EXT}` };
 }
 
 export const COMFORT_FONTS: readonly ComfortFont[] = [
@@ -47,10 +48,10 @@ export const COMFORT_FONTS: readonly ComfortFont[] = [
     label: "OpenDyslexic",
     licence: "OFL-1.1",
     files: [
-      latinOnly("opendyslexic", "400", "normal"),
-      latinOnly("opendyslexic", "700", "normal"),
-      latinOnly("opendyslexic", "400", "italic"),
-      latinOnly("opendyslexic", "700", "italic"),
+      wholeLatin("opendyslexic", "400", "normal"),
+      wholeLatin("opendyslexic", "700", "normal"),
+      wholeLatin("opendyslexic", "400", "italic"),
+      wholeLatin("opendyslexic", "700", "italic"),
     ],
   },
   {
@@ -83,7 +84,10 @@ export const COMFORT_FONT_BASE_PATH = "/fonts/comfort";
 
 export function findComfortFont(fontFamily: string | null | undefined): ComfortFont | null {
   if (!fontFamily) return null;
-  const first = fontFamily.split(",")[0]?.trim().replace(/^['"]|['"]$/g, "");
+  const first = fontFamily
+    .split(",")[0]
+    ?.trim()
+    .replace(/^['"]|['"]$/g, "");
   return COMFORT_FONTS.find((font) => font.family === first) ?? null;
 }
 

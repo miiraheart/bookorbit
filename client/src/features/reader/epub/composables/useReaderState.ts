@@ -23,6 +23,9 @@ import type { Theme, ThemeMode } from '../constants/themes'
 import { MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE } from '../../media-overlay/lib/media-overlay-highlight'
 import { readerFontScaleDeclarations } from '../lib/publisher-font-sizes'
 import { readerTextAlignRule } from '../lib/book-alignment'
+import { bodyTextRules } from '../lib/reader-typography-css'
+import { OUTRANK_PUBLISHER } from '../lib/text-blocks'
+import { drawnVariant } from '../../shared/lib/font-variants'
 import type { FoliateRenderer } from './useFoliate'
 
 export interface ReaderState {
@@ -140,10 +143,6 @@ export function useReaderState() {
    */
   const forcesPageColour = computed(() => isDark.value || currentTheme.value.light.bg !== '#ffffff')
 
-  // An id inside :not() lifts the text colours above a publisher's class rules marked important, which would
-  // otherwise leave black text on a dark page. Backgrounds keep the low weight so the narration highlight wins.
-  const OUTRANK_PUBLISHER = ':not(#bo-page-colour)'
-
   function pageColourRules(mode: ThemeMode, dark: boolean): string {
     return `
       html, body {
@@ -208,58 +207,39 @@ export function useReaderState() {
     // italic runs render from the chosen typeface, but keep their own weight and slant, so
     // a bold or italic base style does not flatten the emphasis the book marked up.
     // Both are emitted only when moved off the default, leaving untouched books as they were.
+    // An easy-reading font draws only the styles it ships; the browser would otherwise fake the rest.
+    const drawn = drawnVariant(ff, { weight: fw, style: fst })
     const bodyDeclarations = [
       ff && isSafeFontFamily(ff) ? `font-family: ${ff} !important;` : '',
-      fw === READER_STATE_DEFAULTS.fontWeight ? '' : `font-weight: ${fw} !important;`,
-      fst === READER_STATE_DEFAULTS.fontStyle ? '' : `font-style: ${fst} !important;`,
+      // Also written when the font's fallback differs from what was saved, so a publisher's body style cannot stand in.
+      drawn.weight === READER_STATE_DEFAULTS.fontWeight && drawn.weight === fw ? '' : `font-weight: ${drawn.weight} !important;`,
+      drawn.style === READER_STATE_DEFAULTS.fontStyle && drawn.style === fst ? '' : `font-style: ${drawn.style} !important;`,
     ].filter(Boolean)
 
     const inheritFamilyRule =
       ff && isSafeFontFamily(ff)
         ? `
-        body * {
+        html:root body *:not(code):not(pre):not(kbd):not(samp):not(tt):not(math) {
             font-family: inherit !important;
         }`
         : ''
 
     const bodyFontRule = bodyDeclarations.length
       ? `
-        body {
+        html:root body {
             ${bodyDeclarations.join('\n            ')}
         }${inheritFamilyRule}`
       : ''
 
     const fontFaceBlock = fontFaceCSS.value
-    const paragraphSpacingRule =
-      ps === EPUB_PARAGRAPH_SPACING_MIN
-        ? ''
-        : `
-      p {
-          margin-block: 0 ${ps}em !important;
-      }
-      :is(hgroup, header) p {
-          margin-block: unset !important;
-      }`
-    const inlineSpacingDeclarations = [
-      ls === null ? '' : `letter-spacing: ${ls}em !important;`,
-      ws === null ? '' : `word-spacing: ${ws}em !important;`,
-    ].filter(Boolean)
-    const inlineSpacingRule = inlineSpacingDeclarations.length
-      ? `
-      p, li, blockquote, dd {
-          ${inlineSpacingDeclarations.join('\n          ')}
-      }`
-      : ''
-    const textIndentRule =
-      ti === null
-        ? ''
-        : `
-      p {
-          text-indent: ${ti}em !important;
-      }
-      :is(hgroup, header, figure, figcaption, blockquote, li) > p {
-          text-indent: unset !important;
-      }`
+    const bodyText = bodyTextRules({
+      lineHeight: lh,
+      hyphenate: h,
+      paragraphSpacing: ps === EPUB_PARAGRAPH_SPACING_MIN ? null : ps,
+      letterSpacing: ls,
+      wordSpacing: ws,
+      textIndent: ti,
+    })
 
     return `
       ${fontFaceBlock}
@@ -310,14 +290,8 @@ export function useReaderState() {
           tab-size: 2;
       }
       ${forceBg ? pageColourRules(mode, dark) : ''}
-      p, li, blockquote, dd {
-          line-height: ${lh} !important;
-          hyphens: ${h ? 'auto' : 'none'};
-      }
+      ${bodyText}
       ${readerTextAlignRule(j)}
-      ${paragraphSpacingRule}
-      ${inlineSpacingRule}
-      ${textIndentRule}
       ::selection {
           background-color: rgba(128, 128, 128, 0.3);
       }

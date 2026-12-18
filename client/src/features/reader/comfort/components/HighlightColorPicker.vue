@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { isHexColor } from '@bookorbit/types'
+import { HIGHLIGHT_SWATCHES } from '../lib/narration-highlight'
 import { useComfortI18n } from '../i18n'
 
 const props = defineProps<{ modelValue: string | null }>()
@@ -9,17 +10,9 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 const { ct } = useComfortI18n()
 const inputId = useId()
 
-/** Calm, high-visibility tints that read on light and dark pages alike. */
-const SWATCHES = [
-  { value: '#ffd54f', name: 'yellow' },
-  { value: '#81d4fa', name: 'skyBlue' },
-  { value: '#a5d6a7', name: 'mint' },
-  { value: '#f48fb1', name: 'pink' },
-  { value: '#ffab91', name: 'peach' },
-  { value: '#ce93d8', name: 'lavender' },
-] as const
-
-const customColor = computed(() => (props.modelValue && !SWATCHES.some((swatch) => swatch.value === props.modelValue) ? props.modelValue : null))
+const customColor = computed(() =>
+  props.modelValue && !HIGHLIGHT_SWATCHES.some((swatch) => swatch.value === props.modelValue) ? props.modelValue : null,
+)
 
 function onPick(event: Event) {
   const value = (event.target as HTMLInputElement).value.toLowerCase()
@@ -45,7 +38,7 @@ function handleThemeColor() {
         {{ ct('readAlong.highlightThemeColor') }}
       </button>
       <button
-        v-for="swatch in SWATCHES"
+        v-for="swatch in HIGHLIGHT_SWATCHES"
         :key="swatch.value"
         type="button"
         class="size-8 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground motion-reduce:transition-none"

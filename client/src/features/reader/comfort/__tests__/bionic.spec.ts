@@ -51,7 +51,7 @@ describe('bionic emphasis', () => {
     applyBionic(doc)
     const p1 = doc.getElementById('p1')!
     expect(p1.textContent).toBe("Reading is wonderful today, isn't it?")
-    expect(Array.from(p1.querySelectorAll(`b.${BIONIC_CLASS}`)).map((b) => b.textContent)).toEqual(['Rea', 'i', 'wond', 'to', 'i', 't', 'i'])
+    expect(Array.from(p1.querySelectorAll(`b.${BIONIC_CLASS}`)).map((b) => b.textContent)).toEqual(['Rea', 'i', 'wond', 'to', 'is', 'i'])
     expect(doc.getElementById('s2')!.querySelector('b')!.textContent).toBe('Él')
   })
 
@@ -60,9 +60,26 @@ describe('bionic emphasis', () => {
     applyBionic(doc)
     const p = doc.getElementById('p')!
     const heads = Array.from(p.querySelectorAll(`b.${BIONIC_CLASS}`)).map((b) => b.textContent)
-    expect(heads).toEqual(['re\u0302', 'extra\u00ADo', 'l', 'ho'])
+    expect(heads).toEqual(['re\u0302', 'extra\u00ADo', 'l\u2019ho'])
     expect(p.textContent).toBe('re\u0302ve extra\u00ADordinaire l\u2019homme')
     for (const b of p.querySelectorAll('b')) expect(b.nextSibling?.textContent?.charAt(0)).not.toMatch(/\p{M}/u)
+  })
+
+  it('treats a contraction or an elision as one word, so only its start is bold', () => {
+    const doc = new DOMParser().parseFromString("<p id=\"p\">isn't don\u2019t it's l'homme qu\u2019il aujourd'hui rock 'n' roll</p>", 'text/html')
+    applyBionic(doc)
+    const p = doc.getElementById('p')!
+    expect(Array.from(p.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['is', 'do', 'i', "l'ho", 'qu', 'aujo', 'ro', 'n', 'ro'])
+    expect(p.textContent).toBe("isn't don\u2019t it's l'homme qu\u2019il aujourd'hui rock 'n' roll")
+  })
+
+  it('leaves Indic scripts whole, where a cut inside a word breaks its conjuncts', () => {
+    const doc = new DOMParser().parseFromString(
+      '<p id="hi">\u0928\u092e\u0938\u094d\u0924\u0947</p><p id="bn">\u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09b0</p><p id="ta">\u0bb5\u0ba3\u0b95\u0bcd\u0b95\u0bae\u0bcd</p><p id="ml">\u0d28\u0d2e\u0d38\u0d4d\u0d15\u0d3e\u0d30\u0d02</p>',
+      'text/html',
+    )
+    applyBionic(doc)
+    for (const id of ['hi', 'bn', 'ta', 'ml']) expect(doc.getElementById(id)!.querySelector('b')).toBeNull()
   })
 
   it('leaves scripts without spaces or with joined letters as they are', () => {
@@ -75,6 +92,13 @@ describe('bionic emphasis', () => {
     expect(doc.getElementById('ar')!.querySelector('b')).toBeNull()
     expect(Array.from(doc.getElementById('mix')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['a', 'c'])
     expect(doc.getElementById('mix')!.textContent).toBe('\u732b and cat')
+  })
+
+  it('leaves a word whole when its joined letters come after a Latin elision', () => {
+    const doc = new DOMParser().parseFromString('<p id="el">l\'\u0627\u0644\u0639\u0631\u0628\u064a\u0629 text</p>', 'text/html')
+    applyBionic(doc)
+    expect(Array.from(doc.getElementById('el')!.querySelectorAll('b')).map((b) => b.textContent)).toEqual(['te'])
+    expect(doc.getElementById('el')!.textContent).toBe("l'\u0627\u0644\u0639\u0631\u0628\u064a\u0629 text")
   })
 
   it('leaves a word of supplementary Han characters whole', () => {

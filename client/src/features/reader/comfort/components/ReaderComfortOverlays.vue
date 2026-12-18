@@ -4,7 +4,7 @@ import { LocateFixed } from '@lucide/vue'
 import type { RulerBand } from '../composables/useReadingAids'
 import { useComfortI18n } from '../i18n'
 
-const props = defineProps<{ band: RulerBand | null; pageBg: string; showBackToNarration: boolean }>()
+const props = defineProps<{ band: RulerBand | null; pageBg: string; pageFg: string; showBackToNarration: boolean }>()
 const emit = defineEmits<{ backToNarration: [] }>()
 
 const { ct } = useComfortI18n()
@@ -18,7 +18,13 @@ function handleBackToNarration() {
 </script>
 
 <template>
-  <div v-if="band" class="pointer-events-none absolute inset-0 z-[35] overflow-hidden" data-testid="reading-ruler" aria-hidden="true">
+  <div
+    v-if="band"
+    class="pointer-events-none absolute inset-0 z-[35] overflow-hidden"
+    :style="{ color: pageFg }"
+    data-testid="reading-ruler"
+    aria-hidden="true"
+  >
     <div class="absolute inset-x-0 top-0" :style="{ height: `${Math.max(0, band.top)}px`, background: shade }" />
     <div
       class="absolute left-0"
