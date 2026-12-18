@@ -614,10 +614,10 @@ describe('SeriesService', () => {
       expect(result.seriesInfo.possibleGaps).toEqual([]);
     });
 
-    it('returns empty gaps when min index < 1', async () => {
-      seriesRepo.findDetail.mockResolvedValue({ id: 42, name: 'S', bookCount: 2, readCount: 0, authors: [], indices: ['0', '5'] });
+    it('finds the gaps of the main run when a book 0 prequel is owned', async () => {
+      seriesRepo.findDetail.mockResolvedValue({ id: 42, name: 'S', bookCount: 3, readCount: 0, authors: [], indices: ['0', '1', '3'] });
       const result = await service.findBooks(reqUser(), 42, {});
-      expect(result.seriesInfo.possibleGaps).toEqual([]);
+      expect(result.seriesInfo.possibleGaps).toEqual([2]);
     });
 
     it('returns empty gaps when max index > 10000', async () => {

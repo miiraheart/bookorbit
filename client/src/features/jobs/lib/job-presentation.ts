@@ -15,6 +15,7 @@ import {
   Merge,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   ScanSearch,
   Sparkles,
@@ -51,6 +52,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'author-enrichment': UserSearch,
   'bulk-run': Layers,
   'story-guide-import': Import,
+  'storygraph-sync': RefreshCw,
 }
 
 /** A type this page does not know yet still gets an icon. */

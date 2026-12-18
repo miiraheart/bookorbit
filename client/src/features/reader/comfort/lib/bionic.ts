@@ -14,9 +14,9 @@ const SKIPPED_TAGS = new Set(['script', 'style', 'pre', 'code', 'kbd', 'samp', '
 const WORD = /\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*(?:['\u2019]\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*)*/gu
 /** Inside a word but not letters: never counted when sizing the bold head. */
 const NOT_COUNTED = new Set(['\u00AD', "'", '\u2019'])
-/** Scripts written without spaces, or with joined letters a bold cut would break: left as they are. */
+/** Scripts written without spaces, or with joined letters a bold cut would break: a word with any of them is left as it is. */
 const UNSPLIT_SCRIPT =
-  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
 /** A letter with the marks that follow it, the unit a bold cut never splits. */
 const LETTER = /\P{M}\p{M}*/gu
 

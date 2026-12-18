@@ -20,6 +20,13 @@ export interface AiStepRate {
   runs: number;
   /** When the newest of them finished. */
   learnedAt: Date;
+  /** Tokens one unit was billed, thinking included: the median of the kept runs that counted them. */
+  tokensPerUnit: AiStepTokens | null;
+}
+
+export interface AiStepTokens {
+  input: number;
+  output: number;
 }
 
 /** Effort changes how long a model thinks, so each level learns its own speed. */
@@ -31,6 +38,15 @@ function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+function tokensOf(rows: readonly AiStepTimingRow[]): AiStepTokens | null {
+  const counted = rows.filter((row) => row.inputTokens != null && row.outputTokens != null);
+  if (counted.length === 0) return null;
+  return {
+    input: median(counted.map((row) => row.inputTokens! / row.units)),
+    output: median(counted.map((row) => row.outputTokens! / row.units)),
+  };
 }
 
 /** A feature's learned rates at one moment. */
@@ -56,6 +72,7 @@ export class AiStepRateTable {
         msPerUnit: median(group.map((row) => (row.durationMs * row.lanes) / row.units)),
         runs: group.length,
         learnedAt: new Date(Math.max(...group.map((row) => row.createdAt.getTime()))),
+        tokensPerUnit: tokensOf(group),
       });
     }
   }
@@ -64,6 +81,12 @@ export class AiStepRateTable {
   msPerUnit(step: string, use: AiJobSlotModel | null | undefined): number | null {
     if (!use) return null;
     return this.byKey.get(keyOf(step, use.connectionId, use.model, use.effort))?.msPerUnit ?? null;
+  }
+
+  /** Tokens a unit of the step is billed on this model and effort, or null before a finished build counted them. */
+  tokensPerUnit(step: string, use: AiJobSlotModel | null | undefined): AiStepTokens | null {
+    if (!use) return null;
+    return this.byKey.get(keyOf(step, use.connectionId, use.model, use.effort))?.tokensPerUnit ?? null;
   }
 
   list(): AiStepRate[] {

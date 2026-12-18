@@ -64,6 +64,12 @@ export const STORY_GUIDE_STEP_COSTS: Record<string, StepCost> = {
  */
 export type StoryGuideStepRates = Partial<Record<string, number | null>>;
 
+/**
+ * Tokens one unit of a step was billed on the model the step would use, thinking included, learned
+ * from finished builds. A step with none is priced from its measured shape.
+ */
+export type StoryGuideStepTokens = Partial<Record<string, { input: number; output: number } | null>>;
+
 export interface StoryGuideEstimateInput {
   /** The story sections, with the words the key job counted in each. */
   sections: readonly { words: number }[];
@@ -73,6 +79,7 @@ export interface StoryGuideEstimateInput {
   steps: readonly string[];
   prices: Partial<Record<AiSlot, AiModelPrices | null>>;
   rates: StoryGuideStepRates;
+  tokens?: StoryGuideStepTokens;
 }
 
 export interface StoryGuideProgressInput {
@@ -143,6 +150,11 @@ export function estimateStoryGuide(input: StoryGuideEstimateInput): AiJobEstimat
     const prices = input.prices[shape.slot];
     if (!prices) cost = null;
     else if (cost !== null) {
+      const learned = input.tokens?.[step];
+      if (learned) {
+        cost += (count * (learned.input * prices.input + learned.output * prices.output)) / 1_000_000;
+        continue;
+      }
       const tokensIn = storyTokens * shape.read + shape.callIn * count;
       cost += (tokensIn * prices.input + shape.callOut * count * prices.output) / 1_000_000;
     }
