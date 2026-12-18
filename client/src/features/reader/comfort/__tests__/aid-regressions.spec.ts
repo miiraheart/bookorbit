@@ -155,7 +155,10 @@ describe('switching bold word starts on in the middle of a chapter', () => {
       getContents: () => [{ index: sectionOnScreen, doc: chapter }],
       reanchor,
     })
-    const resolveNavigation = vi.fn((cfi: string) => ({ index: 2, anchor: (doc: Document) => (doc === chapter && cfi === 'before' ? place : null) }))
+    const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
+      index: 2,
+      anchor: (doc: Document) => (doc === chapter && cfi === 'before' ? place : null),
+    }))
     // The place the view reports moves once the text changed, as the collapsed anchor would make it.
     const view = Object.assign(new EventTarget(), {
       get lastLocation() {
