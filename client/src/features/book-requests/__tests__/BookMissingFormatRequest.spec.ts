@@ -340,6 +340,14 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.find('[data-test="missing-format-hint"]').exists()).toBe(false)
   })
 
+  it('tells the view around it when a link leaves for another page', async () => {
+    server.availability = { ...NOTHING, ownedBookId: 7 }
+    const wrapper = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })
+
+    await wrapper.getComponent(RouterLinkStub).trigger('click')
+    expect(wrapper.emitted('navigate')).toHaveLength(1)
+  })
+
   it('lets the status and the hint wrap to a second line in a narrow box, rather than cutting off the key word', async () => {
     server.availability = { ...NOTHING, ownedBookId: 7 }
     const owned = await render(['epub'], false, { linkedBooks: [linked(7, ['m4b'], 'present')] })

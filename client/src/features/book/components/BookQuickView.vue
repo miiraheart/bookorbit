@@ -26,6 +26,8 @@ import PersonalRatingStars from './PersonalRatingStars.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { useI18n } from 'vue-i18n'
 import { primarySeriesUnit, primarySeriesVolumeIndex, seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
+import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
+import BookReadAlongAction from '@/features/read-along-pairs/components/BookReadAlongAction.vue'
 
 const { t } = useI18n()
 
@@ -161,6 +163,10 @@ function editMetadata() {
 function openDetails() {
   if (!detail.value) return
   router.push({ name: 'book-detail', params: { bookId: detail.value.id } })
+  emit('update:open', false)
+}
+
+function closeAfterNavigate() {
   emit('update:open', false)
 }
 
@@ -412,100 +418,106 @@ function handleDelete() {
           </div>
 
           <!-- Footer: actions -->
-          <div class="p-4 border-t shrink-0 flex gap-2">
-            <button
-              class="flex flex-1 items-center justify-center gap-2 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-              :disabled="!primaryFile"
-              :aria-label="isPrimaryAudio ? t('book.actions.listen') : t('book.actions.read')"
-              @click="openBook"
-            >
-              <Headphones v-if="isPrimaryAudio" class="size-4" />
-              <BookOpen v-else class="size-4" />
-              <span class="hidden sm:inline">{{ isPrimaryAudio ? t('book.actions.listen') : t('book.actions.read') }}</span>
-            </button>
-            <button
-              class="flex flex-1 items-center justify-center text-primary-foreground gap-2 h-9 rounded-md bg-sky-600 text-sm font-medium hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-600 transition-colors"
-              :aria-label="t('book.actions.details')"
-              @click="openDetails"
-            >
-              <ExternalLink class="size-4" />
-              <span class="hidden sm:inline">{{ t('book.actions.details') }}</span>
-            </button>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors disabled:opacity-50"
-                  :disabled="!primaryFile"
-                  :aria-label="t('book.actions.peek')"
-                  @click="peekBook"
-                >
-                  <Eye class="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('book.actions.peek') }}</TooltipContent>
-            </Tooltip>
-            <Tooltip v-if="canEditMetadata">
-              <TooltipTrigger as-child>
-                <button
-                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
-                  @click="editMetadata"
-                >
-                  <Pencil class="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('book.quickView.openMetadataEditor') }}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  data-testid="quick-view-action-add-to-collection"
-                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
-                  @click="handleAddToCollection"
-                >
-                  <FolderPlus class="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('book.actions.addToCollection') }}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  data-testid="quick-view-action-play-next"
-                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
-                  :aria-label="t('book.actions.playNext')"
-                  @click="handlePlayNext"
-                >
-                  <ListStart class="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('book.actions.playNext') }}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  data-testid="quick-view-action-next-up"
-                  class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
-                  :aria-label="queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp')"
-                  @click="handleToggleNextUp"
-                >
-                  <ListMinus v-if="queuedNext" class="size-3.5" />
-                  <ListEnd v-else class="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp') }}</TooltipContent>
-            </Tooltip>
-            <Tooltip v-if="canDeleteBook">
-              <TooltipTrigger as-child>
-                <button
-                  data-testid="quick-view-action-delete"
-                  class="flex items-center justify-center h-9 px-3 rounded-md text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                  @click="handleDelete"
-                >
-                  <Trash2 class="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('common.delete') }}</TooltipContent>
-            </Tooltip>
+          <div class="p-4 border-t shrink-0 flex flex-col gap-2">
+            <div class="flex gap-2">
+              <button
+                class="flex flex-1 items-center justify-center gap-2 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+                :disabled="!primaryFile"
+                :aria-label="isPrimaryAudio ? t('book.actions.listen') : t('book.actions.read')"
+                @click="openBook"
+              >
+                <Headphones v-if="isPrimaryAudio" class="size-4" />
+                <BookOpen v-else class="size-4" />
+                <span class="hidden sm:inline">{{ isPrimaryAudio ? t('book.actions.listen') : t('book.actions.read') }}</span>
+              </button>
+              <button
+                class="flex flex-1 items-center justify-center text-primary-foreground gap-2 h-9 rounded-md bg-sky-600 text-sm font-medium hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-600 transition-colors"
+                :aria-label="t('book.actions.details')"
+                @click="openDetails"
+              >
+                <ExternalLink class="size-4" />
+                <span class="hidden sm:inline">{{ t('book.actions.details') }}</span>
+              </button>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors disabled:opacity-50"
+                    :disabled="!primaryFile"
+                    :aria-label="t('book.actions.peek')"
+                    @click="peekBook"
+                  >
+                    <Eye class="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ t('book.actions.peek') }}</TooltipContent>
+              </Tooltip>
+              <Tooltip v-if="canEditMetadata">
+                <TooltipTrigger as-child>
+                  <button
+                    class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
+                    @click="editMetadata"
+                  >
+                    <Pencil class="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ t('book.quickView.openMetadataEditor') }}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    data-testid="quick-view-action-add-to-collection"
+                    class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
+                    @click="handleAddToCollection"
+                  >
+                    <FolderPlus class="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ t('book.actions.addToCollection') }}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    data-testid="quick-view-action-play-next"
+                    class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
+                    :aria-label="t('book.actions.playNext')"
+                    @click="handlePlayNext"
+                  >
+                    <ListStart class="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ t('book.actions.playNext') }}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    data-testid="quick-view-action-next-up"
+                    class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors"
+                    :aria-label="queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp')"
+                    @click="handleToggleNextUp"
+                  >
+                    <ListMinus v-if="queuedNext" class="size-3.5" />
+                    <ListEnd v-else class="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ queuedNext ? t('book.actions.removeFromNextUp') : t('book.actions.addToNextUp') }}</TooltipContent>
+              </Tooltip>
+              <Tooltip v-if="canDeleteBook">
+                <TooltipTrigger as-child>
+                  <button
+                    data-testid="quick-view-action-delete"
+                    class="flex items-center justify-center h-9 px-3 rounded-md text-sm text-destructive hover:bg-destructive/10 transition-colors"
+                    @click="handleDelete"
+                  >
+                    <Trash2 class="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ t('common.delete') }}</TooltipContent>
+              </Tooltip>
+            </div>
+            <template v-if="detail">
+              <BookReadAlongAction :book="detail" @navigate="closeAfterNavigate" />
+              <BookMissingFormatRequest :book="detail" @navigate="closeAfterNavigate" />
+            </template>
           </div>
         </div>
       </SheetContent>

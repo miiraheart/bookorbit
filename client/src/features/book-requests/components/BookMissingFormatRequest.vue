@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { BookOpen, Check, CircleAlert, Headphones, Library, Loader2, Users } from '@lucide/vue'
 import { Permission, type BookDetail } from '@bookorbit/types'
@@ -24,6 +24,7 @@ import { libraryBookPayload } from '@/features/bulk-request/lib/payload'
  * the server is certain of it, and beside the action when it is only a likely match.
  */
 const props = defineProps<{ book: BookDetail }>()
+const emit = defineEmits<{ navigate: [] }>()
 
 const { t } = useI18n()
 const router = useRouter()
@@ -83,6 +84,15 @@ const possiblyOwnedText = computed(() =>
   audio.value ? t('bookRequests.missingFormat.possiblyOwnedAudiobook') : t('bookRequests.missingFormat.possiblyOwnedEbook'),
 )
 
+function handleNavigate() {
+  emit('navigate')
+}
+
+function goTo(to: RouteLocationRaw) {
+  void router.push(to)
+  emit('navigate')
+}
+
 function handleRequestOnce() {
   void handleRequest(false)
 }
@@ -98,7 +108,7 @@ async function handleRequest(requestAnyway: boolean) {
   if (held) {
     announcePossiblyOwned(
       t,
-      (bookId) => void router.push({ name: 'book-detail', params: { bookId } }),
+      (bookId) => goTo({ name: 'book-detail', params: { bookId } }),
       held,
       () => void handleRequest(true),
     )
@@ -120,7 +130,7 @@ async function handleRequest(requestAnyway: boolean) {
     toast.success(t('bookRequests.search.joinedExisting'), {
       action: {
         label: t('bookRequests.rowMenu.open'),
-        onClick: () => void router.push({ name: 'book-request-detail', params: { id }, query: { tab: 'mine' } }),
+        onClick: () => goTo({ name: 'book-request-detail', params: { id }, query: { tab: 'mine' } }),
       },
     })
     return
@@ -153,6 +163,7 @@ async function handleRequest(requestAnyway: boolean) {
           v-if="state === 'owned' && ownedBookId !== null"
           :to="{ name: 'book-detail', params: { bookId: ownedBookId } }"
           class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          @click="handleNavigate"
         >
           {{ t('bookRequests.missingFormat.open') }}
         </RouterLink>
@@ -160,6 +171,7 @@ async function handleRequest(requestAnyway: boolean) {
           v-else-if="(state === 'following' || failed) && requestId !== null"
           :to="{ name: 'book-request-detail', params: { id: requestId }, query: { tab: 'mine' } }"
           class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          @click="handleNavigate"
         >
           {{ t('bookRequests.missingFormat.viewRequest') }}
         </RouterLink>
@@ -189,6 +201,7 @@ async function handleRequest(requestAnyway: boolean) {
         <RouterLink
           :to="{ name: 'book-detail', params: { bookId: possiblyOwnedBookId } }"
           class="shrink-0 rounded-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          @click="handleNavigate"
         >
           {{ t('bookRequests.missingFormat.open') }}
         </RouterLink>

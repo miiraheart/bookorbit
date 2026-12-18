@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { defineComponent, ref } from 'vue'
 import type { BookDetail } from '@bookorbit/types'
 import BookQuickView from '../BookQuickView.vue'
 
@@ -141,6 +141,19 @@ function makeDetail(overrides: Partial<BookDetail> = {}): BookDetail {
   }
 }
 
+const ReadAlongActionStub = defineComponent({
+  name: 'BookReadAlongAction',
+  props: { book: { type: Object, required: true } },
+  emits: ['navigate'],
+  template: '<div data-testid="stub-read-along" />',
+})
+const MissingFormatStub = defineComponent({
+  name: 'BookMissingFormatRequest',
+  props: { book: { type: Object, required: true } },
+  emits: ['navigate'],
+  template: '<div data-testid="stub-missing-format" />',
+})
+
 const globalStubs = {
   stubs: {
     Sheet: { template: '<div><slot /></div>' },
@@ -160,6 +173,8 @@ const globalStubs = {
     DialogClose: { template: '<button><slot /></button>' },
     BookCoverPlaceholder: { template: '<div />' },
     Skeleton: { template: '<div />' },
+    BookReadAlongAction: ReadAlongActionStub,
+    BookMissingFormatRequest: MissingFormatStub,
   },
 }
 
@@ -310,5 +325,18 @@ describe('BookQuickView', () => {
 
     const surface = wrapper.get('.book-cover-surface')
     expect(surface.attributes('style')).toContain('aspect-ratio: 2 / 1')
+  })
+
+  it.each([
+    ['read-along action', ReadAlongActionStub],
+    ['missing format request', MissingFormatStub],
+  ])('offers the book page %s for the book, and closes when it navigates', async (_name, stub) => {
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    const part = wrapper.getComponent(stub)
+    expect(part.props('book')).toMatchObject({ id: 42 })
+    part.vm.$emit('navigate')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
   })
 })
