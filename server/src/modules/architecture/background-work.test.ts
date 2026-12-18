@@ -1,12 +1,12 @@
 import { readdir, readFile } from 'fs/promises';
 import { join, relative } from 'path';
 
-import { JOB_TYPES } from '@bookorbit/types';
+import { JOB_TYPES, type JobType } from '@bookorbit/types';
 
 /**
  * Fork rule: work that runs on its own (a schedule, an interval, a worker loop) shows on the Jobs
- * page, with every state it can be in. A module that schedules work therefore owns a job source,
- * or is named below with the reason it has none.
+ * page, with every state it can be in. Every file that schedules work therefore names the job it
+ * reports through, a job whose source lives in the same module, or is named below with the reason it has none.
  */
 
 /** Upstream housekeeping and internals, as shipped in v3.12.0. Not ours to change; nothing is added here for fork code. */
@@ -17,6 +17,9 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
   'src/modules/api-key/api-key-cleanup.job.ts': 'cleanup',
   'src/modules/audit/audit-cleanup.job.ts': 'cleanup',
   'src/modules/auth/oidc/oidc-cleanup.job.ts': 'cleanup',
+  'src/modules/book-request/fulfillment/request-automation.service.ts': 'hourly re-search of due requests',
+  'src/modules/book-request/indexers/indexer-keepalive.service.ts': 'indexer keep-alive',
+  'src/modules/book-request/indexers/plugins/plugin-update.service.ts': 'plugin update check',
   'src/modules/book/delivery-hash-registration.service.ts': 'hash bookkeeping',
   'src/modules/hardcover/hardcover-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
   'src/modules/kobo/services/kobo-download-hash-registration.service.ts': 'hash bookkeeping',
@@ -26,7 +29,11 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
   'src/modules/reading-help/reading-help.controller.ts': 'stream keep-alive',
   'src/modules/reading-help/reading-help.service.ts': 'cleanup',
   'src/modules/readwise/readwise-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
+  'src/modules/scanner/file-watcher.service.ts': 'watcher reconcile',
   'src/modules/seed/cleanup.service.ts': 'cleanup',
+  'src/modules/story-guides/copies/story-guide-copies.service.ts': 'copy queue wake',
+  'src/modules/story-guides/fixes/story-guide-fixes.service.ts': 'cleanup',
+  'src/modules/story-guides/story-text.service.ts': 'text recompute at boot',
   'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
   'src/modules/upload/upload-session.service.ts': 'cleanup',
   'src/modules/user-statistics/user-statistics-aggregation.job.ts': 'statistics roll-up',
@@ -43,6 +50,26 @@ const FORK_WITHOUT_JOB_YET: Record<string, string> = {
   'src/modules/read-aloud-pairs/read-along-book-states.service.ts': 'bookorbit-fork-74i',
 };
 const FORK_DEBT_CEILING = 4;
+
+/** Files that schedule work for a job of their own module: workers, dispatchers, sweeps and watchdogs of that job. */
+const REPORTS_THROUGH: Record<string, JobType> = {
+  'src/modules/ai-jobs/ai-job-lifecycle.service.ts': 'story-guide',
+  'src/modules/ai-jobs/ai-job-worker.service.ts': 'story-guide',
+  'src/modules/authors/author-enrichment-orchestrator.service.ts': 'author-enrichment',
+  'src/modules/book-metadata-fetch/book-metadata-fetch-orchestrator.service.ts': 'metadata-fetch',
+  'src/modules/book-request/download-clients/adapters/torbox.adapter.ts': 'request-download',
+  'src/modules/book-request/fulfillment/direct-download.service.ts': 'request-download',
+  'src/modules/book-request/fulfillment/download-monitor.service.ts': 'request-download',
+  'src/modules/book-request/fulfillment/request-watchdog.service.ts': 'request-download',
+  'src/modules/bulk-runs/bulk-run-dispatcher.service.ts': 'bulk-run',
+  'src/modules/chapter-editor/chapter-job.service.ts': 'chapter-edit',
+  'src/modules/chapter-health/chapter-lookup.worker.ts': 'chapter-lookup',
+  'src/modules/read-aloud/read-aloud-lifecycle.service.ts': 'read-along',
+  'src/modules/read-aloud/read-aloud-publisher.service.ts': 'read-along',
+  'src/modules/read-aloud/read-aloud-worker.service.ts': 'read-along',
+  'src/modules/scanner/scan-job-housekeeping.service.ts': 'library-scan',
+  'src/modules/story-guides/sharing/story-guide-import-checks.service.ts': 'story-guide-import',
+};
 
 const SCHEDULES = /@SystemCron\(|@Cron\(|@Interval\(|@Timeout\(|\bsetInterval\(/;
 
@@ -132,6 +159,11 @@ describe('Background work is visible', () => {
   async function survey() {
     const files = (await listFilesRecursive(modulesRoot)).map((file) => relative(process.cwd(), file));
     const sources = files.filter((file) => file.endsWith('-job-source.ts') && !file.includes('/testing/') && moduleOf(file) !== 'jobs');
+    const sourceTypes = new Set<string>();
+    for (const file of sources) {
+      const type = JOB_SOURCE_TYPE.exec(await readFile(file, 'utf8'))?.[1];
+      if (type) sourceTypes.add(`${moduleOf(file)}:${type}`);
+    }
     const scheduling: string[] = [];
     const timers: string[] = [];
     for (const file of files) {
@@ -140,17 +172,22 @@ describe('Background work is visible', () => {
       if (DETACHED_TIMER.test(text) && !file.includes('/testing/')) timers.push(file);
       if (SCHEDULES.test(text) || TIMER_KINDS[file] === 'scheduler') scheduling.push(file);
     }
-    return { sources, scheduling, timers };
+    return { sources, sourceTypes, scheduling, timers };
   }
 
-  it('gives every module that schedules work a job source, or names why it has none', async () => {
-    const { sources, scheduling } = await survey();
-    const withSource = new Set(sources.map(moduleOf));
-    const unseen = scheduling.filter((file) => !withSource.has(moduleOf(file))).sort();
-    const named = [...Object.keys(UPSTREAM_WITHOUT_JOB), ...Object.keys(FORK_WITHOUT_JOB_YET)].sort();
-    // A file missing from the right side is new unseen work: give its module a job source.
-    // A file missing from the left side got its job source, or is gone: delete its entry.
-    expect(unseen).toEqual(named);
+  it('names, for every file that schedules work, the job it reports through or why it has none', async () => {
+    const { scheduling } = await survey();
+    const named = [...Object.keys(REPORTS_THROUGH), ...Object.keys(UPSTREAM_WITHOUT_JOB), ...Object.keys(FORK_WITHOUT_JOB_YET)].sort();
+    // A file missing from the right side is new unseen work: name the job it reports through, or give it one.
+    // A file missing from the left side stopped scheduling, or is gone: delete its entry.
+    expect(scheduling.sort()).toEqual(named);
+    expect(new Set(named).size, 'a file is named in one list only').toBe(named.length);
+  });
+
+  it('reports scheduled work through a job of the same module', async () => {
+    const { sourceTypes } = await survey();
+    const elsewhere = Object.entries(REPORTS_THROUGH).filter(([file, type]) => !sourceTypes.has(`${moduleOf(file)}:${type}`));
+    expect(elsewhere).toEqual([]);
   });
 
   it('classes every detached setTimeout as scheduler, queue, debounce or timeout', async () => {
