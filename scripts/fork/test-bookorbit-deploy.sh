@@ -53,7 +53,7 @@ printf 'cache.bin\n' > "$WT/.git-info-exclude-probe"
 git -C "$WT" config core.excludesFile "$WT/.git-info-exclude-probe"
 git -C "$REPO" switch -q -c with-cache "$SHA"
 echo tracked > "$REPO/cache.bin"
-git -C "$REPO" add cache.bin
+git -C "$REPO" add -f cache.bin
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m cache
 CACHESHA=$(git -C "$REPO" rev-parse HEAD)
 echo operator-data > "$WT/cache.bin"
