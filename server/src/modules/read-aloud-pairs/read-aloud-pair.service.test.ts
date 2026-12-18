@@ -202,6 +202,13 @@ describe('ReadAloudPairService and ebooks the caller cannot open', () => {
     expect(pairs.state.store.dismissed['2238']).toEqual([2712]);
   });
 
+  it('keeps the pair when the visibility check fails, so the unpair can be retried with its cleanup offer', async () => {
+    const { service, pairs, index } = setup({ pairs: { '2238': circeEntry } });
+    index.visibleAmong.mockRejectedValueOnce(new Error('connection terminated'));
+    await expect(service.unpair(2238, EDITOR)).rejects.toThrow('connection terminated');
+    expect(pairs.state.store.pairs['2238']).toEqual(circeEntry);
+  });
+
   it('checks only the few ebooks it answers about, never every book the caller may open', async () => {
     const { service, index, pairs } = setup({ pairs: { '2238': circeEntry } });
     pairs.state.store.dismissed['2238'] = [2712];
