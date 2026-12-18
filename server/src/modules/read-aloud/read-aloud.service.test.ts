@@ -616,6 +616,24 @@ describe('read-along builds by someone who may only view the library', () => {
     expect(jobs.claimForPublishing).not.toHaveBeenCalled();
   });
 
+  it('refuses to retry or resync for a requester who may no longer change the library', async () => {
+    const { service, books, jobs } = makeService();
+    viewerOnly(books);
+    await expect(service.retry(JOB_ID, OWNER)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.resync(JOB_ID, { chapters: {} } as never, OWNER)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(jobs.retry).not.toHaveBeenCalled();
+    expect(jobs.resync).not.toHaveBeenCalled();
+  });
+
+  it('fails a queued job for good when its requester became a demo account', async () => {
+    const { service, jobs } = makeService();
+    const users = (service as unknown as { users: { findByIdWithPermissions: ReturnType<typeof vi.fn> } }).users;
+    users.findByIdWithPermissions.mockResolvedValue({ ...OWNER, permissions: [...(OWNER.permissions ?? []), Permission.DemoRestricted] });
+    const failure = await service.resolveProcessingContext(jobRow()).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: 'source_missing' });
+    expect(jobs.findSourceFiles).not.toHaveBeenCalled();
+  });
+
   it('fails a queued job for good when its requester may no longer change the library', async () => {
     const { service, books, jobs } = makeService();
     viewerOnly(books);

@@ -28,7 +28,11 @@ function setup(
   };
   const hidden = new Set(options.hidden ?? []);
   const view = new ReadAlongIndexView(buildReadAlongCorpus(CORPUS), new Set(CORPUS.map((row) => row.id).filter((id) => !hidden.has(id))));
-  const index = { forUser: vi.fn(() => Promise.resolve(view)), invalidate: vi.fn() };
+  const index = {
+    forUser: vi.fn(() => Promise.resolve(view)),
+    visibleAmong: vi.fn((_user: unknown, ids: readonly number[]) => Promise.resolve(new Set(ids.filter((id) => view.isVisible(id))))),
+    invalidate: vi.fn(),
+  };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
   const builds = { buildIfAutomatic: vi.fn(() => Promise.resolve()) };
   const service = new ReadAloudPairService(pairs.repo as never, index as never, files as never, books as never, builds as never);
@@ -196,6 +200,16 @@ describe('ReadAloudPairService and ebooks the caller cannot open', () => {
     expect(await service.dismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [2614] });
     expect(await service.undismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [] });
     expect(pairs.state.store.dismissed['2238']).toEqual([2712]);
+  });
+
+  it('checks only the few ebooks it answers about, never every book the caller may open', async () => {
+    const { service, index, pairs } = setup({ pairs: { '2238': circeEntry } });
+    pairs.state.store.dismissed['2238'] = [2712];
+    await service.dismiss(2238, 2614, EDITOR);
+    await service.undismiss(2238, 2614, EDITOR);
+    await service.unpair(2238, EDITOR);
+    expect(index.forUser).not.toHaveBeenCalled();
+    expect(index.visibleAmong).toHaveBeenCalledWith(EDITOR, [2712]);
   });
 
   it('refuses to un-dismiss an ebook the caller cannot open, as if it did not exist', async () => {
