@@ -5,8 +5,8 @@
 //        node scripts/fork/ratchet.mjs <tool> <report.json> --update  rewrite the baseline (a change of its own)
 // FORK_GATE_TRUSTED_BASELINES names a folder holding the live branch's baselines: a judged baseline that holds a
 // line the live one does not fails, so a change cannot excuse its own new finding by writing it down.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const [tool, reportPath, flag] = process.argv.slice(2);
 
@@ -16,33 +16,41 @@ const findings = {
     const lines = [];
     for (const issue of report.issues) {
       for (const [type, value] of Object.entries(issue)) {
-        if (type === 'file' || type === 'owners' || !value) continue;
-        if (type === 'files') {
+        if (type === "file" || type === "owners" || !value) continue;
+        if (type === "files") {
           if (value === true || (Array.isArray(value) && value.length)) lines.push(`files ${issue.file}`);
           continue;
         }
         const items = Array.isArray(value) ? value : Object.values(value);
         for (const item of items) {
-          const name = Array.isArray(item) ? item.map((part) => part.name).join('+') : (item?.name ?? String(item));
+          const name = Array.isArray(item) ? item.map((part) => part.name).join("+") : (item?.name ?? String(item));
           lines.push(`${type} ${issue.file} ${name}`);
         }
       }
     }
     return lines;
   },
+  depcruise(report) {
+    return report.summary.violations.map((v) => `${v.rule.name} ${v.from} -> ${v.to}`);
+  },
 };
 
 if (!findings[tool] || !reportPath) {
-  console.error(`usage: ratchet.mjs <${Object.keys(findings).join('|')}> <report.json> [--update]`);
+  console.error(`usage: ratchet.mjs <${Object.keys(findings).join("|")}> <report.json> [--update]`);
   process.exit(2);
 }
-const current = [...new Set(findings[tool](JSON.parse(readFileSync(reportPath, 'utf8'))))].sort();
-const baselinePath = join('scripts', 'fork', 'baselines', `${tool}.txt`);
-const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter((line) => line && !line.startsWith('#')) : null);
+const current = [...new Set(findings[tool](JSON.parse(readFileSync(reportPath, "utf8"))))].sort();
+const baselinePath = join("scripts", "fork", "baselines", `${tool}.txt`);
+const read = (path) =>
+  existsSync(path)
+    ? readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => line && !line.startsWith("#"))
+    : null;
 const header = `# ${tool} findings that predate the ratchet. Only a new finding fails; remove a line once it is fixed.\n`;
 
-if (flag === '--update') {
-  writeFileSync(baselinePath, header + current.join('\n') + '\n');
+if (flag === "--update") {
+  writeFileSync(baselinePath, header + current.join("\n") + "\n");
   console.log(`${baselinePath}: ${current.length} findings written`);
   process.exit(0);
 }
@@ -68,7 +76,7 @@ if (trustedDir) {
       failed = true;
     }
   }
-} else console.log('note: no live baseline to compare with (FORK_GATE_TRUSTED_BASELINES unset)');
+} else console.log("note: no live baseline to compare with (FORK_GATE_TRUSTED_BASELINES unset)");
 
 console.log(`${tool}: ${current.length} findings, ${baseline.length} in the baseline, ${added.length} new, ${gone.length} fixed`);
 process.exit(failed ? 1 : 0);
