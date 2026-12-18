@@ -12,11 +12,15 @@ function preview(overrides: Partial<BulkRequestPreview> = {}): BulkRequestPrevie
   return { books: 3, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 4, alreadyAsked: 0, onShelf: [], ...overrides }
 }
 
-function render(confirmation: BulkRequestConfirmation) {
+function render(confirmation: BulkRequestConfirmation | null) {
   return mount(BulkRequestConfirm, { props: { confirmation }, global: { plugins: [i18n], stubs } })
 }
 
 describe('BulkRequestConfirm', () => {
+  it('mounts no dialog until a run asks for one, so a card menu never carries an idle dialog', () => {
+    expect(render(null).findComponent({ name: 'ConfirmDialog' }).exists()).toBe(false)
+  })
+
   it('says how many books, which formats, and that they wait for approval', () => {
     const text = render({ action: 'both', items: [], preview: preview() }).text()
     expect(text).toContain('Request 3 books?')
