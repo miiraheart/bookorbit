@@ -5,18 +5,19 @@ import ToggleSwitch from './ToggleSwitch.vue'
 describe('ToggleSwitch', () => {
   it('keeps the thumb contained at logical track positions', async () => {
     const wrapper = mount(ToggleSwitch, { props: { modelValue: false } })
-    const track = wrapper.get('[role="switch"]')
+    const control = wrapper.get('[role="switch"]')
+    const track = control.get('[data-switch-track]')
     const thumb = track.get('span')
 
     expect(track.classes()).toContain('overflow-hidden')
     expect(thumb.classes()).toEqual(expect.arrayContaining(['absolute', 'start-0']))
-    expect(track.attributes('aria-checked')).toBe('false')
+    expect(control.attributes('aria-checked')).toBe('false')
 
     await wrapper.setProps({ modelValue: true })
 
     expect(thumb.classes()).toContain('start-4')
     expect(thumb.classes()).not.toContain('start-0')
-    expect(track.attributes('aria-checked')).toBe('true')
+    expect(control.attributes('aria-checked')).toBe('true')
   })
 
   it('emits the next checked state when clicked', async () => {
@@ -25,5 +26,21 @@ describe('ToggleSwitch', () => {
     await wrapper.get('[role="switch"]').trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[true]])
+  })
+
+  it('takes a tap anywhere in a 44 px square around it, at the same drawn size', () => {
+    const control = mount(ToggleSwitch, { props: { modelValue: false } }).get('[role="switch"]')
+    expect(control.classes()).toEqual(expect.arrayContaining(['h-5', 'w-9', 'relative', 'after:size-11', 'after:absolute']))
+    expect(control.classes()).not.toContain('overflow-hidden')
+  })
+
+  it('draws the off state as an outlined track with a visible thumb, and the on state filled', async () => {
+    const wrapper = mount(ToggleSwitch, { props: { modelValue: false } })
+    const track = wrapper.get('[data-switch-track]')
+    expect(track.classes()).toEqual(expect.arrayContaining(['border-muted-foreground', 'bg-background']))
+    expect(track.get('span').classes()).toContain('bg-muted-foreground')
+    await wrapper.setProps({ modelValue: true })
+    expect(track.classes()).toEqual(expect.arrayContaining(['border-transparent', 'bg-primary']))
+    expect(track.get('span').classes()).toContain('bg-background')
   })
 })
