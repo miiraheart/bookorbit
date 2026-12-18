@@ -34,7 +34,9 @@ function withLineFocus(markup: string) {
 
 describe('the comfort style sheet', () => {
   it('reaches a chapter whose document has no head of its own, and moves no location in it', async () => {
-    const CFI = (await import('../../../../../public/assets/foliate/epubcfi.js')) as { fromRange: (range: Range) => string }
+    // A path in a variable, as the other foliate specs do: the vendored files carry no type declarations.
+    const cfiModulePath = '../../../../../public/assets/foliate/epubcfi.js'
+    const CFI = (await import(cfiModulePath)) as { fromRange: (range: Range) => string }
     const chapter = new DOMParser().parseFromString(
       '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>One two</p></body></html>',
       'application/xhtml+xml',
