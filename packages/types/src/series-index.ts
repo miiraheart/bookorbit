@@ -13,6 +13,19 @@ export function parseSeriesIndex(value: unknown): SeriesIndex | null {
   return isValidSeriesIndex(candidate) ? candidate : null;
 }
 
+/**
+ * One spelling per position, as series order compares them: leading zeros go from both parts ("02" is
+ * "2", "3.01" is "3.1"), while "3.10" stays apart from "3.1", which sorts before it. Null for anything
+ * that is not a position.
+ */
+export function canonicalSeriesIndex(value: unknown): SeriesIndex | null {
+  const parsed = parseSeriesIndex(value);
+  if (parsed === null) return null;
+  const [whole, fraction] = parsed.split(".");
+  const trimmed = normalizedIntegerSegment(whole);
+  return fraction === undefined ? trimmed : `${trimmed}.${normalizedIntegerSegment(fraction)}`;
+}
+
 export function isPositiveSeriesIndex(value: SeriesIndex): boolean {
   return /[1-9]/.test(value);
 }

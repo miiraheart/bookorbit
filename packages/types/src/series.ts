@@ -1,5 +1,6 @@
 import type { BooksPage } from "./book";
 import type { SeriesIndex } from "./series-index";
+import type { SeriesReadingOrderState } from "./series-reading-order";
 import type { SeriesUnit, SeriesUnitCounts } from "./series-unit";
 
 export type SeriesVolumeStatus = "read" | "reading" | "unread" | "missing";
@@ -140,6 +141,8 @@ export type SeriesDetail = {
   chapterGapPositions?: SeriesGapPosition[];
   /** Chapter and issue books the user has read. Absent from servers without `series-units`. */
   chapterReadCount?: number;
+  /** The reader's own order and where they stand in it. Absent from servers without `series-reading-order`. */
+  readingOrder?: SeriesReadingOrderState;
 };
 
 export type SeriesBooksPage = BooksPage & {

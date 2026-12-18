@@ -37,9 +37,11 @@ import SeriesCompletionBar from '../components/SeriesCompletionBar.vue'
 import SeriesOwnershipBar from '../components/SeriesOwnershipBar.vue'
 import SeriesGapBanner from '../components/SeriesGapBanner.vue'
 import SeriesUnitTabs from '../components/SeriesUnitTabs.vue'
+import SeriesReadingOrderSheet from '../components/SeriesReadingOrderSheet.vue'
 import { fetchSeriesBooks } from '../api/series'
 import { groupSeriesBooksByMedia } from '../composables/useSeriesBookMediaGroups'
 import { useSeriesDetail } from '../composables/useSeriesDetail'
+import { useSeriesReadingOrder } from '../composables/useSeriesReadingOrder'
 import { seriesPositionToken, seriesUnitCountsLabel, titleContainsPositionToken } from '../lib/series-unit-label'
 import { seriesUnitProgress } from '../lib/series-summary'
 import type { SeriesBookSort, SortDirection } from '../types/series'
@@ -98,6 +100,7 @@ const {
   notFound,
   hasMore,
   sort,
+  inReadingOrder,
   order,
   libraryId,
   unit,
@@ -106,6 +109,15 @@ const {
   load: loadBooks,
 } = useSeriesDetail(seriesId)
 useLibraryQueryParam(libraryId)
+
+function reloadInOrder() {
+  void loadBooks({ reset: true, keepPreviousData: true })
+}
+
+const readingOrder = useSeriesReadingOrder(seriesId, seriesInfo, reloadInOrder)
+const readingNotes = computed(() => readingOrder.notesFor(books.value))
+const readingOrderTitle = computed(() => readingOrder.target.value?.title?.trim() || t('book.untitled'))
+const readingOrderPosition = computed(() => readingOrder.target.value?.seriesIndex ?? '')
 
 const pageTitle = computed(() => {
   if (seriesInfo.value?.name) return t('series.detail.pageTitleNamed', { name: seriesInfo.value.name })
@@ -200,7 +212,7 @@ const leadPositionLabel = computed(() => {
 
 // 'move-to-library' is part of the shared card contract; this view does not
 // opt in, so it never fires here.
-type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
+type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'reading-order' | 'delete'
 
 function loadGroupByMediaPreference(): boolean {
   try {
@@ -258,6 +270,8 @@ function handleBookAction(book: BookCard, action: BookActionType) {
     promptDelete(book.id, book)
     return
   }
+
+  if (action === 'reading-order') readingOrder.openFor(book)
 }
 
 function handleAddToCollectionOpenChange(open: boolean) {
@@ -268,6 +282,10 @@ function handleAddToCollectionOpenChange(open: boolean) {
 function handleBookUpdate(updated: BookCard) {
   const idx = books.value.findIndex((b) => b.id === updated.id)
   if (idx !== -1) books.value = books.value.map((b, i) => (i === idx ? updated : b))
+}
+
+function handleReadingOrderUpdate(value: boolean) {
+  inReadingOrder.value = value
 }
 
 function handleGroupByMediaUpdate(value: boolean) {
@@ -519,7 +537,7 @@ watch(
   { immediate: true },
 )
 
-watch([sort, order, libraryId, unit], () => {
+watch([sort, inReadingOrder, order, libraryId, unit], () => {
   void loadBooks({ reset: true, keepPreviousData: true })
 })
 
@@ -763,6 +781,19 @@ defineOptions({ name: 'SeriesDetailView' })
                   />
                 </div>
 
+                <div
+                  v-if="sort === 'seriesIndex'"
+                  class="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input px-2.5 text-sm sm:w-auto"
+                >
+                  <span class="whitespace-nowrap text-muted-foreground">{{ t('series.readingOrder.toggle') }}</span>
+                  <ToggleSwitch
+                    :model-value="inReadingOrder"
+                    :aria-label="t('series.readingOrder.toggle')"
+                    data-testid="series-reading-order-toggle"
+                    @update:model-value="handleReadingOrderUpdate"
+                  />
+                </div>
+
                 <div class="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input px-2.5 text-sm sm:w-auto">
                   <span class="whitespace-nowrap text-muted-foreground">{{ t('series.detail.groupByMedia') }}</span>
                   <ToggleSwitch
@@ -794,6 +825,8 @@ defineOptions({ name: 'SeriesDetailView' })
                   :grid-gap="gridGap"
                   :virtualized="false"
                   :media-kind="group.mediaKind"
+                  :notes="readingNotes"
+                  allow-reading-order
                   :selection-mode="bulkSelection.selecting.value"
                   :is-selected="isBulkSelected"
                   @select="handleBulkSelect"
@@ -809,6 +842,8 @@ defineOptions({ name: 'SeriesDetailView' })
               :cover-size="seriesBooksCoverSize"
               :grid-gap="gridGap"
               :virtualized="false"
+              :notes="readingNotes"
+              allow-reading-order
               :selection-mode="bulkSelection.selecting.value"
               :is-selected="isBulkSelected"
               @select="handleBulkSelect"
@@ -840,6 +875,18 @@ defineOptions({ name: 'SeriesDetailView' })
       :open="quickViewOpen"
       @update:open="quickViewOpen = $event"
       @action="quickViewBookId !== null && handleBookAction({ id: quickViewBookId } as BookCard, $event)"
+    />
+
+    <SeriesReadingOrderSheet
+      :open="readingOrder.sheetOpen.value"
+      :book-title="readingOrderTitle"
+      :position="readingOrderPosition"
+      :current="readingOrder.targetPlacement.value"
+      :moves="readingOrder.moves.value"
+      :busy="readingOrder.saving.value"
+      :error="readingOrder.saveError.value"
+      @update:open="readingOrder.setSheetOpen"
+      @save="readingOrder.save"
     />
 
     <DeleteBookDialog

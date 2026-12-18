@@ -5,7 +5,8 @@ import { SERIES_UNIT_CLASSES, type SeriesUnitClass } from '@bookorbit/types';
 
 import { SORT_DIRECTIONS, type SortDirection } from './list-series.dto';
 
-export const SERIES_BOOK_SORTS = ['seriesIndex', 'title', 'addedAt'] as const;
+/** `readingOrder` is series order with this reader's own moves applied. */
+export const SERIES_BOOK_SORTS = ['seriesIndex', 'readingOrder', 'title', 'addedAt'] as const;
 export type SeriesBookSort = (typeof SERIES_BOOK_SORTS)[number];
 
 export class ListSeriesBooksDto {

@@ -21,9 +21,11 @@ import { LibraryService } from '../library/library.service';
 import { FindNextSeriesBookDto } from './dto/find-next-series-book.dto';
 import { ListSeriesBooksDto } from './dto/list-series-books.dto';
 import { ListSeriesDto } from './dto/list-series.dto';
+import { SeriesReadingOrderService } from './series-reading-order.service';
+import { SeriesVisibilityService } from './series-visibility.service';
 import { SeriesRepository, type SeriesVolumeMember } from './series.repository';
 import { computeSeriesClassGaps, computeSeriesGaps } from './utils/series-gaps.utils';
-import { buildVolumeLadder, countSeriesVolumes } from './utils/series-ladder.utils';
+import { buildVolumeLadder, countSeriesVolumes, type SeriesLadder } from './utils/series-ladder.utils';
 
 @Injectable()
 export class SeriesService {
@@ -34,6 +36,8 @@ export class SeriesService {
     private readonly bookReadService: BookReadService,
     private readonly libraryService: LibraryService,
     private readonly coverStore: BookCoverStore,
+    private readonly visibility: SeriesVisibilityService,
+    private readonly readingOrder: SeriesReadingOrderService,
   ) {}
 
   private assertPaginationWindow(page: number, size: number): void {
@@ -65,14 +69,20 @@ export class SeriesService {
       contentFilters: user.isSuperuser ? undefined : user.contentFilters,
     });
 
+    const upNext = await this.readingOrderUpNext(
+      user,
+      result.items.map((row) => row.id),
+      libraryIds,
+    );
     const items: SeriesSummary[] = result.items.map((row) => {
-      const ladder = buildVolumeLadder({
+      const builtLadder = buildVolumeLadder({
         members: row.members,
         truncated: row.membersTruncated,
         bookCount: row.bookCount,
         expectedBookCount: row.expectedBookCount,
         expectedBookCountSource: row.expectedBookCountSource,
       });
+      const ladder = { ...builtLadder, next: upNext.get(row.id) ?? null };
       const counts = ladder.counts ?? { ownedVolumeCount: row.bookCount, readVolumeCount: row.readCount, readingVolumeCount: row.readingCount };
 
       return {
@@ -129,37 +139,32 @@ export class SeriesService {
     const size = dto.size ?? 50;
     this.assertPaginationWindow(page, size);
 
-    const accessibleLibraryIds = await this.resolveLibraryIds(user, dto.libraryId);
-    if (accessibleLibraryIds.length === 0) {
+    const libraryIds = dto.libraryId ? await this.resolveLibraryIds(user, dto.libraryId) : await this.visibility.visibleLibraryIds(user, seriesId);
+    if (libraryIds.length === 0) {
       throw new NotFoundException('Series not found');
     }
+    const moves = await this.readingOrder.movesFor(user.id, [seriesId]);
 
-    const load = (libraryIds: number[]) =>
-      Promise.all([
-        this.seriesRepo.findDetail({
-          seriesId,
-          userId: user.id,
-          libraryIds,
-          contentFilters: user.isSuperuser ? undefined : user.contentFilters,
-        }),
-        this.seriesRepo.findBookIds({
-          seriesId,
-          page,
-          size,
-          sort: dto.sort ?? 'seriesIndex',
-          order: dto.order ?? 'asc',
-          libraryIds,
-          contentFilters: user.isSuperuser ? undefined : user.contentFilters,
-          ...(dto.collapseLinked === true ? { collapseLinked: { userId: user.id } } : {}),
-          ...(dto.unit ? { unitClass: dto.unit } : {}),
-        }),
-      ]);
-
-    const shownLibraryIds = dto.libraryId ? accessibleLibraryIds : withoutHiddenLibraries(accessibleLibraryIds, user, 'series');
-    const narrowed = shownLibraryIds.length > 0 && shownLibraryIds.length < accessibleLibraryIds.length;
-    let [detail, bookPage] = await load(narrowed ? shownLibraryIds : accessibleLibraryIds);
-    // A series kept entirely in hidden libraries still opens, from a book's page, with all its books.
-    if (!detail && narrowed) [detail, bookPage] = await load(accessibleLibraryIds);
+    const [detail, bookPage] = await Promise.all([
+      this.seriesRepo.findDetail({
+        seriesId,
+        userId: user.id,
+        libraryIds,
+        contentFilters: user.isSuperuser ? undefined : user.contentFilters,
+      }),
+      this.seriesRepo.findBookIds({
+        seriesId,
+        page,
+        size,
+        sort: dto.sort ?? 'seriesIndex',
+        order: dto.order ?? 'asc',
+        libraryIds,
+        moves,
+        contentFilters: user.isSuperuser ? undefined : user.contentFilters,
+        ...(dto.collapseLinked === true ? { collapseLinked: { userId: user.id } } : {}),
+        ...(dto.unit ? { unitClass: dto.unit } : {}),
+      }),
+    ]);
 
     if (!detail) {
       if (dto.libraryId) {
@@ -255,6 +260,7 @@ export class SeriesService {
         .sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
     }
 
+    const readingOrder = await this.readingOrder.state(user, seriesId, libraryIds);
     const seriesInfo: SeriesDetail = {
       id: detail.id,
       name: detail.name,
@@ -269,6 +275,7 @@ export class SeriesService {
       ...countMemberUnits(detail.bookCount, members),
       chapterGaps,
       chapterGapPositions,
+      readingOrder,
     };
 
     return {
@@ -294,6 +301,7 @@ export class SeriesService {
       seriesId,
       bookId,
       libraryIds,
+      moves: await this.readingOrder.movesFor(user.id, [seriesId]),
       formats: (dto.formatGroup ? getOpenableFormatsForGroup(dto.formatGroup) : [...READER_OPENABLE_FORMATS]).filter(
         (format) => dto.includeDjvu === true || !isOptInReaderFormat(format),
       ),
@@ -313,6 +321,21 @@ export class SeriesService {
         seriesVolumeIndex: seriesRunOf(row.seriesUnit, row.seriesVolumeIndex),
       },
     };
+  }
+
+  /**
+   * The book to open next in each series of a list page, in this reader's order: the same query the
+   * series page's "Next" reads, so the two always agree, moved books or not.
+   */
+  private async readingOrderUpNext(user: RequestUser, seriesIds: number[], libraryIds: number[]): Promise<Map<number, SeriesLadder['next']>> {
+    const moves = await this.readingOrder.movesFor(user.id, seriesIds);
+    const nexts = await this.readingOrder.nextBooks(user, seriesIds, libraryIds, moves);
+    return new Map(
+      [...nexts].map(([seriesId, book]) => [
+        seriesId,
+        { bookId: book.bookId, index: book.seriesIndex, title: book.title, unit: book.unit, volumeIndex: seriesRunOf(book.unit, book.volumeIndex) },
+      ]),
+    );
   }
 
   /** A library filter wins; otherwise the Series page reads every visible library not hidden from it. */

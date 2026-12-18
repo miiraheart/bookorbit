@@ -3,6 +3,8 @@ import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } f
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS, READ_STATUSES } from '@bookorbit/types'
 import BookCardFormatsRow from './BookCardFormatsRow.vue'
 import CardBadgeTip from './CardBadgeTip.vue'
+import { Badge } from '@/components/ui/badge'
+import { canMoveInReadingOrder } from '@/features/series/lib/reading-order'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
@@ -27,6 +29,7 @@ import {
   FolderCog,
   Image,
   Layers,
+  ListOrdered,
   Lock,
   LockOpen,
   Loader2,
@@ -87,9 +90,13 @@ const props = defineProps<{
   allowMoveToLibrary?: boolean
   /** The medium the surrounding grid shows, such as a series' Audiobooks group. */
   mediaKind?: ConcreteBookMediaKind | null
+  /** A short line the surrounding page adds under the card, such as the reader's place in a series. */
+  note?: string | null
+  /** Opt-in: only a series page, which hosts the reading order sheet, should offer this. */
+  allowReadingOrder?: boolean
 }>()
 
-type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
+type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'reading-order' | 'delete'
 const emit = defineEmits<{
   action: [type: BookActionType]
   select: [event: MouseEvent]
@@ -184,6 +191,12 @@ function handleAddToCollection() {
 
 function handleMoveToLibrary() {
   emit('action', 'move-to-library')
+}
+
+const offersReadingOrder = computed(() => props.allowReadingOrder === true && canMoveInReadingOrder(props.book))
+
+function handleReadingOrder() {
+  emit('action', 'reading-order')
 }
 
 function openEditMetadata() {
@@ -524,7 +537,9 @@ const { stateOf: readAlongStateOf } = useReadAlongBookStates()
 const readAlongReady = computed(() => readAlongStateOf(props.book.id) === 'ready' || hasBuiltInReadAlong(ownFormatKeys.value))
 const seriesPositionTooltip = computed(() => {
   const name = props.book.seriesName?.trim()
-  return name ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex) : seriesPositionLabel.value
+  return name
+    ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex)
+    : seriesPositionLabel.value
 })
 const ratingTooltip = computed(() =>
   props.book.rating != null
@@ -716,16 +731,18 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             :class="restFadeClass"
           >
             <CardBadgeTip :label="ratingTooltip">
-            <span class="flex items-center gap-0.5">
-            <template v-if="book.rating != null">
-              <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-              <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
-            </template>
-            <template v-else>
-              <Star class="size-3 text-white/80" />
-              <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
-            </template>
-            </span>
+              <span class="flex items-center gap-0.5">
+                <template v-if="book.rating != null">
+                  <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
+                  <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{
+                    formatNumber(book.ratingExact ?? book.rating ?? 0)
+                  }}</span>
+                </template>
+                <template v-else>
+                  <Star class="size-3 text-white/80" />
+                  <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
+                </template>
+              </span>
             </CardBadgeTip>
           </div>
 
@@ -907,6 +924,10 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                     {{ t('book.actions.addToCollection') }}
                   </DropdownMenuItem>
                   <NextUpMenuItems :book-id="book.id" />
+                  <DropdownMenuItem v-if="offersReadingOrder" data-testid="book-menu-reading-order" @click="handleReadingOrder">
+                    <ListOrdered class="size-4 mr-2" />
+                    {{ t('series.readingOrder.menuAction') }}
+                  </DropdownMenuItem>
                   <DropdownMenuSub v-if="canEditMetadata">
                     <DropdownMenuSubTrigger data-testid="book-menu-metadata">
                       <Pencil class="size-4 mr-2" />
@@ -1065,6 +1086,10 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               {{ t('book.actions.addToCollection') }}
             </DropdownMenuItem>
             <NextUpMenuItems :book-id="book.id" />
+            <DropdownMenuItem v-if="offersReadingOrder" data-testid="book-menu-reading-order" @click="handleReadingOrder">
+              <ListOrdered class="size-4 mr-2" />
+              {{ t('series.readingOrder.menuAction') }}
+            </DropdownMenuItem>
             <DropdownMenuSub v-if="canEditMetadata">
               <DropdownMenuSubTrigger data-testid="book-menu-metadata">
                 <Pencil class="size-4 mr-2" />
@@ -1109,6 +1134,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
         @activate="handleSecondaryLabelClick"
       />
     </div>
+    <Badge v-if="note" variant="secondary" class="mt-1 max-w-full truncate" data-testid="card-reading-note">{{ note }}</Badge>
   </div>
 
   <SendBookDialog

@@ -209,6 +209,44 @@ describe('BookCoverCard - actions menu', () => {
   const menuButtons = (wrapper: ReturnType<typeof mountCard>) =>
     wrapper.findAll('button').filter((button) => button.attributes('aria-label')?.startsWith('More actions'))
 
+  it('carries the line its page adds under it, and nothing when there is none', () => {
+    const book = { ...missingBook, status: 'present' } as BookCard
+    const noted = mount(BookCoverCard, {
+      props: { book, note: 'You are here' },
+      global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+    })
+    const plain = mountCard(book)
+
+    expect(noted.get('[data-testid="card-reading-note"]').text()).toBe('You are here')
+    expect(plain.find('[data-testid="card-reading-note"]').exists()).toBe(false)
+  })
+
+  it('offers "Change reading order" only where the page hosts it and only for a numbered volume', async () => {
+    const mountWith = (book: BookCard, allowReadingOrder: boolean) =>
+      mount(BookCoverCard, {
+        props: { book, allowReadingOrder },
+        global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+      })
+    const volume = { ...missingBook, status: 'present', seriesIndex: '0', seriesUnit: null } as BookCard
+
+    const offered = mountWith(volume, true)
+    expect(offered.findAll('[data-testid="book-menu-reading-order"]').length).toBeGreaterThan(0)
+    await offered.findAll('[data-testid="book-menu-reading-order"]')[0]!.trigger('click')
+    expect(offered.emitted('action')).toContainEqual(['reading-order'])
+
+    expect(mountWith(volume, false).find('[data-testid="book-menu-reading-order"]').exists()).toBe(false)
+    expect(
+      mountWith({ ...volume, seriesUnit: 'chapter' } as BookCard, true)
+        .find('[data-testid="book-menu-reading-order"]')
+        .exists(),
+    ).toBe(false)
+    expect(
+      mountWith({ ...volume, seriesIndex: null } as BookCard, true)
+        .find('[data-testid="book-menu-reading-order"]')
+        .exists(),
+    ).toBe(false)
+  })
+
   it('names the menu after the book on the cover', () => {
     const buttons = menuButtons(mountCard(presentBook))
     expect(buttons).toHaveLength(1)

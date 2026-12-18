@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   notFound: null as unknown as { value: boolean },
   hasMore: null as unknown as { value: boolean },
   sort: null as unknown as { value: 'seriesIndex' | 'title' | 'addedAt' },
+  inReadingOrder: null as unknown as { value: boolean },
   order: null as unknown as { value: 'asc' | 'desc' },
   libraryId: null as unknown as { value: number | null },
   unit: null as unknown as { value: 'volume' | 'chapter' | null },
@@ -114,6 +115,7 @@ vi.mock('../composables/useSeriesDetail', async () => {
       notFound: mocks.notFound,
       hasMore: mocks.hasMore,
       sort: mocks.sort,
+      inReadingOrder: mocks.inReadingOrder,
       order: mocks.order,
       libraryId: mocks.libraryId,
       unit: mocks.unit,
@@ -296,6 +298,7 @@ describe('SeriesDetailView', () => {
     mocks.notFound = ref(false)
     mocks.hasMore = ref(false)
     mocks.sort = ref('seriesIndex')
+    mocks.inReadingOrder = ref(true)
     mocks.order = ref('asc')
     mocks.libraryId = ref<number | null>(null)
     mocks.unit = ref<'volume' | 'chapter' | null>(null)
@@ -325,6 +328,18 @@ describe('SeriesDetailView', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('offers series order in the reader’s own order beside the sort, and only for series order', async () => {
+    const wrapper = mountView()
+    await nextTick()
+
+    await wrapper.get('[data-testid="series-reading-order-toggle"]').trigger('click')
+    expect(mocks.inReadingOrder.value).toBe(false)
+
+    mocks.sort.value = 'title'
+    await nextTick()
+    expect(wrapper.find('[data-testid="series-reading-order-toggle"]').exists()).toBe(false)
   })
 
   it('renders book grids without depending on global view mode', async () => {

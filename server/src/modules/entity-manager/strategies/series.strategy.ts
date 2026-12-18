@@ -3,6 +3,7 @@ import { SQL, and, asc, count, desc, eq, exists, inArray, notExists, or, sql } f
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { buildContentFilterClauses } from '../../../common/utils/content-filter-sql.utils';
+import { seriesIndexSortKey } from '../../../common/utils/series-index-sql.utils';
 import { accentInsensitiveIlike } from '../../../common/utils/accent-insensitive-search.utils';
 import { normalizeMetadataText, normalizeMetadataTextKey } from '../../../common/utils/metadata-text-normalize.utils';
 import { DB } from '../../../db';
@@ -191,6 +192,7 @@ export class SeriesStrategy implements EntityStrategy {
 
     await this.db.transaction(async (tx) => {
       await this.mergeMemberships(sourceIds, targetId, affectedBookIds, tx as unknown as Db);
+      await this.carryReadingOrders(sourceIds, targetId, affectedBookIds, tx as unknown as Db);
       await this.syncPrimaryMetadataForBooks(affectedBookIds, tx as unknown as Db);
       await this.deleteUnusedSeriesRows(sourceIds, tx as unknown as Db);
     });
@@ -221,6 +223,7 @@ export class SeriesStrategy implements EntityStrategy {
     await this.db.transaction(async (tx) => {
       if (wasImplicitMerge) {
         await this.mergeMemberships([entityId], target.id, affectedBookIds, tx as unknown as Db);
+        await this.carryReadingOrders([entityId], target.id, affectedBookIds, tx as unknown as Db);
       }
       await this.syncPrimaryMetadataForBooks(affectedBookIds, tx as unknown as Db);
       await this.deleteUnusedSeriesRows([entityId], tx as unknown as Db);
@@ -438,6 +441,31 @@ export class SeriesStrategy implements EntityStrategy {
       UPDATE books
       SET updated_at = now()
       WHERE id IN (${bookIdList})
+    `);
+  }
+
+  /**
+   * Each reader's own order goes with the books to the series they fold into, before an emptied source
+   * is deleted and its rows with it. A move is by number, so it is carried only where no book already in
+   * the target holds that number: "3 first" in a sub-series must not move the target's own book 3.
+   * Where a reader already moved the same position in the target, theirs stays.
+   */
+  private async carryReadingOrders(sourceIds: number[], targetId: number, movedBookIds: number[], db: Db): Promise<void> {
+    const sourceSeriesIds = numericIds(sourceIds);
+    const bookIds = numericIds(movedBookIds);
+    if (sourceSeriesIds.length === 0 || bookIds.length === 0) return;
+    await db.execute(sql`
+      INSERT INTO series_reading_order (user_id, series_id, position, read_after, updated_at)
+      SELECT sro.user_id, ${targetId}, sro.position, sro.read_after, now()
+      FROM series_reading_order sro
+      WHERE sro.series_id IN (${sqlNumberList(sourceSeriesIds)})
+        AND NOT EXISTS (
+          SELECT 1 FROM book_series_memberships target
+          WHERE target.series_id = ${targetId}
+            AND target.book_id NOT IN (${sqlNumberList(bookIds)})
+            AND ${seriesIndexSortKey(sql.raw('target.series_index'))} = ${seriesIndexSortKey(sql.raw('sro.position'))}
+        )
+      ON CONFLICT DO NOTHING
     `);
   }
 

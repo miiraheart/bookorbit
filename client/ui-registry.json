@@ -631,6 +631,7 @@
     "src/features/series/components/SeriesIndexTable.vue",
     "src/features/series/components/SeriesLibraryChip.vue",
     "src/features/series/components/SeriesOwnershipBar.vue",
+    "src/features/series/components/SeriesReadingOrderSheet.vue",
     "src/features/series/components/SeriesStatusTabs.vue",
     "src/features/series/components/SeriesUnitTabs.vue",
     "src/features/series/components/SeriesVolumeLegend.vue",

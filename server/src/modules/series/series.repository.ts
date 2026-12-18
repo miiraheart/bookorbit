@@ -5,12 +5,13 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { type ContentFilterRules, type SeriesUnit, type SeriesUnitClass, isUnplacedInSeries, seriesRunOf, seriesUnitClass } from '@bookorbit/types';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
-import { compareSeriesIndexSql, compareSeriesVolumeSql, seriesIndexOrderBy } from '../../common/utils/series-index-sql.utils';
+import { compareSeriesIndexSql, compareSeriesVolumeSql, seriesIndexOrderBy, seriesIndexSortKey } from '../../common/utils/series-index-sql.utils';
 import { seriesUnitClassFilter } from '../../common/utils/series-unit.utils';
 import { DB } from '../../db';
 import { workKeySql } from '../../db/book-work-key';
 import { LINK_FOLDED_BY_PREFERENCE_SQL, LINK_FOLDED_COUNT_SQL, linkMembersCte } from '../../db/link-collapse-sql';
 import { seriesHasGapsSql } from '../../db/series-gaps-sql';
+import { readingOrderBy, readingOrderKeys, type ReadingMovesBySeries, type SeriesOrderColumns } from './utils/reading-order-sql';
 import * as schema from '../../db/schema';
 import { authors, bookAuthors, bookFiles, bookMetadata, books, bookSeries, bookSeriesMemberships, libraries, userBookStatus } from '../../db/schema';
 import type { SeriesListSort, SortDirection } from './dto/list-series.dto';
@@ -73,6 +74,15 @@ const SERIES_MEMBER_SCAN_LIMIT = 400;
 
 /** `isUnplacedInSeries` over the memberships. */
 const unplacedInSeries = and(isNull(bookSeriesMemberships.seriesUnit), isNull(bookSeriesMemberships.seriesIndex))!;
+
+const MEMBERSHIP_ORDER_COLUMNS: SeriesOrderColumns = {
+  seriesId: bookSeriesMemberships.seriesId,
+  index: bookSeriesMemberships.seriesIndex,
+  unit: bookSeriesMemberships.seriesUnit,
+  volume: bookSeriesMemberships.seriesVolumeIndex,
+};
+
+const NO_MOVES: ReadingMovesBySeries = new Map();
 
 export type SeriesNextBookRow = {
   bookId: number;
@@ -354,6 +364,19 @@ export class SeriesRepository {
     };
   }
 
+  /** Whether any book of the series is in these libraries and passes these content filters. */
+  async hasVisibleBooks(seriesId: number, libraryIds: number[], contentFilters?: ContentFilterRules): Promise<boolean> {
+    if (libraryIds.length === 0) return false;
+    const [row] = await this.db
+      .select({ id: books.id })
+      .from(books)
+      .innerJoin(bookSeriesMemberships, eq(bookSeriesMemberships.bookId, books.id))
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .where(and(eq(bookSeriesMemberships.seriesId, seriesId), this.buildVisibleBooksWhere(libraryIds, contentFilters)))
+      .limit(1);
+    return row !== undefined;
+  }
+
   /** Books the viewer can see: these libraries, under their content filters. */
   buildVisibleBooksWhere(libraryIds: number[], contentFilters?: ContentFilterRules): SQL {
     const filterClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
@@ -367,6 +390,8 @@ export class SeriesRepository {
     sort: SeriesBookSort;
     order: SortDirection;
     libraryIds: number[];
+    /** This reader's moves, read by `sort=readingOrder`. */
+    moves?: ReadingMovesBySeries;
     contentFilters?: ContentFilterRules;
     /** Fold linked editions into the one this user read last, else the main one. */
     collapseLinked?: { userId: number };
@@ -375,7 +400,7 @@ export class SeriesRepository {
   }): Promise<{ bookIds: number[]; total: number; bookTotal: number }> {
     const libraryFilter = this.buildLibraryFilter(params.libraryIds);
     const filterClauses = params.contentFilters ? buildContentFilterClauses(params.contentFilters, this.db) : [];
-    const orderBy = this.buildBookSortExpression(params.sort, params.order);
+    const orderBy = this.buildBookSortExpression(params.sort, params.order, params.moves ?? NO_MOVES);
     if (params.collapseLinked) {
       return this.findBookIdsLinkCollapsed({ ...params, userId: params.collapseLinked.userId, filterClauses, orderBy });
     }
@@ -478,6 +503,8 @@ export class SeriesRepository {
     bookId: number;
     libraryIds: number[];
     formats: string[];
+    /** This reader's moves: the next book follows their order. */
+    moves?: ReadingMovesBySeries;
     contentFilters?: ContentFilterRules;
   }): Promise<SeriesNextBookRow | null> {
     if (params.formats.length === 0) return null;
@@ -497,16 +524,22 @@ export class SeriesRepository {
 
     if (!current) return null;
 
+    const moves = params.moves ?? NO_MOVES;
+    const movedLater =
+      current.seriesIndex === null
+        ? null
+        : this.laterInReadingOrder(moves, params.seriesId, params.bookId, { ...current, seriesIndex: current.seriesIndex });
     // Mirrors the ascending series order, where unindexed books sort after every indexed one:
     // an indexed book can be followed by an unindexed one, an unindexed one only by another.
     const laterInRun =
-      current.seriesIndex === null
+      movedLater ??
+      (current.seriesIndex === null
         ? and(isNull(bookSeriesMemberships.seriesIndex), gt(books.id, params.bookId))!
         : or(
             compareSeriesIndexSql(bookSeriesMemberships.seriesIndex, '>', current.seriesIndex),
             and(compareSeriesIndexSql(bookSeriesMemberships.seriesIndex, '>=', current.seriesIndex), gt(books.id, params.bookId)),
             isNull(bookSeriesMemberships.seriesIndex),
-          )!;
+          )!);
     // Runs read in order, so the last issue of v2 leads to the first of v3.
     const currentRun = seriesRunOf(current.unit, current.volumeIndex);
     const afterCurrent = or(
@@ -541,7 +574,7 @@ export class SeriesRepository {
       )
       .where(and(eq(bookSeriesMemberships.seriesId, params.seriesId), eq(books.status, 'present'), libraryFilter, follows, ...filterClauses))
       .orderBy(
-        ...seriesIndexOrderBy(bookSeriesMemberships.seriesIndex, bookSeriesMemberships.seriesUnit, bookSeriesMemberships.seriesVolumeIndex, 'ASC'),
+        ...readingOrderBy(moves, MEMBERSHIP_ORDER_COLUMNS, 'ASC'),
         asc(books.id),
         sql`(${bookFiles.id} = ${books.primaryFileId}) DESC`,
         sql`${bookFiles.sortOrder} ASC NULLS LAST`,
@@ -550,6 +583,31 @@ export class SeriesRepository {
       .limit(1);
 
     return row ?? null;
+  }
+
+  /**
+   * Books after the current one in this reader's order, when they moved a volume of this series:
+   * compared on the position each is read after, its place among the books moved behind the same one, then its own position.
+   * Null when nothing moves for a book on the volume line, which leaves plain series order in charge.
+   */
+  private laterInReadingOrder(
+    moves: ReadingMovesBySeries,
+    seriesId: number,
+    bookId: number,
+    current: { seriesIndex: string; unit: string | null; volumeIndex: string | null },
+  ): SQL | null {
+    if (seriesUnitClass(current.unit) !== 'volume') return null;
+    const row = readingOrderKeys(moves, MEMBERSHIP_ORDER_COLUMNS);
+    const at = readingOrderKeys(moves, {
+      seriesId: sql`${seriesId}::int`,
+      index: sql`${current.seriesIndex}::text`,
+      unit: sql`${current.unit}::text`,
+      volume: sql`${current.volumeIndex}::text`,
+    });
+    if (!row || !at) return null;
+    const rowKey = sql`ROW(${row.anchor}, ${row.ordinal}, ${seriesIndexSortKey(bookSeriesMemberships.seriesIndex)})`;
+    const atKey = sql`ROW(${at.anchor}, ${at.ordinal}, ${seriesIndexSortKey(sql`${current.seriesIndex}::text`)})`;
+    return or(sql`${rowKey} > ${atKey}`, and(sql`${rowKey} = ${atKey}`, gt(books.id, bookId)), isNull(bookSeriesMemberships.seriesIndex))!;
   }
 
   private async fetchAuthorsForSeries(
@@ -754,7 +812,7 @@ export class SeriesRepository {
     }
   }
 
-  private buildBookSortExpression(sort: SeriesBookSort, order: SortDirection): SQL[] {
+  private buildBookSortExpression(sort: SeriesBookSort, order: SortDirection, moves: ReadingMovesBySeries): SQL[] {
     const dir = order === 'asc' ? asc : desc;
 
     switch (sort) {
@@ -762,6 +820,8 @@ export class SeriesRepository {
         return [dir(bookMetadata.title), asc(books.id)];
       case 'addedAt':
         return [dir(books.addedAt), asc(books.id)];
+      case 'readingOrder':
+        return [...readingOrderBy(moves, MEMBERSHIP_ORDER_COLUMNS, order === 'asc' ? 'ASC' : 'DESC'), asc(books.id)];
       case 'seriesIndex':
       default:
         return [
