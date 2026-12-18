@@ -1,11 +1,3 @@
-CREATE TABLE "playlist_import_remaps" (
-	"user_id" integer NOT NULL,
-	"source_key" text NOT NULL,
-	"book_id" integer NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "playlist_import_remaps_user_id_source_key_pk" PRIMARY KEY("user_id","source_key")
-);
---> statement-breakpoint
 CREATE TABLE "playlist_items" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"playlist_id" integer NOT NULL,
@@ -60,8 +52,6 @@ CREATE TABLE "up_next_history" (
 	CONSTRAINT "up_next_history_user_id_book_id_pk" PRIMARY KEY("user_id","book_id")
 );
 --> statement-breakpoint
-ALTER TABLE "playlist_import_remaps" ADD CONSTRAINT "playlist_import_remaps_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "playlist_import_remaps" ADD CONSTRAINT "playlist_import_remaps_book_id_books_id_fk" FOREIGN KEY ("book_id") REFERENCES "public"."books"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "playlist_items" ADD CONSTRAINT "playlist_items_playlist_id_playlists_id_fk" FOREIGN KEY ("playlist_id") REFERENCES "public"."playlists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "playlist_items" ADD CONSTRAINT "playlist_items_book_id_books_id_fk" FOREIGN KEY ("book_id") REFERENCES "public"."books"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "playlist_items" ADD CONSTRAINT "playlist_items_request_id_book_requests_id_fk" FOREIGN KEY ("request_id") REFERENCES "public"."book_requests"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
