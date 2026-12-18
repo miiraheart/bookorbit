@@ -46,6 +46,30 @@ export interface BulkRequestItemPayload {
   destinations?: Partial<Record<BookRequestMediaKind, BulkRequestDestination>>;
 }
 
+/** A format of one picked book already on the shelf: it is not asked for, and "complete" links the book with it. */
+export interface BulkRequestPreviewCopy {
+  key: string;
+  title: string;
+  mediaKind: BookRequestMediaKind;
+  bookId: number;
+  /** False when the copy only may be this book (same title and author), so a person should look. */
+  certain: boolean;
+}
+
+/** What a bulk request would do, read before anything is sent, for the confirm dialog. */
+export interface BulkRequestPreview {
+  books: number;
+  formats: BookRequestMediaKind[];
+  /** The account's requests skip approval, so they go straight to search and download. */
+  autoApproved: boolean;
+  /** Formats that would be asked for. */
+  toRequest: number;
+  /** Formats somebody already asked for: not asked again, and not joined. */
+  alreadyAsked: number;
+  /** Formats already on the shelf (`certain`), or that may be (not `certain`): neither is asked for, and a "complete" links only a certain copy. */
+  onShelf: BulkRequestPreviewCopy[];
+}
+
 export interface CreateBulkRequestPayload {
   action: BulkRequestAction;
   items: BulkRequestItemPayload[];
@@ -80,11 +104,17 @@ export type BulkBatchStatus = (typeof BULK_BATCH_STATUSES)[number];
 export const BULK_ITEM_STATUSES = ["queued", "running", "done"] as const;
 export type BulkItemStatus = (typeof BULK_ITEM_STATUSES)[number];
 
+/** A half as the sheet reads it: what the run did, and where its request stands now. */
+export interface BulkRequestHalfState extends BulkRequestHalfResult {
+  /** The request's status when the batch was read; null without a request the viewer may open. */
+  requestStatus: BookRequestStatus | null;
+}
+
 export interface BulkRequestItemState {
   key: string;
   title: string;
   status: BulkItemStatus;
-  halves: BulkRequestHalfResult[];
+  halves: BulkRequestHalfState[];
   /** The "complete" tracker the item started, for that action. */
   completionId: number | null;
 }

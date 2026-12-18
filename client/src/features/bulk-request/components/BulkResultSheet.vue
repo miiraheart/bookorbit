@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
 import { serverSentence } from '../lib/completion'
+import RequestStatusBadge from '@/features/book-requests/components/RequestStatusBadge.vue'
 import { batchDone, completionNoticeKey, doneCount, halfLabelKey, halfLink } from '../lib/result'
 
 installBulkRequestMessages()
@@ -100,7 +101,8 @@ function handleOpenChange(value: boolean) {
                 aria-hidden="true"
               />
               <span class="text-muted-foreground">{{ bt(`mediaKind.${half.mediaKind}`) }}:</span>
-              <span>{{ bt(halfLabelKey(half)) }}</span>
+              <RequestStatusBadge v-if="half.requestStatus" :status="half.requestStatus" />
+              <span v-else>{{ bt(halfLabelKey(half)) }}</span>
               <span v-if="failure(half)" class="w-full pl-5 text-xs text-muted-foreground">{{ failure(half) }}</span>
               <RouterLink
                 v-if="link(half)"

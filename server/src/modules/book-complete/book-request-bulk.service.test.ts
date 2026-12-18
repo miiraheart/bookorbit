@@ -119,6 +119,7 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     return requestId;
   };
   const requests = {
+    canAutoApprove: vi.fn(() => false),
     checkAvailability: vi.fn((queries: { title: string; mediaKind: string }[]) =>
       queries.map((query) => options.availability?.(query.title, query.mediaKind) ?? none),
     ),
@@ -160,6 +161,41 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
 const book = (title: string, extra: Partial<BulkRequestItemPayload> = {}): BulkRequestItemPayload => ({ key: title, title, ...extra });
 
 describe('BookRequestBulkService', () => {
+  it('previews a bulk request without sending anything: what is asked for, joined or already on the shelf, and whether it skips approval', async () => {
+    const { service, requests, repository } = setup({
+      availability: (title, kind) => {
+        if (title === 'Owned' && kind === 'audiobook') return { ...none, ownedBookId: 40 };
+        if (title === 'Maybe' && kind === 'ebook') return { ...none, possiblyOwnedBookId: 41 };
+        if (title === 'Asked' && kind === 'ebook') return { ...none, existingRequestId: 900, existingRequestStatus: 'searching' };
+        return none;
+      },
+    });
+    requests.canAutoApprove.mockReturnValue(true);
+
+    const preview = await service.preview({ action: 'complete', items: [book('Owned'), book('Maybe'), book('Asked')] }, READ_ALONG_USER);
+
+    expect(preview).toEqual({
+      books: 3,
+      formats: ['ebook', 'audiobook'],
+      autoApproved: true,
+      toRequest: 3,
+      alreadyAsked: 1,
+      onShelf: [
+        { key: 'Owned', title: 'Owned', mediaKind: 'audiobook', bookId: 40, certain: true },
+        { key: 'Maybe', title: 'Maybe', mediaKind: 'ebook', bookId: 41, certain: false },
+      ],
+    });
+    expect(requests.submit).not.toHaveBeenCalled();
+    expect(requests.submitPair).not.toHaveBeenCalled();
+    expect(repository.createBatch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a preview it would refuse to send', async () => {
+    const { service } = setup();
+    await expect(service.preview({ action: 'ebook', items: [] }, USER)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.preview({ action: 'complete', items: [book('A')] }, USER)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('works a batch one book at a time, never starting a search while the last one is running', async () => {
     const { service, searches, items } = setup({ searchMs: 40_000 });
     service.kick = () => null;
@@ -568,6 +604,26 @@ describe('BookRequestBulkService', () => {
     ];
     const presented = await service.getBatch(batch.id, USER);
     expect(presented.items[0]!.halves).toEqual([expect.objectContaining({ reason: 'requested', requestId: null, requestVisible: false })]);
+  });
+
+  it("reads each request's status now with the batch, so the sheet never shows a request as still asked once it moved on", async () => {
+    const { service, items, repository } = setup();
+    service.kick = () => null;
+    const batch = await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    items[0]!.status = 'done';
+    items[0]!.halves = [
+      { mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 500, requestVisible: true, bookId: null, message: null },
+      { mediaKind: 'audiobook', outcome: 'skipped', reason: 'requested', requestId: 501, requestVisible: false, bookId: null, message: null },
+    ];
+    repository.findRequestStatuses.mockImplementation((ids: number[]) => new Map(ids.map((id) => [id, 'downloading'])));
+
+    const read = await service.getBatch(batch.id, USER);
+
+    expect(read.items[0]!.halves.map((half) => [half.mediaKind, half.requestStatus])).toEqual([
+      ['ebook', 'downloading'],
+      ['audiobook', null],
+    ]);
+    expect(repository.findRequestStatuses).toHaveBeenLastCalledWith([500]);
   });
 
   it('files each format where the form that picked the books said', async () => {
