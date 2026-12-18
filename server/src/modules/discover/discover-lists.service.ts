@@ -72,7 +72,11 @@ export class DiscoverListsService {
   private async view(user: RequestUser, id: string, french: boolean): Promise<DiscoverListPage> {
     const list = await this.known(id);
     const hidden = hiddenBy(normalizePreferences(await this.users.preferences(user.id)));
-    const entries = (await this.repo.entries({ feedKeys: [listFeedKey(id)] })).filter((entry) => !hidden(entry.item));
+    // Pages are read at different times, so a book whose rank moved can sit on two of them: it shows once, at its best place.
+    const seen = new Set<number>();
+    const entries = (await this.repo.entries({ feedKeys: [listFeedKey(id)] })).filter(
+      (entry) => !hidden(entry.item) && !seen.has(entry.item.id) && seen.add(entry.item.id),
+    );
     const decorated = await this.items.prepare(
       user,
       entries.map((entry) => entry.item),

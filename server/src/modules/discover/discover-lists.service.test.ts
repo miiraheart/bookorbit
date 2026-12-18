@@ -9,6 +9,7 @@ import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverOnDemandService, DiscoverUserLimitError } from './discover-on-demand.service';
 import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
+import { discoverEntry } from './discover.fixtures';
 import { DAY, fixture, NOW, quietNight, setup as refreshSetup, storedList } from './discover-refresh.test-helpers';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverRepository, ReplaceFeedOptions } from './discover.repository';
@@ -104,6 +105,24 @@ describe('DiscoverListsService', () => {
     expect(paths).toEqual(['/list/show/1.Best_Books_Ever', '/list/show/1.Best_Books_Ever?page=2']);
     expect(replaced[1][1]).toEqual({ fromRank: 101 });
     expect(sentAt[1] - sentAt[0]).toBeGreaterThanOrEqual(6_000);
+  });
+
+  it('shows a book once, at its best place, when its rank moved between two pages read at different times', async () => {
+    const { service } = setup({ ...list, pages: 2, hasMore: true, fetchedAt: new Date(NOW) });
+    const moved = discoverEntry({ id: 7, goodreadsId: '7' }, { feedKey: 'gr:list:1', shelf: 'list', rank: 99 });
+    const entries = [discoverEntry({ id: 6, goodreadsId: '6' }, { feedKey: 'gr:list:1', shelf: 'list', rank: 98 }), moved, { ...moved, rank: 101 }];
+    Object.assign(service, {
+      repo: { entries: () => Promise.resolve(entries) },
+      items: {
+        prepare: () =>
+          Promise.resolve({ toItem: (pick: { item: { id: number }; rank: number }) => ({ id: pick.item.id, rank: pick.rank }), cards: [] }),
+      },
+    });
+    const page = await service.page(user(1), '1');
+    expect(page.items).toEqual([
+      { id: 6, rank: 1 },
+      { id: 7, rank: 2 },
+    ]);
   });
 
   it('offers no page past the fifth, and none once Goodreads has no next page', async () => {
