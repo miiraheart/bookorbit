@@ -489,6 +489,12 @@ export class BookConsolidationRepository {
       update collection_books c set book_id = ${k}
       where c.book_id = ${s} and not exists (select 1 from collection_books t where t.book_id = ${k} and t.collection_id = c.collection_id)
     `);
+
+    // Goodreads books matched to the source are matched to the kept book; a book matched to both keeps one row.
+    await tx.execute(sql`
+      update goodreads_item_books g set book_id = ${k}
+      where g.book_id = ${s} and not exists (select 1 from goodreads_item_books t where t.book_id = ${k} and t.item_id = g.item_id)
+    `);
   }
 
   /** Both non-empty and different: joined when it fits the 10,000-character limit, else the source's goes to the journal. */

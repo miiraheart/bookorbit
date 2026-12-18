@@ -190,6 +190,15 @@ describe('Book merge (e2e)', () => {
         .values({ userId: adminId, name: `merge-${randomUUID()}` })
         .returning();
       await ctx.db.insert(schema.collectionBooks).values({ collectionId: shelf.id, bookId: sourceId });
+      const [goodreadsSource] = await ctx.db
+        .insert(schema.goodreadsSources)
+        .values({ userId: adminId, slug: `merge-${randomUUID()}`.slice(0, 64), kind: 'user', name: 'Merge' })
+        .returning();
+      const [goodreadsItem] = await ctx.db
+        .insert(schema.goodreadsItems)
+        .values({ sourceId: goodreadsSource.id, userId: adminId, itemKey: 'dune', title: 'Dune' })
+        .returning();
+      await ctx.db.insert(schema.goodreadsItemBooks).values({ itemId: goodreadsItem.id, bookId: sourceId });
       await ctx.db.insert(schema.readingAttempts).values({ userId: reader.userId, bookId: sourceId, startedOn: '2024-05-01', origin: 'manual' });
       await ctx.db.insert(schema.userBookStatus).values({ userId: reader.userId, bookId: sourceId, status: 'reading', source: 'auto' });
       await ctx.db.insert(schema.bookmarks).values({ clientId: randomUUID(), userId: reader.userId, bookId: sourceId, title: 'Chapter 2' });
@@ -280,6 +289,8 @@ describe('Book merge (e2e)', () => {
       ]);
       const shelved = await ctx.db.select().from(schema.collectionBooks).where(eq(schema.collectionBooks.collectionId, shelf.id));
       expect(shelved.map((row) => row.bookId)).toEqual([keptId]);
+      const matched = await ctx.db.select().from(schema.goodreadsItemBooks).where(eq(schema.goodreadsItemBooks.itemId, goodreadsItem.id));
+      expect(matched.map((row) => row.bookId)).toEqual([keptId]);
 
       const merged = await ctx.app.inject({ method: 'GET', url: `/api/v1/books/${sourceId}`, headers: authHeader(ctx.adminToken) });
       expect(merged.statusCode).toBe(404);
