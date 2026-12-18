@@ -267,6 +267,12 @@ export interface AnkiNotePayload {
   unchanged: boolean;
 }
 
+/** A step of a send to Anki: its notes, and the page to ask for next, if any. */
+export interface AnkiNotesPage {
+  notes: AnkiNotePayload[];
+  nextPage: number | null;
+}
+
 export interface AnkiSyncedRequest {
   wordId: number;
   noteId: number;
@@ -275,3 +281,12 @@ export interface AnkiSyncedRequest {
 
 /** Notes asked for at once by AnkiConnect sends. */
 export const ANKI_NOTES_PER_REQUEST = 200;
+
+/** The card of the "BookOrbit Word" note type, the same in a package and through AnkiConnect. */
+export const ANKI_NOTE_CSS =
+  ".card{font-family:system-ui,sans-serif;font-size:20px;text-align:center}.sentence{font-size:22px;line-height:1.5}.muted{opacity:.7;font-size:16px}";
+export const ANKI_NOTE_TEMPLATE = {
+  name: "Meaning",
+  front: '<div class="sentence">{{Sentence}}</div>{{Audio}}<div class="muted">{{Word}}</div>',
+  back: '{{FrontSide}}<hr id="answer"><div><b>{{Lemma}}</b> <span class="muted">{{POS}}</span></div><div>{{Translation}}</div><div class="muted">{{Definition}}</div><div class="muted">{{Examples}}</div><div class="muted">{{Conjugation}}</div><div class="muted">{{Book}}</div>',
+} as const;

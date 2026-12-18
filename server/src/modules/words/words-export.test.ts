@@ -156,3 +156,19 @@ function setupAnki() {
   const sync = { ankiStates: vi.fn(() => Promise.resolve(new Map<number, string>())) };
   return { service: new WordsExportService(words as never, cache as never, lookups as never, audio as never, sync as never), words, sync };
 }
+
+describe('Anki notes of a whole scope', () => {
+  it('walks the book page by page and says where the next page starts', async () => {
+    const { service, words } = setupAnki();
+    const full = Array.from({ length: 200 }, (_, i) => word(i + 1, `mot${i}`));
+    words.list.mockResolvedValueOnce({ items: full, total: 201, page: 1, pageSize: 200 });
+    const first = await service.ankiScopePage(reader, { scope: 'book', id: 9 }, 1);
+    expect(words.list).toHaveBeenCalledWith(reader, { bookId: 9, page: 1, pageSize: 200 });
+    expect(first.notes).toHaveLength(200);
+    expect(first.nextPage).toBe(2);
+    words.list.mockResolvedValueOnce({ items: [word(201, 'dernier')], total: 201, page: 2, pageSize: 200 });
+    const last = await service.ankiScopePage(reader, { scope: 'book', id: 9 }, 2);
+    expect(last.notes.map((n) => n.wordId)).toEqual([201]);
+    expect(last.nextPage).toBeNull();
+  });
+});

@@ -237,10 +237,28 @@ export class ApkgExportQueryDto extends ExportQueryDto {
   deck?: string;
 }
 
+/** Either the words named by `ids`, or one page of a scope. */
 export class AnkiNotesQueryDto {
+  @IsOptional()
   @IsString()
   @MaxLength(2000)
-  ids!: string;
+  ids?: string;
+
+  @IsOptional()
+  @IsIn(['all', 'book', 'session'])
+  scope?: WordExportScope;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  id?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
 }
 
 export class AnkiSyncedDto implements AnkiSyncedRequest {

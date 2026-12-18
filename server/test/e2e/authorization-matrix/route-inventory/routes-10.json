@@ -2571,5 +2571,31 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "ankiNotes",
+    "httpMethod": "GET",
+    "path": "/words/anki/notes",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "ankiSynced",
+    "httpMethod": "POST",
+    "path": "/words/anki/synced",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

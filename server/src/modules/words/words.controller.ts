@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -16,7 +17,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { ANKI_DEFAULT_DECK_NAME, Permission } from '@bookorbit/types';
 import type {
-  AnkiNotePayload,
+  AnkiNotesPage,
   SavedLemma,
   Word,
   WordAiAnswer,
@@ -93,9 +94,16 @@ export class WordsController {
   }
 
   @Get('anki/notes')
-  ankiNotes(@CurrentUser() user: RequestUser, @Query() query: AnkiNotesQueryDto): Promise<AnkiNotePayload[]> {
-    const ids = [...new Set(query.ids.split(',').map((id) => Number(id)))].filter((id) => Number.isInteger(id) && id > 0);
-    return this.exports.ankiPayloads(user, ids);
+  async ankiNotes(@CurrentUser() user: RequestUser, @Query() query: AnkiNotesQueryDto): Promise<AnkiNotesPage> {
+    if (query.ids !== undefined) {
+      const ids = query.ids
+        .split(',')
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0);
+      return { notes: await this.exports.ankiPayloads(user, ids), nextPage: null };
+    }
+    if (!query.scope) throw new BadRequestException('Name the words or the scope to send');
+    return this.exports.ankiScopePage(user, { scope: query.scope, id: query.id }, query.page ?? 1);
   }
 
   @Post('anki/synced')

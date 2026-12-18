@@ -2,12 +2,15 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import {
   ANKI_DECK_ID,
+  ANKI_NOTE_CSS,
   ANKI_NOTE_FIELDS,
+  ANKI_NOTE_TEMPLATE,
   ANKI_NOTE_TYPE_ID,
   ANKI_NOTE_TYPE_NAME,
   ANKI_NOTES_PER_REQUEST,
   type AnkiNoteField,
   type AnkiNotePayload,
+  type AnkiNotesPage,
   type Word,
   type WordConjugation,
   type WordExportScope,
@@ -78,24 +81,14 @@ export function noteFields(
   };
 }
 
-const CARD_CSS =
-  '.card{font-family:system-ui,sans-serif;font-size:20px;text-align:center}.sentence{font-size:22px;line-height:1.5}.muted{opacity:.7;font-size:16px}';
-
 /** The "BookOrbit Word" note type, frozen: its fields and id never change, so imports keep updating the same notes. */
 export const ANKI_MODEL: ApkgModel = {
   id: ANKI_NOTE_TYPE_ID,
   name: ANKI_NOTE_TYPE_NAME,
   fields: [...ANKI_NOTE_FIELDS],
   sortField: 'Lemma',
-  css: CARD_CSS,
-  templates: [
-    {
-      name: 'Meaning',
-      questionFormat: '<div class="sentence">{{Sentence}}</div>{{Audio}}<div class="muted">{{Word}}</div>',
-      answerFormat:
-        '{{FrontSide}}<hr id="answer"><div><b>{{Lemma}}</b> <span class="muted">{{POS}}</span></div><div>{{Translation}}</div><div class="muted">{{Definition}}</div><div class="muted">{{Examples}}</div><div class="muted">{{Conjugation}}</div><div class="muted">{{Book}}</div>',
-    },
-  ],
+  css: ANKI_NOTE_CSS,
+  templates: [{ name: ANKI_NOTE_TEMPLATE.name, questionFormat: ANKI_NOTE_TEMPLATE.front, answerFormat: ANKI_NOTE_TEMPLATE.back }],
 };
 
 export interface ExportScope {
@@ -150,6 +143,17 @@ export class WordsExportService {
    */
   async ankiPayloads(user: RequestUser, ids: readonly number[]): Promise<AnkiNotePayload[]> {
     const words = await Promise.all([...new Set(ids)].slice(0, ANKI_NOTES_PER_REQUEST).map((id) => this.words.get(user, id)));
+    return this.payloadsFor(user, words);
+  }
+
+  /** One page of the notes of a book, a lesson or all words, so a large scope is sent in bounded steps. */
+  async ankiScopePage(user: RequestUser, scope: ExportScope, page: number): Promise<AnkiNotesPage> {
+    const { items, total } = await this.words.list(user, { ...this.scopeFilter(scope), page, pageSize: ANKI_NOTES_PER_REQUEST });
+    const notes = await this.payloadsFor(user, items);
+    return { notes, nextPage: items.length === ANKI_NOTES_PER_REQUEST && page * ANKI_NOTES_PER_REQUEST < total ? page + 1 : null };
+  }
+
+  private async payloadsFor(user: RequestUser, words: readonly Word[]): Promise<AnkiNotePayload[]> {
     const [built, sent] = await Promise.all([
       this.notesFor(words, () => false),
       this.sync.ankiStates(
@@ -255,9 +259,13 @@ export class WordsExportService {
     return `\ufeff${lines.join('\r\n')}\r\n`;
   }
 
-  private async *pages(user: RequestUser, scope: ExportScope): AsyncGenerator<Word[]> {
+  private scopeFilter(scope: ExportScope): { bookId?: number; sessionId?: number } {
     if (scope.scope !== 'all' && !scope.id) throw new NotFoundException('Choose a book or a lesson to export');
-    const filter = scope.scope === 'book' ? { bookId: scope.id } : scope.scope === 'session' ? { sessionId: scope.id } : {};
+    return scope.scope === 'book' ? { bookId: scope.id } : scope.scope === 'session' ? { sessionId: scope.id } : {};
+  }
+
+  private async *pages(user: RequestUser, scope: ExportScope): AsyncGenerator<Word[]> {
+    const filter = this.scopeFilter(scope);
     for (let page = 1; ; page++) {
       const { items, total } = await this.words.list(user, { ...filter, page, pageSize: PAGE });
       yield items;
