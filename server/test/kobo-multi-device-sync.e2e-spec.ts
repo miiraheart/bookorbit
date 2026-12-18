@@ -340,11 +340,13 @@ describe('Kobo multi-device library sync (e2e)', { timeout: 180_000 }, () => {
       .select({ bookId: schema.koboBookEntitlements.bookId })
       .from(schema.koboBookEntitlements)
       .where(and(eq(schema.koboBookEntitlements.userId, userId), eq(schema.koboBookEntitlements.entitlementId, remainingEntitlementId!)));
+    // A device stamps a change with its own clock, now: a fixed date falls behind the server's own records once it passes.
+    const readAt = new Date().toISOString();
     await putReadingState(deviceA, remainingEntitlementId!, {
       EntitlementId: remainingEntitlementId,
-      LastModified: '2026-11-01T00:00:00.000Z',
-      CurrentBookmark: { LastModified: '2026-11-01T00:00:00.000Z', ProgressPercent: 15 },
-      StatusInfo: { LastModified: '2026-11-01T00:00:00.000Z', Status: 'Reading' },
+      LastModified: readAt,
+      CurrentBookmark: { LastModified: readAt, ProgressPercent: 15 },
+      StatusInfo: { LastModified: readAt, Status: 'Reading' },
     });
     expect(await snapshotState(remainingIdentity!.bookId)).toEqual(
       expect.arrayContaining([
@@ -390,13 +392,16 @@ describe('Kobo multi-device library sync (e2e)', { timeout: 180_000 }, () => {
       .select({ entitlementId: schema.koboBookEntitlements.entitlementId })
       .from(schema.koboBookEntitlements)
       .where(and(eq(schema.koboBookEntitlements.userId, userId), eq(schema.koboBookEntitlements.bookId, targetBookId)));
+    // Stamped now, as a device does: the fixed 1 December this used to carry became older than the server's own
+    // record of the book once that date passed, so the server rightly kept its own position and the test failed.
+    const readAt = new Date().toISOString();
     const readingState = {
       EntitlementId: identity!.entitlementId,
-      LastModified: '2026-12-01T00:00:00.000Z',
-      PriorityTimestamp: '2026-12-01T00:00:00.000Z',
-      CurrentBookmark: { LastModified: '2026-12-01T00:00:00.000Z', ProgressPercent: 42 },
-      Statistics: { LastModified: '2026-12-01T00:00:00.000Z', SpentReadingMinutes: 12 },
-      StatusInfo: { LastModified: '2026-12-01T00:00:00.000Z', Status: 'Reading' },
+      LastModified: readAt,
+      PriorityTimestamp: readAt,
+      CurrentBookmark: { LastModified: readAt, ProgressPercent: 42 },
+      Statistics: { LastModified: readAt, SpentReadingMinutes: 12 },
+      StatusInfo: { LastModified: readAt, Status: 'Reading' },
     };
 
     await putReadingState(deviceA, identity!.entitlementId, readingState);
