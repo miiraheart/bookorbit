@@ -213,9 +213,11 @@ describe('the reading aids when the reader closes', () => {
     wrapper.unmount()
   })
 
-  it('stops listening to the chapters and the renderer once closed', () => {
+  it('stops listening to the chapters and the renderer once closed, a chapter in its own frame included', () => {
     const { api, wrapper, renderer } = mountComfort()
-    const chapter = document.implementation.createHTMLDocument('')
+    const frameEl = document.createElement('iframe')
+    document.body.append(frameEl)
+    const chapter = frameEl.contentDocument!
     chapter.body.innerHTML = '<p id="a">One</p><p id="b">Two</p>'
     api.updateComfort({ lineFocus: true })
     api.onChapterLoad(chapter, 0)
@@ -225,9 +227,11 @@ describe('the reading aids when the reader closes', () => {
 
     const frame = vi.spyOn(window, 'requestAnimationFrame')
     renderer.dispatchEvent(new Event('scroll'))
-    chapter.getElementById('b')!.dispatchEvent(new Event('pointermove', { bubbles: true }))
+    const ChapterEvent = (chapter.defaultView as unknown as { Event: typeof Event }).Event
+    chapter.getElementById('b')!.dispatchEvent(new ChapterEvent('pointermove', { bubbles: true }))
     expect(frame).not.toHaveBeenCalled()
     expect(lit()).toBe('a')
+    frameEl.remove()
   })
 })
 
