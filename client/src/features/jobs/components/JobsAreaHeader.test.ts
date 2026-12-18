@@ -35,4 +35,12 @@ describe('JobsAreaHeader', () => {
     account.demo.value = true
     expect(tabs().map(([, label]) => label)).toEqual(['Activity', 'Story guides'])
   })
+
+  it('shows the series to pick to those who edit metadata', () => {
+    account.permissions.add('library_edit_metadata')
+    expect(tabs()).toEqual([
+      ['jobs-activity', 'Activity', null],
+      ['jobs-series-to-pick', 'Series to pick', null],
+    ])
+  })
 })

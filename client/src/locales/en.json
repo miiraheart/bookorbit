@@ -18738,6 +18738,28 @@
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
+      },
+      "series-catalog": {
+        "label": "Series catalogue",
+        "title": "Series catalogue",
+        "kinds": {
+          "sweep": "Reading every series due from Hardcover",
+          "series": "Reading one series from Hardcover"
+        },
+        "progress": "{done} of {total} series",
+        "completed": "Read.",
+        "completedFailed": "{count, plural, one {Read, # series could not be read.} other {Read, # series could not be read.}}",
+        "cancelledAt": "Cancelled after {done} of {total} series.",
+        "failedDefault": "The run stopped on an error. The series it did not read are read by the next run.",
+        "toReview": "{count, plural, one {# series to pick on Hardcover} other {# series to pick on Hardcover}}",
+        "reasons": {
+          "provider_throttled": "Paused: Hardcover asked to slow down. It goes on by itself.",
+          "daily_budget": "Paused: today's share of Hardcover calls is used. It goes on tomorrow.",
+          "provider_disabled": "Hardcover is off or has no key, so no series can be read. Set it up in the metadata settings.",
+          "interrupted": "Stopped reporting: the server restarted or the run hung. The next run reads its series.",
+          "unexpected": "The run stopped on an error. The next run reads its series.",
+          "series_ambiguous": "Several series on Hardcover carry these names: pick the right one."
+        }
       }
     },
     "reasons": {
@@ -18881,7 +18903,8 @@
     "jobs": "Jobs",
     "readAlong": "Read-along",
     "readingSessions": "Reading sessions",
-    "importedGuides": "Imported story guides"
+    "importedGuides": "Imported story guides",
+    "seriesToPick": "Series to pick"
   },
   "tts": {
     "readerControls": {
@@ -20050,5 +20073,24 @@
       "failed": "Couldn't export the story guides."
     },
     "dismiss": "Dismiss"
+  },
+  "seriesCatalog": {
+    "title": "Series to pick",
+    "intro": "Hardcover has more than one series under these names. Pick the one each series is, so its missing and upcoming books can be listed.",
+    "pick": "Pick",
+    "candidates": "{count, plural, one {# series on Hardcover} other {# series on Hardcover}}",
+    "more": "Show more",
+    "loadFailed": "The series to pick could not be loaded.",
+    "emptyTitle": "Nothing to pick",
+    "emptyBody": "Every series is settled. New ones appear here after the next check.",
+    "sheetTitle": "Which series is {name}?",
+    "sheetDescription": "Pick the series on Hardcover. The choice is kept and the series is read again at once.",
+    "books": "{count, plural, =0 {No books listed} one {# book} other {# books}}",
+    "notOnHardcover": "None of these: it is not on Hardcover",
+    "notOnHardcoverHint": "It is not asked again; it is looked at once a month.",
+    "save": "Save",
+    "saved": "Saved. The series is being read.",
+    "savedNotOn": "Saved. It is not asked again.",
+    "saveFailed": "The choice could not be saved."
   }
 }

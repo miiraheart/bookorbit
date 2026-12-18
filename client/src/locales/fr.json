@@ -18217,6 +18217,28 @@
           "crashed": "La synchronisation s’est arrêtée sur une erreur. Ses livres restent en attente.",
           "not-connected": "Annulée : StoryGraph n’est plus connecté pour ce compte."
         }
+      },
+      "series-catalog": {
+        "label": "Catalogue des séries",
+        "title": "Catalogue des séries",
+        "kinds": {
+          "sweep": "Lecture de toutes les séries dues sur Hardcover",
+          "series": "Lecture d'une série sur Hardcover"
+        },
+        "progress": "{done} séries sur {total}",
+        "completed": "Lu.",
+        "completedFailed": "{count, plural, one {Lu, # série n'a pas pu être lue.} other {Lu, # séries n'ont pas pu être lues.}}",
+        "cancelledAt": "Annulé après {done} séries sur {total}.",
+        "failedDefault": "Le passage s'est arrêté sur une erreur. Les séries non lues le seront au prochain passage.",
+        "toReview": "{count, plural, one {# série à choisir sur Hardcover} other {# séries à choisir sur Hardcover}}",
+        "reasons": {
+          "provider_throttled": "En pause : Hardcover a demandé de ralentir. Il reprend tout seul.",
+          "daily_budget": "En pause : la part d'appels Hardcover du jour est utilisée. Il reprend demain.",
+          "provider_disabled": "Hardcover est désactivé ou n'a pas de clé : aucune série ne peut être lue. Réglez-le dans les paramètres des métadonnées.",
+          "interrupted": "Plus de nouvelles : le serveur a redémarré ou le passage s'est bloqué. Le prochain passage lit ses séries.",
+          "unexpected": "Le passage s'est arrêté sur une erreur. Le prochain passage lit ses séries.",
+          "series_ambiguous": "Plusieurs séries Hardcover portent ces noms : choisissez la bonne."
+        }
       }
     },
     "reasons": {
@@ -18357,7 +18379,8 @@
     "readingHistory": "Historique de lecture",
     "aiActivity": "Activité IA",
     "aiStoryGuides": "Guides du récit",
-    "jobs": "Tâches"
+    "jobs": "Tâches",
+    "seriesToPick": "Séries à choisir"
   },
   "tts": {
     "readerControls": {
@@ -19374,5 +19397,24 @@
         "email": "Courriel"
       }
     }
+  },
+  "seriesCatalog": {
+    "title": "Séries à choisir",
+    "intro": "Hardcover a plusieurs séries sous ces noms. Choisissez celle qui correspond à chaque série, pour en lister les tomes manquants et à paraître.",
+    "pick": "Choisir",
+    "candidates": "{count, plural, one {# série sur Hardcover} other {# séries sur Hardcover}}",
+    "more": "Afficher plus",
+    "loadFailed": "Les séries à choisir n'ont pas pu être chargées.",
+    "emptyTitle": "Rien à choisir",
+    "emptyBody": "Toutes les séries sont réglées. Les nouvelles apparaissent ici après la prochaine vérification.",
+    "sheetTitle": "Quelle série est {name} ?",
+    "sheetDescription": "Choisissez la série sur Hardcover. Le choix est gardé et la série est relue tout de suite.",
+    "books": "{count, plural, =0 {Aucun livre listé} one {# livre} other {# livres}}",
+    "notOnHardcover": "Aucune : elle n'est pas sur Hardcover",
+    "notOnHardcoverHint": "La question n'est plus posée ; elle est revue une fois par mois.",
+    "save": "Enregistrer",
+    "saved": "Enregistré. La série est en cours de lecture.",
+    "savedNotOn": "Enregistré. La question n'est plus posée.",
+    "saveFailed": "Le choix n'a pas pu être enregistré."
   }
 }

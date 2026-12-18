@@ -20,11 +20,13 @@ interface JobsSection {
 
 const manages = computed(() => hasPermission(Permission.ManageAppSettings))
 const imports = computed(() => hasPermission(Permission.LibraryGenerateStoryGuide) && !isDemoRestrictedAccount.value)
+const picksSeries = computed(() => hasPermission(Permission.LibraryEditMetadata))
 
 const sections = computed<JobsSection[]>(() => {
   const result: JobsSection[] = [{ label: t('aiArea.sections.activity'), routeName: 'jobs-activity' }]
   if (manages.value) result.push({ label: t('aiArea.sections.storyGuides'), routeName: 'jobs-story-guides' })
   if (imports.value) result.push({ label: t('storyGuideImports.title'), routeName: 'jobs-imported-guides' })
+  if (picksSeries.value) result.push({ label: t('seriesCatalog.title'), routeName: 'jobs-series-to-pick' })
   return result
 })
 </script>

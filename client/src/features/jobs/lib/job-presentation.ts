@@ -9,6 +9,7 @@ import {
   FolderSearch,
   Import,
   Layers,
+  LibraryBig,
   ListOrdered,
   ListStart,
   ListTodo,
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  'series-catalog': LibraryBig,
 }
 
 /** A type this page does not know yet still gets an icon. */

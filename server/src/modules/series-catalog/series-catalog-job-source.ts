@@ -14,7 +14,7 @@ import { SeriesCatalogRepository } from './series-catalog.repository';
 export const SERIES_CATALOG_FAILED_VISIBLE_MS = 7 * 24 * 60 * 60 * 1000;
 /** The row standing for every series waiting for a person to pick its provider series. */
 export const SERIES_CATALOG_REVIEW_ID = 'review';
-export const SERIES_CATALOG_REVIEW_URL = '/series/catalog/review';
+export const SERIES_CATALOG_REVIEW_URL = '/jobs/series-to-pick';
 const RUN_ID = /^[1-9][0-9]{0,9}$/;
 
 export interface SeriesCatalogJobRow extends SourceRow {

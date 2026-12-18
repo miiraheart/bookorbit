@@ -807,6 +807,16 @@ export const routes: RouteRecordRaw[] = [
               title: () => t('titles.importedGuides'),
             },
           },
+          {
+            path: 'series-to-pick',
+            name: 'jobs-series-to-pick',
+            component: () => import('@/features/series/views/SeriesCatalogReviewView.vue'),
+            meta: {
+              requiredPermission: Permission.LibraryEditMetadata,
+              permissionFallback: 'jobs-activity',
+              title: () => t('titles.seriesToPick'),
+            },
+          },
           { path: ':pathMatch(.*)*', redirect: '/jobs/activity' },
         ],
       },
