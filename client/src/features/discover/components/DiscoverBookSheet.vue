@@ -163,7 +163,9 @@ function handleReload() {
                 <span v-if="item.ratingsCount" class="text-muted-foreground">{{ dt('sheet.averageCount', { count: item.ratingsCount }) }}</span>
               </p>
               <p v-if="release" class="mt-2 text-sm" data-testid="discover-sheet-release">{{ dt('sheet.releaseDate', { date: release }) }}</p>
-              <p v-if="item.publisher" class="mt-1 text-sm text-muted-foreground" data-testid="discover-sheet-publisher">{{ dt('sheet.publisher', { publisher: item.publisher }) }}</p>
+              <p v-if="item.publisher" class="mt-1 text-sm text-muted-foreground" data-testid="discover-sheet-publisher">
+                {{ dt('sheet.publisher', { publisher: item.publisher }) }}
+              </p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>

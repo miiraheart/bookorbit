@@ -13,9 +13,7 @@ export function goodreadsBookUrl(item: DiscoverItem): string {
 /** Another prize this book shows up under, for the small "also" note; trending twins of the same list are left out. */
 export function otherAward(item: DiscoverItem): DiscoverAward | null {
   const shown = item.award
-  const other = item.appearances.find(
-    ({ award }) => award && (!shown || award.key !== shown.key || award.year !== shown.year),
-  )
+  const other = item.appearances.find(({ award }) => award && (!shown || award.key !== shown.key || award.year !== shown.year))
   return other?.award ?? null
 }
 

@@ -79,7 +79,8 @@ export function shelf(key: DiscoverShelfData['key'], overrides: Partial<Discover
   }
 }
 
-const ranked = (keys: string[]) => keys.map((key, index) => discoverItem(key, { rank: index + 1, movement: index === 0 ? 'up' : index === 1 ? 'new' : 'same' }))
+const ranked = (keys: string[]) =>
+  keys.map((key, index) => discoverItem(key, { rank: index + 1, movement: index === 0 ? 'up' : index === 1 ? 'new' : 'same' }))
 
 export function tabPage(overrides: Partial<DiscoverTabPage> = {}): DiscoverTabPage {
   const winner = (key: string, prize: string, name: string) =>
@@ -102,7 +103,12 @@ export function tabPage(overrides: Partial<DiscoverTabPage> = {}): DiscoverTabPa
       }),
       shelf('award-winners', {
         shape: 'spotlight',
-        items: [winner('w1', 'booker', 'Booker Prize'), winner('w2', 'hugo', 'Hugo Award'), winner('w3', 'booker', 'Booker Prize'), winner('w4', 'hugo', 'Hugo Award')],
+        items: [
+          winner('w1', 'booker', 'Booker Prize'),
+          winner('w2', 'hugo', 'Hugo Award'),
+          winner('w3', 'booker', 'Booker Prize'),
+          winner('w4', 'hugo', 'Hugo Award'),
+        ],
         prizes: [
           { key: 'booker', name: 'Booker Prize' },
           { key: 'hugo', name: 'Hugo Award' },
@@ -112,14 +118,31 @@ export function tabPage(overrides: Partial<DiscoverTabPage> = {}): DiscoverTabPa
       }),
       shelf('public-lists', {
         shape: 'lists',
-        lists: ['1', '2', '3', '4'].map((id) => ({ id, title: `List ${id}`, bookCount: 100, voters: 20, covers: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'], tabs: ['fantasy'] })),
+        lists: ['1', '2', '3', '4'].map((id) => ({
+          id,
+          title: `List ${id}`,
+          bookCount: 100,
+          voters: 20,
+          covers: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'],
+          tabs: ['fantasy'],
+        })),
         total: 4,
       }),
       shelf('france', {
         shape: 'compact',
         columns: [
-          { period: 'week', basis: { key: 'goodreadsChart', params: { period: 'week', country: 'fr' } }, comparedWith: null, items: ranked(['f1', 'f2', 'f3', 'f4']) },
-          { period: 'month', basis: { key: 'goodreadsChart', params: { period: 'month', country: 'fr' } }, comparedWith: null, items: ranked(['m1', 'm2', 'm3', 'm4']) },
+          {
+            period: 'week',
+            basis: { key: 'goodreadsChart', params: { period: 'week', country: 'fr' } },
+            comparedWith: null,
+            items: ranked(['f1', 'f2', 'f3', 'f4']),
+          },
+          {
+            period: 'month',
+            basis: { key: 'goodreadsChart', params: { period: 'month', country: 'fr' } },
+            comparedWith: null,
+            items: ranked(['m1', 'm2', 'm3', 'm4']),
+          },
           { period: 'year', basis: { key: 'goodreadsChart', params: { period: 'year', country: 'fr' } }, comparedWith: null, items: [] },
         ],
         total: 50,
@@ -147,10 +170,25 @@ export function bookDetail(overrides: Partial<DiscoverBookDetail> = {}): Discove
       appearances: [
         { shelf: 'chart', tab: 'all', rank: 3, award: null, chart: { country: 'all', period: 'week' }, list: null, dated: null },
         { shelf: 'list', tab: 'all', rank: 12, award: null, chart: null, list: { id: '50', title: 'Best Epic Fantasy' }, dated: null },
-        { shelf: 'award', tab: 'fantasy', rank: 1, award: { key: 'choice:fantasy', name: 'Goodreads Choice: Fantasy', year: 2025, role: 'winner' }, chart: null, list: null, dated: null },
+        {
+          shelf: 'award',
+          tab: 'fantasy',
+          rank: 1,
+          award: { key: 'choice:fantasy', name: 'Goodreads Choice: Fantasy', year: 2025, role: 'winner' },
+          chart: null,
+          list: null,
+          dated: null,
+        },
       ],
     }),
-    candidate: { provider: 'goodreads', providerId: '1001', title: 'Iron Flame', description: '<p>The <b>second</b> book.</p><script>alert(1)</script>', pageCount: 623, genres: ['Fantasy', 'Romance'] } as DiscoverBookDetail['candidate'],
+    candidate: {
+      provider: 'goodreads',
+      providerId: '1001',
+      title: 'Iron Flame',
+      description: '<p>The <b>second</b> book.</p><script>alert(1)</script>',
+      pageCount: 623,
+      genres: ['Fantasy', 'Romance'],
+    } as DiscoverBookDetail['candidate'],
     detailStatus: 'fetched',
     authorId: 42,
     cards: [],
