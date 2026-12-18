@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BNF_FEED_KEYS,
+  BNF_LIMITS,
   BNF_ORIGIN,
   BNF_PARUTION,
   BNF_PUBLISHERS,
@@ -118,6 +119,15 @@ describe('BnF Nouveautes Editeurs', () => {
     expect(bnfTab(publisher('5300'), of('Aventures et passions'))).toBe('romance');
     expect(bnfTab(publisher('1272'), of('Rivages Noir'))).toBe('mystery-thriller');
     expect(bnfTab(publisher('14047'), of(null))).toBe('nonfiction');
+    expect(bnfTab(publisher('18085'), of('HarperCollins Noir'))).toBe('mystery-thriller');
+    expect(bnfTab(publisher('18085'), of('&H'))).toBe('romance');
+    expect(bnfTab(publisher('14135'), of('Romance'))).toBe('romance');
+    expect(bnfTab(publisher('14135'), of('Pocket Jeunesse'))).toBeNull();
+    expect(bnfTab(publisher('45674'), of('Impact'))).toBeNull();
+    expect(bnfTab(publisher('33745'), of('YRA Romantasy'))).toBe('young-adult');
+    expect(bnfTab(publisher('1948'), of('Imaginaire'))).toBe('fantasy');
+    expect(bnfTab(publisher('33748'), of('Folio Policier'))).toBe('mystery-thriller');
+    expect(bnfTab(publisher('3385'), of(null))).toBe('literary-fiction');
     const gallimard = parseBnfResults(page('bnf-gallimard-p1.html'))!.books;
     expect(gallimard.slice(0, 6).map((book) => bnfTab(publisher('33748'), book))).toEqual([
       null,
@@ -150,7 +160,7 @@ describe('BnF Nouveautes Editeurs', () => {
     await expect(readBnfPublisher(broken.fetcher, SESSION, publisher('33748'), NOW.getTime())).rejects.toThrow('no BnF results page for Gallimard');
   });
 
-  it('reads three stale publishers a run in one session, out then coming, within its budget, then the next three', async () => {
+  it('reads eight stale publishers a run in one session, out then coming, within its budget, then the next eight', async () => {
     const { fetcher, cache, sources, paths, matcher } = setup();
     await refreshBnfPublishers(fetcher, cache, NOW);
     expect(paths.length).toBeLessThanOrEqual(BNF_REQUESTS_PER_RUN);
@@ -164,12 +174,15 @@ describe('BnF Nouveautes Editeurs', () => {
           : null;
     });
     expect(steps.filter(Boolean)).toEqual([BNF_PARUTION.out, BNF_PARUTION.coming, 'sort 0']);
-    expect([...sources.keys()]).toEqual(['33748', '7858', '13300'].map((id) => bnfCacheKey({ id })));
+    const perRun = BNF_LIMITS.publishersPerRun;
+    expect(perRun).toBe(8);
+    expect([...sources.keys()]).toEqual(BNF_PUBLISHERS.slice(0, perRun).map(bnfCacheKey));
     paths.length = 0;
+    const next = BNF_PUBLISHERS.slice(perRun, perRun * 2).map((entry) => entry.id);
     await refreshBnfPublishers(fetcher, cache, NOW);
     expect(
       paths.filter((path) => path.includes('category=EDITEUR')).map((path) => new URLSearchParams(path.split('?')[1]).get('refineValue')),
-    ).toEqual(['29655', '831', '14037', '29655', '831', '14037']);
+    ).toEqual([...next, ...next]);
     const { recent, soon } = await bnfFeeds(cache, matcher, NOW);
     expect(soon).toMatchObject({ feedKey: BNF_FEED_KEYS.soon, shelf: 'soon', language: 'fr', minBooks: 0 });
     expect(soon.entries.map((entry) => [entry.book.title, entry.tab, entry.rank])).toEqual([

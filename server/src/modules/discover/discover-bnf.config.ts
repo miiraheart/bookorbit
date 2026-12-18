@@ -28,10 +28,16 @@ const ESSAYS = 'nonfiction';
 
 /**
  * French houses and the tab their books join, by collection where the house mixes genres. Every id was
- * read back from the site's publisher filter on 2026-12-12 and named the right house.
+ * read back from the site's publisher filter (the first 21 on 2026-12-12, the rest on 2026-12-18) and named the
+ * right house.
  */
 export const BNF_PUBLISHERS: readonly BnfPublisher[] = [
-  { id: '33748', name: 'Gallimard', tab: null, collections: { blanche: LIT, 'du monde entier': LIT, 'série noire': CRIME } },
+  {
+    id: '33748',
+    name: 'Gallimard',
+    tab: null,
+    collections: { blanche: LIT, 'du monde entier': LIT, 'série noire': CRIME, folio: LIT, 'folio policier': CRIME },
+  },
   { id: '7858', name: 'Albin Michel', tab: LIT, collections: { koda: null, 'albin michel pratique': null } },
   { id: '13300', name: 'Flammarion', tab: LIT, collections: { atlas: null } },
   { id: '29655', name: 'Actes Sud', tab: LIT, collections: { 'actes noirs': CRIME, 'babel noir': CRIME, hélium: null, 'actes sud jeunesse': null } },
@@ -84,17 +90,79 @@ export const BNF_PUBLISHERS: readonly BnfPublisher[] = [
     },
   },
   { id: '18084', name: 'Harlequin', tab: 'romance' },
+  { id: '45674', name: 'Hugo Roman', tab: 'romance', collections: { impact: null } },
+  { id: '33745', name: 'HLAB', tab: 'romance', collections: { 'yra romantasy': 'young-adult' } },
+  {
+    id: '18085',
+    name: 'HarperCollins France',
+    tab: null,
+    collections: {
+      'harpercollins poche romance': 'romance',
+      '&h': 'romance',
+      'harpercollins noir': CRIME,
+      'harpercollins poche noir': CRIME,
+      harpercollins: LIT,
+      'harpercollins poche roman': LIT,
+      'harpercollins traversée': LIT,
+    },
+  },
+  {
+    id: '14135',
+    name: 'Pocket',
+    tab: null,
+    collections: {
+      romance: 'romance',
+      thriller: CRIME,
+      'roman contemporain': LIT,
+      horreur: 'horror',
+      'science-fiction': 'science-fiction',
+      fantasy: 'fantasy',
+    },
+  },
+  { id: '1948', name: 'Le Livre de Poche', tab: null, collections: { 'policiers & thrillers': CRIME, littérature: LIT, imaginaire: 'fantasy' } },
+  { id: '1501', name: 'Le Masque', tab: CRIME },
+  {
+    id: '1495',
+    name: 'Le Masque / JC Lattes',
+    tab: LIT,
+    collections: { thrillers: CRIME, bestial: CRIME, 'essais et documents': ESSAYS, récit: ESSAYS },
+  },
+  { id: '13092', name: 'Presses de la Cite', tab: null, collections: { 'presses de la cité noir': CRIME, 'terres de france': LIT } },
+  {
+    id: '5315',
+    name: 'Denoel',
+    tab: null,
+    collections: { 'sueurs froides': CRIME, 'romans français': LIT, "et d'ailleurs": LIT, "lunes d'encre": 'science-fiction' },
+  },
+  { id: '5042', name: 'Belfond', tab: null, collections: { 'belfond noir': CRIME } },
+  { id: '2243', name: 'Rouergue', tab: null, collections: { 'rouergue noir': CRIME, 'la brune': LIT } },
+  { id: '4347', name: 'Toucan', tab: CRIME },
+  { id: '3385', name: 'Grasset', tab: LIT },
+  { id: '654', name: 'Stock', tab: LIT },
+  { id: '14033', name: 'Julliard', tab: LIT },
+  { id: '4619', name: 'Minuit', tab: LIT },
+  { id: '17', name: 'Verdier', tab: LIT },
+  { id: '281', name: 'Sabine Wespieser', tab: LIT },
+  { id: '194', name: 'Philippe Rey', tab: LIT },
+  { id: '315', name: 'Zulma', tab: LIT },
+  { id: '10757', name: 'Christian Bourgois', tab: LIT },
+  { id: '5667', name: 'Mercure de France', tab: LIT },
+  { id: '13', name: 'Le Dilettante', tab: LIT },
+  { id: '1399', name: 'Le Tripode', tab: LIT },
+  { id: '10', name: "Heloise d'Ormesson", tab: LIT },
+  { id: '30', name: 'Liana Levi', tab: LIT },
+  { id: '90', name: 'Metailie', tab: LIT },
   { id: '14047', name: 'La Decouverte', tab: ESSAYS },
   { id: '786', name: 'Tallandier', tab: ESSAYS },
   { id: '14189', name: 'Odile Jacob', tab: ESSAYS },
 ];
 
 /**
- * Its own slow slot, one session a run: the "Paru" filter, latest day first, for three publishers, at most two
+ * Its own slow slot, one session a run: the "Paru" filter, latest day first, for eight publishers, at most two
  * pages each while still inside the 60 days; then the "A paraitre" filter sorted soonest first, one page each.
  * 30 s apart, plus the slow slot's few Goodreads lookups. A publisher read in the last three and a half days waits.
  */
-const PUBLISHERS_PER_RUN = 3;
+const PUBLISHERS_PER_RUN = 8;
 const PAGES_PER_PUBLISHER = 2;
 
 /** The session page, the "Paru" filter, each publisher's pages, the "A paraitre" filter and its sort, one page each. */
