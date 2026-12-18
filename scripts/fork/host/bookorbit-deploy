@@ -147,8 +147,9 @@ take_hold() {
   HOLD=$(q "with h as (insert into work_holds (reason, held_by, expires_at) values ('deploy', 'bookorbit-deploy', now() + interval '30 minutes') returning id) select id from h") || { HOLD=""; return 1; }
   [ -n "$HOLD" ]
 }
+HOLD_ACK_TRIES=15
 hold_acknowledged() {
-  for _ in $(seq 1 15); do
+  for _ in $(seq 1 "$HOLD_ACK_TRIES"); do
     [ "$(q "select acknowledged_at is not null from work_holds where id = '$HOLD'")" != t ] || return 0
     sleep 2
   done
@@ -168,6 +169,19 @@ release_hold() {
   q "update work_holds set status = 'released', ended_at = now(), end_reason = '$1' where id = '$HOLD' and status = 'active'" > /dev/null 2>&1 \
     || echo "the work hold $HOLD could not be released: it ends by itself at its expiry"
   HOLD=""
+}
+# Takes the hold (or carries on the one an interrupted deploy left), releases it on every way out, and waits for the
+# running app to take it up. "resume" skips the wait: the new image starts held until it has read the table.
+hold_new_work() {
+  if [ "${1:-}" = resume ]; then
+    HOLD=$(read_state hold)
+    { [ -n "$HOLD" ] && renew_hold; } || take_hold || refuse "the work hold cannot be taken: is another one active on the Jobs page?"
+  else
+    take_hold || refuse "the work hold cannot be taken: is another one active on the Jobs page?"
+  fi
+  trap 'release_hold "$HOLD_END"' EXIT
+  trap 'exit 130' INT TERM
+  [ "${1:-}" = resume ] || hold_acknowledged || refuse "the running app did not take up the work hold within $((HOLD_ACK_TRIES * 2)) seconds"
 }
 # Waits, with new work held, until nothing a switch would cut off has run for two looks in a row, up to 10 minutes.
 wait_idle() {
@@ -300,12 +314,7 @@ if [ "$MODE" = "--resume" ]; then
   [ -n "$NEW" ] && [ -n "$OLD" ] && [ -n "$SHA" ] && [ -n "$stamp" ] || refuse "the record $STATE is damaged: look at it and at the running app"
   echo "resuming the deploy of ${NEW:7:12} commit ${SHA:0:9} over ${OLD:7:12} commit ${OLDSHA:0:9} (phase ${phase:-forward})"
   # The interrupted deploy's hold, if it still stands, carries on; otherwise a new one covers the rest of the watch.
-  if hold_supported; then
-    HOLD=$(read_state hold)
-    { [ -n "$HOLD" ] && renew_hold; } || take_hold || refuse "the work hold cannot be taken: is another one active on the Jobs page?"
-    trap 'release_hold "$HOLD_END"' EXIT
-    trap 'exit 130' INT TERM
-  fi
+  ! hold_supported || hold_new_work resume
   [ "$phase" != rolling-back ] || roll_back "a rollback was already decided before the interruption"
   if wait_settled "$NEW" 20; then finish " (recorded by --resume)"; else roll_back "found after an interruption: state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null || echo none) image=$(running_image 2>/dev/null | cut -c8-19)"; fi
   exit 0
@@ -340,10 +349,7 @@ echo "checks passed: image ${NEW:7:12} commit ${SHA:0:9} replaces ${OLD:7:12} co
 [ "$MODE" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
 
 if [ -n "$held" ]; then
-  take_hold || refuse "the work hold cannot be taken: is another one active on the Jobs page?"
-  trap 'release_hold "$HOLD_END"' EXIT
-  trap 'exit 130' INT TERM
-  hold_acknowledged || refuse "the running app did not take up the work hold within 30 seconds"
+  hold_new_work
   echo "new work held (hold $HOLD); waiting for what runs to finish"
   wait_idle
 fi
