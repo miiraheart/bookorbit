@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import type { BulkRequestItemPayload } from '@bookorbit/types'
+import { MAX_BULK_REQUEST_ITEMS, type BulkRequestItemPayload } from '@bookorbit/types'
 
 /**
  * The books picked on one page for a bulk request, each kept as the payload its own Request button
@@ -22,10 +22,16 @@ export function useBulkSelection() {
     picked.value = next
   }
 
-  function selectAll(payloads: BulkRequestItemPayload[]): void {
+  /** Adds the books not picked yet, as many as one request may hold; false when some were left out. */
+  function selectAll(payloads: BulkRequestItemPayload[]): boolean {
     const next = new Map(picked.value)
-    for (const payload of payloads) next.set(payload.key, payload)
+    let fitted = true
+    for (const payload of payloads) {
+      if (!next.has(payload.key) && next.size >= MAX_BULK_REQUEST_ITEMS) fitted = false
+      else next.set(payload.key, payload)
+    }
     picked.value = next
+    return fitted
   }
 
   function clear(): void {

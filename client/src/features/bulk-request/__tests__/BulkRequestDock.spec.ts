@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
+  MAX_BULK_REQUEST_ITEMS,
   type BookCompletion,
   type BulkRequestAction,
   type BulkRequestBatch,
@@ -69,7 +70,7 @@ function batch(status: 'queued' | 'done'): BulkRequestBatch {
   }
 }
 
-function setup() {
+function setup(pageItems: BulkRequestItemPayload[] = items) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -84,7 +85,7 @@ function setup() {
     setup() {
       selection = useBulkSelection()
       selection.start()
-      return () => h(BulkRequestDock, { selection, pageItems: items })
+      return () => h(BulkRequestDock, { selection, pageItems })
     },
   })
   const wrapper = mount(Host, { global: { plugins: [i18n, router] }, attachTo: document.body })
@@ -119,6 +120,31 @@ describe('BulkRequestDock', () => {
     const { wrapper } = setup()
     expect(wrapper.find('[data-testid="bulk-action-both"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="bulk-action-complete"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('picks from the page only as many books as still fit beside the ones picked on other pages, and says so', async () => {
+    toasts.error.mockClear()
+    const page = Array.from({ length: 30 }, (_, index) => ({ key: `page-${index}`, title: `Page ${index}` }))
+    const { wrapper, selection } = setup(page)
+    selection().selectAll(Array.from({ length: 90 }, (_, index) => ({ key: `other-${index}`, title: `Other ${index}` })))
+    selection().toggle(page[0]!)
+
+    await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
+
+    expect(selection().count.value).toBe(MAX_BULK_REQUEST_ITEMS)
+    expect(selection().isSelected('page-9')).toBe(true)
+    expect(selection().isSelected('page-10')).toBe(false)
+    expect(toasts.error).toHaveBeenCalledWith(t('bulkRequest.tooMany', { max: MAX_BULK_REQUEST_ITEMS }))
+    wrapper.unmount()
+  })
+
+  it('says nothing when the whole page fits', async () => {
+    toasts.error.mockClear()
+    const { wrapper, selection } = setup()
+    await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
+    expect(selection().count.value).toBe(2)
+    expect(toasts.error).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
