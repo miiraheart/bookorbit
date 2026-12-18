@@ -131,6 +131,7 @@ describe('UserPreferencesService', () => {
     vi.clearAllMocks();
     repo.findByCategory.mockResolvedValue(undefined);
     repo.upsert.mockResolvedValue(undefined);
+    repo.merge.mockResolvedValue(undefined);
     service = new UserPreferencesService(repo as unknown as UserPreferencesRepository);
   });
 
@@ -322,76 +323,76 @@ describe('UserPreferencesService', () => {
 
   it('upsertThemePreferences persists validated settings', async () => {
     await expect(service.upsertThemePreferences(11, validThemePreferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
   });
 
   it('upsertThemePreferences accepts the system theme', async () => {
     const systemThemePreferences = { ...validThemePreferences, theme: 'system' } as const;
 
     await expect(service.upsertThemePreferences(11, systemThemePreferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', systemThemePreferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', systemThemePreferences);
   });
 
   it.each(addedAccentIds)('upsertThemePreferences accepts the %s accent', async (accent) => {
     const preferences = { ...validThemePreferences, accent };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it('upsertThemePreferences accepts a payload without surfaceOpacity', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences })).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
   });
 
   it.each([80, 92, 100])('upsertThemePreferences accepts surfaceOpacity %i', async (surfaceOpacity) => {
     const preferences = { ...validThemePreferences, surfaceOpacity };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each([79, 101, 50.5])('upsertThemePreferences rejects surfaceOpacity %s', async (surfaceOpacity) => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, surfaceOpacity })).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it.each(STYLE_IDS)('upsertThemePreferences accepts the %s style', async (style) => {
     const preferences = { ...validThemePreferences, style };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each(SURFACE_PALETTE_IDS)('upsertThemePreferences accepts the %s surface palette', async (surfacePalette) => {
     const preferences = { ...validThemePreferences, style: 'nostalgia', surfacePalette } as const;
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each([0, 100, 200])('upsertThemePreferences accepts glowReach %i', async (glowReach) => {
     const preferences = { ...validThemePreferences, glowReach };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each([-10, 201, 50.5, 'off'])('upsertThemePreferences rejects glowReach %s', async (glowReach) => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, glowReach } as never)).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it.each(GLOW_TEXTURE_IDS)('upsertThemePreferences accepts the %s glow texture', async (glowTexture) => {
     const preferences = { ...validThemePreferences, glowTexture };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each(['checkers', 'Warp', 1])('upsertThemePreferences rejects glowTexture %s', async (glowTexture) => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, glowTexture } as never)).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences accepts a full set of glass settings at their bounds', async () => {
@@ -408,14 +409,14 @@ describe('UserPreferencesService', () => {
     };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each(WALLPAPER_IDS)('upsertThemePreferences accepts the %s wallpaper', async (wallpaper) => {
     const preferences = { ...validThemePreferences, wallpaper };
 
     await expect(service.upsertThemePreferences(11, preferences)).resolves.toBeUndefined();
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', preferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', preferences);
   });
 
   it.each([
@@ -436,41 +437,41 @@ describe('UserPreferencesService', () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, [field]: value } as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects an unknown style', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, style: 'retro' } as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects an unknown surface palette', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, surfacePalette: 'teal' } as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects invalid theme ids', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, theme: 'sepia' } as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects invalid accent ids', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, accent: 'magenta' } as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences keeps the reader’s own accent colour', async () => {
     const customAccent = { h: 300, c: 0.15, l: 0.5 };
     await service.upsertThemePreferences(11, { ...validThemePreferences, accent: 'custom', customAccent });
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', expect.objectContaining({ accent: 'custom', customAccent }));
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', expect.objectContaining({ accent: 'custom', customAccent }));
   });
 
   it.each([
@@ -481,36 +482,36 @@ describe('UserPreferencesService', () => {
     ['a colour missing intensity', { accent: 'custom', customAccent: { h: 30, l: 0.5 } }],
   ])('upsertThemePreferences refuses %s', async (_label, change) => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, ...change } as never)).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects invalid radius ids', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, radius: 'soft' } as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it.each(['stars', 'terminal'])('upsertThemePreferences rejects the unsupported %s background id', async (background) => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, background } as never)).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects brightness below zero', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, brightness: -1 })).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects brightness above one hundred', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, brightness: 101 })).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects extra unknown fields', async () => {
     await expect(
       service.upsertThemePreferences(11, { ...validThemePreferences, unexpected: true } as Record<string, unknown>),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.merge).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rejects payloads missing required fields', async () => {
@@ -518,23 +519,31 @@ describe('UserPreferencesService', () => {
     void background;
 
     await expect(service.upsertThemePreferences(11, incomplete)).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.merge).not.toHaveBeenCalled();
+  });
+
+  it('upsertThemePreferences merges what an older client sends, adding no keys it left out', async () => {
+    const olderClient = { theme: 'dark', accent: 'teal', radius: 'default', background: 'none', brightness: 50 } as const;
+
+    await expect(service.upsertThemePreferences(11, olderClient)).resolves.toBeUndefined();
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', olderClient);
     expect(repo.upsert).not.toHaveBeenCalled();
   });
 
   it('upsertThemePreferences rethrows repository failures after validation', async () => {
     const err = new Error('database unavailable');
-    repo.upsert.mockRejectedValueOnce(err);
+    repo.merge.mockRejectedValueOnce(err);
 
     await expect(service.upsertThemePreferences(11, validThemePreferences)).rejects.toBe(err);
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
   });
 
   it('upsertThemePreferences logs and rethrows non-Error repository failures', async () => {
     const err = 'database unavailable';
-    repo.upsert.mockRejectedValueOnce(err);
+    repo.merge.mockRejectedValueOnce(err);
 
     await expect(service.upsertThemePreferences(11, validThemePreferences)).rejects.toBe(err);
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
+    expect(repo.merge).toHaveBeenCalledWith(11, 'theme', validThemePreferences);
   });
 
   it('upsertDisplayPreferences persists validated settings', async () => {

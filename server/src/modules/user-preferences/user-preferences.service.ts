@@ -482,9 +482,12 @@ export class UserPreferencesService {
     }
 
     try {
-      await this.repo.upsert(userId, 'theme', result.data);
+      // Merged key by key, so a tab still on an older bundle cannot erase the keys it does not know.
+      await this.repo.merge(userId, 'theme', result.data);
       const durationMs = Date.now() - start;
-      this.logger.log(`[user_preferences.upsert_theme] [end] userId=${userId} durationMs=${durationMs} - upsert theme preferences completed`);
+      this.logger.log(
+        `[user_preferences.upsert_theme] [end] userId=${userId} durationMs=${durationMs} keys=${Object.keys(result.data).length} - upsert theme preferences completed`,
+      );
     } catch (err) {
       const durationMs = Date.now() - start;
       const errorClass = err instanceof Error ? err.constructor.name : 'UnknownError';
