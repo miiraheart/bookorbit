@@ -17,12 +17,12 @@ import {
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import type { WordRow, WordSessionRow } from '../../db/schema';
+import type { WordOccurrenceRow, WordRow, WordSessionRow } from '../../db/schema';
 import { AnnotationService } from '../annotation/annotation.service';
 import { BookService } from '../book/book.service';
 import { conjugatedForms, normalizeWord } from './reverso/reverso.parse';
 import { WordsLookupService } from './words-lookup.service';
-import { WordsRepository, type OccurrenceWithBook } from './words.repository';
+import { WordsRepository } from './words.repository';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -37,7 +37,10 @@ export function cleanTranslations(values: readonly unknown[] | undefined): strin
   return out.slice(0, WORD_TRANSLATIONS_MAX);
 }
 
-function occurrenceDto(row: OccurrenceWithBook) {
+/** A place a word was met, with its book's title when the reader may still open that book. */
+type OccurrenceView = WordOccurrenceRow & { bookTitle: string | null };
+
+function occurrenceDto(row: OccurrenceView) {
   return {
     id: row.id,
     wordId: row.wordId,
@@ -55,7 +58,7 @@ function occurrenceDto(row: OccurrenceWithBook) {
   };
 }
 
-export function wordDto(row: WordRow, occurrences: OccurrenceWithBook[]): Word {
+export function wordDto(row: WordRow, occurrences: OccurrenceView[]): Word {
   return {
     id: row.id,
     language: 'fr',
@@ -91,8 +94,8 @@ export class WordsService {
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(query.pageSize ?? DEFAULT_PAGE_SIZE)));
     if (query.bookId !== undefined) await this.books.verifyBookAccess(query.bookId, user);
     const { rows, total } = await this.repo.list(user.id, query, page, pageSize);
-    const occurrences = await this.repo.occurrencesOf(
-      user.id,
+    const occurrences = await this.occurrencesOf(
+      user,
       rows.map((r) => r.id),
     );
     return { items: rows.map((row) => wordDto(row, occurrences)), total, page, pageSize };
@@ -101,7 +104,14 @@ export class WordsService {
   async get(user: RequestUser, id: number): Promise<Word> {
     const row = await this.repo.findById(user.id, id);
     if (!row) throw new NotFoundException(`Word ${id} not found`);
-    return wordDto(row, await this.repo.occurrencesOf(user.id, [id]));
+    return wordDto(row, await this.occurrencesOf(user, [id]));
+  }
+
+  private async occurrencesOf(user: RequestUser, wordIds: number[]): Promise<OccurrenceView[]> {
+    const rows = await this.repo.occurrencesOf(user.id, wordIds);
+    const titles =
+      rows.length > 0 ? await this.books.visibleBookTitles([...new Set(rows.map((row) => row.bookId))], user) : new Map<number, string | null>();
+    return rows.map((row) => ({ ...row, bookTitle: titles.get(row.bookId) ?? null }));
   }
 
   /** Saves a word met in a book: the word once per lemma, plus this occurrence, in the open lesson if any. */
@@ -116,7 +126,7 @@ export class WordsService {
       const file = await this.books.verifyFileAccess(request.bookFileId, user);
       if (file.bookId !== request.bookId) throw new BadRequestException('The file does not belong to this book');
     }
-    if (request.annotationId != null && !(await this.repo.ownsAnnotation(user.id, request.bookId, request.annotationId))) {
+    if (request.annotationId != null && !(await this.annotations.ownsHighlight(request.bookId, request.annotationId, user))) {
       throw new NotFoundException(`Highlight ${request.annotationId} not found in this book`);
     }
 

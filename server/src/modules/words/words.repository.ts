@@ -5,7 +5,7 @@ import type { WordStatus } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { annotations, bookMetadata, wordOccurrences, words, wordSessions, type WordOccurrenceRow, type WordRow } from '../../db/schema';
+import { wordOccurrences, words, wordSessions, type WordOccurrenceRow, type WordRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -15,8 +15,6 @@ export interface WordFilters {
   status?: WordStatus;
   q?: string;
 }
-
-export type OccurrenceWithBook = WordOccurrenceRow & { bookTitle: string | null };
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -121,14 +119,6 @@ export class WordsRepository {
   }
 
   /** True when the highlight is the reader's own, on that book, and not deleted. */
-  async ownsAnnotation(userId: number, bookId: number, annotationId: number): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: annotations.id })
-      .from(annotations)
-      .where(and(eq(annotations.id, annotationId), eq(annotations.userId, userId), eq(annotations.bookId, bookId), isNull(annotations.deletedAt)));
-    return !!row;
-  }
-
   async list(userId: number, filters: WordFilters, page: number, pageSize: number): Promise<{ rows: WordRow[]; total: number }> {
     const conditions: SQL[] = [eq(words.userId, userId)];
     if (filters.status) conditions.push(eq(words.status, filters.status));
@@ -154,18 +144,15 @@ export class WordsRepository {
     return { rows, total: Number(total) };
   }
 
-  async occurrencesOf(userId: number, wordIds: number[]): Promise<OccurrenceWithBook[]> {
+  async occurrencesOf(userId: number, wordIds: number[]): Promise<WordOccurrenceRow[]> {
     if (wordIds.length === 0) return [];
-    const rows = await this.db
-      .select({ occurrence: wordOccurrences, bookTitle: bookMetadata.title })
+    return this.db
+      .select()
       .from(wordOccurrences)
-      .leftJoin(bookMetadata, eq(bookMetadata.bookId, wordOccurrences.bookId))
       .where(and(eq(wordOccurrences.userId, userId), inArray(wordOccurrences.wordId, wordIds)))
       .orderBy(wordOccurrences.createdAt);
-    return rows.map(({ occurrence, bookTitle }) => ({ ...occurrence, bookTitle }));
   }
 
-  /** Lemmas the reader saved, with status, optionally only those met in one book. */
   /** Every lemma the reader saved with the written forms met, one row per lemma, grouped in SQL. */
   async savedLemmas(userId: number): Promise<{ lemma: string; status: string; surfaces: string[] }[]> {
     const rows = await this.db

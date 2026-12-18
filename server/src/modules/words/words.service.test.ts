@@ -35,7 +35,6 @@ function setup() {
     deleteWord: vi.fn(() => Promise.resolve([{ bookId: 9, annotationId: 77 }] as { bookId: number; annotationId: number }[] | null)),
     deleteOccurrence: vi.fn(),
     insertOccurrence: vi.fn(() => Promise.resolve({})),
-    ownsAnnotation: vi.fn(() => Promise.resolve(true)),
     activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
     occurrencesOf: vi.fn(() => Promise.resolve([])),
     highlightsInUse: vi.fn(() => Promise.resolve(new Set<number>())),
@@ -43,8 +42,12 @@ function setup() {
     list: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
     savedLemmas: vi.fn(() => Promise.resolve([{ lemma: 'chuchoter', status: 'learning', surfaces: ['Chuchotait'] }])),
   };
-  const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)), verifyFileAccess: vi.fn(() => Promise.resolve({ bookId: 9 })) };
-  const annotations = { deleteAnnotation: vi.fn(() => Promise.resolve(undefined)) };
+  const books = {
+    verifyBookAccess: vi.fn(() => Promise.resolve(undefined)),
+    verifyFileAccess: vi.fn(() => Promise.resolve({ bookId: 9 })),
+    visibleBookTitles: vi.fn((ids: number[]) => Promise.resolve(new Map(ids.filter((id) => id !== 13).map((id) => [id, `Book ${id}`])))),
+  };
+  const annotations = { deleteAnnotation: vi.fn(() => Promise.resolve(undefined)), ownsHighlight: vi.fn(() => Promise.resolve(true)) };
   const lookup = {
     keepLookup: vi.fn(() => Promise.resolve(undefined)),
     cachedConjugations: vi.fn(() =>
@@ -83,7 +86,7 @@ describe('WordsService', () => {
     expect(ctx.repo.savingFor).toHaveBeenCalledWith(3, expect.any(Function));
     expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(9, reader);
     expect(ctx.books.verifyFileAccess).toHaveBeenCalledWith(24, reader);
-    expect(ctx.repo.ownsAnnotation).toHaveBeenCalledWith(3, 9, 77);
+    expect(ctx.annotations.ownsHighlight).toHaveBeenCalledWith(9, 77, reader);
     expect(ctx.repo.insertWord).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 3, lemma: 'chuchoter', translations: ['whispered', 'murmured'] }),
     );
@@ -101,7 +104,7 @@ describe('WordsService', () => {
   });
 
   it("answers a highlight that is not the reader's as not found, and refuses a file from another book", async () => {
-    ctx.repo.ownsAnnotation.mockResolvedValueOnce(false);
+    ctx.annotations.ownsHighlight.mockResolvedValueOnce(false);
     await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(NotFoundException);
     ctx.books.verifyFileAccess.mockResolvedValueOnce({ bookId: 10 });
     await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(BadRequestException);
@@ -116,6 +119,28 @@ describe('WordsService', () => {
     await expect(ctx.service.update(reader, 5, { status: 'known' })).rejects.toBeInstanceOf(NotFoundException);
     ctx.repo.deleteWord.mockResolvedValueOnce(null);
     await expect(ctx.service.remove(reader, 5)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('names the book of each place a word was met, only for books the reader may still open', async () => {
+    const place = (id: number, bookId: number) => ({
+      id,
+      wordId: 5,
+      userId: 3,
+      bookId,
+      bookFileId: null,
+      surface: 'chuchotait',
+      sentence: 'x',
+      cfi: null,
+      chapterTitle: null,
+      fragment: null,
+      sessionId: null,
+      annotationId: null,
+      createdAt: now,
+    });
+    ctx.repo.occurrencesOf.mockResolvedValueOnce([place(1, 9), place(2, 13)] as never);
+    const word = await ctx.service.get(reader, 5);
+    expect(ctx.books.visibleBookTitles).toHaveBeenCalledWith([9, 13], reader);
+    expect(word.occurrences.map((o) => o.bookTitle)).toEqual(['Book 9', null]);
   });
 
   it('keeps a highlight another saved word still marks, when one word or one place goes', async () => {
