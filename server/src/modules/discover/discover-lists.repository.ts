@@ -7,7 +7,7 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { discoverLists } from '../../db/schema';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
-import type { ListHeader } from './parsers/goodreads-table.parser';
+import type { ListHeader } from '../goodreads-http/parsers/goodreads-table.parser';
 
 type Db = NodePgDatabase<typeof schema>;
 

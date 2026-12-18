@@ -153,6 +153,16 @@ describe('job copy', () => {
     expect(jobTypeIcon('bulk-run')).not.toBe(jobTypeIcon('time-machine'))
   })
 
+  it('words a Goodreads sync: its sources, the shared pause, how it ended', () => {
+    expect(jobTypeLabel('goodreads-sync')).toBe('Goodreads sync')
+    expect(jobPhaseText(job({ type: 'goodreads-sync', status: 'running', kind: 'scheduled', done: 1, total: 3 }))).toBe('1 of 3 sources')
+    expect(jobReasonText(job({ type: 'goodreads-sync', status: 'paused', reason: 'paused' }))).toBe(
+      'Paused: Goodreads asked the server to wait (bot check or too many requests). It tries again by itself.',
+    )
+    expect(jobOutcomeText(job({ type: 'goodreads-sync', status: 'completed', extra: { failed: 1 } }))).toBe('Synced, 1 source could not be read.')
+    expect(jobTypeIcon('goodreads-sync')).not.toBe(jobTypeIcon('storygraph-sync'))
+  })
+
   it('words a StoryGraph sync: its progress, the bot check pause, how it ended', () => {
     expect(jobTypeLabel('storygraph-sync')).toBe('StoryGraph sync')
     expect(jobPhaseText(job({ type: 'storygraph-sync', status: 'running', kind: 'manual', done: 5, total: 12 }))).toBe('5 of 12 books')

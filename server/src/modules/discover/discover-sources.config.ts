@@ -1,4 +1,5 @@
 import type { DiscoverChartCountry, DiscoverGenreTab, DiscoverPeriod } from '@bookorbit/types';
+import { GOODREADS_PAUSE_MS } from '../goodreads-http/goodreads-http.config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -42,7 +43,7 @@ export const DISCOVER_LISTS = {
 } as const;
 
 /** After a bot challenge or a lasting throttle, nothing at all is sent to Goodreads for this long: nightly, on demand or lookups. */
-export const DISCOVER_PAUSE_MS = 6 * 60 * 60 * 1000;
+export const DISCOVER_PAUSE_MS = GOODREADS_PAUSE_MS;
 
 /** Pages read while someone is looking, on top of the nightly pass, through the same paced session. */
 export const DISCOVER_ON_DEMAND = {

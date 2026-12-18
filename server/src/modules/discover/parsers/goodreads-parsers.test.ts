@@ -9,7 +9,7 @@ import { fetchChoiceFeed, selectPrizeRows } from '../discover-feeds';
 import { parseAwardPage } from './goodreads-award.parser';
 import { parseChoiceCategory, parseChoiceIndex } from './goodreads-choice.parser';
 import { parseGenreMostRead } from './goodreads-genre.parser';
-import { largeCover, parseRating, unescapeJsString } from './goodreads-page-utils';
+import { largeCover, parseRating, unescapeJsString } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '..', 'test-fixtures', name), 'utf8');
 const prize = (key: string) => JURIED_PRIZES.find((entry) => entry.key === key)!;

@@ -1,5 +1,4 @@
 import type { AiJobQuotaWait } from "./ai-jobs";
-import { Permission } from "./permissions";
 
 /**
  * The Jobs area: every long-running piece of work a person can see, across features, in one list.
@@ -24,6 +23,7 @@ export const JOB_TYPES = [
   "bulk-run",
   "story-guide-import",
   "storygraph-sync",
+  "goodreads-sync",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -59,24 +59,6 @@ export const JOB_ACTION_MAX_IDS = 100;
 
 /** `<type>:<native id>`, such as `story-guide:3f2a...` or `metadata-fetch:failed`. */
 export const JOB_ID_PATTERN = "^[a-z][a-z0-9-]{0,39}:[A-Za-z0-9._-]{1,64}$";
-
-/**
- * Holding any of these shows the Jobs area. Each type adds the permission that lets someone see
- * their own jobs of it, once its adapter exists.
- */
-export const JOBS_VIEW_PERMISSIONS: readonly [Permission, Permission, ...Permission[]] = [
-  Permission.ManageAppSettings,
-  Permission.LibraryGenerateStoryGuide,
-  Permission.LibraryGenerateReadAloud,
-  Permission.LibraryMergeBooks,
-  Permission.LibraryEditMetadata,
-  Permission.LibraryDeleteBooks,
-  Permission.BookRequestSelfFulfill,
-  Permission.ManageBookRequests,
-  Permission.ManageLibraries,
-  Permission.ManageMetadataConfig,
-  Permission.StorygraphSync,
-];
 
 export interface JobSubject {
   label: string | null;

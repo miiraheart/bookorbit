@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 
-import { safeCover, squash } from './goodreads-page-utils';
-import type { RankedBook } from './goodreads-table.parser';
+import { safeCover, squash } from '../../goodreads-http/parsers/goodreads-page-utils';
+import type { RankedBook } from '../../goodreads-http/parsers/goodreads-table.parser';
 
 type ApolloRef = { __ref?: string };
 type ApolloState = Record<string, Record<string, unknown>>;

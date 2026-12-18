@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { BookPlus, Check, LayoutGrid, List, Pencil, Plus, Search, Trash2, XCircle } from '@lucide/vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { useGoodreadsSources } from '../composables/useGoodreadsSources'
 const props = defineProps<{ page: GoodreadsPage }>()
 
 const gt = props.page.gt
+const sourceError = computed(() => props.page.sourceErrorText(props.page.currentSource))
 const {
   newSourceUrl,
   addingSource,
@@ -85,7 +87,7 @@ function handleOpenCancelConfirm() {
         <Plus class="size-3.5" aria-hidden="true" />{{ gt('addSource') }}
       </Button>
     </form>
-    <p v-if="page.currentSource?.lastError" class="text-xs text-destructive">{{ gt('sourceError', { error: page.currentSource.lastError }) }}</p>
+    <p v-if="sourceError" class="text-xs text-destructive">{{ sourceError }}</p>
   </section>
 
   <nav v-if="page.shelves.length > 0" class="flex flex-wrap gap-2" role="tablist" :aria-label="gt('title')">

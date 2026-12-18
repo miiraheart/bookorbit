@@ -52,7 +52,6 @@ function makeContext(
     outstandingRequestTotal: number
     outstandingRequestLabel: string
     browseCounts: BrowseCounts | null
-    storyGuidesBuilding: boolean
   }> = {},
 ) {
   const permissions = overrides.permissions ?? []
@@ -64,7 +63,6 @@ function makeContext(
     outstandingRequestTotal: overrides.outstandingRequestTotal ?? 0,
     outstandingRequestLabel: overrides.outstandingRequestLabel ?? '',
     browseCounts: overrides.browseCounts ?? null,
-    storyGuidesBuilding: overrides.storyGuidesBuilding,
   }
 }
 
@@ -88,7 +86,7 @@ describe('sidebar nav registry', () => {
     mocks.jobsSummary.value = null
   })
 
-  it('shows only ungated destinations to a user with no permissions', () => {
+  it('shows only ungated destinations, Jobs among them, to a user with no permissions', () => {
     expect(allowedIds(makeContext())).toEqual([
       'dashboard',
       'next-up',
@@ -97,6 +95,7 @@ describe('sidebar nav registry', () => {
       'reading-history',
       'achievements',
       'goodreads',
+      'jobs',
       'authors',
       'series',
       'genres',
@@ -119,28 +118,10 @@ describe('sidebar nav registry', () => {
     expect(entry('discover').isActive(makeRoute('discover'))).toBe(true)
   })
 
-  it('shows Jobs to anyone holding a permission that sees jobs, whatever the story-guide switches', () => {
-    for (const permission of [
-      'manage_app_settings',
-      'library_generate_read_aloud',
-      'library_merge_books',
-      'library_edit_metadata',
-      'manage_libraries',
-    ]) {
-      expect(allowedIds(makeContext({ permissions: [permission] }))).toContain('jobs')
-      expect(allowedIds(makeContext({ permissions: [permission], storyGuidesBuilding: false }))).toContain('jobs')
-    }
-  })
-
-  it('shows Jobs to builders only while the server builds story guides', () => {
-    const builder = ['library_generate_story_guide']
-
-    expect(allowedIds(makeContext({ permissions: builder }))).not.toContain('jobs')
-    expect(allowedIds(makeContext({ permissions: builder, storyGuidesBuilding: true }))).toContain('jobs')
-  })
-
-  it('never shows Jobs without a permission that sees jobs, and keeps it lit on every Jobs route', () => {
-    expect(allowedIds(makeContext({ storyGuidesBuilding: true }))).not.toContain('jobs')
+  // Every member sees their own Goodreads sync passes on the Jobs page (Mira, 2026-12-17).
+  it('shows Jobs to every member, and keeps it lit on every Jobs route', () => {
+    expect(allowedIds(makeContext())).toContain('jobs')
+    expect(allowedIds(makeContext({ permissions: ['library_generate_story_guide'] }))).toContain('jobs')
     expect(entry('jobs').isActive(makeRoute('jobs-activity'))).toBe(true)
     expect(entry('jobs').isActive(makeRoute('jobs-story-guides'))).toBe(true)
     expect(entry('jobs').to).toEqual({ name: 'jobs-activity' })
@@ -386,8 +367,8 @@ describe('sidebar nav registry', () => {
     expect(jobsEntry().jobs).toMatchObject({ signal: null, badge: null })
   })
 
-  it('follows no jobs for a viewer without the Jobs entry', () => {
-    expect(jobsEntry()).toEqual({ jobs: undefined, jobsAllowed: false })
+  it('follows the jobs of a viewer with no permissions, who has the Jobs entry like every member', () => {
+    expect(jobsEntry().jobsAllowed).toBe(true)
   })
 
   it('gives every entry a zone and a unique id', () => {

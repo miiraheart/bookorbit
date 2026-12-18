@@ -1,4 +1,4 @@
-import { safeCover, squash } from './goodreads-page-utils';
+import { safeCover, squash } from '../../goodreads-http/parsers/goodreads-page-utils';
 import { isFrenchIsbn } from './apple-chart.parser';
 
 /** A French new release as the Google Books API describes it. */

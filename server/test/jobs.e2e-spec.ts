@@ -243,8 +243,13 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
     return new Map(items.map((item) => [item.id, item]));
   }
 
-  it('refuses the area to an account that holds no job permission', async () => {
-    expect((await list(outsider, 'queue')).status).toBe(403);
+  // Every member sees their own Goodreads sync passes (Mira, 2026-12-17), so the area opens to an
+  // account with no job permission, with only its own rows and never everyone's.
+  it('opens the area to an account that holds no job permission with only its own rows', async () => {
+    const own = await list(outsider, 'queue');
+    expect(own.status).toBe(200);
+    expect(own.body.items).toEqual([]);
+    expect((await list(outsider, 'failed', '&scope=everyone')).status).toBe(403);
   });
 
   it('shows an editor their own chapter work and bulk actions only, and refuses them everyone else', async () => {
@@ -410,10 +415,11 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
 
   it('names the types and scopes each viewer has beside the counts', async () => {
     const editorList = (await list(editor, 'queue', '&counts=1')).body;
-    expect(editorList.types).toEqual(['chapter-edit', 'chapter-lookup', 'bulk-run']);
+    // Every member sees their own Goodreads sync passes (Mira, 2026-12-17), so goodreads-sync is in every list.
+    expect(editorList.types).toEqual(['chapter-edit', 'chapter-lookup', 'bulk-run', 'goodreads-sync']);
     expect(editorList.scopes).toEqual(['mine']);
     const requests = (await list(requestManager, 'queue', '&counts=1')).body;
-    expect(requests.types).toEqual(['request-download']);
+    expect(requests.types).toEqual(['request-download', 'goodreads-sync']);
     expect(requests.scopes).toEqual(['mine', 'everyone']);
     expect((await list(editor, 'queue')).body.types).toBeUndefined();
   });

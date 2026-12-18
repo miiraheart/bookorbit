@@ -40,6 +40,16 @@ export class GoodreadsRepository {
       .orderBy(desc(goodreadsSources.own), asc(goodreadsSources.id));
   }
 
+  /** Accounts with at least one source the app reads, for the scheduled passes. */
+  async usersWithAppSources(): Promise<number[]> {
+    const rows = await this.db
+      .selectDistinct({ userId: goodreadsSources.userId })
+      .from(goodreadsSources)
+      .where(and(eq(goodreadsSources.syncEngine, 'app'), eq(goodreadsSources.kind, 'list')))
+      .orderBy(asc(goodreadsSources.userId));
+    return rows.map((row) => row.userId);
+  }
+
   async source(userId: number, slug: string): Promise<GoodreadsSourceRow | null> {
     const [row] = await this.db
       .select()

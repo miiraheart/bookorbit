@@ -1,4 +1,4 @@
-import { squash } from './goodreads-page-utils';
+import { squash } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** A book a French reader list names, by title and author. */
 export interface ListedTitle {

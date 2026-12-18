@@ -2,6 +2,7 @@ import type { Component } from 'vue'
 import {
   ArrowUpToLine,
   AudioLines,
+  BookMarked,
   BookSearch,
   Copy,
   Download,
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  'goodreads-sync': BookMarked,
 }
 
 /** A type this page does not know yet still gets an icon. */

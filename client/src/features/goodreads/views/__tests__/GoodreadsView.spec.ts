@@ -42,12 +42,14 @@ const overview: GoodreadsOverview = {
       lastSyncedAt: SYNCED,
       previousSyncedAt: null,
       lastError: null,
+      lastErrorCode: null,
       syncEngine: 'script',
       total: 3,
       newCount: 0,
       shelves: [{ name: 'read', count: 3, newCount: 0 }],
     },
   ],
+  run: null,
 }
 
 function file(id: number, format: string): BookFileRef {

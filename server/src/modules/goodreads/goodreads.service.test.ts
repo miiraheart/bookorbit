@@ -3,7 +3,9 @@ import type { BookCard, GoodreadsShelfItem, GoodreadsStoredItem } from '@bookorb
 
 import type { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
-import { GoodreadsService, parseGoodreadsSource, pushVerdict } from './goodreads.service';
+import { pushVerdict } from './goodreads-push-verdict';
+import type { GoodreadsSyncService } from './goodreads-sync.service';
+import { GoodreadsService, parseGoodreadsSource } from './goodreads.service';
 import type { GoodreadsItemsRepository } from './goodreads-items.repository';
 import type { GoodreadsRepository, GoodreadsSourceRow, IncomingItem } from './goodreads.repository';
 
@@ -99,6 +101,7 @@ describe('GoodreadsService', () => {
   };
   let books: { findCardsByIds: ReturnType<typeof vi.fn> };
   let scope: { visibleIdsOrAll: ReturnType<typeof vi.fn> };
+  let sync: { request: ReturnType<typeof vi.fn>; latestRun: ReturnType<typeof vi.fn> };
   let service: GoodreadsService;
 
   beforeEach(() => {
@@ -113,16 +116,19 @@ describe('GoodreadsService', () => {
       updateSource: vi.fn(() => Promise.resolve()),
       adoptName: vi.fn(() => Promise.resolve()),
       removeSource: vi.fn(() => Promise.resolve(true)),
+      addSource: vi.fn(() => Promise.resolve(true)),
       sources: vi.fn(() => Promise.resolve([sourceRow()])),
       counts: vi.fn(() => Promise.resolve({ sources: [], shelves: [] })),
     };
     books = { findCardsByIds: vi.fn((_user: RequestUser, ids: number[]) => Promise.resolve(ids.map((id) => ({ id }) as BookCard))) };
     scope = { visibleIdsOrAll: vi.fn(() => Promise.resolve([3])) };
+    sync = { request: vi.fn(() => Promise.resolve(null)), latestRun: vi.fn(() => Promise.resolve(null)) };
     service = new GoodreadsService(
       repo as unknown as GoodreadsRepository,
       repo as unknown as GoodreadsItemsRepository,
       books as never,
       scope as unknown as LibraryScopeService,
+      sync as unknown as GoodreadsSyncService,
     );
     service.now = () => NOW;
   });
@@ -133,6 +139,39 @@ describe('GoodreadsService', () => {
     expect(overview.total).toBe(0);
     expect(overview.sources.map((source) => [source.id, source.own, source.total, source.syncEngine])).toEqual([['me', true, 0, 'script']]);
     expect(repo.ensureOwnSource).not.toHaveBeenCalled();
+  });
+
+  it('shows the newest app pass and words an app error by its code, a script error by its message', async () => {
+    const retryAt = new Date(NOW + 60_000);
+    sync.latestRun.mockResolvedValue({
+      id: 4,
+      status: 'paused',
+      sourcesDone: 1,
+      sourcesTotal: 2,
+      sourcesFailed: 0,
+      retryAt,
+      errorCode: null,
+      finishedAt: null,
+    });
+    repo.sources.mockResolvedValue([
+      sourceRow({ lastErrorMessage: 'HTTP 503' }),
+      sourceRow({ id: 2, slug: 'list-9', kind: 'list', own: false, syncEngine: 'app', lastErrorCode: 'not_found' }),
+    ]);
+    const overview = await service.getOverview(7);
+    expect(overview.run).toEqual({
+      id: 4,
+      status: 'paused',
+      sourcesDone: 1,
+      sourcesTotal: 2,
+      sourcesFailed: 0,
+      retryAt: retryAt.toISOString(),
+      errorCode: null,
+      finishedAt: null,
+    });
+    expect(overview.sources.map((source) => [source.lastError, source.lastErrorCode])).toEqual([
+      ['HTTP 503', null],
+      ['not_found', 'not_found'],
+    ]);
   });
 
   it('orders Goodreads shelves before custom ones, and tells who syncs each source', async () => {
@@ -207,6 +246,23 @@ describe('GoodreadsService', () => {
     repo.source.mockResolvedValue(sourceRow({ id: 2, slug: 'list-9', own: false, syncEngine: 'app' }));
     await expect(service.replaceSnapshot(user, { source: 'list-9', items: [] })).rejects.toBeInstanceOf(ConflictException);
     expect(repo.replaceSource).not.toHaveBeenCalled();
+  });
+
+  it('gives a followed list to the app and reads it at once; a followed member stays with the script', async () => {
+    repo.source.mockResolvedValue(null);
+    await service.addSource(7, { url: 'https://www.goodreads.com/list/show/264.Books_That_Everyone_Should_Read' });
+    expect(repo.addSource.mock.calls[0]![1]).toMatchObject({ slug: 'list-264', syncEngine: 'app' });
+    expect(sync.request).toHaveBeenCalledWith(7, 'source-added');
+    sync.request.mockClear();
+    await service.addSource(7, { url: 'https://www.goodreads.com/user/show/99-someone' });
+    expect(repo.addSource.mock.calls[1]![1]).toMatchObject({ slug: 'user-99', syncEngine: 'script' });
+    expect(sync.request).not.toHaveBeenCalled();
+  });
+
+  it('starts an app pass when she asks for a sync, beside the request the script reads', async () => {
+    await service.requestSync(7);
+    expect(repo.updateSource).toHaveBeenCalledWith(1, expect.objectContaining({ syncRequestedAt: expect.any(Date) }));
+    expect(sync.request).toHaveBeenCalledWith(7, 'manual');
   });
 
   it('refuses removing her own shelves, and her own account as a followed member', async () => {

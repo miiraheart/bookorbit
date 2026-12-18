@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { parsePopularByDate } from './goodreads-dated.parser';
 import { parseGenreMostRead } from './goodreads-genre.parser';
 import { parseListTag } from './goodreads-list-tag.parser';
-import { largeCover, parseCount, parseRating, parseVotes, safeCover } from './goodreads-page-utils';
+import { largeCover, parseCount, parseRating, parseVotes, safeCover } from '../../goodreads-http/parsers/goodreads-page-utils';
 import { parseShelfPage } from './goodreads-shelf.parser';
-import { parseListHeader, parseRankedTable } from './goodreads-table.parser';
+import { parseListHeader, parseRankedTable } from '../../goodreads-http/parsers/goodreads-table.parser';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '..', 'test-fixtures', name), 'utf8');
 

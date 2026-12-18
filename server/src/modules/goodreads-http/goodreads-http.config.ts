@@ -37,3 +37,6 @@ export const GOODREADS_POLITENESS = {
   maxPageBytes: 5 * 1024 * 1024,
   timeoutMs: PROVIDER_TIMEOUT_MS.SCRAPE,
 } as const;
+
+/** How long every Goodreads caller waits after a bot check or a lasting throttle. */
+export const GOODREADS_PAUSE_MS = 6 * 60 * 60 * 1000;

@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 
-import { largeCover, parseCount, squash } from './goodreads-page-utils';
+import { largeCover, parseCount, squash } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** One public list as a genre's list catalogue shows it. */
 export interface ParsedListCard {

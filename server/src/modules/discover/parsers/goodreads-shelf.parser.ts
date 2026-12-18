@@ -1,6 +1,13 @@
 import * as cheerio from 'cheerio';
 
-import { bookIdFromHref, largeCover, parsePublishedYear, parseRating, squash, type ParsedBook } from './goodreads-page-utils';
+import {
+  bookIdFromHref,
+  largeCover,
+  parsePublishedYear,
+  parseRating,
+  squash,
+  type ParsedBook,
+} from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** A `/shelf/show/<genre>` page: the genre's most shelved books of all time, in page order. Each book once. */
 export function parseShelfPage(html: string): ParsedBook[] {

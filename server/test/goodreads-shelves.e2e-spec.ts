@@ -67,7 +67,9 @@ describe('Goodreads shelves (e2e)', { timeout: 60_000 }, () => {
   function serviceFor(visibleLibraries: number[] | null): GoodreadsService {
     const scope = { visibleIdsOrAll: () => Promise.resolve(visibleLibraries) } as unknown as LibraryScopeService;
     const books = { findCardsByIds: () => Promise.resolve([]) };
-    const service = new GoodreadsService(repo, items, books as never, scope);
+    // The in-app sync has its own suite (goodreads-sync); here a followed list is only stored, never read from Goodreads.
+    const sync = { request: () => Promise.resolve(null), latestRun: () => Promise.resolve(null) };
+    const service = new GoodreadsService(repo, items, books as never, scope, sync as never);
     service.now = () => clock;
     return service;
   }
@@ -371,19 +373,20 @@ describe('Goodreads shelves (e2e)', { timeout: 60_000 }, () => {
     const alice = await newUser('alice');
     const bob = await newUser('bob');
     const service = serviceFor(null);
-    await service.addSource(alice.id, { url: 'https://www.goodreads.com/list/show/264.Books' });
-    await service.replaceSnapshot(alice, { source: 'list-264', items: [pushed('x', { shelves: ['list'] })] });
+    // A followed member: still pushed by the script (followed lists are read by the app since the in-app sync).
+    await service.addSource(alice.id, { url: 'https://www.goodreads.com/user/show/264-someone' });
+    await service.replaceSnapshot(alice, { source: 'user-264', items: [pushed('x', { shelves: ['to-read'] })] });
     await service.replaceSnapshot(alice, { items: [pushed('a', { shelves: ['read'], bookIds: [bookIds[2]] })] });
     const bobView = await service.getOverview(bob.id);
     expect(bobView.sources.map((source) => [source.id, source.total])).toEqual([['me', 0]]);
-    await expect(service.listItems(bob, { source: 'list-264', shelf: 'list' })).rejects.toThrow();
+    await expect(service.listItems(bob, { source: 'user-264', shelf: 'to-read' })).rejects.toThrow();
     await expect(service.getItem(bob, 'me', 'a')).rejects.toThrow();
     const shelves = new GoodreadsShelvesService(items);
     expect(await shelves.ownItems(bob.id)).toEqual([]);
     expect((await shelves.ownItems(alice.id)).map((item) => [item.key, item.bookIds])).toEqual([['a', [bookIds[2]]]]);
     expect(await shelves.itemByGoodreadsId(bob.id, 'x')).toBeNull();
-    expect((await shelves.itemByGoodreadsId(alice.id, 'x'))?.source).toBe('list-264');
-    const removed = await service.removeSource(alice.id, 'list-264');
+    expect((await shelves.itemByGoodreadsId(alice.id, 'x'))?.source).toBe('user-264');
+    const removed = await service.removeSource(alice.id, 'user-264');
     expect(removed.sources.map((source) => source.id)).toEqual(['me']);
   });
 

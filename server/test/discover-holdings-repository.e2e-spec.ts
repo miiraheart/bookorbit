@@ -11,7 +11,7 @@ import * as schema from '../src/db/schema';
 import { DiscoverFrenchRepository } from '../src/modules/discover/discover-french.repository';
 import { DiscoverHoldingsRepository } from '../src/modules/discover/discover-holdings.repository';
 import { DiscoverRepository } from '../src/modules/discover/discover.repository';
-import type { ParsedBook } from '../src/modules/discover/parsers/goodreads-page-utils';
+import type { ParsedBook } from '../src/modules/goodreads-http/parsers/goodreads-page-utils';
 import {
   closeAuthorizationMatrixE2EContext,
   createAuthorizationMatrixE2EContext,

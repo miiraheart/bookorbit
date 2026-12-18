@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JOB_TYPES, type JobType } from '@bookorbit/types';
 
+import type { RequestUser } from '../../common/types/request-user';
 import type { JobSource } from './job-source';
 
 /** A type's place in `JOB_TYPES`, which breaks ties between types in every view. */
@@ -25,5 +26,13 @@ export class JobSourceRegistry {
   /** In `JOB_TYPES` order. */
   list(): JobSource[] {
     return [...this.sources.values()].sort((a, b) => jobTypeIndex(a.type) - jobTypeIndex(b.type));
+  }
+
+  /** The Jobs area opens to anyone some type lets see a row: their own, or everyone's. */
+  opensFor(user: RequestUser): boolean {
+    return this.list().some((source) => {
+      const access = source.access(user);
+      return access.own || access.all;
+    });
   }
 }

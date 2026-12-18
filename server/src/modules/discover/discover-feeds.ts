@@ -5,7 +5,7 @@ import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } fro
 import { parseAwardPage, type AwardRow } from './parsers/goodreads-award.parser';
 import { parseChoiceCategory, parseChoiceIndex, type ChoiceCategoryLink } from './parsers/goodreads-choice.parser';
 import { parseGenreMostRead } from './parsers/goodreads-genre.parser';
-import type { ParsedBook } from './parsers/goodreads-page-utils';
+import type { ParsedBook } from '../goodreads-http/parsers/goodreads-page-utils';
 
 export interface FeedAward {
   name: string;
