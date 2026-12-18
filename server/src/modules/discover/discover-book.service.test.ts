@@ -98,12 +98,23 @@ describe('DiscoverBookService', () => {
     const found = { provider: 'google', providerId: 'g1', title: 'Book 1', description: 'From Google' } as MetadataCandidate;
     const stored = [discoverItem({ id: 1, authors: ['Ann Author'], frIsbn13: '9782070000001' })];
     const { service, metadata, saved } = setup({ stored, lookup: unavailable, fallback: [found] });
-    expect(await service.details(user(), '1001')).toMatchObject({ detailStatus: 'fallback', candidate: { description: 'From Google' } });
-    expect(metadata.searchCandidates).toHaveBeenCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: '9782070000001' }, [
+    expect(await service.details(user(), '1001', true)).toMatchObject({ detailStatus: 'fallback', candidate: { description: 'From Google' } });
+    expect(metadata.searchCandidates).toHaveBeenLastCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: '9782070000001' }, [
       'google',
       'openLibrary',
     ]);
+    // The French edition's ISBN only on a French sheet: elsewhere the book is searched by title and author.
+    await service.details(user(2), '1001');
+    expect(metadata.searchCandidates).toHaveBeenLastCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: undefined }, ['google', 'openLibrary']);
     expect(saved).toEqual([]);
+  });
+
+  it('falls back too when the Goodreads allowance is spent', async () => {
+    const found = { provider: 'openLibrary', providerId: 'o1', title: 'Book 1', description: 'From Open Library' } as MetadataCandidate;
+    const stored = Array.from({ length: 22 }, (_, n) => discoverItem({ id: n + 1 }));
+    const { service } = setup({ stored, lookup: unavailable, fallback: [found] });
+    for (let n = 1; n <= 20; n += 1) await service.details(user(1), String(1000 + n));
+    expect(await service.details(user(1), '1021')).toMatchObject({ detailStatus: 'fallback', candidate: { description: 'From Open Library' } });
   });
 
   it('answers from what it kept for 30 days, then looks again', async () => {

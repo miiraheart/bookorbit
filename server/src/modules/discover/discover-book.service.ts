@@ -132,16 +132,14 @@ export class DiscoverBookService {
    * When Goodreads has nothing, Google Books and Open Library are asked (by ISBN when one is known,
    * else by title and author); what they give is shown but not kept, so Goodreads is tried again later.
    */
-  async details(user: RequestUser, goodreadsId: string): Promise<DiscoverBookDetails> {
+  async details(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetails> {
     const item = await this.storedItem(user, goodreadsId);
     const now = this.clock.now();
     const kept = await this.kept(goodreadsId);
     if (kept.fresh) return { candidate: kept.candidate, detailStatus: 'cached' };
     const stale = kept.candidate;
-    if ((this.failedUntil.get(goodreadsId) ?? 0) > now || this.pace.isPaused(now)) return this.orFallback(item, stale, 'unavailable');
-    if (!this.everyone.canTake(EVERYONE) || !this.perUser.tryTake(user.id)) {
-      return stale ? { candidate: stale, detailStatus: 'cached' } : { candidate: null, detailStatus: 'rate-limited' };
-    }
+    if ((this.failedUntil.get(goodreadsId) ?? 0) > now || this.pace.isPaused(now)) return this.orFallback(item, stale, 'unavailable', french);
+    if (!this.everyone.canTake(EVERYONE) || !this.perUser.tryTake(user.id)) return this.orFallback(item, stale, 'rate-limited', french);
     this.everyone.tryTake(EVERYONE);
     const candidate = await this.lookup(goodreadsId);
     if (candidate) {
@@ -150,21 +148,26 @@ export class DiscoverBookService {
       return { candidate, detailStatus: 'fetched' };
     }
     this.failedUntil.set(goodreadsId, this.clock.now() + DISCOVER_DETAIL.failureTtlMs);
-    return this.orFallback(item, stale, 'unavailable');
+    return this.orFallback(item, stale, 'unavailable', french);
   }
 
-  private async orFallback(item: StoredDiscoverItem, stale: MetadataCandidate | null, status: DiscoverDetailStatus): Promise<DiscoverBookDetails> {
+  private async orFallback(
+    item: StoredDiscoverItem,
+    stale: MetadataCandidate | null,
+    status: DiscoverDetailStatus,
+    french: boolean,
+  ): Promise<DiscoverBookDetails> {
     if (stale) return { candidate: stale, detailStatus: 'cached' };
-    const found = await this.fallback(item);
+    const found = await this.fallback(item, french);
     return found ? { candidate: found, detailStatus: 'fallback' } : { candidate: null, detailStatus: status };
   }
 
-  /** The first candidate Google Books or Open Library return for the book, or null. */
-  private async fallback(item: StoredDiscoverItem): Promise<MetadataCandidate | null> {
+  /** The first candidate Google Books or Open Library return for the book, or null. The French edition's ISBN only on a French sheet. */
+  private async fallback(item: StoredDiscoverItem, french: boolean): Promise<MetadataCandidate | null> {
     try {
       const found = await lastValueFrom(
         this.metadata
-          .searchCandidates({ title: item.title, author: item.authors[0], isbn: item.frIsbn13 ?? undefined }, [
+          .searchCandidates({ title: item.title, author: item.authors[0], isbn: french ? (item.frIsbn13 ?? undefined) : undefined }, [
             MetadataProviderKey.GOOGLE,
             MetadataProviderKey.OPEN_LIBRARY,
           ])

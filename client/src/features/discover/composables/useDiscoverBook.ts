@@ -56,6 +56,8 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
   async function load(): Promise<void> {
     const id = goodreadsId()
     const mine = ++generation
+    // A lookup still running for an earlier book or read is no longer this sheet's.
+    lookingUp.value = false
     if (!id) {
       detail.value = null
       return
@@ -78,7 +80,7 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
   async function lookUp(mine: number, id: string): Promise<void> {
     lookingUp.value = true
     try {
-      const found = await fetchDiscoverBookDetails(id)
+      const found = await fetchDiscoverBookDetails(id, lang())
       if (mine === generation && detail.value) detail.value = { ...detail.value, candidate: found.candidate, detailStatus: found.detailStatus }
     } catch {
       if (mine === generation && detail.value) detail.value = { ...detail.value, detailStatus: 'unavailable' }
