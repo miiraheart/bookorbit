@@ -1,10 +1,17 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { NotificationType } from '@bookorbit/types'
+import type { WritableComputedRef } from 'vue'
+import { NotificationType, type Locale } from '@bookorbit/types'
 import { i18n, loadLocaleMessages } from '@/i18n'
 import { wordsUpkeepNotificationCopy } from './words-upkeep-notification-copy'
 
-function copy(meta: Record<string, unknown> | null, locale: 'en' | 'fr' = 'en', type: string = NotificationType.WordsLookupsFailing) {
-  i18n.global.locale.value = locale
+const locale = i18n.global.locale as WritableComputedRef<Locale>
+
+function localeRef(value: Locale) {
+  locale.value = value
+}
+
+function copy(meta: Record<string, unknown> | null, lang: Locale = 'en', type: string = NotificationType.WordsLookupsFailing) {
+  localeRef(lang)
   const t = (key: string) => i18n.global.t(key)
   const te = (key: string) => i18n.global.te(key)
   return wordsUpkeepNotificationCopy({ type, meta }, t, te)
@@ -13,7 +20,7 @@ function copy(meta: Record<string, unknown> | null, locale: 'en' | 'fr' = 'en', 
 describe('words upkeep notification copy', () => {
   beforeAll(() => loadLocaleMessages('fr'))
   afterEach(() => {
-    i18n.global.locale.value = 'en'
+    locale.value = 'en'
   })
 
   it('words a failing Reverso check with the Jobs reason, in the reader language', () => {
