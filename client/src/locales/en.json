@@ -9157,7 +9157,8 @@
               "discarded": "The read-along was discarded at review.",
               "cancelled": "The job was cancelled.",
               "unknown": "Something went wrong while creating the read-along."
-            }
+            },
+            "workHeld": "The server is being updated, so nothing new can start right now. Try again in a few minutes."
           },
           "findEbook": "Find matching ebook"
         },
@@ -12497,7 +12498,8 @@
       "BOOK_REQUEST_NOT_CANCELLABLE": "A request that is {status} can no longer be cancelled",
       "BOOK_REQUEST_DESTINATION_REQUIRED": "Pick a destination library before approving this request",
       "BOOK_REQUEST_ACTION_FORBIDDEN": "You are not allowed to {action} this request",
-      "BOOK_REQUEST_STALE_TRANSITION": "This request changed while the action was being applied. It is now {status}."
+      "BOOK_REQUEST_STALE_TRANSITION": "This request changed while the action was being applied. It is now {status}.",
+      "WORK_HELD": "The server is being updated, so nothing new can start right now. Try again in a few minutes."
     },
     "bulk": {
       "selected": "{count, plural, one {# request selected} other {# requests selected}}",
@@ -18736,6 +18738,17 @@
           "interrupted": "Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.",
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
+        }
+      },
+      "work-hold": {
+        "label": "Update hold",
+        "title": "New work held for a server update",
+        "completed": "Released when the update finished.",
+        "failedDefault": "The hold ran out before the update released it, so work started again on its own.",
+        "reasons": {
+          "held": "New read-alongs and automatic request searches wait until the update finishes.",
+          "expired": "The hold ran out before the update released it, so work started again on its own.",
+          "lifted": "Lifted early by an admin."
         }
       }
     },

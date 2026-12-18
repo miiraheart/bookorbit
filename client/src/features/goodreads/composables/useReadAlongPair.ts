@@ -9,6 +9,8 @@ import {
 import { useBookRequestActions } from '@/features/book-requests/composables/useBookRequests'
 import { releaseKey, useReleasePicker } from '@/features/book-requests/composables/useReleasePicker'
 import { possiblyOwnedError, type PossiblyOwnedRefusal } from '@/features/book-requests/possiblyOwned'
+import { localizedRequestActionFailure } from '@/features/book-requests/requestActionFailure'
+import { i18n } from '@/i18n'
 import { errorMessage } from '@/lib/api-json'
 import { cancelGoodreadsRequests } from '../api/goodreads.api'
 import { startGoodreadsReadAlong, type ReadAlongRequest } from '../api/readAlong.api'
@@ -161,7 +163,9 @@ export function useReadAlongPair(canManage: () => boolean) {
     grabs[kind] = { state: 'sending', reason: null }
     try {
       const outcome = await actions.grab(request.id, { indexerId: release.indexerId, releaseGuid: release.guid })
-      grabs[kind] = outcome.item ? { state: 'sent', reason: null } : { state: 'failed', reason: outcome.reason ?? fallback }
+      const localized = outcome.item ? null : localizedRequestActionFailure(outcome)
+      const reason = localized ? i18n.global.t(localized.key, localized.params) : (outcome.reason ?? fallback)
+      grabs[kind] = outcome.item ? { state: 'sent', reason: null } : { state: 'failed', reason }
     } catch {
       grabs[kind] = { state: 'failed', reason: fallback }
     }

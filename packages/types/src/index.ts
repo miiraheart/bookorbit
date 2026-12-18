@@ -123,6 +123,7 @@ export * from "./ai";
 export * from "./ai-url";
 export * from "./ai-jobs";
 export * from "./jobs";
+export * from "./work-hold";
 export * from "./bulk-runs";
 export * from "./story-guide-ties";
 export * from "./story-guide-payload";

@@ -41,6 +41,7 @@ import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
 import { readAlongBuildLanguage } from '../read-aloud-pairs/read-aloud-match-index.repository';
 import { UserService } from '../user/user.service';
+import { WorkHoldService } from '../work-hold/work-hold.service';
 import { CreateReadAloudJobDto } from './dto/create-read-aloud-job.dto';
 import { ResyncReadAloudJobDto } from './dto/resync-read-aloud-job.dto';
 import { ReadAloudActivityService } from './read-aloud-activity.service';
@@ -98,6 +99,7 @@ export class ReadAloudService {
     private readonly notifier: ReadAloudNotifier,
     private readonly publisher: ReadAloudPublisher,
     private readonly workspace: ReadAloudWorkspace,
+    private readonly hold: WorkHoldService,
     @Optional() private readonly pairedEpub?: ReadAloudPairedEpub,
   ) {}
 
@@ -356,6 +358,8 @@ export class ReadAloudService {
   /** Starts publishing in the background: copying a large audiobook can outlast an HTTP request. */
   async publish(jobId: string, user: RequestUser, force = false): Promise<ReadAloudJob> {
     const current = await this.findChangeable(jobId, user);
+    // Copying a whole audiobook into the library must not be cut off by the switch to a new image.
+    this.hold.refuseWhileHeld();
     await this.pairedEpub?.assertPublishable(current, force);
     const row = await this.jobs.claimForPublishing(jobId);
     if (!row) throw new ConflictException('This read-aloud job is not awaiting review');

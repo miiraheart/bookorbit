@@ -20,6 +20,7 @@ import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-d
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { GeneratedBookFileService } from '../upload/generated-book-file.service';
 import { UserService } from '../user/user.service';
+import { WorkHoldService } from '../work-hold/work-hold.service';
 
 import { CreateReadAloudJobDto } from './dto/create-read-aloud-job.dto';
 import { PublishReadAloudJobDto } from './dto/publish-read-aloud-job.dto';
@@ -202,7 +203,7 @@ describe('ReadAloudModule wiring for paired ebooks', () => {
         ReadAloudPresenter,
         ReadAloudPairedEpub,
         ...[ReadAloudJobRepository, ReadAloudWorkerClientService, BookService, UserService, LibraryService, ReadAloudActivityService].map(stub),
-        ...[ReadAloudNotifier, ReadAloudWorkspace, GeneratedBookFileService, FileWriteService, ReadAloudPairsRepository, readAloudConfig.KEY].map(
+        ...[ReadAloudNotifier, ReadAloudWorkspace, GeneratedBookFileService, FileWriteService, ReadAloudPairsRepository, WorkHoldService, readAloudConfig.KEY].map(
           stub,
         ),
       ],

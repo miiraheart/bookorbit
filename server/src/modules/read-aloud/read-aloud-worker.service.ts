@@ -9,6 +9,7 @@ import { READ_ALOUD_ACTIVE_JOB_STATUSES } from '@bookorbit/types';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { readAloudConfig } from '../../config/config';
 import type { ReadAloudJobRow } from '../../db/schema';
+import { WorkHoldService } from '../work-hold/work-hold.service';
 import { ReadAloudActivityService } from './read-aloud-activity.service';
 import {
   classifyReadAloudError,
@@ -94,6 +95,7 @@ export class ReadAloudWorkerService {
     private readonly workspace: ReadAloudWorkspace,
     private readonly activity: ReadAloudActivityService,
     private readonly notifier: ReadAloudNotifier,
+    private readonly hold: WorkHoldService,
   ) {}
 
   get currentJobId(): string | null {
@@ -108,6 +110,8 @@ export class ReadAloudWorkerService {
       const health = await this.worker.healthState();
       if (health.state !== 'ok') return;
       const running = health.health.activeJobId;
+      // A job the worker is already running is taken back even while held: that work is under way.
+      if (!running && this.hold.held) return;
       const job = running ? await this.adoptRunning(running) : await this.jobs.claimNext();
       if (!job) return;
       this.activeJobId = job.id;
@@ -144,7 +148,7 @@ export class ReadAloudWorkerService {
       await this.worker.cancel(jobId).catch(() => undefined);
       return null;
     }
-    return fresh.health.activeJobId ? null : await this.jobs.claimNext();
+    return fresh.health.activeJobId || this.hold.held ? null : await this.jobs.claimNext();
   }
 
   private async process(job: ReadAloudJobRow, device: string): Promise<void> {

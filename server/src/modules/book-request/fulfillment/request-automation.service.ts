@@ -23,7 +23,8 @@ import type {
 
 import { SystemCron } from '../../../common/decorators/system-cron.decorator';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
-import type { BookRequestRow } from '../../../db/schema';
+import type { BookRequestRow, RequestAutomationTrigger } from '../../../db/schema';
+import { WorkHoldService } from '../../work-hold/work-hold.service';
 import { BOOK_REQUEST_DOWNLOAD_FAILED, BookRequestEventsService } from '../book-request-events.service';
 import { BookRequestNotifier } from '../book-request-notifier.service';
 import { BookRequestRepository } from '../book-request.repository';
@@ -32,6 +33,7 @@ import { bookRequestSearchIsbns, type IndexerSearchMode, IndexerSearchService } 
 import { compareForAutoGrab, fullMatchShortOnPopularity } from './auto-grab-full-match';
 import { BookRequestDownloadRepository } from './book-request-download.repository';
 import { grabFailureCode, RequestAlreadyClaimedException, RequestFulfillmentService } from './request-fulfillment.service';
+import { RequestAutomationDeferralRepository } from './request-automation-deferral.repository';
 import { RequestAutomationSearchDelay } from './request-automation-search-delay.service';
 import { RequestAutomationSettingsService } from './request-automation-settings.service';
 
@@ -44,7 +46,7 @@ import { RequestAutomationSettingsService } from './request-automation-settings.
  * request was never in anybody's queue and its requester cannot open the picker, so a hand-back
  * nobody announces is a request that waits forever.
  */
-type AutomationTrigger = 'approval' | 'auto_approval' | 'retry' | 'periodic';
+type AutomationTrigger = RequestAutomationTrigger;
 
 /**
  * One sweep's worth of requests to look for again. A backlog is worked off over several ticks
@@ -96,6 +98,8 @@ export class RequestAutomationService implements OnModuleInit {
     private readonly events: BookRequestEventsService,
     private readonly notifier: BookRequestNotifier,
     private readonly searchDelay: RequestAutomationSearchDelay,
+    private readonly hold: WorkHoldService,
+    private readonly deferrals: RequestAutomationDeferralRepository,
   ) {}
 
   onModuleInit(): void {
@@ -139,7 +143,8 @@ export class RequestAutomationService implements OnModuleInit {
    */
   @SystemCron(CronExpression.EVERY_HOUR)
   async sweepUnfulfilled(): Promise<void> {
-    if (this.sweeping) return;
+    // Nothing is lost by skipping: what is due now is still due on the next tick.
+    if (this.sweeping || this.hold.held) return;
     const startedAt = Date.now();
     this.sweeping = true;
     try {
@@ -210,7 +215,19 @@ export class RequestAutomationService implements OnModuleInit {
     await this.runAttempt(download.requestId, 'retry', settings);
   }
 
+  /** An attempt a work hold deferred, run by the drain once work is free again. */
+  runDeferred(requestId: number, trigger: AutomationTrigger): Promise<void> {
+    return this.runAttempt(requestId, trigger);
+  }
+
   private async runAttempt(requestId: number, trigger: AutomationTrigger, preloaded?: BookRequestAutomationSettings): Promise<void> {
+    // A deploy is switching the app over: the attempt waits for the release rather than starting a
+    // search and a grab the switch would cut off.
+    if (this.hold.held) {
+      await this.deferrals.defer(requestId, trigger);
+      this.logger.log(`[book_request.auto_grab] [end] requestId=${requestId} trigger=${trigger} deferred=true - work is held, attempt deferred`);
+      return;
+    }
     const settings = preloaded ?? (await this.settings.get());
 
     const joined = await this.requests.findById(requestId);

@@ -49,6 +49,7 @@ import { isUniqueViolation } from '../../../common/utils/db-error.utils';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import type { RequestUser } from '../../../common/types/request-user';
 import type { BookRequestDownloadRow, BookRequestRow, NewBookRequestRow } from '../../../db/schema';
+import { WorkHoldService } from '../../work-hold/work-hold.service';
 import { BOOK_REQUEST_DOWNLOAD_FAILED, BOOK_REQUEST_DOWNLOAD_QUEUED, BookRequestEventsService } from '../book-request-events.service';
 import { BookRequestGateway } from '../book-request.gateway';
 import { BookRequestNotifier } from '../book-request-notifier.service';
@@ -163,6 +164,7 @@ export class RequestFulfillmentService {
     private readonly notifier: BookRequestNotifier,
     private readonly gateway: BookRequestGateway,
     private readonly events: BookRequestEventsService,
+    private readonly hold: WorkHoldService,
   ) {}
 
   /**
@@ -217,6 +219,8 @@ export class RequestFulfillmentService {
     user: RequestUser | null,
     options: { refusedClientKeys?: ReadonlySet<string> } = {},
   ): Promise<BookRequestItem> {
+    // The automation defers itself before it gets here; a grab it already started is let finish.
+    if (user !== null) this.hold.refuseWhileHeld();
     const joined = await this.requests.findById(requestId);
     if (!joined) throw new NotFoundException('Book request not found');
     const request = joined.request;

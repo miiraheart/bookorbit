@@ -7,6 +7,7 @@ import {
   Download,
   EyeOff,
   FolderSearch,
+  Hourglass,
   Import,
   Layers,
   ListOrdered,
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  'work-hold': Hourglass,
 }
 
 /** A type this page does not know yet still gets an icon. */

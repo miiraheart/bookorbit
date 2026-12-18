@@ -8,6 +8,7 @@ import { AuthModule } from '../auth/auth.module';
 import { BookDockModule } from '../book-dock/book-dock.module';
 import { BookLinkModule } from '../book-link/book-link.module';
 import { JobsModule } from '../jobs/jobs.module';
+import { WorkHoldModule } from '../work-hold/work-hold.module';
 import { LibraryModule } from '../library/library.module';
 import { NotificationModule } from '../notification/notification.module';
 import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-data.module';
@@ -70,6 +71,8 @@ import { DirectDownloadService } from './fulfillment/direct-download.service';
 import { DownloadMonitorService } from './fulfillment/download-monitor.service';
 import { DownloadRemovalService } from './fulfillment/download-removal.service';
 import { RequestAutomationService } from './fulfillment/request-automation.service';
+import { RequestAutomationDeferralRepository } from './fulfillment/request-automation-deferral.repository';
+import { RequestAutomationDrainService } from './fulfillment/request-automation-drain.service';
 import { RequestAutomationSearchDelay } from './fulfillment/request-automation-search-delay.service';
 import { RequestAutomationSettingsService } from './fulfillment/request-automation-settings.service';
 import { RequestFulfillmentService } from './fulfillment/request-fulfillment.service';
@@ -105,6 +108,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     BookLinkModule,
     ReadAloudPairsDataModule,
     UserPreferencesModule,
+    WorkHoldModule,
     forwardRef(() => NotificationModule),
   ],
   controllers: [
@@ -197,6 +201,8 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     RequestAutomationSettingsService,
     RequestAutomationSearchDelay,
     RequestAutomationService,
+    RequestAutomationDeferralRepository,
+    RequestAutomationDrainService,
     DownloadMonitorService,
     RequestWatchdogService,
   ],
