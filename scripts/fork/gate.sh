@@ -73,7 +73,8 @@ fi
 step "client wording"          client node ./scripts/validate-locales.mjs
 step "client styles"           client node ./scripts/validate-styles.mjs
 step "client lint"             client sh -c "npx oxlint src && npx eslint src --max-warnings 0"
-step "client types"            client node ./node_modules/vue-tsc/bin/vue-tsc.js --build
+# Its own heap, as the client's type-check script sets: NODE_OPTIONS above is sized for the other steps.
+step "client types"            client node --max-old-space-size=8192 ./node_modules/vue-tsc/bin/vue-tsc.js --build
 step "ui registry"             client npx vitest run --maxWorkers="$WORKERS" src/__tests__/ui-registry.spec.ts
 step "client tests"            client npx vitest run --maxWorkers="$WORKERS"
 echo "step logs: $OUT"

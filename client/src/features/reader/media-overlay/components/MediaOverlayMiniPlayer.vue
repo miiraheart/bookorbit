@@ -12,6 +12,9 @@ import { useReaderDisplayBridge } from '../../comfort/composables/useReaderDispl
 import { useComfortI18n } from '../../comfort/i18n'
 import { formatPercent } from '@/i18n/formatters'
 import { formatNarrationClock, formatNarrationSpoken, wholeNarrationSeconds } from '../lib/media-overlay-clock'
+import SkipSecondsIcon from '../../shared/components/SkipSecondsIcon.vue'
+
+const SKIP_SECONDS = 10
 
 const { t } = useI18n()
 const {
@@ -28,6 +31,8 @@ const {
   resume,
   nextSentence,
   prevSentence,
+  skipBack,
+  skipForward,
   setRate,
   stop,
 } = useMediaOverlay()
@@ -89,6 +94,8 @@ const positionRows = computed(() => {
   return rows
 })
 
+const playerTitle = computed(() => currentBook.value?.title ?? t('reader.narration.fallbackTitle'))
+
 const lyricsOn = computed(() => controller.value?.comfort.value.readAlongLyrics ?? false)
 
 /** Picking a timer here also makes it the one each read-along starts with. */
@@ -141,7 +148,7 @@ function handleStop() {
   <Transition name="slide-up">
     <div
       v-if="isActive"
-      class="fixed z-50 left-1/2 -translate-x-1/2 w-[min(480px,calc(100vw-16px))] transition-[bottom] duration-300 motion-reduce:transition-none"
+      class="fixed z-50 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] max-w-[480px] sm:max-w-[600px] lg:max-w-[720px] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
     >
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
@@ -177,7 +184,7 @@ function handleStop() {
           </div>
         </div>
 
-        <div class="flex items-center gap-2 px-3 py-2.5">
+        <div class="flex flex-wrap items-center gap-2 px-3 py-2.5">
           <button
             type="button"
             class="flex-shrink-0 w-8 h-10 rounded-xs bg-muted overflow-hidden flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
@@ -196,36 +203,61 @@ function handleStop() {
             :aria-expanded="showPanel"
             @click="togglePanel"
           >
-            <div class="text-sm font-medium truncate text-foreground">{{ currentBook?.title ?? t('reader.narration.fallbackTitle') }}</div>
+            <div class="text-sm font-medium truncate text-foreground" :title="playerTitle" data-testid="narration-title">{{ playerTitle }}</div>
             <div class="text-xs text-muted-foreground truncate">{{ t('reader.narration.meta', { speed: rate }) }}</div>
           </button>
 
-          <button
-            type="button"
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
-            :aria-label="t('reader.narration.previousSentence')"
-            @click="prevSentence"
+          <div
+            role="group"
+            :aria-label="ct('readAlong.transport')"
+            class="flex items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:justify-center max-sm:gap-4"
           >
-            <SkipBack class="w-4 h-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
-            :aria-label="isPlaying ? t('reader.narration.pause') : t('reader.narration.play')"
-            :disabled="hasEnded"
-            @click="toggle"
-          >
-            <Pause v-if="isPlaying" class="w-4 h-4" aria-hidden="true" />
-            <Play v-else class="w-4 h-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
-            :aria-label="t('reader.narration.nextSentence')"
-            @click="nextSentence"
-          >
-            <SkipForward class="w-4 h-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-label="t('reader.skip.back', { count: SKIP_SECONDS })"
+              data-testid="narration-skip-back"
+              @click="skipBack"
+            >
+              <SkipSecondsIcon direction="back" :seconds="SKIP_SECONDS" class="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-label="t('reader.narration.previousSentence')"
+              @click="prevSentence"
+            >
+              <SkipBack class="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-label="isPlaying ? t('reader.narration.pause') : t('reader.narration.play')"
+              :disabled="hasEnded"
+              @click="toggle"
+            >
+              <Pause v-if="isPlaying" class="w-4 h-4" aria-hidden="true" />
+              <Play v-else class="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-label="t('reader.narration.nextSentence')"
+              @click="nextSentence"
+            >
+              <SkipForward class="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              :aria-label="t('reader.skip.forward', { count: SKIP_SECONDS })"
+              :disabled="hasEnded"
+              data-testid="narration-skip-forward"
+              @click="skipForward"
+            >
+              <SkipSecondsIcon direction="forward" :seconds="SKIP_SECONDS" class="w-5 h-5" />
+            </button>
+          </div>
 
           <button
             type="button"
