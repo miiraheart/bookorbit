@@ -19,7 +19,7 @@ describe('readingOrderBy', () => {
   });
 
   it('places a moved volume by the position it is read after, on the volume line of its own series only', () => {
-    const { sql: text, params } = render(readingOrderBy(new Map([[42, [{ position: '0', root: '10', depth: 1 }]]]), columns, 'ASC'));
+    const { sql: text, params } = render(readingOrderBy(new Map([[42, [{ position: '0', root: '10', ordinal: 1 }]]]), columns, 'ASC'));
 
     expect(text).toContain("bsm.series_unit NOT IN ('chapter', 'issue')");
     expect(text).toContain('bsm.series_id = $1');

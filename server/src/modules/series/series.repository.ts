@@ -525,7 +525,10 @@ export class SeriesRepository {
     if (!current) return null;
 
     const moves = params.moves ?? NO_MOVES;
-    const movedLater = current.seriesIndex === null ? null : this.laterInReadingOrder(moves, params.seriesId, params.bookId, current);
+    const movedLater =
+      current.seriesIndex === null
+        ? null
+        : this.laterInReadingOrder(moves, params.seriesId, params.bookId, { ...current, seriesIndex: current.seriesIndex });
     // Mirrors the ascending series order, where unindexed books sort after every indexed one:
     // an indexed book can be followed by an unindexed one, an unindexed one only by another.
     const laterInRun =
@@ -584,7 +587,7 @@ export class SeriesRepository {
 
   /**
    * Books after the current one in this reader's order, when they moved a volume of this series:
-   * compared on the position each is read after, its depth in a chain of moves, then its own position.
+   * compared on the position each is read after, its place among the books moved behind the same one, then its own position.
    * Null when nothing moves for a book on the volume line, which leaves plain series order in charge.
    */
   private laterInReadingOrder(
@@ -602,8 +605,8 @@ export class SeriesRepository {
       volume: sql`${current.volumeIndex}::text`,
     });
     if (!row || !at) return null;
-    const rowKey = sql`ROW(${row.anchor}, ${row.depth}, ${seriesIndexSortKey(bookSeriesMemberships.seriesIndex)})`;
-    const atKey = sql`ROW(${at.anchor}, ${at.depth}, ${seriesIndexSortKey(sql`${current.seriesIndex}::text`)})`;
+    const rowKey = sql`ROW(${row.anchor}, ${row.ordinal}, ${seriesIndexSortKey(bookSeriesMemberships.seriesIndex)})`;
+    const atKey = sql`ROW(${at.anchor}, ${at.ordinal}, ${seriesIndexSortKey(sql`${current.seriesIndex}::text`)})`;
     return or(sql`${rowKey} > ${atKey}`, and(sql`${rowKey} = ${atKey}`, gt(books.id, bookId)), isNull(bookSeriesMemberships.seriesIndex))!;
   }
 

@@ -2,11 +2,11 @@ import { createsReadingOrderCycle, readingMarkers, resolveReadingOrder } from '.
 
 describe('resolveReadingOrder', () => {
   it('reads a moved book right after the book it is moved behind', () => {
-    expect(resolveReadingOrder([{ position: '0', readAfter: '10' }])).toEqual([{ position: '0', root: '10', depth: 1 }]);
+    expect(resolveReadingOrder([{ position: '0', readAfter: '10' }])).toEqual([{ position: '0', root: '10', ordinal: 1 }]);
   });
 
   it('puts a book moved to the start before every other', () => {
-    expect(resolveReadingOrder([{ position: '5', readAfter: null }])).toEqual([{ position: '5', root: null, depth: 1 }]);
+    expect(resolveReadingOrder([{ position: '5', readAfter: null }])).toEqual([{ position: '5', root: null, ordinal: 1 }]);
   });
 
   it('follows a chain to the first book still in series order', () => {
@@ -16,8 +16,8 @@ describe('resolveReadingOrder', () => {
         { position: '0.5', readAfter: '0' },
       ]),
     ).toEqual([
-      { position: '0', root: '10', depth: 1 },
-      { position: '0.5', root: '10', depth: 2 },
+      { position: '0', root: '10', ordinal: 1 },
+      { position: '0.5', root: '10', ordinal: 2 },
     ]);
   });
 
@@ -28,8 +28,8 @@ describe('resolveReadingOrder', () => {
         { position: '3.10', readAfter: '3.1' },
       ]),
     ).toEqual([
-      { position: '0', root: '10', depth: 1 },
-      { position: '3.10', root: '3.1', depth: 1 },
+      { position: '0', root: '10', ordinal: 1 },
+      { position: '3.10', root: '3.1', ordinal: 1 },
     ]);
   });
 
@@ -41,7 +41,25 @@ describe('resolveReadingOrder', () => {
         { position: '3', readAfter: '1' },
         { position: '0', readAfter: '10' },
       ]),
-    ).toEqual([{ position: '0', root: '10', depth: 1 }]);
+    ).toEqual([{ position: '0', root: '10', ordinal: 1 }]);
+  });
+});
+
+describe('resolveReadingOrder with several books behind one', () => {
+  it('reads a chain to its end before the next book moved behind the same one', () => {
+    expect(
+      resolveReadingOrder([
+        { position: '0.7', readAfter: '10' },
+        { position: '0.5', readAfter: '0' },
+        { position: '0', readAfter: '10' },
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        { position: '0', root: '10', ordinal: 1 },
+        { position: '0.5', root: '10', ordinal: 2 },
+        { position: '0.7', root: '10', ordinal: 3 },
+      ]),
+    );
   });
 });
 
@@ -64,24 +82,31 @@ describe('createsReadingOrderCycle', () => {
 });
 
 describe('readingMarkers', () => {
-  const line = (...statuses: (string | null)[]) => statuses.map((status, i) => ({ bookId: i + 1, status }));
+  const line = (...rows: [string | null, string | null][]) => rows.map(([position, status], i) => ({ bookId: i + 1, seriesIndex: position, status }));
 
-  it('marks the furthest book read or in progress, and the first unread after it', () => {
-    expect(readingMarkers(line('read', 'read', null, 'read', null, null))).toEqual({
-      here: { bookId: 4, status: 'read' },
-      next: { bookId: 5, status: null },
+  it('marks the furthest book read or in progress, and next the first unread, even behind a gap she left', () => {
+    expect(readingMarkers(line(['1', 'read'], ['2', null], ['3', 'read'], ['4', null]))).toEqual({
+      here: { bookId: 3, position: '3' },
+      next: { bookId: 2, position: '2' },
     });
   });
 
-  it('points to the book after the one in progress, which stays where she is', () => {
-    expect(readingMarkers(line('read', 'reading', null))).toEqual({ here: { bookId: 2, status: 'reading' }, next: { bookId: 3, status: null } });
+  it('keeps the book in progress as next, where she is', () => {
+    expect(readingMarkers(line(['1', 'read'], ['2', 'reading'], ['3', null]))).toEqual({
+      here: { bookId: 2, position: '2' },
+      next: { bookId: 2, position: '2' },
+    });
   });
 
-  it('starts at the first unread book when nothing is read yet', () => {
-    expect(readingMarkers(line(null, null))).toEqual({ here: null, next: { bookId: 1, status: null } });
+  it('counts two copies of one book as one, read when either is', () => {
+    expect(readingMarkers(line(['1', 'read'], ['2', 'read'], ['2', null], ['3', null]))).toEqual({
+      here: { bookId: 2, position: '2' },
+      next: { bookId: 4, position: '3' },
+    });
   });
 
-  it('has no next once everything after her is read', () => {
-    expect(readingMarkers(line('read', 'read'))).toEqual({ here: { bookId: 2, status: 'read' }, next: null });
+  it('starts at the first book when nothing is read, and has no next once all are', () => {
+    expect(readingMarkers(line(['1', null], ['2', null]))).toEqual({ here: null, next: { bookId: 1, position: '1' } });
+    expect(readingMarkers(line(['1', 'read'], ['2', 'read']))).toEqual({ here: { bookId: 2, position: '2' }, next: null });
   });
 });

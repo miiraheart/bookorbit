@@ -42,7 +42,7 @@ export class SeriesReadingOrderService {
     const moves = new Map([[seriesId, resolveReadingOrder(stored)]]);
     const line = (await this.lines(user, [seriesId], libraryIds, moves)).get(seriesId) ?? [];
     const { here, next } = readingMarkers(line);
-    return { moves: stored, hereBookId: here?.bookId ?? null, nextBookId: next?.bookId ?? null };
+    return { moves: stored, here, next };
   }
 
   /** Moves one position for this reader only, or puts it back in series order. */

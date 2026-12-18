@@ -28,16 +28,16 @@ function movedCases(moves: ReadingMovesBySeries, columns: SeriesOrderColumns, th
 
 /**
  * The two keys a reading order adds between the run and the position: the position a book is read
- * after (its own when it is not moved) and how far down a chain of moves it sits. Positions are
+ * after (its own when it is not moved) and its place among the books moved behind the same one. Positions are
  * compared by value, so "02" is moved with "2" and "3.10" never with "3.1". Null when nothing moves.
  */
-export function readingOrderKeys(moves: ReadingMovesBySeries, columns: SeriesOrderColumns): { anchor: SQL; depth: SQL } | null {
+export function readingOrderKeys(moves: ReadingMovesBySeries, columns: SeriesOrderColumns): { anchor: SQL; ordinal: SQL } | null {
   const anchors = movedCases(moves, columns, (move) => (move.root === null ? READ_FIRST_KEY : seriesIndexSortKey(sql`${move.root}::text`)));
   if (anchors.length === 0) return null;
-  const depths = movedCases(moves, columns, (move) => sql.raw(String(Math.trunc(move.depth))));
+  const ordinals = movedCases(moves, columns, (move) => sql.raw(String(Math.trunc(move.ordinal))));
   return {
     anchor: sql`(CASE ${sql.join(anchors, sql` `)} ELSE ${seriesIndexSortKey(columns.index)} END)`,
-    depth: sql`(CASE ${sql.join(depths, sql` `)} ELSE 0 END)`,
+    ordinal: sql`(CASE ${sql.join(ordinals, sql` `)} ELSE 0 END)`,
   };
 }
 
@@ -48,5 +48,5 @@ export function readingOrderBy(moves: ReadingMovesBySeries, columns: SeriesOrder
   if (!keys) return series;
   const [rank, run, position, literal] = series;
   const dir = sql.raw(direction);
-  return [rank, run, sql`${keys.anchor} ${dir} NULLS LAST`, sql`${keys.depth} ${dir}`, position, literal];
+  return [rank, run, sql`${keys.anchor} ${dir} NULLS LAST`, sql`${keys.ordinal} ${dir}`, position, literal];
 }

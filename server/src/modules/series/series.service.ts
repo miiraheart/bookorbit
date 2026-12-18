@@ -83,7 +83,8 @@ export class SeriesService {
         expectedBookCount: row.expectedBookCount,
         expectedBookCountSource: row.expectedBookCountSource,
       });
-      const ladder = upNext.has(row.id) ? { ...builtLadder, next: upNext.get(row.id) ?? null } : builtLadder;
+      const keepsLadderNext = !upNext.has(row.id) || seriesUnitClass(builtLadder.next?.unit) === 'chapter';
+      const ladder = keepsLadderNext ? builtLadder : { ...builtLadder, next: upNext.get(row.id) ?? null };
       const counts = ladder.counts ?? { ownedVolumeCount: row.bookCount, readVolumeCount: row.readCount, readingVolumeCount: row.readingCount };
 
       return {
@@ -325,8 +326,9 @@ export class SeriesService {
   }
 
   /**
-   * For each series where this reader moved a book, the one to open next in their order: the book in
-   * progress, else the first unread after the furthest read. Series in plain order keep the ladder's.
+   * For each series where this reader moved a book, the volume to open next in their order: the book
+   * in progress, else the first not yet read, the ladder's own rule. Series in plain order keep the
+   * ladder's answer, and so does a chapter in progress, which a reading order never moves.
    */
   private async readingOrderUpNext(user: RequestUser, seriesIds: number[], libraryIds: number[]): Promise<Map<number, SeriesLadder['next']>> {
     const moves = await this.readingOrder.movesFor(user.id, seriesIds);
@@ -334,8 +336,9 @@ export class SeriesService {
     const lines = await this.readingOrder.lines(user, moved, libraryIds, moves);
     return new Map(
       moved.map((seriesId) => {
-        const { here, next } = readingMarkers(lines.get(seriesId) ?? []);
-        const book = here?.status === 'reading' ? here : next;
+        const line = lines.get(seriesId) ?? [];
+        const { next } = readingMarkers(line);
+        const book = next ? line.find((row) => row.bookId === next.bookId) : undefined;
         return [
           seriesId,
           book

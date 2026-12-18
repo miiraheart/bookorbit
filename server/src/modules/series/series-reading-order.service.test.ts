@@ -14,9 +14,9 @@ function setup(stored: { position: string; readAfter: string | null }[] = []) {
         [
           42,
           [
-            { bookId: 1, status: 'read' },
-            { bookId: 2, status: 'read' },
-            { bookId: 3, status: null },
+            { bookId: 1, seriesIndex: '1', status: 'read' },
+            { bookId: 2, seriesIndex: '2', status: 'read' },
+            { bookId: 3, seriesIndex: '3', status: null },
           ],
         ],
       ]),
@@ -34,7 +34,7 @@ describe('SeriesReadingOrderService.set', () => {
     const state = await service.set(reader, 42, { position: '00', readAfter: '010' });
 
     expect(repo.saveMove).toHaveBeenCalledWith(7, 42, '0', '10');
-    expect(state).toEqual({ moves: [], hereBookId: 2, nextBookId: 3 });
+    expect(state).toEqual({ moves: [], here: { bookId: 2, position: '2' }, next: { bookId: 3, position: '3' } });
   });
 
   it('moves a position to the start', async () => {
@@ -76,6 +76,6 @@ describe('SeriesReadingOrderService.movesFor', () => {
     const moves = await service.movesFor(7, [42]);
 
     expect(repo.findMoves).toHaveBeenCalledWith(7, [42]);
-    expect(moves.get(42)).toEqual([{ position: '0', root: '10', depth: 1 }]);
+    expect(moves.get(42)).toEqual([{ position: '0', root: '10', ordinal: 1 }]);
   });
 });

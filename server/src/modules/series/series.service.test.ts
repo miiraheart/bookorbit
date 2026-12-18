@@ -84,7 +84,7 @@ describe('SeriesService', () => {
     seriesRepo.hasVisibleBooks.mockResolvedValue(true);
     readingOrder.movesFor.mockResolvedValue(new Map());
     readingOrder.lines.mockResolvedValue(new Map());
-    readingOrder.state.mockResolvedValue({ moves: [], hereBookId: null, nextBookId: null });
+    readingOrder.state.mockResolvedValue({ moves: [], here: null, next: null });
   });
 
   describe('countAll', () => {
@@ -570,8 +570,8 @@ describe('SeriesService', () => {
     const dune = { id: 42, name: 'Dune', bookCount: 1, readCount: 0, authors: [], indices: ['1'] };
 
     it('sorts the page in this reader’s order and says where they stand', async () => {
-      const moves = new Map([[42, [{ position: '0', root: '10', depth: 1 }]]]);
-      const state = { moves: [{ position: '0', readAfter: '10' }], hereBookId: 9, nextBookId: 11 };
+      const moves = new Map([[42, [{ position: '0', root: '10', ordinal: 1 }]]]);
+      const state = { moves: [{ position: '0', readAfter: '10' }], here: { bookId: 9, position: '10' }, next: { bookId: 11, position: '0' } };
       readingOrder.movesFor.mockResolvedValue(moves);
       readingOrder.state.mockResolvedValue(state);
       seriesRepo.findDetail.mockResolvedValue(dune);
@@ -593,7 +593,8 @@ describe('SeriesService', () => {
             members: [
               { bookId: 1, seriesIndex: '0', title: 'New Spring', status: null },
               { bookId: 2, seriesIndex: '1', title: 'The Eye of the World', status: 'read' },
-              { bookId: 3, seriesIndex: '2', title: 'The Great Hunt', status: null },
+              { bookId: 3, seriesIndex: '2', title: 'The Great Hunt', status: 'read' },
+              { bookId: 4, seriesIndex: '3', title: 'The Dragon Reborn', status: null },
             ] as never,
           }),
           summaryRow({ id: 43, members: [{ bookId: 5, seriesIndex: '1', title: 'Plain', status: null }] as never }),
@@ -603,15 +604,16 @@ describe('SeriesService', () => {
         page: 0,
         size: 50,
       });
-      readingOrder.movesFor.mockResolvedValue(new Map([[42, [{ position: '0', root: '2', depth: 1 }]]]));
+      readingOrder.movesFor.mockResolvedValue(new Map([[42, [{ position: '0', root: '1', ordinal: 1 }]]]));
       readingOrder.lines.mockResolvedValue(
         new Map([
           [
             42,
             [
               { bookId: 2, title: 'The Eye of the World', seriesIndex: '1', unit: null, volumeIndex: null, status: 'read' },
-              { bookId: 3, title: 'The Great Hunt', seriesIndex: '2', unit: null, volumeIndex: null, status: null },
               { bookId: 1, title: 'New Spring', seriesIndex: '0', unit: null, volumeIndex: null, status: null },
+              { bookId: 3, title: 'The Great Hunt', seriesIndex: '2', unit: null, volumeIndex: null, status: 'read' },
+              { bookId: 4, title: 'The Dragon Reborn', seriesIndex: '3', unit: null, volumeIndex: null, status: null },
             ],
           ],
         ]),
@@ -620,7 +622,7 @@ describe('SeriesService', () => {
       const result = await service.findAll(reqUser(), {});
 
       expect(readingOrder.lines).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), [42], [1, 2], expect.any(Map));
-      expect(result.items[0]).toMatchObject({ nextBookId: 3, nextIndex: '2', nextTitle: 'The Great Hunt' });
+      expect(result.items[0]).toMatchObject({ nextBookId: 1, nextIndex: '0', nextTitle: 'New Spring' });
       expect(result.items[1]).toMatchObject({ nextBookId: 5 });
     });
   });
@@ -806,7 +808,7 @@ describe('SeriesService', () => {
     const row = { bookId: 91, title: 'Issue 10', seriesIndex: '10', fileId: 501, format: 'cbr' };
 
     it('asks for the next book in this reader’s own order', async () => {
-      const moves = new Map([[42, [{ position: '0', root: '10', depth: 1 }]]]);
+      const moves = new Map([[42, [{ position: '0', root: '10', ordinal: 1 }]]]);
       readingOrder.movesFor.mockResolvedValue(moves);
       seriesRepo.findNextReadableBook.mockResolvedValue(null);
 

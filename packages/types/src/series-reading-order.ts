@@ -15,11 +15,17 @@ export type SetSeriesReadingOrderPayload = {
   readAfter: SeriesIndex | typeof SERIES_READ_FIRST | null;
 };
 
+/**
+ * A book a marker points at. A card matches it by `position` when there is one, so every copy of that
+ * book (an ebook and its audiobook) carries the marker; by `bookId` for a book with no number.
+ */
+export type SeriesReadingMarker = { bookId: number; position: SeriesIndex | null };
+
 /** A reader's order for one series, and where they stand in it. Moves apply to volumes, never to chapters. */
 export type SeriesReadingOrderState = {
   moves: SeriesReadingOrderMove[];
   /** The furthest book in this order that is read or in progress. */
-  hereBookId: number | null;
-  /** The book to read next in this order. */
-  nextBookId: number | null;
+  here: SeriesReadingMarker | null;
+  /** The book to open next in this order: the one in progress, else the first not yet read. */
+  next: SeriesReadingMarker | null;
 };

@@ -1,7 +1,14 @@
 import { computed, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { canonicalSeriesIndex, SERIES_READ_FIRST, type BookCard, type SeriesDetail, type SeriesIndex } from '@bookorbit/types'
+import {
+  canonicalSeriesIndex,
+  SERIES_READ_FIRST,
+  type BookCard,
+  type SeriesDetail,
+  type SeriesIndex,
+  type SeriesReadingMarker,
+} from '@bookorbit/types'
 
 import { setSeriesReadingOrder } from '../api/series'
 import { canMoveInReadingOrder } from '../lib/reading-order'
@@ -26,10 +33,17 @@ export function useSeriesReadingOrder(seriesId: Ref<number | null>, seriesInfo: 
     return after === null ? { choice: 'first', after: null } : { choice: 'after', after }
   }
 
+  /** Every copy of a numbered book carries its marker; a book with no number is matched on itself. */
+  function isMarked(book: BookCard, marker: SeriesReadingMarker | null | undefined): boolean {
+    if (!marker) return false
+    const position = canonicalSeriesIndex(book.seriesIndex)
+    return marker.position !== null ? position === marker.position && canMoveInReadingOrder(book) : book.id === marker.bookId
+  }
+
   function noteFor(book: BookCard): string | null {
     const parts: string[] = []
-    if (book.id === state.value?.hereBookId) parts.push(t('series.readingOrder.here'))
-    if (book.id === state.value?.nextBookId) parts.push(t('series.readingOrder.next'))
+    if (isMarked(book, state.value?.here)) parts.push(t('series.readingOrder.here'))
+    if (isMarked(book, state.value?.next)) parts.push(t('series.readingOrder.next'))
     const placement = placementOf(book)
     if (placement.choice === 'first') parts.push(t('series.readingOrder.readFirstNote'))
     if (placement.choice === 'after') parts.push(t('series.readingOrder.readAfterNote', { position: placement.after }))

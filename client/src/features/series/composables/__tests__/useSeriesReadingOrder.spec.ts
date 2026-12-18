@@ -22,8 +22,8 @@ function setup() {
         { position: '0', readAfter: '10' },
         { position: '5', readAfter: null },
       ],
-      hereBookId: 2,
-      nextBookId: 1,
+      here: { bookId: 2, position: '2' },
+      next: { bookId: 1, position: '0' },
     },
   } as unknown as SeriesDetail)
   const onSaved = vi.fn<() => void>()
@@ -32,16 +32,17 @@ function setup() {
 
 describe('useSeriesReadingOrder', () => {
   beforeEach(() => {
-    vi.mocked(setSeriesReadingOrder).mockReset().mockResolvedValue({ moves: [], hereBookId: null, nextBookId: null })
+    vi.mocked(setSeriesReadingOrder).mockReset().mockResolvedValue({ moves: [], here: null, next: null })
   })
 
-  it('says on each card where the reader stands and which books they moved', () => {
+  it('says on each card where the reader stands, on every copy of that book, and which books they moved', () => {
     const { order } = setup()
 
-    const notes = order.notesFor([card(1, '00'), card(2, '2'), card(3, '5'), card(4, '7')])
+    const notes = order.notesFor([card(1, '00'), card(2, '2'), card(22, '02'), card(3, '5'), card(4, '7')])
 
     expect(notes.get(1)).toBe('series.readingOrder.next · series.readingOrder.readAfterNote:{"position":"10"}')
     expect(notes.get(2)).toBe('series.readingOrder.here')
+    expect(notes.get(22)).toBe('series.readingOrder.here')
     expect(notes.get(3)).toBe('series.readingOrder.readFirstNote')
     expect(notes.has(4)).toBe(false)
   })
