@@ -9,6 +9,7 @@ import { AuthService } from '../auth/auth.service';
 import { BookAliasService } from '../book-alias/book-alias.service';
 import { BookService } from '../book/book.service';
 import { EpubService } from '../reader/epub/epub.service';
+import { WatchOverlayTicketsRepository } from './watch-overlay-tickets.repository';
 
 const WATCH_DOWNLOAD_AUDIENCE = 'bookorbit-watch-download';
 const WATCH_DOWNLOAD_TTL_SECONDS = 12 * 60 * 60;
@@ -29,9 +30,11 @@ interface WatchDownloadClaims {
   exp?: number;
 }
 
+/** The ticket row holding the hrefs, and how many it holds; the hrefs themselves stay in the database (V-74). */
 interface WatchDownloadOverlayClaim {
   fileId: number;
-  hrefs: string[];
+  ticketId: number;
+  count: number;
 }
 
 export interface WatchMediaOverlayResource {
@@ -49,6 +52,7 @@ export class WatchDownloadService {
     private readonly bookService: BookService,
     private readonly permissionService: PermissionService,
     private readonly epubService: EpubService,
+    private readonly overlayTickets: WatchOverlayTicketsRepository,
     @Optional() private readonly bookAlias?: BookAliasService,
   ) {}
 
@@ -128,6 +132,11 @@ export class WatchDownloadService {
       return resource;
     });
 
+    const now = new Date();
+    const ticketId = await this.overlayTickets.create(
+      { userId: user.id, bookId, fileId, hrefs, expiresAt: new Date(now.getTime() + WATCH_DOWNLOAD_TTL_SECONDS * 1000) },
+      now,
+    );
     const token = await this.jwtService.signAsync(
       {
         ver: user.tokenVersion,
@@ -135,7 +144,7 @@ export class WatchDownloadService {
         bookId,
         fileIds: [],
         purpose: 'watch-download',
-        overlay: { fileId, hrefs },
+        overlay: { fileId, ticketId, count: hrefs.length },
       },
       {
         subject: String(user.id),
@@ -183,16 +192,19 @@ export class WatchDownloadService {
       !overlay ||
       !Number.isInteger(overlay.fileId) ||
       overlay.fileId <= 0 ||
-      !Array.isArray(overlay.hrefs) ||
-      !overlay.hrefs.every((href) => typeof href === 'string' && href.length > 0)
+      !Number.isInteger(overlay.ticketId) ||
+      overlay.ticketId <= 0 ||
+      !Number.isInteger(overlay.count)
     ) {
       throw new UnauthorizedException('Invalid Watch download ticket');
     }
-    if (!Number.isInteger(index) || index < 0 || index >= overlay.hrefs.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= overlay.count) {
       throw new NotFoundException('Resource is not included in this Watch download');
     }
     const user = await this.validatedUser(claims);
-    return { user, bookId: claims.bookId, fileId: overlay.fileId, href: overlay.hrefs[index] };
+    const hrefs = await this.overlayTickets.hrefs(overlay.ticketId, user.id, new Date());
+    if (!hrefs || hrefs.length !== overlay.count) throw new UnauthorizedException('Watch download ticket is no longer valid');
+    return { user, bookId: claims.bookId, fileId: overlay.fileId, href: hrefs[index]! };
   }
 
   private async verifiedClaims(rawAuthorization: string | undefined): Promise<WatchDownloadClaims> {

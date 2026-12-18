@@ -2082,6 +2082,24 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "watch-overlay-tickets": {
+    id: "watch-overlay-tickets",
+    name: "Watch Overlay Tickets",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Watch media-overlay ticket rows on Postgres: hrefs read back only by their own user while the ticket lives, a 900-file list kept whole, and expired tickets dropped on the next issue",
+    vitestTarget: "test/watch-overlay-tickets.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/watch-overlay-tickets-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/watch-download/**",
+      "server/src/db/migrations/0191_fork_watch_overlay_tickets.sql",
+      "server/test/watch-overlay-tickets.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "push-repository": {
     id: "push-repository",
     name: "Push Queries",
