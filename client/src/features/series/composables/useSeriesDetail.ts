@@ -19,7 +19,7 @@ export function useSeriesDetail(seriesId: Ref<number | null>) {
   const error = ref<string | null>(null)
   const notFound = ref(false)
 
-  const sort = ref<SeriesBookSort>('seriesIndex')
+  const sort = ref<SeriesBookSort>('readingOrder')
   const order = ref<SortDirection>('asc')
   const libraryId = ref<number | null>(null)
   /** The kind tab: volumes or chapters, or null for every book. */

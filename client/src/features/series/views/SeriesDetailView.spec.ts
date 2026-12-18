@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   error: null as unknown as { value: string | null },
   notFound: null as unknown as { value: boolean },
   hasMore: null as unknown as { value: boolean },
-  sort: null as unknown as { value: 'seriesIndex' | 'title' | 'addedAt' },
+  sort: null as unknown as { value: 'readingOrder' | 'seriesIndex' | 'title' | 'addedAt' },
   order: null as unknown as { value: 'asc' | 'desc' },
   libraryId: null as unknown as { value: number | null },
   unit: null as unknown as { value: 'volume' | 'chapter' | null },

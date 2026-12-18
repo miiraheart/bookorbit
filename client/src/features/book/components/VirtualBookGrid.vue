@@ -10,7 +10,7 @@ import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '../lib/cover
 import { isBookPlaceholder, type BookSlot } from '../composables/useBookWindow'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
-type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
+type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'reading-order' | 'delete'
 
 const props = withDefaults(
   defineProps<{
@@ -26,6 +26,10 @@ const props = withDefaults(
     allowMoveToLibrary?: boolean
     /** Draws every card as this medium when the book has it, such as in a series' Audiobooks group. */
     mediaKind?: ConcreteBookMediaKind | null
+    /** A line under a card, by book id, such as the reader's place in a series. */
+    notes?: ReadonlyMap<number, string>
+    /** Offers "Change reading order" on cards that can be moved; the page hosts the sheet. */
+    allowReadingOrder?: boolean
   }>(),
   {
     selectionMode: false,
@@ -35,6 +39,8 @@ const props = withDefaults(
     railGutter: false,
     railGutterKind: null,
     mediaKind: null,
+    notes: () => new Map<number, string>(),
+    allowReadingOrder: false,
   },
 )
 
@@ -271,6 +277,8 @@ defineExpose({ scrollToIndex })
           :selected="isSelected?.(book.id) ?? false"
           :allow-move-to-library="allowMoveToLibrary"
           :media-kind="mediaKind"
+          :note="notes.get(book.id) ?? null"
+          :allow-reading-order="allowReadingOrder"
           @action="emit('action', book, $event)"
           @select="emit('select', book.id, $event)"
           @update:book="emit('update:book', $event)"
@@ -314,6 +322,8 @@ defineExpose({ scrollToIndex })
             :selected="isSelected?.(item.id) ?? false"
             :allow-move-to-library="allowMoveToLibrary"
             :media-kind="mediaKind"
+            :note="notes.get(item.id) ?? null"
+            :allow-reading-order="allowReadingOrder"
             @action="emit('action', asBook(item), $event)"
             @select="emit('select', item.id, $event)"
             @update:book="emit('update:book', $event)"

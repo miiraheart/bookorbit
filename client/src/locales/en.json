@@ -16772,7 +16772,8 @@
       "sort": {
         "seriesOrder": "Series Order",
         "title": "Title",
-        "recentlyAdded": "Recently Added"
+        "recentlyAdded": "Recently Added",
+        "readingOrder": "Your Reading Order"
       },
       "order": {
         "ascending": "Ascending",
@@ -16861,6 +16862,24 @@
         "chapters": "Chapters",
         "issues": "Issues"
       }
+    },
+    "readingOrder": {
+      "here": "You are here",
+      "next": "Next",
+      "readFirstNote": "Read first",
+      "readAfterNote": "Read after book {position}",
+      "menuAction": "Change reading order",
+      "sheetTitle": "Reading order",
+      "sheetDescription": "Choose when you read {title}, book {position} of the series.",
+      "placeLabel": "Read this book",
+      "choiceSeries": "In series order",
+      "choiceFirst": "Before every other book",
+      "choiceAfter": "After another book",
+      "afterLabel": "After book number",
+      "afterHint": "Any number in the series, even a book you do not own, such as 10 or 3.5.",
+      "onlyYou": "Only your order changes. Other readers keep theirs.",
+      "saved": "Reading order saved",
+      "saveFailed": "The reading order could not be saved."
     }
   },
   "smartScope": {

@@ -16266,7 +16266,8 @@
       "sort": {
         "seriesOrder": "Commande de série",
         "title": "Titre",
-        "recentlyAdded": "Récemment ajouté"
+        "recentlyAdded": "Récemment ajouté",
+        "readingOrder": "Votre ordre de lecture"
       },
       "order": {
         "ascending": "Ascendant",
@@ -16355,6 +16356,24 @@
         "chapters": "Chapitres",
         "issues": "Numéros"
       }
+    },
+    "readingOrder": {
+      "here": "Vous en êtes ici",
+      "next": "À lire ensuite",
+      "readFirstNote": "À lire en premier",
+      "readAfterNote": "À lire après le tome {position}",
+      "menuAction": "Modifier l'ordre de lecture",
+      "sheetTitle": "Ordre de lecture",
+      "sheetDescription": "Choisissez quand lire {title}, tome {position} de la série.",
+      "placeLabel": "Lire ce livre",
+      "choiceSeries": "Dans l'ordre de la série",
+      "choiceFirst": "Avant tous les autres",
+      "choiceAfter": "Après un autre livre",
+      "afterLabel": "Après le tome numéro",
+      "afterHint": "N'importe quel numéro de la série, même un tome que vous n'avez pas, par exemple 10 ou 3.5.",
+      "onlyYou": "Seul votre ordre change. Les autres lecteurs gardent le leur.",
+      "saved": "Ordre de lecture enregistré",
+      "saveFailed": "L'ordre de lecture n'a pas pu être enregistré."
     }
   },
   "smartScope": {
