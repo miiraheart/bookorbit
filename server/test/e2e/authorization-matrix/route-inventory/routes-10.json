@@ -2235,6 +2235,32 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/book-levels/book-levels.controller.ts",
+    "className": "BookLevelsController",
+    "methodName": "wordList",
+    "httpMethod": "GET",
+    "path": "/admin/book-levels/word-list",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/book-levels/book-levels.controller.ts",
+    "className": "BookLevelsController",
+    "methodName": "import",
+    "httpMethod": "POST",
+    "path": "/admin/book-levels/word-list/import",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/push/push.controller.ts",
     "className": "PushController",
     "methodName": "getVapidPublicKey",
