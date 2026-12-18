@@ -41,6 +41,8 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
   let metadataManager!: TestUserSession;
   let reader!: TestUserSession;
   let outsider!: TestUserSession;
+  let discoverRunning!: number;
+  let discoverFailed!: number;
   let storygrapher!: TestUserSession;
   let otherStorygrapher!: TestUserSession;
   let storygraphRunning!: number;
@@ -198,6 +200,16 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
     editorBulkRun = failedRun!.id;
     otherBulkRun = interruptedRun!.id;
     ownerlessBulkRun = ownerlessRun!.id;
+
+    const [runningPass, failedPass] = await ctx.db
+      .insert(schema.discoverRefreshRuns)
+      .values([
+        { kind: 'nightly', status: 'running', feedsOk: 12, startedAt: now, heartbeatAt: now },
+        { kind: 'full', status: 'failed', requestedBy: settingsAdmin.userId, errorCode: 'challenge', feedsFailed: 3, finishedAt: now },
+      ])
+      .returning({ id: schema.discoverRefreshRuns.id });
+    discoverRunning = runningPass!.id;
+    discoverFailed = failedPass!.id;
 
     const [runningSync, pausedSync] = await ctx.db
       .insert(schema.storygraphSyncRuns)
@@ -433,6 +445,23 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
 
     const requests = byId((await list(requestManager, 'needs-you', '&scope=everyone')).body.items);
     expect([...requests.keys()]).toEqual([`request-download:${reviewDownload}`]);
+  });
+
+  it('shows Discover refreshes to those who run Discover: the running pass in the queue, a stopped one in Failed with its code', async () => {
+    const queue = await list(metadataManager, 'queue', '&scope=everyone');
+    expect(queue.status).toBe(200);
+    expect(byId(queue.body.items).get(`discover-refresh:${discoverRunning}`)).toMatchObject({ status: 'running', kind: 'nightly', done: 12 });
+
+    const failed = await list(metadataManager, 'failed', '&scope=everyone');
+    expect(byId(failed.body.items).get(`discover-refresh:${discoverFailed}`)).toMatchObject({
+      status: 'failed',
+      reason: 'challenge',
+      actions: ['retry', 'dismiss'],
+      extra: { failed: 3 },
+    });
+
+    const editorQueue = await list(editor, 'queue');
+    expect(editorQueue.body.items.some((item) => item.type === 'discover-refresh')).toBe(false);
   });
 
   it('lists StoryGraph syncs in the queue: a reader their own, a settings manager everyone’s', async () => {

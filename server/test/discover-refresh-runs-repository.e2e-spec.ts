@@ -113,10 +113,29 @@ describe('Discover refresh run queries (e2e)', { timeout: 60_000 }, () => {
 
     const [first] = await repo.pageForJobs({ ...query, view: 'history', limit: 1 });
     const next = await repo.pageForJobs({ ...query, view: 'history', after: { ...first!.key, typeIndex: 13 } });
-    expect(next.map((row) => row.id)).not.toContain(first!.id);
+    expect(first!.id).toBe(history[0]);
+    expect(next.map((row) => row.id)).toEqual(history.slice(1));
 
     await repo.finish(running.id, 'completed', counts);
     expect(await repo.countForJobs({ id: by, ownerless: false }, query.cutoffAt)).toEqual({ running: 0, failed: 0 });
     await db.update(schema.discoverRefreshRuns).set({ requestedBy: null }).where(eq(schema.discoverRefreshRuns.id, running.id));
+  });
+
+  it('keeps a run started by an admin since deleted out of other admins’ Mine, and keeps the scheduled ones in it', async () => {
+    const gone = await admin('gone');
+    const other = await admin('other');
+    const manual = await started('full', gone);
+    const scheduled = await started('nightly', null);
+    await repo.finish(manual.id, 'failed', counts, { code: 'crashed', error: 'x' });
+    await repo.finish(scheduled.id, 'failed', counts, { code: 'crashed', error: 'x' });
+    await db.delete(schema.users).where(eq(schema.users.id, gone));
+    expect((await repo.findByIds([manual.id]))[0]).toMatchObject({ requestedBy: null, scheduled: false });
+
+    const query = { cutoffAt: new Date(Date.now() - 86_400_000), after: null, typeIndex: 13, limit: 100 };
+    const mine = (await repo.pageForJobs({ ...query, owner: { id: other, ownerless: true }, view: 'failed' })).map((row) => row.id);
+    expect(mine).toContain(scheduled.id);
+    expect(mine).not.toContain(manual.id);
+    const all = (await repo.pageForJobs({ ...query, owner: null, view: 'failed' })).map((row) => row.id);
+    expect(all).toEqual(expect.arrayContaining([manual.id, scheduled.id]));
   });
 });

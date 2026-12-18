@@ -1,6 +1,6 @@
 {
-  "id": "0c4f234f-f891-41bf-9b1a-185b7f65f59e",
-  "prevId": "ad643448-9550-41b6-8b27-065fdbd6ce9d",
+  "id": "4490c9be-9323-4796-81c5-a6cc03d5ac40",
+  "prevId": "7c38e3d4-91e0-4440-ad60-28c6c0c2d87f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -32012,6 +32012,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "scheduled": {
+          "name": "scheduled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "status": {
           "name": "status",

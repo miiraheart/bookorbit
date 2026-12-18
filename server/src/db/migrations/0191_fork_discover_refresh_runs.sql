@@ -2,6 +2,7 @@ CREATE TABLE "discover_refresh_runs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"kind" varchar(10) NOT NULL,
 	"requested_by" integer,
+	"scheduled" boolean DEFAULT false NOT NULL,
 	"status" varchar(10) DEFAULT 'running' NOT NULL,
 	"requests" integer DEFAULT 0 NOT NULL,
 	"feeds_ok" integer DEFAULT 0 NOT NULL,

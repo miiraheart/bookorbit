@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus, DiscoverSourceKey } from '@bookorbit/types';
 
+import { CronTime } from 'cron';
+
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { SYSTEM_TIME_ZONE } from '../../common/utils/timezone.utils';
 import type { DiscoverRefreshRunKind } from '../../db/schema';
 
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
@@ -21,8 +24,18 @@ import { settleOwnership } from './discover-ownership-pass';
 import { proxiesByHost } from './discover-source-proxy';
 import { DiscoverCoverService, type CoverPrune } from './discover-cover.service';
 import { DiscoverFrenchRepository } from './discover-french.repository';
+import { CHECKS_STOP, sourceStop, stopSource, type SourceStop } from './discover-source-stops';
 import { TitleMatcher } from './discover-title-matcher';
-import { DiscoverFetcher, isGoodreadsStop, isStop, defaultFetchDeps, type DiscoverFetchDeps, type DiscoverPoliteness } from './discover-fetcher';
+import {
+  DiscoverChallengeError,
+  DiscoverFetcher,
+  DiscoverThrottledError,
+  isGoodreadsStop,
+  isStop,
+  defaultFetchDeps,
+  type DiscoverFetchDeps,
+  type DiscoverPoliteness,
+} from './discover-fetcher';
 import { choiceIndexKey, fetchPrizeFeed, fetchTrendingFeed, prizeFeedKey, trendingFeedKey, type FeedResult } from './discover-feeds';
 import { DiscoverHistoryRepository } from './discover-history.repository';
 import { DiscoverListsRepository, topListsOf } from './discover-lists.repository';
@@ -44,7 +57,7 @@ import {
   popularFeedKey,
   type ListPageResult,
 } from './discover-source-feeds';
-import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES } from './discover-sources.config';
+import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES, DISCOVER_NIGHTLY_CRON } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
 import { DiscoverPassTracker } from './discover-pass-tracker';
 
@@ -57,7 +70,7 @@ function pausesGoodreads(err: unknown): boolean {
   return isGoodreadsStop(err) && !(err instanceof DiscoverPausedError);
 }
 
-/** What a pass did besides reading lists: book-check requests and orphan items removed. */
+/** What a pass did besides reading lists, kept as it goes: book-check requests and orphan items removed. */
 interface PassWork {
   checks: number;
   orphans: number;
@@ -95,10 +108,29 @@ export class DiscoverRefreshService {
    * reads that one source's feeds (slow sources included, at their own pace) and no book checks.
    */
   start(full: boolean, requestedBy: number | null = null, only?: DiscoverSourceKey): DiscoverRefreshStatus {
-    if (!this.tracker.running) {
-      void this.run(full, requestedBy, only).catch((err: unknown) => this.logger.error(`[discover.refresh] [fail] - ${message(err)}`));
-    }
+    void this.launch(only ? 'source' : full ? 'full' : 'nightly', requestedBy, only);
     return this.status();
+  }
+
+  /**
+   * Starts a pass of this kind (a `source` run names its source) in the background. Answers true once its run exists,
+   * false when none started: a pass already running, the slow sources all off, or the run could not be written.
+   */
+  async launch(kind: DiscoverRefreshRunKind, requestedBy: number | null, source?: DiscoverSourceKey): Promise<boolean> {
+    let answer!: (started: boolean) => void;
+    const started = new Promise<boolean>((resolve) => (answer = resolve));
+    const opened = () => answer(true);
+    const only = kind === 'source' ? source : undefined;
+    if (kind === 'source' && !only) return false;
+    const pass = kind === 'slow' ? this.slowPass(requestedBy, opened) : this.run(kind !== 'nightly', requestedBy, opened, only);
+    void pass
+      .catch((err: unknown) =>
+        this.logger.error(
+          `[discover.refresh] [fail] kind=${kind} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(message(err))}" - refresh not started`,
+        ),
+      )
+      .finally(() => answer(false));
+    return await started;
   }
 
   /**
@@ -106,10 +138,10 @@ export class DiscoverRefreshService {
    * lists. Twice a week the genre catalogues, new releases and popular shelves. Awards as their plan says.
    * Charts come first so a stopped pass never costs a night of chart history.
    */
-  async run(full: boolean, requestedBy: number | null = null, only?: DiscoverSourceKey): Promise<DiscoverRefreshStatus> {
+  async run(full: boolean, requestedBy: number | null = null, opened?: () => void, only?: DiscoverSourceKey): Promise<DiscoverRefreshStatus> {
     const fetcher = new DiscoverFetcher(this.fetchDeps, this.politeness, this.pace);
     const kind = only ? 'source' : full ? 'full' : 'nightly';
-    return await this.pass(kind, requestedBy, fetcher, () => this.nightly(fetcher, full, only), only);
+    return await this.pass(kind, requestedBy, fetcher, (work) => this.nightly(fetcher, full, work, only), opened, only);
   }
 
   /**
@@ -117,13 +149,13 @@ export class DiscoverRefreshService {
    * Livraddict), each turned on in the settings, a few pages 30 s apart, then the BnF announcements on their own
    * request budget. One pass at a time: skipped while another runs.
    */
-  async slowPass(requestedBy: number | null = null): Promise<DiscoverRefreshStatus> {
+  async slowPass(requestedBy: number | null = null, opened?: () => void): Promise<DiscoverRefreshStatus> {
     const settings = await this.sources.settings();
     const rules = sourceRules(settings);
     if (![NOOSFERE_FEED_KEY, livraddictFeedKey('fantasy'), BNF_FEED_KEYS.recent].some((key) => rules.enabled(key))) return this.status();
     const proxies = proxiesByHost(settings.proxies ?? {});
     const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(proxies);
-    return await this.pass('slow', requestedBy, fetcher, () => this.slow(fetcher, rules, proxies));
+    return await this.pass('slow', requestedBy, fetcher, () => this.slow(fetcher, rules, proxies), opened);
   }
 
   /** One pass at a time, recorded as a run for the Jobs page through the tracker. */
@@ -131,18 +163,20 @@ export class DiscoverRefreshService {
     kind: DiscoverRefreshRunKind,
     requestedBy: number | null,
     fetcher: DiscoverFetcher,
-    body: () => Promise<PassWork>,
+    body: (work: PassWork) => Promise<void>,
+    opened?: () => void,
     only?: DiscoverSourceKey,
   ): Promise<DiscoverRefreshStatus> {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     if (!this.tracker.claim(startedAt, only ?? null)) return this.status();
-    let work: PassWork = { checks: 0, orphans: 0 };
+    const work: PassWork = { checks: 0, orphans: 0 };
     try {
       await this.tracker.open(kind, requestedBy);
+      opened?.();
       this.logger.log(`[discover.refresh] [start] runId=${this.tracker.runId} kind=${kind} requestedBy=${requestedBy} - refresh started`);
       try {
-        work = await body();
+        await body(work);
       } catch (err) {
         if (!isStop(err)) throw err;
         this.halt(err);
@@ -172,7 +206,7 @@ export class DiscoverRefreshService {
    * The nightly (or full, or one-source) feeds, then the book checks and the clean-up. A Goodreads pause or refusal
    * skips only the Goodreads steps; another site's stop ends the reading, not the clean-up. Either is recorded.
    */
-  private async nightly(fetcher: DiscoverFetcher, full: boolean, only?: DiscoverSourceKey): Promise<PassWork> {
+  private async nightly(fetcher: DiscoverFetcher, full: boolean, work: PassWork, only?: DiscoverSourceKey): Promise<void> {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     const snapshotDate = localDate(startedAt);
@@ -274,17 +308,15 @@ export class DiscoverRefreshService {
     const stop = stopped ?? goodreadsStop;
     if (stop) this.tracker.stopped(stop);
     this.tracker.finishSource();
-    const checks = only || stop ? 0 : await this.checkBooks();
+    if (!only && !stop) work.checks = await this.checkBooks();
     await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
-    const orphans = await this.repo.deleteOrphanItems();
+    work.orphans = await this.repo.deleteOrphanItems();
     if (!only) await this.pruneCovers();
-    return { checks, orphans };
   }
 
-  private async slow(fetcher: DiscoverFetcher, rules: SourceRules, proxies: ReadonlyMap<string, string>): Promise<PassWork> {
+  private async slow(fetcher: DiscoverFetcher, rules: SourceRules, proxies: ReadonlyMap<string, string>): Promise<void> {
     this.rules = rules;
     await this.readSlow(fetcher, await this.repo.listFeeds(), proxies);
-    return { checks: 0, orphans: 0 };
   }
 
   /** The kept covers of books and lists that left Discover; a failure here leaves the covers for the next pass. */
@@ -334,21 +366,69 @@ export class DiscoverRefreshService {
     if (refused) throw refused;
   }
 
-  /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
+  /**
+   * The book checks of `settleOwnership` after the pass, on their own allowance and wider spacing. Goodreads
+   * challenges its book pages more readily than its lists and charts, so a challenge or throttle here stops only the
+   * checks, until the next night: the pass keeps its result and the shared pace is not paused. Returns the requests
+   * spent.
+   */
   private async checkBooks(): Promise<number> {
+    const now = this.fetchDeps.now();
     const budget = DISCOVER_OWNERSHIP.checksPerNight;
-    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, maxRequestsPerRun: budget }, this.pace);
+    this.logger.log(`[discover.checks] [start] budget=${budget} - book checks started`);
+    let stopped: SourceStop | null;
     try {
-      await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);
+      stopped = await sourceStop(this.french, CHECKS_STOP, now);
     } catch (err) {
-      if (!isStop(err)) throw err;
-      if (pausesGoodreads(err)) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
-      this.tracker.checksStopped(err);
+      // An unreadable stop may be an active one: the checks wait rather than risk asking Goodreads during it.
+      this.logFail('[discover.checks]', now, err, 'book checks skipped, their stop could not be read');
+      return 0;
+    }
+    if (stopped) {
+      this.logger.log(
+        `[discover.checks] [end] durationMs=${this.fetchDeps.now() - now} skipped=true until=${stopped.until} reason="${sanitizeLogValue(stopped.reason)}" - book checks still stopped`,
+      );
+      return 0;
+    }
+    const fetcher = new DiscoverFetcher(
+      this.fetchDeps,
+      { ...this.politeness, spacingMs: Math.max(this.politeness.spacingMs, DISCOVER_OWNERSHIP.spacingMs), maxRequestsPerRun: budget },
+      this.pace,
+    );
+    try {
+      await settleOwnership(fetcher, this.holdings, this.french, now, budget);
+      this.logger.log(`[discover.checks] [end] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} - book checks completed`);
+    } catch (err) {
+      // Nothing in the checks ends the pass: a site's stop is kept for the checks alone, anything else waits a night.
+      const stopped = err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError;
+      const saved = stopped ? await this.stopChecks(err.message) : false;
       this.logger.warn(
-        `[discover.refresh_checks] [end] runId=${this.tracker.runId} requests=${fetcher.requests} stopped=true error="${sanitizeLogValue(err.message)}" - book checks stopped`,
+        `[discover.checks] [fail] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} stopped=${stopped} stopSaved=${saved} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(message(err))}" - book checks stopped, the pass stands`,
       );
     }
     return fetcher.requests;
+  }
+
+  /**
+   * Stops the checks until the next nightly start after the stop itself, so checks that crossed that start are not
+   * stopped only until a time already past. False when the stop could not be written.
+   */
+  private async stopChecks(reason: string): Promise<boolean> {
+    const at = this.fetchDeps.now();
+    const nextNight = new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(at)).toMillis();
+    try {
+      await stopSource(this.french, CHECKS_STOP, at, reason, Math.min(DISCOVER_OWNERSHIP.stopMs, nextNight - at));
+      return true;
+    } catch (err) {
+      this.logFail('[discover.checks_stop]', at, err, 'book checks stop not saved');
+      return false;
+    }
+  }
+
+  private logFail(event: string, startedAt: number, err: unknown, note: string): void {
+    this.logger.warn(
+      `${event} [fail] durationMs=${this.fetchDeps.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(message(err))}" - ${note}`,
+    );
   }
 
   /** Each genre's list catalogue first, so tonight's top lists come from it, then its new releases and popular shelf. */
@@ -421,9 +501,14 @@ export class DiscoverRefreshService {
     }
   }
 
+  /** Counts and notes a failed feed. A failed write of that note is logged and never decides the pass, so a site's stop still reaches it. */
   private async fail(feedKey: string, err: unknown): Promise<void> {
     this.tracker.feedFailed();
     this.logger.warn(`[discover.refresh] [fail] feed=${feedKey} - ${message(err)}`);
-    await this.repo.markFeedFailed(feedKey, message(err));
+    await this.repo.markFeedFailed(feedKey, message(err)).catch((writeErr: unknown) => {
+      this.logger.warn(
+        `[discover.refresh_feed] [fail] feed=${feedKey} errorClass=${writeErr instanceof Error ? writeErr.constructor.name : 'Error'} error="${sanitizeLogValue(message(writeErr))}" - failed feed not saved`,
+      );
+    });
   }
 }

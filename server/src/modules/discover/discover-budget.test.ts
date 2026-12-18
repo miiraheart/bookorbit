@@ -55,8 +55,10 @@ describe('Discover request budget', () => {
       admin: FULL_BASE + 27 + WIKI_PAGES + FULL_EXTRA + READERS_FULL + 45 + 46 + FRENCH_AWARDS + CHECKS,
     });
     const nights = Math.max(plain, twiceWeekly, awards);
-    expect(nights).toBeLessThan(220);
-    expect((nights * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(22);
+    expect(nights).toBeLessThan(200);
+    // The pass keeps its 20 minutes; the book checks follow on their own, wider spacing.
+    expect(((nights - CHECKS) * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(20);
+    expect((CHECKS * DISCOVER_OWNERSHIP.spacingMs) / 60_000).toBeLessThanOrEqual(15);
     expect(Math.max(nights - CHECKS, admin - CHECKS)).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
   }, 60_000);
 });

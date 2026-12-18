@@ -6,7 +6,10 @@ import { safeFetch } from '../../common/utils/safe-fetch';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
-/** A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on; another site stops only its own source. */
+/**
+ * A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on, except in the book
+ * checks after it, which stop only themselves; another site stops only its own source.
+ */
 export class DiscoverChallengeError extends Error {
   constructor(
     readonly path: string,
@@ -17,7 +20,10 @@ export class DiscoverChallengeError extends Error {
   }
 }
 
-/** Goodreads kept refusing (429 or 5xx) through the retries, or asked for a longer wait than allowed: the whole pass stops. */
+/**
+ * Goodreads kept refusing (429 or 5xx) through the retries, or asked for a longer wait than allowed: the whole pass
+ * stops, except in the book checks after it, which stop only themselves.
+ */
 export class DiscoverThrottledError extends Error {
   constructor(
     readonly path: string,
@@ -200,7 +206,7 @@ export function isGoodreadsStop(err: unknown): err is DiscoverChallengeError | D
   );
 }
 
-/** Ends the whole pass: the feeds not reached keep yesterday's rows. */
+/** Ends the whole pass (the feeds not reached keep yesterday's rows), or only the book checks when met there. */
 export function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError | DiscoverPausedError {
   return (
     err instanceof DiscoverChallengeError ||
