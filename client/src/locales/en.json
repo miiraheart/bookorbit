@@ -18717,6 +18717,26 @@
         "title": "Imported story guides",
         "progress": "{done} of {total}",
         "toReview": "{count, plural, one {# guide to choose about} other {# guides to choose about}}"
+      },
+      "storygraph-sync": {
+        "label": "StoryGraph sync",
+        "title": "StoryGraph sync",
+        "kinds": {
+          "manual": "Sending your books to StoryGraph",
+          "auto": "Sending your changes to StoryGraph",
+          "retry": "Sending your books to StoryGraph again"
+        },
+        "progress": "{done} of {total} books",
+        "completed": "Synced.",
+        "completedFailed": "{count, plural, one {Synced, # book failed.} other {Synced, # books failed.}}",
+        "cancelledAt": "Cancelled after {done} of {total} books.",
+        "failedDefault": "The sync stopped on an error. Its books are still pending.",
+        "reasons": {
+          "bot-check": "Paused: StoryGraph is blocking the server (bot check). It tries again by itself.",
+          "interrupted": "Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.",
+          "crashed": "The sync stopped on an error. Its books are still pending.",
+          "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
+        }
       }
     },
     "reasons": {
