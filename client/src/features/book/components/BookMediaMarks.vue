@@ -3,16 +3,18 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import { BookHeadphones, BookOpen, Headphones, Link2 } from '@lucide/vue'
-import { recordMediaKinds, type BookCard } from '@bookorbit/types'
+import { recordMediaKinds } from '@bookorbit/types'
 import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { readAlongMarkKey } from '@/features/read-along-pairs/i18n'
+import type { ReadAlongRecord } from '@/features/read-along-pairs/lib/read-along-subject'
 
 /**
  * Ebook, audiobook and read-along marks for a list row. A kind kept in another record that reads
  * along with this one shows outlined; a book that can be paired links to the pair sheet. The
- * read-along mark says its state in words, since a tooltip never shows on touch.
+ * read-along mark says its state in words, since a tooltip never shows on touch. `stateOnly` keeps
+ * just the read-along mark, for a view that already shows the formats.
  */
-const props = defineProps<{ book: BookCard }>()
+const props = defineProps<{ book: Pick<ReadAlongRecord, 'id' | 'files'>; stateOnly?: boolean }>()
 
 type Presence = 'own' | 'elsewhere' | null
 
@@ -21,8 +23,12 @@ const { stateOf, hasCounterpart, pairTarget } = useReadAlongBookStates()
 
 const kinds = computed(() => recordMediaKinds(props.book.files))
 const counterpart = computed(() => hasCounterpart(props.book.id))
-const ebook = computed<Presence>(() => (kinds.value.ebook ? 'own' : counterpart.value && kinds.value.audiobook ? 'elsewhere' : null))
-const audiobook = computed<Presence>(() => (kinds.value.audiobook ? 'own' : counterpart.value && kinds.value.ebook ? 'elsewhere' : null))
+function presence(own: boolean, other: boolean): Presence {
+  if (props.stateOnly) return null
+  return own ? 'own' : counterpart.value && other ? 'elsewhere' : null
+}
+const ebook = computed(() => presence(kinds.value.ebook, kinds.value.audiobook))
+const audiobook = computed(() => presence(kinds.value.audiobook, kinds.value.ebook))
 const state = computed(() => stateOf(props.book.id))
 const pairLocation = computed<RouteLocationRaw | null>(() => {
   const audiobookId = state.value === 'pairable' ? pairTarget(props.book.id) : null

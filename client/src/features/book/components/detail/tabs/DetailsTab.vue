@@ -1822,7 +1822,7 @@ watch(
               </PopoverContent>
             </Popover>
           </div>
-          <BookReadAlongAction :book="book" :invite="readAloudInvite" @create="handleCreateReadAloud" />
+          <BookReadAlongAction :book="book" :invite="readAloudInvite" />
         </div>
 
         <BookMissingFormatRequest :book="book" />

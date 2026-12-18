@@ -1,6 +1,6 @@
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { ref } from 'vue'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { activateI18nLocale } from '@/i18n'
 
 import * as pairsApi from '../../api/read-along-pairs.api'
@@ -10,13 +10,18 @@ const allowed = ref(true)
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => allowed.value, isDemoRestrictedAccount: ref(false) }),
 }))
-vi.mock('../../api/read-along-pairs.api', () => ({ fetchPairedAudiobooks: vi.fn<typeof pairsApi.fetchPairedAudiobooks>() }))
+vi.mock('../../api/read-along-pairs.api', () => ({
+  fetchPairedAudiobooks: vi.fn<typeof pairsApi.fetchPairedAudiobooks>(),
+  onReadAlongPairWrite: vi.fn<typeof pairsApi.onReadAlongPairWrite>(() => () => true),
+}))
 
 const api = vi.mocked(pairsApi)
 
 function mountMenu() {
   return mount(PairedAudiobookMenu, { props: { bookId: 2614 }, global: { stubs: { RouterLink: RouterLinkStub } } })
 }
+
+enableAutoUnmount(afterEach)
 
 beforeAll(() => {
   activateI18nLocale('en')
@@ -54,16 +59,31 @@ describe('PairedAudiobookMenu', () => {
     const empty = mountMenu()
     await flushPromises()
     expect(empty.html()).not.toContain('paired-audiobook')
+    empty.unmount()
 
     api.fetchPairedAudiobooks.mockRejectedValue(new Error('nope'))
     const failed = mountMenu()
     await flushPromises()
     expect(failed.html()).not.toContain('paired-audiobook')
+    expect(api.fetchPairedAudiobooks).toHaveBeenCalledTimes(2)
+    failed.unmount()
 
     allowed.value = false
     api.fetchPairedAudiobooks.mockClear()
     mountMenu()
     await flushPromises()
     expect(api.fetchPairedAudiobooks).not.toHaveBeenCalled()
+  })
+
+  it('shares one lookup with every part showing the same ebook', async () => {
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe', readAlongFileId: 9001, canEdit: true }] })
+    const first = mountMenu()
+    await flushPromises()
+    const second = mountMenu()
+    await flushPromises()
+
+    expect(api.fetchPairedAudiobooks).toHaveBeenCalledTimes(1)
+    expect(first.find('[data-testid="paired-audiobook-read-along"]').exists()).toBe(true)
+    expect(second.find('[data-testid="paired-audiobook-read-along"]').exists()).toBe(true)
   })
 })

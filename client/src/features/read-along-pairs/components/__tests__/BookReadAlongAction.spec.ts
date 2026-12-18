@@ -1,6 +1,6 @@
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { computed, defineComponent } from 'vue'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookDetail, LinkedBookSummary, ReadAlongBookState } from '@bookorbit/types'
 import { activateI18nLocale } from '@/i18n'
 
@@ -93,6 +93,8 @@ async function render(target: BookDetail, invite = false) {
   return wrapper
 }
 
+enableAutoUnmount(afterEach)
+
 beforeAll(() => {
   activateI18nLocale('en')
   mergeReadAlongMarksMessages('en')
@@ -172,13 +174,28 @@ describe('BookReadAlongAction', () => {
     expect(wrapper.getComponent(PairEbookSheetStub).props('bookId')).toBe(41)
   })
 
-  it('asks the page to create the read-along of a book that can make one itself', async () => {
+  it('creates the read-along of a book that can make one itself, and tells the page it navigates', async () => {
     const wrapper = await render(book([EPUB, M4B]), true)
 
-    const action = wrapper.get('button[data-test="read-along-action"]')
+    const action = wrapper.get('[data-test="read-along-action"]')
+    expect(action.attributes('data-step')).toBe('create')
     expect(action.text()).toBe('Create read-along')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'book-detail',
+      params: { bookId: 10 },
+      query: { tab: 'files', readAloud: 'create' },
+    })
     await action.trigger('click')
-    expect(wrapper.emitted('create')).toHaveLength(1)
+    expect(wrapper.emitted('navigate')).toHaveLength(1)
+  })
+
+  it('shows the read-along state of a book that has no step to take', async () => {
+    view.states = { 10: 'paired' }
+    const wrapper = await render(book([M4B]))
+
+    expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="media-mark-read-along"]').attributes('data-state')).toBe('paired')
+    expect(wrapper.find('[data-testid="media-mark-audiobook"]').exists()).toBe(false)
   })
 
   it('pairs an ebook with its suggested audiobook in the pair sheet, starting on its own EPUB', async () => {
@@ -245,6 +262,7 @@ describe('BookReadAlongAction', () => {
 
     wrapper.getComponent(PairEbookSheetStub).vm.$emit('regenerate', 31)
     expect(view.push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 31 }, query: { tab: 'files', readAloud: 'create' } })
+    expect(wrapper.emitted('navigate')).toHaveLength(1)
   })
 
   it.each<[string, boolean, Record<number, string>, FileSpec[], LinkedBookSummary[] | undefined]>([
@@ -273,6 +291,5 @@ describe('BookReadAlongAction', () => {
     const wrapper = await render(book([EPUB]))
 
     expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
-    expect(wrapper.emitted('create')).toBeUndefined()
   })
 })

@@ -1,37 +1,56 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { BookHeadphones } from '@lucide/vue'
-import type { BookDetail } from '@bookorbit/types'
+import type { BookCard, BookDetail } from '@bookorbit/types'
 
+import BookMediaMarks from '@/features/book/components/BookMediaMarks.vue'
 import { BOOK_SUGGESTED_ACTION_CLASS } from '@/features/book/lib/book-action-class'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
+import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAloudInvite'
 import PairEbookSheet from './PairEbookSheet.vue'
-import { useBookReadAlongAction } from '../composables/useBookReadAlongAction'
+import { readAlongCreateRoute, useBookReadAlongAction } from '../composables/useBookReadAlongAction'
 import type { PairTarget } from '../composables/usePairCandidates'
 import { readAlongMarkKey } from '../i18n'
+import { readAlongSubjectOfBook, readAlongSubjectOfCards } from '../lib/read-along-subject'
 
-/** The book page's single read-along control: open it, create it, or pair the book with its other format. */
-const props = defineProps<{ book: BookDetail; invite: boolean }>()
-const emit = defineEmits<{ create: [] }>()
+/**
+ * A book's single read-along control, the same on every surface that shows one book: open it,
+ * create it, or pair the ebook with its audiobook. It reads a book page's record (`book`) or a
+ * Goodreads row's copies (`cards`). `invite` is the page's own answer to whether the book can make
+ * a read-along now; without it the control asks for the record itself.
+ */
+const props = withDefaults(defineProps<{ book?: BookDetail; cards?: BookCard[]; invite?: boolean }>(), {
+  book: undefined,
+  cards: () => [],
+  invite: undefined,
+})
+const emit = defineEmits<{ navigate: [] }>()
 
 const { t } = useI18n()
 const router = useRouter()
-const { step, reload } = useBookReadAlongAction(toRef(props, 'book'), toRef(props, 'invite'))
+const subject = computed(() => (props.book ? readAlongSubjectOfBook(props.book) : readAlongSubjectOfCards(props.cards)))
+const inviteRecord = computed(() => {
+  if (props.book) return props.book
+  const { audio, ebook } = subject.value
+  return audio ?? ebook
+})
+// Whether the page answers the invite is fixed for the life of the control.
+const ownInvite = props.invite === undefined ? useReadAloudInvite(inviteRecord).invite : null
+const inviteBookId = computed(() => ((ownInvite?.value ?? props.invite) && inviteRecord.value ? inviteRecord.value.id : null))
+const { step, stateRecord, reload } = useBookReadAlongAction(subject, inviteBookId)
 const sheetOpen = ref(false)
 /** The pair the sheet was opened for, kept while it is open even after pairing changes the step. */
 const sheetTarget = ref<{ audiobookId: number; preselect: PairTarget | null } | null>(null)
 
 const label = (key: Parameters<typeof readAlongMarkKey>[0]) => t(readAlongMarkKey(key))
-const pairHint = computed(() =>
-  step.value.kind === 'pair' && step.value.partner === 'ebook' ? label('pairHintEbook') : label('pairHintAudiobook'),
-)
+const pairHint = computed(() => (step.value.kind === 'pair' && step.value.partner === 'ebook' ? label('pairHintEbook') : label('pairHintAudiobook')))
 const buttonClass =
   'flex h-9 w-full items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-function handleCreate(): void {
-  emit('create')
+function handleNavigate(): void {
+  emit('navigate')
 }
 
 function handlePair(): void {
@@ -45,7 +64,8 @@ function handleChanged(): void {
 }
 
 function handleRegenerate(bookId: number): void {
-  void router.push({ name: 'book-detail', params: { bookId }, query: { tab: 'files', readAloud: 'create' } })
+  void router.push(readAlongCreateRoute(bookId))
+  emit('navigate')
 }
 </script>
 
@@ -57,33 +77,23 @@ function handleRegenerate(bookId: number): void {
     data-step="open"
     :class="[buttonClass, 'border-primary/50 bg-primary/10 hover:bg-primary/20']"
     :title="label('readAlongHint')"
+    @click="handleNavigate"
   >
     <BookHeadphones class="size-4 text-primary" aria-hidden="true" />
     {{ label('readAlong') }}
   </RouterLink>
   <RouterLink
-    v-else-if="step.kind === 'create' && step.to"
+    v-else-if="step.kind === 'create'"
     :to="step.to"
     data-test="read-along-action"
     data-step="create"
     :class="[buttonClass, 'border-dashed border-primary/60 hover:bg-primary/10']"
     :title="label('createReadAlongHint')"
+    @click="handleNavigate"
   >
     <ReadAloudSparkles class="size-4 text-primary" />
     {{ label('createReadAlong') }}
   </RouterLink>
-  <button
-    v-else-if="step.kind === 'create'"
-    type="button"
-    data-test="read-along-action"
-    data-step="create"
-    :class="[buttonClass, 'border-dashed border-primary/60 hover:bg-primary/10']"
-    :title="label('createReadAlongHint')"
-    @click="handleCreate"
-  >
-    <ReadAloudSparkles class="size-4 text-primary" />
-    {{ label('createReadAlong') }}
-  </button>
   <div v-else-if="step.kind === 'pair'">
     <button
       type="button"
@@ -98,6 +108,7 @@ function handleRegenerate(bookId: number): void {
     </button>
     <p class="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-test="read-along-pair-hint">{{ pairHint }}</p>
   </div>
+  <BookMediaMarks v-else-if="stateRecord" :book="stateRecord" state-only />
   <PairEbookSheet
     v-if="sheetTarget"
     v-model:open="sheetOpen"

@@ -1201,8 +1201,7 @@ describe('DetailsTab cover surface', () => {
 
       const action = wrapper.findComponent(BookReadAlongAction)
       expect(action.props('invite')).toBe(true)
-      action.vm.$emit('create')
-      expect(mocks.push).toHaveBeenLastCalledWith(createRoute)
+      expect(action.props('book')).toMatchObject({ id: 12 })
     })
 
     it.each([

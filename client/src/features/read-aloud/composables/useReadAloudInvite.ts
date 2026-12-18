@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
-import { Permission, type BookDetail, type ReadAloudCapability } from '@bookorbit/types'
+import { Permission, type ReadAloudCapability } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { onReadAlongPairWrite } from '@/features/read-along-pairs/api/read-along-pairs.api'
@@ -9,9 +9,10 @@ import { resolveReadAloudEntry } from '../lib/read-aloud'
  * Whether a book can be offered a read-aloud right now and has none yet, for entry points outside
  * the Files tab. One lookup, no live updates: it asks again when the book's files change or a pair is
  * written (pairing an audiobook-only book gives it the EPUB a read-aloud needs). A failed
- * or refused lookup simply offers nothing, since the Files tab explains the real state.
+ * or refused lookup simply offers nothing, since the Files tab explains the real state. No book
+ * asks for nothing.
  */
-export function useReadAloudInvite(book: Ref<Pick<BookDetail, 'id' | 'files'>>) {
+export function useReadAloudInvite(book: Ref<{ id: number; files: readonly { id: number }[] } | null>) {
   const { hasPermission, isDemoRestrictedAccount } = usePermissions()
   const enabled = computed(() => hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
   /** The last answer, tagged with its book so another book's answer can never show here. */
@@ -21,10 +22,10 @@ export function useReadAloudInvite(book: Ref<Pick<BookDetail, 'id' | 'files'>>) 
   async function load() {
     controller?.abort()
     controller = null
-    const bookId = book.value.id
+    const bookId = book.value?.id ?? null
     // The same book keeps its last answer while asking again, so the invite does not blink off and on.
     if (!enabled.value || answer.value?.bookId !== bookId) answer.value = null
-    if (!enabled.value) return
+    if (!enabled.value || bookId === null) return
     const current = new AbortController()
     controller = current
     try {
@@ -43,13 +44,13 @@ export function useReadAloudInvite(book: Ref<Pick<BookDetail, 'id' | 'files'>>) 
     }
   }
 
-  watch([() => book.value.id, () => book.value.files.map((file) => file.id).join(','), enabled], load, { immediate: true })
+  watch([() => book.value?.id, () => book.value?.files.map((file) => file.id).join(','), enabled], load, { immediate: true })
   onScopeDispose(onReadAlongPairWrite(() => void load()))
   onScopeDispose(() => controller?.abort())
 
   const invite = computed(() => {
     const current = answer.value
-    if (!enabled.value || current === null || current.bookId !== book.value.id) return false
+    if (!enabled.value || current === null || current.bookId !== book.value?.id) return false
     const entry = resolveReadAloudEntry({ enabled: true, capability: current.capability, loadFailed: false, job: null })
     return entry.kind === 'available' && current.capability.existingReadAlongs.length === 0
   })

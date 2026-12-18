@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AudioLines, Headphones } from '@lucide/vue'
 import { Permission, type ReadAlongPairedAudiobook } from '@bookorbit/types'
 
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { fetchPairedAudiobooks } from '../api/read-along-pairs.api'
+import { usePairedAudiobooks } from '../composables/usePairedAudiobooks'
 
 /** In an ebook's overflow menu: the audiobooks paired with it, to open or read along with. Renders nothing without a pair. */
 const props = defineProps<{ bookId: number }>()
@@ -14,23 +14,7 @@ const emit = defineEmits<{ navigate: [] }>()
 const { t } = useI18n()
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const canLook = computed(() => hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
-const audiobooks = shallowRef<ReadAlongPairedAudiobook[]>([])
-
-let generation = 0
-
-async function load(): Promise<void> {
-  const current = ++generation
-  audiobooks.value = []
-  if (!canLook.value) return
-  try {
-    const result = await fetchPairedAudiobooks(props.bookId)
-    if (current === generation) audiobooks.value = result.audiobooks
-  } catch {
-    if (current === generation) audiobooks.value = []
-  }
-}
-
-watch([() => props.bookId, canLook], () => void load(), { immediate: true })
+const { audiobooks } = usePairedAudiobooks(() => (canLook.value ? props.bookId : null))
 
 function readerLink(audiobook: ReadAlongPairedAudiobook) {
   return { name: 'reader', params: { bookId: audiobook.bookId, fileId: audiobook.readAlongFileId }, query: { format: 'epub' } }

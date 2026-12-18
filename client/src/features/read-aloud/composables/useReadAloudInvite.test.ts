@@ -186,4 +186,14 @@ describe('useReadAloudInvite', () => {
     await flushPromises()
     expect(invite.value).toBe(true)
   })
+
+  it('asks for nothing and invites nothing without a book', async () => {
+    const book = ref<{ id: number; files: { id: number }[] } | null>(null)
+    scope = effectScope()
+    const { invite } = scope.run(() => useReadAloudInvite(book))!
+    await flushPromises()
+
+    expect(mocks.api).not.toHaveBeenCalled()
+    expect(invite.value).toBe(false)
+  })
 })
