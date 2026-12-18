@@ -32,6 +32,19 @@ function withLineFocus(markup: string) {
   applyComfortStyle(document, comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page }))
 }
 
+describe('the comfort style sheet', () => {
+  it('reaches a chapter whose document has no head of its own', () => {
+    const chapter = new DOMParser().parseFromString(
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>One</p></body></html>',
+      'application/xhtml+xml',
+    )
+    expect(chapter.head).toBeNull()
+    applyComfortStyle(chapter, 'p { color: red }')
+    expect(chapter.head?.lastElementChild?.textContent).toBe('p { color: red }')
+    expect(chapter.head?.namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  })
+})
+
 describe('line focus', () => {
   it('dims nothing while no block is current, so the whole page can never go grey', () => {
     withLineFocus('<p id="a">One</p><p id="b">Two</p>')
@@ -150,6 +163,20 @@ describe('reading aids', () => {
     narrated = document.getElementById('w')
     reading.onRelocate(null)
     expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+  })
+
+  it('moves the focus at the first pointer move, then once per frame to where the pointer last was', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    const reading = aids()
+    reading.attach(document)
+    const current = () => document.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id
+    frames.splice(0)
+    for (const id of ['a', 'b', 'c']) document.getElementById(id)!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+    expect(current()).toBe('a')
+    for (const callback of frames.splice(0)) callback(0)
+    expect(current()).toBe('c')
+    vi.restoreAllMocks()
   })
 
   it('follows the paragraph at the reading line while scrolling', () => {
