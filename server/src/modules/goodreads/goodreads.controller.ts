@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
@@ -25,9 +26,11 @@ export class GoodreadsController {
     return this.service.getItem(user, source, key);
   }
 
+  /** A followed member's shelves can pass 1 MiB, the default body limit. */
   @Put('snapshot')
+  @RouteConfig({ bodyLimit: 8 * 1024 * 1024 })
   replaceSnapshot(@CurrentUser() user: RequestUser, @Body() dto: ReplaceGoodreadsSnapshotDto) {
-    return this.service.replaceSnapshot(user.id, dto);
+    return this.service.replaceSnapshot(user, dto);
   }
 
   @Post('sync')

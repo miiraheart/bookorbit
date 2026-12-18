@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class GoodreadsShelfItemDto {
   @IsString()
@@ -82,4 +82,8 @@ export class ReplaceGoodreadsSnapshotDto {
   @IsString()
   @MaxLength(12)
   sourceRef?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  confirmDrop?: boolean;
 }
