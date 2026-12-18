@@ -2,17 +2,16 @@ import type { ReadAlongPairSource } from '@bookorbit/types';
 
 import { parseReadAlongPairsStore, unreadableKeys, type ReadAlongPairEntry } from './read-aloud-pairs-store';
 
-/** The books, files and users that exist now, so no imported row points at a missing one. */
+/** The books and users that exist now. */
 export interface ReadAlongImportExisting {
   books: ReadonlySet<number>;
-  files: ReadonlySet<number>;
   users: ReadonlySet<number>;
 }
 
 export interface ReadAlongImportPair {
   audiobookBookId: number;
-  ebookBookId: number | null;
-  ebookFileId: number | null;
+  ebookBookId: number;
+  ebookFileId: number;
   ebookFileHash: string | null;
   language: string | null;
   source: ReadAlongPairSource;
@@ -50,8 +49,9 @@ export interface ReadAlongImportPlan {
 
 /**
  * What moving the `read_aloud_pairs_v1` row into tables would write. Pure, so the counts can be
- * checked before anything is written; the row itself is never changed. A pair whose ebook, file or
- * user is gone keeps the pair with that link empty, as the row shows it today; anything naming an
+ * checked before anything is written; the row itself is never changed. A pair whose ebook or file
+ * is gone keeps their ids, as the row does today, so the hash repair and merges can follow them; a
+ * gone user becomes no user. Anything naming an
  * audiobook that is gone, or a dismissal or suggestion naming a gone ebook, is skipped and reported.
  */
 export function planReadAlongImport(raw: string | null | undefined, existing: ReadAlongImportExisting): ReadAlongImportPlan {
@@ -74,8 +74,8 @@ export function planReadAlongImport(raw: string | null | undefined, existing: Re
     }
     plan.pairs.push({
       audiobookBookId,
-      ebookBookId: existing.books.has(entry.ebookBookId) ? entry.ebookBookId : null,
-      ebookFileId: existing.files.has(entry.ebookFileId) ? entry.ebookFileId : null,
+      ebookBookId: entry.ebookBookId,
+      ebookFileId: entry.ebookFileId,
       ebookFileHash: entry.fileHash,
       language: entry.language ?? null,
       source: entry.source ?? 'manual',

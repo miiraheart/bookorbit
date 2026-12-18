@@ -43,6 +43,7 @@ export * from './achievements';
 export * from './hardcover';
 export * from './readwise';
 export * from './read-aloud';
+export * from './read-along';
 export * from './storygraph';
 export * from './shared-reading-insights';
 export * from './user-preferences';

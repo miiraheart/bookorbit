@@ -18,8 +18,7 @@ function livePairs(): Record<string, unknown> {
 function existing(overrides: Partial<ReadAlongImportExisting> = {}): ReadAlongImportExisting {
   const books = new Set<number>();
   for (let index = 0; index < 60; index++) books.add(1001 + index).add(2001 + index);
-  const files = new Set(Array.from({ length: 60 }, (_, index) => 3001 + index));
-  return { books, files, users: new Set([7]), ...overrides };
+  return { books, users: new Set([7]), ...overrides };
 }
 
 describe('planReadAlongImport', () => {
@@ -78,10 +77,10 @@ describe('planReadAlongImport', () => {
     expect(plan.balanced).toBe(true);
   });
 
-  it('keeps a pair whose ebook, file or user is gone, with that link empty, as the store shows it today', () => {
+  it('keeps a pair whose ebook or file is gone with their ids, so the hash repair and merges can still follow them', () => {
     const plan = planReadAlongImport(blob({ pairs: { 1001: pair(2999, 3999, { pairedBy: 99 }) } }), existing());
     expect(plan.pairs).toEqual([
-      expect.objectContaining({ audiobookBookId: 1001, ebookBookId: null, ebookFileId: null, ebookFileHash: 'h3999', pairedBy: null }),
+      expect.objectContaining({ audiobookBookId: 1001, ebookBookId: 2999, ebookFileId: 3999, ebookFileHash: 'h3999', pairedBy: null }),
     ]);
     expect(plan.skipped).toEqual([]);
   });
