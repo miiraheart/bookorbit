@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'crypto';
 
-import { eq, inArray, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { Permission } from '@bookorbit/types';
@@ -75,6 +75,35 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       ids.push(inserted!.id);
     }
     return { bookId: row!.id, fileIds: ids };
+  }
+
+  /**
+   * The bulk queue limited to one batch, in the order the real queue takes items, so a test can resume
+   * its own batch without touching the items other tests left in the shared database.
+   */
+  function onlyBatch(batchId: number): BookRequestBulkRepository {
+    const items = schema.bookRequestBulkItems;
+    const batches = schema.bookRequestBulkBatches;
+    return new Proxy(bulk, {
+      get(target, property, receiver) {
+        if (property !== 'nextItem') return Reflect.get(target, property, receiver) as unknown;
+        return async () => {
+          const [row] = await db
+            .select({ item: items, batch: batches })
+            .from(items)
+            .innerJoin(batches, eq(batches.id, items.batchId))
+            .where(and(eq(items.batchId, batchId), inArray(items.status, ['running', 'queued']), sql`${batches.stoppedReason} is null`))
+            .orderBy(sql`case when ${items.status} = 'running' then 0 else 1 end`, asc(items.position))
+            .limit(1);
+          return row ?? null;
+        };
+      },
+    });
+  }
+
+  async function otherBatchItems(batchId: number) {
+    const items = schema.bookRequestBulkItems;
+    return db.select({ id: items.id, status: items.status }).from(items).where(ne(items.batchId, batchId)).orderBy(asc(items.id));
   }
 
   async function request(userId: number, mediaKind: 'ebook' | 'audiobook', status: string) {
@@ -246,7 +275,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     ]);
     const { items } = (await bulk.findBatch(batchId))!;
     await bulk.markRunning(items[0]!.id);
-    await db.update(schema.bookRequestBulkItems).set({ status: 'done' }).where(ne(schema.bookRequestBulkItems.batchId, batchId));
+    const othersBefore = await otherBatchItems(batchId);
 
     const sent: string[] = [];
     const requests = {
@@ -258,7 +287,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       },
     };
     const restarted = new BookRequestBulkService(
-      bulk,
+      onlyBatch(batchId),
       requests as never,
       { findActingUser: () => Promise.resolve(requester(owner, [Permission.BookRequestAccess])) } as never,
       {} as never,
@@ -268,6 +297,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     await restarted.kick();
 
     expect(sent).toEqual(['X', 'Y']);
+    expect(await otherBatchItems(batchId)).toEqual(othersBefore);
     const done = await bulk.findBatch(batchId);
     expect(done!.items.map((item) => [item.status, item.halves[0]?.outcome])).toEqual([
       ['done', 'requested'],
