@@ -147,9 +147,10 @@ describe('nextCompletionStep', () => {
         state: 'failed',
         reason: 'READ_ALONG_CANCELLED',
       });
-      expect(
-        nextCompletionStep(snapshot({ ...paired, pausedForReadAlongRight: true, job: { id: 'j', status: 'cancelled' } })),
-      ).toMatchObject({ state: 'failed', reason: 'READ_ALONG_CANCELLED' });
+      expect(nextCompletionStep(snapshot({ ...paired, pausedForReadAlongRight: true, job: { id: 'j', status: 'cancelled' } }))).toMatchObject({
+        state: 'failed',
+        reason: 'READ_ALONG_CANCELLED',
+      });
     });
   });
 

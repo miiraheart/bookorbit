@@ -291,7 +291,13 @@ describe('BookCompletionService', () => {
     });
 
     it('pauses, not fails, when the queued read-along is refused after the right was removed, and builds again once it is back', async () => {
-      const state = { requests: available, linked: true, paired: 10, job: null as { id: string; status: string } | null, user: USER as RequestUser | null };
+      const state = {
+        requests: available,
+        linked: true,
+        paired: 10,
+        job: null as { id: string; status: string } | null,
+        user: USER as RequestUser | null,
+      };
       const { service, builds, rows } = setup(state);
       rows.set(1, row({ state: 'pairing' }));
       await service.advance(rows.get(1)!);
