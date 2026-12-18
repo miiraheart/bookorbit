@@ -32,6 +32,12 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
 const title = computed(() => shelfTitle(dt, props.shelf.key, props.shelf.titleParams, props.tab))
 const note = computed(() => (props.shelf.shape === 'compact' ? null : basisText(dt, props.shelf.basis)))
 const notice = computed(() => (props.shelf.notice && props.filling ? dt('notice.filling') : noticeText(dt, props.shelf.notice)))
+/** A shelf with nothing to show yet (a ranking still gathering nights) is its title and notice alone, no empty row. */
+const hasContent = computed(() =>
+  props.shelf.shape === 'lists'
+    ? props.shelf.lists.length > 0
+    : props.shelf.items.length > 0 || props.shelf.columns.some((column) => column.items.length > 0),
+)
 const seeAll = computed(() => ({
   name: 'discover-shelf',
   params: { id: props.shelf.id },
@@ -77,38 +83,40 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
       </RouterLink>
     </header>
 
-    <DiscoverRankingRow
-      v-if="shelf.shape === 'ranking'"
-      :shelf="shelf"
-      :can-request="canRequest"
-      :requesting-key="requestingKey"
-      @open="handleOpen"
-      @request="handleRequest"
-    />
-    <DiscoverSpotlightRow
-      v-else-if="shelf.shape === 'spotlight'"
-      :shelf="shelf"
-      :can-request="canRequest"
-      :requesting-key="requestingKey"
-      @open="handleOpen"
-      @request="handleRequest"
-    />
-    <DiscoverListCards v-else-if="shelf.shape === 'lists'" :lists="shelf.lists" :lang="lang" />
-    <DiscoverCompactChart
-      v-else-if="shelf.shape === 'compact'"
-      :shelf="shelf"
-      :can-request="canRequest"
-      :requesting-key="requestingKey"
-      @open="handleOpen"
-      @request="handleRequest"
-    />
-    <DiscoverShelfRow
-      v-else
-      :items="shelf.items"
-      :can-request="canRequest"
-      :requesting-key="requestingKey"
-      @open="handleOpen"
-      @request="handleRequest"
-    />
+    <template v-if="hasContent">
+      <DiscoverRankingRow
+        v-if="shelf.shape === 'ranking'"
+        :shelf="shelf"
+        :can-request="canRequest"
+        :requesting-key="requestingKey"
+        @open="handleOpen"
+        @request="handleRequest"
+      />
+      <DiscoverSpotlightRow
+        v-else-if="shelf.shape === 'spotlight'"
+        :shelf="shelf"
+        :can-request="canRequest"
+        :requesting-key="requestingKey"
+        @open="handleOpen"
+        @request="handleRequest"
+      />
+      <DiscoverListCards v-else-if="shelf.shape === 'lists'" :lists="shelf.lists" :lang="lang" />
+      <DiscoverCompactChart
+        v-else-if="shelf.shape === 'compact'"
+        :shelf="shelf"
+        :can-request="canRequest"
+        :requesting-key="requestingKey"
+        @open="handleOpen"
+        @request="handleRequest"
+      />
+      <DiscoverShelfRow
+        v-else
+        :items="shelf.items"
+        :can-request="canRequest"
+        :requesting-key="requestingKey"
+        @open="handleOpen"
+        @request="handleRequest"
+      />
+    </template>
   </section>
 </template>

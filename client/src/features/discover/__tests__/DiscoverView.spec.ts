@@ -596,6 +596,23 @@ describe('DiscoverView', () => {
     expect(link.attributes('href')).toBe('/settings/account/discover')
   })
 
+  it('shows a month ranking that has not started as its title and one line, with no empty row', async () => {
+    const pending = {
+      ...tabPage().shelves[0],
+      id: 'top-month',
+      key: 'top-month' as const,
+      shape: 'ranking' as const,
+      items: [],
+      total: 0,
+      notice: { key: 'rankingStarts', params: { period: 'month', nights: 5 } },
+    }
+    mocks.fetchTab.mockResolvedValue(tabPage({ shelves: [pending] }))
+    const { wrapper } = await render()
+    const shelf = wrapper.find('[data-testid="discover-shelf-top-month"]')
+    expect(shelf.find('[data-testid="discover-shelf-notice"]').text()).toBe('The month ranking starts in 5 nights.')
+    expect(shelf.find('[data-testid="discover-scroller"]').exists()).toBe(false)
+  })
+
   it('says a shelf is filling while a refresh runs, instead of saying it has nothing', async () => {
     const shelves = [
       { ...tabPage().shelves[4], id: 'new-releases-fr', key: 'new-releases' as const, items: [], notice: { key: 'noNew', params: { genre: 'all' } } },
