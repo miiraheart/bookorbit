@@ -27,6 +27,7 @@ const shortcutGroups = computed(() => [
       { key: '← →', description: t('reader.shortcuts.prevNextPage') },
       { key: 'Home', description: t('reader.shortcuts.goToStart') },
       { key: 'End', description: t('reader.shortcuts.goToEnd') },
+      { key: 'j / k', description: t('reader.shortcuts.stepParagraph') },
     ],
   },
   {

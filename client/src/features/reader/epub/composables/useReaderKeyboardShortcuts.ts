@@ -9,6 +9,8 @@ export interface ShortcutHandlers {
   closePanel: () => void
   goToStart: () => void
   goToEnd: () => void
+  /** Paragraph focus and the ruler to the next or the previous paragraph. */
+  stepFocus: (direction: 'next' | 'previous') => void
 }
 
 const INTERACTIVE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
@@ -58,6 +60,14 @@ export function useReaderKeyboardShortcuts(handlers: ShortcutHandlers, options: 
       case '?':
         e.preventDefault()
         showHelpModal.value = !showHelpModal.value
+        break
+      case 'j':
+        e.preventDefault()
+        handlers.stepFocus('next')
+        break
+      case 'k':
+        e.preventDefault()
+        handlers.stepFocus('previous')
         break
       case 'Home':
         e.preventDefault()

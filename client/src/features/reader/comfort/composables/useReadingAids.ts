@@ -1,7 +1,16 @@
 import { ref } from 'vue'
 import type { EpubComfortSettings } from '@bookorbit/types'
 import { applyBionic, removeBionic } from '../lib/bionic'
-import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, setLineFocus } from '../lib/comfort-css'
+import {
+  applyComfortStyle,
+  blockAtLine,
+  firstBlockIn,
+  focusBlockOf,
+  focusBlocksIn,
+  hasLineFocus,
+  LINE_FOCUS_CURRENT_CLASS,
+  setLineFocus,
+} from '../lib/comfort-css'
 import { markDivBlocks } from '../../epub/lib/text-blocks'
 
 /** The reading ruler's band, in the coordinates of the book area it is drawn over. */
@@ -30,6 +39,8 @@ export interface ReadingAidsOptions {
   narrated: (doc?: Document) => Element | null
   /** A scrolled view moves the focus with the reading line instead of the top of the page. */
   scrolled: () => boolean
+  /** Brings a block onto the screen when the keyboard steps to one that is not. */
+  reveal?: (block: Element) => void
   /** Called after bold word starts were added or removed in a laid-out chapter. */
   onTextChanged?: () => void
 }
@@ -273,6 +284,27 @@ export function useReadingAids(options: ReadingAidsOptions) {
     }
   }
 
+  /** Steps paragraph focus and the ruler to the next or the previous paragraph, from the keyboard. */
+  function stepFocus(direction: 'next' | 'previous') {
+    const doc = options.docs()[0]
+    const host = options.host()
+    if (!doc) return
+    const blocks = focusBlocksIn(doc)
+    const current = doc.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`) ?? (pointer?.doc === doc ? focusBlockOf(pointer.target) : null)
+    const at = current ? blocks.indexOf(current) : -1
+    const next = at < 0 ? blocks[0] : blocks[direction === 'next' ? at + 1 : at - 1]
+    if (!next) return
+    focus(doc, next)
+    const line = next.getClientRects()[0] ?? next.getBoundingClientRect()
+    pointer = { doc, x: line.left + 1, y: line.top + lineHeightOf(next) / 2, target: next }
+    stepped = false
+    const offset = host ? frameOffset(doc, host) : null
+    const top = offset ? offset.y + line.top : 0
+    const left = offset ? offset.x + line.left : 0
+    if (host && (top < 0 || top >= host.clientHeight || left < 0 || left >= host.clientWidth)) options.reveal?.(next)
+    measure()
+  }
+
   /** Called for each chapter as it loads. */
   function attach(doc: Document) {
     decorate(doc)
@@ -345,5 +377,5 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return blockAtLine(range, { x, y: host.clientHeight * READING_LINE - offset.y }, writingMode)
   }
 
-  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure, moveRuler }
+  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure, moveRuler, stepFocus }
 }

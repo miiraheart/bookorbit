@@ -152,6 +152,25 @@ describe('reading aids', () => {
     expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
   })
 
+  it('steps paragraph focus to the next and the previous paragraph from the keyboard', () => {
+    const reading = aids()
+    reading.attach(document)
+    const current = () => document.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id
+    expect(current()).toBe('a')
+    reading.stepFocus('next')
+    expect(current()).toBe('b')
+    reading.stepFocus('next')
+    reading.stepFocus('previous')
+    expect(current()).toBe('b')
+  })
+
+  it('stays on the last paragraph when there is none after it', () => {
+    const reading = aids()
+    reading.attach(document)
+    for (let step = 0; step < 10; step++) reading.stepFocus('next')
+    expect(document.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id).toBe('c')
+  })
+
   it('follows the paragraph at the reading line while scrolling', () => {
     const host = document.createElement('div')
     Object.defineProperty(host, 'clientHeight', { value: 600 })

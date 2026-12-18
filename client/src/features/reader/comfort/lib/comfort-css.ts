@@ -79,6 +79,11 @@ export function firstBlockIn(range: Range): Element | null {
 }
 
 /** The block the line focus keeps bright: the nearest block element around a node. */
+/** The blocks paragraph focus moves between in a chapter, in reading order: blocks holding no other block. */
+export function focusBlocksIn(doc: Document): Element[] {
+  return Array.from(doc.body?.querySelectorAll(FOCUS_BLOCKS) ?? []).filter((el) => !el.querySelector(FOCUS_BLOCKS) && el.textContent?.trim())
+}
+
 export function focusBlockOf(node: Node | null): Element | null {
   const el = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null)
   return el?.closest(FOCUS_BLOCKS) ?? null

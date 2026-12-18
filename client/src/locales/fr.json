@@ -15720,6 +15720,7 @@
       "prevNextPage": "Page précédente/suivante",
       "goToStart": "Aller au début du livre",
       "goToEnd": "Aller à la fin du livre",
+      "stepParagraph": "Paragraphe suivant/précédent pour les aides de lecture",
       "toggleBookmark": "Activer/désactiver le signet",
       "toggleFullscreen": "Basculer en plein écran",
       "cycleFooterMode": "Mode d'information du pied de page du cycle"

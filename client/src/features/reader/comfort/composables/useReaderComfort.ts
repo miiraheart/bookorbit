@@ -155,6 +155,11 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     narrated: (doc) => voice.current(doc),
     scrolled: () => rendererFlow.value === 'scrolled',
     onTextChanged: options.redrawAnnotations,
+    reveal: (block) => {
+      const range = block.ownerDocument.createRange()
+      range.selectNodeContents(block)
+      void (options.getRenderer() as { scrollToAnchor?: (anchor: Range) => Promise<void> } | null)?.scrollToAnchor?.(range)
+    },
   })
 
   const follow = useReadAlongFollow({
@@ -293,6 +298,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     onRelocate,
     rulerBand: aids.band,
     moveRuler: aids.moveRuler,
+    stepFocus: aids.stepFocus,
     veilColour: veil.colour,
     veilInk: veil.ink,
     followPaused: follow.paused,

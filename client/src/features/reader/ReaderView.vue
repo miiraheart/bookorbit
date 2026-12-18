@@ -222,6 +222,7 @@ const { showHelpModal } = useReaderKeyboardShortcuts(
     closePanel: closeAnyPanel,
     goToStart: () => navigateToFraction(0),
     goToEnd: () => navigateToFraction(1),
+    stepFocus: handleStepFocus,
   },
   { enabled: !isSpecializedReader },
 )
@@ -1000,6 +1001,11 @@ function jumpToLyricsLine(fragment: string) {
   const id = fragmentId(fragment)
   if (section === null || !id) return
   void beginNarration(section, (item) => fragmentId(item.text) === id)
+}
+
+/** Paragraph focus and the ruler, stepped from the keyboard. */
+function handleStepFocus(direction: 'next' | 'previous') {
+  readerComfort.stepFocus(direction)
 }
 
 /** The ruler's handle, dragged on a touch screen, to a point of the book area. */
