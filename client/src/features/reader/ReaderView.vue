@@ -1477,6 +1477,7 @@ onUnmounted(() => {
             :toolbar-pinned="isPinned"
             :comfort="readerComfort.comfort.value"
             :has-read-along="isMediaOverlayAvailable"
+            :flow-forced="readerComfort.flowForced.value"
             @update-comfort="readerComfort.updateComfort"
             @preset="readerComfort.applyPreset"
             @update="applyUpdate"

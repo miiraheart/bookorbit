@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS, type EpubComfortSettings } from '@bookorbit/types'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
@@ -35,6 +35,31 @@ describe('read-along mini player display settings', () => {
     unregister?.()
   })
 
+  it('says why the page layout does not change while read-along forces the scrolled view', async () => {
+    const forced = ref(true)
+    unregister = useReaderDisplayBridge().register({
+      state: computed(() => ({ ...EPUB_READER_DEFAULTS }) as unknown as ReaderState),
+      comfort: computed(() => ({ ...EPUB_COMFORT_DEFAULTS })),
+      isFixedLayout: ref(false),
+      updateLook: vi.fn<() => void>(),
+      updateComfort: vi.fn<() => void>(),
+      applyPreset: vi.fn<() => void>(),
+      flowForced: computed(() => forced.value),
+    })
+    overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
+    await wrapper.get('[data-testid="mini-player-display"]').trigger('click')
+    const panel = wrapper.get('[data-testid="read-along-display-panel"]')
+    const note = panel.get('[data-layout-forced]')
+    expect(note.text()).toContain('Use scrolled view while reading along')
+    const layoutGroups = panel.findAll('[role="group"]').filter((group) => group.attributes('aria-describedby') === note.attributes('id'))
+    expect(layoutGroups).toHaveLength(2)
+    forced.value = false
+    await nextTick()
+    expect(panel.find('[data-layout-forced]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('opens page layout, theme and read-along settings from the mini player, and saves what changes', async () => {
     const comfort = ref<EpubComfortSettings>({ ...EPUB_COMFORT_DEFAULTS })
     const updateComfort = vi.fn<(patch: Partial<EpubComfortSettings>) => void>((patch) => (comfort.value = { ...comfort.value, ...patch }))
@@ -46,6 +71,7 @@ describe('read-along mini player display settings', () => {
       updateLook,
       updateComfort,
       applyPreset: vi.fn<() => void>(),
+      flowForced: computed(() => false),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -84,6 +110,7 @@ describe('read-along mini player display settings', () => {
       updateLook: vi.fn<() => void>(),
       updateComfort,
       applyPreset: vi.fn<() => void>(),
+      flowForced: computed(() => false),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })

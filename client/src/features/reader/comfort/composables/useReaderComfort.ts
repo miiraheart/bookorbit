@@ -74,9 +74,11 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     }
   }
 
+  /** Read-along shows the book scrolled whatever page layout is chosen; the choice comes back when it stops. */
+  const flowForced = computed(() => !options.isFixedLayout.value && mediaOverlay.isActive.value && comfort.value.readAlongScrolledView)
   const rendererFlow = computed<ReaderState['flow']>(() => {
     if (options.isFixedLayout.value) return 'paginated'
-    if (mediaOverlay.isActive.value && comfort.value.readAlongScrolledView) return 'scrolled'
+    if (flowForced.value) return 'scrolled'
     return readerState.state.value.flow
   })
   const following = () => mediaOverlay.isActive.value && rendererFlow.value === 'scrolled' && !options.isFixedLayout.value
@@ -280,6 +282,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       updateLook: options.applyLook,
       updateComfort,
       applyPreset,
+      flowForced,
     })
   })
   onUnmounted(() => {
@@ -294,6 +297,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     comfort,
     updateComfort,
     applyPreset,
+    flowForced,
     rendererFlow,
     rendererOptions,
     beforeNarration,

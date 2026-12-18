@@ -465,3 +465,13 @@ describe('ReaderSettingsPanel keyboard focus', () => {
     expect(missing).toEqual([])
   })
 })
+
+describe('reading flow while read-along forces the scrolled view', () => {
+  it('says why the flow does not change, and how to change it', () => {
+    const forced = mountPanel({ flowForced: true })
+    const note = forced.get('[data-layout-forced]')
+    expect(note.text()).toContain('Use scrolled view while reading along')
+    expect(forced.find(`[role="group"][aria-describedby="${note.attributes('id')}"]`).exists()).toBe(true)
+    expect(mountPanel({ flowForced: false }).find('[data-layout-forced]').exists()).toBe(false)
+  })
+})
