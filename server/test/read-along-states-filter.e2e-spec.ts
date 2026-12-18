@@ -12,6 +12,7 @@ import { Permission, type GroupRule } from '@bookorbit/types';
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
 import { BookQueryBuilder } from '../src/modules/book/book-query-builder.service';
+import { ReadAloudMatchIndexRepository } from '../src/modules/read-aloud-pairs/read-aloud-match-index.repository';
 import {
   READ_ALONG_BOOK_STATES_SETTING_KEY,
   READ_ALONG_BOOK_STATES_VERSION,
@@ -175,6 +176,39 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     expect(await matching('mediaKinds', 'both', scope, plainUser)).toEqual([]);
     expect(await matching('readAlongState', 'ready', scope, demoUser)).toEqual([]);
     expect(await matching('readAlongState', 'ready', scope, superuser)).toEqual([audio]);
+  });
+
+  async function epub(bookId: number, folder: { libraryId: number; folderId: number }, narrated: boolean) {
+    const slug = randomUUID();
+    await db.insert(schema.bookFiles).values({
+      bookId,
+      libraryFolderId: folder.folderId,
+      absolutePath: `/e2e/${run}/${slug}.epub`,
+      relPath: `${slug}.epub`,
+      ino: BigInt(Math.floor(Math.random() * 1e12)),
+      sizeBytes: 2048,
+      format: 'EPUB',
+      role: 'content',
+      mediaOverlayAvailable: narrated,
+    });
+  }
+
+  it('finds the records holding a narrated EPUB, among a few named books only when asked', async () => {
+    const open = await library();
+    const narrated = await book(open);
+    const plain = await book(open);
+    const otherNarrated = await book(open);
+    await epub(narrated, open, true);
+    await epub(plain, open, false);
+    await epub(otherNarrated, open, true);
+    const repository = new ReadAloudMatchIndexRepository(db as never);
+
+    expect(await repository.findNarratedBookIds([narrated, plain])).toEqual([narrated]);
+    expect(await repository.findNarratedBookIds([plain])).toEqual([]);
+    expect(await repository.findNarratedBookIds([])).toEqual([]);
+    const all = await repository.findNarratedBookIds();
+    expect(all).toEqual(expect.arrayContaining([narrated, otherNarrated]));
+    expect(all).not.toContain(plain);
   });
 
   it('matches nothing from a snapshot of the first version, whose sets meant something else', async () => {
