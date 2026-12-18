@@ -104,6 +104,17 @@ describe('HardcoverPace', () => {
     expect(sent[1].at - sent[0].at).toBe(1_000);
   });
 
+  it('refuses at once, rather than queueing for hours, once the day is used up', async () => {
+    const { pace, call } = pacedWithClock();
+
+    await call('a');
+    pace.observe(new Headers({ RateLimit: '"Free (JWT)";r=4;t=0, "daily";r=0;t=23777' }));
+    const refused = await call('b').catch((err: unknown) => err);
+
+    expect(refused).toBeInstanceOf(ProviderThrottleError);
+    expect((refused as ProviderThrottleError).retryAfterSeconds).toBe(23777);
+  });
+
   it('holds the next call until the reset the server names when no requests are left', async () => {
     const { pace, sent, call } = pacedWithClock();
 

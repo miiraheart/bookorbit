@@ -6,6 +6,7 @@ import { sleep } from '../../modules/metadata-fetch/providers/provider-utils';
 import { isBackgroundWork } from './pace-lane';
 
 const DEFAULT_PAUSE_SECONDS = 60;
+const MINUTE_WINDOW_MS = 60_000;
 
 interface Waiter {
   background: boolean;
@@ -70,10 +71,12 @@ export class HardcoverPace {
     }
   }
 
-  /** Reads the server's own count of requests left, so the next call waits for its reset when none are. */
+  /** Reads the server's own count of requests left: the next call waits for a minute's reset, or is refused until the day's. */
   observe(headers: Headers): void {
     const wait = readRateLimitWait(headers);
-    if (wait > 0) this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + wait);
+    // Past the minute window (a used-up day) callers are refused at once instead of queueing for hours.
+    if (wait > MINUTE_WINDOW_MS) this.pause(wait / 1000);
+    else if (wait > 0) this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + wait);
   }
 
   private pause(seconds: number): void {
