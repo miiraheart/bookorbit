@@ -12,10 +12,11 @@ type Db = NodePgDatabase<typeof schema>;
 export interface CompanionReadStatus {
   status: ReadStatus;
   /**
-   * The day the latest finished read ended, as the status keeps it. Unlike `updated_at` it moves
-   * only when a read is finished, so a sync that rewrites the row does not reset her place.
+   * When she last set the status herself (or it was imported), the time it was written; null for a
+   * status her reading set. A manual status is kept out of progress updates, so this moves only when
+   * a person changes it.
    */
-  finishedAt: Date | null;
+  markedAt: Date | null;
   /** Where her latest read of the book came from; null when the status has no read behind it. */
   origin: ReadingAttemptOrigin | null;
 }
@@ -37,7 +38,7 @@ export class StoryCompanionRepository {
 
   async readStatus(userId: number, bookId: number): Promise<CompanionReadStatus | null> {
     const [status] = await this.db
-      .select({ status: userBookStatus.status, finishedAt: userBookStatus.finishedAt })
+      .select({ status: userBookStatus.status, source: userBookStatus.source, updatedAt: userBookStatus.updatedAt })
       .from(userBookStatus)
       .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
       .limit(1);
@@ -48,7 +49,7 @@ export class StoryCompanionRepository {
       .where(and(eq(readingAttempts.userId, userId), eq(readingAttempts.bookId, bookId), isNull(readingAttempts.deletedAt)))
       .orderBy(desc(readingAttempts.id))
       .limit(1);
-    return { ...status, origin: attempt?.origin ?? null };
+    return { status: status.status, markedAt: status.source === 'manual' ? status.updatedAt : null, origin: attempt?.origin ?? null };
   }
 
   async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
