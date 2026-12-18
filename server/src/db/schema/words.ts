@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { WordsHealthStatus, WordsHealthTrigger } from '@bookorbit/types';
+import type { WordsUpkeepStatus, WordsUpkeepTask, WordsUpkeepTrigger } from '@bookorbit/types';
 
 import { users } from './auth';
 import { bookFiles, books } from './books';
@@ -76,6 +76,8 @@ export const wordOccurrences = pgTable(
     index('word_occurrences_word_idx').on(t.wordId),
     index('word_occurrences_user_book_idx').on(t.userId, t.bookId),
     index('word_occurrences_session_idx').on(t.sessionId),
+    index('word_occurrences_book_file_idx').on(t.bookFileId),
+    index('word_occurrences_annotation_idx').on(t.annotationId),
   ],
 );
 
@@ -99,25 +101,26 @@ export const wordLookupCache = pgTable(
 );
 
 /**
- * The daily Reverso health check, one row per run, for the Jobs page. Ownerless: it watches the
- * lookups every reader shares. At most one runs at a time.
+ * The Words module's daily upkeep, one row per run of a task, for the Jobs page. Ownerless: it
+ * serves every reader. At most one run of each task at a time.
  */
-export const wordsHealthChecks = pgTable(
-  'words_health_checks',
+export const wordsUpkeepRuns = pgTable(
+  'words_upkeep_runs',
   {
     id: serial('id').primaryKey(),
-    trigger: varchar('trigger', { length: 16 }).$type<WordsHealthTrigger>().notNull(),
-    status: varchar('status', { length: 16 }).$type<WordsHealthStatus>().notNull().default('running'),
+    task: varchar('task', { length: 20 }).$type<WordsUpkeepTask>().notNull(),
+    trigger: varchar('trigger', { length: 16 }).$type<WordsUpkeepTrigger>().notNull(),
+    status: varchar('status', { length: 16 }).$type<WordsUpkeepStatus>().notNull().default('running'),
     errorCode: varchar('error_code', { length: 50 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
   },
   (t) => [
-    index('words_health_checks_status_idx').on(t.status, t.createdAt),
-    index('words_health_checks_finished_idx').on(t.finishedAt),
-    uniqueIndex('words_health_checks_one_running_idx')
-      .on(t.status)
+    index('words_upkeep_runs_status_idx').on(t.status, t.createdAt),
+    index('words_upkeep_runs_finished_idx').on(t.finishedAt),
+    uniqueIndex('words_upkeep_runs_one_running_idx')
+      .on(t.task)
       .where(sql`${t.status} = 'running'`),
   ],
 );
@@ -125,4 +128,4 @@ export const wordsHealthChecks = pgTable(
 export type WordRow = typeof words.$inferSelect;
 export type WordOccurrenceRow = typeof wordOccurrences.$inferSelect;
 export type WordSessionRow = typeof wordSessions.$inferSelect;
-export type WordsHealthCheckRow = typeof wordsHealthChecks.$inferSelect;
+export type WordsUpkeepRunRow = typeof wordsUpkeepRuns.$inferSelect;

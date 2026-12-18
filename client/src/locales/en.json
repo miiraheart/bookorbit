@@ -15741,6 +15741,9 @@
       "digestHeld": "{held, plural, one {# book needs review.} other {# books need review.}}",
       "digestFiledAndHeld": "{filed, plural, one {# book filed} other {# books filed}}, {held, plural, one {# needs review.} other {# need review.}}"
     },
+    "words": {
+      "lookupsFailingTitle": "Words: Reverso lookups failing"
+    },
     "bulkRuns": {
       "completedTitle": "Finished: {action}",
       "completedMessage": "{count, plural, one {# item done.} other {# items done.}}",
@@ -15845,6 +15848,10 @@
         "watches": {
           "label": "Followed authors and books",
           "description": "When an author you follow or a book you watch has news."
+        },
+        "words": {
+          "label": "Words",
+          "description": "When looking up words in the reader stops working."
         }
       },
       "push": {
@@ -18738,20 +18745,23 @@
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
       },
-      "words-health": {
-        "label": "Reverso check",
-        "title": "Reverso health check",
+      "words-upkeep": {
+        "label": "Words upkeep",
+        "title": "Words upkeep",
         "kinds": {
-          "schedule": "Daily check that word lookups still work",
-          "retry": "Checking word lookups again"
+          "reverso-check": "Checking that word lookups still work",
+          "cache-sweep": "Clearing word lookups nobody used for 90 days"
         },
-        "completed": "Reverso answered: word lookups work.",
-        "failedDefault": "The check stopped on an error.",
+        "completedKinds": {
+          "reverso-check": "Reverso answered: word lookups work.",
+          "cache-sweep": "Unused word lookups cleared."
+        },
+        "failedDefault": "The upkeep stopped on an error.",
         "reasons": {
           "unavailable": "Reverso did not answer as expected. Saved words still work; lookups are paused and retried.",
           "no-translation": "Reverso answered without a translation for a word it always knows.",
-          "interrupted": "Stopped when the server restarted. The next check runs tomorrow, or retry it now.",
-          "error": "The check could not run. Retry it, or wait for tomorrow's check."
+          "interrupted": "Stopped when the server restarted or before it could finish. It runs again tomorrow, or retry it now.",
+          "error": "It could not run. Retry it, or wait for tomorrow's run."
         }
       }
     },

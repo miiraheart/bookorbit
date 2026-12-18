@@ -56,6 +56,7 @@ export const NOTIFICATION_PUSH_DEFAULTS: Record<NotificationType, boolean> = {
   [NotificationType.BulkRunCompletedWithErrors]: false,
   [NotificationType.BulkRunFailed]: false,
   [NotificationType.BulkRunInterrupted]: false,
+  [NotificationType.WordsLookupsFailing]: true,
 };
 
 /** Tolerates junk in stored settings: anything that is not a boolean counts as unset. */

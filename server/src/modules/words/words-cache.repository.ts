@@ -44,10 +44,7 @@ export class WordsCacheRepository {
 
   /** Removes entries no saved word relies on that were not used since `before`. */
   async sweep(before: Date): Promise<number> {
-    const removed = await this.db
-      .delete(wordLookupCache)
-      .where(and(eq(wordLookupCache.keep, false), lt(wordLookupCache.lastUsedAt, before)))
-      .returning({ id: wordLookupCache.id });
-    return removed.length;
+    const result = await this.db.delete(wordLookupCache).where(and(eq(wordLookupCache.keep, false), lt(wordLookupCache.lastUsedAt, before)));
+    return result.rowCount ?? 0;
   }
 }

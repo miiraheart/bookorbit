@@ -15255,6 +15255,9 @@
       "digestHeld": "{held, plural, one {# livre à vérifier.} other {# livres à vérifier.} many {# livres à vérifier.}}",
       "digestFiledAndHeld": "{filed, plural, one {# livre classé} other {# livres classés} many {# livres classés}}, {held, plural, one {# à vérifier.} other {# à vérifier.} many {# à vérifier.}}"
     },
+    "words": {
+      "lookupsFailingTitle": "Mots : les recherches Reverso échouent"
+    },
     "bulkRuns": {
       "completedTitle": "Terminé : {action}",
       "completedMessage": "{count, plural, one {# élément traité.} other {# éléments traités.} many {# éléments traités.}}",
@@ -15359,6 +15362,10 @@
         "watches": {
           "label": "Auteurs et livres suivis",
           "description": "Lorsqu'un auteur que vous suivez ou un livre que vous surveillez a du nouveau."
+        },
+        "words": {
+          "label": "Mots",
+          "description": "Quand la recherche de mots dans le lecteur ne fonctionne plus."
         }
       },
       "push": {
@@ -18217,20 +18224,23 @@
           "not-connected": "Annulée : StoryGraph n’est plus connecté pour ce compte."
         }
       },
-      "words-health": {
-        "label": "Vérification Reverso",
-        "title": "Vérification de Reverso",
+      "words-upkeep": {
+        "label": "Entretien des mots",
+        "title": "Entretien des mots",
         "kinds": {
-          "schedule": "Vérification quotidienne des recherches de mots",
-          "retry": "Nouvelle vérification des recherches de mots"
+          "reverso-check": "Vérification que la recherche de mots fonctionne",
+          "cache-sweep": "Suppression des recherches de mots inutilisées depuis 90 jours"
         },
-        "completed": "Reverso a répondu : les recherches de mots fonctionnent.",
-        "failedDefault": "La vérification s'est arrêtée sur une erreur.",
+        "completedKinds": {
+          "reverso-check": "Reverso a répondu : la recherche de mots fonctionne.",
+          "cache-sweep": "Recherches de mots inutilisées supprimées."
+        },
+        "failedDefault": "L'entretien s'est arrêté sur une erreur.",
         "reasons": {
           "unavailable": "Reverso n'a pas répondu comme prévu. Les mots enregistrés restent disponibles ; les recherches sont suspendues puis relancées.",
           "no-translation": "Reverso a répondu sans traduction pour un mot qu'il connaît toujours.",
-          "interrupted": "Arrêtée au redémarrage du serveur. La prochaine vérification a lieu demain, ou relancez-la maintenant.",
-          "error": "La vérification n'a pas pu se faire. Relancez-la, ou attendez celle de demain."
+          "interrupted": "Arrêté au redémarrage du serveur ou avant d'avoir fini. Il repasse demain, ou relancez-le maintenant.",
+          "error": "Il n'a pas pu se faire. Relancez-le, ou attendez le passage de demain."
         }
       }
     },

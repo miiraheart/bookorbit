@@ -1,5 +1,5 @@
 {
-  "id": "c9908d29-8bb6-4266-80f5-1db0bf4118c8",
+  "id": "b64d6dce-cfa3-40e6-8df5-8f310518d7c7",
   "prevId": "62b368bb-edeb-4ff0-b145-86016a5c4681",
   "version": "7",
   "dialect": "postgresql",
@@ -32841,6 +32841,36 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "word_occurrences_book_file_idx": {
+          "name": "word_occurrences_book_file_idx",
+          "columns": [
+            {
+              "expression": "book_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "word_occurrences_annotation_idx": {
+          "name": "word_occurrences_annotation_idx",
+          "columns": [
+            {
+              "expression": "annotation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -33140,14 +33170,20 @@
       },
       "isRLSEnabled": false
     },
-    "public.words_health_checks": {
-      "name": "words_health_checks",
+    "public.words_upkeep_runs": {
+      "name": "words_upkeep_runs",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
           "type": "serial",
           "primaryKey": true,
+          "notNull": true
+        },
+        "task": {
+          "name": "task",
+          "type": "varchar(20)",
+          "primaryKey": false,
           "notNull": true
         },
         "trigger": {
@@ -33190,8 +33226,8 @@
         }
       },
       "indexes": {
-        "words_health_checks_status_idx": {
-          "name": "words_health_checks_status_idx",
+        "words_upkeep_runs_status_idx": {
+          "name": "words_upkeep_runs_status_idx",
           "columns": [
             {
               "expression": "status",
@@ -33211,8 +33247,8 @@
           "method": "btree",
           "with": {}
         },
-        "words_health_checks_finished_idx": {
-          "name": "words_health_checks_finished_idx",
+        "words_upkeep_runs_finished_idx": {
+          "name": "words_upkeep_runs_finished_idx",
           "columns": [
             {
               "expression": "finished_at",
@@ -33226,18 +33262,18 @@
           "method": "btree",
           "with": {}
         },
-        "words_health_checks_one_running_idx": {
-          "name": "words_health_checks_one_running_idx",
+        "words_upkeep_runs_one_running_idx": {
+          "name": "words_upkeep_runs_one_running_idx",
           "columns": [
             {
-              "expression": "status",
+              "expression": "task",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"words_health_checks\".\"status\" = 'running'",
+          "where": "\"words_upkeep_runs\".\"status\" = 'running'",
           "concurrently": false,
           "method": "btree",
           "with": {}

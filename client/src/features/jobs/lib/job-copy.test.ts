@@ -167,18 +167,19 @@ describe('job copy', () => {
     expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))
   })
 
-  it('words the daily Reverso check: why it runs, how it ended, why it failed', () => {
-    expect(jobTypeLabel('words-health')).toBe('Reverso check')
-    expect(jobPhaseText(job({ type: 'words-health', status: 'running', kind: 'schedule' }))).toBe('Daily check that word lookups still work')
-    expect(jobPhaseText(job({ type: 'words-health', status: 'running', kind: 'retry' }))).toBe('Checking word lookups again')
-    expect(jobOutcomeText(job({ type: 'words-health', status: 'completed' }))).toBe('Reverso answered: word lookups work.')
-    expect(jobReasonText(job({ type: 'words-health', status: 'failed', reason: 'unavailable' }))).toBe(
+  it('words the daily words upkeep: each task, how it ended, why it failed', () => {
+    expect(jobTypeLabel('words-upkeep')).toBe('Words upkeep')
+    expect(jobPhaseText(job({ type: 'words-upkeep', status: 'running', kind: 'reverso-check' }))).toBe('Checking that word lookups still work')
+    expect(jobPhaseText(job({ type: 'words-upkeep', status: 'running', kind: 'cache-sweep' }))).toBe('Clearing word lookups nobody used for 90 days')
+    expect(jobOutcomeText(job({ type: 'words-upkeep', status: 'completed', kind: 'reverso-check' }))).toBe('Reverso answered: word lookups work.')
+    expect(jobOutcomeText(job({ type: 'words-upkeep', status: 'completed', kind: 'cache-sweep' }))).toBe('Unused word lookups cleared.')
+    expect(jobReasonText(job({ type: 'words-upkeep', status: 'failed', reason: 'unavailable' }))).toBe(
       'Reverso did not answer as expected. Saved words still work; lookups are paused and retried.',
     )
-    expect(jobReasonText(job({ type: 'words-health', status: 'failed', reason: 'interrupted' }))).toBe(
-      'Stopped when the server restarted. The next check runs tomorrow, or retry it now.',
+    expect(jobReasonText(job({ type: 'words-upkeep', status: 'failed', reason: 'interrupted' }))).toBe(
+      'Stopped when the server restarted or before it could finish. It runs again tomorrow, or retry it now.',
     )
-    expect(jobTypeIcon('words-health')).not.toBe(jobTypeIcon('time-machine'))
+    expect(jobTypeIcon('words-upkeep')).not.toBe(jobTypeIcon('time-machine'))
   })
 
   it('says the AI provider refused a story guide when the row carries its words', () => {

@@ -47,8 +47,9 @@ CREATE TABLE "words" (
 	CONSTRAINT "words_status_check" CHECK ("words"."status" in ('new', 'learning', 'known'))
 );
 --> statement-breakpoint
-CREATE TABLE "words_health_checks" (
+CREATE TABLE "words_upkeep_runs" (
 	"id" serial PRIMARY KEY NOT NULL,
+	"task" varchar(20) NOT NULL,
 	"trigger" varchar(16) NOT NULL,
 	"status" varchar(16) DEFAULT 'running' NOT NULL,
 	"error_code" varchar(50),
@@ -70,8 +71,10 @@ CREATE INDEX "word_lookup_cache_used_idx" ON "word_lookup_cache" USING btree ("k
 CREATE INDEX "word_occurrences_word_idx" ON "word_occurrences" USING btree ("word_id");--> statement-breakpoint
 CREATE INDEX "word_occurrences_user_book_idx" ON "word_occurrences" USING btree ("user_id","book_id");--> statement-breakpoint
 CREATE INDEX "word_occurrences_session_idx" ON "word_occurrences" USING btree ("session_id");--> statement-breakpoint
+CREATE INDEX "word_occurrences_book_file_idx" ON "word_occurrences" USING btree ("book_file_id");--> statement-breakpoint
+CREATE INDEX "word_occurrences_annotation_idx" ON "word_occurrences" USING btree ("annotation_id");--> statement-breakpoint
 CREATE INDEX "word_sessions_user_idx" ON "word_sessions" USING btree ("user_id","started_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "words_user_language_lemma_idx" ON "words" USING btree ("user_id","language","lemma");--> statement-breakpoint
-CREATE INDEX "words_health_checks_status_idx" ON "words_health_checks" USING btree ("status","created_at");--> statement-breakpoint
-CREATE INDEX "words_health_checks_finished_idx" ON "words_health_checks" USING btree ("finished_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "words_health_checks_one_running_idx" ON "words_health_checks" USING btree ("status") WHERE "words_health_checks"."status" = 'running';
+CREATE INDEX "words_upkeep_runs_status_idx" ON "words_upkeep_runs" USING btree ("status","created_at");--> statement-breakpoint
+CREATE INDEX "words_upkeep_runs_finished_idx" ON "words_upkeep_runs" USING btree ("finished_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "words_upkeep_runs_one_running_idx" ON "words_upkeep_runs" USING btree ("task") WHERE "words_upkeep_runs"."status" = 'running';

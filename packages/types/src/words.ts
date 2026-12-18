@@ -89,13 +89,16 @@ export interface WordProviderStatus {
   retryAt: string | null;
 }
 
-/** The daily Reverso health check: one run per day, or one a person retried from the Jobs page. */
-export const WORDS_HEALTH_TRIGGERS = ["schedule", "retry"] as const;
-export type WordsHealthTrigger = (typeof WORDS_HEALTH_TRIGGERS)[number];
-export type WordsHealthStatus = "running" | "completed" | "failed";
-/** Why a check failed: Reverso did not answer, answered without a translation for a known word, the server stopped mid-check, or anything else. */
-export const WORDS_HEALTH_ERROR_CODES = ["unavailable", "no-translation", "interrupted", "error"] as const;
-export type WordsHealthErrorCode = (typeof WORDS_HEALTH_ERROR_CODES)[number];
+/** The Words module's daily upkeep: a Reverso check, and clearing lookups nobody used for a while. */
+export const WORDS_UPKEEP_TASKS = ["reverso-check", "cache-sweep"] as const;
+export type WordsUpkeepTask = (typeof WORDS_UPKEEP_TASKS)[number];
+/** Each task runs once a day, or when a person retries a failed run from the Jobs page. */
+export const WORDS_UPKEEP_TRIGGERS = ["schedule", "retry"] as const;
+export type WordsUpkeepTrigger = (typeof WORDS_UPKEEP_TRIGGERS)[number];
+export type WordsUpkeepStatus = "running" | "completed" | "failed";
+/** Why a run failed: Reverso did not answer, answered without a translation for a known word, the run stopped (server restart or a lost end), or anything else. */
+export const WORDS_UPKEEP_ERROR_CODES = ["unavailable", "no-translation", "interrupted", "error"] as const;
+export type WordsUpkeepErrorCode = (typeof WORDS_UPKEEP_ERROR_CODES)[number];
 
 export interface WordsInfo {
   provider: WordProviderStatus;

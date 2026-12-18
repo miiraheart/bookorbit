@@ -1,5 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { CronExpression } from '@nestjs/schedule';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import {
   WORD_MAX_LENGTH,
@@ -11,8 +10,6 @@ import {
   type WordProviderStatus,
 } from '@bookorbit/types';
 
-import { SystemCron } from '../../common/decorators/system-cron.decorator';
-import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ReversoClient } from './reverso/reverso.client';
 import { ReversoUnavailableError } from './reverso/reverso.pacer';
 import { normalizeWord, verbFormsOf, type ParsedTranslation } from './reverso/reverso.parse';
@@ -54,8 +51,6 @@ interface VerbAnswer {
 
 @Injectable()
 export class WordsLookupService {
-  private readonly logger = new Logger(WordsLookupService.name);
-
   constructor(
     private readonly reverso: ReversoClient,
     private readonly cache: WordsCacheRepository,
@@ -136,17 +131,6 @@ export class WordsLookupService {
     await this.cache.keep(isPhrase(word) ? 'segment' : 'translate', lookupKey(word, sentence || word));
     if (!isPhrase(word)) await this.cache.keep('verb', verbKey(word));
     if (!isPhrase(word)) await this.cache.keep('segment', lookupKey(word, sentence || word));
-  }
-
-  @SystemCron(CronExpression.EVERY_DAY_AT_4AM)
-  async sweepCache(): Promise<void> {
-    try {
-      const removed = await this.cache.sweep(new Date(Date.now() - LOOKUP_CACHE_DAYS * 24 * 60 * 60 * 1000));
-      if (removed > 0) this.logger.log(`[words.cache] [end] removed=${removed} - swept old lookups`);
-    } catch (error) {
-      const err = error instanceof Error ? error : new Error(String(error));
-      this.logger.warn(`[words.cache] [fail] errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - could not sweep lookups`);
-    }
   }
 }
 
