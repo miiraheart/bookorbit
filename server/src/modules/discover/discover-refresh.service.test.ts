@@ -223,12 +223,60 @@ describe('DiscoverRefreshService', () => {
     const pace = new DiscoverPace();
     pace.pause(NOW + HOUR);
     const { service, paths, replaced } = setup({ pace, googleBooksKey: 'AIza-key' });
-    const status = await service.run(true, 'google-books');
+    const status = await service.run(true, null, 'google-books');
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.every((path) => path.startsWith('https://www.googleapis.com/'))).toBe(true);
     expect(status.feedsOk).toBeGreaterThan(0);
     expect(replaced.flatMap((feed) => feed.entries).every((entry) => entry.book.source === 'title')).toBe(true);
   });
+
+  it('records each pass as a run: started, reported, and ended completed with its counts', async () => {
+    const { service, runs } = setup({ feeds: quietNight });
+    const status = await service.run(false, 7);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ kind: 'nightly', requestedBy: 7 });
+    expect(runs[0]!.reports).toBeGreaterThan(0);
+    expect(runs[0]!.ended).toEqual({
+      status: 'completed',
+      counts: { requests: status.requests, feedsOk: status.feedsOk, feedsFailed: status.feedsFailed },
+      failure: null,
+    });
+  });
+
+  it('ends a pass a bot challenge stopped as failed, with the code the Jobs page words', async () => {
+    const { service, runs } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
+    await service.run(true);
+    expect(runs[0]).toMatchObject({ kind: 'full', requestedBy: null });
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'challenge' } });
+  });
+
+  it('ends a crashed pass as failed and says so, never as a finished refresh', async () => {
+    const { service, runs, repo } = setup({ feeds: quietNight });
+    repo.listFeeds = () => Promise.reject(new Error('database gone'));
+    const status = await service.run(false);
+    expect(status).toMatchObject({ running: false, stopReason: expect.stringContaining('database gone') });
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'crashed', error: 'database gone' } });
+  });
+
+  it('runs the slow pass as its own run, and never alongside another pass', async () => {
+    const { service, runs, paths } = setup({ sources: { disabled: [] }, feeds: quietNight });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const listFeeds = service['repo'].listFeeds.bind(service['repo']);
+    service['repo'].listFeeds = async () => {
+      await held;
+      return listFeeds();
+    };
+    const nightly = service.run(false);
+    await service.slowPass();
+    expect(runs.map((run) => run.kind)).toEqual(['nightly']);
+    release();
+    await nightly;
+    paths.length = 0;
+    await service.slowPass();
+    expect(runs.map((run) => run.kind)).toEqual(['nightly', 'slow']);
+    expect(runs[1]!.ended).toMatchObject({ status: 'completed' });
+  }, 60_000);
 
   it('drops the cached tab pages when a run ends', async () => {
     const { service, cache } = setup({ feeds: quietNight });
@@ -268,7 +316,8 @@ describe('DiscoverRefreshService', () => {
     expect(seen).toEqual([true]);
     expect(service.status().running).toBe(false);
     repo.deleteOrphanItems = () => Promise.reject(new Error('db gone'));
-    await expect(service.run(false)).rejects.toThrow('db gone');
+    // A crash ends the pass as failed and says so in the status (V-08), instead of escaping as a bare rejection.
+    await expect(service.run(false)).resolves.toMatchObject({ stopReason: 'crashed: db gone' });
     expect(service.status()).toMatchObject({ running: false, finishedAt: expect.any(String) });
   });
 
@@ -341,13 +390,13 @@ describe('DiscoverRefreshService', () => {
     await whole.service.run(false);
     expect(whole.calls.coverPrunes).toEqual([['https://i.gr-assets.com/item.jpg', 'https://i.gr-assets.com/list.jpg']]);
     const one = setup({ feeds: [{ feedKey: 'ap:chart:fr:all' }] as never });
-    await one.service.run(true, 'apple-fr');
+    await one.service.run(true, null, 'apple-fr');
     expect(one.calls.coverPrunes).toEqual([]);
   });
 
   it('refreshes one source alone, saying which source it reads, how many feeds it expects and which it finished', async () => {
     const { service, paths } = setup({ feeds: [{ feedKey: 'ap:chart:fr:all' }, { feedKey: 'gr:chart:global:week' }] as never });
-    const status = await service.run(true, 'apple-fr');
+    const status = await service.run(true, null, 'apple-fr');
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.every((path) => path.includes('apple.com') || path.startsWith('/book/auto_complete'))).toBe(true);
     expect(status).toMatchObject({ source: 'apple-fr', feedsPlanned: 1, currentSource: null, doneSources: ['apple-fr'], stopReason: null });

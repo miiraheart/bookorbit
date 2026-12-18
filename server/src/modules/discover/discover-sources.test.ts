@@ -160,7 +160,7 @@ describe('Discover sources', () => {
     await service.save({ order: [...DISCOVER_SOURCE_KEYS], disabled: [], googleBooksKey: 'AIza-test' });
     expect(saveKey).toHaveBeenCalledWith('AIza-test');
     expect(await service.refreshSource('apple-fr')).toEqual({ running: true });
-    expect(refresh.start).toHaveBeenCalledWith(true, 'apple-fr');
+    expect(refresh.start).toHaveBeenCalledWith(true, null, 'apple-fr');
     for (const refused of ['bogus', 'hardcover', 'paris', 'google-books'])
       await expect(service.refreshSource(refused)).rejects.toBeInstanceOf(BadRequestException);
     expect(refresh.start).toHaveBeenCalledTimes(1);

@@ -1,5 +1,8 @@
-import { boolean, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
+import { sql } from 'drizzle-orm';
+import { boolean, check, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf, DiscoverSourceKey } from '@bookorbit/types';
+
+import { users } from './auth';
 
 /** One outside book shown on the Discover page, shared by every feed that lists it. Ownership is never stored: it depends on the viewer. */
 export const discoverItems = pgTable(
@@ -129,3 +132,43 @@ export const discoverSourceCache = pgTable('discover_source_cache', {
   data: jsonb('data').notNull(),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export type DiscoverRefreshRunKind = 'nightly' | 'full' | 'slow' | 'source';
+export type DiscoverRefreshRunStatus = 'running' | 'completed' | 'failed';
+
+/**
+ * One Discover refresh, kept so the Jobs page can show it running, finished or stopped, after a restart too. A pass
+ * a site stopped (a bot challenge, a lasting throttle, the request cap) ends failed with that code; a crash ends
+ * failed `crashed`; a run left running by a restart, or whose end was never written, is failed `interrupted` by a sweep.
+ */
+export const discoverRefreshRuns = pgTable(
+  'discover_refresh_runs',
+  {
+    id: serial('id').primaryKey(),
+    kind: varchar('kind', { length: 10 }).$type<DiscoverRefreshRunKind>().notNull(),
+    /** The one source a `source` run reads ("Refresh this source"); null for every other kind. */
+    source: varchar('source', { length: 32 }).$type<DiscoverSourceKey>(),
+    /** The admin who started it; null for the nightly and slow schedules. */
+    requestedBy: integer('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    status: varchar('status', { length: 10 }).$type<DiscoverRefreshRunStatus>().notNull().default('running'),
+    requests: integer('requests').notNull().default(0),
+    feedsOk: integer('feeds_ok').notNull().default(0),
+    feedsFailed: integer('feeds_failed').notNull().default(0),
+    errorCode: varchar('error_code', { length: 30 }),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('discover_refresh_runs_status_started_idx').on(t.status, t.startedAt),
+    index('discover_refresh_runs_finished_idx').on(sql`${t.finishedAt} desc`, sql`${t.id} desc`),
+    index('discover_refresh_runs_requested_by_idx').on(t.requestedBy),
+    check('discover_refresh_runs_kind_chk', sql`${t.kind} in ('nightly', 'full', 'slow', 'source')`),
+    check('discover_refresh_runs_status_chk', sql`${t.status} in ('running', 'completed', 'failed')`),
+  ],
+);
+
+export type DiscoverRefreshRun = typeof discoverRefreshRuns.$inferSelect;
