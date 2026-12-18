@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Sparkles } from '@lucide/vue'
 import type { BookCompletion, BookCompletionHalf } from '@bookorbit/types'
+import { Badge } from '@/components/ui/badge'
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
 import { fetchBookCompletions } from '../api/bulkRequest.api'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
@@ -26,13 +28,22 @@ let stopped = false
 
 const anyOpen = computed(() => completions.value.some(completionOpen))
 
+/** The first read failed and nothing is shown yet; a later failed read keeps what is shown. */
+const failed = shallowRef(false)
+
 async function load(): Promise<void> {
   try {
     completions.value = await fetchBookCompletions()
+    failed.value = false
   } catch {
-    // The panel stays as it was; the next read tries again.
+    // What is shown stays; with nothing shown yet, the person is told and may read again.
+    failed.value = completions.value.length === 0
   }
   if (!stopped && anyOpen.value) timer = setTimeout(() => void load(), POLL_MS)
+}
+
+function handleRetry() {
+  void load()
 }
 
 function halfText(half: BookCompletionHalf): string {
@@ -64,7 +75,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section v-if="completions.length > 0" class="space-y-2 rounded-xl border border-border bg-card p-4" data-testid="book-completions">
+  <section v-if="failed" class="rounded-xl border border-border bg-card" data-testid="book-completions-error">
+    <LoadErrorPanel :message="bt('completionsFailed')" @retry="handleRetry" />
+  </section>
+  <section v-else-if="completions.length > 0" class="space-y-2 rounded-xl border border-border bg-card p-4" data-testid="book-completions">
     <div class="flex items-start gap-2">
       <Sparkles class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
       <div class="min-w-0">
@@ -76,9 +90,9 @@ onUnmounted(() => {
       <li v-for="completion in completions" :key="completion.id" class="space-y-1.5 py-2.5 text-sm" data-testid="book-completion">
         <div class="flex flex-wrap items-center gap-2">
           <span class="min-w-0 flex-1 font-medium break-words text-foreground">{{ completion.title }}</span>
-          <span class="rounded-full border px-2 py-0.5 text-xs font-medium" :class="stateClass(completion)" data-testid="book-completion-state">
+          <Badge variant="outline" :class="stateClass(completion)" data-testid="book-completion-state">
             {{ bt(`completions.state.${completion.state}`) }}
-          </span>
+          </Badge>
         </div>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
           <div v-for="kind in ['ebook', 'audiobook'] as const" :key="kind" class="min-w-0">

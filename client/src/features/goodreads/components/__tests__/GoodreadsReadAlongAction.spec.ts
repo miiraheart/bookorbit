@@ -91,7 +91,7 @@ describe('GoodreadsReadAlongAction', () => {
     granted.clear()
     const wrapper = await mountAction()
 
-    expect(wrapper.get('[data-testid="goodreads-read-along-note"]').text()).toBe(t('goodreads.readAlongNote'))
+    expect(wrapper.get('[data-testid="goodreads-read-along-note"]').text()).toBe('Your account cannot pair books or make read-alongs.')
     expect(api.fetchCandidates).not.toHaveBeenCalled()
   })
 
@@ -99,7 +99,9 @@ describe('GoodreadsReadAlongAction', () => {
     api.fetchCandidates.mockRejectedValue(new Error('offline'))
     const wrapper = await mountAction()
 
-    expect(wrapper.find('[data-testid="goodreads-read-along-note"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="goodreads-read-along-note"]').text()).toBe(
+      'Could not read whether this audiobook is paired. Reload the page to try again.',
+    )
     expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(false)
   })
 })
