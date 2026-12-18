@@ -1,12 +1,38 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Permission } from '@bookorbit/types';
-import type { SavedLemma, Word, WordListResponse, WordLookupResult, WordSession, WordsInfo } from '@bookorbit/types';
+import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { SavedLemmasQueryDto, SaveWordDto, StartSessionDto, UpdateSessionDto, UpdateWordDto, WordListQueryDto, WordLookupDto } from './dto/words.dto';
+import {
+  ClipQueryDto,
+  SavedLemmasQueryDto,
+  SaveWordDto,
+  StartSessionDto,
+  UpdateSessionDto,
+  UpdateWordDto,
+  WordAiDto,
+  WordListQueryDto,
+  WordLookupDto,
+} from './dto/words.dto';
+import { WordsAiService } from './words-ai.service';
+import { WordsAudioService } from './words-audio.service';
 import { WordsLookupService } from './words-lookup.service';
 import { WordsService } from './words.service';
 
@@ -17,11 +43,13 @@ export class WordsController {
   constructor(
     private readonly words: WordsService,
     private readonly lookups: WordsLookupService,
+    private readonly ai: WordsAiService,
+    private readonly audio: WordsAudioService,
   ) {}
 
   @Get('info')
-  info(): WordsInfo {
-    return { provider: this.lookups.providerStatus() };
+  async info(): Promise<WordsInfo> {
+    return { ...(await this.ai.appInfo()), provider: this.lookups.providerStatus() };
   }
 
   @Post('lookup')
@@ -29,6 +57,13 @@ export class WordsController {
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
   lookup(@Body() dto: WordLookupDto): Promise<WordLookupResult> {
     return this.lookups.lookup(dto);
+  }
+
+  @Post('ai')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  answer(@CurrentUser() user: RequestUser, @Body() dto: WordAiDto): Promise<WordAiAnswer> {
+    return this.ai.answer(user, dto);
   }
 
   @Get('lemmas')
@@ -54,6 +89,21 @@ export class WordsController {
   @Patch('sessions/:id')
   updateSession(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateSessionDto): Promise<WordSession> {
     return this.words.updateSession(user, id, dto);
+  }
+
+  /** The narrated sentence a word sits in, for Play before the word is saved. */
+  @Get('clip')
+  async clip(@CurrentUser() user: RequestUser, @Query() query: ClipQueryDto): Promise<StreamableFile> {
+    const clip = await this.audio.sentenceClip(user, query.bookId, query.fileId, query.fragment);
+    if (!clip) throw new NotFoundException('No narration for this sentence');
+    return new StreamableFile(clip, { type: 'audio/mpeg', length: clip.length });
+  }
+
+  @Get('occurrences/:id/audio')
+  async occurrenceAudio(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number): Promise<StreamableFile> {
+    const clip = await this.audio.occurrenceClip(user, id);
+    if (!clip) throw new NotFoundException('No narration for this sentence');
+    return new StreamableFile(clip, { type: 'audio/mpeg', length: clip.length });
   }
 
   @Delete('occurrences/:id')

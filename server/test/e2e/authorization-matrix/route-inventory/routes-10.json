@@ -2480,5 +2480,44 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "answer",
+    "httpMethod": "POST",
+    "path": "/words/ai",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "clip",
+    "httpMethod": "GET",
+    "path": "/words/clip",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "occurrenceAudio",
+    "httpMethod": "GET",
+    "path": "/words/occurrences/:id/audio",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
   }
 ]
