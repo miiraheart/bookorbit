@@ -174,8 +174,6 @@ export const EN = {
     loading: 'Loading the book…',
     failed: 'Could not load this book',
     why: 'Why it is on Discover',
-    releaseDate: 'Release: {date}',
-    publisher: 'Publisher: {publisher}',
     chart: {
       all: { week: '#{rank} most read this week', month: '#{rank} most read this month', year: '#{rank} most read this year' },
       fr: { week: '#{rank} in France this week', month: '#{rank} in France this month', year: '#{rank} in France this year' },

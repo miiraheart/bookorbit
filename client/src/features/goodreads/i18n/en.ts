@@ -145,6 +145,7 @@ export const EN = {
   detailFailed: 'Could not load this copy',
   detail: {
     published: 'Published',
+    releaseDate: 'Out on',
     publisher: 'Publisher',
     language: 'Language',
     pages: 'Pages',

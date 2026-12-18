@@ -57,7 +57,7 @@ const why = computed(() => {
   return [...new Set(lines)]
 })
 const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-detail', params: { id: book.detail.value.authorId } } : null))
-const release = computed(() => formatRelease(item.value?.releaseDate ?? null))
+const announcement = computed(() => (item.value ? { date: formatRelease(item.value.releaseDate), publisher: item.value.publisher } : null))
 const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
@@ -162,10 +162,6 @@ function handleReload() {
                 {{ dt('sheet.average', { rating: formatNumber(item.avgRating, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) }}
                 <span v-if="item.ratingsCount" class="text-muted-foreground">{{ dt('sheet.averageCount', { count: item.ratingsCount }) }}</span>
               </p>
-              <p v-if="release" class="mt-2 text-sm" data-testid="discover-sheet-release">{{ dt('sheet.releaseDate', { date: release }) }}</p>
-              <p v-if="item.publisher" class="mt-1 text-sm text-muted-foreground" data-testid="discover-sheet-publisher">
-                {{ dt('sheet.publisher', { publisher: item.publisher }) }}
-              </p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
@@ -195,7 +191,7 @@ function handleReload() {
               </DropdownMenu>
             </section>
           </div>
-          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" hide-added hide-empty />
+          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" :announcement="announcement" hide-added hide-empty />
         </div>
       </div>
     </SheetContent>

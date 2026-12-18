@@ -191,8 +191,6 @@ export const FR: DiscoverMessages = {
     loading: 'Chargement du livre…',
     failed: 'Impossible de charger ce livre',
     why: 'Pourquoi il est dans Découvrir',
-    releaseDate: 'Parution : {date}',
-    publisher: 'Éditeur : {publisher}',
     chart: {
       all: { week: 'N° {rank} des plus lus cette semaine', month: 'N° {rank} des plus lus ce mois-ci', year: 'N° {rank} des plus lus cette année' },
       fr: { week: 'N° {rank} en France cette semaine', month: 'N° {rank} en France ce mois-ci', year: 'N° {rank} en France cette année' },

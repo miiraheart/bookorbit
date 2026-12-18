@@ -143,6 +143,7 @@ export const FR: GoodreadsMessages = {
   detailFailed: 'Impossible de charger cet exemplaire',
   detail: {
     published: 'Publié',
+    releaseDate: 'Parution',
     publisher: 'Éditeur',
     language: 'Langue',
     pages: 'Pages',

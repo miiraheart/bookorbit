@@ -337,6 +337,8 @@ describe('DiscoverView', () => {
       title: 'Un printemps de sang',
       authors: ['Fabien Cerutti'],
       isbn13: '9782253000000',
+      releaseDate: '2027-01-12',
+      publisher: 'Gallimard',
     })
     mocks.fetchTab.mockResolvedValue(
       tabPage({
@@ -355,6 +357,10 @@ describe('DiscoverView', () => {
     const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
     expect(sheet.text()).toContain('Un printemps de sang')
     expect(sheet.find('[data-testid="goodreads-detail-request-ebook"]').exists()).toBe(true)
+    const facts = sheet.find('[data-testid="goodreads-detail-facts"]').text()
+    expect(facts).toContain('Out on')
+    expect(facts).toContain('January 12, 2027')
+    expect(facts).toContain('Gallimard')
     expect(sheet.find('[data-testid="discover-sheet-search"]').attributes('href')).toBe(
       '/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti',
     )
