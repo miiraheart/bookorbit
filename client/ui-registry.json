@@ -396,6 +396,8 @@
     "src/features/discover/components/DiscoverFeatured.vue",
     "src/features/discover/components/DiscoverHero.vue",
     "src/features/discover/components/DiscoverHideMenuItems.vue",
+    "src/features/discover/components/DiscoverLevelRows.vue",
+    "src/features/discover/components/DiscoverLevelSettings.vue",
     "src/features/discover/components/DiscoverListCards.vue",
     "src/features/discover/components/DiscoverMovement.vue",
     "src/features/discover/components/DiscoverOwnershipBadge.vue",

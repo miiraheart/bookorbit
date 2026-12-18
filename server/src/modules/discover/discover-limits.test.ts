@@ -43,7 +43,14 @@ describe('DiscoverPace', () => {
 
 describe('Discover shelf preferences', () => {
   it('fills in every shelf in the default order when nothing is stored', () => {
-    expect(normalizePreferences(null)).toEqual({ order: [...DISCOVER_SHELF_KEYS], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] });
+    expect(normalizePreferences(null)).toEqual({
+      order: [...DISCOVER_SHELF_KEYS],
+      hidden: [],
+      hiddenBooks: [],
+      hiddenAuthors: [],
+      hiddenLists: [],
+      levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
+    });
   });
 
   it('keeps her order, drops unknown keys, and puts shelves added later at the end', () => {
@@ -60,5 +67,14 @@ describe('Discover shelf preferences', () => {
     expect(() => validatePreferences({ order: ['top-week', 'top-week'], hidden: [] }, none)).toThrow(BadRequestException);
     expect(() => validatePreferences({ order: 'top-week', hidden: [] }, none)).toThrow(BadRequestException);
     expect(validatePreferences({ order: ['for-you'], hidden: ['top-year'] }, none)).toMatchObject({ hidden: ['top-year'] });
+  });
+
+  it('refuses reading levels below B1 and levels out of order', () => {
+    const none = normalizePreferences(null);
+    const save = (levels: unknown) => validatePreferences({ levels } as never, none);
+    expect(() => save({ min: 'A2', max: 'B1', maxUnknownPerPage: null })).toThrow(BadRequestException);
+    expect(() => save({ min: 'A1', max: 'A2+', maxUnknownPerPage: null })).toThrow(BadRequestException);
+    expect(() => save({ min: 'C1', max: 'B2', maxUnknownPerPage: null })).toThrow(BadRequestException);
+    expect(save({ min: 'B1', max: 'C1', maxUnknownPerPage: 8 })).toMatchObject({ levels: { min: 'B1', max: 'C1', maxUnknownPerPage: 8 } });
   });
 });

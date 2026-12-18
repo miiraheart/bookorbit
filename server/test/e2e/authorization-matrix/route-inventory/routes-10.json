@@ -2222,6 +2222,19 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/discover/discover-admin.controller.ts",
+    "className": "DiscoverLevelsController",
+    "methodName": "import",
+    "httpMethod": "POST",
+    "path": "/admin/discover/levels",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/push/push.controller.ts",
     "className": "PushController",
     "methodName": "getVapidPublicKey",

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BookCard } from '@bookorbit/types'
 import { flushPromises } from '@vue/test-utils'
 import type { WritableComputedRef } from 'vue'
 import type { Locale } from '@bookorbit/types'
@@ -37,6 +38,15 @@ vi.mock('@/features/goodreads/api/goodreads.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/goodreads/api/goodreads.api')>()),
   requestGoodreadsBook: mocks.request,
 }))
+vi.mock('@/features/book/components/BookCoverCard.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    default: defineComponent({
+      props: { book: { type: Object, required: true } },
+      setup: (props) => () => h('div', { 'data-testid': 'book-cover-card' }, String(props.book.title)),
+    }),
+  }
+})
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
 }))
@@ -386,7 +396,14 @@ describe('DiscoverView', () => {
   })
 
   it('hides a book or its author from the card menu, reloads the page, and undoes it from the toast', async () => {
-    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
+    const stored = {
+      order: [],
+      hidden: [],
+      hiddenBooks: [],
+      hiddenAuthors: [],
+      hiddenLists: [],
+      levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
+    }
     const field = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const
     mocks.hideEntry.mockImplementation((kind, entry) =>
       Promise.resolve({
@@ -519,7 +536,14 @@ describe('DiscoverView', () => {
   })
 
   it('gives every shelf format the same menu: hero, compact chart and list cards, a list hidden from its own menu', async () => {
-    const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
+    const stored = {
+      order: [],
+      hidden: [],
+      hiddenBooks: [],
+      hiddenAuthors: [],
+      hiddenLists: [],
+      levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
+    }
     mocks.hideEntry.mockImplementation((_kind, entry) => Promise.resolve({ ...stored, hiddenLists: [{ ...entry, hiddenAt: 'now' }] }))
     const { wrapper } = await render()
     expect(wrapper.find('[data-testid="discover-hero-menu"] [data-testid="discover-hide-book"]').exists()).toBe(true)
@@ -530,5 +554,65 @@ describe('DiscoverView', () => {
     await list.find('[data-testid="discover-list-hide"]').trigger('click')
     await flushPromises()
     expect(mocks.hideEntry).toHaveBeenLastCalledWith('lists', { key: '1', label: 'List 1' })
+  })
+  it('shows French at my level and One step up on a French tab, with each level and unknown words a page', async () => {
+    const card = (id: number) =>
+      ({
+        id,
+        libraryId: 1,
+        status: 'present',
+        coverAspectRatio: '2/3',
+        title: `Livre ${id}`,
+        authors: ['Auteur'],
+        seriesId: null,
+        seriesName: null,
+        seriesIndex: null,
+        files: [],
+        publishedDate: null,
+        publishedYear: null,
+        language: 'fr',
+        genres: [],
+        rating: null,
+        readingProgress: null,
+        readStatus: null,
+        addedAt: '2026-01-01T00:00:00Z',
+        updatedAt: null,
+        coverVersion: null,
+        metadataScore: 50,
+        hasCover: false,
+        hasMetadataLocks: false,
+        lockedFields: [],
+        subtitle: null,
+        publisher: null,
+        pageCount: null,
+        isbn13: null,
+        narrators: [],
+        customMetadata: [],
+        tags: [],
+      }) as unknown as BookCard
+    const levels = {
+      atLevel: [{ card: card(1), cefr: 'B1' as const, unknownPerPage: 6.5, pagesEst: 300 }],
+      stepUp: [{ card: card(2), cefr: 'C1' as const, unknownPerPage: null, pagesEst: null }],
+      settings: { min: 'B1' as const, max: 'B2' as const, maxUnknownPerPage: null },
+      empty: false,
+    }
+    mocks.fetchTab.mockResolvedValue(tabPage({ lang: 'fr', levels }))
+    const { wrapper } = await render('/discover?lang=fr')
+    const atLevel = wrapper.find('[data-testid="discover-levels-at-level"]')
+    expect(atLevel.text()).toContain('French at my level')
+    expect(atLevel.text()).toContain('Your unread books from B1 to B2, easiest first')
+    expect(atLevel.find('[data-testid="discover-level-cefr"]').text()).toBe('B1')
+    expect(atLevel.find('[data-testid="discover-level-unknown"]').text()).toBe('6.5 unknown words a page')
+    const stepUp = wrapper.find('[data-testid="discover-levels-step-up"]')
+    expect(stepUp.find('[data-testid="discover-level-cefr"]').text()).toBe('C1')
+    expect(stepUp.find('[data-testid="discover-level-unknown"]').exists()).toBe(false)
+  })
+
+  it('points to the import when no level is measured yet', async () => {
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({ lang: 'fr', levels: { atLevel: [], stepUp: [], settings: { min: 'B1', max: 'B2', maxUnknownPerPage: null }, empty: true } }),
+    )
+    const { wrapper } = await render('/discover?lang=fr')
+    expect(wrapper.find('[data-testid="discover-levels-empty"] a').attributes('href')).toBe('/settings/account/discover')
   })
 })
