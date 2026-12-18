@@ -65,8 +65,18 @@ export function useVoiceLead(options: VoiceLeadOptions) {
       if (leads()) aids.onSentence(el)
       else if (paused()) aids.showSentence(el)
     }
-    watch(mediaOverlay.currentFragment, () => requestAnimationFrame(() => onMoved()))
-    if (speech) watch(speech.element, () => requestAnimationFrame(() => onMoved()))
+    // One frame however many sentences pass before it runs: a hidden tab runs no frames until it returns.
+    let moveQueued = false
+    const moveSoon = () => {
+      if (moveQueued) return
+      moveQueued = true
+      requestAnimationFrame(() => {
+        moveQueued = false
+        onMoved()
+      })
+    }
+    watch(mediaOverlay.currentFragment, moveSoon)
+    if (speech) watch(speech.element, moveSoon)
     watch([options.followPaused, mediaOverlay.isPlaying, () => speech?.playing()], () => {
       if (leads()) aids.onSentence(current())
     })

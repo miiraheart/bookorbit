@@ -98,6 +98,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
   let pointer: { doc: Document; x: number; y: number; target: Element | null } | null = null
   let lastRange: Range | null = null
   const attached = new WeakSet<Document>()
+  // Aborted when the reader closes, so no chapter keeps calling into it.
+  const listening = new AbortController()
 
   function place(doc: Document, host: HTMLElement, line: { top: number; height: number; x: number }, block: Element | null): RulerBand | null {
     const offset = frameOffset(doc, host)
@@ -179,7 +181,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
   }
 
   function handlePointer(event: PointerEvent) {
-    if (options.narrating()) return
+    const comfort = options.comfort()
+    if (options.narrating() || (!comfort.lineFocus && !comfort.readingRuler)) return
     // A chapter's elements come from its frame's realm, where `instanceof Element` is always false.
     const target = (event.target as Node | null)?.nodeType === 1 ? (event.target as Element) : null
     const doc = target?.ownerDocument ?? (event.currentTarget as Document)
@@ -209,8 +212,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
     }
     if (attached.has(doc)) return
     attached.add(doc)
-    doc.addEventListener('pointermove', handlePointer, { passive: true })
-    doc.addEventListener('pointerdown', handlePointer, { passive: true })
+    doc.addEventListener('pointermove', handlePointer, { passive: true, signal: listening.signal })
+    doc.addEventListener('pointerdown', handlePointer, { passive: true, signal: listening.signal })
   }
 
   /** Re-applies every aid after a setting changed. */
@@ -271,5 +274,10 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return blockAtLine(range, { x, y: host.clientHeight * READING_LINE - offset.y }, writingMode)
   }
 
-  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure }
+  /** Stops listening to every chapter, when the reader closes. */
+  function stop() {
+    listening.abort()
+  }
+
+  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure, stop }
 }

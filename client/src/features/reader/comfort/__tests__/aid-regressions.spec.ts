@@ -14,7 +14,8 @@ import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { useReadAlongFollow, type FollowRenderer, type FollowView } from '../composables/useReadAlongFollow'
-import { applyComfortStyle, comfortCss, setLineFocus } from '../lib/comfort-css'
+import { useVoiceLead } from '../composables/useVoiceLead'
+import { applyComfortStyle, comfortCss, LINE_FOCUS_CURRENT_CLASS, setLineFocus } from '../lib/comfort-css'
 
 /**
  * The three aids proven broken in a browser on 2026-12-12 (highlight under `body *`, a line length
@@ -137,5 +138,116 @@ describe('line length limit reaches the renderer', () => {
 
   it('leaves the page width setting alone when no limit is set', async () => {
     expect(await pageWidth(null, 'paginated')).toBe('720px')
+  })
+})
+
+describe('the reading aids when the reader closes', () => {
+  const overlay = useMediaOverlay()
+
+  beforeEach(() => {
+    overlay.setRate(1)
+    localStorage.clear()
+    apiMock.mockReset()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+  })
+
+  afterEach(() => overlay.stop())
+
+  function startNarration() {
+    const player = Object.assign(new EventTarget(), {
+      start: vi.fn<() => void>(),
+      pause: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+      setRate: vi.fn<() => void>(),
+      setVolume: vi.fn<() => void>(),
+    })
+    overlay.start(player as never, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+  }
+
+  function mountComfort() {
+    const bookSettings = useReaderSettings(44, 'epub')
+    const saved = vi.spyOn(bookSettings, 'updateAccountSettings')
+    const renderer = Object.assign(new EventTarget(), { setAttribute: () => {}, removeAttribute: () => {}, getContents: () => [] })
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings,
+            readerState: useReaderState(),
+            mediaOverlay: overlay,
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    return { api, wrapper, saved, renderer }
+  }
+
+  it('saves a speed change made just before closing', async () => {
+    const { wrapper, saved } = mountComfort()
+    startNarration()
+    overlay.setRate(1.5)
+    await nextTick()
+    wrapper.unmount()
+    expect(saved).toHaveBeenCalledWith({ readAlongRate: 1.5 })
+  })
+
+  it('keeps a speed change made just before narration starts again', async () => {
+    const { api, wrapper } = mountComfort()
+    startNarration()
+    overlay.setRate(1.5)
+    await nextTick()
+    api.beforeNarration()
+    expect(overlay.rate.value).toBe(1.5)
+    wrapper.unmount()
+  })
+
+  it('stops listening to the chapters and the renderer once closed', () => {
+    const { api, wrapper, renderer } = mountComfort()
+    const chapter = document.implementation.createHTMLDocument('')
+    chapter.body.innerHTML = '<p id="a">One</p><p id="b">Two</p>'
+    api.updateComfort({ lineFocus: true })
+    api.onChapterLoad(chapter, 0)
+    const lit = () => chapter.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id
+    expect(lit()).toBe('a')
+    wrapper.unmount()
+
+    const frame = vi.spyOn(window, 'requestAnimationFrame')
+    renderer.dispatchEvent(new Event('scroll'))
+    chapter.getElementById('b')!.dispatchEvent(new Event('pointermove', { bubbles: true }))
+    expect(frame).not.toHaveBeenCalled()
+    expect(lit()).toBe('a')
+  })
+})
+
+describe('the voice lead while the tab is hidden', () => {
+  it('queues one frame for many sentences, not one each', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    const mediaOverlay = {
+      isActive: ref(true),
+      isPlaying: ref(true),
+      currentFragment: ref<string | null>(null),
+      currentSectionIndex: ref<number | null>(0),
+    }
+    const voice = useVoiceLead({ mediaOverlay: mediaOverlay as never, followPaused: () => false, docs: () => [], sectionOf: () => undefined })
+    voice.connect({ onSentence: vi.fn<() => void>(), showSentence: vi.fn<() => void>() })
+    for (let index = 0; index < 5; index++) {
+      mediaOverlay.currentFragment.value = `ch.xhtml#s${index}`
+      await nextTick()
+    }
+    expect(frames).toHaveLength(1)
+    vi.restoreAllMocks()
   })
 })
