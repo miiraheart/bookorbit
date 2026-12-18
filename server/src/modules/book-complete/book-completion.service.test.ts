@@ -132,7 +132,12 @@ describe('BookCompletionService', () => {
   });
 
   it('follows only a job made from the requested EPUB, never one another build made from a different file', async () => {
-    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed', errorCode: null } });
+    const { service, repository, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 10,
+      job: { id: 'job-1', status: 'completed', errorCode: null },
+    });
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
     expect(repository.findLatestJob).toHaveBeenCalledWith(20, NOW, 9001);
@@ -455,7 +460,13 @@ describe('BookCompletionService', () => {
   });
 
   it('still follows and settles the job already running while the requester cannot sign in', async () => {
-    const { service, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed', errorCode: null }, user: null });
+    const { service, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 10,
+      job: { id: 'job-1', status: 'completed', errorCode: null },
+      user: null,
+    });
     rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });

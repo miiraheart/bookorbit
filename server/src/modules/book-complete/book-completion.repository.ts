@@ -165,7 +165,11 @@ export class BookCompletionRepository {
 
   /** The newest read-along job for the audiobook started since `since`: an older one is another story. */
   /** The newest job on the audiobook since then that reads this EPUB: one made from another EPUB is no proof of this request. */
-  async findLatestJob(audiobookBookId: number, since: Date, epubFileId: number): Promise<{ id: string; status: string; errorCode: string | null } | null> {
+  async findLatestJob(
+    audiobookBookId: number,
+    since: Date,
+    epubFileId: number,
+  ): Promise<{ id: string; status: string; errorCode: string | null } | null> {
     const [row] = await this.db
       .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status, errorCode: schema.readAloudJobs.errorCode })
       .from(schema.readAloudJobs)

@@ -71,7 +71,12 @@ describe('nextCompletionStep', () => {
       });
       expect(
         nextCompletionStep(
-          snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION, pairedEbookBookId: 10, job: { id: 'j', status: 'completed', errorCode: null } }),
+          snapshot({
+            ...onShelf,
+            linkSkip: LINK_SKIPPED_NO_PERMISSION,
+            pairedEbookBookId: 10,
+            job: { id: 'j', status: 'completed', errorCode: null },
+          }),
         ),
       ).toEqual({
         kind: 'settle',
@@ -117,7 +122,9 @@ describe('nextCompletionStep', () => {
 
     it('follows a read-along someone else started, whatever the requester may do', () => {
       expect(
-        nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, mayReadAlong: false, job: { id: 'j', status: 'processing', errorCode: null } })),
+        nextCompletionStep(
+          snapshot({ ...landed, linked: true, pairedEbookBookId: 10, mayReadAlong: false, job: { id: 'j', status: 'processing', errorCode: null } }),
+        ),
       ).toMatchObject({ kind: 'settle', state: 'building', jobId: 'j' });
     });
 
