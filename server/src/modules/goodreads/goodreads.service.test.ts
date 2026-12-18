@@ -53,6 +53,7 @@ function sourceRow(overrides: Partial<GoodreadsSourceRow> = {}): GoodreadsSource
     lastErrorMessage: null,
     lastErrorAt: null,
     syncRequestedAt: null,
+    readSyncConfirmedAt: null,
     addedAt: at,
     updatedAt: at,
     ...overrides,

@@ -91,6 +91,7 @@ function unsavedOwnSource(userId: number, now: Date): GoodreadsSourceRow {
     lastErrorMessage: null,
     lastErrorAt: null,
     syncRequestedAt: null,
+    readSyncConfirmedAt: null,
     addedAt: now,
     updatedAt: now,
   };
