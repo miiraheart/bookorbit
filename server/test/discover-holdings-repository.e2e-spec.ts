@@ -93,7 +93,7 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await copy('catchingFire', 'Catching Fire', { isbn13: `978${run}001` }, ['m4b']);
     await copy('noIds', 'Catching Fire', {}, ['epub']);
     await copy('gone', 'The Hunger Games', { goodreadsId: gid(13) }, ['epub'], 'missing');
-    await copy('audioWithBooklet', 'Mockingjay', {}, ['m4b', 'pdf@supplement']);
+    await copy('audioWithBooklet', 'Mockingjay', {}, ['m4b', 'pdf', 'aac@supplement']);
     const [group] = await ctx.db.insert(schema.bookLinkGroups).values({ leadBookId: null }).returning({ id: schema.bookLinkGroups.id });
     await ctx.db.insert(schema.bookLinks).values([ids.hungerEbook, ids.hungerLinked].map((bookId) => ({ bookId, groupId: group!.id })));
   });
