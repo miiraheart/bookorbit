@@ -187,10 +187,7 @@
     "methodName": "queueReadAlouds",
     "httpMethod": "POST",
     "path": "/books/generation/read-aloud",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -203,10 +200,7 @@
     "methodName": "previewStoryGuides",
     "httpMethod": "POST",
     "path": "/books/generation/story-guides/preview",
-    "permissions": [
-      "Permission.LibraryGenerateStoryGuide",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateStoryGuide", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -219,10 +213,7 @@
     "methodName": "queueStoryGuides",
     "httpMethod": "POST",
     "path": "/books/generation/story-guides",
-    "permissions": [
-      "Permission.LibraryGenerateStoryGuide",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateStoryGuide", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -287,9 +278,7 @@
     "methodName": "status",
     "httpMethod": "GET",
     "path": "/admin/community-ratings/backfill",
-    "permissions": [
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": ["Permission.ManageMetadataConfig"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -302,9 +291,7 @@
     "methodName": "sample",
     "httpMethod": "POST",
     "path": "/admin/community-ratings/backfill/sample",
-    "permissions": [
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": ["Permission.ManageMetadataConfig"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -317,9 +304,7 @@
     "methodName": "start",
     "httpMethod": "POST",
     "path": "/admin/community-ratings/backfill/start",
-    "permissions": [
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": ["Permission.ManageMetadataConfig"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -332,9 +317,7 @@
     "methodName": "stop",
     "httpMethod": "POST",
     "path": "/admin/community-ratings/backfill/stop",
-    "permissions": [
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": ["Permission.ManageMetadataConfig"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -347,10 +330,7 @@
     "methodName": "bookStates",
     "httpMethod": "GET",
     "path": "/read-aloud/book-states",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -363,10 +343,7 @@
     "methodName": "listPairs",
     "httpMethod": "GET",
     "path": "/read-aloud/pairs",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -379,10 +356,7 @@
     "methodName": "acceptExact",
     "httpMethod": "POST",
     "path": "/read-aloud/pairs/accept-exact",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -395,10 +369,7 @@
     "methodName": "candidates",
     "httpMethod": "GET",
     "path": "/books/:bookId/read-aloud/candidates",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -411,10 +382,7 @@
     "methodName": "pairedAudiobooks",
     "httpMethod": "GET",
     "path": "/books/:bookId/read-aloud/paired-audiobooks",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -427,10 +395,7 @@
     "methodName": "dismiss",
     "httpMethod": "POST",
     "path": "/books/:bookId/read-aloud/candidates/dismiss",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -443,10 +408,7 @@
     "methodName": "undismiss",
     "httpMethod": "POST",
     "path": "/books/:bookId/read-aloud/candidates/undismiss",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -459,10 +421,7 @@
     "methodName": "pair",
     "httpMethod": "PUT",
     "path": "/books/:bookId/read-aloud/pair",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -475,10 +434,7 @@
     "methodName": "unpair",
     "httpMethod": "DELETE",
     "path": "/books/:bookId/read-aloud/pair",
-    "permissions": [
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.DemoRestricted"
-    ],
+    "permissions": ["Permission.LibraryGenerateReadAloud", "Permission.DemoRestricted"],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
@@ -495,9 +451,7 @@
     "libraryAccess": [],
     "isPublic": true,
     "allowDefault": false,
-    "useGuards": [
-      "KoreaderAuthGuard"
-    ],
+    "useGuards": ["KoreaderAuthGuard"],
     "apiKey": "public"
   }
 ]
