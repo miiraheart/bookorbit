@@ -109,16 +109,17 @@ function run(steps: Step[]) {
 describe('comfort preset records', () => {
   it('matches the layered reference after every sequence of up to six steps', () => {
     let checked = 0
+    const mismatches: { steps: Step[]; got: unknown; want: unknown }[] = []
     for (let length = 1; length <= 6; length++) {
       for (const steps of sequences(length)) {
         const { state, model } = run(steps)
-        const label = JSON.stringify(steps)
-        expect(state.values, label).toEqual(model.values())
-        expect([...activePresets(state)].sort(), label).toEqual([...model.on].sort())
-        if (model.on.length === 0) expect(state.records, label).toEqual({})
+        const got = { values: state.values, on: [...activePresets(state)].sort(), leftover: model.on.length === 0 ? state.records : {} }
+        const want = { values: model.values(), on: [...model.on].sort(), leftover: {} }
+        if (JSON.stringify(got) !== JSON.stringify(want)) mismatches.push({ steps, got, want })
         checked++
       }
     }
+    expect(mismatches.slice(0, 3)).toEqual([])
     expect(checked).toBe(55986)
   })
 
