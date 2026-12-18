@@ -235,14 +235,12 @@ describe('MediaOverlayMiniPlayer', () => {
     wrapper.unmount()
   })
 
-  it('is wider from tablet width up, so the title still reads beside the five playback buttons', () => {
+  it('offers the whole book title on hover, since a long one is cut beside the playback buttons', () => {
     const mo = fakeOverlay()
-    player.start(mo, () => undefined, book)
+    player.start(mo, () => undefined, { ...book, title: 'The Seven Husbands of Evelyn Hugo' })
     const wrapper = mount(MediaOverlayMiniPlayer)
 
-    const outer = wrapper.get('[role="group"][aria-label="Playback"]').element.closest('.fixed')!
-    expect(outer.className).toContain('w-[min(480px,calc(100vw-16px))]')
-    expect(outer.className).toContain('sm:w-[min(560px,calc(100vw-16px))]')
+    expect(wrapper.get('[data-testid="narration-title"]').attributes('title')).toBe('The Seven Husbands of Evelyn Hugo')
     wrapper.unmount()
   })
 
