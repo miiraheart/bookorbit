@@ -122,10 +122,20 @@ export function useReaderLook(options: ReaderLookOptions) {
     if (readerState.state.value.fixedLayoutSpread !== previousSpread) await options.reopen()
   }
 
+  /**
+   * A change saved on the account from the open book (a preset): shown here at once, under whatever
+   * this book pins, the way the next book will open.
+   */
+  function applyAccountLook(patch: Partial<EpubReaderSettings>) {
+    bookSettings.updateDefaultSettings(patch)
+    shouldApplyStyles.value = effective().overrideBookFormatting || hasBookStyleKeys(bookSettings.bookDelta.value)
+    seedSaved()
+  }
+
   /** Footer mode is saved on the book only when the reader changes it, never by opening the book. */
   function saveFooterMode(mode: EpubReaderSettings['footerDisplayMode']) {
     if (mode !== effective().footerDisplayMode) bookSettings.updateBookSettings({ footerDisplayMode: mode })
   }
 
-  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, resetSettings, saveFooterMode }
+  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, applyAccountLook, resetSettings, saveFooterMode }
 }

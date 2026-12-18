@@ -575,7 +575,8 @@ describe('lyrics controls on a fixed layout book', () => {
       isFixedLayout: ref(fixedLayout),
       updateLook: vi.fn<() => void>(),
       updateComfort: vi.fn<() => void>(),
-      applyPreset: vi.fn<() => void>(),
+      activePresets: computed(() => []),
+      togglePreset: vi.fn<() => Promise<void>>(async () => {}),
     })
   }
 

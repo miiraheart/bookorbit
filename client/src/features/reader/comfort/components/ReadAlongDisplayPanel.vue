@@ -97,7 +97,7 @@ function setFlow(value: string) {
       :look="state"
       @update-comfort="controller.updateComfort"
       @update-look="look"
-      @preset="controller.applyPreset"
+      @preset="controller.togglePreset"
     />
   </div>
 </template>

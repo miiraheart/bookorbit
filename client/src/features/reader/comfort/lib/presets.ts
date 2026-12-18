@@ -9,7 +9,7 @@ import {
 
 export type { ComfortPresetId }
 
-/** Look values land on the book like any other change; comfort values on the account. */
+/** What a preset writes into the account defaults; see `useComfortPresets` for how it is turned off. */
 export interface ComfortPreset {
   look: Partial<EpubReaderSettings>
   comfort: Partial<EpubComfortSettings>

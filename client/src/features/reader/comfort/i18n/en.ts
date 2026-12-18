@@ -18,7 +18,8 @@ export const EN = {
     dyslexiaHint: 'OpenDyslexic, larger text, extra spacing, left aligned',
     adhd: 'ADHD focus',
     adhdHint: 'Atkinson Hyperlegible, paragraph focus, bold word starts',
-    applied: '{name} applied',
+    turnedOn: '{name} turned on',
+    turnedOff: '{name} turned off',
   },
   aids: {
     title: 'Reading aids',

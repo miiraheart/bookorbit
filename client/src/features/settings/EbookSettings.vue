@@ -21,7 +21,7 @@ import { useReaderDefaultSettings } from '@/features/reader/shared/composables/u
 import { useCustomFonts } from '@/features/reader/epub/composables/useCustomFonts'
 import { allBuiltInThemes, type Theme } from '@/features/reader/epub/constants/themes'
 import { customThemeToTheme, themeSelection } from '@/features/reader/comfort/lib/custom-themes'
-import { comfortPreset, type ComfortPresetId } from '@/features/reader/comfort/lib/presets'
+import { useComfortPresets } from '@/features/reader/comfort/composables/useComfortPresets'
 import { pickComfort } from '@/features/reader/comfort/lib/pick-comfort'
 import { useComfortI18n } from '@/features/reader/comfort/i18n'
 import ComfortAidsSettings from '@/features/reader/comfort/components/ComfortAidsSettings.vue'
@@ -64,7 +64,7 @@ const wordSpacingInputId = `ebook-word-spacing-${useId()}`
 const textIndentSourceId = `ebook-text-indent-source-${useId()}`
 const textIndentInputId = `ebook-text-indent-${useId()}`
 
-const { effective, load, update, reset } = useReaderDefaultSettings<EpubReaderSettings>('epub')
+const { effective, load, refresh, update, reset } = useReaderDefaultSettings<EpubReaderSettings>('epub')
 
 const customFonts = useCustomFonts()
 const { ct } = useComfortI18n()
@@ -133,10 +133,7 @@ function setGap(event: Event) {
   update({ gap: inputNumber(event) })
 }
 
-function applyPreset(id: ComfortPresetId) {
-  const preset = comfortPreset(id, effective.value)
-  update({ ...preset.look, ...preset.comfort })
-}
+const presets = useComfortPresets({ current: () => effective.value, refresh: () => refresh(false), write: update })
 
 const customFontOptions = computed(() =>
   customFonts.families.value.map((f) => ({
@@ -603,7 +600,7 @@ function setFixedLayoutSpreadNone() {
     <div class="mb-6">
       <p class="settings-group-label">{{ ct('aids.title') }}</p>
       <div class="border border-border rounded-lg overflow-hidden bg-card px-4 py-3.5 md:px-5 md:py-4" data-testid="ebook-comfort-settings">
-        <ComfortAidsSettings :comfort="comfort" :look="effective" @update-comfort="updateComfort" @update-look="update" @preset="applyPreset" />
+        <ComfortAidsSettings :comfort="comfort" :look="effective" @update-comfort="updateComfort" @update-look="update" @preset="presets.toggle" />
       </div>
     </div>
 

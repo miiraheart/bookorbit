@@ -1,6 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { toast } from 'vue-sonner'
 import type { EpubComfortSettings, EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import type { ApplyReaderStateOptions, ReaderState, useReaderState } from '../../epub/composables/useReaderState'
@@ -11,8 +10,7 @@ import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
 import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
-import { comfortPreset, type ComfortPresetId } from '../lib/presets'
-import { useComfortI18n } from '../i18n'
+import { useComfortPresets } from './useComfortPresets'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
@@ -35,6 +33,8 @@ export interface ReaderComfortOptions {
   mediaActiveClass: Readonly<Ref<string | null>>
   /** Saves a look change on the book, as the settings panel does. */
   applyLook: (partial: Partial<ReaderState>) => void
+  /** Saves a change on the account and shows it on the open book (a preset). */
+  applyAccountLook: (patch: Partial<EpubReaderSettings>) => void
   /** Draws the saved highlights again after the chapter text was rewrapped. */
   redrawAnnotations: () => void
   /** Lays the renderer out again with `rendererOptions()`. */
@@ -52,7 +52,6 @@ const RATE_SAVE_DELAY_MS = 800
 /** Read-along and reading-comfort wiring for the EPUB reader. */
 export function useReaderComfort(options: ReaderComfortOptions) {
   const { readerState, mediaOverlay } = options
-  const { ct } = useComfortI18n()
 
   const comfort = computed(() => pickComfort(options.bookSettings.effective.value as EpubReaderSettings))
   /** A fixed-layout book hides the switches of the aids that reflow text, so none of them applies there. */
@@ -260,12 +259,11 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     aids.onRelocate(range)
   }
 
-  function applyPreset(id: ComfortPresetId) {
-    const preset = comfortPreset(id, readerState.state.value)
-    options.applyLook(preset.look as Partial<ReaderState>)
-    updateComfort(preset.comfort)
-    toast.success(ct('presets.applied', { name: ct(id === 'dyslexia' ? 'presets.dyslexia' : 'presets.adhd') }))
-  }
+  const presets = useComfortPresets({
+    current: () => options.bookSettings.accountDefaults.value as EpubReaderSettings,
+    refresh: options.bookSettings.refreshDefaults,
+    write: options.applyAccountLook,
+  })
 
   const lyricsActive = computed(() => mediaOverlay.isActive.value && comfort.value.readAlongLyrics && !options.isFixedLayout.value)
   const showBackToNarration = computed(() => follow.paused.value && following() && !lyricsActive.value)
@@ -279,7 +277,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       isFixedLayout: options.isFixedLayout,
       updateLook: options.applyLook,
       updateComfort,
-      applyPreset,
+      activePresets: presets.active,
+      togglePreset: presets.toggle,
     })
   })
   onUnmounted(() => {
@@ -293,7 +292,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   return {
     comfort,
     updateComfort,
-    applyPreset,
+    activePresets: presets.active,
+    togglePreset: presets.toggle,
     rendererFlow,
     rendererOptions,
     beforeNarration,

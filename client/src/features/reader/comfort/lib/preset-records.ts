@@ -64,11 +64,14 @@ function nextHolder(records: PresetRecords, id: ComfortPresetId, key: string): C
 
 /**
  * A key is still the preset's when the defaults hold its value, or when the next preset on that key
- * took over from exactly its value (no edit came in between).
+ * took over from exactly its value (no edit came in between). Only keys the preset changed count: a
+ * value it set that was already there says nothing. A preset that changed nothing stays on until
+ * turned off.
  */
 function holdsAny(state: PresetState, id: ComfortPresetId): boolean {
-  const record = state.records[id]!
-  return Object.entries(record.keys).some(([key, { set }]) => {
+  const changed = Object.entries(state.records[id]!.keys).filter(([, { before, set }]) => before !== set)
+  if (changed.length === 0) return true
+  return changed.some(([key, { set }]) => {
     if (state.values[key] === set) return true
     const next = nextHolder(state.records, id, key)
     return next !== undefined && state.records[next]!.keys[key]!.before === set

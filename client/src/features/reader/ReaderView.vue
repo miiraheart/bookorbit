@@ -1007,6 +1007,7 @@ const readerComfort = useReaderComfort({
   mediaActiveClass,
   redrawAnnotations,
   applyLook: (partial) => void applyUpdate(partial),
+  applyAccountLook: look.applyAccountLook,
   reapplyRenderer,
   goTo: (target) => goTo(target),
   speech: {
@@ -1478,7 +1479,7 @@ onUnmounted(() => {
             :comfort="readerComfort.comfort.value"
             :has-read-along="isMediaOverlayAvailable"
             @update-comfort="readerComfort.updateComfort"
-            @preset="readerComfort.applyPreset"
+            @preset="readerComfort.togglePreset"
             @update="applyUpdate"
             @reset="resetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"

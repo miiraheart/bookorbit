@@ -66,6 +66,37 @@ afterEach(() => {
   localStorage.clear()
 })
 
+describe('account look changes made from the open book', () => {
+  it('shows them on the open book at once, and saves them on the account, not on the book', async () => {
+    saved({ overrideBookFormatting: true })
+    const reader = await open()
+    reader.look.applyAccountLook({ fontFamily: 'Georgia, serif', lineHeight: 1.9 })
+    expect(reader.state.state.value).toMatchObject({ fontFamily: 'Georgia, serif', lineHeight: 1.9 })
+    expect(reader.page()).toContain('Georgia, serif')
+    expect(savedBookDelta()).toBeNull()
+    expect(JSON.parse(localStorage.getItem('reader:u1:default:epub')!)).toMatchObject({ fontFamily: 'Georgia, serif', lineHeight: 1.9 })
+    reader.close()
+  })
+
+  it('leaves a value this book pins as it is', async () => {
+    saved({ overrideBookFormatting: true }, { fontSize: 28 })
+    const reader = await open()
+    reader.look.applyAccountLook({ fontSize: 20, lineHeight: 1.9 })
+    expect(reader.state.state.value).toMatchObject({ fontSize: 28, lineHeight: 1.9 })
+    expect(savedBookDelta()).toEqual({ fontSize: 28 })
+    reader.close()
+  })
+
+  it('reads a newer account copy saved by another tab', async () => {
+    saved({})
+    const reader = await open()
+    localStorage.setItem('reader:u1:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, fontSize: 23 }))
+    await reader.settings.refreshDefaults()
+    expect(reader.settings.effective.value.fontSize).toBe(23)
+    reader.close()
+  })
+})
+
 describe('the reader keeps the account dark mode whatever "keep book formatting" says', () => {
   it('opens a book that keeps its formatting dark, with the book typography and the dark page', async () => {
     saved({ isDark: true, overrideBookFormatting: false })

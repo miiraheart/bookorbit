@@ -187,6 +187,22 @@ describe('comfort preset records', () => {
     expect(pruned).toEqual({ values: {}, records: { adhd: null } })
   })
 
+  it('does not count a value the preset set that was already there as a sign it is still on', () => {
+    const { state } = run([{ on: 'adhd' }])
+    const replaced: PresetState = { ...state, values: { ...START } }
+    expect(START.fontWeight).toBe(state.values.fontWeight)
+    expect(activePresets(replaced)).toEqual([])
+  })
+
+  it('keeps a preset that changed nothing on until it is turned off', () => {
+    const values = presetValues('adhd', START)
+    const alreadyThere: PresetState = { values: { ...START, ...values }, records: {} }
+    const on = apply(alreadyThere, turnPresetOn(alreadyThere, 'adhd', values))
+    expect(activePresets(on)).toEqual(['adhd'])
+    expect(prunePresets(on)).toEqual({ values: {}, records: {} })
+    expect(apply(on, turnPresetOff(on, 'adhd'))).toEqual(alreadyThere)
+  })
+
   it('keeps a preset on while a later one covers every value it set', () => {
     const { state } = run([{ on: 'adhd' }, { on: 'dyslexia' }])
     expect(activePresets(state)).toEqual(['adhd', 'dyslexia'])

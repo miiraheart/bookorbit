@@ -19,7 +19,8 @@ export const FR: typeof EN = {
     dyslexiaHint: 'OpenDyslexic, texte plus grand, espacement accru, aligné à gauche',
     adhd: 'Concentration TDAH',
     adhdHint: 'Atkinson Hyperlegible, focus sur le paragraphe, début des mots en gras',
-    applied: 'Réglage « {name} » appliqué',
+    turnedOn: 'Réglage « {name} » activé',
+    turnedOff: 'Réglage « {name} » désactivé',
   },
   aids: {
     title: 'Aides à la lecture',

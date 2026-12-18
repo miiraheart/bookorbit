@@ -45,7 +45,8 @@ describe('read-along mini player display settings', () => {
       isFixedLayout: ref(false),
       updateLook,
       updateComfort,
-      applyPreset: vi.fn<() => void>(),
+      activePresets: computed(() => []),
+      togglePreset: vi.fn<() => Promise<void>>(async () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -83,7 +84,8 @@ describe('read-along mini player display settings', () => {
       isFixedLayout: ref(false),
       updateLook: vi.fn<() => void>(),
       updateComfort,
-      applyPreset: vi.fn<() => void>(),
+      activePresets: computed(() => []),
+      togglePreset: vi.fn<() => Promise<void>>(async () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
