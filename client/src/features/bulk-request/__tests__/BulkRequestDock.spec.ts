@@ -159,4 +159,20 @@ describe('BulkRequestDock', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
+
+  it('says a batch cancelled from the Jobs page was cancelled, not stopped at the download limit', async () => {
+    mockCreate.mockResolvedValue(batch('queued'))
+    mockFetch.mockResolvedValue({ ...batch('done'), stoppedReason: 'cancelled' })
+    const { wrapper } = setup()
+    await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
+    await wrapper.find('[data-testid="bulk-action-ebook"]').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+
+    const stopped = document.body.querySelector('[data-testid="bulk-result-stopped"]')!
+    expect(stopped.textContent?.trim()).toBe(t('bulkRequest.sheet.cancelled'))
+    expect(stopped.className).not.toContain('text-destructive')
+    wrapper.unmount()
+  })
 })

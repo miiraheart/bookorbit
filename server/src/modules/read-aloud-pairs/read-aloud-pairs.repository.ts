@@ -86,7 +86,15 @@ export function pickFileByHash(
 export class ReadAloudPairsRepository {
   private readonly logger = new Logger(ReadAloudPairsRepository.name);
 
+  private readonly writeListeners = new Set<() => void>();
+
   constructor(@Inject(DB) private readonly db: Db) {}
+
+  /** Called after each committed write that changed the store, whichever module made it. */
+  onWrite(listener: () => void): () => void {
+    this.writeListeners.add(listener);
+    return () => this.writeListeners.delete(listener);
+  }
 
   async read(): Promise<ReadAlongPairsStore> {
     const startedAt = Date.now();
@@ -104,18 +112,23 @@ export class ReadAloudPairsRepository {
   /** Read-modify-write under an advisory lock, which also covers the first write when the row does not exist yet. */
   async update<T>(apply: (store: ReadAlongPairsStore, tx: PairsTx) => T | Promise<T>): Promise<T> {
     const startedAt = Date.now();
-    return this.db.transaction(async (tx) => {
+    let changed = false;
+    const result = await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${READ_ALOUD_PAIRS_SETTING_KEY})::bigint)`);
       const row = await tx.query.appSettings.findFirst({ where: eq(schema.appSettings.key, READ_ALOUD_PAIRS_SETTING_KEY) });
       const store = this.parse(row?.value, 'update', startedAt);
-      const result = await apply(store, tx);
+      const before = serializeReadAlongPairsStore(store);
+      const applied = await apply(store, tx);
       const value = serializeReadAlongPairsStore(store);
+      changed = serializeReadAlongPairsStore(parseReadAlongPairsStore(value)) !== before;
       await tx
         .insert(schema.appSettings)
         .values({ key: READ_ALOUD_PAIRS_SETTING_KEY, value })
         .onConflictDoUpdate({ target: schema.appSettings.key, set: { value } });
-      return result;
+      return applied;
     });
+    if (changed) for (const listener of this.writeListeners) listener();
+    return result;
   }
 
   private parse(raw: string | null | undefined, phase: 'read' | 'update', startedAt: number): ReadAlongPairsStore {

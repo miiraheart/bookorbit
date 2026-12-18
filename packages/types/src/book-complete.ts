@@ -52,7 +52,8 @@ export interface CreateBulkRequestPayload {
 }
 
 /** Why one half of a book was not asked for. */
-export const BULK_SKIP_REASONS = ["owned", "possiblyOwned", "requested", "selfServeLimit"] as const;
+/** `cancelled`: the batch was cancelled from the Jobs area before this book was reached. */
+export const BULK_SKIP_REASONS = ["owned", "possiblyOwned", "requested", "selfServeLimit", "cancelled"] as const;
 export type BulkSkipReason = (typeof BULK_SKIP_REASONS)[number];
 
 export interface BulkRequestHalfResult {
@@ -68,6 +69,13 @@ export interface BulkRequestHalfResult {
   /** A failure's own words. */
   message: string | null;
 }
+
+/**
+ * A batch as a run on the Jobs page. `failed`: stopped early at the self-serve limit. `cancelled`: a
+ * person cancelled it; books already asked for keep their requests.
+ */
+export const BULK_BATCH_STATUSES = ["queued", "running", "completed", "failed", "cancelled"] as const;
+export type BulkBatchStatus = (typeof BULK_BATCH_STATUSES)[number];
 
 export const BULK_ITEM_STATUSES = ["queued", "running", "done"] as const;
 export type BulkItemStatus = (typeof BULK_ITEM_STATUSES)[number];
@@ -90,11 +98,11 @@ export interface BulkRequestBatch {
   stoppedReason: BulkSkipReason | null;
 }
 
-/** Where one book's "complete" stands. Terminal: ready, attention, failed. */
-export const BOOK_COMPLETION_STATES = ["waiting", "linking", "pairing", "building", "review", "ready", "attention", "failed"] as const;
+/** Where one book's "complete" stands. Terminal: ready, attention, failed, cancelled (stopped by a person; its requests stay). */
+export const BOOK_COMPLETION_STATES = ["waiting", "linking", "pairing", "building", "review", "ready", "attention", "failed", "cancelled"] as const;
 export type BookCompletionState = (typeof BOOK_COMPLETION_STATES)[number];
 
-export const BOOK_COMPLETION_TERMINAL_STATES: readonly BookCompletionState[] = ["ready", "attention", "failed"];
+export const BOOK_COMPLETION_TERMINAL_STATES: readonly BookCompletionState[] = ["ready", "attention", "failed", "cancelled"];
 
 export const READ_ALONG_PROGRESS = ["none", "queued", "building", "review", "ready", "failed"] as const;
 export type ReadAlongProgress = (typeof READ_ALONG_PROGRESS)[number];

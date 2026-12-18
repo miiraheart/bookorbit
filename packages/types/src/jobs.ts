@@ -25,6 +25,10 @@ export const JOB_TYPES = [
   "bulk-run",
   "story-guide-import",
   "storygraph-sync",
+  "book-complete",
+  "bulk-request",
+  "read-along-states",
+  "read-along-auto-build",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 

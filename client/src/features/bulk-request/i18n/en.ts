@@ -28,6 +28,7 @@ export const EN = {
     progress: '{done} of {total} done',
     finished: 'All done',
     stopped: 'Stopped early: too many downloads are in flight. Finish or cancel some, then ask again.',
+    cancelled: 'Cancelled. Books already asked for keep their requests.',
     queued: 'Waiting',
     running: 'Asking now',
     seeProgress: 'See progress on the requests page',
@@ -49,6 +50,7 @@ export const EN = {
     possiblyOwned: 'May already be in your library',
     requested: 'Already requested',
     selfServeLimit: 'Not asked: too many downloads in flight',
+    cancelled: 'Not asked: the bulk request was cancelled',
   },
   openRequest: 'Open request',
   openBook: 'Open book',
@@ -76,6 +78,7 @@ export const EN = {
       ready: 'Ready',
       attention: 'Needs you',
       failed: 'Stopped',
+      cancelled: 'Cancelled',
     },
     progress: {
       none: 'Not started',
