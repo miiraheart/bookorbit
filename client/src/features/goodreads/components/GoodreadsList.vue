@@ -35,6 +35,7 @@ function handleRequest(row: GoodreadsShelfRow, kind: BookRequestMediaKind) {
         :selected="page.selectedKeys.has(row.key)"
         @update:shown-id="handleShown(row, $event)"
         @action="library.handleBookAction"
+        @update:book="library.handleTableBookUpdate"
         @select="page.handleToggleRow(row.key)"
         @toggle="page.handleToggleRow(row.key)"
         @copies="library.openOwnedSheet(row)"

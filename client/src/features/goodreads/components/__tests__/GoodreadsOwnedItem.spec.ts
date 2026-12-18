@@ -201,6 +201,13 @@ describe('GoodreadsOwnedItem', () => {
     expect(wrapper.findComponent(BookCoverCard).exists()).toBe(false)
   })
 
+  it('passes an inline rating edit from the list row up to the page, as the grid card does', async () => {
+    const shown = card(2611, [file('epub')])
+    const { wrapper } = mountItem({ cards: [shown], variant: 'list' })
+    wrapper.findComponent(BookListRow).vm.$emit('update:book', { ...shown, rating: 4 })
+    expect(wrapper.emitted('update:book')).toEqual([[{ ...shown, rating: 4 }]])
+  })
+
   it('links the Details chip to the full details of the shown copy, and follows a switch', async () => {
     const { wrapper } = mountItem({ cards: [audiobook(), ebook()] })
     const details = () => wrapper.find('[data-testid="goodreads-owned-details"]')
