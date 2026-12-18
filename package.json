@@ -32,6 +32,7 @@
     "lint:fix": "pnpm --filter server lint:fix && pnpm --filter client lint:fix",
     "format": "pnpm --filter server format && pnpm --filter client format",
     "format:check": "pnpm --filter server format:check && pnpm --filter client format:check",
+    "check:duplicates": "jscpd",
     "test": "pnpm run test:charts && pnpm run test:pr-policy && pnpm run test:worker && pnpm run test:server && pnpm run test:client",
     "test:charts": "node --test scripts/chart-kit/*.test.mjs scripts/growth/*.test.mjs scripts/crowdin-stats/generate.test.mjs scripts/commit-activity/generate.test.mjs",
     "test:pr-policy": "node --test scripts/validate-locale-pr.test.mjs scripts/stale-prs/*.test.mjs scripts/koreader/*.test.mjs",
