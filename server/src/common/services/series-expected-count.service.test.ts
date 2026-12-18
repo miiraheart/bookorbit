@@ -1,6 +1,7 @@
 import { MetadataProviderKey, type MetadataCandidate } from '@bookorbit/types';
 
-import { EMBEDDED_SERIES_TOTAL_SOURCE, MANUAL_SERIES_TOTAL_SOURCE, SeriesExpectedCountService } from './series-expected-count.service';
+import { MANUAL_SERIES_TOTAL_SOURCE } from '../utils/series-total-books.utils';
+import { EMBEDDED_SERIES_TOTAL_SOURCE, SeriesExpectedCountService } from './series-expected-count.service';
 import { normalizeMetadataText, normalizeMetadataTextKey } from '../utils/metadata-text-normalize.utils';
 
 function makeSeriesIdentity(ids: Record<string, number>) {

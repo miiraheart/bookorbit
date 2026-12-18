@@ -31,6 +31,7 @@ function page(change: Partial<AiJobPageRow> = {}): AiJobPageRow {
     models: null,
     requestedBy: builder.id,
     costMicros: 2_500_000,
+    estimate: null,
     createdAt: new Date('2026-11-15T10:00:00.000Z'),
     startedAt: null,
     pausedAt: null,
@@ -100,6 +101,26 @@ describe('StoryGuideJobSource', () => {
     expect(row).toMatchObject({ nativeId: JOB_ID, key: page().key, item: { status: 'queued', position: 3, total: null, cost: null, kind: 'build' } });
     const [managed] = await source.list(query, viewerOf(manager, true));
     expect(managed?.item.cost).toBe(2.5);
+  });
+
+  it('shows managers what a build was estimated to cost beside what it spent', async () => {
+    const { source, jobs } = makeSource();
+    const paused = page({
+      status: 'paused',
+      reason: 'over-estimate',
+      costMicros: 2_450_108,
+      estimate: { cost: 0.7332, words: 256_724, minutes: null },
+    });
+    jobs.pageForJobs.mockResolvedValue([
+      paused,
+      page({ id: 'b2c3d4e5-0000-4000-8000-000000000002', estimate: { cost: null, words: 9, minutes: null } }),
+    ]);
+    const query = { view: 'queue' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
+    const [managed, unpriced] = await source.list(query, viewerOf(manager, true));
+    expect(managed?.item).toMatchObject({ cost: 2.450108, extra: { estimate: 0.7332 } });
+    expect(unpriced?.item.extra).toBeNull();
+    const [reader] = await source.list(query, viewerOf(builder));
+    expect(reader?.item).toMatchObject({ cost: null, extra: null });
   });
 
   it('gives no position to a running build and keeps its counted total', async () => {

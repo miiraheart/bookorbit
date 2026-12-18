@@ -416,7 +416,7 @@ function variantUpdateFor(variants: FontVariant[]): Partial<ReaderState> {
   const saved: FontVariant = { weight: props.state.fontWeight, style: props.state.fontStyle }
   if (variants.some((variant) => isSameVariant(variant, saved))) return {}
 
-  const fallback = closestVariant(variants, currentVariant.value)
+  const fallback = closestVariant(variants, saved)
   return fallback ? { fontWeight: fallback.weight, fontStyle: fallback.style } : {}
 }
 

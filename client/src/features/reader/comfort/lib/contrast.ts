@@ -47,9 +47,14 @@ export function blend(color: string, base: string, alpha: number): string {
     .join('')}`
 }
 
+/** An alpha as `rgba` writes it, so a check made on it is a check of what the page is given. */
+export function cssAlpha(alpha: number): number {
+  return Math.round(alpha * 1000) / 1000
+}
+
 export function rgba(color: string, alpha: number): string {
   const [r, g, b] = channels(color)
-  return `rgba(${r}, ${g}, ${b}, ${Math.round(alpha * 1000) / 1000})`
+  return `rgba(${r}, ${g}, ${b}, ${cssAlpha(alpha)})`
 }
 
 /**
