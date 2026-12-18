@@ -26,7 +26,7 @@ function handleError() {
 </script>
 
 <template>
-  <div v-if="failed" :class="['relative overflow-hidden', props.class]" role="img" :aria-label="props.alt ?? ''">
+  <div v-if="failed" :class="['relative aspect-[2/3] overflow-hidden', props.class]" role="img" :aria-label="props.alt ?? ''">
     <BookCoverPlaceholder :title="props.alt || null" :seed="String(props.bookId)" />
   </div>
   <img v-else :src="src" :class="props.class" :alt="props.alt ?? ''" loading="lazy" @error="handleError" />

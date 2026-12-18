@@ -16,6 +16,14 @@ describe('BookCoverImage', () => {
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['h-12', 'w-8']))
   })
 
+  it('keeps a cover shape when the caller sets only a height, as the table hover preview does', async () => {
+    const wrapper = mount(BookCoverImage, { props: { bookId: 42, type: 'cover', class: 'h-[240px] w-auto' } })
+
+    await wrapper.get('img').trigger('error')
+
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['aspect-[2/3]', 'h-[240px]', 'w-auto']))
+  })
+
   it('tries again when the book or its cover version changes', async () => {
     const wrapper = mount(BookCoverImage, { props: { bookId: 42, version: 1 } })
     await wrapper.get('img').trigger('error')
