@@ -180,6 +180,37 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-hero-request-audiobook"]').exists()).toBe(false)
   })
 
+  it('asks for a store book with no Goodreads book by its ISBN, from the hero and from its card; a title-only winner still only searches', async () => {
+    const apple = discoverItem('t:abc', {
+      goodreadsId: null,
+      matched: false,
+      providerKey: null,
+      isbn13: '9782017349563',
+      title: 'Fury Bound',
+      authors: ['A. Writer'],
+      language: 'fr',
+    })
+    const winner = discoverItem('t:def', { goodreadsId: null, matched: false, providerKey: null, title: 'Un printemps de sang' })
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        hero: [{ reason: 'top-week', params: { rank: 1 }, item: apple }],
+        shelves: [{ ...tabPage().shelves[4], items: [apple, winner, discoverItem('1001'), discoverItem('1003')] }],
+      }),
+    )
+    const { wrapper } = await render()
+    await wrapper.find('[data-testid="discover-hero-request-ebook"]').trigger('click')
+    await flushPromises()
+    expect(mocks.request).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 't:abc', isbn13: '9782017349563', providerKey: null }),
+      'fr',
+      'ebook',
+      false,
+    )
+    const [appleCard, winnerCard] = wrapper.findAll('[data-testid="discover-card"]')
+    expect(appleCard!.text()).toContain('Request ebook')
+    expect(winnerCard!.text()).not.toContain('Request ebook')
+  })
+
   it('offers to open the request a press joined', async () => {
     mocks.request.mockResolvedValue({ request: { id: 151, status: 'pending' }, subscribed: true })
     const { wrapper, router } = await render()

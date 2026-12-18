@@ -11,14 +11,17 @@ import {
 
 import { mergeRequests } from '../author-works/author-works-rows';
 import { bareTitle, type ItemOwnership } from './discover-rows';
-import type { StoredDiscoverItem } from './discover.repository';
+import { DISCOVER_SOURCE_TITLE, type StoredDiscoverItem } from './discover.repository';
 
 export interface AvailabilityIndex {
   goodreadsId: string;
   mediaKind: BookRequestMediaKind;
 }
 
-/** Two questions per book, one per medium, in the book's own language. */
+/**
+ * Two questions per book, one per medium, in the book's own language. A book a store listed by ISBN,
+ * with no Goodreads book, is asked about by that ISBN, title and author: the way it is requested.
+ */
 export function availabilityQueries(items: readonly StoredDiscoverItem[]): { index: AvailabilityIndex[]; queries: BookRequestAvailabilityQuery[] } {
   const index: AvailabilityIndex[] = [];
   const queries: BookRequestAvailabilityQuery[] = [];
@@ -28,10 +31,10 @@ export function availabilityQueries(items: readonly StoredDiscoverItem[]): { ind
       queries.push({
         title: bareTitle(item.title),
         author: item.authors[0] ?? null,
-        isbn13: null,
         mediaKind,
-        providerKey: GOODREADS_PROVIDER_KEY,
-        providerId: item.goodreadsId,
+        ...(item.source === DISCOVER_SOURCE_TITLE
+          ? { isbn13: item.frIsbn13, providerKey: null, providerId: null }
+          : { isbn13: null, providerKey: GOODREADS_PROVIDER_KEY, providerId: item.goodreadsId }),
         language: item.language,
       });
     }

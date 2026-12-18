@@ -141,6 +141,7 @@ export class DiscoverRepository {
               language: feed.language,
               languages: filterLanguage ? [filterLanguage] : [],
               genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
+              frIsbn13: book.isbn13 ?? null,
               updatedAt: now,
             })),
           )
@@ -157,6 +158,7 @@ export class DiscoverRepository {
               language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
+              frIsbn13: sql`coalesce(excluded.fr_isbn13, ${discoverItems.frIsbn13})`,
               updatedAt: now,
             },
           })

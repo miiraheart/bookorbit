@@ -12,7 +12,7 @@ import { useDiscoverBulk } from '../composables/useDiscoverBulk'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { searchFor } from '../composables/useDiscoverSheet'
-import { heldBookId } from '../lib/discoverItem'
+import { canRequestItem, heldBookId } from '../lib/discoverItem'
 import { alsoNote, awardYearRole, itemBadge } from '../lib/discoverLabels'
 import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import DiscoverOwnershipBadge from './DiscoverOwnershipBadge.vue'
@@ -34,6 +34,7 @@ const bulk = useDiscoverBulk()
 const selecting = computed(() => bulk?.selection.selecting.value ?? false)
 const selected = computed(() => bulk?.selection.isSelected(props.item.key) ?? false)
 const owned = computed(() => props.item.bookIds.length > 0)
+const requestable = computed(() => canRequestItem(props.item))
 const nextUpBookId = computed(() => heldBookId(props.item))
 const badge = computed(() => (props.hideRank && !props.item.award ? null : itemBadge(dt, props.item)))
 const also = computed(() => alsoNote(dt, props.item))
@@ -59,13 +60,13 @@ function handleQuickHide() {
 </script>
 
 <template>
-  <BulkSelectable :selecting="selecting" :selected="selected" :title="item.title" @toggle="handleToggle">
+  <BulkSelectable :selecting="selecting && requestable" :selected="selected" :title="item.title" @toggle="handleToggle">
     <div class="flex min-w-0 flex-col gap-1" data-testid="discover-card">
       <GoodreadsRemoteCard
         plain
         show-label
         :row="item"
-        :can-request="canRequest && !owned && item.matched"
+        :can-request="canRequest && !owned && requestable"
         :busy="busy"
         @open="handleOpen"
         @request="handleRequest"

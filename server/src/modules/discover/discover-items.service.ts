@@ -40,7 +40,7 @@ export class DiscoverItemsService {
     const all = [...new Map(items.map((item) => [item.id, item])).values()];
     if (all.length === 0) return { toItem: (pick) => toDiscoverItem(pick, [], NO_OWNERSHIP, null, new Map(), french), cards: [] };
     const shown = all.filter((item) => item.source !== DISCOVER_SOURCE_TITLE);
-    const { index, queries } = availabilityQueries(shown);
+    const { index, queries } = availabilityQueries(all.filter((item) => item.source !== DISCOVER_SOURCE_TITLE || item.frIsbn13));
     const [answers, snapshot, ownRequests, appearances, lists, sameWork, checking] = await Promise.all([
       this.requests.checkAvailability(queries, user),
       this.goodreads.findSnapshot(user.id),
