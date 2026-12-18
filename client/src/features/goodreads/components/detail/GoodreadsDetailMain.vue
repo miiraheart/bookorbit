@@ -11,6 +11,7 @@ import { bookFormatEntries } from '@/features/book/lib/book-formats'
 import { formatDate } from '@/i18n/formatters'
 import { GOODREADS_MESSAGE_ROOT, goodreadsShelfLabel } from '../../i18n'
 import { titleWithoutSeries } from '../../lib/related'
+import RecommendedBooksRow from '@/features/book/components/detail/RecommendedBooksRow.vue'
 
 /** The centre column of a Goodreads book page, laid out like the library's Details tab. */
 const props = defineProps<{
@@ -35,6 +36,17 @@ const title = computed(() => props.candidate?.title ?? titleWithoutSeries(props.
 const authors = computed(() => (props.candidate?.authors?.length ? props.candidate.authors : props.row.authors).join(', '))
 const safeDescription = useSafeHtml(() => props.candidate?.description)
 const genres = computed(() => props.candidate?.genres?.slice(0, 10) ?? [])
+/** Its library copy's neighbours when the library holds it, else library books near what is known of it. */
+const libraryCopyId = computed(() => props.row.bookIds[0] ?? null)
+const outsideBook = computed(() =>
+  libraryCopyId.value === null
+    ? {
+        title: title.value,
+        authors: props.candidate?.authors?.length ? props.candidate.authors : props.row.authors,
+        genres: props.candidate?.genres ?? [],
+      }
+    : null,
+)
 const formats = computed(() => bookFormatEntries(props.cards.flatMap((card) => card.files)))
 const readOn = computed(() => (props.row.readAt ? gt('readOn', { date: formatDate(new Date(props.row.readAt), { dateStyle: 'medium' }) }) : null))
 
@@ -53,9 +65,13 @@ function toggleDescription() {
       <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <p v-if="authors" class="text-sm">
           <span class="text-muted-foreground">{{ gt('detail.by') }}</span>
-          <RouterLink v-if="authorTo" :to="authorTo" class="ml-1 font-medium text-primary hover:underline" data-testid="goodreads-detail-author-link">{{
-            authors
-          }}</RouterLink>
+          <RouterLink
+            v-if="authorTo"
+            :to="authorTo"
+            class="ml-1 font-medium text-primary hover:underline"
+            data-testid="goodreads-detail-author-link"
+            >{{ authors }}</RouterLink
+          >
           <span v-else class="ml-1 font-medium text-foreground">{{ authors }}</span>
         </p>
         <template v-if="seriesLabel">
@@ -65,7 +81,12 @@ function toggleDescription() {
       </div>
       <div class="mt-2.5 flex flex-wrap items-center gap-2">
         <span v-if="row.rating" class="flex items-center gap-0.5" :aria-label="gt('rating', { rating: row.rating })">
-          <Star v-for="n in 5" :key="n" class="size-3.5" :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'" />
+          <Star
+            v-for="n in 5"
+            :key="n"
+            class="size-3.5"
+            :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'"
+          />
         </span>
         <span v-for="shelf in row.shelves" :key="shelf" class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium">{{
           goodreadsShelfLabel(shelf, t)
@@ -118,6 +139,8 @@ function toggleDescription() {
         <span v-if="!row.rating" class="text-muted-foreground">{{ gt('detail.unrated') }}</span>
       </div>
     </section>
+
+    <RecommendedBooksRow :book-id="libraryCopyId" :outside="outsideBook" />
   </div>
 </template>
 
