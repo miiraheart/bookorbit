@@ -16,7 +16,15 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
     userId: computed(() => auth.user.value?.id ?? null),
   }),
 }))
-vi.mock('../../api/read-along-pairs.api', () => ({ fetchReadAlongBookStates: api.fetch, onReadAlongPairWrite: () => undefined }))
+const heard = vi.hoisted(() => ({ fileChange: [] as (() => void)[] }))
+vi.mock('../../api/read-along-pairs.api', () => ({
+  fetchReadAlongBookStates: api.fetch,
+  onReadAlongPairWrite: () => undefined,
+  onReadAlongFileChange: (listener: () => void) => {
+    heard.fileChange.push(listener)
+    return () => undefined
+  },
+}))
 
 import { READ_ALONG_BOOK_STATES_REFRESH_MS, resetReadAlongBookStates, useReadAlongBookStates } from '../useReadAlongBookStates'
 
@@ -39,6 +47,21 @@ describe('useReadAlongBookStates', () => {
     auth.user = ref({ id: 1 })
     auth.allowed = ref(true)
     api.fetch.mockReset()
+  })
+
+  it('reads the states again once a read-along file was published or deleted', async () => {
+    api.fetch.mockResolvedValueOnce({ states: { 10: 'ready' }, both: [], pairWith: {} })
+    const page = mountStates()
+    await flushPromises()
+    expect(page.states().stateOf(10)).toBe('ready')
+
+    api.fetch.mockResolvedValueOnce({ states: {}, both: [], pairWith: {} })
+    for (const listener of heard.fileChange) listener()
+    await flushPromises()
+
+    expect(api.fetch).toHaveBeenCalledTimes(2)
+    expect(page.states().stateOf(10)).toBeNull()
+    page.wrapper.unmount()
   })
 
   it('never shows one account the states loaded for another signed in before it in the same tab', async () => {

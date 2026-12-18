@@ -3,10 +3,12 @@ import { defineComponent, h, reactive, ref, shallowRef } from 'vue'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { BookDetail, ReadAloudCapability } from '@bookorbit/types'
 import { activateI18nLocale } from '@/i18n'
+import { api } from '@/lib/api'
 
 import FilesTab from '../FilesTab.vue'
 
 const readAloud = vi.hoisted(() => ({ reload: vi.fn<() => Promise<void>>() }))
+const fileChanges = vi.hoisted(() => ({ announce: vi.fn<() => void>() }))
 const capability = shallowRef<ReadAloudCapability | null>(null)
 
 vi.mock('vue-router', () => ({
@@ -14,6 +16,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn<() => void>(), replace: vi.fn<() => void>() }),
 }))
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<unknown>>() }))
+vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/read-along-pairs/api/read-along-pairs.api')>()),
+  announceReadAlongFileChange: fileChanges.announce,
+}))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, isDemoRestrictedAccount: ref(false) }),
 }))
@@ -80,6 +86,7 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = null
   readAloud.reload.mockReset()
+  fileChanges.announce.mockReset()
 })
 
 function mountTab() {
@@ -127,5 +134,35 @@ describe('FilesTab Find matching ebook', () => {
     const tab = mountTab()
     await flushPromises()
     expect(tab.find('[data-test="read-aloud-pair-ebook"]').exists()).toBe(false)
+  })
+})
+
+describe('FilesTab deleting a read-along', () => {
+  function treeFile(id: number, mediaOverlay: boolean) {
+    const filename = mediaOverlay ? 'Circe.readaloud.epub' : 'Circe.epub'
+    return { id, format: 'epub', role: 'content', filename, leaf: filename, display: filename, mediaOverlay: { available: mediaOverlay } }
+  }
+
+  async function deleteFile(file: ReturnType<typeof treeFile>) {
+    capability.value = noEpubCapability()
+    vi.mocked(api).mockResolvedValue(new Response(null, { status: 204 }))
+    const tab = mountTab()
+    await flushPromises()
+    tab.findComponent({ name: 'FileListCard' }).vm.$emit('remove', file)
+    await flushPromises()
+    const confirm = tab.findAll('button').find((button) => button.text() === 'Delete')
+    await confirm!.trigger('click')
+    await flushPromises()
+    expect(api).toHaveBeenCalledWith(`/api/v1/books/files/${file.id}`, { method: 'DELETE' })
+  }
+
+  it('says a read-along file was deleted, so the read-along marks are read again', async () => {
+    await deleteFile(treeFile(9001, true))
+    expect(fileChanges.announce).toHaveBeenCalledTimes(1)
+  })
+
+  it('says nothing for a plain EPUB', async () => {
+    await deleteFile(treeFile(9002, false))
+    expect(fileChanges.announce).not.toHaveBeenCalled()
   })
 })

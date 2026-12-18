@@ -177,11 +177,16 @@ export class ReadAloudMatchIndexRepository {
     }));
   }
 
-  /** Every record holding a narrated EPUB: one row per built read-along, so bounded by those, not by the library. */
-  async findNarratedBookIds(): Promise<number[]> {
+  /**
+   * Every record holding a narrated EPUB: one row per built read-along, so bounded by those, not by
+   * the library. `among` limits it to those records.
+   */
+  async findNarratedBookIds(among?: readonly number[]): Promise<number[]> {
+    if (among?.length === 0) return [];
+    const scope = among ? sql`AND f.book_id = ANY(${sql.param([...new Set(among)])}::int[])` : sql``;
     const result = await this.db.execute<{ book_id: number }>(sql`
       SELECT DISTINCT f.book_id FROM book_files f
-      WHERE f.media_overlay_available AND lower(f.format) = 'epub'
+      WHERE f.media_overlay_available AND lower(f.format) = 'epub' ${scope}
     `);
     return result.rows.map((row) => Number(row.book_id));
   }

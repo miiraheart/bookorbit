@@ -31,6 +31,18 @@ function afterPairWrite<T>(request: Promise<T>): Promise<T> {
   })
 }
 
+const fileChangeListeners = new Set<() => void>()
+
+/** Called after a read-along file was published or deleted while this page watched. */
+export function onReadAlongFileChange(listener: () => void): () => void {
+  fileChangeListeners.add(listener)
+  return () => fileChangeListeners.delete(listener)
+}
+
+export function announceReadAlongFileChange(): void {
+  for (const listener of fileChangeListeners) listener()
+}
+
 function withQuery(query: URLSearchParams): string {
   const text = query.toString()
   return text ? `?${text}` : ''
@@ -93,8 +105,9 @@ export function fetchPairedAudiobooks(ebookBookId: number): Promise<ReadAlongPai
 }
 
 /** The same file delete the Files tab uses; it needs the delete-books permission on the server. */
-export function deleteReadAlongFile(fileId: number): Promise<void> {
-  return apiSend(`/api/v1/books/files/${fileId}`, { method: 'DELETE' }, `${ERRORS}.deleteReadAlong`)
+export async function deleteReadAlongFile(fileId: number): Promise<void> {
+  await apiSend(`/api/v1/books/files/${fileId}`, { method: 'DELETE' }, `${ERRORS}.deleteReadAlong`)
+  announceReadAlongFileChange()
 }
 
 export function fetchReadAlongBookStates(): Promise<ReadAlongBookStatesResponse> {

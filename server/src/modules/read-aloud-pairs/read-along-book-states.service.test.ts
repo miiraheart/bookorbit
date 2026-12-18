@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
+
 import { buildReadAlongCorpus, ReadAlongIndexView, ReadAlongMatchIndex } from './read-aloud-match-index';
 import type { ReadAlongCorpusRow } from './read-aloud-match-index.repository';
 import { audioRow, CORPUS, EDITOR, epubRow, fakePairsRepository } from './read-aloud-pairs.fixtures';
@@ -27,7 +29,7 @@ function setup(options: { visible?: number[]; editable?: number[] } = {}) {
   const index = { forAll: vi.fn(() => Promise.resolve(view)), onInvalidate: vi.fn(() => () => undefined), invalidate: vi.fn() };
   const files = {
     findReadAlongOutputs: vi.fn(() => Promise.resolve([])),
-    findNarratedBookIds: vi.fn(() => Promise.resolve([] as number[])),
+    findNarratedBookIds: vi.fn<(among?: readonly number[]) => Promise<number[]>>(() => Promise.resolve([])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map<number, string>())),
     visibleBookIds: vi.fn(() => Promise.resolve(new Set(options.visible ?? ROWS.map((row) => row.id)))),
     libraryIdsOf: vi.fn((ids: readonly number[]) =>
@@ -46,8 +48,16 @@ function setup(options: { visible?: number[]; editable?: number[] } = {}) {
     findAccessibleLibraryIds: vi.fn(() => Promise.resolve([14, 15, 16, 17, 18])),
     findEditableLibraryIds: vi.fn(() => Promise.resolve(options.editable ?? [14, 15, 16, 17, 18])),
   };
-  const service = new ReadAlongBookStatesService(pairs.repo as never, index as never, files as never, states as never, libraries as never);
-  return { service, pairs, index, files, states, saved, libraries };
+  const bookChanges = new BookChangesService();
+  const service = new ReadAlongBookStatesService(
+    pairs.repo as never,
+    index as never,
+    files as never,
+    states as never,
+    libraries as never,
+    bookChanges,
+  );
+  return { service, pairs, index, files, states, saved, libraries, bookChanges };
 }
 
 afterEach(() => {
@@ -135,7 +145,7 @@ describe('ReadAlongBookStatesService', () => {
   it('refreshes after boot and on every pair write, without blocking startup', () => {
     vi.useFakeTimers();
     const index = new ReadAlongMatchIndex({} as never, {} as never);
-    const service = new ReadAlongBookStatesService({} as never, index, {} as never, {} as never, {} as never);
+    const service = new ReadAlongBookStatesService({} as never, index, {} as never, {} as never, {} as never, new BookChangesService());
     const refresh = vi.spyOn(service, 'refresh').mockResolvedValue(undefined);
     service.onApplicationBootstrap();
     expect(refresh).not.toHaveBeenCalled();
@@ -146,6 +156,101 @@ describe('ReadAlongBookStatesService', () => {
     service.onModuleDestroy();
     index.invalidate();
     expect(refresh).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ReadAlongBookStatesService and read-along files', () => {
+  function narrated(files: ReturnType<typeof setup>['files'], ids: number[]) {
+    files.findNarratedBookIds.mockImplementation((among?: readonly number[]) =>
+      Promise.resolve(among ? ids.filter((id) => among.includes(id)) : ids),
+    );
+  }
+
+  it('shows a published read-along as ready to the next read, without waiting for the next interval', async () => {
+    const { service, files, bookChanges } = setup();
+    service.onApplicationBootstrap();
+    await service.refresh();
+    narrated(files, [2254]);
+
+    bookChanges.notify({ bookIds: [2254] });
+    const result = await service.forUser(EDITOR);
+
+    expect(result.states[2254]).toBe('ready');
+    service.onModuleDestroy();
+  });
+
+  it('drops the ready state of a book whose read-along file was deleted', async () => {
+    const { service, files, bookChanges, saved } = setup();
+    narrated(files, [2254]);
+    service.onApplicationBootstrap();
+    await service.refresh();
+    expect(saved.value?.built).toEqual([2254]);
+    narrated(files, []);
+
+    bookChanges.notify({ bookIds: [2254] });
+    const result = await service.forUser(EDITOR);
+
+    expect(result.states[2254]).toBe('paired');
+    expect(saved.value?.built).toEqual([]);
+    service.onModuleDestroy();
+  });
+
+  it('leaves the snapshot alone when a changed book keeps its read-along state', async () => {
+    const { service, files, bookChanges, states } = setup();
+    narrated(files, [2254]);
+    service.onApplicationBootstrap();
+    await service.refresh();
+
+    bookChanges.notify({ bookIds: [2254, 2238] });
+    bookChanges.notify({ userId: 7 });
+    await service.forUser(EDITOR);
+
+    expect(files.findNarratedBookIds).toHaveBeenLastCalledWith([2254, 2238]);
+    expect(states.write).toHaveBeenCalledTimes(1);
+    service.onModuleDestroy();
+  });
+
+  it('still refreshes when a refresh is asked for while a check runs', async () => {
+    const { service, files, bookChanges, states } = setup();
+    service.onApplicationBootstrap();
+    await service.refresh();
+    const gate = deferred();
+    files.findNarratedBookIds.mockImplementationOnce(() => gate.promise.then(() => []));
+
+    bookChanges.notify({ bookIds: [2238] });
+    const refreshed = service.refresh();
+    gate.resolve();
+    await refreshed;
+
+    expect(states.write).toHaveBeenCalledTimes(2);
+    service.onModuleDestroy();
+  });
+
+  it('stops listening to book changes when the module goes away', async () => {
+    const { service, files, bookChanges } = setup();
+    service.onApplicationBootstrap();
+    service.onModuleDestroy();
+    files.findNarratedBookIds.mockClear();
+
+    bookChanges.notify({ bookIds: [2254] });
+    await service.forUser(EDITOR);
+
+    expect(files.findNarratedBookIds).not.toHaveBeenCalled();
+  });
+
+  it('logs a failed check and keeps the snapshot', async () => {
+    const { service, files, bookChanges, states } = setup();
+    service.onApplicationBootstrap();
+    await service.refresh();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    files.findNarratedBookIds.mockImplementationOnce(() => Promise.reject(new Error('connection reset')));
+
+    bookChanges.notify({ bookIds: [2254] });
+    await service.forUser(EDITOR);
+
+    expect(states.write).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[read_aloud\.book_states_check\] \[fail\] books=1 .*error="connection reset"/));
+    service.onModuleDestroy();
   });
 });
 

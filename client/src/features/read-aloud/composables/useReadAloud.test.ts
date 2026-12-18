@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
 vi.mock('@/lib/socket', () => ({ createAuthenticatedSocket: mocks.createAuthenticatedSocket }))
 
+import { onReadAlongFileChange } from '@/features/read-along-pairs/api/read-along-pairs.api'
 import { READ_ALOUD_POLL_INTERVAL_MS, useReadAloud } from './useReadAloud'
 
 const CAPABILITY_URL = `/api/v1/books/${BOOK_ID}/read-aloud`
@@ -331,6 +332,21 @@ describe('useReadAloud', () => {
     expect(result.capability.value?.eligible).toBe(true)
     // A silent recheck never puts the entry back into its first-load state.
     expect(result.loading.value).toBe(false)
+  })
+
+  it('says a read-along file was published when the watched job finishes, and not for one that loaded finished', async () => {
+    const published = vi.fn<() => void>()
+    const stop = onReadAlongFileChange(published)
+    routeApi({ [`GET ${CAPABILITY_URL}`]: () => jsonResponse(makeCapability({ latestJob: makeJob({ stage: 'publishing' }) })) })
+    setup()
+    await flushPromises()
+    expect(published).not.toHaveBeenCalled()
+
+    mocks.socket.emit(READ_ALOUD_JOB_UPDATED_EVENT, makeJob({ status: 'completed', updatedAt: '2026-01-01T01:00:00.000Z' }))
+    await flushPromises()
+
+    expect(published).toHaveBeenCalledTimes(1)
+    stop()
   })
 
   it('does not report a job that loaded finished as a completion', async () => {

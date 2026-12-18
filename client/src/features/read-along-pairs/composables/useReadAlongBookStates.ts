@@ -2,7 +2,7 @@ import { computed, onMounted, onUnmounted, shallowRef, watch, type WatchStopHand
 import { Permission, type ReadAlongBookState, type ReadAlongBookStatesResponse } from '@bookorbit/types'
 
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { fetchReadAlongBookStates, onReadAlongPairWrite } from '../api/read-along-pairs.api'
+import { fetchReadAlongBookStates, onReadAlongFileChange, onReadAlongPairWrite } from '../api/read-along-pairs.api'
 import { installReadAlongMarksMessages } from '../i18n'
 
 export const READ_ALONG_BOOK_STATES_REFRESH_MS = 5 * 60 * 1000
@@ -57,9 +57,12 @@ export function refreshReadAlongBookStates(): Promise<void> {
 
 installReadAlongMarksMessages()
 
-onReadAlongPairWrite(() => {
+function refreshIfLoaded(): void {
   if (loadedAt > 0) void refreshReadAlongBookStates()
-})
+}
+
+onReadAlongPairWrite(refreshIfLoaded)
+onReadAlongFileChange(refreshIfLoaded)
 
 /** Test helper: forget what was loaded. */
 export function resetReadAlongBookStates(): void {

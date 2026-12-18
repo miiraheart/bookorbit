@@ -11,6 +11,7 @@ import {
 } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { createAuthenticatedSocket } from '@/lib/socket'
+import { announceReadAlongFileChange } from '@/features/read-along-pairs/api/read-along-pairs.api'
 import { isActiveJob, isCompletedJob } from '../lib/read-aloud'
 
 /**
@@ -184,7 +185,10 @@ export function useReadAloud(options: UseReadAloudOptions) {
     if (isCompletedJob(next) && !completedJobIds.has(next.id)) {
       completedJobIds.add(next.id)
       const watchedItFinish = previous?.id === next.id ? !isCompletedJob(previous) : source === 'update'
-      if (watchedItFinish) options.onJobCompleted?.(next)
+      if (watchedItFinish) {
+        announceReadAlongFileChange()
+        options.onJobCompleted?.(next)
+      }
     }
 
     // A job that just stopped frees the book's slot and may have added a file, so availability moved.
