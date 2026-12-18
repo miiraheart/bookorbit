@@ -111,6 +111,8 @@ export const FR: typeof EN = {
       LINK_SKIPPED_NO_PERMISSION: 'Liaison ignorée : votre compte ne peut pas modifier les détails des livres. Ils ont été associés sans elle.',
       NO_PERMISSION_READ_ALONG:
         'En pause : votre compte ne peut plus créer de lecture synchronisée. Cela reprendra là où c’était arrêté si ce droit revient.',
+      PAIRED_ELSEWHERE:
+        'Non associés : le livre audio est déjà associé à un autre livre numérique, et cette association est gardée. Changez-la sur la page du livre audio si ce livre numérique doit être utilisé à la place.',
       NO_PLAIN_EPUB: 'Le livre numérique n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
       LANGUAGE_REQUIRED:
