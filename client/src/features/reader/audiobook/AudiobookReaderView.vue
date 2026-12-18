@@ -17,8 +17,6 @@ import {
   Pause,
   Play,
   Plus,
-  RotateCcw,
-  RotateCw,
   Settings,
   Trash2,
   Volume1,
@@ -30,6 +28,7 @@ import type { AudiobookManifest, AudiobookManifestAsset, AudiobookManifestChapte
 import { api } from '@/lib/api'
 import CoverFill from '@/features/book/components/CoverFill.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
+import SkipSecondsIcon from '../shared/components/SkipSecondsIcon.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { bookCoverPalette } from '@/features/book/lib/book-cover'
 import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwork'
@@ -1025,13 +1024,11 @@ onMounted(async () => {
             <!-- Skip back with seconds overlay -->
             <button
               ref="skipBackBtnRef"
+              :aria-label="t('reader.skip.back', { count: settings.skipBackSeconds.value })"
               class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
               @click="skipBack"
             >
-              <span class="relative inline-flex items-center justify-center w-7 h-7">
-                <RotateCcw class="w-full h-full" />
-                <span class="absolute text-[8px] font-bold leading-none mt-0.5">{{ settings.skipBackSeconds.value }}</span>
-              </span>
+              <SkipSecondsIcon direction="back" :seconds="settings.skipBackSeconds.value" class="w-7 h-7" />
             </button>
 
             <!-- Play / Pause with pulse ring -->
@@ -1049,13 +1046,11 @@ onMounted(async () => {
             <!-- Skip forward with seconds overlay -->
             <button
               ref="skipForwardBtnRef"
+              :aria-label="t('reader.skip.forward', { count: settings.skipForwardSeconds.value })"
               class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
               @click="skipForward"
             >
-              <span class="relative inline-flex items-center justify-center w-7 h-7">
-                <RotateCw class="w-full h-full" />
-                <span class="absolute text-[8px] font-bold leading-none mt-0.5">{{ settings.skipForwardSeconds.value }}</span>
-              </span>
+              <SkipSecondsIcon direction="forward" :seconds="settings.skipForwardSeconds.value" class="w-7 h-7" />
             </button>
 
             <!-- Next track -->

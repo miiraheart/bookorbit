@@ -41,6 +41,19 @@ function setup(
   } = {},
 ) {
   const entries = options.entries ?? [];
+  // Stands in for the row lock: each edit reads, waits a turn, then writes, one after another.
+  let stored: Record<string, unknown> | null = options.preferences ?? null;
+  let queue: Promise<unknown> = Promise.resolve();
+  function lockedEdit(_userId: number, edit: (data: Record<string, unknown> | null) => Record<string, unknown>) {
+    const run = queue.then(async () => {
+      const read = stored;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      stored = edit(read);
+      return stored;
+    });
+    queue = run.catch(() => undefined);
+    return run;
+  }
   const repo = {
     entries: vi.fn((filter: { feedKeys?: string[] }) => Promise.resolve(filter.feedKeys ? [] : entries)),
     itemsByIds: vi.fn(() => Promise.resolve([])),
@@ -65,8 +78,8 @@ function setup(
         })),
       ),
     ),
-    preferences: vi.fn(() => Promise.resolve(options.preferences ?? null)),
-    savePreferences: vi.fn(() => Promise.resolve()),
+    preferences: vi.fn(() => Promise.resolve(stored)),
+    editPreferences: vi.fn(lockedEdit),
   };
   const toItem = (pick: ShelfPick) =>
     ({
@@ -187,7 +200,8 @@ describe('DiscoverService', () => {
     const { discover, users } = setup();
     const saved = await discover.savePreferences(user, { order: ['hidden-gems'], hidden: ['top-year'] });
     expect(saved.order[0]).toBe('hidden-gems');
-    expect(users.savePreferences).toHaveBeenCalledWith(1, {
+    expect(users.editPreferences).toHaveBeenCalledWith(1, expect.any(Function));
+    expect(await users.preferences()).toEqual({
       order: saved.order,
       hidden: ['top-year'],
       hiddenBooks: [],
@@ -195,6 +209,30 @@ describe('DiscoverService', () => {
       hiddenLists: [],
     });
     await expect(discover.savePreferences(user, { order: ['x'], hidden: [] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('keeps every hide when hides and a shelf save overlap, each one edit under the lock', async () => {
+    const { discover, users } = setup({ preferences: { hiddenBooks: [{ key: '1', label: 'One', hiddenAt: '2026-12-11T17:00:00.000Z' }] } });
+
+    const [first, , author] = await Promise.all([
+      discover.hide(user, 'books', { key: '2', label: 'Two' }),
+      discover.hide(user, 'books', { key: '3', label: 'Three' }),
+      discover.hide(user, 'authors', { key: 'Ann Author', label: 'Ann Author' }),
+      discover.savePreferences(user, { order: ['hidden-gems'], hidden: ['top-year'] }),
+    ]);
+
+    expect(first.hiddenBooks.map((entry) => entry.key)).toEqual(['1', '2']);
+    expect(author.hiddenAuthors).toEqual([expect.objectContaining({ key: 'ann author', label: 'Ann Author' })]);
+    const kept = await discover.preferences(user);
+    expect(kept.hiddenBooks.map((entry) => entry.key)).toEqual(['1', '2', '3']);
+    expect(kept.hiddenAuthors.map((entry) => entry.key)).toEqual(['ann author']);
+    expect(kept).toMatchObject({ hidden: ['top-year'] });
+    expect(kept.order[0]).toBe('hidden-gems');
+    expect(users.editPreferences).toHaveBeenCalledTimes(4);
+
+    const shown = await discover.unhide(user, 'authors', 'Ann Author');
+    expect(shown.hiddenAuthors).toEqual([]);
+    expect((await discover.preferences(user)).hiddenBooks).toHaveLength(3);
   });
 
   it('leaves out what a turned-off source brought, and says which sources are off', async () => {

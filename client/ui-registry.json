@@ -623,6 +623,7 @@
     "src/features/reader/shared/components/ReaderRangeField.vue",
     "src/features/reader/shared/components/ReaderSegmentedControl.vue",
     "src/features/reader/shared/components/ReaderSettingsSheet.vue",
+    "src/features/reader/shared/components/SkipSecondsIcon.vue",
     "src/features/reading-history/components/ExportHistoryDialog.vue",
     "src/features/reading-history/components/HistoryCover.vue",
     "src/features/reading-history/components/HistoryCoverTile.vue",

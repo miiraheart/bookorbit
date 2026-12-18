@@ -26,7 +26,9 @@ const mocks = vi.hoisted(() => ({
 let activeQueueLoadError: ReturnType<typeof ref<string | null>> | null = null
 let activeQueueIsPlaying: ReturnType<typeof ref<boolean>> | null = null
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key) }),
+}))
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { bookId: '7', fileId: '71' }, query: {} }),
@@ -377,5 +379,14 @@ describe('AudiobookReaderView', () => {
 
     expect(view.text()).toContain('Failed to load audio file')
     expect(view.text()).toContain('reader.audiobook.loadError')
+  })
+
+  it('names both skip buttons with their direction and length', async () => {
+    serve(bookDetail())
+    const view = await mountView()
+
+    const names = view.findAll('button').map((button) => button.attributes('aria-label'))
+    expect(names).toContain('reader.skip.back {"count":15}')
+    expect(names).toContain('reader.skip.forward {"count":30}')
   })
 })
