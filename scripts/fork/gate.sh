@@ -28,6 +28,21 @@ step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
+# The commits this change adds, listed by the runner (no merges, no upstream commits): the fork's message rules.
+# The checkers come from the live branch when the runner provides them (FORK_GATE_TRUSTED_CHECKERS), so a change
+# cannot loosen the check that judges it; a checker the live branch does not have yet runs from the change.
+checker() { if [ -f "${FORK_GATE_TRUSTED_CHECKERS:-/nonexistent}/$1" ]; then echo "$FORK_GATE_TRUSTED_CHECKERS/$1"; else echo "scripts/fork/$1"; fi; }
+if [ -n "${FORK_GATE_COMMITS:-}" ]; then
+  step "commit messages"       . node "$(checker check-commits.mjs)" "$FORK_GATE_COMMITS"
+else
+  echo "[SKIPPED] commit messages: the runner gave no commit list (FORK_GATE_COMMITS)"
+fi
+# A change to the gate, its lists or its baselines comes on its own, with a "Guard:" reason (check-guard-changes.mjs).
+if [ -n "${FORK_GATE_COMMITS:-}" ] && [ -n "${FORK_GATE_DIFF:-}" ]; then
+  step "guard changes"         . node "$(checker check-guard-changes.mjs)" "$FORK_GATE_DIFF" "$FORK_GATE_COMMITS"
+else
+  echo "[SKIPPED] guard changes: the runner gave no diff and commit list (FORK_GATE_DIFF, FORK_GATE_COMMITS)"
+fi
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every
