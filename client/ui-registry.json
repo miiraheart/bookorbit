@@ -670,6 +670,7 @@
     "src/features/settings/OidcSettings.vue",
     "src/features/settings/OpdsSettings.vue",
     "src/features/settings/PdfSettings.vue",
+    "src/features/settings/PhoneTabsSettings.vue",
     "src/features/settings/PrivacySharingSettings.vue",
     "src/features/settings/ReaderSettings.vue",
     "src/features/settings/RequestAutomationPanel.vue",

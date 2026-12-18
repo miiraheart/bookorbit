@@ -121,7 +121,7 @@ function toggleDisplay() {
 }
 
 const containerPositionClass = computed(() =>
-  isReaderFooterVisible.value ? 'bottom-[calc(1rem+2.5rem)] sm:bottom-[calc(1rem+2.75rem)]' : 'bottom-4',
+  isReaderFooterVisible.value ? 'bottom-[calc(1rem+2.5rem)] sm:bottom-[calc(1rem+2.75rem)]' : 'bottom-[calc(1rem+var(--bottom-chrome,0px))]',
 )
 
 function handleSetRate(value: number) {

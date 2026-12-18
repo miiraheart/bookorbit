@@ -94,7 +94,7 @@ describe('BookMetadataFetchWidget', () => {
 
     expect(wrapper.text()).toContain('Enriching authors')
     expect(wrapper.text()).toContain('2 remaining')
-    expect(container.classes()).toContain('bottom-[calc(6rem+env(safe-area-inset-bottom))]')
+    expect(container.classes()).toContain('bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--bottom-chrome,0px))]')
     expect(container.classes()).toContain('sm:bottom-6')
     expect(container.classes()).toContain('end-3')
     expect(container.classes()).toContain('sm:end-6')
