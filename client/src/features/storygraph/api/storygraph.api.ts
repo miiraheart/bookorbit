@@ -14,6 +14,8 @@ import type {
   UpsertStorygraphSettingsPayload,
 } from '@bookorbit/types'
 
+import { storygraphFailure } from './storygraph-blocked'
+
 const BASE = '/api/v1/storygraph'
 
 export async function fetchStorygraphSettings(): Promise<StorygraphSettings> {
@@ -46,7 +48,7 @@ export async function validateStorygraphCookies(sessionCookie?: string, remember
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(sessionCookie && rememberToken ? { sessionCookie, rememberToken } : {}),
   })
-  if (!res.ok) throw new Error('Failed to validate cookies')
+  if (!res.ok) throw await storygraphFailure(res, 'Failed to validate cookies')
   return res.json()
 }
 

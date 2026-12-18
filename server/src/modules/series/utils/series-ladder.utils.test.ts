@@ -23,12 +23,13 @@ function volume(bookId: number, seriesIndex: string, status: string | null = nul
   return member(bookId, seriesIndex, status, `Volume ${seriesIndex}`, 'volume');
 }
 
-function build(members: SeriesMemberRow[], opts: { expected?: number | null; truncated?: boolean; bookCount?: number } = {}) {
+function build(members: SeriesMemberRow[], opts: { expected?: number | null; source?: string | null; truncated?: boolean; bookCount?: number } = {}) {
   return buildVolumeLadder({
     members,
     truncated: opts.truncated ?? false,
     bookCount: opts.bookCount ?? members.length,
     expectedBookCount: opts.expected ?? null,
+    expectedBookCountSource: opts.source ?? null,
   });
 }
 
@@ -57,8 +58,8 @@ describe('buildVolumeLadder', () => {
       const ladder = build(members, { expected });
       const gapsFromLadder = ladder.volumes.filter((v) => v.status === 'missing').map((v) => v.index);
       const indices = members.map((m) => m.seriesIndex).filter((i): i is string => i !== null);
-      expect(gapsFromLadder).toEqual(computeSeriesGaps(indices, members.length, expected));
-      expect(ladder.gaps).toEqual(computeSeriesGaps(indices, members.length, expected));
+      expect(gapsFromLadder).toEqual(computeSeriesGaps(indices, members.length, expected, null));
+      expect(ladder.gaps).toEqual(computeSeriesGaps(indices, members.length, expected, null));
     }
   });
 
@@ -90,12 +91,29 @@ describe('buildVolumeLadder', () => {
     expect(marks(ladder)).toBe('read,unread,reading');
   });
 
+  it('keeps a book 0 prequel off the ladder without hiding the gaps of the main run', () => {
+    const ladder = build([member(1, '0', 'read'), member(2, '1', 'read'), member(3, '2'), member(4, '4')]);
+
+    expect(ladder.volumes.map((v) => v.index)).toEqual([1, 2, 3, 4, null]);
+    expect(marks(ladder)).toBe('read,unread,missing,unread,read');
+    expect(ladder.gaps).toEqual([3]);
+    expect(ladder.counts).toEqual({ ownedVolumeCount: 4, readVolumeCount: 2, readingVolumeCount: 0 });
+  });
+
+  it('runs the ladder to a last-number total while a book 0 prequel is owned', () => {
+    const ladder = build([member(1, '0', 'read'), member(2, '1', 'read'), member(3, '2')], { expected: 4, source: 'hardcover' });
+
+    expect(ladder.volumes.map((v) => v.index)).toEqual([1, 2, 3, 4, null]);
+    expect(marks(ladder)).toBe('read,unread,missing,missing,read');
+    expect(ladder.gaps).toEqual([3, 4]);
+  });
+
   it('draws no ladder at all when nothing carries a usable number', () => {
     const ladder = build([member(1, null, 'read'), member(2, null)]);
 
     expect(ladder.volumes.map((v) => v.index)).toEqual([null, null]);
     expect(ladder.gaps).toEqual([]);
-    expect(resolveLadderRange([], 2, null)).toBeUndefined();
+    expect(resolveLadderRange([], 2, null, null)).toBeUndefined();
   });
 
   it('refuses to draw a ladder for a series it could not read in full', () => {
@@ -122,7 +140,7 @@ describe('buildVolumeLadder', () => {
     const ladder = build(members);
 
     expect(ladder.counts).toEqual({ ownedVolumeCount: 81, readVolumeCount: 61, readingVolumeCount: 1 });
-    expect(ladder.counts).toEqual(countSeriesVolumes({ members, bookCount: members.length, expectedBookCount: null }));
+    expect(ladder.counts).toEqual(countSeriesVolumes({ members, bookCount: members.length, expectedBookCount: null, expectedBookCountSource: null }));
   });
 
   describe('next volume', () => {
@@ -152,7 +170,7 @@ describe('countSeriesVolumes', () => {
   it('counts ebook and audiobook copies at the same indexes once', () => {
     const members = [member(1, '1'), member(2, '1', 'read'), member(3, '2', 'reading'), member(4, '2')];
 
-    expect(countSeriesVolumes({ members, bookCount: 4, expectedBookCount: 7 })).toEqual({
+    expect(countSeriesVolumes({ members, bookCount: 4, expectedBookCount: 7, expectedBookCountSource: null })).toEqual({
       ownedVolumeCount: 2,
       readVolumeCount: 1,
       readingVolumeCount: 1,
@@ -162,7 +180,7 @@ describe('countSeriesVolumes', () => {
   it('uses the furthest status of every numbered volume', () => {
     const members = [member(1, '1', 'reading'), member(2, '1', 'read'), member(3, '2'), member(4, '2', 'read'), member(5, '3', 'reading')];
 
-    expect(countSeriesVolumes({ members, bookCount: 5, expectedBookCount: null })).toEqual({
+    expect(countSeriesVolumes({ members, bookCount: 5, expectedBookCount: null, expectedBookCountSource: null })).toEqual({
       ownedVolumeCount: 3,
       readVolumeCount: 2,
       readingVolumeCount: 1,
@@ -172,25 +190,25 @@ describe('countSeriesVolumes', () => {
   it('keeps unnumbered and fractional books independent', () => {
     const members = [member(1, '1', 'read'), member(2, null, 'read'), member(3, null), member(4, '1.5', 'read'), member(5, '1.5')];
 
-    expect(countSeriesVolumes({ members, bookCount: 5, expectedBookCount: null })).toEqual({
+    expect(countSeriesVolumes({ members, bookCount: 5, expectedBookCount: null, expectedBookCountSource: null })).toEqual({
       ownedVolumeCount: 5,
       readVolumeCount: 3,
       readingVolumeCount: 0,
     });
   });
 
-  it('matches the ladder fallback when a zero index invalidates its numbered range', () => {
+  it('counts a book 0 prequel as its own volume and still collapses copies of the main run', () => {
     const members = [member(1, '0', 'read'), member(2, '1'), member(3, '1', 'read')];
 
-    expect(countSeriesVolumes({ members, bookCount: 3, expectedBookCount: null })).toEqual({
-      ownedVolumeCount: 3,
+    expect(countSeriesVolumes({ members, bookCount: 3, expectedBookCount: null, expectedBookCountSource: null })).toEqual({
+      ownedVolumeCount: 2,
       readVolumeCount: 2,
       readingVolumeCount: 0,
     });
   });
 
   it('returns zero counts for an empty series', () => {
-    expect(countSeriesVolumes({ members: [], bookCount: 0, expectedBookCount: null })).toEqual({
+    expect(countSeriesVolumes({ members: [], bookCount: 0, expectedBookCount: null, expectedBookCountSource: null })).toEqual({
       ownedVolumeCount: 0,
       readVolumeCount: 0,
       readingVolumeCount: 0,
@@ -255,7 +273,7 @@ describe('buildVolumeLadder with runs whose issue numbers restart', () => {
   ];
 
   it('counts v2 #1 and v3 #1 as two books', () => {
-    expect(countSeriesVolumes({ members: doomPatrol, bookCount: 6, expectedBookCount: null })).toEqual({
+    expect(countSeriesVolumes({ members: doomPatrol, bookCount: 6, expectedBookCount: null, expectedBookCountSource: null })).toEqual({
       ownedVolumeCount: 6,
       readVolumeCount: 2,
       readingVolumeCount: 0,

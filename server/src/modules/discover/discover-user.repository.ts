@@ -75,11 +75,19 @@ export class DiscoverUserRepository {
     return (row?.data as Record<string, unknown> | undefined) ?? null;
   }
 
-  async savePreferences(userId: number, data: Record<string, unknown>): Promise<void> {
-    await this.db
-      .insert(userPreferences)
-      .values({ userId, category: DISCOVER_PREFERENCES_CATEGORY, data })
-      .onConflictDoUpdate({ target: [userPreferences.userId, userPreferences.category], set: { data, updatedAt: new Date() } });
+  /**
+   * Reads, changes and writes the user's Discover choices as one step: the row is locked until the write, so
+   * two edits at once (two hides, a hide and a shelf save) each see the other's result instead of overwriting it.
+   */
+  async editPreferences(userId: number, edit: (data: Record<string, unknown> | null) => Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.db.transaction(async (tx) => {
+      const mine = and(eq(userPreferences.userId, userId), eq(userPreferences.category, DISCOVER_PREFERENCES_CATEGORY));
+      await tx.insert(userPreferences).values({ userId, category: DISCOVER_PREFERENCES_CATEGORY, data: {} }).onConflictDoNothing();
+      const [row] = await tx.select({ data: userPreferences.data }).from(userPreferences).where(mine).for('update');
+      const data = edit((row?.data as Record<string, unknown> | undefined) ?? null);
+      await tx.update(userPreferences).set({ data, updatedAt: new Date() }).where(mine);
+      return data;
+    });
   }
 
   async bookDetail(goodreadsId: string): Promise<StoredBookDetail | null> {

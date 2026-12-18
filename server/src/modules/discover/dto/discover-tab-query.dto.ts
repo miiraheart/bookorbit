@@ -1,5 +1,11 @@
-import { IsArray, IsIn, IsOptional, IsString } from 'class-validator';
-import { DISCOVER_GRID_SORTS, type DiscoverGridSort, type DiscoverLanguageFilter } from '@bookorbit/types';
+import { IsArray, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import {
+  DISCOVER_GRID_SORTS,
+  DISCOVER_HIDDEN_KINDS,
+  type DiscoverGridSort,
+  type DiscoverHiddenKind,
+  type DiscoverLanguageFilter,
+} from '@bookorbit/types';
 
 export const DISCOVER_LANGUAGE_FILTERS: readonly DiscoverLanguageFilter[] = ['all', 'en', 'fr'];
 
@@ -19,7 +25,7 @@ export class DiscoverGridQueryDto extends DiscoverTabQueryDto {
   sort?: DiscoverGridSort;
 }
 
-/** Any part may be left out to keep what is stored; hidden entries are checked by the service. */
+/** Any part may be left out to keep what is stored. Hidden entries have their own routes, one entry at a time. */
 export class DiscoverPreferencesDto {
   @IsOptional()
   @IsArray()
@@ -30,18 +36,28 @@ export class DiscoverPreferencesDto {
   @IsArray()
   @IsString({ each: true })
   hidden?: string[];
+}
 
-  @IsOptional()
-  @IsArray()
-  hiddenBooks?: unknown[];
+export class DiscoverHiddenKindParamDto {
+  @IsIn(DISCOVER_HIDDEN_KINDS)
+  kind!: DiscoverHiddenKind;
+}
 
-  @IsOptional()
-  @IsArray()
-  hiddenAuthors?: unknown[];
+/** A book's Goodreads id, an author's name or a list id, and what the settings list shows for it. */
+export class DiscoverHiddenEntryDto {
+  @IsString()
+  @Length(1, 300)
+  key!: string;
 
-  @IsOptional()
-  @IsArray()
-  hiddenLists?: unknown[];
+  @IsString()
+  @MaxLength(300)
+  label!: string;
+}
+
+export class DiscoverHiddenKeyQueryDto {
+  @IsString()
+  @Length(1, 300)
+  key!: string;
 }
 
 /** Every source in order and the ones turned off; the service checks the keys. */
