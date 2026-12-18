@@ -1,4 +1,6 @@
 import {
+  DISCOVER_SHELF_SOURCES,
+  DISCOVER_SLOW_SOURCE_KEYS,
   DISCOVER_SHELF_KEYS,
   DISCOVER_SOURCE_KEYS,
   type DiscoverShelfKey,
@@ -47,7 +49,7 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
 export const MATCHING_REQUESTS = DISCOVER_MATCHING.lookupsPerRun + DISCOVER_OWNERSHIP.checksPerNight;
 
 /** Read in the slow afternoon slot instead of the nightly pass. */
-export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict']);
+export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(DISCOVER_SLOW_SOURCE_KEYS);
 
 export const AVAILABLE_SOURCES: ReadonlySet<DiscoverSourceKey> = new Set(DISCOVER_SOURCE_KEYS.filter((key) => key !== 'hardcover'));
 
@@ -95,33 +97,14 @@ export function sourceRules(settings: DiscoverSourceSettings): SourceRules {
 
 export const ALL_SOURCES_ON = sourceRules(normalizeSources(null));
 
-/** The sources each shelf is built from; personal shelves read every source and are not listed. */
-const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey[]>> = {
-  'top-week': ['goodreads-charts', 'apple-fr'],
-  'top-month': ['goodreads-charts', 'apple-fr'],
-  'top-year': ['goodreads-charts', 'apple-fr'],
-  'new-releases': ['goodreads-genres', 'google-books', 'noosfere'],
-  'award-winners': ['goodreads-prizes', 'wikipedia-prizes'],
-  'award-nominees': ['goodreads-prizes'],
-  'worth-the-hype': ['goodreads-charts', 'goodreads-genres'],
-  'hidden-gems': ['goodreads-lists', 'goodreads-genres'],
-  'public-lists': ['goodreads-lists', 'livraddict'],
-  france: ['goodreads-charts'],
-  'france-prizes': ['goodreads-prizes', 'wikipedia-prizes'],
-  'paris-reads': ['paris'],
-  'popular-all-time': ['goodreads-genres'],
-  'published-month': ['goodreads-charts'],
-  'published-year': ['goodreads-charts'],
-};
-
 /**
  * The shelves in the order their sources come, for a user who never reordered them: a shelf ranks by its
  * first source; personal shelves keep their place.
  */
 export function defaultShelfOrder(settings: DiscoverSourceSettings): DiscoverShelfKey[] {
-  const priority = (key: DiscoverShelfKey) => Math.min(...(SHELF_SOURCES[key] ?? []).map((source) => settings.order.indexOf(source)));
-  const sourced = DISCOVER_SHELF_KEYS.filter((key) => SHELF_SOURCES[key]);
+  const priority = (key: DiscoverShelfKey) => Math.min(...(DISCOVER_SHELF_SOURCES[key] ?? []).map((source) => settings.order.indexOf(source)));
+  const sourced = DISCOVER_SHELF_KEYS.filter((key) => DISCOVER_SHELF_SOURCES[key]);
   const sorted = [...sourced].sort((a, b) => priority(a) - priority(b));
   let next = 0;
-  return DISCOVER_SHELF_KEYS.map((key) => (SHELF_SOURCES[key] ? sorted[next++] : key));
+  return DISCOVER_SHELF_KEYS.map((key) => (DISCOVER_SHELF_SOURCES[key] ? sorted[next++] : key));
 }

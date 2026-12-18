@@ -124,7 +124,8 @@ describe('Discover sources', () => {
           ),
         ),
     } as unknown as DiscoverFrenchRepository;
-    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopsCache);
+    const runs = { latestStatus: () => Promise.resolve(null) };
+    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopsCache, runs as never);
     const status = await service.status();
     expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({
       enabled: true,

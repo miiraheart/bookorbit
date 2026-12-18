@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, Info } from '@lucide/vue'
+import { Badge } from '@/components/ui/badge'
 import type { BookRequestMediaKind, DiscoverItem, DiscoverLanguageFilter, DiscoverShelfData, DiscoverTabKey } from '@bookorbit/types'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { basisText, noticeText, shelfTitle } from '../lib/discoverLabels'
@@ -18,6 +19,8 @@ const props = defineProps<{
   lang: DiscoverLanguageFilter
   canRequest: boolean
   requestingKey: string | null
+  /** The running Discover pass has yet to finish one of this shelf's sources. */
+  filling?: boolean
 }>()
 
 const emit = defineEmits<{ open: [item: DiscoverItem]; request: [item: DiscoverItem, kind: BookRequestMediaKind] }>()
@@ -49,7 +52,10 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
   <section class="flex flex-col gap-3" :data-testid="`discover-shelf-${shelf.id}`" :data-shape="shelf.shape">
     <header class="flex items-end justify-between gap-3">
       <div class="min-w-0">
-        <h2 class="text-lg leading-tight font-bold tracking-tight text-foreground sm:text-xl">{{ title }}</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-lg leading-tight font-bold tracking-tight text-foreground sm:text-xl">{{ title }}</h2>
+          <Badge v-if="filling" variant="secondary" data-testid="discover-shelf-filling">{{ dt('fill.shelfFilling') }}</Badge>
+        </div>
         <p v-if="notice" class="mt-1 flex items-start gap-1.5 text-xs text-warning" data-testid="discover-shelf-notice">
           <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{ notice }}
         </p>

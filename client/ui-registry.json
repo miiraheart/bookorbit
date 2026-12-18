@@ -404,6 +404,7 @@
     "src/features/discover/components/DiscoverScroller.vue",
     "src/features/discover/components/DiscoverShelf.vue",
     "src/features/discover/components/DiscoverShelfRow.vue",
+    "src/features/discover/components/DiscoverSourceFillState.vue",
     "src/features/discover/components/DiscoverSpotlightRow.vue",
     "src/features/discover/components/DiscoverToolbar.vue",
     "src/features/discover/views/DiscoverListView.vue",
