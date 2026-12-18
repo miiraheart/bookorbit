@@ -74,7 +74,6 @@ const mockCardInfoMode = ref('hover-overlay')
 vi.mock('@/composables/useDisplaySettings', () => ({
   useDisplaySettings: () => ({
     cardOverlays: mockCardOverlays,
-    formatBadgeStyle: ref('primary'),
     bookSpineOverlay: ref('off'),
     bookShadowStrength: ref('default'),
     bookCoverDisplayMode: mockBookCoverDisplayMode,

@@ -67,7 +67,6 @@ export interface DisplayPreferences {
   squareGridGap: number;
   viewMode: BookViewMode;
   cardOverlays: CardOverlayKey[];
-  formatBadgeStyle: FormatBadgeStyle;
   showJumpRails: boolean;
   smartScopeFilterExpanded: boolean;
   authorCoverSize: number;

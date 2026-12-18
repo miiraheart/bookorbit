@@ -77,7 +77,6 @@ const validDisplayPreferences: DisplayPreferences = {
   squareGridGap: 20,
   viewMode: 'grid',
   cardOverlays: ['progress-bar', 'format', 'rating'],
-  formatBadgeStyle: 'primary',
   showJumpRails: true,
   smartScopeFilterExpanded: true,
   authorCoverSize: 140,
@@ -542,30 +541,18 @@ describe('UserPreferencesService', () => {
     expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ thumbnailClickAction: 'details' }));
   });
 
-  it('upsertDisplayPreferences defaults formatBadgeStyle to underline when omitted', async () => {
-    const { formatBadgeStyle, ...withoutStyle } = validDisplayPreferences;
-    void formatBadgeStyle;
-    await service.upsertDisplayPreferences(11, withoutStyle as unknown as Record<string, unknown>);
-
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ formatBadgeStyle: 'underline' }));
+  it('accepts and drops the retired formatBadgeStyle an older page may still send, whatever its value', async () => {
+    for (const formatBadgeStyle of ['seal', 'stack']) {
+      repo.upsert.mockClear();
+      await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, formatBadgeStyle } as unknown as Record<string, unknown>);
+      expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.not.objectContaining({ formatBadgeStyle: expect.anything() }));
+    }
   });
 
-  it('upsertDisplayPreferences keeps the primary format badge style when it is chosen', async () => {
-    await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, formatBadgeStyle: 'primary' } as unknown as Record<string, unknown>);
+  it('reads display settings saved before the format badge setting was retired, without it', async () => {
+    repo.findByCategory.mockResolvedValueOnce({ data: { ...validDisplayPreferences, formatBadgeStyle: 'seal' } });
 
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ formatBadgeStyle: 'primary' }));
-  });
-
-  it('upsertDisplayPreferences keeps a chosen formatBadgeStyle', async () => {
-    await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, formatBadgeStyle: 'seal' } as unknown as Record<string, unknown>);
-
-    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ formatBadgeStyle: 'seal' }));
-  });
-
-  it('upsertDisplayPreferences rejects unknown formatBadgeStyle values', async () => {
-    await expect(
-      service.upsertDisplayPreferences(11, { ...validDisplayPreferences, formatBadgeStyle: 'stack' } as unknown as Record<string, unknown>),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.getDisplayPreferences(7)).resolves.toEqual(validDisplayPreferences);
   });
 
   it('upsertDisplayPreferences defaults placeholderCoverStyle to bauhaus when omitted', async () => {
