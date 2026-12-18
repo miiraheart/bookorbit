@@ -35,7 +35,10 @@ export class DiscoverRefreshRunsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async start(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<DiscoverRefreshRun> {
-    const [row] = await this.db.insert(discoverRefreshRuns).values({ kind, requestedBy, status: 'running' }).returning();
+    const [row] = await this.db
+      .insert(discoverRefreshRuns)
+      .values({ kind, requestedBy, scheduled: requestedBy === null, status: 'running' })
+      .returning();
     return row!;
   }
 
@@ -179,7 +182,7 @@ export class DiscoverRefreshRunsRepository {
   private owned(owner: DiscoverRunOwner): SQL | undefined {
     if (owner === null) return undefined;
     return owner.ownerless
-      ? or(eq(discoverRefreshRuns.requestedBy, owner.id), isNull(discoverRefreshRuns.requestedBy))
+      ? or(eq(discoverRefreshRuns.requestedBy, owner.id), eq(discoverRefreshRuns.scheduled, true))
       : eq(discoverRefreshRuns.requestedBy, owner.id);
   }
 }

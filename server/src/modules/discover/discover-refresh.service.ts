@@ -65,7 +65,7 @@ function pausesGoodreads(err: unknown): boolean {
   return err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError;
 }
 
-/** What a pass did besides reading lists: book-check requests and orphan items removed. */
+/** What a pass did besides reading lists, kept as it goes: book-check requests and orphan items removed. */
 interface PassWork {
   checks: number;
   orphans: number;
@@ -99,10 +99,27 @@ export class DiscoverRefreshService {
 
   /** Starts a run in the background and answers at once; a run already going is left alone. */
   start(full: boolean, requestedBy: number | null = null): DiscoverRefreshStatus {
-    if (!this.tracker.running) {
-      void this.run(full, requestedBy).catch((err: unknown) => this.logger.error(`[discover.refresh] [fail] - ${message(err)}`));
-    }
+    void this.launch(full ? 'full' : 'nightly', requestedBy);
     return this.status();
+  }
+
+  /**
+   * Starts a pass of this kind in the background. Answers true once its run exists, false when none started: a pass
+   * already running, the slow sources both off, or the run could not be written.
+   */
+  async launch(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<boolean> {
+    let answer!: (started: boolean) => void;
+    const started = new Promise<boolean>((resolve) => (answer = resolve));
+    const opened = () => answer(true);
+    const pass = kind === 'slow' ? this.slowPass(requestedBy, opened) : this.run(kind === 'full', requestedBy, opened);
+    void pass
+      .catch((err: unknown) =>
+        this.logger.error(
+          `[discover.refresh] [fail] kind=${kind} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(message(err))}" - refresh not started`,
+        ),
+      )
+      .finally(() => answer(false));
+    return await started;
   }
 
   /**
@@ -110,20 +127,20 @@ export class DiscoverRefreshService {
    * lists. Twice a week the genre catalogues, new releases and popular shelves. Awards as their plan says.
    * Charts come first so a stopped pass never costs a night of chart history.
    */
-  async run(full: boolean, requestedBy: number | null = null): Promise<DiscoverRefreshStatus> {
+  async run(full: boolean, requestedBy: number | null = null, opened?: () => void): Promise<DiscoverRefreshStatus> {
     const fetcher = new DiscoverFetcher(this.fetchDeps, this.politeness, this.pace);
-    return await this.pass(full ? 'full' : 'nightly', requestedBy, fetcher, () => this.nightly(fetcher, full));
+    return await this.pass(full ? 'full' : 'nightly', requestedBy, fetcher, (work) => this.nightly(fetcher, full, work), opened);
   }
 
   /**
    * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
    * Livraddict), each turned on in the settings, a few pages 30 s apart. One pass at a time: skipped while another runs.
    */
-  async slowPass(requestedBy: number | null = null): Promise<DiscoverRefreshStatus> {
+  async slowPass(requestedBy: number | null = null, opened?: () => void): Promise<DiscoverRefreshStatus> {
     const rules = sourceRules(await this.sources.settings());
     if (!rules.enabled(NOOSFERE_FEED_KEY) && !rules.enabled(livraddictFeedKey('fantasy'))) return this.status();
     const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
-    return await this.pass('slow', requestedBy, fetcher, () => this.slow(fetcher, rules));
+    return await this.pass('slow', requestedBy, fetcher, () => this.slow(fetcher, rules), opened);
   }
 
   /** One pass at a time, recorded as a run for the Jobs page through the tracker. */
@@ -131,17 +148,19 @@ export class DiscoverRefreshService {
     kind: DiscoverRefreshRunKind,
     requestedBy: number | null,
     fetcher: DiscoverFetcher,
-    body: () => Promise<PassWork>,
+    body: (work: PassWork) => Promise<void>,
+    opened?: () => void,
   ): Promise<DiscoverRefreshStatus> {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     if (!this.tracker.claim(startedAt)) return this.status();
-    let work: PassWork = { checks: 0, orphans: 0 };
+    const work: PassWork = { checks: 0, orphans: 0 };
     try {
       await this.tracker.open(kind, requestedBy);
+      opened?.();
       this.logger.log(`[discover.refresh] [start] runId=${this.tracker.runId} kind=${kind} requestedBy=${requestedBy} - refresh started`);
       try {
-        work = await body();
+        await body(work);
       } catch (err) {
         if (!isStop(err)) throw err;
         this.halt(err);
@@ -168,7 +187,7 @@ export class DiscoverRefreshService {
   }
 
   /** The nightly (or full) feeds, then the book checks and the clean-up. A stop is recorded at once and ends the reading, not the clean-up. */
-  private async nightly(fetcher: DiscoverFetcher, full: boolean): Promise<PassWork> {
+  private async nightly(fetcher: DiscoverFetcher, full: boolean, work: PassWork): Promise<void> {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     const snapshotDate = localDate(startedAt);
@@ -209,13 +228,12 @@ export class DiscoverRefreshService {
       this.halt(err);
       stopped = true;
     }
-    const checks = stopped ? 0 : await this.checkBooks();
+    if (!stopped) work.checks = await this.checkBooks();
     await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
-    const orphans = await this.repo.deleteOrphanItems();
-    return { checks, orphans };
+    work.orphans = await this.repo.deleteOrphanItems();
   }
 
-  private async slow(fetcher: DiscoverFetcher, rules: SourceRules): Promise<PassWork> {
+  private async slow(fetcher: DiscoverFetcher, rules: SourceRules): Promise<void> {
     this.rules = rules;
     const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
     const now = this.fetchDeps.now();
@@ -223,7 +241,6 @@ export class DiscoverRefreshService {
     const feeds = await this.repo.listFeeds();
     if (this.rules.enabled(livraddictFeedKey('fantasy')))
       await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
-    return { checks: 0, orphans: 0 };
   }
 
   private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
@@ -366,9 +383,14 @@ export class DiscoverRefreshService {
     }
   }
 
+  /** Counts and notes a failed feed. A failed write of that note is logged and never decides the pass, so a site's stop still reaches it. */
   private async fail(feedKey: string, err: unknown): Promise<void> {
     this.tracker.feedFailed();
     this.logger.warn(`[discover.refresh] [fail] feed=${feedKey} - ${message(err)}`);
-    await this.repo.markFeedFailed(feedKey, message(err));
+    await this.repo.markFeedFailed(feedKey, message(err)).catch((writeErr: unknown) => {
+      this.logger.warn(
+        `[discover.refresh_feed] [fail] feed=${feedKey} errorClass=${writeErr instanceof Error ? writeErr.constructor.name : 'Error'} error="${sanitizeLogValue(message(writeErr))}" - failed feed not saved`,
+      );
+    });
   }
 }

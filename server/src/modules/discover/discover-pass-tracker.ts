@@ -99,17 +99,25 @@ export class DiscoverPassTracker {
     this.failure = { code: 'crashed', error: message(err) };
   }
 
-  /** Frees the slot and ends the run; a failed write of the run's end is logged, never thrown into the pass. */
+  /**
+   * Ends the run, then frees the slot, so no other pass starts before this one's end is written; returns this
+   * pass's own ending. A failed write of the end is logged, never thrown into the pass.
+   */
   async close(now: number, requests: number, kind: DiscoverRefreshRunKind, startedAt: number): Promise<DiscoverRefreshStatus> {
-    this.state = { ...this.state, requests, finishedAt: new Date(now).toISOString(), running: false };
+    this.state.requests = requests;
+    const ended: DiscoverRefreshStatus = { ...this.state, finishedAt: new Date(now).toISOString(), running: false };
     const record = this.record;
     this.record = null;
-    await record?.end(this.failure ? 'failed' : 'completed', this.counts(), this.failure).catch((err: unknown) => {
+    try {
+      await record?.end(this.failure ? 'failed' : 'completed', this.counts(), this.failure);
+    } catch (err) {
       this.logger.error(
         `[discover.refresh_end] [fail] runId=${record?.id} kind=${kind} durationMs=${now - startedAt} errorClass=${errorClass(err)} error="${sanitizeLogValue(message(err))}" - run not ended`,
       );
-    });
-    return this.status();
+    } finally {
+      this.state = ended;
+    }
+    return { ...ended };
   }
 
   private counts(): DiscoverRunCounts {
