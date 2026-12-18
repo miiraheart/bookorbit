@@ -21,11 +21,11 @@ describe('resolveReadingOrder', () => {
     ]);
   });
 
-  it('treats "00" and "0" as one position, and keeps "3.10" apart from "3.1"', () => {
+  it('treats "00" and "0", and "3.01" and "3.1", as one position, and keeps "3.10" apart from "3.1"', () => {
     expect(
       resolveReadingOrder([
         { position: '00', readAfter: '010' },
-        { position: '3.10', readAfter: '3.1' },
+        { position: '3.10', readAfter: '3.01' },
       ]),
     ).toEqual([
       { position: '0', root: '10', ordinal: 1 },
@@ -82,31 +82,40 @@ describe('createsReadingOrderCycle', () => {
 });
 
 describe('readingMarkers', () => {
-  const line = (...rows: [string | null, string | null][]) => rows.map(([position, status], i) => ({ bookId: i + 1, seriesIndex: position, status }));
+  type Row = { bookId: number; seriesIndex: string | null; unit: 'volume' | 'chapter' | null; volumeIndex: string | null; status: string | null };
+  const line = (...rows: [string | null, string | null][]): Row[] =>
+    rows.map(([position, status], i) => ({ bookId: i + 1, seriesIndex: position, unit: null, volumeIndex: null, status }));
+  const nextOf = (rows: Row[], bookId: number | null) => rows.find((row) => row.bookId === bookId) ?? null;
 
-  it('marks the furthest book read or in progress, and next the first unread, even behind a gap she left', () => {
-    expect(readingMarkers(line(['1', 'read'], ['2', null], ['3', 'read'], ['4', null]))).toEqual({
-      here: { bookId: 3, position: '3' },
-      next: { bookId: 2, position: '2' },
-    });
+  it('puts her at the book in progress, and next on it', () => {
+    const rows = line(['1', 'read'], ['2', 'reading'], ['3', null]);
+    expect(readingMarkers(rows, nextOf(rows, 2))).toEqual({ here: { bookId: 2, position: '2' }, next: { bookId: 2, position: '2' } });
   });
 
-  it('keeps the book in progress as next, where she is', () => {
-    expect(readingMarkers(line(['1', 'read'], ['2', 'reading'], ['3', null]))).toEqual({
-      here: { bookId: 2, position: '2' },
-      next: { bookId: 2, position: '2' },
-    });
+  it('counts a book she is reading again as where she is, not the furthest she read', () => {
+    const rows = line(['1', 'read'], ['2', 'rereading'], ['3', 'read'], ['4', null]);
+    expect(readingMarkers(rows, nextOf(rows, 2)).here).toEqual({ bookId: 2, position: '2' });
   });
 
-  it('counts two copies of one book as one, read when either is', () => {
-    expect(readingMarkers(line(['1', 'read'], ['2', 'read'], ['2', null], ['3', null]))).toEqual({
-      here: { bookId: 2, position: '2' },
-      next: { bookId: 4, position: '3' },
-    });
+  it('puts her at the last finished book before next, not at an unnumbered book read long ago', () => {
+    const rows = line(['1', 'read'], ['2', 'read'], ['3', null], [null, 'read']);
+    expect(readingMarkers(rows, nextOf(rows, 3))).toEqual({ here: { bookId: 2, position: '2' }, next: { bookId: 3, position: '3' } });
   });
 
-  it('starts at the first book when nothing is read, and has no next once all are', () => {
-    expect(readingMarkers(line(['1', null], ['2', null]))).toEqual({ here: null, next: { bookId: 1, position: '1' } });
-    expect(readingMarkers(line(['1', 'read'], ['2', 'read']))).toEqual({ here: { bookId: 2, position: '2' }, next: null });
+  it('counts two copies of one book as one, finished when either is', () => {
+    const rows = line(['1', 'read'], ['2', 'read'], ['2', null], ['3', null]);
+    expect(readingMarkers(rows, nextOf(rows, 4)).here).toEqual({ bookId: 2, position: '2' });
+  });
+
+  it('puts her at the furthest finished book once nothing is left, and nowhere before she starts', () => {
+    const done = line(['1', 'read'], ['2', 'skimmed']);
+    expect(readingMarkers(done, null)).toEqual({ here: { bookId: 2, position: '2' }, next: null });
+    const fresh = line(['1', null], ['2', null]);
+    expect(readingMarkers(fresh, nextOf(fresh, 1))).toEqual({ here: null, next: { bookId: 1, position: '1' } });
+  });
+
+  it('points a chapter marker at the book itself, since chapter numbers repeat', () => {
+    const rows: Row[] = [{ bookId: 9, seriesIndex: '3', unit: 'chapter', volumeIndex: '2', status: 'reading' }];
+    expect(readingMarkers(rows, rows[0]!)).toEqual({ here: { bookId: 9, position: null }, next: { bookId: 9, position: null } });
   });
 });

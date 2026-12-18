@@ -56,7 +56,7 @@ describe('SeriesService', () => {
 
   const readingOrder = {
     movesFor: vi.fn(),
-    lines: vi.fn(),
+    nextBooks: vi.fn(),
     state: vi.fn(),
   };
 
@@ -83,7 +83,7 @@ describe('SeriesService', () => {
     libraryService.findAccessibleLibraryIds.mockResolvedValue([1, 2]);
     seriesRepo.hasVisibleBooks.mockResolvedValue(true);
     readingOrder.movesFor.mockResolvedValue(new Map());
-    readingOrder.lines.mockResolvedValue(new Map());
+    readingOrder.nextBooks.mockResolvedValue(new Map());
     readingOrder.state.mockResolvedValue({ moves: [], here: null, next: null });
   });
 
@@ -175,6 +175,9 @@ describe('SeriesService', () => {
         size: 50,
       });
 
+      readingOrder.nextBooks.mockResolvedValue(
+        new Map([[7, { bookId: 13, seriesIndex: '5', title: 'Five', unit: null, volumeIndex: null, status: null }]]),
+      );
       const item = (await service.findAll(reqUser(), {})).items[0]!;
 
       expect(item.volumes.map((v) => v.status)).toEqual(['read', 'read', 'missing', 'missing', 'unread']);
@@ -231,8 +234,13 @@ describe('SeriesService', () => {
         size: 50,
       });
 
+      readingOrder.nextBooks.mockResolvedValue(
+        new Map([[9, { bookId: 31, seriesIndex: '1', title: 'One', unit: null, volumeIndex: null, status: null }]]),
+      );
       const item = (await service.findAll(reqUser(), {})).items[0]!;
 
+      // Next comes from the reading order query, which reads the whole series, not the capped ladder.
+      expect(readingOrder.nextBooks).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), [9], [1, 2], expect.any(Map));
       expect(item.volumes).toEqual([]);
       expect(item.volumesTruncated).toBe(true);
       expect(item.gapCount).toBe(0);
@@ -605,23 +613,15 @@ describe('SeriesService', () => {
         size: 50,
       });
       readingOrder.movesFor.mockResolvedValue(new Map([[42, [{ position: '0', root: '1', ordinal: 1 }]]]));
-      readingOrder.lines.mockResolvedValue(
+      readingOrder.nextBooks.mockResolvedValue(
         new Map([
-          [
-            42,
-            [
-              { bookId: 2, title: 'The Eye of the World', seriesIndex: '1', unit: null, volumeIndex: null, status: 'read' },
-              { bookId: 1, title: 'New Spring', seriesIndex: '0', unit: null, volumeIndex: null, status: null },
-              { bookId: 3, title: 'The Great Hunt', seriesIndex: '2', unit: null, volumeIndex: null, status: 'read' },
-              { bookId: 4, title: 'The Dragon Reborn', seriesIndex: '3', unit: null, volumeIndex: null, status: null },
-            ],
-          ],
+          [42, { bookId: 1, title: 'New Spring', seriesIndex: '0', unit: null, volumeIndex: null, status: null }],
+          [43, { bookId: 5, title: 'Plain', seriesIndex: '1', unit: null, volumeIndex: null, status: null }],
         ]),
       );
-
       const result = await service.findAll(reqUser(), {});
 
-      expect(readingOrder.lines).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), [42], [1, 2], expect.any(Map));
+      expect(readingOrder.nextBooks).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), [42, 43], [1, 2], expect.any(Map));
       expect(result.items[0]).toMatchObject({ nextBookId: 1, nextIndex: '0', nextTitle: 'New Spring' });
       expect(result.items[1]).toMatchObject({ nextBookId: 5 });
     });

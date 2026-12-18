@@ -1,4 +1,12 @@
-import { canonicalSeriesIndex, compareSeriesIndices, type SeriesIndex, type SeriesReadingOrderMove } from '@bookorbit/types';
+import {
+  canonicalSeriesIndex,
+  compareSeriesIndices,
+  isReadingOrderFinished,
+  isReadingOrderInProgress,
+  seriesUnitClass,
+  type SeriesIndex,
+  type SeriesReadingOrderMove,
+} from '@bookorbit/types';
 
 /**
  * Where a moved position reads: after `root` (a position still in series order, or the start when
@@ -79,42 +87,55 @@ export function createsReadingOrderCycle(moves: readonly SeriesReadingOrderMove[
   return false;
 }
 
-const STATUS_RANK: Record<string, number> = { read: 2, reading: 1 };
+type LineBook = { bookId: number; seriesIndex: string | null; unit: string | null; volumeIndex: string | null; status: string | null };
 
-/** One book of a reading line: copies of one position (an ebook and its audiobook) count as one, read when either is. */
-function collapseCopies<T extends { bookId: number; seriesIndex: string | null; status: string | null }>(line: readonly T[]): T[] {
-  const collapsed: T[] = [];
-  for (const book of line) {
-    const last = collapsed.at(-1);
-    const position = canonicalSeriesIndex(book.seriesIndex);
-    if (last && position !== null && canonicalSeriesIndex(last.seriesIndex) === position) {
-      if ((STATUS_RANK[book.status ?? ''] ?? 0) > (STATUS_RANK[last.status ?? ''] ?? 0))
-        collapsed[collapsed.length - 1] = { ...last, status: book.status };
-      continue;
-    }
-    collapsed.push(book);
-  }
-  return collapsed;
+function progressOf(status: string | null): number {
+  if (isReadingOrderFinished(status)) return 2;
+  return isReadingOrderInProgress(status) ? 1 : 0;
 }
 
-/** A book a marker points at: its position when it has one, so any copy of it on the page carries the marker. */
+/** The book a copy stands for: chapters and volumes apart, chapters by run, a book with no number on its own. */
+function copyKey(book: LineBook): string {
+  const position = canonicalSeriesIndex(book.seriesIndex);
+  if (position === null) return `book:${book.bookId}`;
+  return seriesUnitClass(book.unit) === 'chapter' ? `c:${book.volumeIndex ?? ''}:${position}` : `v:${position}`;
+}
+
+/** One entry per book of a reading line: copies of one book (an ebook and its audiobook) count once, with the furthest status. */
+function collapseCopies<T extends LineBook>(line: readonly T[]): T[] {
+  const byKey = new Map<string, T>();
+  for (const book of line) {
+    const key = copyKey(book);
+    const kept = byKey.get(key);
+    if (!kept) byKey.set(key, book);
+    else if (progressOf(book.status) > progressOf(kept.status)) byKey.set(key, { ...kept, status: book.status });
+  }
+  return [...byKey.values()];
+}
+
+/** A book a marker points at: its number when it is a volume, so any copy of it on the page carries the marker. */
 export interface ReadingMarker {
   bookId: number;
   position: SeriesIndex | null;
 }
 
+function markerOf(book: LineBook | null | undefined): ReadingMarker | null {
+  if (!book) return null;
+  return { bookId: book.bookId, position: seriesUnitClass(book.unit) === 'volume' ? canonicalSeriesIndex(book.seriesIndex) : null };
+}
+
 /**
- * Where a reader stands in a line already in their reading order. `here` is the furthest book read or
- * in progress; `next` is the one to open: the book in progress, else the first not yet read. The same
- * rule as the series ladder's next volume, so the list and the page agree.
+ * Where a reader stands in a line already in their reading order, given the book to open next (the
+ * one in progress, else the first not finished, as the series list reads it). `here` is the book in
+ * progress, else the last finished book before `next`, else the furthest finished one.
  */
-export function readingMarkers<T extends { bookId: number; seriesIndex: string | null; status: string | null }>(
-  line: readonly T[],
-): { here: ReadingMarker | null; next: ReadingMarker | null } {
+export function readingMarkers<T extends LineBook>(line: readonly T[], next: T | null): { here: ReadingMarker | null; next: ReadingMarker | null } {
   const books = collapseCopies(line);
-  const marker = (book: T | undefined): ReadingMarker | null =>
-    book ? { bookId: book.bookId, position: canonicalSeriesIndex(book.seriesIndex) } : null;
-  const here = books.findLast((book) => book.status === 'read' || book.status === 'reading');
-  const next = books.find((book) => book.status === 'reading') ?? books.find((book) => book.status !== 'read');
-  return { here: marker(here), next: marker(next) };
+  const nextAt = next ? books.findIndex((book) => copyKey(book) === copyKey(next)) : -1;
+  const before = nextAt >= 0 ? books.slice(0, nextAt) : books;
+  const here =
+    books.findLast((book) => progressOf(book.status) === 1) ??
+    before.findLast((book) => progressOf(book.status) === 2) ??
+    books.findLast((book) => progressOf(book.status) === 2);
+  return { here: markerOf(here), next: markerOf(next) };
 }

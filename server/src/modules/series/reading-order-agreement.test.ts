@@ -3,9 +3,9 @@ import { SeriesVisibilityService } from './series-visibility.service';
 import { SeriesService } from './series.service';
 
 /**
- * The series list's next book and the page's "Next" come from the same line and the same rule. One
- * fixture with a read gap (2 skipped), a book read on one copy and not the other (3), and New Spring
- * (0) moved after book 4.
+ * The series list's next book and the page's "Next" come from the same query with the same moves, and
+ * "You are here" sits before it. One fixture with a read gap (2 skipped), a book read on one copy and
+ * not the other (3), and New Spring (0) moved after book 4.
  */
 const LINE = [
   { bookId: 1, title: 'The Eye of the World', seriesIndex: '1', unit: null, volumeIndex: null, status: 'read' },
@@ -21,6 +21,7 @@ function setup() {
   const orderRepo = {
     findMoves: vi.fn().mockResolvedValue(new Map([[42, [{ position: '0', readAfter: '4' }]]])),
     findReadingLines: vi.fn().mockResolvedValue(new Map([[42, LINE]])),
+    findNextInReadingOrder: vi.fn().mockResolvedValue(new Map([[42, LINE[1]]])),
   };
   const seriesRepo = {
     hasVisibleBooks: vi.fn().mockResolvedValue(true),
@@ -62,18 +63,22 @@ function setup() {
     visibility,
     readingOrder,
   );
-  return { service, reader };
+  return { service, reader, orderRepo };
 }
 
 describe('reading order agreement', () => {
   it('names the same next book on the series list and on the series page', async () => {
-    const { service, reader } = setup();
+    const { service, reader, orderRepo } = setup();
 
     const list = await service.findAll(reader, {});
     const page = await service.findBooks(reader, 42, { sort: 'readingOrder' });
 
     expect(list.items[0]!.nextBookId).toBe(2);
     expect(page.seriesInfo.readingOrder?.next).toEqual({ bookId: 2, position: '2' });
-    expect(page.seriesInfo.readingOrder?.here).toEqual({ bookId: 3, position: '3' });
+    expect(page.seriesInfo.readingOrder?.here).toEqual({ bookId: 1, position: '1' });
+    // Both read the one query, with the same moves.
+    expect(orderRepo.findNextInReadingOrder).toHaveBeenCalledTimes(2);
+    const [listCall, pageCall] = orderRepo.findNextInReadingOrder.mock.calls.map(([params]) => params as { moves: unknown });
+    expect(listCall!.moves).toEqual(pageCall!.moves);
   });
 });

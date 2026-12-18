@@ -29,3 +29,17 @@ export type SeriesReadingOrderState = {
   /** The book to open next in this order: the one in progress, else the first not yet read. */
   next: SeriesReadingMarker | null;
 };
+
+/** Statuses a reading order counts as behind the reader: never "Next", whatever their place. */
+export const READING_ORDER_FINISHED_STATUSES = ["read", "skimmed", "abandoned"] as const;
+
+/** Statuses a reading order counts as where the reader is now. */
+export const READING_ORDER_IN_PROGRESS_STATUSES = ["reading", "rereading"] as const;
+
+export function isReadingOrderFinished(status: string | null | undefined): boolean {
+  return (READING_ORDER_FINISHED_STATUSES as readonly string[]).includes(status ?? "");
+}
+
+export function isReadingOrderInProgress(status: string | null | undefined): boolean {
+  return (READING_ORDER_IN_PROGRESS_STATUSES as readonly string[]).includes(status ?? "");
+}

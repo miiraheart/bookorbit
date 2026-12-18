@@ -9,14 +9,15 @@ function setup(stored: { position: string; readAfter: string | null }[] = []) {
     findMoves: vi.fn((_userId: number, seriesIds: number[]) => Promise.resolve(new Map(seriesIds.map((id) => [id, stored])))),
     saveMove: vi.fn().mockResolvedValue(undefined),
     clearMove: vi.fn().mockResolvedValue(undefined),
+    findNextInReadingOrder: vi.fn().mockResolvedValue(new Map([[42, { bookId: 3, seriesIndex: '3', unit: null, volumeIndex: null, status: null }]])),
     findReadingLines: vi.fn().mockResolvedValue(
       new Map([
         [
           42,
           [
-            { bookId: 1, seriesIndex: '1', status: 'read' },
-            { bookId: 2, seriesIndex: '2', status: 'read' },
-            { bookId: 3, seriesIndex: '3', status: null },
+            { bookId: 1, seriesIndex: '1', unit: null, volumeIndex: null, status: 'read' },
+            { bookId: 2, seriesIndex: '2', unit: null, volumeIndex: null, status: 'read' },
+            { bookId: 3, seriesIndex: '3', unit: null, volumeIndex: null, status: null },
           ],
         ],
       ]),
@@ -58,6 +59,27 @@ describe('SeriesReadingOrderService.set', () => {
     await expect(service.set(reader, 42, { position: '10', readAfter: '0.5' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.set(reader, 42, { position: '3', readAfter: '3' })).rejects.toBeInstanceOf(BadRequestException);
     expect(repo.saveMove).not.toHaveBeenCalled();
+  });
+
+  it('keeps one reader’s order small, while still letting them change a book already moved', async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({ position: String(i + 1), readAfter: null }));
+    const { service, repo } = setup(full);
+
+    await expect(service.set(reader, 42, { position: '500', readAfter: 'first' })).rejects.toBeInstanceOf(BadRequestException);
+    await service.set(reader, 42, { position: '7', readAfter: '1' });
+
+    expect(repo.saveMove).toHaveBeenCalledTimes(1);
+    expect(repo.saveMove).toHaveBeenCalledWith(7, 42, '7', '1');
+  });
+
+  it('reports only the moves that apply, so no card claims a book moved that a loop left in place', async () => {
+    const { service } = setup([
+      { position: '1', readAfter: '2' },
+      { position: '2', readAfter: '1' },
+      { position: '0', readAfter: '10' },
+    ]);
+    const state = await service.set(reader, 42, { position: '0', readAfter: '10' });
+    expect(state.moves).toEqual([{ position: '0', readAfter: '10' }]);
   });
 
   it('answers not found for a series the reader cannot see, writing nothing', async () => {

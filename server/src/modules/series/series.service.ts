@@ -24,7 +24,6 @@ import { ListSeriesDto } from './dto/list-series.dto';
 import { SeriesReadingOrderService } from './series-reading-order.service';
 import { SeriesVisibilityService } from './series-visibility.service';
 import { SeriesRepository, type SeriesVolumeMember } from './series.repository';
-import { readingMarkers } from './utils/reading-order.utils';
 import { computeSeriesClassGaps, computeSeriesGaps } from './utils/series-gaps.utils';
 import { buildVolumeLadder, countSeriesVolumes, type SeriesLadder } from './utils/series-ladder.utils';
 
@@ -83,8 +82,7 @@ export class SeriesService {
         expectedBookCount: row.expectedBookCount,
         expectedBookCountSource: row.expectedBookCountSource,
       });
-      const keepsLadderNext = !upNext.has(row.id) || seriesUnitClass(builtLadder.next?.unit) === 'chapter';
-      const ladder = keepsLadderNext ? builtLadder : { ...builtLadder, next: upNext.get(row.id) ?? null };
+      const ladder = { ...builtLadder, next: upNext.get(row.id) ?? null };
       const counts = ladder.counts ?? { ownedVolumeCount: row.bookCount, readVolumeCount: row.readCount, readingVolumeCount: row.readingCount };
 
       return {
@@ -326,32 +324,17 @@ export class SeriesService {
   }
 
   /**
-   * For each series where this reader moved a book, the volume to open next in their order: the book
-   * in progress, else the first not yet read, the ladder's own rule. Series in plain order keep the
-   * ladder's answer, and so does a chapter in progress, which a reading order never moves.
+   * The book to open next in each series of a list page, in this reader's order: the same query the
+   * series page's "Next" reads, so the two always agree, moved books or not.
    */
   private async readingOrderUpNext(user: RequestUser, seriesIds: number[], libraryIds: number[]): Promise<Map<number, SeriesLadder['next']>> {
     const moves = await this.readingOrder.movesFor(user.id, seriesIds);
-    const moved = [...moves].filter(([, list]) => list.length > 0).map(([seriesId]) => seriesId);
-    const lines = await this.readingOrder.lines(user, moved, libraryIds, moves);
+    const nexts = await this.readingOrder.nextBooks(user, seriesIds, libraryIds, moves);
     return new Map(
-      moved.map((seriesId) => {
-        const line = lines.get(seriesId) ?? [];
-        const { next } = readingMarkers(line);
-        const book = next ? line.find((row) => row.bookId === next.bookId) : undefined;
-        return [
-          seriesId,
-          book
-            ? {
-                bookId: book.bookId,
-                index: book.seriesIndex,
-                title: book.title,
-                unit: book.unit,
-                volumeIndex: seriesRunOf(book.unit, book.volumeIndex),
-              }
-            : null,
-        ];
-      }),
+      [...nexts].map(([seriesId, book]) => [
+        seriesId,
+        { bookId: book.bookId, index: book.seriesIndex, title: book.title, unit: book.unit, volumeIndex: seriesRunOf(book.unit, book.volumeIndex) },
+      ]),
     );
   }
 
