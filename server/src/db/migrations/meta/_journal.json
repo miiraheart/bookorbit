@@ -1345,6 +1345,13 @@
       "when": 1797589090544,
       "tag": "0191_fork_reader_settings_clocks",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797596488562,
+      "tag": "0192_fork_custom_themes",
+      "breakpoints": true
     }
   ]
 }
