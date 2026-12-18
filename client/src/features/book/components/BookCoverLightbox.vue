@@ -8,6 +8,7 @@ import { useCoverVersions } from '../composables/useCoverVersions'
 import { useBookCoverAspectRatio } from '../composables/useBookCoverAspectRatio'
 import { faceMedium } from '../lib/cover-slots'
 import CoverMediumSwitch from './CoverMediumSwitch.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   open: boolean
@@ -73,7 +74,7 @@ function handleOpenChange(open: boolean) {
         <DialogDescription class="sr-only">{{ t('book.detail.coverLightbox.description') }}</DialogDescription>
         <CoverMediumSwitch v-if="canSwitch" v-model="switchValue" :label="t('book.detail.coverLightbox.switchLabel')" />
         <div class="relative min-h-0">
-          <img
+          <CoverCandidateImage
             :src="src"
             :alt="props.book.title ?? ''"
             class="rounded-md object-contain shadow-2xl"

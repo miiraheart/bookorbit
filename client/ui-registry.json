@@ -210,6 +210,7 @@
     "src/features/book/components/BulkReadingStateDialog.vue",
     "src/features/book/components/CardBadgeTip.vue",
     "src/features/book/components/CollapsedSeriesCard.vue",
+    "src/features/book/components/CoverCandidateImage.vue",
     "src/features/book/components/CoverFill.vue",
     "src/features/book/components/CoverMediumSwitch.vue",
     "src/features/book/components/CustomMetadataValueInput.vue",

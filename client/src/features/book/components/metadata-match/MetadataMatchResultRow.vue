@@ -9,6 +9,7 @@ import { getProviderLabel, hideOnError, providerBadgeStyle, resolveCandidateDisp
 import type { MatchAssessment } from '../../lib/metadata-match'
 import type { DifferenceSummary } from '../../lib/metadata-diff-fields'
 import MetadataMatchTier from './MetadataMatchTier.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   candidate: MetadataCandidate
@@ -58,7 +59,7 @@ function handleSelect() {
     @click="handleSelect"
   >
     <span class="relative block w-full self-start overflow-hidden rounded-[5px] bg-muted ring-1 ring-border" :style="{ aspectRatio: coverRatio }">
-      <img v-if="coverUrl" :src="coverUrl" alt="" class="size-full object-contain" loading="lazy" @error="hideOnError" />
+      <CoverCandidateImage v-if="coverUrl" :src="coverUrl" alt="" class="size-full object-contain" loading="lazy" @error="hideOnError" />
       <BookCoverPlaceholder v-else :title="title" :author-line="authorLine" :is-audio="coverRatio === '1/1'" :seed="title" />
     </span>
 

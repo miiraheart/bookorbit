@@ -6,6 +6,7 @@ import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPor
 import type { CoverMedium, MetadataCandidate, MetadataProviderInfo } from '@bookorbit/types'
 import type { CoverChoice, CoverSize } from '../../composables/useMetadataDiff'
 import { getProviderColor, getProviderLabel, hideOnError, providerBadgeStyle } from '../../lib/metadata-fetch'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   label: string
@@ -181,8 +182,13 @@ function handlePick(choice: CoverChoice) {
             @click="openPreview"
           >
             <template v-if="currentUrl">
-              <img :src="currentUrl" alt="" aria-hidden="true" class="absolute inset-0 size-full scale-125 object-cover blur-md brightness-75" />
-              <img
+              <CoverCandidateImage
+                :src="currentUrl"
+                alt=""
+                aria-hidden="true"
+                class="absolute inset-0 size-full scale-125 object-cover blur-md brightness-75"
+              />
+              <CoverCandidateImage
                 :src="currentUrl"
                 :alt="t('book.detail.editMetadata.diff.currentCoverAlt')"
                 class="relative size-full object-contain"
@@ -221,8 +227,13 @@ function handlePick(choice: CoverChoice) {
             @click="openPreview"
           >
             <template v-if="shown">
-              <img :src="shown.url" alt="" aria-hidden="true" class="absolute inset-0 size-full scale-125 object-cover blur-md brightness-75" />
-              <img
+              <CoverCandidateImage
+                :src="shown.url"
+                alt=""
+                aria-hidden="true"
+                class="absolute inset-0 size-full scale-125 object-cover blur-md brightness-75"
+              />
+              <CoverCandidateImage
                 :src="shown.url"
                 :alt="t('book.detail.editMetadata.diff.newCoverAlt')"
                 class="relative size-full object-contain"
@@ -294,7 +305,7 @@ function handlePick(choice: CoverChoice) {
               "
               :style="{ aspectRatio: ratio }"
             >
-              <img :src="choice.url" alt="" class="size-full object-contain" loading="lazy" @error="hideOnError" />
+              <CoverCandidateImage :src="choice.url" alt="" class="size-full object-contain" loading="lazy" @error="hideOnError" />
               <span class="absolute inset-x-0 bottom-0 h-[3px]" :style="{ backgroundColor: getProviderColor(choice.candidate.provider) }" />
               <span
                 v-if="isPicked(choice)"
@@ -330,7 +341,7 @@ function handlePick(choice: CoverChoice) {
           <DialogDescription class="sr-only">{{ t('book.detail.editMetadata.match.cover.previewDescription') }}</DialogDescription>
           <div class="grid items-end justify-items-center gap-6 p-2" :class="currentUrl && shown ? 'sm:grid-cols-2' : ''">
             <figure v-if="currentUrl" class="m-0 grid justify-items-center gap-2">
-              <img
+              <CoverCandidateImage
                 :src="currentUrl"
                 :alt="t('book.detail.editMetadata.diff.currentCoverAlt')"
                 class="max-h-[40vh] max-w-full rounded-md object-contain shadow-2xl sm:max-h-[80vh]"
@@ -343,7 +354,7 @@ function handlePick(choice: CoverChoice) {
               </figcaption>
             </figure>
             <figure v-if="shown" class="m-0 grid justify-items-center gap-2">
-              <img
+              <CoverCandidateImage
                 :src="shown.url"
                 :alt="t('book.detail.editMetadata.diff.newCoverAlt')"
                 class="max-h-[40vh] max-w-full rounded-md object-contain shadow-2xl sm:max-h-[80vh]"

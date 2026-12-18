@@ -11,6 +11,7 @@ import { useMetadataLocks } from '../../composables/useMetadataLocks'
 import { useCoverVersions } from '../../composables/useCoverVersions'
 import BookCoverPlaceholder from '../BookCoverPlaceholder.vue'
 import CoverEditorPanel from '../detail/tabs/CoverEditorPanel.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   book: BookCard | null
@@ -120,7 +121,7 @@ async function handleToggleCoverLock(field: 'cover' | 'audioCover') {
           <template v-if="mode === 'view'">
             <div class="mb-4 flex justify-center">
               <div class="overflow-hidden rounded-lg bg-muted shadow-md" :style="{ aspectRatio: coverAspectRatio, width: 'min(100%, 280px)' }">
-                <img
+                <CoverCandidateImage
                   v-if="hasCoverResolved && book"
                   :src="coverUrl(book.id, 'cover', coverVersion)"
                   :alt="book.title ?? ''"

@@ -26,6 +26,7 @@ import PersonalRatingStars from './PersonalRatingStars.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { useI18n } from 'vue-i18n'
 import { primarySeriesUnit, primarySeriesVolumeIndex, seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const { t } = useI18n()
 
@@ -524,7 +525,12 @@ function handleDelete() {
             detail?.title ? t('book.quickView.coverPreviewFor', { title: detail.title }) : t('book.quickView.coverPreview')
           }}</DialogTitle>
           <DialogDescription class="sr-only">{{ t('book.quickView.coverPreviewDescription') }}</DialogDescription>
-          <img v-if="detail" :src="coverSrc ?? ''" :alt="detail.title ?? ''" class="max-w-[90vw] max-h-[90vh] rounded-md shadow-2xl object-contain" />
+          <CoverCandidateImage
+            v-if="detail"
+            :src="coverSrc ?? ''"
+            :alt="detail.title ?? ''"
+            class="max-w-[90vw] max-h-[90vh] rounded-md shadow-2xl object-contain"
+          />
           <DialogClose
             class="absolute -top-3 -right-3 p-1 rounded-full bg-background border border-border text-muted-foreground hover:text-foreground transition-colors"
           >
