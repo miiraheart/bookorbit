@@ -5,7 +5,10 @@ import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-re
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
-/** A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on; another site stops only its own source. */
+/**
+ * A site asked for proof of a browser. On Goodreads the whole pass stops instead of pressing on, except in the book
+ * checks after it, which stop only themselves; another site stops only its own source.
+ */
 export class DiscoverChallengeError extends Error {
   constructor(
     readonly path: string,

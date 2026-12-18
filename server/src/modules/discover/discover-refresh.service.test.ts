@@ -214,6 +214,27 @@ describe('DiscoverRefreshService', () => {
     expect(next.failed).toEqual([]);
   });
 
+  it('keeps a bot challenge in the book checks to the checks: the pass stands, Goodreads is not paused, the checks wait until the next night', async () => {
+    const checks = (path: string) => path.startsWith('/book/show/');
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
+    const first = setup({ feeds: quietNight, pairs, override: (path) => (checks(path) ? { status: 202, body: '' } : null) });
+
+    const status = await first.service.run(false);
+
+    expect(first.paths.filter(checks)).toHaveLength(1);
+    expect(status.stopReason).toBeNull();
+    expect(first.pace.pausedUntil).toBe(0);
+    const stop = first.stored.get('stop:checks') as { until: string; reason: string };
+    // Counted from when the checks started and shorter than a day, so the next night's checks run again.
+    expect(Date.parse(stop.until)).toBeGreaterThan(NOW + 12 * HOUR);
+    expect(Date.parse(stop.until)).toBeLessThanOrEqual(NOW + 24 * HOUR);
+    expect(stop.reason).toMatch(/bot challenge on \/book\/show\/1/);
+
+    first.paths.length = 0;
+    await first.service.run(false);
+    expect(first.paths.filter(checks)).toEqual([]);
+  });
+
   it('drops the cached tab pages when a run ends', async () => {
     const { service, cache } = setup({ feeds: quietNight });
     await cache.get('all|x|', () =>

@@ -44,13 +44,20 @@ describe('Settling ownership by Goodreads work', () => {
     known: Record<string, StoredMatch> = {},
     answer: (path: string) => string | null = () => null,
     prizeEditions: string[] = [],
+    /** Requests a path costs beyond the first: the fetcher's retries after a 429 or a 5xx. */
+    retries: Record<string, number> = {},
   ) {
     const paths: string[] = [];
+    let retried = 0;
     const saved: unknown[][] = [];
     const fetcher = {
       page: (path: string) => {
         paths.push(path);
+        retried += retries[path] ?? 0;
         return Promise.resolve(answer(path));
+      },
+      get requests() {
+        return paths.length + retried;
       },
     } as unknown as DiscoverFetcher;
     const languages: [string, string][] = [];
@@ -112,6 +119,22 @@ describe('Settling ownership by Goodreads work', () => {
     const fewEditions = setup(pairs, {}, () => null, editions.slice(0, 3));
     expect(await fewEditions.run(40)).toBe(40);
     expect(fewEditions.paths.filter(edition)).toHaveLength(3);
+  });
+
+  it('counts the requests a check sends, retries included, against the night’s allowance', async () => {
+    const editions = ['301', '302', '303'];
+    const { run, paths } = setup(
+      [{ itemKey: 'gr:5', libraryKey: 'isbn:9780000000005' }],
+      { 'gr:5': { goodreadsId: '5', checkedAt: new Date(NOW - 1000), workId: '50' } },
+      () => null,
+      editions,
+      {
+        '/book/auto_complete?format=json&q=9780000000005': 1,
+      },
+    );
+    // The lookup took two requests (one retry), so an allowance of 4 leaves room for two edition pages, not three.
+    expect(await run(4)).toBe(4);
+    expect(paths).toEqual(['/book/auto_complete?format=json&q=9780000000005', '/book/show/301', '/book/show/302']);
   });
 
   it('keeps the edition language of a book a French prize lists', async () => {

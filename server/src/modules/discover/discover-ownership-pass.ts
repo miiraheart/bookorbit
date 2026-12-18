@@ -28,12 +28,12 @@ async function checkKey(fetcher: DiscoverFetcher, store: MatchStore, key: string
 }
 
 /**
- * Book checks after a pass, within `budget` requests, each answer kept:
+ * Book checks after a pass, within `budget` requests (retries included, as the fetcher counts them), each answer kept:
  * - ownership first: whether library copies titled like a Discover book are that book, each side's Goodreads
  *   work read once, books on the shelves' first places first, so a copy shows as owned only when the works agree;
  * - then the edition language of books a French prize lists (Goodreads may list a translation, which the French
  *   filter then leaves out).
- * Ownership gets at least `budget - editionChecksPerNight` checks and editions at most `editionChecksPerNight`;
+ * Ownership gets at least `budget - editionChecksPerNight` requests and editions at most `editionChecksPerNight`;
  * whichever queue runs short leaves the rest to the other. Returns the requests spent.
  */
 export async function settleOwnership(
@@ -43,6 +43,8 @@ export async function settleOwnership(
   now: number,
   budget: number,
 ): Promise<number> {
+  const before = fetcher.requests;
+  const used = () => fetcher.requests - before;
   const editions = await holdings.uncheckedPrizeEditions(budget);
   const pairs = await holdings.unsettledPairs(new Date(now - DISCOVER_OWNERSHIP.retryMissAfterMs), budget);
   const keys = [...new Set(pairs.flatMap((pair) => [pair.itemKey, pair.libraryKey]))];
@@ -52,13 +54,15 @@ export async function settleOwnership(
     return !kept?.workId && !(kept && now - kept.checkedAt.getTime() < DISCOVER_OWNERSHIP.retryMissAfterMs);
   });
   const editionShare = Math.min(editions.length, DISCOVER_OWNERSHIP.editionChecksPerNight);
-  const ownershipChecks = due.slice(0, budget - editionShare);
-  const editionChecks = editions.slice(0, budget - ownershipChecks.length);
-  for (const key of ownershipChecks) await checkKey(fetcher, store, key, now);
-  for (const goodreadsId of editionChecks) {
+  for (const key of due) {
+    if (used() >= budget - editionShare) break;
+    await checkKey(fetcher, store, key, now);
+  }
+  for (const goodreadsId of editions) {
+    if (used() >= budget) break;
     const facts = await bookPage(fetcher, goodreadsId);
     await holdings.saveEditionLanguage(goodreadsId, facts.language);
     await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
   }
-  return ownershipChecks.length + editionChecks.length;
+  return used();
 }

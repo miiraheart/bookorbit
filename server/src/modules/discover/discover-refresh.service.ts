@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
 import { ALL_PRIZES } from './discover-french.config';
 import { readChoiceAwards } from './discover-choice-pass';
@@ -13,6 +15,7 @@ import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-source
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
+import { CHECKS_STOP, sourceStop, stopSource } from './discover-source-stops';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
 import {
@@ -207,17 +210,39 @@ export class DiscoverRefreshService {
     }
   }
 
-  /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
+  /**
+   * The book checks of `settleOwnership` after the pass, on their own allowance and wider spacing. Goodreads
+   * challenges its book pages more readily than its lists and charts, so a challenge or throttle here stops only the
+   * checks, until the next night: the pass keeps its result and the shared pace is not paused. Returns the requests
+   * spent.
+   */
   private async checkBooks(): Promise<number> {
+    const now = this.fetchDeps.now();
     const budget = DISCOVER_OWNERSHIP.checksPerNight;
-    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, maxRequestsPerRun: budget }, this.pace);
+    this.logger.log(`[discover.checks] [start] budget=${budget} - book checks started`);
+    const stopped = await sourceStop(this.french, CHECKS_STOP, now);
+    if (stopped) {
+      this.logger.log(
+        `[discover.checks] [end] durationMs=${this.fetchDeps.now() - now} skipped=true until=${stopped.until} reason="${sanitizeLogValue(stopped.reason)}" - book checks still stopped`,
+      );
+      return 0;
+    }
+    const fetcher = new DiscoverFetcher(
+      this.fetchDeps,
+      { ...this.politeness, spacingMs: Math.max(this.politeness.spacingMs, DISCOVER_OWNERSHIP.spacingMs), maxRequestsPerRun: budget },
+      this.pace,
+    );
     try {
-      await settleOwnership(fetcher, this.holdings, this.french, this.fetchDeps.now(), budget);
+      await settleOwnership(fetcher, this.holdings, this.french, now, budget);
+      this.logger.log(`[discover.checks] [end] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} - book checks completed`);
     } catch (err) {
       if (!isStop(err)) throw err;
-      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
-      this.state.stopReason = err.message;
-      this.logger.warn(`[discover.refresh] [stop] checks=${fetcher.requests} - ${err.message}`);
+      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) {
+        await stopSource(this.french, CHECKS_STOP, now, err.message, DISCOVER_OWNERSHIP.stopMs);
+      }
+      this.logger.warn(
+        `[discover.checks] [fail] durationMs=${this.fetchDeps.now() - now} checks=${fetcher.requests} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - book checks stopped, the pass stands`,
+      );
     }
     return fetcher.requests;
   }
