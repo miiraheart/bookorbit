@@ -111,18 +111,28 @@ export class DiscoverHoldingsRepository {
     await this.db.execute(sql`update discover_items set edition_language = ${language} where source = 'goodreads' and source_id = ${goodreadsId}`);
   }
 
-  /** For each Discover book, the present library copies of its Goodreads work, by edition id or ISBN. */
+  /**
+   * For each Discover book, the present library copies of its Goodreads work, by edition id or ISBN. Each kind of
+   * key is joined on its own so the lookup uses the book_metadata index of that column, never a scan of every copy.
+   */
   async sameWork(goodreadsIds: readonly string[]): Promise<Map<string, number[]>> {
     if (goodreadsIds.length === 0) return new Map();
     const found = await rows<{ gid: string; bookId: number }>(
       this.db,
       sql`
-        select distinct item.goodreads_id as gid, b.id as "bookId"
-        from discover_title_matches item
-        join discover_title_matches copy on copy.work_id = item.work_id
-        join book_metadata m on copy.key = 'gr:' || m.goodreads_id or copy.key = 'isbn:' || m.isbn13
-        join books b on b.id = m.book_id and b.status = 'present'
-        where item.work_id is not null and item.key in (${list(goodreadsIds.map((id) => `gr:${id}`))})
+        with items as (
+          select item.goodreads_id as gid, item.work_id from discover_title_matches item
+          where item.work_id is not null and item.key in (${list(goodreadsIds.map((id) => `gr:${id}`))})
+        ),
+        copies as (
+          select i.gid, c.key from items i join discover_title_matches c on c.work_id = i.work_id
+        )
+        select distinct found.gid, b.id as "bookId" from (
+          select c.gid, m.book_id from copies c join book_metadata m on m.goodreads_id = substr(c.key, 4) where c.key like 'gr:%'
+          union all
+          select c.gid, m.book_id from copies c join book_metadata m on m.isbn13 = substr(c.key, 6) where c.key like 'isbn:%'
+        ) found
+        join books b on b.id = found.book_id and b.status = 'present'
       `,
     );
     const owned = new Map<string, number[]>();

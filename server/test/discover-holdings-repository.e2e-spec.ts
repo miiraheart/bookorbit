@@ -134,6 +134,17 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     expect((await holdings.sameWork([gid(2)])).get(gid(2))).toBeUndefined();
   });
 
+  it('names a copy reached by both its Goodreads id and its ISBN once, and ignores any other kind of key in the work', async () => {
+    await copy('bothKeys', 'Mockingjay', { goodreadsId: gid(31), isbn13: `978${run}031` }, ['epub']);
+    const now = new Date();
+    await french.saveMatch(`gr:${gid(31)}`, gid(31), now, `w${run}1`);
+    await french.saveMatch(`isbn:978${run}031`, gid(31), now, `w${run}1`);
+    await french.saveMatch(`t:${run}:mockingjay`, gid(31), now, `w${run}1`);
+    const owned = (await holdings.sameWork([gid(1)])).get(gid(1)) ?? [];
+    expect(owned).toHaveLength(2);
+    expect(owned).toEqual(expect.arrayContaining([ids.hungerEbook, ids.bothKeys]));
+  });
+
   it('adds the copies linked to an owned one, and reads their formats', async () => {
     const linked = await holdings.withLinked([ids.hungerEbook, ids.catchingFire]);
     expect([...linked.get(ids.hungerEbook)!].sort()).toEqual([ids.hungerEbook, ids.hungerLinked].sort());
