@@ -62,7 +62,9 @@ export class WorkHoldService implements OnApplicationBootstrap {
   async lift(id: string, userId: number): Promise<boolean> {
     const startedAt = Date.now();
     const lifted = await this.holds.lift(id, userId);
-    this.logger.log(`[work_hold.lift] [end] holdId=${id} userId=${userId} durationMs=${Date.now() - startedAt} lifted=${lifted} - work hold lift asked`);
+    this.logger.log(
+      `[work_hold.lift] [end] holdId=${id} userId=${userId} durationMs=${Date.now() - startedAt} lifted=${lifted} - work hold lift asked`,
+    );
     if (!lifted) return false;
     // A read already under way may predate the lift.
     await this.reading;
@@ -97,7 +99,8 @@ export class WorkHoldService implements OnApplicationBootstrap {
     this.known = true;
 
     const durationMs = Date.now() - startedAt;
-    for (const id of expired) this.logger.warn(`[work_hold.expire] [end] holdId=${id} durationMs=${durationMs} - work hold expired before it was released`);
+    for (const id of expired)
+      this.logger.warn(`[work_hold.expire] [end] holdId=${id} durationMs=${durationMs} - work hold expired before it was released`);
     if (expired.length > 0 || previousId !== (active?.id ?? null)) {
       this.changes.notify({ type: 'work-hold', ownerId: null, state: true });
     }

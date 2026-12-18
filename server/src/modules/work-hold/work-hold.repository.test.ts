@@ -61,12 +61,20 @@ describe('WorkHoldRepository', () => {
     await repository.pageForJobs({ view: 'queue', cutoffAt: CUTOFF, after: null, typeIndex: 12, limit: 51 });
     const { text } = sent();
     expect(text).toContain('where "work_holds"."status" = $');
-    expect(text).toMatch(/order by \$\d+::int asc, \$\d+::int asc, \(extract\(epoch from "work_holds"."created_at"\) \* 1000000\)::bigint asc, "work_holds"."id" asc/);
+    expect(text).toMatch(
+      /order by \$\d+::int asc, \$\d+::int asc, \(extract\(epoch from "work_holds"."created_at"\) \* 1000000\)::bigint asc, "work_holds"."id" asc/,
+    );
   });
 
   it('pages the Queue after a cursor with the keyset helper', async () => {
     const { repository, sent } = makeRepository();
-    await repository.pageForJobs({ view: 'queue', cutoffAt: CUTOFF, after: { prefix: [2, 0], suffix: [5], id: HOLD, typeIndex: 12 }, typeIndex: 12, limit: 51 });
+    await repository.pageForJobs({
+      view: 'queue',
+      cutoffAt: CUTOFF,
+      after: { prefix: [2, 0], suffix: [5], id: HOLD, typeIndex: 12 },
+      typeIndex: 12,
+      limit: 51,
+    });
     const { text } = sent();
     expect(text).toContain('"work_holds"."id" > $');
     expect(text).toContain('::uuid');
@@ -83,7 +91,13 @@ describe('WorkHoldRepository', () => {
 
   it('reads History as released and lifted holds, and expired ones past the window', async () => {
     const { repository, sent } = makeRepository();
-    await repository.pageForJobs({ view: 'history', cutoffAt: CUTOFF, after: { prefix: [9], suffix: [], id: HOLD, typeIndex: 12 }, typeIndex: 12, limit: 51 });
+    await repository.pageForJobs({
+      view: 'history',
+      cutoffAt: CUTOFF,
+      after: { prefix: [9], suffix: [], id: HOLD, typeIndex: 12 },
+      typeIndex: 12,
+      limit: 51,
+    });
     const { text, params } = sent();
     expect(text).toContain('"work_holds"."status" in ($');
     expect(text).toContain('"work_holds"."ended_at" <= $');
@@ -101,6 +115,8 @@ describe('WorkHoldRepository', () => {
     const { repository, query, sent } = makeRepository();
     query.mockResolvedValueOnce({ rows: [[1, 2]] });
     await expect(repository.countForJobs(CUTOFF)).resolves.toEqual({ active: 1, failed: 2 });
-    expect(sent().text).toMatch(/^select count\(\*\) filter \(where "status" = 'active'\), count\(\*\) filter \(where \("work_holds"\."status" = \$1 and "work_holds"\."ended_at" > \$2\)\) from "work_holds"/);
+    expect(sent().text).toMatch(
+      /^select count\(\*\) filter \(where "status" = 'active'\), count\(\*\) filter \(where \("work_holds"\."status" = \$1 and "work_holds"\."ended_at" > \$2\)\) from "work_holds"/,
+    );
   });
 });
