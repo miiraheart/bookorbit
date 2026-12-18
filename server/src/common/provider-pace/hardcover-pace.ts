@@ -15,15 +15,27 @@ interface Waiter {
 }
 
 /**
- * How long the server says to wait before the next request: the reset of a `RateLimit` header that
- * has no requests left, in either draft form ("remaining=0, reset=20" or `"default";r=0;t=20`).
- * Zero when requests are left or the header cannot be read, which leaves the plain spacing in charge.
+ * How long the server says to wait before the next request: the longest reset among the policies of a
+ * `RateLimit` header that have no requests left. Hardcover sends two in one header, the minute and the
+ * day (`"Free (JWT)";r=4;t=0, "daily";r=4999;t=23777`); the older single form (`remaining=0, reset=20`)
+ * and the separate `RateLimit-Remaining` and `RateLimit-Reset` headers are read too. Zero when every
+ * policy has requests left or the header cannot be read, which leaves the plain spacing in charge.
  */
 export function readRateLimitWait(headers: Headers): number {
-  const value = headers.get('RateLimit') ?? '';
-  const remaining = /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Remaining');
-  const reset = /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Reset');
-  if (remaining === null || reset === null || Number(remaining) !== 0) return 0;
+  const value = headers.get('RateLimit');
+  const policies = value ? (/(?:^|[\s,;])r=\d/i.test(value) ? value.split(/,(?=\s*")/) : [value]) : [];
+  let wait = 0;
+  for (const policy of policies) {
+    const remaining = /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(policy)?.[1];
+    const reset = /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(policy)?.[1];
+    wait = Math.max(wait, waitFor(remaining, reset));
+  }
+  if (policies.length === 0) wait = waitFor(headers.get('RateLimit-Remaining'), headers.get('RateLimit-Reset'));
+  return wait;
+}
+
+function waitFor(remaining: string | null | undefined, reset: string | null | undefined): number {
+  if (remaining == null || reset == null || Number(remaining) !== 0) return 0;
   const seconds = Number(reset);
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
 }

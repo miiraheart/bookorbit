@@ -160,6 +160,16 @@ describe('readRateLimitWait', () => {
     expect(readRateLimitWait(new Headers({ RateLimit: value }))).toBe(wait);
   });
 
+  // Hardcover's own answer, captured 2026-12-18: one header carries the minute and the daily policy.
+  it.each([
+    ['"Free (JWT)";r=4;t=0, "daily";r=4999;t=23777', 0],
+    ['"Free (JWT)";r=0;t=12, "daily";r=4999;t=23777', 12_000],
+    ['"Free (JWT)";r=4;t=0, "daily";r=0;t=23777', 23_777_000],
+    ['"Free (JWT)";r=0;t=12, "daily";r=0;t=23777', 23_777_000],
+  ])('waits for the longest reset among the policies with nothing left: %s', (value, wait) => {
+    expect(readRateLimitWait(new Headers({ RateLimit: value }))).toBe(wait);
+  });
+
   it.each([null, '', 'nonsense', 'remaining=0'])('changes nothing for an unreadable header: %j', (value) => {
     expect(readRateLimitWait(new Headers(value === null ? {} : { RateLimit: value }))).toBe(0);
   });
