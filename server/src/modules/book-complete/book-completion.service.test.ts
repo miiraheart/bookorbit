@@ -44,6 +44,7 @@ function setup(
     job?: { id: string; status: string } | null;
     user?: RequestUser | null;
     visible?: number[];
+    goneBooks?: number[];
   } = {},
 ) {
   const rows = new Map<number, CompletionRow>();
@@ -60,6 +61,7 @@ function setup(
     }),
     findRequests: vi.fn((ids: number[]) => new Map(ids.flatMap((id) => (state.requests?.[id] ? [[id, state.requests[id]] as const] : [])))),
     areLinked: vi.fn(() => state.linked ?? false),
+    bookExists: vi.fn((id: number) => !(state.goneBooks ?? []).includes(id)),
     findPlainEpubFileId: vi.fn(() => 9001 as number | null),
     findLatestJob: vi.fn(() => state.job ?? null),
     findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
@@ -260,6 +262,21 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(builds.build).not.toHaveBeenCalled();
     expect(rows.get(1)!.state).toBe('ready');
+  });
+
+  it('carries on at once when a person changes the pair it stopped on', async () => {
+    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    rows.set(1, row({ state: 'attention', reason: 'PAIRED_ELSEWHERE', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).toHaveBeenCalled();
+  });
+
+  it('pairs over a pair whose ebook is no longer on the shelf, which is no pair to keep', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, goneBooks: [99] });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalled();
+    expect(rows.get(1)!.reason).not.toBe('PAIRED_ELSEWHERE');
   });
 
   it('carries on at once when a person links editions import pairing refused', async () => {

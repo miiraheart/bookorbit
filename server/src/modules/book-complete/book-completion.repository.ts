@@ -134,6 +134,11 @@ export class BookCompletionRepository {
   }
 
   /** Whether two books are editions of one work: members of the same link group. */
+  async bookExists(bookId: number): Promise<boolean> {
+    const [row] = await this.db.select({ id: schema.books.id }).from(schema.books).where(eq(schema.books.id, bookId)).limit(1);
+    return row !== undefined;
+  }
+
   async areLinked(firstBookId: number, secondBookId: number): Promise<boolean> {
     const result = await this.db.execute<{ linked: boolean }>(sql`
       SELECT EXISTS (

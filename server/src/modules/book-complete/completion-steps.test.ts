@@ -190,6 +190,10 @@ describe('nextCompletionStep', () => {
         }),
       ),
     ).toMatchObject({ kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE });
+    // Never links two shelf books first only to stop on the pair after.
+    expect(
+      nextCompletionStep(snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99 })),
+    ).toMatchObject({ kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE });
   });
 
   it('builds straight away when the missing format landed in the same book', () => {

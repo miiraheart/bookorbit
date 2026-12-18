@@ -82,6 +82,11 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   // The missing format landed beside the other one in the same book: nothing to link or pair.
   if (ebookBookId === audiobookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId, null);
 
+  // Checked before anything is linked, so two shelf books are never linked only to stop on the pair after.
+  if (snapshot.pairedEbookBookId !== null && snapshot.pairedEbookBookId !== ebookBookId) {
+    return { kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE, jobId: null };
+  }
+
   let note: string | null = null;
   if (!snapshot.linked && !snapshot.ebookRequest && !snapshot.audiobookRequest) {
     if (!snapshot.mayReadAlong && snapshot.pairedEbookBookId !== ebookBookId) {
@@ -100,7 +105,6 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   }
 
   if (snapshot.pairedEbookBookId !== ebookBookId) {
-    if (snapshot.pairedEbookBookId !== null) return { kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE, jobId: null };
     if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
     return { kind: 'pair', ebookBookId, audiobookBookId, note };
   }
