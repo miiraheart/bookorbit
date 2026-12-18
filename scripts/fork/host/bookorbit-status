@@ -14,6 +14,10 @@ remote=$(git ls-remote --heads https://github.com/${BOOKORBIT_FORK_REPO:-miirahe
 echo "generated $(date -u +%FT%TZ)"
 echo "LIVE: image ${img:7:12} commit ${livesha:0:9} ($(git -C "$REPO" log -1 --format=%s "$livesha" 2>/dev/null)) container $health"
 echo "last deploy: $(tail -1 "$LOGS/deploys.log" 2>/dev/null | cut -c1-140)"
+upstream=$(cat "$LOGS/upstream.state" 2>/dev/null)
+if [ -z "$upstream" ]; then echo "UPSTREAM CHECK NEVER RAN: install bookorbit-upstream in cron"
+elif [ -n "$(find "$LOGS/upstream.state" -mmin +2880)" ]; then echo "UPSTREAM CHECK STALE, last: $upstream"
+else echo "upstream: $upstream"; fi
 [ ! -f "$LOGS/deploy.state" ] || echo "INTERRUPTED DEPLOY of tag $(sed -n 's/^tag=//p' "$LOGS/deploy.state"): run bookorbit-deploy --resume"
 echo
 printf '%-34s %-10s %-7s %-22s %-9s %s\n' BRANCH TIP AHEAD STATE GATE "ON GITHUB"
