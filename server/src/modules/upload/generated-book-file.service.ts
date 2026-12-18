@@ -142,6 +142,8 @@ export class GeneratedBookFileService {
         );
         return { fileId: duplicate, reused: true };
       }
+      // Copying can take minutes: access is asked again right before the file joins the book.
+      await this.assertAccess(source.user, book.libraryId, source.access ?? 'viewer');
       destination = await this.claimDestination(book.folderPath, filename, partial);
       const result = await this.uploads.registerBookFile({
         bookId: source.bookId,
@@ -225,6 +227,7 @@ export class GeneratedBookFileService {
       const staged = partial;
       const fileHash = await this.validateStaged(staged, format);
       const overlay = await inspectEpubMediaOverlayFields(staged, format);
+      await this.assertAccess(source.user, book.libraryId, source.access ?? 'viewer');
       await this.fileLocks.withLock(target.absolutePath, async () => {
         const previous = await this.keepPrevious(target.absolutePath, folder, source);
         try {
@@ -259,12 +262,16 @@ export class GeneratedBookFileService {
   private async loadBook(bookId: number, user: RequestUser, access: Extract<AccessLevel, 'viewer' | 'editor'>) {
     const book = await this.repository.findBookPlacement(bookId);
     if (!book) throw new NotFoundException(`Book ${bookId} not found`);
-    if (access === 'viewer') await this.libraryService.verifyAccess(user, book.libraryId);
-    else await this.libraryService.verifyAccessLevel(user, book.libraryId, access);
+    await this.assertAccess(user, book.libraryId, access);
     if (book.organizationMode === 'book_per_file') {
       throw new GeneratedFileError('not_allowed', 'Single-file libraries cannot hold more than one file per book');
     }
     return book;
+  }
+
+  private async assertAccess(user: RequestUser, libraryId: number, access: Extract<AccessLevel, 'viewer' | 'editor'>): Promise<void> {
+    if (access === 'viewer') await this.libraryService.verifyAccess(user, libraryId);
+    else await this.libraryService.verifyAccessLevel(user, libraryId, access);
   }
 
   private async loadTarget(bookId: number, fileId: number) {
