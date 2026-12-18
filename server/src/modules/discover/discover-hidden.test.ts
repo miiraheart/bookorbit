@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import type { DiscoverShelfKey } from '@bookorbit/types';
+import { DISCOVER_HIDDEN_LIMIT_ERROR_CODE, type DiscoverShelfKey } from '@bookorbit/types';
 
 import { discoverEntry } from './discover.fixtures';
 import { authorKey, hiddenBy, withoutHidden } from './discover-hidden';
@@ -134,6 +134,14 @@ describe('Saving hidden books and authors', () => {
       hiddenBooks: Array.from({ length: HIDDEN_LIMIT }, (_, index) => ({ key: String(index), label: `Book ${index}`, hiddenAt: AT })),
     });
     expect(() => withHiddenEntry(full, 'books', { key: 'new', label: 'New' }, LATER)).toThrow(BadRequestException);
+    try {
+      withHiddenEntry(full, 'books', { key: 'new', label: 'New' }, LATER);
+    } catch (error) {
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        errorCode: DISCOVER_HIDDEN_LIMIT_ERROR_CODE,
+        errorMeta: { limit: HIDDEN_LIMIT },
+      });
+    }
     const again = withHiddenEntry(full, 'books', { key: '0', label: 'Book 0' }, LATER);
     expect(again.hiddenBooks).toHaveLength(HIDDEN_LIMIT);
     expect(again.hiddenBooks.at(-1)).toEqual({ key: '0', label: 'Book 0', hiddenAt: LATER });

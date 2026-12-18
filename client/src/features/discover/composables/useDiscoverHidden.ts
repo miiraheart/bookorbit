@@ -1,9 +1,16 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import type { DiscoverHiddenEntry, DiscoverHiddenKind, DiscoverItem, DiscoverShelfPreferences } from '@bookorbit/types'
+import {
+  DISCOVER_HIDDEN_LIMIT_ERROR_CODE,
+  type DiscoverHiddenEntry,
+  type DiscoverHiddenKind,
+  type DiscoverItem,
+  type DiscoverShelfPreferences,
+} from '@bookorbit/types'
 import { ApiError, errorMessage } from '@/lib/api-json'
 import { hideDiscoverEntry, unhideDiscoverEntry } from '../api/discover.api'
+import { formatNumber } from '@/i18n/formatters'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 
 const FIELD = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const
@@ -49,6 +56,9 @@ export function useDiscoverHidden() {
 
   function failure(reason: unknown): string {
     if (reason instanceof Error && reason.message === TIMEOUT) return dt('noAnswer')
+    if (reason instanceof ApiError && reason.errorCode === DISCOVER_HIDDEN_LIMIT_ERROR_CODE) {
+      return dt('full', { limit: formatNumber(Number(reason.errorMeta.limit)) })
+    }
     const status = reason instanceof ApiError ? ` (HTTP ${reason.status})` : ''
     return `${errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.hidden.failed`)}${status}`
   }

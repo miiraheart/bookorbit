@@ -480,6 +480,33 @@ describe('DiscoverView', () => {
     }
   })
 
+  it('says in her language that the hidden list is full, naming the limit', async () => {
+    const { ApiError } = await import('@/lib/api-json')
+    const { i18n } = await import('@/i18n')
+    const { formatNumber } = await import('@/i18n/formatters')
+    const full = () => new ApiError('Could not change what Discover hides', 400, 'DISCOVER_HIDDEN_LIMIT', 'At most 2000', { limit: 2000 })
+    mocks.hideEntry.mockRejectedValueOnce(full())
+    const { wrapper } = await render()
+    await wrapper.findAll('[data-testid="discover-card"]')[0].find('[data-testid="discover-hide-book"]').trigger('click')
+    await flushPromises()
+    expect(mocks.toast.error).toHaveBeenLastCalledWith(
+      `Discover already hides ${formatNumber(2000)} of these. Show some again in Settings, Discover, then try again.`,
+    )
+
+    i18n.global.locale.value = 'fr'
+    try {
+      mocks.hideEntry.mockRejectedValueOnce(full())
+      await wrapper.findAll('[data-testid="discover-card"]')[0].find('[data-testid="discover-hide-book"]').trigger('click')
+      await flushPromises()
+      expect(mocks.toast.error).toHaveBeenLastCalledWith(
+        `Découvrir en masque déjà ${formatNumber(2000)}. Réaffichez-en dans Paramètres, Découvrir, puis réessayez.`,
+      )
+      expect(formatNumber(2000)).not.toBe('2,000')
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
+  })
+
   it('says which sources an admin turned off, with a link to the settings', async () => {
     mocks.fetchTab.mockResolvedValue(tabPage({ disabledSources: ['apple-fr', 'paris'] }))
     const { wrapper } = await render()

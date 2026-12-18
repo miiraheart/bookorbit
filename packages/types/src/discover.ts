@@ -243,6 +243,9 @@ export interface DiscoverHiddenEntry {
 export const DISCOVER_HIDDEN_KINDS = ["books", "authors", "lists"] as const;
 export type DiscoverHiddenKind = (typeof DISCOVER_HIDDEN_KINDS)[number];
 
+/** The `errorCode` of a hide refused because that kind already holds the most entries kept; `errorMeta.limit` says how many. */
+export const DISCOVER_HIDDEN_LIMIT_ERROR_CODE = "DISCOVER_HIDDEN_LIMIT";
+
 export interface DiscoverShelfPreferences {
   /** Every shelf key once, in the order the user wants them. */
   order: DiscoverShelfKey[];

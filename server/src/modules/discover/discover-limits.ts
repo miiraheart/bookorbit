@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 
 import { authorKey } from './discover-hidden';
 import {
+  DISCOVER_HIDDEN_LIMIT_ERROR_CODE,
   DISCOVER_SHELF_KEYS,
   type DiscoverHiddenEntry,
   type DiscoverHiddenKind,
@@ -108,7 +109,13 @@ export function withHiddenEntry(
   if (!isHiddenEntry(added)) throw new BadRequestException(`A hidden ${kind} entry needs a key and a label of at most 300 characters`);
   const field = HIDDEN_FIELD[kind];
   const others = stored[field].filter((existing) => existing.key !== added.key);
-  if (others.length >= HIDDEN_LIMIT) throw new BadRequestException(`At most ${HIDDEN_LIMIT} hidden ${kind} can be kept; show some again first`);
+  if (others.length >= HIDDEN_LIMIT) {
+    throw new BadRequestException({
+      message: `At most ${HIDDEN_LIMIT} hidden ${kind} can be kept; show some again first`,
+      errorCode: DISCOVER_HIDDEN_LIMIT_ERROR_CODE,
+      errorMeta: { limit: HIDDEN_LIMIT },
+    });
+  }
   return normalizePreferences({ ...stored, [field]: [...others, added] });
 }
 
