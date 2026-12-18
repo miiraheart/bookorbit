@@ -146,7 +146,7 @@ function handleStop() {
   <Transition name="slide-up">
     <div
       v-if="isActive"
-      class="fixed z-50 left-1/2 -translate-x-1/2 w-[min(480px,calc(100vw-16px))] transition-[bottom] duration-300 motion-reduce:transition-none"
+      class="fixed z-50 left-1/2 -translate-x-1/2 w-[min(480px,calc(100vw-16px))] sm:w-[min(560px,calc(100vw-16px))] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
     >
       <div class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">

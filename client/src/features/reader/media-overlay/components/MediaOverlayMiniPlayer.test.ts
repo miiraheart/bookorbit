@@ -236,6 +236,17 @@ describe('MediaOverlayMiniPlayer', () => {
     wrapper.unmount()
   })
 
+  it('is wider from tablet width up, so the title still reads beside the five playback buttons', () => {
+    const mo = fakeOverlay()
+    player.start(mo, () => undefined, book)
+    const wrapper = mount(MediaOverlayMiniPlayer)
+
+    const outer = wrapper.get('[role="group"][aria-label="Playback"]').element.closest('.fixed')!
+    expect(outer.className).toContain('w-[min(480px,calc(100vw-16px))]')
+    expect(outer.className).toContain('sm:w-[min(560px,calc(100vw-16px))]')
+    wrapper.unmount()
+  })
+
   it('puts the playback buttons on their own centred row on a phone', () => {
     const mo = fakeOverlay()
     player.start(mo, () => undefined, book)
