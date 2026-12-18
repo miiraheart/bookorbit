@@ -1,0 +1,223 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ANKI_DECK_ID,
+  ANKI_NOTE_FIELDS,
+  ANKI_NOTE_TYPE_ID,
+  ANKI_NOTE_TYPE_NAME,
+  type AnkiNoteField,
+  type Word,
+  type WordConjugation,
+  type WordExportScope,
+} from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { writeApkg, type ApkgModel, type ApkgNote } from './anki-apkg';
+import type { ParsedTranslation } from './reverso/reverso.parse';
+import { WordsAudioService } from './words-audio.service';
+import { WordsCacheRepository } from './words-cache.repository';
+import { isPhrase, lookupKey, WordsLookupService } from './words-lookup.service';
+import { WordsService } from './words.service';
+
+const PAGE = 200;
+/** Clips are cut for at most this many words per package, so a large deck still finishes. */
+const MAX_AUDIO_PER_EXPORT = 300;
+
+/** The note's identity in Anki: stable across exports, so a re-import updates instead of duplicating. */
+export function ankiNoteId(wordId: number): string {
+  return `bookorbit-word-${wordId}`;
+}
+
+export function audioFileName(wordId: number): string {
+  return `bookorbit-word-${wordId}.mp3`;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+}
+
+/** The sentence with the word met in it in bold. */
+export function markedSentence(sentence: string, surface: string): string {
+  const safe = escapeHtml(sentence);
+  const word = escapeHtml(surface);
+  const at = word ? safe.toLowerCase().indexOf(word.toLowerCase()) : -1;
+  return at < 0 ? safe : `${safe.slice(0, at)}<b>${safe.slice(at, at + word.length)}</b>${safe.slice(at + word.length)}`;
+}
+
+/** Reverso marks examples with `<em>`; everything else is escaped. */
+function exampleHtml(text: string): string {
+  return escapeHtml(text).replace(/&lt;(\/?)em&gt;/g, '<$1em>');
+}
+
+export function noteFields(
+  word: Word,
+  extras: { examples: ParsedTranslation['examples']; conjugation: WordConjugation | null; audio: boolean },
+): Record<AnkiNoteField, string> {
+  const first = word.occurrences[0];
+  const present = extras.conjugation?.tenses.find((t) => t.tense === 'Présent') ?? extras.conjugation?.tenses[0];
+  return {
+    BookOrbitId: ankiNoteId(word.id),
+    Word: escapeHtml(first?.surface ?? word.lemma),
+    Lemma: escapeHtml(word.lemma),
+    Translation: escapeHtml(word.translations.join(', ')),
+    POS: escapeHtml(word.pos ?? ''),
+    Sentence: first ? markedSentence(first.sentence, first.surface) : '',
+    SentenceEN: '',
+    Examples: extras.examples
+      .slice(0, 3)
+      .map((e) => `${exampleHtml(e.source)}<br><i>${exampleHtml(e.target)}</i>`)
+      .join('<br><br>'),
+    Conjugation: present ? `${escapeHtml(present.tense)}: ${present.forms.map(escapeHtml).join(', ')}` : '',
+    Definition: escapeHtml(word.definition ?? '').replace(/\n/g, '<br>'),
+    Book: escapeHtml([first?.bookTitle, first?.chapterTitle].filter(Boolean).join(' · ')),
+    Audio: extras.audio ? `[sound:${audioFileName(word.id)}]` : '',
+  };
+}
+
+const CARD_CSS =
+  '.card{font-family:system-ui,sans-serif;font-size:20px;text-align:center}.sentence{font-size:22px;line-height:1.5}.muted{opacity:.7;font-size:16px}';
+
+/** The "BookOrbit Word" note type, frozen: its fields and id never change, so imports keep updating the same notes. */
+export const ANKI_MODEL: ApkgModel = {
+  id: ANKI_NOTE_TYPE_ID,
+  name: ANKI_NOTE_TYPE_NAME,
+  fields: [...ANKI_NOTE_FIELDS],
+  sortField: 'Lemma',
+  css: CARD_CSS,
+  templates: [
+    {
+      name: 'Meaning',
+      questionFormat: '<div class="sentence">{{Sentence}}</div>{{Audio}}<div class="muted">{{Word}}</div>',
+      answerFormat:
+        '{{FrontSide}}<hr id="answer"><div><b>{{Lemma}}</b> <span class="muted">{{POS}}</span></div><div>{{Translation}}</div><div class="muted">{{Definition}}</div><div class="muted">{{Examples}}</div><div class="muted">{{Conjugation}}</div><div class="muted">{{Book}}</div>',
+    },
+  ],
+};
+
+export interface ExportScope {
+  scope: WordExportScope;
+  id?: number;
+}
+
+/** Every cell quoted; a cell that a spreadsheet would run as a formula is kept as text. */
+export function csvCell(value: string | null | undefined): string {
+  const text = (value ?? '').replace(/[\r\n]+/g, ' ').trimStart();
+  const safe = /^[=+\-@\t]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+const CSV_HEADER = ['lemma', 'word', 'translations', 'status', 'pos', 'sentence', 'book', 'chapter', 'notes', 'definition', 'saved'];
+
+function csvRow(word: Word): string {
+  const first = word.occurrences[0];
+  return [
+    word.lemma,
+    first?.surface ?? '',
+    word.translations.join(', '),
+    word.status,
+    word.pos ?? '',
+    first?.sentence ?? '',
+    first?.bookTitle ?? '',
+    first?.chapterTitle ?? '',
+    word.notes ?? '',
+    word.definition ?? '',
+    word.createdAt.slice(0, 10),
+  ]
+    .map(csvCell)
+    .join(',');
+}
+
+/** A reader's words as a file, read a page at a time from her own list. */
+@Injectable()
+export class WordsExportService {
+  private readonly logger = new Logger(WordsExportService.name);
+
+  constructor(
+    private readonly words: WordsService,
+    private readonly cache: WordsCacheRepository,
+    private readonly lookups: WordsLookupService,
+    private readonly audio: WordsAudioService,
+  ) {}
+
+  /** An Anki package of the words in scope, each note built from saved data and kept lookups: no new Reverso request. */
+  async apkg(user: RequestUser, scope: ExportScope, deckName: string): Promise<Buffer> {
+    const startedAt = Date.now();
+    this.logger.log(`[words.export] [start] userId=${user.id} scope=${scope.scope} id=${scope.id ?? 'none'} format=apkg - export started`);
+    try {
+      const words: Word[] = [];
+      for await (const page of this.pages(user, scope)) words.push(...page);
+      const keyOf = (word: Word) => {
+        const first = word.occurrences[0];
+        return first
+          ? {
+              kind: isPhrase(first.surface) ? ('segment' as const) : ('translate' as const),
+              key: lookupKey(first.surface, first.sentence || first.surface),
+            }
+          : null;
+      };
+      const keys = words.map(keyOf);
+      const [translations, segments, conjugations] = await Promise.all([
+        this.cache.takeMany<ParsedTranslation>(
+          'translate',
+          keys.flatMap((k) => (k?.kind === 'translate' ? [k.key] : [])),
+        ),
+        this.cache.takeMany<ParsedTranslation>(
+          'segment',
+          keys.flatMap((k) => (k?.kind === 'segment' ? [k.key] : [])),
+        ),
+        this.lookups.cachedConjugations(words.map((word) => word.lemma)),
+      ]);
+      const notes: ApkgNote[] = [];
+      const media: { name: string; bytes: Buffer }[] = [];
+      for (const [index, word] of words.entries()) {
+        const key = keys[index];
+        const lookup = key ? (key.kind === 'translate' ? translations : segments).get(key.key) : undefined;
+        const first = word.occurrences[0];
+        const clip =
+          first?.hasAudio && media.length < MAX_AUDIO_PER_EXPORT ? await this.audio.occurrenceClip(user, first.id).catch(() => null) : null;
+        if (clip) media.push({ name: audioFileName(word.id), bytes: clip });
+        const fields = noteFields(word, { examples: lookup?.examples ?? [], conjugation: conjugations.get(word.lemma) ?? null, audio: !!clip });
+        notes.push({ guid: ankiNoteId(word.id), fields: ANKI_NOTE_FIELDS.map((name) => fields[name]), tags: ['bookorbit', word.status] });
+      }
+      const bytes = await writeApkg({ deck: { id: ANKI_DECK_ID, name: deckName }, model: ANKI_MODEL, notes, media });
+      this.logger.log(
+        `[words.export] [end] userId=${user.id} scope=${scope.scope} format=apkg notes=${notes.length} clips=${media.length} bytes=${bytes.length} durationMs=${Date.now() - startedAt} - words exported`,
+      );
+      return bytes;
+    } catch (error) {
+      this.logger.warn(
+        `[words.export] [fail] userId=${user.id} scope=${scope.scope} format=apkg durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - export failed`,
+      );
+      throw error;
+    }
+  }
+
+  /** One row per word with the first place it was met, readable by Excel (BOM, CRLF). */
+  async csv(user: RequestUser, scope: ExportScope): Promise<string> {
+    const startedAt = Date.now();
+    this.logger.log(`[words.export] [start] userId=${user.id} scope=${scope.scope} id=${scope.id ?? 'none'} format=csv - export started`);
+    const lines = [CSV_HEADER.join(',')];
+    try {
+      for await (const page of this.pages(user, scope)) for (const word of page) lines.push(csvRow(word));
+    } catch (error) {
+      this.logger.warn(
+        `[words.export] [fail] userId=${user.id} scope=${scope.scope} format=csv durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - export failed`,
+      );
+      throw error;
+    }
+    this.logger.log(
+      `[words.export] [end] userId=${user.id} scope=${scope.scope} format=csv words=${lines.length - 1} durationMs=${Date.now() - startedAt} - words exported`,
+    );
+    return `\ufeff${lines.join('\r\n')}\r\n`;
+  }
+
+  private async *pages(user: RequestUser, scope: ExportScope): AsyncGenerator<Word[]> {
+    if (scope.scope !== 'all' && !scope.id) throw new NotFoundException('Choose a book or a lesson to export');
+    const filter = scope.scope === 'book' ? { bookId: scope.id } : scope.scope === 'session' ? { sessionId: scope.id } : {};
+    for (let page = 1; ; page++) {
+      const { items, total } = await this.words.list(user, { ...filter, page, pageSize: PAGE });
+      yield items;
+      if (items.length < PAGE || page * PAGE >= total) return;
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import {
   WORD_MAX_LENGTH,
   WORD_NOTE_MAX_LENGTH,
+  WORD_OCCURRENCES_SHOWN,
   WORD_SENTENCE_MAX_LENGTH,
   WORD_SESSION_TITLE_MAX,
   WORD_TRANSLATIONS_MAX,
@@ -9,6 +10,7 @@ import {
   type SaveWordRequest,
   type UpdateWordRequest,
   type Word,
+  type WordBook,
   type WordListQuery,
   type WordListResponse,
   type WordSession,
@@ -22,7 +24,7 @@ import { AnnotationService } from '../annotation/annotation.service';
 import { BookService } from '../book/book.service';
 import { conjugatedForms, normalizeWord } from './reverso/reverso.parse';
 import { WordsLookupService } from './words-lookup.service';
-import { WordsRepository } from './words.repository';
+import { WordsRepository, type PlaceScope } from './words.repository';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -39,6 +41,12 @@ export function cleanTranslations(values: readonly unknown[] | undefined): strin
 
 /** A place a word was met, with its book's title when the reader may still open that book. */
 type OccurrenceView = WordOccurrenceRow & { bookTitle: string | null };
+
+/** The first places of some words, and how many places each has in all. */
+interface WordPlaces {
+  occurrences: OccurrenceView[];
+  counts: ReadonlyMap<number, number>;
+}
 
 function occurrenceDto(row: OccurrenceView) {
   return {
@@ -58,7 +66,7 @@ function occurrenceDto(row: OccurrenceView) {
   };
 }
 
-export function wordDto(row: WordRow, occurrences: OccurrenceView[]): Word {
+export function wordDto(row: WordRow, places: WordPlaces): Word {
   return {
     id: row.id,
     language: 'fr',
@@ -68,7 +76,8 @@ export function wordDto(row: WordRow, occurrences: OccurrenceView[]): Word {
     translations: row.translations,
     notes: row.notes,
     definition: row.definition,
-    occurrences: occurrences.filter((o) => o.wordId === row.id).map(occurrenceDto),
+    occurrences: places.occurrences.filter((o) => o.wordId === row.id).map(occurrenceDto),
+    occurrenceCount: places.counts.get(row.id) ?? 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -94,9 +103,12 @@ export class WordsService {
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(query.pageSize ?? DEFAULT_PAGE_SIZE)));
     if (query.bookId !== undefined) await this.books.verifyBookAccess(query.bookId, user);
     const { rows, total } = await this.repo.list(user.id, query, page, pageSize);
+    const scope: PlaceScope | undefined =
+      query.bookId !== undefined ? { bookId: query.bookId } : query.sessionId !== undefined ? { sessionId: query.sessionId } : undefined;
     const occurrences = await this.occurrencesOf(
       user,
       rows.map((r) => r.id),
+      scope,
     );
     return { items: rows.map((row) => wordDto(row, occurrences)), total, page, pageSize };
   }
@@ -107,11 +119,37 @@ export class WordsService {
     return wordDto(row, await this.occurrencesOf(user, [id]));
   }
 
-  private async occurrencesOf(user: RequestUser, wordIds: number[]): Promise<OccurrenceView[]> {
-    const rows = await this.repo.occurrencesOf(user.id, wordIds);
+  /** The books the reader saved words in; a book she may no longer open keeps its count but not its title. */
+  async savedBooks(user: RequestUser): Promise<WordBook[]> {
+    const rows = await this.repo.bookCounts(user.id);
+    const titles =
+      rows.length > 0
+        ? await this.books.visibleBookTitles(
+            rows.map((row) => row.bookId),
+            user,
+          )
+        : new Map<number, string | null>();
+    // A book she may no longer open cannot be listed by: its words stay in All.
+    return rows
+      .filter((row) => titles.has(row.bookId))
+      .map((row) => ({ bookId: row.bookId, title: titles.get(row.bookId) ?? null, wordCount: row.wordCount }));
+  }
+
+  /** One lesson for its sheet, however old; another reader's reads as missing. */
+  async session(user: RequestUser, id: number): Promise<WordSession> {
+    const row = await this.repo.findSession(user.id, id);
+    if (!row) throw new NotFoundException(`Lesson ${id} not found`);
+    return sessionDto(row, await this.repo.sessionWordCount(user.id, id));
+  }
+
+  private async occurrencesOf(user: RequestUser, wordIds: number[], scope?: PlaceScope): Promise<WordPlaces> {
+    const [rows, counts] = await Promise.all([
+      this.repo.occurrencesOf(user.id, wordIds, WORD_OCCURRENCES_SHOWN, scope),
+      this.repo.occurrenceCounts(user.id, wordIds),
+    ]);
     const titles =
       rows.length > 0 ? await this.books.visibleBookTitles([...new Set(rows.map((row) => row.bookId))], user) : new Map<number, string | null>();
-    return rows.map((row) => ({ ...row, bookTitle: titles.get(row.bookId) ?? null }));
+    return { occurrences: rows.map((row) => ({ ...row, bookTitle: titles.get(row.bookId) ?? null })), counts };
   }
 
   /** Saves a word met in a book: the word once per lemma, plus this occurrence, in the open lesson if any. */

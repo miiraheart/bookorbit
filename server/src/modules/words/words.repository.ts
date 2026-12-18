@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { WordStatus } from '@bookorbit/types';
+import { WORD_BOOKS_LISTED, WORD_SESSIONS_LISTED, type WordStatus } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { wordOccurrences, words, wordSessions, type WordOccurrenceRow, type WordRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+
+/** A book or a lesson whose places a list shows first. */
+export type PlaceScope = { bookId: number; sessionId?: never } | { sessionId: number; bookId?: never };
 
 export interface WordFilters {
   bookId?: number;
@@ -144,13 +147,54 @@ export class WordsRepository {
     return { rows, total: Number(total) };
   }
 
-  async occurrencesOf(userId: number, wordIds: number[]): Promise<WordOccurrenceRow[]> {
+  /** The first `perWord` places of each word, oldest first, those of `scope` (a book or a lesson) before any other, in one query. */
+  async occurrencesOf(userId: number, wordIds: number[], perWord: number, scope?: PlaceScope): Promise<WordOccurrenceRow[]> {
+    const first =
+      scope?.bookId !== undefined
+        ? sql`case when ${wordOccurrences.bookId} = ${scope.bookId} then 0 else 1 end`
+        : scope?.sessionId !== undefined
+          ? sql`case when ${wordOccurrences.sessionId} = ${scope.sessionId} then 0 else 1 end`
+          : sql`0`;
     if (wordIds.length === 0) return [];
-    return this.db
-      .select()
+    const ranked = this.db
+      .select({
+        id: wordOccurrences.id,
+        rank: sql<number>`row_number() over (partition by ${wordOccurrences.wordId} order by ${first}, ${wordOccurrences.createdAt}, ${wordOccurrences.id})`.as(
+          'rank',
+        ),
+      })
       .from(wordOccurrences)
       .where(and(eq(wordOccurrences.userId, userId), inArray(wordOccurrences.wordId, wordIds)))
-      .orderBy(wordOccurrences.createdAt);
+      .as('ranked');
+    const rows = await this.db
+      .select({ occurrence: wordOccurrences })
+      .from(wordOccurrences)
+      .innerJoin(ranked, eq(ranked.id, wordOccurrences.id))
+      .where(sql`${ranked.rank} <= ${perWord}`)
+      .orderBy(ranked.rank);
+    return rows.map(({ occurrence }) => occurrence);
+  }
+
+  /** How many places each word was met in. */
+  async occurrenceCounts(userId: number, wordIds: number[]): Promise<Map<number, number>> {
+    if (wordIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ wordId: wordOccurrences.wordId, count: count() })
+      .from(wordOccurrences)
+      .where(and(eq(wordOccurrences.userId, userId), inArray(wordOccurrences.wordId, wordIds)))
+      .groupBy(wordOccurrences.wordId);
+    return new Map(rows.map((row) => [row.wordId, row.count]));
+  }
+
+  /** The books the reader met saved words in, with how many words each, most words first. */
+  async bookCounts(userId: number): Promise<{ bookId: number; wordCount: number }[]> {
+    return this.db
+      .select({ bookId: wordOccurrences.bookId, wordCount: sql<number>`count(distinct ${wordOccurrences.wordId})`.mapWith(Number) })
+      .from(wordOccurrences)
+      .where(eq(wordOccurrences.userId, userId))
+      .groupBy(wordOccurrences.bookId)
+      .orderBy(desc(sql`count(distinct ${wordOccurrences.wordId})`))
+      .limit(WORD_BOOKS_LISTED);
   }
 
   /** Every lemma the reader saved with the written forms met, one row per lemma, grouped in SQL. */
@@ -214,7 +258,16 @@ export class WordsRepository {
       })
       .from(wordSessions)
       .where(eq(wordSessions.userId, userId))
-      .orderBy(desc(wordSessions.startedAt));
+      .orderBy(desc(wordSessions.startedAt))
+      .limit(WORD_SESSIONS_LISTED);
+  }
+
+  async sessionWordCount(userId: number, id: number): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(distinct ${wordOccurrences.wordId})`.mapWith(Number) })
+      .from(wordOccurrences)
+      .where(and(eq(wordOccurrences.userId, userId), eq(wordOccurrences.sessionId, id)));
+    return row?.count ?? 0;
   }
 
   async findSession(userId: number, id: number) {

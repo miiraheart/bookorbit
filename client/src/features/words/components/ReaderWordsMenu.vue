@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { toast } from 'vue-sonner'
-import { Check, GraduationCap, Languages, Square } from '@lucide/vue'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useRouter } from 'vue-router'
+import { Check, GraduationCap, Languages, ListChecks, Square } from '@lucide/vue'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useWordSession } from '../composables/useWordSession'
 import { useWordsI18n } from '../i18n'
 
 const props = defineProps<{ underline: boolean }>()
+const router = useRouter()
 const emit = defineEmits<{ 'update:underline': [value: boolean] }>()
 
 const { wt, d } = useWordsI18n()
@@ -31,6 +33,10 @@ const item = 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text
 function handleUnderline() {
   emit('update:underline', !props.underline)
 }
+
+function handleOpenWords() {
+  void router.push({ name: 'words' })
+}
 </script>
 
 <template>
@@ -50,6 +56,11 @@ function handleUnderline() {
       <DropdownMenuItem :class="item" @select="handleUnderline">
         <Check v-if="props.underline" :size="15" /><span v-else class="size-[15px]" />
         {{ wt('lesson.underline') }}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem :class="item" data-testid="reader-open-words" @select="handleOpenWords">
+        <ListChecks :size="15" />
+        {{ wt('lesson.openPage') }}
       </DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>

@@ -14,14 +14,16 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Permission } from '@bookorbit/types';
-import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo } from '@bookorbit/types';
+import { ANKI_DEFAULT_DECK_NAME, Permission } from '@bookorbit/types';
+import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo, WordBook } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import {
+  ApkgExportQueryDto,
   ClipQueryDto,
+  ExportQueryDto,
   SavedLemmasQueryDto,
   SaveWordDto,
   StartSessionDto,
@@ -33,6 +35,7 @@ import {
 } from './dto/words.dto';
 import { WordsAiService } from './words-ai.service';
 import { WordsAudioService } from './words-audio.service';
+import { WordsExportService } from './words-export.service';
 import { WordsLookupService } from './words-lookup.service';
 import { WordsService } from './words.service';
 
@@ -45,6 +48,7 @@ export class WordsController {
     private readonly lookups: WordsLookupService,
     private readonly ai: WordsAiService,
     private readonly audio: WordsAudioService,
+    private readonly exports: WordsExportService,
   ) {}
 
   @Get('info')
@@ -71,6 +75,29 @@ export class WordsController {
     return this.words.savedLemmas(user, query.bookId);
   }
 
+  @Get('books')
+  books(@CurrentUser() user: RequestUser): Promise<WordBook[]> {
+    return this.words.savedBooks(user);
+  }
+
+  @Get('export.apkg')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async exportApkg(@CurrentUser() user: RequestUser, @Query() query: ApkgExportQueryDto): Promise<StreamableFile> {
+    const bytes = await this.exports.apkg(user, { scope: query.scope, id: query.id }, query.deck?.trim() || ANKI_DEFAULT_DECK_NAME);
+    return new StreamableFile(bytes, { type: 'application/apkg', disposition: 'attachment; filename="bookorbit-words.apkg"', length: bytes.length });
+  }
+
+  @Get('export.csv')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async exportCsv(@CurrentUser() user: RequestUser, @Query() query: ExportQueryDto): Promise<StreamableFile> {
+    const text = Buffer.from(await this.exports.csv(user, { scope: query.scope, id: query.id }), 'utf8');
+    return new StreamableFile(text, {
+      type: 'text/csv; charset=utf-8',
+      disposition: 'attachment; filename="bookorbit-words.csv"',
+      length: text.length,
+    });
+  }
+
   @Get('sessions')
   sessions(@CurrentUser() user: RequestUser): Promise<WordSession[]> {
     return this.words.sessions(user);
@@ -79,6 +106,11 @@ export class WordsController {
   @Get('sessions/active')
   async activeSession(@CurrentUser() user: RequestUser): Promise<{ session: WordSession | null }> {
     return { session: await this.words.activeSession(user) };
+  }
+
+  @Get('sessions/:id')
+  session(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number): Promise<WordSession> {
+    return this.words.session(user, id);
   }
 
   @Post('sessions')

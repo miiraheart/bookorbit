@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { WORD_OCCURRENCES_SHOWN } from '@bookorbit/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -37,6 +38,15 @@ function setup() {
     insertOccurrence: vi.fn(() => Promise.resolve({})),
     activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
     occurrencesOf: vi.fn(() => Promise.resolve([])),
+    findSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null } as never)),
+    sessionWordCount: vi.fn(() => Promise.resolve(3)),
+    occurrenceCounts: vi.fn((_userId: number, ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, 7])))),
+    bookCounts: vi.fn(() =>
+      Promise.resolve([
+        { bookId: 9, wordCount: 4 },
+        { bookId: 13, wordCount: 2 },
+      ]),
+    ),
     highlightsInUse: vi.fn(() => Promise.resolve(new Set<number>())),
     savingFor: vi.fn(<T>(_userId: number, work: (inside: unknown) => Promise<T>) => work(repo)),
     list: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
@@ -119,6 +129,29 @@ describe('WordsService', () => {
     await expect(ctx.service.update(reader, 5, { status: 'known' })).rejects.toBeInstanceOf(NotFoundException);
     ctx.repo.deleteWord.mockResolvedValueOnce(null);
     await expect(ctx.service.remove(reader, 5)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('loads a word with its first few places and how many there are, however often it was met', async () => {
+    const word = await ctx.service.get(reader, 5);
+    expect(ctx.repo.occurrencesOf).toHaveBeenCalledWith(3, [5], WORD_OCCURRENCES_SHOWN, undefined);
+    expect(word.occurrenceCount).toBe(7);
+  });
+
+  it('lists only the books the reader saved words in and may still open', async () => {
+    expect(await ctx.service.savedBooks(reader)).toEqual([{ bookId: 9, title: 'Book 9', wordCount: 4 }]);
+  });
+
+  it('shows the places of the chosen book or lesson first, so a word met elsewhere earlier never names the wrong one', async () => {
+    await ctx.service.list(reader, { bookId: 9 });
+    expect(ctx.repo.occurrencesOf).toHaveBeenLastCalledWith(3, [], WORD_OCCURRENCES_SHOWN, { bookId: 9 });
+    await ctx.service.list(reader, { sessionId: 4 });
+    expect(ctx.repo.occurrencesOf).toHaveBeenLastCalledWith(3, [], WORD_OCCURRENCES_SHOWN, { sessionId: 4 });
+  });
+
+  it("finds one lesson by id for its sheet, however old, and 404s another reader's", async () => {
+    expect(await ctx.service.session(reader, 1)).toMatchObject({ id: 12, title: 'Lesson' });
+    ctx.repo.findSession.mockResolvedValueOnce(null);
+    await expect(ctx.service.session(reader, 2)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('names the book of each place a word was met, only for books the reader may still open', async () => {

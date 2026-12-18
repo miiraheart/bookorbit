@@ -12,6 +12,7 @@ import {
   type UpdateWordRequest,
   type WordAiKind,
   type WordAiRequest,
+  type WordExportScope,
   type WordLookupRequest,
   type WordStatus,
 } from '@bookorbit/types';
@@ -215,4 +216,22 @@ export class ClipQueryDto {
   @MinLength(1)
   @MaxLength(1000)
   fragment!: string;
+}
+
+export class ExportQueryDto {
+  @IsIn(['all', 'book', 'session'])
+  scope!: WordExportScope;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  id?: number;
+}
+
+export class ApkgExportQueryDto extends ExportQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deck?: string;
 }

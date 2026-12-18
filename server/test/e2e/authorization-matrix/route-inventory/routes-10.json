@@ -2519,5 +2519,57 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "exportCsv",
+    "httpMethod": "GET",
+    "path": "/words/export.csv",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "books",
+    "httpMethod": "GET",
+    "path": "/words/books",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "session",
+    "httpMethod": "GET",
+    "path": "/words/sessions/:id",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "exportApkg",
+    "httpMethod": "GET",
+    "path": "/words/export.apkg",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
   }
 ]

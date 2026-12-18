@@ -5,6 +5,8 @@ import type {
   Word,
   WordAiAnswer,
   WordAiRequest,
+  WordBook,
+  WordExportScope,
   WordListQuery,
   WordListResponse,
   WordLookupRequest,
@@ -55,6 +57,10 @@ export const wordsApi = {
   ai: (request: WordAiRequest) => send<WordAiAnswer>('/ai', 'POST', request),
   save: (request: SaveWordRequest) => send<Word>('', 'POST', request),
   update: (id: number, request: UpdateWordRequest) => send<Word>(`/${id}`, 'PATCH', request),
+  remove: (id: number) => send<void>(`/${id}`, 'DELETE'),
+  books: () => json<WordBook[]>('/books'),
+  sessions: () => json<WordSession[]>('/sessions'),
+  session: (id: number) => json<WordSession>(`/sessions/${id}`),
   list: (q: WordListQuery) => json<WordListResponse>(query({ ...q })),
   lemmas: (bookId: number) => json<SavedLemma[]>(`/lemmas${query({ bookId })}`),
   activeSession: () => json<{ session: WordSession | null }>('/sessions/active'),
@@ -66,4 +72,6 @@ export const wordsApi = {
     return res.ok ? res.blob() : null
   },
   clipPath: (bookId: number, fileId: number, fragment: string) => `${BASE}/clip${query({ bookId, fileId, fragment })}`,
+  csvPath: (scope: WordExportScope, id?: number) => `${BASE}/export.csv${query({ scope, id })}`,
+  apkgPath: (scope: WordExportScope, id?: number) => `${BASE}/export.apkg${query({ scope, id })}`,
 }
