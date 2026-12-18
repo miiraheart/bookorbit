@@ -1,3 +1,0 @@
-ALTER TABLE "book_requests" DROP CONSTRAINT "book_requests_series_index_nonnegative_chk";--> statement-breakpoint
-ALTER TABLE "book_requests" ALTER COLUMN "series_index" SET DATA TYPE varchar(20);--> statement-breakpoint
-ALTER TABLE "book_requests" ADD CONSTRAINT "book_requests_series_index_format_chk" CHECK ("book_requests"."series_index" is null or "book_requests"."series_index" ~ '^[0-9]+([.][0-9]+)?$');
