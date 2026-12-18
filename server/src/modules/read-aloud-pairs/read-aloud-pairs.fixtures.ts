@@ -81,18 +81,19 @@ export function audioFile(id: number, bookId: number): ReadAlongBookFile {
 
 /** The pairs repository over one in-memory store; resolvePairs reports every stored pair as ok. */
 export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlongPairsStore()) {
-  const state = { store: initial, writes: 0, fates: new Map<number, AudiobookRecordFate>() };
+  const state = { store: initial, writes: 0, actors: [] as (number | null)[], fates: new Map<number, AudiobookRecordFate>() };
   const clone = () => JSON.parse(JSON.stringify(state.store)) as ReadAlongPairsStore;
   return {
     state,
     repo: {
       read: () => Promise.resolve(clone()),
       /** Like the real repository's transaction: an apply that throws or rejects leaves the store as it was. */
-      update: async <T>(apply: (store: ReadAlongPairsStore) => T | Promise<T>): Promise<T> => {
+      update: async <T>(apply: (store: ReadAlongPairsStore) => T | Promise<T>, actorId: number | null = null): Promise<T> => {
         const next = clone();
         const result = await apply(next);
         state.store = next;
         state.writes += 1;
+        state.actors.push(actorId);
         return result;
       },
       pruneGoneAudiobooks: () => {

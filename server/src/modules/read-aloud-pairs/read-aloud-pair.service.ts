@@ -117,7 +117,7 @@ export class ReadAloudPairService {
       }
       undismissReadAlongCandidate(store, bookId, dto.ebookBookId);
       setReadAlongPair(store, bookId, entry);
-    });
+    }, user.id);
     this.index.invalidate();
     this.logger.log(
       `[read_along.pair] [end] bookId=${bookId} ebookBookId=${dto.ebookBookId} ebookFileId=${file.id} userId=${user.id} changed=${isNew} - audiobook paired with an ebook`,
@@ -160,7 +160,7 @@ export class ReadAloudPairService {
     const ids = await this.pairs.update((store) => {
       dismissReadAlongCandidate(store, bookId, ebookBookId);
       return dismissedFor(store, bookId);
-    });
+    }, user.id);
     this.index.invalidate();
     return { dismissedEbookBookIds: await this.shownOf(ids, user) };
   }

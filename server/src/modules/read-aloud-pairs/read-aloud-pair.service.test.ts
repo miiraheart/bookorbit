@@ -106,6 +106,7 @@ describe('ReadAloudPairService.pair', () => {
     expect(pairs.state.writes).toBe(1);
     expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2614);
     expect(pairs.state.store.dismissed['2238']).toEqual([2712]);
+    expect(pairs.state.actors.at(-1)).toBe(EDITOR.id);
   });
 
   it('on change without dismissPrevious, keeps the old ebook suggestible, and pairing a dismissed ebook un-dismisses it', async () => {
@@ -177,6 +178,7 @@ describe('ReadAloudPairService dismissals', () => {
     expect(await service.undismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [2712] });
     expect(await service.undismiss(2238, 2712, EDITOR)).toEqual({ dismissedEbookBookIds: [] });
     expect(pairs.state.store.dismissed).toEqual({});
+    expect(pairs.state.actors).toEqual([EDITOR.id, EDITOR.id, null, null]);
     expect(index.invalidate).toHaveBeenCalledTimes(4);
   });
 
