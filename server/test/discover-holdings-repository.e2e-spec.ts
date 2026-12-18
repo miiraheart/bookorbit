@@ -130,10 +130,21 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     );
     const now = new Date();
     await french.saveMatch(`gr:${gid(1)}`, gid(1), now, `w${run}1`);
+    expect((await holdings.checking([gid(1)])).get(gid(1))).toEqual([ids.hungerEbook]);
     await french.saveMatch(`gr:${gid(11)}`, gid(11), now, `w${run}1`);
     expect(await holdings.checking([gid(1), gid(2)])).toEqual(new Map([[gid(2), [ids.catchingFire]]]));
     await french.saveMatch(`gr:${gid(2)}`, gid(2), now, `w${run}2`);
-    await french.saveMatch(`isbn:978${run}001`, null, now, null);
+  });
+
+  it('names each copy of the same edition in another library, so each viewer is judged on the copies they see', async () => {
+    const other = await createLibraryWithFolder(ctx, { name: `discover-holdings-other-${randomUUID()}` });
+    const [book] = await ctx.db
+      .insert(schema.books)
+      .values({ libraryId: other.libraryId, libraryFolderId: other.libraryFolderId, folderPath: `${other.folderPath}/elsewhere`, status: 'present' })
+      .returning({ id: schema.books.id });
+    await ctx.db.insert(schema.bookMetadata).values({ bookId: book!.id, title: 'Catching Fire', isbn13: `978${run}001` });
+    expect((await holdings.checking([gid(2)])).get(gid(2))).toEqual([ids.catchingFire, book!.id].sort((a, b) => a - b));
+    await ctx.db.delete(schema.books).where(eq(schema.books.id, book!.id));
   });
 
   it('owns a copy only when the works agree, by edition id or by ISBN, and never a missing copy', async () => {

@@ -232,6 +232,19 @@ describe('Ownership on the page', () => {
     expect((await mixed.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: true });
   });
 
+  it('says checking when only a copy linked to the pending one is visible, as ownership will count it once settled', async () => {
+    const linked = setup([certain(null), certain(null)], new Map(), [4255], { '2767052': [6121] });
+    expect((await linked.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: true });
+  });
+
+  it('asks which pending copies the requesting user may see', async () => {
+    const service = setup([certain(null), certain(null)], new Map(), [4255], { '2767052': [4255] });
+    const books = (service as unknown as { books: { visibleBookTitles: (ids: number[], who: unknown) => unknown } }).books;
+    const seen = vi.spyOn(books, 'visibleBookTitles');
+    await service.prepare(user, [hungerGames.item], 'all');
+    expect(seen).toHaveBeenCalledWith([4255], user);
+  });
+
   it('keeps a copy the request module is certain of, and leaves out the copies this user cannot see', async () => {
     const service = setup([certain(null), certain(9001)], new Map([['2767052', [6121]]]), [9001]);
     const item = (await service.prepare(user, [hungerGames.item], 'all')).toItem(pick);

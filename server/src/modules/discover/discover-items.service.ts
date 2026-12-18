@@ -58,8 +58,13 @@ export class DiscoverItemsService {
       const owned = ownership.get(goodreadsId);
       if (owned) owned.bookIds = [...new Set([...owned.bookIds, ...bookIds])];
     }
-    const linked = await this.holdings.withLinked([...new Set([...ownership.values()].flatMap((owned) => owned.bookIds))]);
-    for (const owned of ownership.values()) owned.bookIds = [...new Set(owned.bookIds.flatMap((id) => linked.get(id) ?? [id]))];
+    const andLinked = (ids: readonly number[]) => [...new Set(ids.flatMap((id) => linked.get(id) ?? [id]))];
+    const linked = await this.holdings.withLinked([
+      ...new Set([...[...ownership.values()].flatMap((owned) => owned.bookIds), ...[...checking.values()].flat()]),
+    ]);
+    for (const owned of ownership.values()) owned.bookIds = andLinked(owned.bookIds);
+    // A copy linked to a pending one counts as checking: ownership will count it once the match settles.
+    for (const [goodreadsId, copies] of checking) checking.set(goodreadsId, andLinked(copies));
     const heldIds = [...new Set([...ownership.values()].flatMap((owned) => owned.bookIds))];
     const pendingIds = [...new Set([...checking.values()].flat())];
     const [cards, seenPending] = await Promise.all([
