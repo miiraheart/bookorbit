@@ -7024,6 +7024,32 @@ describe('BookService', () => {
     });
   });
 
+  describe('content filters on a queued bulk item', () => {
+    it('skips a book the filters hide by the time its turn comes, as not found', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      const user = makeUser();
+      user.contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      bookRepo.findLibraryIdByBookId.mockResolvedValue(77);
+      libraryService.verifyAccessLevel.mockResolvedValue(undefined);
+      bookRepo.checkBookPassesContentFilters.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      expect(await service.bulkItemAccess(5, user)).toBe('not-found');
+      expect(await service.bulkItemAccess(6, user)).toBe('ok');
+      expect(bookRepo.checkBookPassesContentFilters).toHaveBeenCalledWith(5, user.contentFilters);
+    });
+
+    it('does not filter a superuser', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      const user = makeUser({ isSuperuser: true });
+      user.contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      bookRepo.findLibraryIdByBookId.mockResolvedValue(77);
+      libraryService.verifyAccessLevel.mockResolvedValue(undefined);
+
+      expect(await service.bulkItemAccess(5, user)).toBe('ok');
+      expect(bookRepo.checkBookPassesContentFilters).not.toHaveBeenCalled();
+    });
+  });
+
   describe('content filters on explicit book id selections', () => {
     const hideTag9 = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
 

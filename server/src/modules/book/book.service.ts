@@ -3680,12 +3680,16 @@ export class BookService {
     if (libraryId === null) return 'not-found';
     try {
       await this.libraryService.verifyAccessLevel(user, libraryId, 'editor');
-      return 'ok';
     } catch (error) {
       if (error instanceof ForbiddenException) return 'no-access';
       if (error instanceof NotFoundException) return 'not-found';
       throw error;
     }
+    // Checked again when the item's turn comes: the filters may hide the book after it was picked.
+    if (!this.isSuperuser(user) && user.contentFilters && !(await this.checkBookPassesContentFilters(bookId, user.contentFilters))) {
+      return 'not-found';
+    }
+    return 'ok';
   }
 
   /** One book of a bulk metadata refresh; a provider or write failure is a failed item, never a throw. */
