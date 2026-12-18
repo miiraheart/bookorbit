@@ -706,14 +706,7 @@ export class BookService {
 
   async verifyFileAccess(fileId: number, user: RequestUser): Promise<NonNullable<Awaited<ReturnType<BookRepository['findFileById']>>>> {
     const file = await this.bookRepo.findFileById(fileId);
-    if (!file) throw new NotFoundException(`No file with id ${fileId}`);
-    await this.libraryService.verifyAccess(user, file.libraryId);
-
-    if (!this.isSuperuser(user) && user.contentFilters) {
-      const passes = await this.checkBookPassesContentFilters(file.bookId, user.contentFilters);
-      if (!passes) throw new NotFoundException(`No file with id ${fileId}`);
-    }
-
+    if (!file || !(await this.canSeeBook(file.bookId, file.libraryId, user))) throw new NotFoundException(`No file with id ${fileId}`);
     return file;
   }
 

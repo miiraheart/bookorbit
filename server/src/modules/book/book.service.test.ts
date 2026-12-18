@@ -1055,6 +1055,14 @@ describe('BookService', () => {
       await expect(service.verifyFileAccess(99, makeUser())).rejects.toThrow(NotFoundException);
     });
 
+    it('answers a file in a library the user cannot see as missing, as it does for a book', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 3, libraryId: 88 });
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to this library'));
+
+      await expect(service.verifyFileAccess(7, makeUser())).rejects.toThrow(new NotFoundException('No file with id 7'));
+    });
+
     it('resolves the cover through the slot store after checking access', async () => {
       const { service, bookRepo, coverStore } = makeService();
       bookRepo.findLibraryIdByBookId.mockResolvedValue(5);

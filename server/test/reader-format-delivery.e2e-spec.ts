@@ -441,7 +441,7 @@ describe('Reader format delivery (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =>
         url: `/api/v1/cbz/files/${sharedCbz.bookFileId}/pages`,
         headers: authHeader(viewer.accessToken),
       });
-      expectError(revokedCbzPages, 403, 'No access to this library');
+      expectError(revokedCbzPages, 404, `No file with id ${sharedCbz.bookFileId}`);
 
       const unaffectedUserEpubInfo = await ctx.app.inject({
         method: 'GET',
