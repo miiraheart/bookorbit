@@ -116,6 +116,7 @@ import { WatchDownloadModule } from './modules/watch-download/watch-download.mod
 import { AppAttestModule } from './modules/app-attest/app-attest.module';
 import { ReadAloudModule } from './modules/read-aloud/read-aloud.module';
 import { ReadAloudPairsModule } from './modules/read-aloud-pairs/read-aloud-pairs.module';
+import { ReadAlongIndexModule } from './modules/read-along-index/read-along-index.module';
 import { CommunityRatingBackfillModule } from './modules/community-rating-backfill/community-rating-backfill.module';
 import { AuthorWorksModule } from './modules/author-works/author-works.module';
 import { DiscoverModule } from './modules/discover/discover.module';
@@ -254,6 +255,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     AppAttestModule,
     ReadAloudModule,
     ReadAloudPairsModule,
+    ReadAlongIndexModule,
     CommunityRatingBackfillModule,
     AuthorWorksModule,
     DiscoverModule,
