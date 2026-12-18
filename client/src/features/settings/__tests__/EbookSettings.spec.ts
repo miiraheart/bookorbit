@@ -83,6 +83,22 @@ describe('EbookSettings', () => {
     })
   })
 
+  it('keeps the custom page colours through a reset of the settings', async () => {
+    const before = { ...readerSettingsMock.effective.value }
+    const calm = { id: 'calm-1', name: 'Calm', bg: '#f4efe4', fg: '#2b2620', link: '#1f5f8b', highlight: '#ffd54f' }
+    readerSettingsMock.effective.value = { ...before, customThemes: [calm] } as EpubReaderSettings
+    readerSettingsMock.reset.mockImplementation(() => {
+      readerSettingsMock.effective.value = { ...before }
+    })
+    const wrapper = mount(EbookSettings)
+    await flushPromises()
+    await wrapper.get('[data-testid="settings-reset-action"] button').trigger('click')
+    await flushPromises()
+    expect(readerSettingsMock.reset).toHaveBeenCalledTimes(1)
+    expect(readerSettingsMock.update).toHaveBeenCalledWith(expect.objectContaining({ customThemes: [calm] }))
+    readerSettingsMock.effective.value = before
+  })
+
   it('keeps the presets that were on through a reset of the settings', async () => {
     const before = { ...readerSettingsMock.effective.value }
     readerSettingsMock.effective.value = {

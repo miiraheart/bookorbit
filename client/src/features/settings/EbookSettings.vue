@@ -144,10 +144,12 @@ const {
   write: update,
 })
 
-/** Reset clears the reader's own defaults; the presets that were on stay on. */
+/** Reset clears the reader's own defaults; the presets that were on and the custom page colours stay. */
 async function handleReset() {
   const wasOn = [...activePresets.value]
+  const customThemes = effective.value.customThemes ?? []
   reset()
+  if (customThemes.length > 0) update({ customThemes })
   await restorePresets(wasOn)
 }
 
