@@ -1,5 +1,5 @@
 {
-  "id": "664a26c8-7d6f-4b2f-82d9-17c3db11ed83",
+  "id": "1b51496d-5479-415c-8e18-ebcb4975b67f",
   "prevId": "62b368bb-edeb-4ff0-b145-86016a5c4681",
   "version": "7",
   "dialect": "postgresql",
@@ -32646,12 +32646,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "override_status": {
-          "name": "override_status",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
