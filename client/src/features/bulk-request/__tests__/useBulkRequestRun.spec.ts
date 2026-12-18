@@ -82,6 +82,26 @@ describe('useBulkRequestRun', () => {
     wrapper.unmount()
   })
 
+  it('never lets an older read put a finished book back to running', async () => {
+    requestChanges.listeners.length = 0
+    const running = queued(5)
+    const done = { ...queued(5), items: [{ ...queued(5).items[0]!, status: 'done' as const }] }
+    mockCreate.mockResolvedValue(running)
+    const slow = deferred<BulkRequestBatch>()
+    mockFetch.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(done)
+    const { wrapper, run } = setup()
+    await run().send('both', items)
+
+    for (const listener of requestChanges.listeners) listener()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run().batch.value?.items[0]!.status).toBe('done')
+
+    slow.resolve(running)
+    await flushPromises()
+    expect(run().batch.value?.items[0]!.status).toBe('done')
+    wrapper.unmount()
+  })
+
   it('stops following the batch when the page closes while a read is on its way', async () => {
     mockCreate.mockResolvedValue(queued(5))
     const pending = deferred<BulkRequestBatch>()

@@ -17,6 +17,7 @@ import { useLibraries } from '@/features/library/composables/useLibraries'
 import { pairHalfState, type PairHalfState } from '../requestPair'
 import { useRequestDestinationDefault } from './useRequestDestinationDefault'
 import { submitFailure, type SubmitFailure } from './useRequestSubmission'
+import { useBookRequestProgress } from './useBookRequestProgress'
 
 /**
  * What the action knows about the missing format: still being asked, one of the states a search
@@ -253,6 +254,12 @@ export function useMissingFormatRequest(book: Ref<BookDetail | null>, enabled: R
   }
 
   watch([() => book.value?.id, missing, enabled], () => void check(), { immediate: true })
+
+  // The followed request moves on (searching, downloading, filed) without this page asking: read it again on each change.
+  useBookRequestProgress().onRequestsChanged(() => {
+    const id = tracked.value?.id
+    if (id !== undefined && enabled.value) void loadFollowed(generation, id)
+  })
 
   return {
     missing,

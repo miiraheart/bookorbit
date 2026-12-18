@@ -29,6 +29,8 @@ export function useBulkRequestRun() {
   let timer: ReturnType<typeof setTimeout> | null = null
   let run = 0
   let disposed = false
+  /** Every read of the batch, poll or request change: only the newest one started may write. */
+  let reads = 0
 
   function stopPolling(): void {
     if (timer !== null) clearTimeout(timer)
@@ -45,14 +47,16 @@ export function useBulkRequestRun() {
     const current = batch.value
     if (!current || batchDone(current)) return
     let next = current
+    const read = ++reads
     try {
       next = await fetchBulkRequest(current.id)
     } catch {
       // A missed read is caught up by the next one.
     }
     if (disposed || owner !== run) return
-    batch.value = next
-    if (!batchDone(next)) schedulePoll()
+    // A read started later by a request change has already said something newer.
+    if (read === reads) batch.value = next
+    if (!batchDone(batch.value)) schedulePoll()
   }
 
   async function send(action: BulkRequestAction, items: BulkRequestItemPayload[]): Promise<boolean> {
@@ -92,9 +96,11 @@ export function useBulkRequestRun() {
   useBookRequestProgress().onRequestsChanged(() => {
     const current = batch.value
     if (!open.value || !current || disposed) return
+    const read = ++reads
     void fetchBulkRequest(current.id)
       .then((next) => {
-        if (!disposed && batch.value?.id === next.id) batch.value = next
+        // Only the newest read counts: an older answer arriving last would put a finished book back to running.
+        if (!disposed && read === reads && batch.value?.id === next.id) batch.value = next
       })
       .catch(() => undefined)
   })
