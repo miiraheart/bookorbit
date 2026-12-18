@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn<(message: string) => void>(),
   refreshAccessToken: vi.fn<() => Promise<string>>().mockRejectedValue(new Error('Session expired')),
   getValidToken: vi.fn<(options?: { minValidityMs?: number }) => Promise<string | null>>().mockResolvedValue('token'),
-  keepMediaSignIn: vi.fn<(active: { value: boolean }, refresh: () => Promise<unknown>) => () => void>(),
+  keepMediaSignIn: vi.fn<(active: { value: boolean }, refresh: () => Promise<unknown>) => () => void>(() => () => undefined),
   stopMediaSignIn: vi.fn<() => void>(),
 }))
 
