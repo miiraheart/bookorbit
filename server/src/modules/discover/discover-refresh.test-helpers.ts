@@ -17,6 +17,7 @@ import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import type { DiscoverFrenchRepository } from './discover-french.repository';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
+import { DiscoverPassTracker } from './discover-pass-tracker';
 import type { DiscoverRefreshRunsService } from './discover-refresh-runs.service';
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
@@ -220,7 +221,7 @@ export function setup(
       settings: () => Promise.resolve(normalizeSources(options.sources ?? null)),
       googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
     } as unknown as DiscoverSourcesRepository,
-    runsService as unknown as DiscoverRefreshRunsService,
+    new DiscoverPassTracker(runsService as unknown as DiscoverRefreshRunsService),
   );
   service.fetchDeps = {
     now: () => clock,

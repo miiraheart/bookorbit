@@ -50,16 +50,7 @@ import {
 } from './discover-source-feeds';
 import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
-import type { DiscoverRunCounts } from './discover-refresh-runs.repository';
-import { DiscoverRefreshRunsService, type DiscoverPassRecord, type DiscoverRunFailure } from './discover-refresh-runs.service';
-
-/** The code a stopped pass's run ends with, which the Jobs page words. */
-function stopCode(err: Error): string {
-  if (err instanceof DiscoverChallengeError) return 'challenge';
-  if (err instanceof DiscoverThrottledError) return 'throttled';
-  if (err instanceof DiscoverPausedError) return 'paused';
-  return 'cap';
-}
+import { DiscoverPassTracker } from './discover-pass-tracker';
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -69,22 +60,11 @@ function message(err: unknown): string {
 @Injectable()
 export class DiscoverRefreshService {
   private readonly logger = new Logger(DiscoverRefreshService.name);
-  private state: DiscoverRefreshStatus = {
-    running: false,
-    startedAt: null,
-    finishedAt: null,
-    requests: 0,
-    feedsOk: 0,
-    feedsFailed: 0,
-    stopReason: null,
-  };
   /** Swapped in tests so nothing really waits or leaves the box. */
   fetchDeps: DiscoverFetchDeps = defaultFetchDeps;
   politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
   /** The admin's source settings for the run going on: a source turned off is not read. */
   private rules: SourceRules = ALL_SOURCES_ON;
-  /** The run row of the pass going on, which hears of each feed read. */
-  private record: DiscoverPassRecord | null = null;
 
   constructor(
     private readonly repo: DiscoverRepository,
@@ -95,16 +75,16 @@ export class DiscoverRefreshService {
     private readonly french: DiscoverFrenchRepository,
     private readonly holdings: DiscoverHoldingsRepository,
     private readonly sources: DiscoverSourcesRepository,
-    private readonly runs: DiscoverRefreshRunsService,
+    private readonly tracker: DiscoverPassTracker,
   ) {}
 
   status(): DiscoverRefreshStatus {
-    return { ...this.state };
+    return this.tracker.status();
   }
 
   /** Starts a run in the background and answers at once; a run already going is left alone. */
   start(full: boolean, requestedBy: number | null = null): DiscoverRefreshStatus {
-    if (!this.state.running) {
+    if (!this.tracker.running) {
       void this.run(full, requestedBy).catch((err: unknown) => this.logger.error(`[discover.refresh] [fail] - ${message(err)}`));
     }
     return this.status();
@@ -129,66 +109,41 @@ export class DiscoverRefreshService {
     return await this.pass('slow', null, fetcher, () => this.slow(fetcher));
   }
 
-  /**
-   * One pass at a time, recorded as a run for the Jobs page. A site that stops the pass ends it failed with that code;
-   * a crash ends it failed `crashed` and says so in the status, never as a finished refresh.
-   */
+  /** One pass at a time, recorded as a run for the Jobs page through the tracker. */
   private async pass(
     kind: DiscoverRefreshRunKind,
     requestedBy: number | null,
     fetcher: DiscoverFetcher,
     body: () => Promise<number>,
   ): Promise<DiscoverRefreshStatus> {
-    if (this.state.running) return this.status();
     const deps = this.fetchDeps;
     const startedAt = deps.now();
-    this.state = {
-      running: true,
-      startedAt: new Date(startedAt).toISOString(),
-      finishedAt: null,
-      requests: 0,
-      feedsOk: 0,
-      feedsFailed: 0,
-      stopReason: null,
-    };
+    if (!this.tracker.claim(startedAt)) return this.status();
     let checks = 0;
-    let failure: DiscoverRunFailure = null;
-    let record: DiscoverPassRecord | null = null;
     try {
-      record = await this.runs.begin(kind, requestedBy);
-      this.record = record;
+      await this.tracker.open(kind, requestedBy);
       try {
         checks = await body();
       } catch (err) {
         if (!isStop(err)) throw err;
         if (kind !== 'slow' && (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError))
           this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
-        this.state.stopReason = err.message;
-        failure = { code: stopCode(err), error: err.message };
+        this.tracker.stopped(err);
         this.logger.warn(`[discover.refresh] [stop] kind=${kind} requests=${fetcher.requests} - ${err.message}`);
       }
+      const done = this.tracker.status();
       this.logger.log(
-        `[discover.refresh] [end] kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed}`,
+        `[discover.refresh] [end] kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${done.feedsOk} failed=${done.feedsFailed}`,
       );
     } catch (err) {
-      failure = { code: 'crashed', error: message(err) };
-      this.state.stopReason = `crashed: ${message(err)}`;
+      this.tracker.crashed(err);
       this.logger.error(
         `[discover.refresh] [fail] kind=${kind} durationMs=${deps.now() - startedAt} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(message(err))}" - refresh crashed`,
       );
     } finally {
-      this.state.requests = fetcher.requests + checks;
-      this.state.finishedAt = new Date(deps.now()).toISOString();
-      this.state.running = false;
-      this.record = null;
       this.cache.clear();
     }
-    await record?.end(failure ? 'failed' : 'completed', this.counts(), failure).catch((err: unknown) => {
-      this.logger.error(
-        `[discover.refresh] [fail] kind=${kind} durationMs=${deps.now() - startedAt} errorClass=RunWrite error="${sanitizeLogValue(message(err))}" - run not ended`,
-      );
-    });
-    return this.status();
+    return await this.tracker.close(deps.now(), fetcher.requests + checks, kind, startedAt);
   }
 
   /** The nightly (or full) feeds, then the book checks and the clean-up; returns the checks' requests. */
@@ -250,10 +205,6 @@ export class DiscoverRefreshService {
     return 0;
   }
 
-  private counts(): DiscoverRunCounts {
-    return { requests: this.state.requests, feedsOk: this.state.feedsOk, feedsFailed: this.state.feedsFailed };
-  }
-
   private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
     const now = () => this.fetchDeps.now();
     return new DiscoverFrenchPass(
@@ -274,7 +225,7 @@ export class DiscoverRefreshService {
     } catch (err) {
       if (!isStop(err)) throw err;
       if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
-      this.state.stopReason = err.message;
+      this.tracker.stopped(err);
       this.logger.warn(`[discover.refresh] [stop] checks=${fetcher.requests} - ${err.message}`);
     }
     return fetcher.requests;
@@ -290,12 +241,12 @@ export class DiscoverRefreshService {
         if (lists.length < DISCOVER_POLITENESS.minRowsPerFeed) throw new Error(`only ${lists.length} lists parsed`);
         await this.lists.replaceCatalogue(source.tab, lists);
         await this.repo.markFeedOk(key, lists.length);
-        this.state.feedsOk += 1;
+        this.tracker.feedOk();
       } catch (err) {
         await this.fail(key, err);
         if (isStop(err)) throw err;
       } finally {
-        this.state.requests = fetcher.requests;
+        await this.tracker.report(fetcher.requests);
       }
     }
     for (const source of GENRE_SOURCES) {
@@ -333,20 +284,19 @@ export class DiscoverRefreshService {
         return false;
       }
       await this.repo.replaceFeed(result, new Date(this.fetchDeps.now()), { snapshotDate });
-      this.state.feedsOk += 1;
+      this.tracker.feedOk();
       return true;
     } catch (err) {
       await this.fail(feedKey, err);
       if (isStop(err)) throw err;
       return false;
     } finally {
-      this.state.requests = fetcher.requests;
-      await this.record?.report(this.counts());
+      await this.tracker.report(fetcher.requests);
     }
   }
 
   private async fail(feedKey: string, err: unknown): Promise<void> {
-    this.state.feedsFailed += 1;
+    this.tracker.feedFailed();
     this.logger.warn(`[discover.refresh] [fail] feed=${feedKey} - ${message(err)}`);
     await this.repo.markFeedFailed(feedKey, message(err));
   }

@@ -1,0 +1,100 @@
+import { Injectable, Logger } from '@nestjs/common';
+import type { DiscoverRefreshStatus } from '@bookorbit/types';
+
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import type { DiscoverRefreshRunKind } from '../../db/schema';
+import { DiscoverChallengeError, DiscoverThrottledError } from './discover-fetcher';
+import { DiscoverPausedError } from './discover-pace';
+import type { DiscoverRunCounts } from './discover-refresh-runs.repository';
+import { DiscoverRefreshRunsService, type DiscoverPassRecord, type DiscoverRunFailure } from './discover-refresh-runs.service';
+
+const IDLE: DiscoverRefreshStatus = { running: false, startedAt: null, finishedAt: null, requests: 0, feedsOk: 0, feedsFailed: 0, stopReason: null };
+
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** The code a stopped pass's run ends with, which the Jobs page words. */
+function stopCode(err: Error): string {
+  if (err instanceof DiscoverChallengeError) return 'challenge';
+  if (err instanceof DiscoverThrottledError) return 'throttled';
+  if (err instanceof DiscoverPausedError) return 'paused';
+  return 'cap';
+}
+
+/**
+ * The bookkeeping of the one Discover pass that may run at a time: the status the admin button polls, and the run row
+ * the Jobs page reads. The pass claims the slot, counts its feeds, and closes it completed or failed; a stop keeps
+ * its code, a crash ends failed `crashed`, never as a finished refresh.
+ */
+@Injectable()
+export class DiscoverPassTracker {
+  private readonly logger = new Logger(DiscoverPassTracker.name);
+  private state: DiscoverRefreshStatus = { ...IDLE };
+  private record: DiscoverPassRecord | null = null;
+  private failure: DiscoverRunFailure = null;
+
+  constructor(private readonly runs: DiscoverRefreshRunsService) {}
+
+  status(): DiscoverRefreshStatus {
+    return { ...this.state };
+  }
+
+  get running(): boolean {
+    return this.state.running;
+  }
+
+  /** Takes the single pass slot at once, before anything is awaited; false when a pass already holds it. */
+  claim(now: number): boolean {
+    if (this.state.running) return false;
+    this.state = { ...IDLE, running: true, startedAt: new Date(now).toISOString() };
+    this.failure = null;
+    return true;
+  }
+
+  async open(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<void> {
+    this.record = await this.runs.begin(kind, requestedBy);
+  }
+
+  feedOk(): void {
+    this.state.feedsOk += 1;
+  }
+
+  feedFailed(): void {
+    this.state.feedsFailed += 1;
+  }
+
+  /** The requests sent so far, written to the run at most every couple of seconds as its heartbeat. */
+  async report(requests: number): Promise<void> {
+    this.state.requests = requests;
+    await this.record?.report(this.counts());
+  }
+
+  /** A site stopped the pass (or the book checks after it): the run ends failed with the stop's code. */
+  stopped(err: Error): void {
+    this.state.stopReason = err.message;
+    this.failure = { code: stopCode(err), error: err.message };
+  }
+
+  crashed(err: unknown): void {
+    this.state.stopReason = `crashed: ${message(err)}`;
+    this.failure = { code: 'crashed', error: message(err) };
+  }
+
+  /** Frees the slot and ends the run; a failed write of the run's end is logged, never thrown into the pass. */
+  async close(now: number, requests: number, kind: DiscoverRefreshRunKind, startedAt: number): Promise<DiscoverRefreshStatus> {
+    this.state = { ...this.state, requests, finishedAt: new Date(now).toISOString(), running: false };
+    const record = this.record;
+    this.record = null;
+    await record?.end(this.failure ? 'failed' : 'completed', this.counts(), this.failure).catch((err: unknown) => {
+      this.logger.error(
+        `[discover.refresh] [fail] kind=${kind} durationMs=${now - startedAt} errorClass=RunWrite error="${sanitizeLogValue(message(err))}" - run not ended`,
+      );
+    });
+    return this.status();
+  }
+
+  private counts(): DiscoverRunCounts {
+    return { requests: this.state.requests, feedsOk: this.state.feedsOk, feedsFailed: this.state.feedsFailed };
+  }
+}

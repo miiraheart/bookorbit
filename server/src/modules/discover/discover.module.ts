@@ -19,6 +19,7 @@ import { DiscoverOnDemandService } from './discover-on-demand.service';
 import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverPageService } from './discover-page.service';
+import { DiscoverPassTracker } from './discover-pass-tracker';
 import { DiscoverRefreshJobSource } from './discover-refresh-job-source';
 import { DiscoverRefreshRunsRepository } from './discover-refresh-runs.repository';
 import { DiscoverRefreshRunsService } from './discover-refresh-runs.service';
@@ -45,6 +46,7 @@ import { DiscoverService } from './discover.service';
     DiscoverPageCache,
     DiscoverRefreshRunsRepository,
     DiscoverRefreshRunsService,
+    DiscoverPassTracker,
     DiscoverRefreshService,
     DiscoverRefreshJob,
     DiscoverRefreshJobSource,
