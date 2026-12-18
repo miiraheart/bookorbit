@@ -1,4 +1,4 @@
-import type { SeriesIndex } from "./series-index";
+import { canonicalSeriesIndex, type SeriesIndex } from "./series-index";
 
 /** One position moved in a reader's own order: read after `readAfter`, or before everything when it is null. */
 export type SeriesReadingOrderMove = { position: SeriesIndex; readAfter: SeriesIndex | null };
@@ -42,4 +42,30 @@ export function isReadingOrderFinished(status: string | null | undefined): boole
 
 export function isReadingOrderInProgress(status: string | null | undefined): boolean {
   return (READING_ORDER_IN_PROGRESS_STATUSES as readonly string[]).includes(status ?? "");
+}
+
+/** Each moved position, in one spelling, with the position it is read after (null for the start). */
+export function readingOrderAnchors(moves: readonly SeriesReadingOrderMove[]): Map<SeriesIndex, SeriesIndex | null> {
+  const byPosition = new Map<SeriesIndex, SeriesIndex | null>();
+  for (const move of moves) {
+    const position = canonicalSeriesIndex(move.position);
+    if (position === null) continue;
+    byPosition.set(position, move.readAfter === null ? null : canonicalSeriesIndex(move.readAfter));
+  }
+  return byPosition;
+}
+
+/** Whether reading `position` after `readAfter` would make a book wait on itself. */
+export function createsReadingOrderCycle(moves: readonly SeriesReadingOrderMove[], position: SeriesIndex, readAfter: SeriesIndex | null): boolean {
+  const target = canonicalSeriesIndex(position);
+  const byPosition = readingOrderAnchors(moves);
+  let anchor = readAfter === null ? null : canonicalSeriesIndex(readAfter);
+  const seen = new Set<SeriesIndex>();
+  while (anchor !== null) {
+    if (anchor === target) return true;
+    if (seen.has(anchor) || !byPosition.has(anchor)) return false;
+    seen.add(anchor);
+    anchor = byPosition.get(anchor) ?? null;
+  }
+  return false;
 }

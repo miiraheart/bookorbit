@@ -96,5 +96,7 @@ export function useSeriesReadingOrder(seriesId: Ref<number | null>, seriesInfo: 
     }
   }
 
-  return { notesFor, target, targetPlacement, sheetOpen, saving, saveError, openFor, setSheetOpen, save }
+  const moves = computed(() => state.value?.moves ?? [])
+
+  return { notesFor, moves, target, targetPlacement, sheetOpen, saving, saveError, openFor, setSheetOpen, save }
 }

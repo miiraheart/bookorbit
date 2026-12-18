@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { canonicalSeriesIndex, SERIES_READ_FIRST, type SeriesReadingOrderState } from '@bookorbit/types';
+import { canonicalSeriesIndex, createsReadingOrderCycle, SERIES_READ_FIRST, type SeriesReadingOrderState } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { SetSeriesReadingOrderDto } from './dto/set-reading-order.dto';
 import { SeriesReadingOrderRepository, type ReadingLineRow } from './series-reading-order.repository';
 import { SeriesVisibilityService } from './series-visibility.service';
 import type { ReadingMovesBySeries } from './utils/reading-order-sql';
-import { createsReadingOrderCycle, readingMarkers, resolveReadingOrder } from './utils/reading-order.utils';
+import { readingMarkers, resolveReadingOrder } from './utils/reading-order.utils';
 
 /** Each move is a term in every query that reads the order, so one reader's order stays small. */
 export const MAX_READING_ORDER_MOVES = 200;

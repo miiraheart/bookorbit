@@ -16879,7 +16879,8 @@
       "onlyYou": "Only your order changes. Other readers keep theirs.",
       "saved": "Reading order saved",
       "saveFailed": "The reading order could not be saved.",
-      "toggle": "Your reading order"
+      "toggle": "Your reading order",
+      "loop": "Book {position} is read after this one, so this would make a loop."
     }
   },
   "smartScope": {

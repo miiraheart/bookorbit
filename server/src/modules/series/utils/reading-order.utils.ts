@@ -1,6 +1,7 @@
 import {
   canonicalSeriesIndex,
   compareSeriesIndices,
+  readingOrderAnchors,
   isReadingOrderFinished,
   isReadingOrderInProgress,
   seriesUnitClass,
@@ -19,16 +20,6 @@ export interface ResolvedReadingMove {
   ordinal: number;
 }
 
-function canonicalMoves(moves: readonly SeriesReadingOrderMove[]): Map<SeriesIndex, SeriesIndex | null> {
-  const byPosition = new Map<SeriesIndex, SeriesIndex | null>();
-  for (const move of moves) {
-    const position = canonicalSeriesIndex(move.position);
-    if (position === null) continue;
-    byPosition.set(position, move.readAfter === null ? null : canonicalSeriesIndex(move.readAfter));
-  }
-  return byPosition;
-}
-
 /** The position a move ends up behind, or undefined when it is caught in a loop or leads into one. */
 function rootOf(byPosition: Map<SeriesIndex, SeriesIndex | null>, position: SeriesIndex): SeriesIndex | null | undefined {
   const seen = new Set<SeriesIndex>([position]);
@@ -43,7 +34,7 @@ function rootOf(byPosition: Map<SeriesIndex, SeriesIndex | null>, position: Seri
 
 /** Each move with the book it ends up behind. A move caught in a loop, or leading into one, is left out. */
 export function resolveReadingOrder(moves: readonly SeriesReadingOrderMove[]): ResolvedReadingMove[] {
-  const byPosition = canonicalMoves(moves);
+  const byPosition = readingOrderAnchors(moves);
   const roots = new Map<SeriesIndex, SeriesIndex | null>();
   for (const position of byPosition.keys()) {
     const root = rootOf(byPosition, position);
@@ -70,21 +61,6 @@ export function resolveReadingOrder(moves: readonly SeriesReadingOrderMove[]): R
     }
   }
   return resolved;
-}
-
-/** Whether reading `position` after `readAfter` would make a book wait on itself. */
-export function createsReadingOrderCycle(moves: readonly SeriesReadingOrderMove[], position: SeriesIndex, readAfter: SeriesIndex | null): boolean {
-  const target = canonicalSeriesIndex(position);
-  const byPosition = canonicalMoves(moves);
-  let anchor = readAfter === null ? null : canonicalSeriesIndex(readAfter);
-  const seen = new Set<SeriesIndex>();
-  while (anchor !== null) {
-    if (anchor === target) return true;
-    if (seen.has(anchor) || !byPosition.has(anchor)) return false;
-    seen.add(anchor);
-    anchor = byPosition.get(anchor) ?? null;
-  }
-  return false;
 }
 
 type LineBook = { bookId: number; seriesIndex: string | null; unit: string | null; volumeIndex: string | null; status: string | null };

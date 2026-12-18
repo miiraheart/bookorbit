@@ -16373,7 +16373,8 @@
       "onlyYou": "Seul votre ordre change. Les autres lecteurs gardent le leur.",
       "saved": "Ordre de lecture enregistré",
       "saveFailed": "L'ordre de lecture n'a pas pu être enregistré.",
-      "toggle": "Votre ordre de lecture"
+      "toggle": "Votre ordre de lecture",
+      "loop": "Le tome {position} se lit après celui-ci : cela ferait une boucle."
     }
   },
   "smartScope": {

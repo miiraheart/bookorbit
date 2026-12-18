@@ -1,4 +1,6 @@
-import { createsReadingOrderCycle, readingMarkers, resolveReadingOrder } from './reading-order.utils';
+import { createsReadingOrderCycle } from '@bookorbit/types';
+
+import { readingMarkers, resolveReadingOrder } from './reading-order.utils';
 
 describe('resolveReadingOrder', () => {
   it('reads a moved book right after the book it is moved behind', () => {

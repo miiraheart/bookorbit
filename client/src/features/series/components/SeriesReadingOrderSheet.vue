@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { isValidSeriesIndex } from '@bookorbit/types'
+import { canonicalSeriesIndex, createsReadingOrderCycle, type SeriesReadingOrderMove } from '@bookorbit/types'
 
 import FormSheet from '@/components/FormSheet.vue'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,8 @@ const props = defineProps<{
   bookTitle: string
   position: string
   current: { choice: ReadingOrderChoice; after: string | null }
+  /** The reader's moves in this series, so a move that would make a loop is caught before saving. */
+  moves: SeriesReadingOrderMove[]
   busy: boolean
   error: string | null
 }>()
@@ -27,7 +29,9 @@ const { t } = useI18n()
 const choice = ref<ReadingOrderChoice>('series')
 const after = ref('')
 
-const afterValid = computed(() => isValidSeriesIndex(after.value.trim()) && after.value.trim() !== props.position)
+const afterPosition = computed(() => canonicalSeriesIndex(after.value))
+const makesLoop = computed(() => afterPosition.value !== null && createsReadingOrderCycle(props.moves, props.position, afterPosition.value))
+const afterValid = computed(() => afterPosition.value !== null && !makesLoop.value)
 const dirty = computed(
   () => choice.value !== props.current.choice || (choice.value === 'after' && after.value.trim() !== (props.current.after ?? '')),
 )
@@ -79,7 +83,10 @@ function handleSubmit() {
       <label v-if="choice === 'after'" class="flex flex-col gap-1.5 text-sm font-medium text-foreground">
         {{ t('series.readingOrder.afterLabel') }}
         <Input v-model="after" inputmode="decimal" data-testid="series-reading-order-after" :aria-invalid="after.trim() !== '' && !afterValid" />
-        <span class="text-xs font-normal text-muted-foreground">{{ t('series.readingOrder.afterHint') }}</span>
+        <span v-if="makesLoop" class="text-xs font-normal text-destructive" data-testid="series-reading-order-loop">
+          {{ t('series.readingOrder.loop', { position: after.trim() }) }}
+        </span>
+        <span v-else class="text-xs font-normal text-muted-foreground">{{ t('series.readingOrder.afterHint') }}</span>
       </label>
       <p class="text-xs text-muted-foreground">{{ t('series.readingOrder.onlyYou') }}</p>
     </div>

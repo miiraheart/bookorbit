@@ -882,6 +882,7 @@ defineOptions({ name: 'SeriesDetailView' })
       :book-title="readingOrderTitle"
       :position="readingOrderPosition"
       :current="readingOrder.targetPlacement.value"
+      :moves="readingOrder.moves.value"
       :busy="readingOrder.saving.value"
       :error="readingOrder.saveError.value"
       @update:open="readingOrder.setSheetOpen"
