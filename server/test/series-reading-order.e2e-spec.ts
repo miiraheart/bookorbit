@@ -136,7 +136,8 @@ describe('Series reading order (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
 
     const { titles, readingOrder } = await order(reader.accessToken);
 
-    expect(titles).toEqual(['eye', 'hunt', 'huntAudio', 'newSpring', 'knife', 'storm', 'chapter', 'guide']);
+    // Two spellings of book 2 sit together; series order breaks their tie on the text, so "02" comes first.
+    expect(titles).toEqual(['eye', 'huntAudio', 'hunt', 'newSpring', 'knife', 'storm', 'chapter', 'guide']);
     expect(readingOrder).toMatchObject({
       moves: [{ position: '0', readAfter: '10' }],
       here: { position: '2' },
@@ -147,17 +148,17 @@ describe('Series reading order (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
   it('reverses that order when sorted descending', async () => {
     const { titles } = await order(reader.accessToken, 'desc');
     const volumes = titles.filter((title) => !['chapter', 'guide'].includes(title!));
-    expect(volumes).toEqual(['storm', 'knife', 'newSpring', 'huntAudio', 'hunt', 'eye']);
+    expect(volumes).toEqual(['storm', 'knife', 'newSpring', 'hunt', 'huntAudio', 'eye']);
   });
 
   it('hands the reader New Spring after book 2, and book 11 after New Spring', async () => {
-    expect(await next(reader.accessToken, ids.hunt!)).toBe(ids.newSpring);
+    expect(await next(reader.accessToken, ids.huntAudio!)).toBe(ids.newSpring);
     expect(await next(reader.accessToken, ids.newSpring!)).toBe(ids.knife);
   });
 
   it('reads a chain to its end before the books after it, and a book moved first before all', async () => {
     expect((await put(reader.accessToken, seriesId, { position: '12', readAfter: '0' })).statusCode).toBe(200);
-    expect((await order(reader.accessToken)).titles.slice(0, 6)).toEqual(['eye', 'hunt', 'huntAudio', 'newSpring', 'storm', 'knife']);
+    expect((await order(reader.accessToken)).titles.slice(0, 6)).toEqual(['eye', 'huntAudio', 'hunt', 'newSpring', 'storm', 'knife']);
 
     expect((await put(reader.accessToken, seriesId, { position: '11', readAfter: 'first' })).statusCode).toBe(200);
     expect((await order(reader.accessToken)).titles[0]).toBe('knife');
@@ -177,11 +178,11 @@ describe('Series reading order (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
   });
 
   it('keeps each reader’s order their own', async () => {
-    expect((await order(other.accessToken)).titles.slice(0, 4)).toEqual(['newSpring', 'eye', 'hunt', 'huntAudio']);
+    expect((await order(other.accessToken)).titles.slice(0, 4)).toEqual(['newSpring', 'eye', 'huntAudio', 'hunt']);
 
     expect((await put(other.accessToken, seriesId, { position: '11', readAfter: 'first' })).statusCode).toBe(200);
     expect((await order(other.accessToken)).titles[0]).toBe('knife');
-    expect((await order(reader.accessToken)).titles.slice(0, 4)).toEqual(['eye', 'hunt', 'huntAudio', 'newSpring']);
+    expect((await order(reader.accessToken)).titles.slice(0, 4)).toEqual(['eye', 'huntAudio', 'hunt', 'newSpring']);
   });
 
   it('answers not found for a series the reader cannot see, and writes nothing', async () => {
