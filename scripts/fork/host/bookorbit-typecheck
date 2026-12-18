@@ -49,8 +49,10 @@ git -C "$WT" checkout --quiet --force --detach "$SHA" || { echo "cannot check ou
 
 hash=$(sha256sum "$WT/pnpm-lock.yaml" | cut -d' ' -f1)
 if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.lockfile-hash")" != "$hash" ]; then
+  # One mount over the worktree and the store: two bind mounts are two filesystems to link(), and pnpm then falls back
+  # to copying every package (2.3 GB a worktree) instead of hardlinking it.
   docker run --rm --name "typecheck-install-$NAME" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    -v "$WT:$WT" -v "$STORE:$STORE" -w "$WT" node:24 \
+    -v "$FORK_HOME:$FORK_HOME" -w "$WT" node:24 \
     corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method hardlink > "$LOGS/$SHA.install.log" 2>&1 \
     || { tail -30 "$LOGS/$SHA.install.log"; echo "[FAIL] install from the lockfile"; exit 1; }
   echo "$hash" > "$WT/node_modules/.lockfile-hash"
