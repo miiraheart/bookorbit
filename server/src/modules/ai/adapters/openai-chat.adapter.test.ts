@@ -126,6 +126,18 @@ describe('OpenAiChatAdapter', () => {
       expect(plain.reasoning_effort).toBeUndefined();
     });
 
+    it('leaves out a listed level OpenRouter refused before, but keeps sending a level the slot chose', () => {
+      const router = { ...target, baseUrl: 'https://openrouter.ai/api/v1' };
+      const refused = new Set(['reasoning_effort']);
+      expect(bodyOf(adapter.buildRequest(router, request({ effort: 'low', effortListed: true, omit: refused }))).reasoning).toBeUndefined();
+      expect(
+        bodyOf(adapter.buildRequest(router, request({ effort: 'low', effortListed: true, omit: new Set(['reasoning']) }))).reasoning,
+      ).toBeUndefined();
+      expect(bodyOf(adapter.buildRequest(router, request({ effort: 'high', effortChosen: true, omit: refused }))).reasoning).toEqual({
+        effort: 'high',
+      });
+    });
+
     it('drops reasoning_effort once it was rejected', () => {
       const body = bodyOf(adapter.buildRequest(target, request({ effort: 'medium', omit: new Set(['reasoning_effort']) })));
       expect(body.reasoning_effort).toBeUndefined();

@@ -81,7 +81,9 @@ export class OpenAiChatAdapter implements AiAdapter {
     // wherever it can be honoured.
     const routerFilters = body.provider !== undefined;
     if (request.effort && openRouter && (request.effortChosen || request.effortListed)) {
-      if (!omit.has('reasoning')) body.reasoning = { effort: request.effort };
+      // OpenRouter's refusal of a level is recorded under `reasoning_effort`; a listed level gives way to it, a chosen one does not.
+      const refused = omit.has('reasoning') || (!request.effortChosen && omit.has('reasoning_effort'));
+      if (!refused) body.reasoning = { effort: request.effort };
     } else if (request.effort && !omit.has('reasoning_effort') && !routerFilters) {
       body.reasoning_effort = request.effort;
     }
