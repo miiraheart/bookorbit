@@ -32,11 +32,21 @@ jobs:
         with:
           node-version: "24"
 
+      # The judged migrations are checked against the journal of the branch this pull request goes into.
+      - name: Read the live branch's migration journal
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref || 'audibox/3.12.0' }}
+        run: |
+          git fetch --quiet --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          git show "origin/$BASE_REF:server/src/db/migrations/meta/_journal.json" > "$RUNNER_TEMP/live-journal.json"
+
       - name: Run the gate checks
         shell: bash
         env:
           FORK_GATE_OUT: ${{ runner.temp }}/fork-gate
           FORK_GATE_PART: checks
+          FORK_GATE_LIVE_JOURNAL: ${{ runner.temp }}/live-journal.json
           # This run is the check that stands in for the tests the server runner skips or waives: it runs every
           # listed test and waives nothing.
           FORK_GATE_SKIP: ""

@@ -34,6 +34,56 @@ if [ "$PART" != database ]; then
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
+# The migrations of the judged commit against the live branch's journal, which the runner passes as
+# FORK_GATE_LIVE_JOURNAL (the server reads it from the live branch, the pull request runner from the base
+# branch): every live entry stays as it is, new entries follow in order with later times, and every entry has
+# its SQL and snapshot. Drizzle skips, without an error, a migration whose time is not later than the newest one
+# a database has applied. The server runner also passes that newest applied time (FORK_GATE_LIVE_DB_MAX) of the
+# live database.
+migrations_follow_live() {
+  local live="${FORK_GATE_LIVE_JOURNAL:-}"
+  [ -n "$live" ] && [ -f "$live" ] || { echo "error: no live journal. Set FORK_GATE_LIVE_JOURNAL to the live branch's server/src/db/migrations/meta/_journal.json"; return 1; }
+  node -e '
+    const fs = require("fs");
+    const [liveFile, dir, dbMaxText] = process.argv.slice(1);
+    const live = JSON.parse(fs.readFileSync(liveFile, "utf8")).entries;
+    const judged = JSON.parse(fs.readFileSync(`${dir}/meta/_journal.json`, "utf8")).entries;
+    const errors = [];
+    live.forEach((entry, i) => {
+      const own = judged[i];
+      if (!own || own.idx !== entry.idx || own.tag !== entry.tag || own.when !== entry.when)
+        errors.push(`live migration ${entry.tag} (when ${entry.when}) is changed or gone: applied migrations are never renumbered or retimed`);
+    });
+    const liveMax = Math.max(0, ...live.map((e) => e.when));
+    const dbMax = dbMaxText ? Number(dbMaxText) : null;
+    const added = judged.slice(live.length);
+    let previous = liveMax;
+    for (const [k, entry] of added.entries()) {
+      const position = live.length + k;
+      if (entry.idx !== position || Number(entry.tag.slice(0, 4)) !== position)
+        errors.push(`${entry.tag}: number ${entry.idx} where ${String(position).padStart(4, "0")} comes next: regenerate it with drizzle-kit on top of the live branch`);
+      if (!(entry.when > previous))
+        errors.push(`${entry.tag}: when ${entry.when} is not later than ${previous}: Drizzle would skip it; regenerate it on top of the live branch`);
+      if (dbMax !== null && !(entry.when > dbMax))
+        errors.push(`${entry.tag}: when ${entry.when} is not later than ${dbMax}, the newest migration the live database applied: it would be skipped there`);
+      previous = Math.max(previous, entry.when);
+    }
+    const tags = new Set(judged.map((e) => e.tag));
+    if (tags.size !== judged.length) errors.push("two journal entries share a tag");
+    for (const entry of judged) {
+      if (!fs.existsSync(`${dir}/${entry.tag}.sql`)) errors.push(`${entry.tag}: no SQL file`);
+      if (!fs.existsSync(`${dir}/meta/${String(entry.idx).padStart(4, "0")}_snapshot.json`)) errors.push(`${entry.tag}: no snapshot`);
+    }
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")))
+      if (!tags.has(file.slice(0, -4))) errors.push(`${file}: in no journal entry`);
+    for (const file of fs.readdirSync(`${dir}/meta`).filter((f) => f.endsWith("_snapshot.json")))
+      if (Number(file.slice(0, 4)) >= judged.length) errors.push(`meta/${file}: in no journal entry`);
+    for (const error of errors) console.log(`error: ${error}`);
+    console.log(`Migrations ${live.length} on the live branch, ${added.length} new${added.length ? ": " + added.map((e) => e.tag).join(", ") : ""}; ${dbMax === null ? "live database not checked on this runner" : `checked against the live database (newest applied ${dbMax})`}`);
+    process.exit(errors.length ? 1 : 0);
+  ' "$live" server/src/db/migrations "${FORK_GATE_LIVE_DB_MAX:-}"
+}
+step "migrations follow the live branch" . migrations_follow_live
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every

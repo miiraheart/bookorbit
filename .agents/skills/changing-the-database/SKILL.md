@@ -16,6 +16,8 @@ description: Use when a change needs a new table, column, index or constraint, o
 
 Drizzle applies a migration only when its `when` in `server/src/db/migrations/meta/_journal.json` is later than the newest one already applied on that database. A migration generated on a branch cut before a later one went live has an older `when` and is skipped on the live server, with no error.
 
+The gate checks this: its step "migrations follow the live branch" fails when a live entry of the journal was changed, when a new entry does not take the next number or is not later than the live branch's newest, when an entry has no SQL file or snapshot (or a file has no entry), and on the server runner when a new entry is not later than the newest migration the live database applied. The fix is always to regenerate the migration on top of the live branch with drizzle-kit.
+
 - Before merging, compare the new entry's `when` with the newest entry on the live branch. If it is not later, set it to the current time in milliseconds.
 - After a rebase onto the live branch, check again.
 - A deploy that applied its migrations and was then rolled back leaves them applied while the live branch stays behind. The database is what counts: before choosing a `when`, read the newest applied one from the live database (`select max(created_at) from drizzle.__drizzle_migrations`, read-only) and stay later than it. If a rolled back deploy left migrations applied, say so on the bead before the next deploy.

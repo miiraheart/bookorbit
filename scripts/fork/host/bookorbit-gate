@@ -45,6 +45,12 @@ TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
 DB_LIST="$LOGS/$SHA.database-failures.txt"
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
+# What the judged migrations are checked against: the live branch's journal, and the newest migration the live
+# database applied (read only), so a migration the live database would skip is caught before a build.
+LIVE_JOURNAL="$LOGS/$SHA.live-journal.json"
+git -C "$REPO" show "$TRUSTED_SHA:server/src/db/migrations/meta/_journal.json" > "$LIVE_JOURNAL" || { echo "$LIVE_BRANCH has no migration journal"; exit 2; }
+LIVE_DB_MAX=$(docker exec bookorbit-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select max(created_at) from drizzle.__drizzle_migrations"' 2> /dev/null)
+case "$LIVE_DB_MAX" in '' | *[!0-9]*) echo "cannot read the newest applied migration of the live database"; exit 2 ;; esac
 # The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
 # image is the one the live database runs, pinned, so a gate never pulls a moved tag. Names are per commit, so the
 # leftovers of a killed run of the same commit are removed before this one starts.
@@ -132,9 +138,10 @@ docker run --rm --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e
   -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
+  -v "$LIVE_JOURNAL:/gate/live-journal.json:ro" -e FORK_GATE_LIVE_JOURNAL=/gate/live-journal.json -e FORK_GATE_LIVE_DB_MAX="$LIVE_DB_MAX" \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
-export DB NET DB_LIST DB_IMAGE
+export DB NET DB_LIST DB_IMAGE LIVE_JOURNAL LIVE_DB_MAX
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
