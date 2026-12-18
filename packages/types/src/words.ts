@@ -1,0 +1,191 @@
+/** Saved vocabulary from the reader: words, where they were met, lesson sessions and Anki sync. */
+
+export const WORD_STATUSES = ["new", "learning", "known"] as const;
+export type WordStatus = (typeof WORD_STATUSES)[number];
+
+export const WORD_LANGUAGES = ["fr"] as const;
+export type WordLanguage = (typeof WORD_LANGUAGES)[number];
+
+/** Reverso directions offered: French words into English, and French examples beside them. */
+export const WORD_DIRECTIONS = ["fr-en"] as const;
+export type WordDirection = (typeof WORD_DIRECTIONS)[number];
+
+export const WORD_MAX_LENGTH = 120;
+export const WORD_SENTENCE_MAX_LENGTH = 1200;
+export const WORD_NOTE_MAX_LENGTH = 4000;
+export const WORD_TRANSLATIONS_MAX = 8;
+export const WORD_SESSION_TITLE_MAX = 120;
+
+/** The highlight a saved word gets in the book: an ordinary purple highlight, so devices show it as one. */
+export const WORD_HIGHLIGHT_COLOR = "#C084FC";
+export const WORD_HIGHLIGHT_STYLE = "highlight";
+
+export interface WordTranslation {
+  text: string;
+  /** How often Reverso saw it; used to rank, shown as a bar. */
+  count: number;
+  pos: string | null;
+}
+
+export interface WordExample {
+  /** French sentence with the word wrapped in `<em>`, as Reverso marks it. */
+  source: string;
+  target: string;
+}
+
+export type WordProviderState = "ok" | "unavailable";
+
+export interface WordLookupRequest {
+  word: string;
+  sentence: string;
+  /** Character index of the word in the sentence. */
+  wordPos: number;
+  /** The reader pressed "Try again now": ask Reverso even while it rests after a failure. */
+  retryNow?: boolean;
+}
+
+/** Where a verb form sits in Reverso's conjugation table, e.g. Indicatif, Imparfait, il/elle. */
+export interface WordVerbForm {
+  mood: string;
+  tense: string;
+  person: string | null;
+}
+
+export interface WordConjugationTense {
+  mood: string;
+  tense: string;
+  forms: string[];
+}
+
+export interface WordConjugation {
+  infinitive: string;
+  tenses: WordConjugationTense[];
+}
+
+/** Everything here comes from Reverso; nothing is guessed from another source. */
+export interface WordLookupResult {
+  word: string;
+  /** The infinitive Reverso's conjugator gives for a verb form, else the word as written. */
+  lemma: string;
+  /** Part of speech as Reverso's dictionary gives it (n, v, adj...), or "v" when only its conjugator knows the form. */
+  pos: string | null;
+  /** Where the word sits in the conjugation table, when it is a verb form. */
+  verbForms: WordVerbForm[];
+  translations: WordTranslation[];
+  examples: WordExample[];
+  /** True when the selection had several words and Reverso translated it as a phrase. */
+  phrase: boolean;
+  /** Reverso's conjugation table, when the word is read as a verb form. */
+  conjugation: WordConjugation | null;
+  /** A verb reading Reverso's conjugator also knows when the word is read as a noun here (étoiles: tu étoiles, from étoiler). */
+  alsoVerb: { infinitive: string; verbForms: WordVerbForm[] } | null;
+  provider: WordProviderStatus;
+  cached: boolean;
+}
+
+export interface WordProviderStatus {
+  state: WordProviderState;
+  /** ISO time Reverso is tried again, when it failed or blocked. */
+  retryAt: string | null;
+}
+
+/** The daily Reverso health check: one run per day, or one a person retried from the Jobs page. */
+export const WORDS_HEALTH_TRIGGERS = ["schedule", "retry"] as const;
+export type WordsHealthTrigger = (typeof WORDS_HEALTH_TRIGGERS)[number];
+export type WordsHealthStatus = "running" | "completed" | "failed";
+/** Why a check failed: Reverso did not answer, answered without a translation for a known word, the server stopped mid-check, or anything else. */
+export const WORDS_HEALTH_ERROR_CODES = ["unavailable", "no-translation", "interrupted", "error"] as const;
+export type WordsHealthErrorCode = (typeof WORDS_HEALTH_ERROR_CODES)[number];
+
+export interface WordsInfo {
+  provider: WordProviderStatus;
+}
+
+export interface WordOccurrence {
+  id: number;
+  wordId: number;
+  bookId: number;
+  bookTitle: string | null;
+  bookFileId: number | null;
+  surface: string;
+  sentence: string;
+  cfi: string | null;
+  chapterTitle: string | null;
+  sessionId: number | null;
+  annotationId: number | null;
+  /** The book has narration for this sentence, so a clip can be played and exported. */
+  hasAudio: boolean;
+  createdAt: string;
+}
+
+export interface Word {
+  id: number;
+  language: WordLanguage;
+  lemma: string;
+  pos: string | null;
+  status: WordStatus;
+  translations: string[];
+  notes: string | null;
+  definition: string | null;
+  occurrences: WordOccurrence[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveWordRequest {
+  lemma: string;
+  pos?: string | null;
+  translations: string[];
+  surface: string;
+  sentence: string;
+  bookId: number;
+  bookFileId?: number | null;
+  cfi?: string | null;
+  chapterTitle?: string | null;
+  /** Media-overlay text fragment of the sentence, for the audio clip. */
+  fragment?: string | null;
+  annotationId?: number | null;
+  definition?: string | null;
+}
+
+export interface UpdateWordRequest {
+  status?: WordStatus;
+  translations?: string[];
+  notes?: string | null;
+  definition?: string | null;
+}
+
+export interface WordListQuery {
+  bookId?: number;
+  sessionId?: number;
+  status?: WordStatus;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface WordListResponse {
+  items: Word[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** A saved lemma and its status, for underlining later occurrences in a book. */
+export interface SavedLemma {
+  lemma: string;
+  status: WordStatus;
+  forms: string[];
+}
+
+export interface WordSession {
+  id: number;
+  title: string;
+  startedAt: string;
+  endedAt: string | null;
+  wordCount: number;
+}
+
+export interface StartWordSessionRequest {
+  title?: string;
+}

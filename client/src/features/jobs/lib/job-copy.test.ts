@@ -167,6 +167,20 @@ describe('job copy', () => {
     expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))
   })
 
+  it('words the daily Reverso check: why it runs, how it ended, why it failed', () => {
+    expect(jobTypeLabel('words-health')).toBe('Reverso check')
+    expect(jobPhaseText(job({ type: 'words-health', status: 'running', kind: 'schedule' }))).toBe('Daily check that word lookups still work')
+    expect(jobPhaseText(job({ type: 'words-health', status: 'running', kind: 'retry' }))).toBe('Checking word lookups again')
+    expect(jobOutcomeText(job({ type: 'words-health', status: 'completed' }))).toBe('Reverso answered: word lookups work.')
+    expect(jobReasonText(job({ type: 'words-health', status: 'failed', reason: 'unavailable' }))).toBe(
+      'Reverso did not answer as expected. Saved words still work; lookups are paused and retried.',
+    )
+    expect(jobReasonText(job({ type: 'words-health', status: 'failed', reason: 'interrupted' }))).toBe(
+      'Stopped when the server restarted. The next check runs tomorrow, or retry it now.',
+    )
+    expect(jobTypeIcon('words-health')).not.toBe(jobTypeIcon('time-machine'))
+  })
+
   it('says the AI provider refused a story guide when the row carries its words', () => {
     const guide = { type: 'story-guide' as const, status: 'failed' as const, reason: 'error' }
     expect(jobReasonText(job({ ...guide, extra: { providerMessage: 'Rate limit exceeded' } }))).toBe('The AI provider refused a request.')

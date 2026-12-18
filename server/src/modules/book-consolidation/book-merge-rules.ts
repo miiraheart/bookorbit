@@ -49,6 +49,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'story_edits.book_id': 'reconcile',
   'user_book_read_aloud_sync_settings.book_id': 'fill',
   'collection_books.book_id': 'repoint',
+  'word_occurrences.book_id': 'repoint',
 
   'kobo_book_entitlements.book_id': 'follow-entitlement',
   'kobo_reading_states.book_id': 'follow-entitlement',

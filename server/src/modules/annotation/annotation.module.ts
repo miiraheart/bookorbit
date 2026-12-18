@@ -36,6 +36,6 @@ import { DevicePositionRebuilderRegistry } from './device-position-rebuilder';
     AnnotationImportRepository,
     DevicePositionRebuilderRegistry,
   ],
-  exports: [AnnotationSyncService, AnnotationHubService, AnnotationConversionService, DevicePositionRebuilderRegistry],
+  exports: [AnnotationService, AnnotationSyncService, AnnotationHubService, AnnotationConversionService, DevicePositionRebuilderRegistry],
 })
 export class AnnotationModule {}

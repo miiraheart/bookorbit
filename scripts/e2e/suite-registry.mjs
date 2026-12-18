@@ -707,6 +707,19 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  words: {
+    id: "words",
+    name: "Words",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Saved words on Postgres: each reader keeps their own words, lessons and highlights, a book they cannot open is refused, and a removed word takes its highlight with it",
+    vitestTarget: "test/words.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/words-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: ["server/src/modules/words/**", "server/test/words.e2e-spec.ts", "packages/types/src/words.ts", ...SHARED_DB_AND_HELPER_PATHS],
+  },
   "book-requests": {
     id: "book-requests",
     name: "Book Requests",

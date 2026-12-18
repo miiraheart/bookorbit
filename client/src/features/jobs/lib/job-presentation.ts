@@ -8,6 +8,7 @@ import {
   EyeOff,
   FolderSearch,
   Import,
+  Languages,
   Layers,
   ListOrdered,
   ListStart,
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  'words-health': Languages,
 }
 
 /** A type this page does not know yet still gets an icon. */
