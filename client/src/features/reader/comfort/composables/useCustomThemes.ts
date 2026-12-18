@@ -64,7 +64,7 @@ export function useCustomThemes() {
   // The server answers once nothing is waiting, so a theme created here that it does not list was refused.
   function adoptServerCopy(value: ThemeMap | null) {
     const kept = value ?? {}
-    for (const id of [...createdHere]) {
+    for (const id of createdHere) {
       createdHere.delete(id)
       const theme = byId.value[id]
       if (!kept[id] && theme) unsaved.value = [...unsaved.value.filter((item) => item.id !== id), theme]
