@@ -103,9 +103,9 @@ const gridItems = computed(() => {
   const cols = Math.floor((availableWidth.value + gapPx.value) / targetCellSize.value)
   return Number.isFinite(cols) && cols > 0 ? cols : 1
 })
-const itemSecondarySize = computed(() => {
-  return Math.max(1, Math.floor((availableWidth.value + gapPx.value) / gridItems.value))
-})
+// A cell never stretches to fill the row: the width one library's page loses to a rail gutter or a
+// scrollbar would otherwise drop a column and make every card on that page bigger than elsewhere.
+const itemSecondarySize = computed(() => Math.max(1, Math.min(targetCellSize.value, availableWidth.value + gapPx.value)))
 const coverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const aspectMultiplier = computed(() => (coverAspectRatio.value === '1/1' ? 1 : 3 / 2))
 
@@ -131,7 +131,7 @@ const scrollerStyle = computed(() => ({
 
 const staticGridStyle = computed(() => ({
   gap: `${gapPx.value}px`,
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${coverPx.value}px), 1fr))`,
+  gridTemplateColumns: `repeat(auto-fill, min(100%, ${coverPx.value}px))`,
 }))
 
 const staticBooks = computed(() => props.books.filter((slot): slot is BookCard => !isBookPlaceholder(slot)))

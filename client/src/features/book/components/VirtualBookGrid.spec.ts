@@ -10,14 +10,15 @@ const scrollToItemMock = vi.fn<(index: number, options?: { align?: string }) => 
 vi.mock('vue-virtual-scroller', () => ({
   RecycleScroller: {
     name: 'RecycleScroller',
-    props: ['items'],
+    props: ['items', 'gridItems', 'itemSecondarySize', 'itemSize'],
     emits: ['update'],
     methods: {
       scrollToItem(index: number, options?: { align?: string }) {
         scrollToItemMock(index, options)
       },
     },
-    template: '<div data-testid="recycle-scroller"><slot v-for="item in items" :key="item.id" :item="item" /></div>',
+    template:
+      '<div data-testid="recycle-scroller" :data-grid-items="gridItems" :data-item-secondary-size="itemSecondarySize" :data-item-size="itemSize"><slot v-for="item in items" :key="item.id" :item="item" /></div>',
   },
 }))
 
@@ -236,8 +237,42 @@ describe('VirtualBookGrid', () => {
 
       const cards = wrapper.findAll('[data-testid="book-card"]')
       expect(cards.map((card) => card.attributes('data-cover-ratio'))).toEqual(['2/3', '2/3'])
-      expect(wrapper.get('[data-testid="book-grid-static"]').attributes('style')).toContain('minmax(min(100%, 120px), 1fr)')
+      expect(wrapper.get('[data-testid="book-grid-static"]').attributes('style')).toContain('repeat(auto-fill, min(100%, 120px))')
     }
+  })
+
+  describe('card size against the width a library page leaves', () => {
+    const innerWidth = window.innerWidth
+
+    afterEach(() => {
+      window.innerWidth = innerWidth
+    })
+
+    // The grid falls back to the window width less 48 px here: 848 leaves room for five 130 px cards with
+    // 28 px gaps, 808 for four. A rail gutter or a scrollbar takes about that much from one library's page.
+    it.each([848, 808])('keeps every cell at the chosen cover size when the page is %i px wide', (width) => {
+      window.innerWidth = width
+      const wrapper = mount(VirtualBookGrid, { props: { books: [makeBook(1), makeBook(2)], coverSize: 130, gridGap: 28 } })
+
+      expect(wrapper.get('[data-testid="recycle-scroller"]').attributes('data-item-secondary-size')).toBe('158')
+    })
+
+    it('still drops a column when the page is too narrow for it', () => {
+      window.innerWidth = 808
+      const wrapper = mount(VirtualBookGrid, { props: { books: [makeBook(1)], coverSize: 130, gridGap: 28 } })
+
+      expect(wrapper.get('[data-testid="recycle-scroller"]').attributes('data-grid-items')).toBe('4')
+    })
+
+    it('shrinks a single cell to the page when even one cover does not fit', () => {
+      window.innerWidth = 140
+      const wrapper = mount(VirtualBookGrid, { props: { books: [makeBook(1)], coverSize: 130, gridGap: 28 } })
+
+      const scroller = wrapper.get('[data-testid="recycle-scroller"]')
+      expect(scroller.attributes('data-item-secondary-size')).toBe('120')
+      // The row is as tall as the shrunk 92 px portrait card plus the gap, not as tall as a 130 px one.
+      expect(scroller.attributes('data-item-size')).toBe(String(Math.round(92 * 1.5) + 28))
+    })
   })
 
   it.each([true, false])('forwards the media kind to every card when virtualized=%s', (virtualized) => {
