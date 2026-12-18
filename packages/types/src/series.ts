@@ -138,6 +138,11 @@ export type SeriesDetail = {
   chapterGaps?: number[];
   /** Missing chapters or issues with their run. Absent from servers without `series-runs`. */
   chapterGapPositions?: SeriesGapPosition[];
+  /**
+   * Volumes and unclassified books with no position, so the page can point to them. Zero in a series of
+   * chapters or issues. Absent from servers without `series-index-suggestions`.
+   */
+  unnumberedCount?: number;
   /** Chapter and issue books the user has read. Absent from servers without `series-units`. */
   chapterReadCount?: number;
 };

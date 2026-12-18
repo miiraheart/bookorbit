@@ -31,11 +31,32 @@ function makeController() {
     findNextBook: vi.fn(),
   };
 
-  const controller = new SeriesController(seriesService as any);
-  return { controller, seriesService };
+  const numbering = {
+    suggestForBook: vi.fn(),
+    findUnnumbered: vi.fn(),
+    setIndexes: vi.fn(),
+  };
+
+  const controller = new SeriesController(seriesService as any, numbering as any);
+  return { controller, seriesService, numbering };
 }
 
 describe('SeriesController', () => {
+  it('passes series position suggestions, the unnumbered list and position writes to the numbering service', async () => {
+    const { controller, numbering } = makeController();
+    const user = makeUser();
+    numbering.suggestForBook.mockResolvedValue({ bookId: 5, memberships: [] });
+    numbering.findUnnumbered.mockResolvedValue({ seriesId: 9, items: [], total: 0 });
+    numbering.setIndexes.mockResolvedValue({ updated: [5], conflicts: [], locked: [], failed: [] });
+
+    await expect(controller.suggestIndexes(user, { bookId: 5 })).resolves.toEqual({ bookId: 5, memberships: [] });
+    await expect(controller.findUnnumbered(user, 9)).resolves.toEqual({ seriesId: 9, items: [], total: 0 });
+    await expect(controller.setIndexes(user, 9, { items: [{ bookId: 5, seriesIndex: '2' }] })).resolves.toMatchObject({ updated: [5] });
+    expect(numbering.suggestForBook).toHaveBeenCalledWith(user, 5);
+    expect(numbering.findUnnumbered).toHaveBeenCalledWith(user, 9);
+    expect(numbering.setIndexes).toHaveBeenCalledWith(user, 9, { items: [{ bookId: 5, seriesIndex: '2' }] });
+  });
+
   it('findAll delegates to service', async () => {
     const { controller, seriesService } = makeController();
     const user = makeUser();

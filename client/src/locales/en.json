@@ -10151,7 +10151,14 @@
         "volumeIndexLabel": "Volume this belongs to",
         "volumeIndexPlaceholder": "Vol.",
         "volumeIndexHint": "The volume this chapter or issue belongs to. Issue numbers that restart in each volume sort volume by volume.",
-        "invalidVolumeIndex": "Enter the volume number as digits, such as 2."
+        "invalidVolumeIndex": "Enter the volume number as digits, such as 2.",
+        "suggestion": {
+          "triggerLabel": "Suggested positions in {series}",
+          "heading": "Position read from this book",
+          "description": "Found in the title or the folder name. Pick one to fill the field, then save.",
+          "singleVolumeName": "The name \"{series}\" already holds a number, so it looks like one book rather than the series. Check the series name first.",
+          "evidence": "\"{text}\" in {sources}"
+        }
       },
       "storyGuide": {
         "title": "Story guide",
@@ -16861,6 +16868,28 @@
         "chapters": "Chapters",
         "issues": "Issues"
       }
+    },
+    "numbering": {
+      "sources": {
+        "title": "the title",
+        "folder": "the folder name",
+        "both": "the title and the folder name"
+      },
+      "unnumbered": "{count, plural, one {# book here has no position in the series} other {# books here have no position in the series}}",
+      "review": "Number them",
+      "title": "Books with no position",
+      "description": "Positions read from each book's title and folder name in {series}. Only the books you tick are saved, and only where no position is set.",
+      "save": "{count, plural, =0 {Save} one {Save # position} other {Save # positions}}",
+      "saved": "{count, plural, one {# position saved} other {# positions saved}}",
+      "skipped": "{count, plural, one {# book was left as it was: it already had a position, is locked, or could not be saved} other {# books were left as they were: they already had a position, are locked, or could not be saved}}",
+      "saveFailed": "The positions could not be saved. Try again.",
+      "loadFailed": "The books could not be loaded.",
+      "include": "Save a position for {title}",
+      "positionLabel": "Position of {title}",
+      "singleVolumeName": "This series name holds a number, so it looks like one book. Fix the series in the book's details.",
+      "suggestion": "#{value} from \"{text}\"",
+      "noSuggestion": "Nothing found. Type the position.",
+      "more": "{count, plural, one {# more book is not listed. Save these, then open the list again.} other {# more books are not listed. Save these, then open the list again.}}"
     }
   },
   "smartScope": {

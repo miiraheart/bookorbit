@@ -2,10 +2,18 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, Trash2 } from '@lucide/vue'
-import { isValidSeriesIndex, parseSeriesUnit, SERIES_INDEX_MAX_LENGTH, type SeriesUnit } from '@bookorbit/types'
+import {
+  isValidSeriesIndex,
+  parseSeriesUnit,
+  SERIES_INDEX_MAX_LENGTH,
+  type SeriesIndexMembershipSuggestions,
+  type SeriesUnit,
+} from '@bookorbit/types'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { EditableSeriesMembership } from '../../../composables/useMetadataEditor'
+import { useBookSeriesIndexSuggestions } from '@/features/series/composables/useSeriesNumbering'
+import SeriesIndexSuggestionPopover from './SeriesIndexSuggestionPopover.vue'
 
 const props = defineProps<{
   modelValue: EditableSeriesMembership[]
@@ -13,6 +21,8 @@ const props = defineProps<{
   disabled?: boolean
   /** Shows the Kind menu. Off where several books are edited at once, which keep their own units. */
   unitEditable?: boolean
+  /** The one book being edited; suggests a position read from its title and folder where none is set. */
+  bookId?: number
 }>()
 
 const { t } = useI18n()
@@ -20,6 +30,26 @@ const { t } = useI18n()
 const emit = defineEmits<{ 'update:modelValue': [EditableSeriesMembership[]] }>()
 
 const NO_UNIT = 'none'
+
+const indexSuggestions = useBookSeriesIndexSuggestions()
+
+watch(
+  () => props.bookId,
+  (bookId) => {
+    if (bookId) void indexSuggestions.load(bookId)
+  },
+  { immediate: true },
+)
+
+function suggestionFor(membership: EditableSeriesMembership): SeriesIndexMembershipSuggestions | null {
+  if (!props.bookId || (membership.seriesIndex ?? '') !== '') return null
+  const found = indexSuggestions.forSeries(membership.seriesName)
+  return found && (found.suggestions.length > 0 || found.singleVolumeName) ? found : null
+}
+
+function handleSuggestionSelect(index: number, value: string) {
+  updateMembership(index, { seriesIndex: value })
+}
 
 function emptyMembership(): EditableSeriesMembership {
   return props.unitEditable
@@ -248,6 +278,12 @@ function moveMembership(index: number, offset: -1 | 1) {
           :aria-label="t('book.detail.seriesMembership.seriesIndexLabel')"
           :aria-invalid="isSeriesIndexInvalid(membership.seriesIndex)"
           @input="updateSeriesIndex(index, $event)"
+        />
+        <SeriesIndexSuggestionPopover
+          v-if="suggestionFor(membership)"
+          :membership="suggestionFor(membership)!"
+          :disabled="disabled"
+          @select="handleSuggestionSelect(index, $event)"
         />
         <input
           :value="membership.expectedBookCount ?? ''"
