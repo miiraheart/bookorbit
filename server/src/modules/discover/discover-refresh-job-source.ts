@@ -131,12 +131,9 @@ export class DiscoverRefreshJobSource implements JobSource<DiscoverRefreshJobRow
     if (!stateAllows(row, action)) return { id, outcome: 'skipped', status: row.status };
     if (!configures(viewer.user)) return { id, outcome: 'refused', status: row.status };
     try {
-      if (action === 'retry') {
-        // A new pass of the same kind; one already running keeps going and this one is skipped.
-        if (this.refresh.status().running) return { id, outcome: 'skipped', status: row.status };
-        if (row.kind === 'slow') void this.refresh.slowPass(viewer.user.id).catch((err: unknown) => this.retryFailed(id, err));
-        else this.refresh.start(row.kind !== 'nightly', viewer.user.id, row.kind === 'source' ? (row.source ?? undefined) : undefined);
-      }
+      // A new pass of the same kind (and source). When none starts (one already running, its sources off), the failure stays in Failed.
+      if (action === 'retry' && !(await this.refresh.launch(row.kind, viewer.user.id, row.source ?? undefined)))
+        return { id, outcome: 'skipped', status: row.status };
       await this.runs.dismiss(row);
       return { id, outcome: 'done', status: row.status };
     } catch (error) {
@@ -145,11 +142,5 @@ export class DiscoverRefreshJobSource implements JobSource<DiscoverRefreshJobRow
       );
       return { id, outcome: 'error', status: row.status };
     }
-  }
-
-  private retryFailed(id: string, err: unknown): void {
-    this.logger.error(
-      `[discover.refresh_jobs_action] [fail] runId=${id} action=retry errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - slow pass retry failed`,
-    );
   }
 }

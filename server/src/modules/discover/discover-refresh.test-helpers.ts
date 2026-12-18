@@ -264,6 +264,7 @@ export function setup(
     pace,
     cache,
     matches,
+    french,
     stored: sources,
     clock: () => clock,
     runs,

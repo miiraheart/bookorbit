@@ -61,10 +61,11 @@ describe('Discover pass outcomes', () => {
 
   it('ends a pass whose lists were all read as completed when only the book checks stop', async () => {
     const afterLists = (_: string, call: number) => (call > nightlyPaths.length ? { status: 202, body: '' } : null);
-    const { service, runs } = setup({ feeds: quietNight, pairs: PAIRS, override: afterLists });
+    const { service, runs, stored } = setup({ feeds: quietNight, pairs: PAIRS, override: afterLists });
     const status = await service.run(false);
     expect(status.feedsFailed).toBe(0);
-    expect(status.stopReason).toMatch(/book checks/);
+    expect(status.stopReason).toBeNull();
+    expect(stored.get('stop:checks')).toMatchObject({ reason: expect.stringMatching(/bot challenge/) });
     expect(runs[0]!.ended).toMatchObject({ status: 'completed', failure: null });
   });
 
@@ -82,6 +83,56 @@ describe('Discover pass outcomes', () => {
     const { service, runs } = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)], sources: { disabled: [] } });
     await service.slowPass(7);
     expect(runs[0]).toMatchObject({ kind: 'slow', requestedBy: 7 });
+  }, 60_000);
+
+  it('holds the pass slot until its end is written, and answers with its own ending', async () => {
+    const { service, runsService } = setup({ feeds: quietNight });
+    let written!: () => void;
+    const begin = runsService.begin;
+    runsService.begin = async (kind, requestedBy) => {
+      const record = await begin(kind, requestedBy);
+      return { ...record, end: () => new Promise<void>((resolve) => (written = resolve)) };
+    };
+    const first = service.run(false);
+    await vi.waitFor(() => expect(written).toBeTypeOf('function'));
+    expect(service.status().running).toBe(true);
+    expect(await service.launch('slow', 7)).toBe(false);
+    written();
+    const ended = await first;
+    expect(ended).toMatchObject({ running: false, feedsOk: expect.any(Number) });
+    expect(ended.feedsOk).toBeGreaterThan(0);
+  });
+
+  it('keeps the book checks in the counts when the clean-up after them fails', async () => {
+    const { service, runs, repo, paths } = setup({ feeds: quietNight, pairs: PAIRS });
+    repo.deleteOrphanItems = () => Promise.reject(new Error('db gone'));
+    const status = await service.run(false);
+    expect(paths.length).toBeGreaterThan(nightlyPaths.length);
+    expect(status.requests).toBe(paths.length);
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', counts: { requests: paths.length } });
+  });
+
+  it('still pauses Goodreads on a bot check when the failed feed cannot be written', async () => {
+    const { service, repo, pace, runs } = setup({ override: challengeOnThirdPage });
+    repo.markFeedFailed = () => Promise.reject(new Error('db gone'));
+    await service.run(false);
+    expect(pace.isPaused(NOW + HOUR)).toBe(true);
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'challenge' } });
+  });
+
+  it('answers a launch only once its run exists, and no when nothing started', async () => {
+    const off = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)], sources: { disabled: ['noosfere', 'livraddict', 'bnf-nouveautes'] } });
+    expect(await off.service.launch('slow', 7)).toBe(false);
+    expect(off.runs).toEqual([]);
+
+    const broken = setup({ feeds: quietNight });
+    broken.runsService.begin = () => Promise.reject(new Error('db gone'));
+    expect(await broken.service.launch('nightly', 7)).toBe(false);
+
+    const t = setup({ feeds: quietNight });
+    expect(await t.service.launch('full', 7)).toBe(true);
+    expect(t.runs[0]).toMatchObject({ kind: 'full', requestedBy: 7 });
+    await vi.waitFor(() => expect(t.service.status().running).toBe(false));
   }, 60_000);
 
   it('logs a pass with start and end phases only, the stop code and the orphans on the end line', async () => {

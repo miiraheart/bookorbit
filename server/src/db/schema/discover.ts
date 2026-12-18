@@ -148,8 +148,10 @@ export const discoverRefreshRuns = pgTable(
     kind: varchar('kind', { length: 10 }).$type<DiscoverRefreshRunKind>().notNull(),
     /** The one source a `source` run reads ("Refresh this source"); null for every other kind. */
     source: varchar('source', { length: 32 }).$type<DiscoverSourceKey>(),
-    /** The admin who started it; null for the nightly and slow schedules. */
+    /** The admin who started it; null for the nightly and slow schedules, and once that admin is deleted. */
     requestedBy: integer('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Started by a schedule, not an admin. Kept apart from `requestedBy`, which a deleted admin also leaves null. */
+    scheduled: boolean('scheduled').notNull().default(false),
     status: varchar('status', { length: 10 }).$type<DiscoverRefreshRunStatus>().notNull().default('running'),
     requests: integer('requests').notNull().default(0),
     feedsOk: integer('feeds_ok').notNull().default(0),

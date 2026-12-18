@@ -50,9 +50,7 @@ function makeSource() {
     dismiss: vi.fn(() => Promise.resolve(null)),
   };
   const refresh = {
-    status: vi.fn(() => ({ running: false })),
-    start: vi.fn(),
-    slowPass: vi.fn(() => Promise.resolve()),
+    launch: vi.fn<(kind: string, by: number | null) => Promise<boolean>>(() => Promise.resolve(true)),
   };
   const source = new DiscoverRefreshJobSource(registry, repo as never, runs as never, refresh as never);
   source.onModuleInit();
@@ -118,16 +116,23 @@ describe('DiscoverRefreshJobSource', () => {
   it('retries a failed pass with a new pass of the same kind, started by the admin, and moves the old one out of Failed', async () => {
     const { source, runs, refresh } = makeSource();
     expect(await source.act('retry', ['12'], viewer(configurer, source))).toEqual([{ id: '12', outcome: 'done', status: 'failed' }]);
-    expect(refresh.start).toHaveBeenCalledWith(false, configurer.id, undefined);
+    expect(refresh.launch).toHaveBeenCalledWith('nightly', configurer.id, undefined);
     expect(runs.dismiss).toHaveBeenCalled();
 
     runs.findByIds.mockResolvedValue([page({ kind: 'slow', status: 'failed', finishedAt: LATER })]);
     await source.act('retry', ['12'], viewer(configurer, source));
-    expect(refresh.slowPass).toHaveBeenCalledWith(configurer.id);
+    expect(refresh.launch).toHaveBeenLastCalledWith('slow', configurer.id, undefined);
 
     runs.findByIds.mockResolvedValue([page({ kind: 'source', source: 'apple-fr', status: 'failed', finishedAt: LATER })]);
     await source.act('retry', ['12'], viewer(configurer, source));
-    expect(refresh.start).toHaveBeenLastCalledWith(true, configurer.id, 'apple-fr');
+    expect(refresh.launch).toHaveBeenLastCalledWith('source', configurer.id, 'apple-fr');
+  });
+
+  it('keeps the failed pass in Failed when its retry starts nothing (a pass already running, or its sources off)', async () => {
+    const { source, runs, refresh } = makeSource();
+    refresh.launch.mockResolvedValue(false);
+    expect(await source.act('retry', ['12'], viewer(configurer, source))).toEqual([{ id: '12', outcome: 'skipped', status: 'failed' }]);
+    expect(runs.dismiss).not.toHaveBeenCalled();
   });
 
   it('answers an id past the integer range as not found without failing the rest of the batch', async () => {
@@ -141,7 +146,7 @@ describe('DiscoverRefreshJobSource', () => {
 
   it('skips a retry while another pass runs, and refuses one to a viewer who may not run Discover', async () => {
     const { source, refresh } = makeSource();
-    refresh.status.mockReturnValue({ running: true });
+    refresh.launch.mockResolvedValue(false);
     expect(await source.act('retry', ['12'], viewer(configurer, source))).toEqual([{ id: '12', outcome: 'skipped', status: 'failed' }]);
     expect(await source.act('dismiss', ['12'], viewer(settingsAdmin, source))).toEqual([{ id: '12', outcome: 'refused', status: 'failed' }]);
     expect(await source.act('retry', ['12', 'x'], viewer(reader, source))).toEqual([
