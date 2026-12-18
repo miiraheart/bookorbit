@@ -259,6 +259,24 @@ describe('DiscoverRefreshService', () => {
     expect(failed).toContainEqual(['gr:choice:2026', 'Choice index listed no categories; its stored feeds are kept']);
   });
 
+  it('says nothing about a year with only its index row stored, and notes a changed index once when no year is kept', async () => {
+    const empty = { status: 200, body: '<html><body>A changed page</body></html>' };
+    const bare = setup({
+      feeds: [{ feedKey: 'gr:choice:2026' }],
+      override: (path) => (path === '/choiceawards/best-books-2026' ? { status: 404, body: '' } : null),
+    });
+    await bare.service.run(true);
+    expect(bare.failed.filter(([key]) => key === 'gr:choice:2026')).toEqual([]);
+    const changed = setup({
+      feeds: [{ feedKey: 'gr:choice:2026:fantasy' }],
+      override: (path) => (path.startsWith('/choiceawards/best-books-') ? empty : null),
+    });
+    await changed.service.run(true);
+    expect(changed.failed.filter(([key]) => key === 'gr:choice:2026')).toEqual([
+      ['gr:choice:2026', 'Choice index listed no categories; its stored feeds are kept'],
+    ]);
+  });
+
   it('stays running until the orphan cleanup is done, and stops running even if it fails', async () => {
     const { service, repo } = setup({ feeds: quietNight });
     const seen: boolean[] = [];

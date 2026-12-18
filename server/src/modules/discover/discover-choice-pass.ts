@@ -26,6 +26,7 @@ function yearOf(feedKey: string): number {
 export async function readChoiceAwards(fetcher: DiscoverFetcher, currentYear: number, run: ChoiceRun): Promise<void> {
   const stored = (await run.repo.listFeeds()).map((feed) => feed.feedKey).filter((key) => CHOICE_KEY_RE.test(key));
   const kept: number[] = [];
+  let noted = false;
   for (
     let year = currentYear;
     year > currentYear - DISCOVER_OPTIONS.choiceYearsKept - 1 && kept.length < DISCOVER_OPTIONS.choiceYearsKept;
@@ -40,8 +41,10 @@ export async function readChoiceAwards(fetcher: DiscoverFetcher, currentYear: nu
       return;
     }
     if (!links) {
-      if (stored.some((key) => yearOf(key) === year))
+      if (stored.some((key) => key.startsWith(`${choiceIndexKey(year)}:`))) {
         await run.fail(choiceIndexKey(year), new Error('Choice index listed no categories; its stored feeds are kept'));
+        noted ||= year === currentYear;
+      }
       continue;
     }
     kept.push(year);
@@ -50,7 +53,7 @@ export async function readChoiceAwards(fetcher: DiscoverFetcher, currentYear: nu
     }
     await run.repo.markFeedOk(choiceIndexKey(year), links.length);
   }
-  if (kept.length === 0) await run.fail(choiceIndexKey(currentYear), new Error('no Choice Awards index found'));
+  if (kept.length === 0 && !noted) await run.fail(choiceIndexKey(currentYear), new Error('no Choice Awards index found'));
   if (kept.length < DISCOVER_OPTIONS.choiceYearsKept) return;
   const oldestKept = Math.min(...kept);
   await run.repo.deleteFeeds(stored.filter((key) => yearOf(key) < oldestKept));
