@@ -13,6 +13,7 @@ import { useBookDetail } from '../composables/useBookDetail'
 import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { useCoverVersions } from '../composables/useCoverVersions'
 import BookFormatChip from './BookFormatChip.vue'
+import FileContentProblemBadge from './FileContentProblemBadge.vue'
 import { bookFormatEntries, fileFormatKey } from '../lib/book-formats'
 import { displayPublishedDate } from '../lib/published-date'
 import { FORMAT_TO_GROUP, getPrimaryBookFile, isComicFormat } from '@bookorbit/types'
@@ -345,6 +346,7 @@ function handleDelete() {
                   <span class="text-[10px] px-2 py-0.5 rounded-xs bg-muted text-muted-foreground">
                     {{ formatBytes(primaryFile.sizeBytes) }}
                   </span>
+                  <FileContentProblemBadge v-if="primaryFile.contentProblem" :problem="primaryFile.contentProblem" />
                 </div>
               </div>
 

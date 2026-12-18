@@ -9077,6 +9077,20 @@
           "failed": "Échec d'écriture",
           "indexed": "{name} indexé",
           "indexedMany": "Fichiers {count} {format} indexés"
+        },
+        "contentProblem": {
+          "label": {
+            "pdf": "PDF caché",
+            "mobi": "Fichier Kindle",
+            "cutOff": "Incomplet",
+            "notEpub": "Pas un EPUB"
+          },
+          "sentence": {
+            "pdf": "Ce fichier porte l'extension .epub mais contient un PDF : il ne peut pas s'ouvrir comme un EPUB. Renommez-le en .pdf ou remplacez-le par un vrai EPUB.",
+            "mobi": "Ce fichier porte l'extension .epub mais contient un livre Kindle (MOBI) : il ne peut pas s'ouvrir comme un EPUB. Renommez-le en .mobi ou remplacez-le par un vrai EPUB.",
+            "cutOff": "Cet EPUB est incomplet : sa fin manque, il ne peut donc pas s'ouvrir. Téléchargez-le à nouveau ou remplacez-le.",
+            "notEpub": "Ce fichier porte l'extension .epub mais n'est pas un EPUB : il ne peut pas s'ouvrir. Remplacez-le par un vrai EPUB."
+          }
         }
       },
       "chapters": {
