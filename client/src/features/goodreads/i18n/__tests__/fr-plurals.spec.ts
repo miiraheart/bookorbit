@@ -1,9 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { WritableComputedRef } from 'vue'
+import type { Locale } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { GOODREADS_MESSAGE_ROOT, mergeGoodreadsMessages } from '..'
 
-mergeGoodreadsMessages('fr')
-const t = (key: string, params: Record<string, unknown>) => i18n.global.t(`${GOODREADS_MESSAGE_ROOT}.${key}`, params, { locale: 'fr' })
+const locale = i18n.global.locale as WritableComputedRef<Locale>
+const before = locale.value
+const t = (key: string, params: Record<string, unknown>) => i18n.global.t(`${GOODREADS_MESSAGE_ROOT}.${key}`, params)
+
+beforeAll(() => {
+  mergeGoodreadsMessages('fr')
+  locale.value = 'fr'
+})
+
+afterAll(() => {
+  locale.value = before
+})
 
 describe('Goodreads French counts', () => {
   it('agree with one and with many', () => {
