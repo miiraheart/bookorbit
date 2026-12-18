@@ -1,6 +1,13 @@
-import { COMFORT_FONTS, EPUB_FONT_SIZE_MAX, type ComfortFont, type EpubComfortSettings, type EpubReaderSettings } from '@bookorbit/types'
+import {
+  COMFORT_FONTS,
+  EPUB_FONT_SIZE_MAX,
+  type ComfortFont,
+  type ComfortPresetId,
+  type EpubComfortSettings,
+  type EpubReaderSettings,
+} from '@bookorbit/types'
 
-export type ComfortPresetId = 'dyslexia' | 'adhd'
+export type { ComfortPresetId }
 
 /** Look values land on the book like any other change; comfort values on the account. */
 export interface ComfortPreset {

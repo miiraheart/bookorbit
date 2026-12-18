@@ -146,6 +146,20 @@ export interface EpubComfortSettings {
   customThemes: CustomReaderTheme[];
 }
 
+export type ComfortPresetId = "dyslexia" | "adhd";
+
+export type ComfortPresetValue = string | number | boolean | null;
+
+/**
+ * What one preset changed in the account defaults: per key the value it replaced and the value it
+ * set, and when it was turned on relative to the other preset, so turning it off gives back exactly
+ * what it took.
+ */
+export interface ComfortPresetRecord {
+  order: number;
+  keys: Record<string, { before: ComfortPresetValue; set: ComfortPresetValue }>;
+}
+
 export const EPUB_COMFORT_DEFAULTS: EpubComfortSettings = {
   readAlongRate: 1,
   readAlongSleepMinutes: 0,
