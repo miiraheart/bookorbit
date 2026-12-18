@@ -32,6 +32,13 @@ const TUNED_TEXT_TOKENS = [
 // Matches `text-muted-foreground/70` including any Tailwind variant prefix
 // (`hover:`, `placeholder:`, `group-data-[active=true]/item:` and so on).
 const FADED_TEXT_PATTERN = new RegExp(String.raw`(?:[\w[\]=.\-/]+:)*text-(?:${TUNED_TEXT_TOKENS.join('|')})\/\d+`, 'g')
+/**
+ * The same fade written as a separate utility: `text-muted-foreground opacity-35` on one element. `opacity-0` (shown on
+ * hover or focus) and variant-prefixed opacity (`disabled:opacity-50`, `group-hover:opacity-100`) are not a fade of text.
+ */
+const STATIC_CLASS_PATTERN = /\sclass="([^"]*)"/
+const TUNED_TEXT_CLASS_PATTERN = new RegExp(String.raw`(?:^|\s)text-(?:${TUNED_TEXT_TOKENS.join('|')})(?=\s|$)`)
+const BARE_OPACITY_PATTERN = /(?:^|\s)opacity-(\d+)(?=\s|$)/
 const LEGACY_SETTINGS_BUTTON_PATTERN = /\bsettings-btn-(?:primary|outline|secondary|danger)\b/g
 
 /**
@@ -102,6 +109,14 @@ for (const file of await sourceFiles(sourceDirectory)) {
 
   for (const match of source.matchAll(ELEMENT_OPENING_TAG_PATTERN)) {
     const tag = match[0]
+    const classes = STATIC_CLASS_PATTERN.exec(tag)?.[1] ?? ''
+    const opacity = Number(BARE_OPACITY_PATTERN.exec(classes)?.[1] ?? 100)
+    if (opacity > 0 && opacity < 100 && TUNED_TEXT_CLASS_PATTERN.test(classes) && !ALLOWED.has(relativePath)) {
+      const line = source.slice(0, match.index).split('\n').length
+      errors.push(
+        `${relativePath}:${line}: opacity-${opacity} on tuned text - fade-free text only. Use --foreground for interactive elements, --muted-foreground for secondary text, --primary for active state.`,
+      )
+    }
     const isDialogOverlay = DIALOG_OVERLAY_TAG_PATTERN.test(tag)
     const isTintedBackdrop = /\binset-0\b/.test(tag) && BACKDROP_ROLE_PATTERN.test(tag) && TINTED_BACKDROP_PATTERN.test(tag)
     if ((!isDialogOverlay || SCRIM_CLASS_PATTERN.test(tag)) && !isTintedBackdrop) continue
