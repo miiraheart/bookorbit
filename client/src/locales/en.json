@@ -18737,6 +18737,22 @@
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
+      },
+      "read-along-index": {
+        "label": "Read-along index",
+        "title": "Read-along pairs",
+        "running": "Updating the read-along pairs",
+        "phases": {
+          "import": "Moving the saved pairs to their new storage"
+        },
+        "completed": "Read-along pairs up to date.",
+        "failedDefault": "The read-along index stopped on an error. The pairs are unchanged.",
+        "reasons": {
+          "interrupted": "Stopped reporting: the server restarted during the run. Retry runs it again.",
+          "import-unbalanced": "The saved pairs did not add up, so none were moved. The old pairs are untouched.",
+          "import-unreadable": "The saved pairs could not be read, so none were moved. The old pairs are untouched.",
+          "error": "The read-along index stopped on an error. The pairs are unchanged."
+        }
       }
     },
     "reasons": {

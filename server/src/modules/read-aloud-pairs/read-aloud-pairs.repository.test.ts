@@ -1,60 +1,48 @@
 import { Logger } from '@nestjs/common';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
 
-import { READ_ALOUD_PAIRS_SETTING_KEY, setReadAlongPair, type ReadAlongPairEntry } from './read-aloud-pairs-store';
+import { emptyReadAlongPairsStore, setReadAlongPair, type ReadAlongPairEntry, type ReadAlongPairsStore } from './read-aloud-pairs-store';
 import { pickFileByHash, ReadAloudPairsRepository, type ReadAlongPairFileRow } from './read-aloud-pairs.repository';
+import type { ReadAlongPairsStorage } from './read-along-pairs.storage';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** An in-memory app_settings row whose only lock is the advisory lock call, like Postgres. */
-function makeDb(initial: string | null = null) {
-  const state = { value: initial, locked: [] as string[], writes: 0 };
+/** The pair tables as an in-memory store behind the storage, with its lock: one update at a time, like the advisory lock. */
+function makeDb(initial: ReadAlongPairsStore | null = null) {
+  const state = { store: initial ?? emptyReadAlongPairsStore(), writes: 0 };
   const selectResults: ReadAlongPairFileRow[][] = [];
   const executeResults: Array<Array<Record<string, unknown>>> = [];
   let lockChain: Promise<void> = Promise.resolve();
 
-  const findFirst = vi.fn(async () => {
-    const snapshot = state.value;
-    await tick();
-    return snapshot === null ? undefined : { key: READ_ALOUD_PAIRS_SETTING_KEY, value: snapshot };
-  });
-  const insert = vi.fn(() => ({
-    values: (row: { value: string }) => ({
-      onConflictDoUpdate: async () => {
-        await tick();
-        state.value = row.value;
-        state.writes += 1;
-      },
-    }),
-  }));
-
   const db = {
-    query: { appSettings: { findFirst } },
     select: vi.fn(() => ({ from: () => ({ where: () => Promise.resolve(selectResults.shift() ?? []) }) })),
     execute: vi.fn(() => Promise.resolve({ rows: executeResults.shift() ?? [] })),
-    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => {
+  };
+  const tx = { execute: vi.fn(() => Promise.resolve({ rows: executeResults.shift() ?? [] })) };
+  const storage = {
+    read: vi.fn(async () => {
+      await tick();
+      return structuredClone(state.store);
+    }),
+    update: vi.fn(async (apply: (store: ReadAlongPairsStore, tx: unknown) => unknown) => {
+      const previous = lockChain;
       let release = () => {};
-      const tx = {
-        execute: vi.fn(async (query: SQL) => {
-          const text = new PgDialect().sqlToQuery(query).sql;
-          if (!text.includes('pg_advisory_xact_lock')) return { rows: executeResults.shift() ?? [] };
-          state.locked.push(text);
-          const previous = lockChain;
-          lockChain = new Promise<void>((resolve) => (release = resolve));
-          await previous;
-        }),
-        query: { appSettings: { findFirst } },
-        insert,
-      };
+      lockChain = new Promise<void>((resolve) => (release = resolve));
+      await previous;
       try {
-        return await callback(tx);
+        const store = structuredClone(state.store);
+        const result = await apply(store, tx);
+        if (JSON.stringify(store) !== JSON.stringify(state.store)) {
+          state.store = store;
+          state.writes += 1;
+        }
+        return result;
       } finally {
         release();
       }
     }),
   };
-  return { db, state, selectResults, executeResults };
+  const repo = new ReadAloudPairsRepository(db as never, storage as unknown as ReadAlongPairsStorage);
+  return { db, repo, state, selectResults, executeResults };
 }
 
 const entry: ReadAlongPairEntry = {
@@ -83,122 +71,69 @@ const hashRow = (id: number, bookId: number, libraryId: number) => ({
 });
 const origin = (libraryId: number | null, mergedInto: number | null = null) => ({ id: 2614, library_id: libraryId, merged_into: mergedInto });
 
-function storedValue(pairs: Record<number, ReadAlongPairEntry>): string {
-  const store = { version: 1 as const, pairs: {}, dismissed: {}, suggested: {} };
+function storedValue(pairs: Record<number, ReadAlongPairEntry>): ReadAlongPairsStore {
+  const store = emptyReadAlongPairsStore();
   for (const [id, value] of Object.entries(pairs)) setReadAlongPair(store, Number(id), value);
-  return JSON.stringify(store);
+  return store;
 }
-
-describe('ReadAloudPairsRepository storage', () => {
-  it('round trips a pair through app_settings', async () => {
-    const { db, state } = makeDb();
-    const repo = new ReadAloudPairsRepository(db as never);
-    await repo.update((store) => setReadAlongPair(store, 2238, entry));
-    expect(JSON.parse(state.value!)).toEqual({ version: 1, pairs: { '2238': entry }, dismissed: {}, suggested: {} });
-    expect((await repo.read()).pairs['2238'].ebookFileId).toBe(11728);
-  });
-
-  it('takes the advisory lock before reading, so concurrent writes keep each other (mock-level check)', async () => {
-    const { db, state } = makeDb();
-    const repo = new ReadAloudPairsRepository(db as never);
-    await Promise.all([
-      repo.update((store) => setReadAlongPair(store, 2238, entry)),
-      repo.update((store) => setReadAlongPair(store, 2254, { ...entry, ebookBookId: 2699, ebookFileId: 12218 })),
-    ]);
-    expect(Object.keys(JSON.parse(state.value!).pairs).sort()).toEqual(['2238', '2254']);
-    expect(state.locked).toHaveLength(2);
-    expect(state.locked[0]).toContain('pg_advisory_xact_lock(hashtext(');
-  });
-
-  it('refuses to write over a value it cannot read', async () => {
-    const { db, state } = makeDb('{broken');
-    const repo = new ReadAloudPairsRepository(db as never);
-    await expect(repo.update((store) => setReadAlongPair(store, 2238, entry))).rejects.toThrow();
-    expect(state.value).toBe('{broken');
-  });
-
-  it('logs why the stored pairs could not be read, where callers only see a plain refusal', async () => {
-    const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    const { db } = makeDb(JSON.stringify({ version: 9, pairs: {} }));
-    const repo = new ReadAloudPairsRepository(db as never);
-    await expect(repo.read()).rejects.toThrow();
-    await expect(repo.update(() => undefined)).rejects.toThrow();
-    expect(errors).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[read_aloud\.pairs\.read\] \[fail\] durationMs=\d+ errorClass=\w+ error=".*unsupported version 9.*" - /),
-    );
-    expect(errors).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[read_aloud\.pairs\.update\] \[fail\] durationMs=\d+ errorClass=\w+ error=".*unsupported version 9.*" - /),
-    );
-    errors.mockRestore();
-  });
-
-  it('writes an entry it cannot read back unchanged instead of dropping it', async () => {
-    const { db, state } = makeDb(JSON.stringify({ version: 1, pairs: { '9': { ebookBookId: 'x' } }, dismissed: { abc: [1] } }));
-    const repo = new ReadAloudPairsRepository(db as never);
-    await repo.update((store) => setReadAlongPair(store, 2238, entry));
-    const written = JSON.parse(state.value!);
-    expect(written.pairs).toEqual({ '9': { ebookBookId: 'x' }, '2238': entry });
-    expect(written.dismissed).toEqual({ abc: [1] });
-  });
-});
 
 describe('ReadAloudPairsRepository.resolvePairs', () => {
   it('keeps a pair whose file is still the epub content file', async () => {
-    const { db, state, selectResults } = makeDb(storedValue({ 2238: entry }));
+    const { repo, state, selectResults } = makeDb(storedValue({ 2238: entry }));
     selectResults.push([file()]);
-    const [resolved] = await new ReadAloudPairsRepository(db as never).resolvePairs();
+    const [resolved] = await repo.resolvePairs();
     expect(resolved).toMatchObject({ state: 'ok', repaired: false, pair: { audiobookBookId: 2238, ebookFileId: 11728 } });
     expect(state.writes).toBe(0);
   });
 
   it('moves a pair to the file with the same hash when the file id is gone', async () => {
-    const { db, state, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
+    const { repo, state, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
     selectResults.push([]);
     executeResults.push([hashRow(30001, 2712, 16), hashRow(30000, 2614, 16)], [origin(16)]);
-    const [resolved] = await new ReadAloudPairsRepository(db as never).resolvePairs();
+    const [resolved] = await repo.resolvePairs();
     expect(resolved).toMatchObject({ state: 'ok', repaired: true, pair: { ebookBookId: 2614, ebookFileId: 30000 } });
-    expect(JSON.parse(state.value!).pairs['2238']).toMatchObject({ ebookBookId: 2614, ebookFileId: 30000, fileHash: 'hash-circe' });
+    expect(state.store.pairs['2238']).toMatchObject({ ebookBookId: 2614, ebookFileId: 30000, fileHash: 'hash-circe' });
   });
 
   it('follows the hash to the book the ebook record was merged into', async () => {
-    const { db, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
+    const { repo, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
     selectResults.push([file({ bookId: 3757 })]);
     executeResults.push([hashRow(11728, 3757, 17)], [origin(null, 3757)]);
-    const [resolved] = await new ReadAloudPairsRepository(db as never).resolvePairs();
+    const [resolved] = await repo.resolvePairs();
     expect(resolved.pair).toMatchObject({ ebookBookId: 3757, ebookFileId: 11728 });
     expect(resolved.repaired).toBe(true);
   });
 
   it('never follows the hash into another library while the ebook record still exists', async () => {
-    const { db, state, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
+    const { repo, state, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
     selectResults.push([]);
     executeResults.push([hashRow(40000, 3757, 17)], [origin(16)]);
-    const [resolved] = await new ReadAloudPairsRepository(db as never).resolvePairs();
+    const [resolved] = await repo.resolvePairs();
     expect(resolved).toMatchObject({ state: 'needs_attention', repaired: false, pair: { ebookBookId: 2614, ebookFileId: 11728 } });
     expect(state.writes).toBe(0);
   });
 
   it('treats a pair whose file became a read-along as stale', async () => {
-    const { db, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
+    const { repo, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
     selectResults.push([file({ mediaOverlayAvailable: true })]);
     executeResults.push([], [origin(16)]);
-    const [resolved] = await new ReadAloudPairsRepository(db as never).resolvePairs();
+    const [resolved] = await repo.resolvePairs();
     expect(resolved.state).toBe('needs_attention');
   });
 
   it('reports needs_attention when nothing carries the hash, and keeps the pair', async () => {
-    const { db, state, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
+    const { repo, state, selectResults, executeResults } = makeDb(storedValue({ 2238: entry }));
     selectResults.push([file({ format: 'kepub' })]);
     executeResults.push([], [origin(16)]);
-    const [resolved] = await new ReadAloudPairsRepository(db as never).resolvePairs();
+    const [resolved] = await repo.resolvePairs();
     expect(resolved.state).toBe('needs_attention');
-    expect(JSON.parse(state.value!).pairs['2238']).toBeDefined();
+    expect(state.store.pairs['2238']).toBeDefined();
   });
 
   it('only resolves the requested audiobooks', async () => {
-    const { db, selectResults } = makeDb(storedValue({ 2238: entry, 2254: { ...entry, ebookBookId: 2699, ebookFileId: 12218 } }));
+    const { repo, selectResults } = makeDb(storedValue({ 2238: entry, 2254: { ...entry, ebookBookId: 2699, ebookFileId: 12218 } }));
     selectResults.push([file({ id: 12218, bookId: 2699 })]);
-    const resolved = await new ReadAloudPairsRepository(db as never).resolvePairs([2254]);
+    const resolved = await repo.resolvePairs([2254]);
     expect(resolved.map((item) => item.pair.audiobookBookId)).toEqual([2254]);
   });
 });
@@ -234,28 +169,28 @@ describe('ReadAloudPairsRepository.pruneGoneAudiobooks', () => {
   });
 
   it('decides with the merge target read again under the pair lock, so a second merge never loses the pair', async () => {
-    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    const store = emptyReadAlongPairsStore();
     setReadAlongPair(store, 20, entry);
-    const { db, state, executeResults } = makeDb(JSON.stringify(store));
+    const { repo, state, executeResults } = makeDb(store);
     executeResults.push([fate(20, false, 25, true)], [fate(20, false, 30, true)]);
 
-    const result = await new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks();
+    const result = await repo.pruneGoneAudiobooks();
 
     expect(result.moved).toEqual([[20, 30]]);
-    expect(JSON.parse(state.value!).pairs['30']).toMatchObject({ ebookBookId: 2614 });
+    expect(state.store.pairs['30']).toMatchObject({ ebookBookId: 2614 });
   });
 
   it('logs every removed pair whole, one line each, before the write, however many there are', async () => {
-    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    const store = emptyReadAlongPairsStore();
     const hash = 'f'.repeat(64);
     setReadAlongPair(store, 20, { ...entry, fileHash: hash, language: 'fr', source: 'manual' });
     setReadAlongPair(store, 21, { ...entry, ebookBookId: 2615, fileHash: hash, language: 'fr', source: 'accepted' });
-    const { db, executeResults } = makeDb(JSON.stringify(store));
+    const { repo, executeResults } = makeDb(store);
     executeResults.push([fate(20, false), fate(21, false)], [fate(20, false), fate(21, false)]);
     const lines: string[] = [];
     vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
 
-    await new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks();
+    await repo.pruneGoneAudiobooks();
 
     const pruned = lines.filter((line) => line.startsWith('[read_aloud.pairs_prune] [start]'));
     expect(pruned).toHaveLength(2);
@@ -271,11 +206,11 @@ describe('ReadAloudPairsRepository.pruneGoneAudiobooks', () => {
   });
 
   it('writes nothing while every audiobook is there', async () => {
-    const store = { version: 1, pairs: {}, dismissed: {}, suggested: {} } as never;
+    const store = emptyReadAlongPairsStore();
     setReadAlongPair(store, 20, entry);
-    const { db, state, executeResults } = makeDb(JSON.stringify(store));
+    const { repo, state, executeResults } = makeDb(store);
     executeResults.push([fate(20, true)]);
-    await expect(new ReadAloudPairsRepository(db as never).pruneGoneAudiobooks()).resolves.toEqual({ removed: [], moved: [] });
+    await expect(repo.pruneGoneAudiobooks()).resolves.toEqual({ removed: [], moved: [] });
     expect(state.writes).toBe(0);
   });
 });
