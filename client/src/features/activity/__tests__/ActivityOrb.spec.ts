@@ -1,14 +1,20 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { JobListItem } from '@bookorbit/types'
+import type { BookRequestProgressEvent, JobListItem } from '@bookorbit/types'
 
 const api = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>()
 vi.mock('@/lib/api', () => ({ api: (...args: [string, RequestInit?]) => api(...args) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => true }) }))
 vi.mock('@/features/jobs/lib/jobs-socket', () => ({ listenToJobs: () => () => undefined }))
+const progress = vi.hoisted(() => ({ byRequest: null as null | { value: Record<number, BookRequestProgressEvent> } }))
+vi.mock('@/features/book-requests/composables/useBookRequestProgress', () => ({
+  useBookRequestProgress: () => ({ progressByRequest: progress.byRequest }),
+}))
 
 import ActivityOrb from '../components/ActivityOrb.vue'
+
+progress.byRequest = ref<Record<number, BookRequestProgressEvent>>({})
 
 const passthrough = defineComponent({
   setup:
@@ -52,11 +58,9 @@ function serve(items: JobListItem[], failed: JobListItem[] = [], discoverRunning
       ? { items: failed, next: null }
       : path.startsWith('/api/v1/jobs?')
         ? { items, next: null }
-        : path.includes('book-completions')
-          ? []
-          : path.includes('discover/refresh')
-            ? { running: discoverRunning, startedAt: null, finishedAt: null, requests: 0, feedsOk: 2, feedsFailed: 0, stopReason: null }
-            : { results: [] }
+        : path.includes('discover/refresh')
+          ? { running: discoverRunning, startedAt: null, finishedAt: null, requests: 0, feedsOk: 2, feedsFailed: 0, stopReason: null }
+          : { results: [] }
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)
   })
 }
@@ -69,6 +73,7 @@ function failure(id: string, hoursAgo: number, dismissable = true): JobListItem 
 }
 
 beforeEach(() => {
+  progress.byRequest!.value = {}
   api.mockReset()
   posts.length = 0
 })
@@ -79,6 +84,33 @@ describe('ActivityOrb', () => {
     const wrapper = mount(ActivityOrb, { global: { stubs: STUBS } })
     await flushPromises()
     expect(wrapper.find('[data-testid="activity-orb"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('lists a complete from its job row, with each half downloading live, and hides the download row of its request', async () => {
+    const complete: JobListItem = {
+      ...download(),
+      id: 'book-complete:3',
+      type: 'book-complete',
+      kind: null,
+      phase: null,
+      percent: null,
+      subject: { label: 'Dune', byline: null, url: '/requests/11', image: null },
+      extra: { ebookRequestId: 5 },
+    }
+    progress.byRequest!.value = {
+      5: { requestId: 5, downloadId: 4, status: 'downloading', progressPercent: 42, downloadedBytes: 10, totalBytes: 100 },
+    }
+    serve([download(), complete])
+    const wrapper = mount(ActivityOrb, { global: { stubs: STUBS } })
+    await flushPromises()
+    await wrapper.get('[data-testid="activity-orb"]').trigger('click')
+    await flushPromises()
+
+    const rows = wrapper.findAll('[data-testid="activity-row"]')
+    expect(rows.map((row) => row.attributes('data-entry-id'))).toEqual(['book-complete:3'])
+    expect(rows[0]!.get('[data-testid="activity-complete-half"]').text()).toBe('Ebook: Downloading 42%')
+    expect(api.mock.calls.some(([path]) => String(path).includes('book-completions'))).toBe(false)
     wrapper.unmount()
   })
 

@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { JOBS_VIEW_PERMISSIONS, Permission, type BookCompletion, type DiscoverRefreshStatus, type JobListItem } from '@bookorbit/types'
+import { JOBS_VIEW_PERMISSIONS, Permission, type DiscoverRefreshStatus, type JobListItem } from '@bookorbit/types'
 
 import { api } from '@/lib/api'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
@@ -22,22 +22,20 @@ async function readJson<T>(path: string): Promise<T | null> {
 }
 
 /**
- * The work under way for the floating activity orb: the viewer's queued and running jobs, their
- * open "complete"s and, for those who run it, the Discover fill. Read again on every job change
+ * The work under way for the floating activity orb: the viewer's queued and running jobs, their open
+ * "complete"s among them, and, for those who run it, the Discover fill. Read again on every job change
  * while the popup is open, on status changes otherwise, and on a slow timer for what pushes nothing.
  */
 export function useActivity(open: Ref<boolean>) {
   const { hasPermission } = usePermissions()
   const canJobs = computed(() => JOBS_VIEW_PERMISSIONS.some((permission) => hasPermission(permission)))
-  const canComplete = computed(() => hasPermission(Permission.BookRequestAccess))
   const canDiscover = computed(() => hasPermission(Permission.ManageMetadataConfig))
-  const allowed = computed(() => canJobs.value || canComplete.value || canDiscover.value)
+  const allowed = computed(() => canJobs.value || canDiscover.value)
 
   const jobs = ref<JobListItem[]>([])
   const failedJobs = ref<JobListItem[]>([])
-  const completions = ref<BookCompletion[]>([])
   const discover = ref<DiscoverRefreshStatus | null>(null)
-  const entries = computed(() => buildActivity(jobs.value, completions.value, discover.value))
+  const entries = computed(() => buildActivity(jobs.value, discover.value))
   const failures = computed(() => splitFailures(failedJobs.value))
   const tone = computed(() => activityTone(entries.value, failures.value.recent.length))
   const dismissing = ref(false)
@@ -55,15 +53,13 @@ export function useActivity(open: Ref<boolean>) {
     }
     reading = true
     try {
-      const [queue, failed, done, fill] = await Promise.all([
+      const [queue, failed, fill] = await Promise.all([
         canJobs.value ? readJson<{ items: JobListItem[] }>(`/api/v1/jobs?view=queue&scope=mine&limit=${JOB_LIMIT}`) : null,
         canJobs.value ? readJson<{ items: JobListItem[] }>(`/api/v1/jobs?view=failed&scope=mine&limit=${JOB_LIMIT}`) : null,
-        canComplete.value ? readJson<BookCompletion[]>('/api/v1/book-completions') : null,
         canDiscover.value ? readJson<DiscoverRefreshStatus>('/api/v1/admin/discover/refresh') : null,
       ])
       if (queue) jobs.value = queue.items
       if (failed) failedJobs.value = failed.items
-      if (done) completions.value = done
       discover.value = fill
     } finally {
       reading = false

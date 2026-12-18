@@ -1,64 +1,44 @@
-import { BOOK_COMPLETION_TERMINAL_STATES, type BookCompletion, type DiscoverRefreshStatus, type JobListItem } from '@bookorbit/types'
+import type { DiscoverRefreshStatus, JobListItem } from '@bookorbit/types'
 
-export type ActivityEntry =
-  | { kind: 'completion'; id: string; completion: BookCompletion }
-  | { kind: 'discover'; id: string; status: DiscoverRefreshStatus }
-  | { kind: 'job'; id: string; job: JobListItem }
+export type ActivityEntry = { kind: 'discover'; id: string; status: DiscoverRefreshStatus } | { kind: 'job'; id: string; job: JobListItem }
 
 export type ActivityTone = 'running' | 'waiting' | 'failed' | 'idle'
 
 const REQUEST_URL = /^\/requests\/(\d+)$/
-/** The server stops carrying a "complete" on after a month, so an older one is not under way. */
-const STALE_MS = 30 * 24 * 60 * 60 * 1000
 
-export function openCompletions(completions: readonly BookCompletion[], now = Date.now()): BookCompletion[] {
-  return completions.filter(
-    (completion) => !BOOK_COMPLETION_TERMINAL_STATES.includes(completion.state) && now - Date.parse(completion.updatedAt) < STALE_MS,
-  )
+/** The requests an open "complete" row names, each with its format; an ended row names none. */
+export function completeRequestIds(job: JobListItem): { mediaKind: 'ebook' | 'audiobook'; requestId: number }[] {
+  if (job.type !== 'book-complete' || !job.extra) return []
+  const halves: { mediaKind: 'ebook' | 'audiobook'; requestId: number | undefined }[] = [
+    { mediaKind: 'ebook', requestId: job.extra.ebookRequestId },
+    { mediaKind: 'audiobook', requestId: job.extra.audiobookRequestId },
+  ]
+  return halves.filter((half): half is { mediaKind: 'ebook' | 'audiobook'; requestId: number } => half.requestId !== undefined)
 }
 
-/**
- * A "complete" already shows its own downloads and read-along, so the jobs it started are left out
- * rather than listed twice. A download row names its request only through the page it opens.
- */
-function coveredByCompletion(job: JobListItem, completions: readonly BookCompletion[]): boolean {
-  if (job.type === 'read-along')
-    return completions.some((completion) => completion.readAlongJobId !== null && job.id === `read-along:${completion.readAlongJobId}`)
+/** A "complete" shows its own downloads, so the download rows of its requests are not listed twice. */
+function coveredByComplete(job: JobListItem, followed: ReadonlySet<number>): boolean {
   if (job.type !== 'request-download') return false
   const requestId = Number(REQUEST_URL.exec(job.subject.url ?? '')?.[1] ?? Number.NaN)
-  return completions.some((completion) => completion.ebook.requestId === requestId || completion.audiobook.requestId === requestId)
+  return followed.has(requestId)
 }
 
-/** Everything under way, "complete"s first, then the Discover fill, then jobs running before jobs waiting. */
-export function buildActivity(
-  jobs: readonly JobListItem[],
-  completions: readonly BookCompletion[],
-  discover: DiscoverRefreshStatus | null,
-  now = Date.now(),
-): ActivityEntry[] {
-  const open = openCompletions(completions, now)
-  const shown = jobs.filter((job) => !coveredByCompletion(job, open))
-  const running = shown.filter((job) => job.status === 'running')
-  const waiting = shown.filter((job) => job.status !== 'running')
+/** Everything under way: "complete"s first, then the Discover fill, then jobs running before jobs waiting. */
+export function buildActivity(jobs: readonly JobListItem[], discover: DiscoverRefreshStatus | null): ActivityEntry[] {
+  const completes = jobs.filter((job) => job.type === 'book-complete')
+  const followed = new Set(completes.flatMap((job) => completeRequestIds(job).map((half) => half.requestId)))
+  const others = jobs.filter((job) => job.type !== 'book-complete' && !coveredByComplete(job, followed))
+  const running = others.filter((job) => job.status === 'running')
+  const waiting = others.filter((job) => job.status !== 'running')
   return [
-    ...open.map((completion): ActivityEntry => ({ kind: 'completion', id: `completion:${completion.id}`, completion })),
+    ...completes.map((job): ActivityEntry => ({ kind: 'job', id: job.id, job })),
     ...(discover?.running ? [{ kind: 'discover', id: 'discover', status: discover } as const] : []),
     ...[...running, ...waiting].map((job): ActivityEntry => ({ kind: 'job', id: job.id, job })),
   ]
 }
 
 function isRunning(entry: ActivityEntry): boolean {
-  if (entry.kind === 'job') return entry.job.status === 'running'
-  if (entry.kind === 'completion') return isStepMoving(entry.completion) || isHalfMoving(entry.completion)
-  return true
-}
-
-function isStepMoving(completion: BookCompletion): boolean {
-  return completion.state === 'linking' || completion.state === 'pairing' || completion.state === 'building'
-}
-
-function isHalfMoving(completion: BookCompletion): boolean {
-  return [completion.ebook, completion.audiobook].some((half) => half.download?.status === 'downloading' || half.status === 'searching')
+  return entry.kind === 'discover' || entry.job.status === 'running'
 }
 
 export function activityTone(entries: readonly ActivityEntry[], failed: number): ActivityTone {

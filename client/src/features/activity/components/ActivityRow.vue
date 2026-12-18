@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookCheck, Compass } from '@lucide/vue'
 
-import CompletionLiveLines from '@/features/bulk-request/components/CompletionLiveLines.vue'
-import { installBulkRequestMessages } from '@/features/bulk-request/i18n'
+import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '@/features/bulk-request/i18n'
+import { useBookRequestProgress } from '@/features/book-requests/composables/useBookRequestProgress'
 import JobStatusBadge from '@/features/jobs/components/JobStatusBadge.vue'
 import { jobPhaseText, jobSubjectLabel } from '@/features/jobs/lib/job-copy'
 import { jobProgress, jobTypeIcon } from '@/features/jobs/lib/job-presentation'
@@ -13,7 +13,7 @@ import AiBadge from './AiBadge.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { releaseRouteParts } from '@/features/book-requests/releaseRoute'
 import { useActivityText } from '../i18n'
-import type { ActivityEntry } from '../lib/activity'
+import { completeRequestIds, type ActivityEntry } from '../lib/activity'
 
 const props = defineProps<{ entry: ActivityEntry }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -21,16 +21,16 @@ const at = useActivityText()
 const { t } = useI18n()
 installBulkRequestMessages()
 
-const NO_TICKS = {}
+const { progressByRequest } = useBookRequestProgress()
 
 const job = computed(() => (props.entry.kind === 'job' ? props.entry.job : null))
+const isComplete = computed(() => job.value?.type === 'book-complete')
 const icon = computed(() => {
-  if (props.entry.kind === 'completion') return BookCheck
+  if (isComplete.value) return BookCheck
   if (props.entry.kind === 'discover') return Compass
   return jobTypeIcon(props.entry.job.type)
 })
 const title = computed(() => {
-  if (props.entry.kind === 'completion') return props.entry.completion.title
   if (props.entry.kind === 'discover') return at('discover')
   return jobSubjectLabel(props.entry.job)
 })
@@ -44,6 +44,16 @@ const percent = computed(() => {
 const route = computed(() => {
   const value = job.value?.extra?.route
   return value ? releaseRouteParts(t, value).join(' · ') : null
+})
+/** Each half of a "complete" that is downloading, live from the requests socket, as the book page says it. */
+const halfLines = computed(() => {
+  if (!job.value) return []
+  return completeRequestIds(job.value).flatMap(({ mediaKind, requestId }) => {
+    const tick = progressByRequest.value[requestId]
+    if (tick?.status !== 'downloading') return []
+    const format = t(`${BULK_REQUEST_MESSAGE_ROOT}.mediaKind.${mediaKind}`)
+    return [{ key: mediaKind, text: `${format}: ${t(`${BULK_REQUEST_MESSAGE_ROOT}.live.downloading`, { percent: tick.progressPercent })}` }]
+  })
 })
 const detail = computed(() => {
   if (props.entry.kind === 'discover') return at('discoverLists', { count: props.entry.status.feedsOk })
@@ -75,14 +85,16 @@ function handleNavigate(): void {
         <AiBadge v-if="aiUse" :use="aiUse" />
         <JobStatusBadge v-if="job" :status="job.status" />
         <span
-          v-else-if="entry.kind === 'completion'"
+          v-else-if="isComplete"
           class="inline-flex h-[22px] shrink-0 items-center rounded-full border border-primary/40 bg-primary/10 px-2 text-xs font-medium text-primary"
         >
           {{ at('getComplete') }}
         </span>
       </div>
-      <CompletionLiveLines v-if="entry.kind === 'completion'" :completion="entry.completion" :ticks="NO_TICKS" />
-      <p v-else-if="detail" class="truncate text-xs text-muted-foreground">{{ detail }}</p>
+      <p v-for="line in halfLines" :key="line.key" class="truncate text-xs text-muted-foreground" data-testid="activity-complete-half">
+        {{ line.text }}
+      </p>
+      <p v-if="detail" class="truncate text-xs text-muted-foreground">{{ detail }}</p>
       <p v-if="route" class="truncate text-xs text-muted-foreground" data-testid="activity-route">{{ route }}</p>
       <div
         v-if="percent !== null"

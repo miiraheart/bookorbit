@@ -194,6 +194,8 @@ describe('BulkRequestDock', () => {
     await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
     await wrapper.find('[data-testid="bulk-action-ebook"]').trigger('click')
     await flushPromises()
+    wrapper.findComponent({ name: 'BulkRequestConfirm' }).vm.$emit('confirm')
+    await flushPromises()
     await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()
 
