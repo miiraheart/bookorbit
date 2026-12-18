@@ -92,7 +92,7 @@ describe('ReadAlongPairBuildService', () => {
     const { service, readAloud } = setup({ autoBuildPairs: true });
     readAloud.create.mockRejectedValueOnce(new ConflictException('busy'));
     await service.buildIfAutomatic(SOURCE, USER);
-    readAloud.create.mockRejectedValueOnce(new BadRequestException('QuartzNet15x5 does not support language "ja"'));
+    readAloud.create.mockRejectedValueOnce(new BadRequestException({ message: 'not supported', errorCode: 'unsupported_language' }));
     await service.buildIfAutomatic(SOURCE, USER);
     expect(readAloud.reportRefusedBuild).not.toHaveBeenCalled();
   });
@@ -135,7 +135,10 @@ describe('ReadAlongPairBuildService', () => {
     expect(autoBuildRefusalCode(new ConflictException('busy'))).toBe('job-active');
     expect(autoBuildRefusalCode(new ServiceUnavailableException('down'))).toBe('worker-unavailable');
     expect(autoBuildRefusalCode(new BadRequestException({ message: 'x', errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR }))).toBe('language-required');
-    expect(autoBuildRefusalCode(new BadRequestException('QuartzNet15x5 does not support language "ja"'))).toBe('unsupported-language');
+    expect(autoBuildRefusalCode(new BadRequestException({ message: 'not supported', errorCode: 'unsupported_language' }))).toBe(
+      'unsupported-language',
+    );
+    expect(autoBuildRefusalCode(new BadRequestException('QuartzNet15x5 does not support language "ja"'))).toBe('refused');
     expect(autoBuildRefusalCode(new BadRequestException('Select an EPUB source'))).toBe('refused');
     expect(autoBuildRefusalCode(new Error('boom'))).toBe('error');
   });

@@ -20,7 +20,7 @@ export function autoBuildRefusalCode(error: unknown): string {
   if (error instanceof ServiceUnavailableException) return 'worker-unavailable';
   if (error instanceof BadRequestException) {
     if (errorCodeOf(error) === READ_ALOUD_LANGUAGE_REQUIRED_ERROR) return 'language-required';
-    if (/does not support language/.test(error.message)) return 'unsupported-language';
+    if (errorCodeOf(error) === 'unsupported_language') return 'unsupported-language';
     return 'refused';
   }
   return 'error';
