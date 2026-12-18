@@ -125,6 +125,7 @@ import { YearReviewModule } from './modules/year-review/year-review.module';
 import { VisualMatchModule } from './modules/visual-match/visual-match.module';
 import { VisionScanModule } from './modules/vision-scan/vision-scan.module';
 import { ReadingHelpModule } from './modules/reading-help/reading-help.module';
+import { WordsModule } from './modules/words/words.module';
 import { StoryEditsModule } from './modules/story-edits/story-edits.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
 import { JobsModule } from './modules/jobs/jobs.module';
@@ -263,6 +264,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     VisualMatchModule,
     VisionScanModule,
     ReadingHelpModule,
+    WordsModule,
     StoryEditsModule,
     StoryGuidesModule,
     JobsModule,

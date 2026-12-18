@@ -167,6 +167,21 @@ describe('job copy', () => {
     expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))
   })
 
+  it('words the daily words upkeep: each task, how it ended, why it failed', () => {
+    expect(jobTypeLabel('words-upkeep')).toBe('Words upkeep')
+    expect(jobPhaseText(job({ type: 'words-upkeep', status: 'running', kind: 'reverso-check' }))).toBe('Checking that word lookups still work')
+    expect(jobPhaseText(job({ type: 'words-upkeep', status: 'running', kind: 'cache-sweep' }))).toBe('Clearing word lookups nobody used for 90 days')
+    expect(jobOutcomeText(job({ type: 'words-upkeep', status: 'completed', kind: 'reverso-check' }))).toBe('Reverso answered: word lookups work.')
+    expect(jobOutcomeText(job({ type: 'words-upkeep', status: 'completed', kind: 'cache-sweep' }))).toBe('Unused word lookups cleared.')
+    expect(jobReasonText(job({ type: 'words-upkeep', status: 'failed', reason: 'unavailable' }))).toBe(
+      'Reverso did not answer as expected. Saved words still work; lookups are paused and retried.',
+    )
+    expect(jobReasonText(job({ type: 'words-upkeep', status: 'failed', reason: 'interrupted' }))).toBe(
+      'Stopped when the server restarted or before it could finish. It runs again tomorrow, or retry it now.',
+    )
+    expect(jobTypeIcon('words-upkeep')).not.toBe(jobTypeIcon('time-machine'))
+  })
+
   it('says the AI provider refused a story guide when the row carries its words', () => {
     const guide = { type: 'story-guide' as const, status: 'failed' as const, reason: 'error' }
     expect(jobReasonText(job({ ...guide, extra: { providerMessage: 'Rate limit exceeded' } }))).toBe('The AI provider refused a request.')

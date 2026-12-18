@@ -6,6 +6,7 @@ import { X, FolderSync, PackageOpen, Mail, ArrowRightLeft, FileDown, TriangleAle
 import { NOTIFICATION_TYPE_META, NotificationSeverity, type NotificationItem, type NotificationTypeMeta } from '@bookorbit/types'
 import { dockDigestNotificationCopy } from '@/features/book-dock/lib/dock-digest-notification-copy'
 import { bulkRunNotificationCopy } from '@/features/jobs/lib/bulk-run-notification-copy'
+import { wordsUpkeepNotificationCopy } from '@/features/jobs/lib/words-upkeep-notification-copy'
 import { readAloudNotificationCopy } from '@/features/read-aloud/lib/read-aloud'
 import { storyGuideNotificationCopy } from '@/features/story-guide/lib/story-guide-notification-copy'
 import { useNotifications } from '../composables/useNotifications'
@@ -23,6 +24,7 @@ const copy = computed(
   () =>
     readAloudNotificationCopy(props.notification, t, te) ??
     bulkRunNotificationCopy(props.notification, t, te) ??
+    wordsUpkeepNotificationCopy(props.notification, t, te) ??
     storyGuideNotificationCopy(props.notification, t) ??
     dockDigestNotificationCopy(props.notification, t) ?? { title: props.notification.title, message: props.notification.message },
 )

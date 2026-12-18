@@ -40,6 +40,7 @@ export * from "./query";
 export * from "./jump-buckets";
 export * from "./reader-settings";
 export * from "./reader-comfort";
+export * from "./words";
 export * from "./scanner";
 export * from "./search";
 export * from "./opds";

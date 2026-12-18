@@ -437,6 +437,7 @@ export class BookConsolidationRepository {
       where source = 'kobo' and annotation_id in (select id from annotations where book_id = ${s})
     `);
     await tx.execute(sql`update annotations set book_id = ${k}, updated_at = now() where book_id = ${s}`);
+    await tx.execute(sql`update word_occurrences set book_id = ${k} where book_id = ${s}`);
 
     // Three unique keys on bookmarks; a live row beats a tombstone, then the newer edit wins.
     await tx.execute(sql`
@@ -918,6 +919,7 @@ export class BookConsolidationRepository {
       sql`koreader_session_tombstones`,
       sql`email_send_log`,
       sql`file_write_log`,
+      sql`word_occurrences`,
     ]) {
       await tx.execute(sql`update ${table} set book_file_id = ${w} where book_file_id = ${l}`);
     }

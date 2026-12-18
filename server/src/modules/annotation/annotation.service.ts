@@ -163,6 +163,11 @@ export class AnnotationService {
     return AnnotationResponseDto.from(row);
   }
 
+  /** Whether this highlight is the reader's own, in this book and not deleted; another reader's reads as missing. */
+  async ownsHighlight(bookId: number, annotationId: number, user: RequestUser): Promise<boolean> {
+    return (await this.annotationRepo.findById(bookId, annotationId, user.id)) !== null;
+  }
+
   async deleteAnnotation(bookId: number, annotationId: number, user: RequestUser): Promise<void> {
     await this.bookService.verifyBookAccess(bookId, user);
     const deleted = await this.annotationRepo.softDelete(bookId, annotationId, user.id);

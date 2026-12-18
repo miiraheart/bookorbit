@@ -15741,6 +15741,9 @@
       "digestHeld": "{held, plural, one {# book needs review.} other {# books need review.}}",
       "digestFiledAndHeld": "{filed, plural, one {# book filed} other {# books filed}}, {held, plural, one {# needs review.} other {# need review.}}"
     },
+    "words": {
+      "lookupsFailingTitle": "Words: Reverso lookups failing"
+    },
     "bulkRuns": {
       "completedTitle": "Finished: {action}",
       "completedMessage": "{count, plural, one {# item done.} other {# items done.}}",
@@ -15845,6 +15848,10 @@
         "watches": {
           "label": "Followed authors and books",
           "description": "When an author you follow or a book you watch has news."
+        },
+        "words": {
+          "label": "Words",
+          "description": "When looking up words in the reader stops working."
         }
       },
       "push": {
@@ -18736,6 +18743,25 @@
           "interrupted": "Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.",
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
+        }
+      },
+      "words-upkeep": {
+        "label": "Words upkeep",
+        "title": "Words upkeep",
+        "kinds": {
+          "reverso-check": "Checking that word lookups still work",
+          "cache-sweep": "Clearing word lookups nobody used for 90 days"
+        },
+        "completedKinds": {
+          "reverso-check": "Reverso answered: word lookups work.",
+          "cache-sweep": "Unused word lookups cleared."
+        },
+        "failedDefault": "The upkeep stopped on an error.",
+        "reasons": {
+          "unavailable": "Reverso did not answer as expected. Saved words still work; lookups are paused and retried.",
+          "no-translation": "Reverso answered without a translation for a word it always knows.",
+          "interrupted": "Stopped when the server restarted or before it could finish. It runs again tomorrow, or retry it now.",
+          "error": "It could not run. Retry it, or wait for tomorrow's run."
         }
       }
     },
