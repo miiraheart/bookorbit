@@ -80,13 +80,15 @@ describe('Work hold and deferral queries (e2e)', { timeout: 60_000 }, () => {
   });
 
   it('allows one active hold at a time, and an end time exactly when a hold has ended', async () => {
+    // Drizzle wraps the driver's error; the constraint Postgres names is on its cause.
+    const refusedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) });
     const first = await hold('30 minutes');
-    await expect(hold('30 minutes')).rejects.toThrow(/work_holds_one_active_idx/);
-    await expect(db.update(schema.workHolds).set({ status: 'released' }).where(eq(schema.workHolds.id, first))).rejects.toThrow(
-      /work_holds_ended_chk/,
+    await expect(hold('30 minutes')).rejects.toMatchObject(refusedBy('work_holds_one_active_idx'));
+    await expect(db.update(schema.workHolds).set({ status: 'released' }).where(eq(schema.workHolds.id, first))).rejects.toMatchObject(
+      refusedBy('work_holds_ended_chk'),
     );
-    await expect(db.update(schema.workHolds).set({ endedAt: sql`now()` }).where(eq(schema.workHolds.id, first))).rejects.toThrow(
-      /work_holds_ended_chk/,
+    await expect(db.update(schema.workHolds).set({ endedAt: sql`now()` }).where(eq(schema.workHolds.id, first))).rejects.toMatchObject(
+      refusedBy('work_holds_ended_chk'),
     );
   });
 
