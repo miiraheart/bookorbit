@@ -8,7 +8,6 @@ import {
   WORD_AI_KINDS,
   WORD_STATUSES,
   WORD_TRANSLATIONS_MAX,
-  type AnkiSyncedRequest,
   type SaveWordRequest,
   type UpdateWordRequest,
   type WordAiKind,
@@ -238,10 +237,10 @@ export class ApkgExportQueryDto extends ExportQueryDto {
 }
 
 /** Either the words named by `ids`, or one page of a scope. */
-export class AnkiNotesQueryDto {
+export class AnkiPackageQueryDto {
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(400)
   ids?: string;
 
   @IsOptional()
@@ -259,19 +258,9 @@ export class AnkiNotesQueryDto {
   @IsInt()
   @Min(1)
   page?: number;
-}
 
-export class AnkiSyncedDto implements AnkiSyncedRequest {
-  @IsInt()
-  @Min(1)
-  wordId!: number;
-
-  @IsInt()
-  @Min(1)
-  noteId!: number;
-
+  @IsOptional()
   @IsString()
-  @MinLength(64)
-  @MaxLength(64)
-  hash!: string;
+  @MaxLength(100)
+  deck?: string;
 }

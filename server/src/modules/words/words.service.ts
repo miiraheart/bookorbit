@@ -6,7 +6,6 @@ import {
   WORD_SENTENCE_MAX_LENGTH,
   WORD_SESSION_TITLE_MAX,
   WORD_TRANSLATIONS_MAX,
-  type AnkiSyncedRequest,
   type SavedLemma,
   type SaveWordRequest,
   type UpdateWordRequest,
@@ -134,13 +133,6 @@ export class WordsService {
     return rows
       .filter((row) => titles.has(row.bookId))
       .map((row) => ({ bookId: row.bookId, title: titles.get(row.bookId) ?? null, wordCount: row.wordCount }));
-  }
-
-  /** Records what the reader's Anki received for one of her words; another reader's word reads as missing. */
-  async markAnkiSynced(user: RequestUser, request: AnkiSyncedRequest): Promise<void> {
-    const word = await this.repo.findById(user.id, request.wordId);
-    if (!word) throw new NotFoundException(`Word ${request.wordId} not found`);
-    await this.repo.recordAnkiSync(user.id, request.wordId, request.noteId, request.hash);
   }
 
   /** One lesson for its sheet, however old; another reader's reads as missing. */

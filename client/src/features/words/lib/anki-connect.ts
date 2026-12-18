@@ -1,5 +1,3 @@
-import { ANKI_NOTE_CSS, ANKI_NOTE_FIELDS, ANKI_NOTE_TEMPLATE, ANKI_NOTE_TYPE_NAME, type AnkiNotePayload } from '@bookorbit/types'
-
 /** Why a call to AnkiConnect failed, in terms the reader can act on. */
 export type AnkiFailure = 'safari' | 'not-running' | 'cors' | 'local-network' | 'api-key' | 'anki-error' | 'bad-response'
 
@@ -16,7 +14,24 @@ export class AnkiConnectError extends Error {
 export interface AnkiConnectSettings {
   url: string
   apiKey: string
-  deck: string
+}
+
+type AddressSpace = 'loopback' | 'local'
+
+/**
+ * Chrome checks the address space a request declares against the one it reaches and fails it on a
+ * mismatch, so AnkiConnect on this Mac is 'loopback' and one on another machine nearby is 'local'.
+ */
+export function addressSpaceOf(url: string): AddressSpace | undefined {
+  let host: string
+  try {
+    host = new URL(url).hostname.replace(/^\[|\]$/g, '')
+  } catch {
+    return undefined
+  }
+  if (host === 'localhost' || host === '::1' || host.startsWith('127.')) return 'loopback'
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host) || host.endsWith('.local')) return 'local'
+  return undefined
 }
 
 export const ANKI_CONNECT_DEFAULT_URL = 'http://127.0.0.1:8765'
@@ -70,10 +85,14 @@ export class AnkiConnectClient {
         method: 'POST',
         body: JSON.stringify({ action, version: ANKI_CONNECT_VERSION, params, ...(this.settings.apiKey ? { key: this.settings.apiKey } : {}) }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        targetAddressSpace: 'local',
+        ...this.addressSpace(),
       } as RequestInit)
     } catch (error) {
-      throw await explainFetchFailure(error, () => this.probe(), localNetworkPermission)
+      throw await explainFetchFailure(
+        error,
+        () => this.probe(),
+        () => localNetworkPermission(addressSpaceOf(this.settings.url)),
+      )
     }
     const body = (await res.json().catch(() => null)) as { result?: T; error?: string | null } | null
     if (!body || !('result' in body)) throw new AnkiConnectError('bad-response', 'AnkiConnect sent an unexpected answer')
@@ -87,7 +106,7 @@ export class AnkiConnectClient {
   /** A no-cors request answers even when CORS is not set up, which tells "not running" from "not allowed". */
   private async probe(): Promise<'reachable' | 'unreachable'> {
     try {
-      await this.fetchImpl(this.settings.url, { mode: 'no-cors', signal: AbortSignal.timeout(3000) })
+      await this.fetchImpl(this.settings.url, { mode: 'no-cors', signal: AbortSignal.timeout(3000), ...this.addressSpace() } as RequestInit)
       return 'reachable'
     } catch {
       return 'unreachable'
@@ -98,44 +117,39 @@ export class AnkiConnectClient {
     return this.invoke<number>('version')
   }
 
-  /** Creates the frozen "BookOrbit Word" note type and the deck when they are missing. */
-  async ensureNoteType(): Promise<void> {
-    const models = await this.invoke<string[]>('modelNames')
-    if (!models.includes(ANKI_NOTE_TYPE_NAME)) {
-      await this.invoke('createModel', {
-        modelName: ANKI_NOTE_TYPE_NAME,
-        inOrderFields: [...ANKI_NOTE_FIELDS],
-        css: ANKI_NOTE_CSS,
-        cardTemplates: [{ Name: ANKI_NOTE_TEMPLATE.name, Front: ANKI_NOTE_TEMPLATE.front, Back: ANKI_NOTE_TEMPLATE.back }],
-      })
+  /**
+   * Imports a BookOrbit package, the same file the iPhone imports: notes keep their BookOrbit guid, so
+   * a word already in the collection is updated, never added twice. AnkiConnect reads the package
+   * from Anki's media folder, so it is put there for the import and taken away after.
+   */
+  async importPackage(apkg: Blob): Promise<void> {
+    const filename = `_bookorbit-import-${Date.now()}.apkg`
+    await this.invoke('storeMediaFile', { filename, data: await blobToBase64(apkg) })
+    try {
+      const imported = await this.invoke<boolean>('importPackage', { path: filename })
+      if (imported === false) throw new AnkiConnectError('anki-error', 'Anki did not import the package')
+    } finally {
+      await this.invoke('deleteMediaFile', { filename }).catch(() => undefined)
     }
-    await this.invoke('createDeck', { deck: this.settings.deck })
   }
 
-  /** Adds the note, or updates the one carrying the same BookOrbitId. Returns the Anki note id. */
-  async upsertNote(note: AnkiNotePayload, audio: Blob | null): Promise<number> {
-    if (audio && note.audio) {
-      await this.invoke('storeMediaFile', { filename: note.audio.filename, data: await blobToBase64(audio) })
-    }
-    const fields = { ...note.fields, Audio: audio && note.audio ? note.fields.Audio : '' }
-    const found = await this.invoke<number[]>('findNotes', { query: `"note:${ANKI_NOTE_TYPE_NAME}" "BookOrbitId:${note.fields.BookOrbitId}"` })
-    if (found.length > 0) {
-      await this.invoke('updateNoteFields', { note: { id: found[0], fields } })
-      return found[0]!
-    }
-    return this.invoke<number>('addNote', {
-      note: { deckName: this.settings.deck, modelName: ANKI_NOTE_TYPE_NAME, fields, tags: ['bookorbit'], options: { allowDuplicate: false } },
-    })
+  private addressSpace(): { targetAddressSpace?: AddressSpace } {
+    const space = addressSpaceOf(this.settings.url)
+    return space ? { targetAddressSpace: space } : {}
   }
 }
 
-async function localNetworkPermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
-  try {
-    const status = await navigator.permissions.query({ name: 'local-network-access' as PermissionName })
-    return status.state
-  } catch {
-    return 'unknown'
+/** Chrome names the permission after the address space; older versions used one name for both. */
+async function localNetworkPermission(space: AddressSpace | undefined): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
+  if (!space) return 'unknown'
+  for (const name of [space === 'local' ? 'local-network' : 'loopback-network', 'local-network-access']) {
+    try {
+      return (await navigator.permissions.query({ name: name as PermissionName })).state
+    } catch {
+      continue
+    }
   }
+  return 'unknown'
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {

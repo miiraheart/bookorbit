@@ -130,45 +130,43 @@ describe('Anki package export', () => {
   });
 });
 
-describe('Anki notes for AnkiConnect', () => {
-  it('gives each word its note, its content hash, its clip link, and says which ones Anki already has unchanged', async () => {
-    const { service, words, sync } = setupAnki();
-    const notes = await service.ankiPayloads(reader, [1, 2]);
-    expect(words.get).toHaveBeenCalledTimes(2);
-    expect(notes.map((n) => n.wordId)).toEqual([1, 2]);
-    expect(notes[0]!.fields.BookOrbitId).toBe('bookorbit-word-1');
-    expect(notes[0]!.hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(notes[0]!.audio).toEqual({ filename: 'bookorbit-word-1.mp3', url: '/api/v1/words/occurrences/10/audio' });
-    expect(notes[1]!.audio).toBeNull();
-    sync.ankiStates.mockResolvedValueOnce(new Map([[1, notes[0]!.hash]]));
-    const again = await service.ankiPayloads(reader, [1, 2]);
-    expect(again.map((n) => n.unchanged)).toEqual([true, false]);
-  });
-});
-
-function setupAnki() {
-  const one = { ...word(1, 'chuchoter'), occurrences: [{ ...word(1, 'chuchoter').occurrences[0]!, id: 10, hasAudio: true }] };
-  const two = word(2, 'maison');
-  const words = { list: vi.fn(), get: vi.fn((_u: unknown, id: number) => Promise.resolve(id === 1 ? one : two)) };
-  const cache = { takeMany: vi.fn(() => Promise.resolve(new Map())) };
-  const lookups = { cachedConjugations: vi.fn(() => Promise.resolve(new Map())) };
-  const audio = { occurrenceClip: vi.fn() };
-  const sync = { ankiStates: vi.fn(() => Promise.resolve(new Map<number, string>())) };
-  return { service: new WordsExportService(words as never, cache as never, lookups as never, audio as never, sync as never), words, sync };
-}
-
-describe('Anki notes of a whole scope', () => {
-  it('walks the book page by page and says where the next page starts', async () => {
+describe('packages for AnkiConnect on the Mac', () => {
+  it('builds a book page by page and says which page comes next', async () => {
     const { service, words } = setupAnki();
     const full = Array.from({ length: 200 }, (_, i) => word(i + 1, `mot${i}`));
     words.list.mockResolvedValueOnce({ items: full, total: 201, page: 1, pageSize: 200 });
-    const first = await service.ankiScopePage(reader, { scope: 'book', id: 9 }, 1);
+    const first = await service.ankiPackage(reader, { scope: 'book', id: 9, page: 1 }, 'Mes mots');
     expect(words.list).toHaveBeenCalledWith(reader, { bookId: 9, page: 1, pageSize: 200 });
-    expect(first.notes).toHaveLength(200);
-    expect(first.nextPage).toBe(2);
+    expect(first).toMatchObject({ notes: 200, nextPage: 2 });
+    expect(first.bytes.subarray(0, 2).toString()).toBe('PK');
     words.list.mockResolvedValueOnce({ items: [word(201, 'dernier')], total: 201, page: 2, pageSize: 200 });
-    const last = await service.ankiScopePage(reader, { scope: 'book', id: 9 }, 2);
-    expect(last.notes.map((n) => n.wordId)).toEqual([201]);
-    expect(last.nextPage).toBeNull();
+    expect(await service.ankiPackage(reader, { scope: 'book', id: 9, page: 2 }, 'Mes mots')).toMatchObject({ notes: 1, nextPage: null });
+  });
+
+  it('packs the words just saved, with their clip, and leaves out a word deleted meanwhile', async () => {
+    const { service, words, audio } = setupAnki();
+    words.get.mockImplementation((_u: unknown, id: number) =>
+      id === 3 ? Promise.reject(new NotFoundException('gone')) : Promise.resolve(id === 1 ? withClip : word(2, 'maison')),
+    );
+    audio.occurrenceClip.mockResolvedValue(Buffer.from('mp3'));
+    const built = await service.ankiPackage(reader, { ids: [1, 3, 2, 1] }, 'Mes mots');
+    expect(words.get).toHaveBeenCalledTimes(3);
+    expect(built).toMatchObject({ notes: 2, clips: 1, nextPage: null });
+  });
+
+  it("refuses when none of the words is the reader's", async () => {
+    const { service, words } = setupAnki();
+    words.get.mockRejectedValue(new NotFoundException('gone'));
+    await expect(service.ankiPackage(reader, { ids: [7] }, 'Mes mots')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+const withClip = { ...word(1, 'chuchoter'), occurrences: [{ ...word(1, 'chuchoter').occurrences[0]!, id: 10, hasAudio: true }] };
+
+function setupAnki() {
+  const words = { list: vi.fn(), get: vi.fn() };
+  const cache = { takeMany: vi.fn(() => Promise.resolve(new Map())) };
+  const lookups = { cachedConjugations: vi.fn(() => Promise.resolve(new Map())) };
+  const audio = { occurrenceClip: vi.fn() };
+  return { service: new WordsExportService(words as never, cache as never, lookups as never, audio as never), words, audio };
+}

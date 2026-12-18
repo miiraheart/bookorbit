@@ -1,6 +1,4 @@
 import type {
-  AnkiNotesPage,
-  AnkiSyncedRequest,
   SavedLemma,
   SaveWordRequest,
   UpdateWordRequest,
@@ -20,6 +18,8 @@ import { api } from '@/lib/api'
 
 const BASE = '/api/v1/words'
 
+export type AnkiPackageTarget = { ids: number[] } | { scope: WordExportScope; id?: number; page: number }
+
 export class WordsApiError extends Error {
   constructor(
     readonly status: number,
@@ -31,13 +31,15 @@ export class WordsApiError extends Error {
   }
 }
 
+async function failure(res: Response): Promise<WordsApiError> {
+  const body = (await res.json().catch(() => ({}))) as { message?: string | string[]; errorCode?: string }
+  const message = Array.isArray(body.message) ? body.message.join(', ') : (body.message ?? `HTTP ${res.status}`)
+  return new WordsApiError(res.status, body.errorCode ?? null, message)
+}
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await api(`${BASE}${path}`, init)
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { message?: string | string[]; errorCode?: string }
-    const message = Array.isArray(body.message) ? body.message.join(', ') : (body.message ?? `HTTP ${res.status}`)
-    throw new WordsApiError(res.status, body.errorCode ?? null, message)
-  }
+  if (!res.ok) throw await failure(res)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
@@ -76,7 +78,12 @@ export const wordsApi = {
   clipPath: (bookId: number, fileId: number, fragment: string) => `${BASE}/clip${query({ bookId, fileId, fragment })}`,
   csvPath: (scope: WordExportScope, id?: number) => `${BASE}/export.csv${query({ scope, id })}`,
   apkgPath: (scope: WordExportScope, id?: number, deck?: string) => `${BASE}/export.apkg${query({ scope, id, deck })}`,
-  ankiNotes: (target: { ids: number[] } | { scope: WordExportScope; id?: number; page: number }) =>
-    json<AnkiNotesPage>(`/anki/notes${query('ids' in target ? { ids: target.ids.join(',') } : target)}`),
-  ankiSynced: (request: AnkiSyncedRequest) => send<void>('/anki/synced', 'POST', request),
+  /** One package for AnkiConnect: the named words, or a page of a scope with the page after it. */
+  async ankiPackage(target: AnkiPackageTarget, deck: string): Promise<{ apkg: Blob; notes: number; nextPage: number | null }> {
+    const params = 'ids' in target ? { ids: target.ids.join(','), deck } : { scope: target.scope, id: target.id, page: target.page, deck }
+    const res = await api(`${BASE}/anki/package${query(params)}`)
+    if (!res.ok) throw await failure(res)
+    const next = res.headers.get('X-Next-Page')
+    return { apkg: await res.blob(), notes: Number(res.headers.get('X-Notes') ?? 0), nextPage: next ? Number(next) : null }
+  },
 }

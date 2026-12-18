@@ -8,7 +8,10 @@ const anki = vi.hoisted(() => ({
   unsupported: { value: false },
   prefs: { value: { url: '', apiKey: '', deck: 'Mes mots', sendOnSave: false } },
 }))
-vi.mock('../composables/useAnki', () => ({ useAnki: () => ({ ...anki, unsupported: ref(anki.unsupported.value), prefs: ref(anki.prefs.value) }) }))
+vi.mock('../composables/useAnki', async (importOriginal) => ({
+  ankiDeckName: (await importOriginal<typeof import('../composables/useAnki')>()).ankiDeckName,
+  useAnki: () => ({ ...anki, unsupported: ref(anki.unsupported.value), prefs: ref(anki.prefs.value) }),
+}))
 const api = vi.hoisted(() => ({
   blob: vi.fn<(path: string) => Promise<Blob | null>>(() => Promise.resolve(null)),
   apkgPath: vi.fn<(...args: unknown[]) => string>(() => '/apkg'),
@@ -30,21 +33,17 @@ describe('Words export bar and Anki', () => {
     anki.unsupported.value = false
   })
 
-  it('sends the whole book to Anki and says how many went and how many were already there', async () => {
-    anki.send.mockResolvedValueOnce({ sent: 3, unchanged: 0, failure: null, message: null })
+  it('sends the whole book to Anki and says how many went', async () => {
+    anki.send.mockResolvedValueOnce({ sent: 3, failure: null, message: null })
     const wrapper = mountBar()
     await wrapper.get('[data-testid="words-send-anki"]').trigger('click')
     await flushPromises()
-    expect(anki.send).toHaveBeenCalledWith({ scope: 'book', id: 9 })
+    expect(anki.send).toHaveBeenCalledWith({ scope: 'book', id: 9 }, expect.any(Function))
     expect(toast.success).toHaveBeenCalledWith('3 words sent to Anki')
-    anki.send.mockResolvedValueOnce({ sent: 0, unchanged: 4, failure: null, message: null })
-    await wrapper.get('[data-testid="words-send-anki"]').trigger('click')
-    await flushPromises()
-    expect(toast.success).toHaveBeenLastCalledWith('Anki already has these words as they are')
   })
 
   it('names the reason when Anki cannot be reached', async () => {
-    anki.send.mockResolvedValueOnce({ sent: 0, unchanged: 0, failure: 'not-running', message: null })
+    anki.send.mockResolvedValueOnce({ sent: 0, failure: 'not-running', message: null })
     await mountBar().get('[data-testid="words-send-anki"]').trigger('click')
     await flushPromises()
     expect(toast.error).toHaveBeenCalledWith('Not sent to Anki: Anki is not running, or AnkiConnect is not installed.')

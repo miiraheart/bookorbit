@@ -2575,27 +2575,14 @@
   {
     "file": "server/src/modules/words/words.controller.ts",
     "className": "WordsController",
-    "methodName": "ankiNotes",
+    "methodName": "ankiPackage",
     "httpMethod": "GET",
-    "path": "/words/anki/notes",
+    "path": "/words/anki/package",
     "permissions": [],
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
-  },
-  {
-    "file": "server/src/modules/words/words.controller.ts",
-    "className": "WordsController",
-    "methodName": "ankiSynced",
-    "httpMethod": "POST",
-    "path": "/words/anki/synced",
-    "permissions": [],
-    "libraryAccess": [],
-    "isPublic": false,
-    "allowDefault": false,
-    "useGuards": [],
-    "apiKey": "write"
   }
 ]

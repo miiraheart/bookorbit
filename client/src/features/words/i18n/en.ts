@@ -113,11 +113,10 @@ export const EN = {
     copied: 'Copied',
     safari: 'Safari cannot reach AnkiConnect. Use Chrome on the Mac, or download the .apkg file.',
     iphone:
-      'On iPhone: download the .apkg file from the Words page, open it in Files and share it to AnkiMobile. Importing again updates the same cards.',
+      'On iPhone: download the .apkg file from the Words page, open it in Files and share it to AnkiMobile. Importing again updates the same cards, and words already sent from the Mac are not added twice.',
     sent: '{count, plural, one {# word sent to Anki} other {# words sent to Anki}}',
-    upToDate: 'Anki already has these words as they are',
     sendToAnki: 'Send to Anki',
-    sending: 'Sending to Anki',
+    sending: 'Sending to Anki ({count} so far)',
     sendFailed: 'Not sent to Anki: {reason}',
     failure: {
       safari: 'Safari cannot reach AnkiConnect. Use Chrome, or the .apkg file.',
@@ -127,6 +126,7 @@ export const EN = {
       'api-key': 'The API key does not match the one in AnkiConnect.',
       'anki-error': 'Anki refused: {message}',
       'bad-response': 'AnkiConnect sent an unexpected answer.',
+      server: 'BookOrbit could not prepare the words: {message}',
     },
   },
   lesson: {

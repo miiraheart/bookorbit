@@ -256,31 +256,8 @@ export const ANKI_DECK_ID = 1797011000002;
 /** The deck a package names when the reader gives none. */
 export const ANKI_DEFAULT_DECK_NAME = "BookOrbit Words";
 
-/** A word's note for AnkiConnect on the reader's Mac. */
-export interface AnkiNotePayload {
-  wordId: number;
-  fields: Record<AnkiNoteField, string>;
-  /** Content hash of the fields and audio, so an unchanged note is not sent again. */
-  hash: string;
-  audio: { filename: string; url: string } | null;
-  /** Anki already has this note as it is now: sending it again changes nothing. */
-  unchanged: boolean;
-}
-
-/** A step of a send to Anki: its notes, and the page to ask for next, if any. */
-export interface AnkiNotesPage {
-  notes: AnkiNotePayload[];
-  nextPage: number | null;
-}
-
-export interface AnkiSyncedRequest {
-  wordId: number;
-  noteId: number;
-  hash: string;
-}
-
-/** Notes asked for at once by AnkiConnect sends. */
-export const ANKI_NOTES_PER_REQUEST = 200;
+/** Words named at once in a package for AnkiConnect, as when a word is sent on save. */
+export const ANKI_IDS_PER_PACKAGE = 50;
 
 /** The card of the "BookOrbit Word" note type, the same in a package and through AnkiConnect. */
 export const ANKI_NOTE_CSS =

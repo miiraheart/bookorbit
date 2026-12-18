@@ -114,11 +114,10 @@ export const FR: typeof EN = {
     copied: 'Copié',
     safari: 'Safari ne peut pas joindre AnkiConnect. Utilisez Chrome sur le Mac, ou téléchargez le fichier .apkg.',
     iphone:
-      'Sur iPhone : téléchargez le fichier .apkg depuis la page Mots, ouvrez-le dans Fichiers et partagez-le vers AnkiMobile. Un nouvel import met à jour les mêmes cartes.',
+      'Sur iPhone : téléchargez le fichier .apkg depuis la page Mots, ouvrez-le dans Fichiers et partagez-le vers AnkiMobile. Un nouvel import met à jour les mêmes cartes, et les mots déjà envoyés depuis le Mac ne sont pas ajoutés une deuxième fois.',
     sent: '{count, plural, one {# mot envoyé vers Anki} other {# mots envoyés vers Anki}}',
-    upToDate: 'Anki a déjà ces mots tels quels',
     sendToAnki: 'Envoyer vers Anki',
-    sending: 'Envoi vers Anki',
+    sending: 'Envoi vers Anki ({count} pour l’instant)',
     sendFailed: 'Non envoyé vers Anki : {reason}',
     failure: {
       safari: 'Safari ne peut pas joindre AnkiConnect. Utilisez Chrome, ou le fichier .apkg.',
@@ -128,6 +127,7 @@ export const FR: typeof EN = {
       'api-key': 'La clé API ne correspond pas à celle d’AnkiConnect.',
       'anki-error': 'Anki a refusé : {message}',
       'bad-response': 'AnkiConnect a envoyé une réponse inattendue.',
+      server: 'BookOrbit n’a pas pu préparer les mots : {message}',
     },
   },
   lesson: {

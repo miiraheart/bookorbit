@@ -38,7 +38,6 @@ function setup() {
     insertOccurrence: vi.fn(() => Promise.resolve({})),
     activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
     occurrencesOf: vi.fn(() => Promise.resolve([])),
-    recordAnkiSync: vi.fn(() => Promise.resolve()),
     findSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null } as never)),
     sessionWordCount: vi.fn(() => Promise.resolve(3)),
     occurrenceCounts: vi.fn((_userId: number, ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, 7])))),
@@ -136,14 +135,6 @@ describe('WordsService', () => {
     const word = await ctx.service.get(reader, 5);
     expect(ctx.repo.occurrencesOf).toHaveBeenCalledWith(3, [5], WORD_OCCURRENCES_SHOWN, undefined);
     expect(word.occurrenceCount).toBe(7);
-  });
-
-  it("records what Anki received for the reader's own word only", async () => {
-    await ctx.service.markAnkiSynced(reader, { wordId: 5, noteId: 1700000000001, hash: 'a'.repeat(64) });
-    expect(ctx.repo.recordAnkiSync).toHaveBeenCalledWith(3, 5, 1700000000001, 'a'.repeat(64));
-    ctx.repo.findById.mockResolvedValueOnce(null);
-    await expect(ctx.service.markAnkiSynced(reader, { wordId: 6, noteId: 1, hash: 'b'.repeat(64) })).rejects.toBeInstanceOf(NotFoundException);
-    expect(ctx.repo.recordAnkiSync).toHaveBeenCalledTimes(1);
   });
 
   it('lists only the books the reader saved words in and may still open', async () => {

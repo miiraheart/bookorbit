@@ -12,28 +12,19 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   StreamableFile,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { Throttle } from '@nestjs/throttler';
-import { ANKI_DEFAULT_DECK_NAME, Permission } from '@bookorbit/types';
-import type {
-  AnkiNotesPage,
-  SavedLemma,
-  Word,
-  WordAiAnswer,
-  WordListResponse,
-  WordLookupResult,
-  WordSession,
-  WordsInfo,
-  WordBook,
-} from '@bookorbit/types';
+import { ANKI_DEFAULT_DECK_NAME, ANKI_IDS_PER_PACKAGE, Permission } from '@bookorbit/types';
+import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo, WordBook } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import {
-  AnkiNotesQueryDto,
-  AnkiSyncedDto,
+  AnkiPackageQueryDto,
   ApkgExportQueryDto,
   ClipQueryDto,
   ExportQueryDto,
@@ -48,7 +39,7 @@ import {
 } from './dto/words.dto';
 import { WordsAiService } from './words-ai.service';
 import { WordsAudioService } from './words-audio.service';
-import { WordsExportService } from './words-export.service';
+import { WordsExportService, type AnkiPackageSource } from './words-export.service';
 import { WordsLookupService } from './words-lookup.service';
 import { WordsService } from './words.service';
 
@@ -93,23 +84,32 @@ export class WordsController {
     return this.words.savedBooks(user);
   }
 
-  @Get('anki/notes')
-  async ankiNotes(@CurrentUser() user: RequestUser, @Query() query: AnkiNotesQueryDto): Promise<AnkiNotesPage> {
+  /** The package AnkiConnect imports on the reader's Mac; its note count is in X-Notes, the next page of a scope in X-Next-Page. */
+  @Get('anki/package')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async ankiPackage(
+    @CurrentUser() user: RequestUser,
+    @Query() query: AnkiPackageQueryDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<StreamableFile> {
+    const deck = query.deck?.trim() || ANKI_DEFAULT_DECK_NAME;
+    let source: AnkiPackageSource;
     if (query.ids !== undefined) {
       const ids = query.ids
         .split(',')
         .map((id) => Number(id))
         .filter((id) => Number.isInteger(id) && id > 0);
-      return { notes: await this.exports.ankiPayloads(user, ids), nextPage: null };
+      if (ids.length === 0 || ids.length > ANKI_IDS_PER_PACKAGE) throw new BadRequestException(`Name 1 to ${ANKI_IDS_PER_PACKAGE} words`);
+      source = { ids };
+    } else if (query.scope) {
+      source = { scope: query.scope, id: query.id, page: query.page ?? 1 };
+    } else {
+      throw new BadRequestException('Name the words or the scope to send');
     }
-    if (!query.scope) throw new BadRequestException('Name the words or the scope to send');
-    return this.exports.ankiScopePage(user, { scope: query.scope, id: query.id }, query.page ?? 1);
-  }
-
-  @Post('anki/synced')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  ankiSynced(@CurrentUser() user: RequestUser, @Body() dto: AnkiSyncedDto): Promise<void> {
-    return this.words.markAnkiSynced(user, dto);
+    const built = await this.exports.ankiPackage(user, source, deck);
+    void reply.header('X-Notes', String(built.notes));
+    if (built.nextPage !== null) void reply.header('X-Next-Page', String(built.nextPage));
+    return new StreamableFile(built.bytes, { type: 'application/apkg', length: built.bytes.length });
   }
 
   @Get('export.apkg')

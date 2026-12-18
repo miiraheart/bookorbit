@@ -5,7 +5,7 @@ import { WORD_BOOKS_LISTED, WORD_SESSIONS_LISTED, type WordStatus } from '@booko
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { wordAnkiSync, wordOccurrences, words, wordSessions, type WordOccurrenceRow, type WordRow } from '../../db/schema';
+import { wordOccurrences, words, wordSessions, type WordOccurrenceRow, type WordRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -276,22 +276,5 @@ export class WordsRepository {
       .from(wordSessions)
       .where(and(eq(wordSessions.userId, userId), eq(wordSessions.id, id)));
     return row ?? null;
-  }
-
-  /** The hash Anki last received for each of these words. */
-  async ankiStates(userId: number, wordIds: readonly number[]): Promise<Map<number, string>> {
-    if (wordIds.length === 0) return new Map();
-    const rows = await this.db
-      .select({ wordId: wordAnkiSync.wordId, hash: wordAnkiSync.pushedHash })
-      .from(wordAnkiSync)
-      .where(and(eq(wordAnkiSync.userId, userId), inArray(wordAnkiSync.wordId, [...wordIds])));
-    return new Map(rows.map((row) => [row.wordId, row.hash]));
-  }
-
-  async recordAnkiSync(userId: number, wordId: number, noteId: number, hash: string): Promise<void> {
-    await this.db
-      .insert(wordAnkiSync)
-      .values({ wordId, userId, ankiNoteId: noteId, pushedHash: hash })
-      .onConflictDoUpdate({ target: wordAnkiSync.wordId, set: { ankiNoteId: noteId, pushedHash: hash, pushedAt: sql`now()` } });
   }
 }

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AnkiConnectClient, AnkiConnectError, corsConfigLine, explainFetchFailure, isSafari } from '../lib/anki-connect'
+import { addressSpaceOf, AnkiConnectClient, AnkiConnectError, corsConfigLine, explainFetchFailure, isSafari } from '../lib/anki-connect'
 
 const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'
 
 describe('AnkiConnect error mapping', () => {
-  const settings = { url: 'http://127.0.0.1:8765', apiKey: '', deck: 'Words' }
+  const settings = { url: 'http://127.0.0.1:8765', apiKey: '' }
 
   it('treats Safari as unsupported without calling Anki', async () => {
     const fetchImpl = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>()
@@ -53,22 +53,39 @@ describe('AnkiConnect error mapping', () => {
     await expect(new AnkiConnectClient(settings, reply({ nope: 1 }), CHROME).version()).rejects.toBeInstanceOf(AnkiConnectError)
   })
 
-  it('updates the note that has the same BookOrbitId instead of adding a second one', async () => {
+  it('imports a package from the media folder and takes the file away after', async () => {
     const calls: { action: string; params: Record<string, unknown> }[] = []
+    const inits: RequestInit[] = []
     const fetchImpl = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((_url, init) => {
       const body = JSON.parse(String(init?.body)) as { action: string; params: Record<string, unknown> }
       calls.push(body)
-      const result = body.action === 'findNotes' ? [42] : null
-      return Promise.resolve(new Response(JSON.stringify({ result, error: null })))
+      inits.push(init!)
+      return Promise.resolve(new Response(JSON.stringify({ result: body.action === 'importPackage' ? true : null, error: null })))
     })
-    const fields = { BookOrbitId: 'bookorbit-word-7' } as never
-    const id = await new AnkiConnectClient(settings, fetchImpl, CHROME).upsertNote(
-      { wordId: 7, fields, hash: 'h', audio: null, unchanged: false },
-      null,
-    )
-    expect(id).toBe(42)
-    expect(calls.map((c) => c.action)).toEqual(['findNotes', 'updateNoteFields'])
-    expect(String(calls[0]!.params.query)).toContain('"BookOrbitId:bookorbit-word-7"')
+    await new AnkiConnectClient(settings, fetchImpl, CHROME).importPackage(new Blob(['PK']))
+    expect(calls.map((c) => c.action)).toEqual(['storeMediaFile', 'importPackage', 'deleteMediaFile'])
+    expect(calls[1]!.params.path).toBe(calls[0]!.params.filename)
+    expect(calls[0]!.params.data).toBe(btoa('PK'))
+    expect((inits[0] as RequestInit & { targetAddressSpace?: string }).targetAddressSpace).toBe('loopback')
+  })
+
+  it('takes the file away even when Anki refuses the package', async () => {
+    const actions: string[] = []
+    const fetchImpl = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>((_url, init) => {
+      const { action } = JSON.parse(String(init?.body)) as { action: string }
+      actions.push(action)
+      const body = action === 'importPackage' ? { result: null, error: 'collection is not available' } : { result: null, error: null }
+      return Promise.resolve(new Response(JSON.stringify(body)))
+    })
+    await expect(new AnkiConnectClient(settings, fetchImpl, CHROME).importPackage(new Blob(['PK']))).rejects.toMatchObject({ failure: 'anki-error' })
+    expect(actions).toEqual(['storeMediaFile', 'importPackage', 'deleteMediaFile'])
+  })
+
+  it('declares loopback for this Mac and local for a machine nearby, as Chrome checks', () => {
+    expect(addressSpaceOf('http://127.0.0.1:8765')).toBe('loopback')
+    expect(addressSpaceOf('http://localhost:8765')).toBe('loopback')
+    expect(addressSpaceOf('http://192.168.1.20:8765')).toBe('local')
+    expect(addressSpaceOf('https://anki.example.org')).toBeUndefined()
   })
 
   it('shows the exact CORS line for this site', () => {

@@ -159,7 +159,7 @@ describe('word popup', () => {
 
   it('sends a saved word to Anki when she asked for it, and says why when Anki cannot take it', async () => {
     ankiMock.sendOnSave.value = true
-    ankiMock.send.mockResolvedValueOnce({ sent: 0, unchanged: 0, failure: 'not-running', message: null })
+    ankiMock.send.mockResolvedValueOnce({ sent: 0, failure: 'not-running', message: null })
     const { popup } = setup()
     await popup.openFor(sentenceRange(), 'epubcfi(/6/4!/4/2,/1:5,/1:15)', { x: 100, top: 50, bottom: 70 })
     const wrapper = mount(WordPopupBody, { props: { popup } })

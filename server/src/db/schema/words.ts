@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import type { WordsUpkeepStatus, WordsUpkeepTask, WordsUpkeepTrigger } from '@bookorbit/types';
 
 import { users } from './auth';
@@ -129,19 +129,6 @@ export const wordsUpkeepRuns = pgTable(
       .where(sql`${t.status} = 'running'`),
   ],
 );
-
-/** What was last sent to the reader's Anki for a word, so an unchanged note is not sent again. */
-export const wordAnkiSync = pgTable('word_anki_sync', {
-  wordId: integer('word_id')
-    .primaryKey()
-    .references(() => words.id, { onDelete: 'cascade' }),
-  userId: integer('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  ankiNoteId: bigint('anki_note_id', { mode: 'number' }),
-  pushedHash: varchar('pushed_hash', { length: 64 }).notNull(),
-  pushedAt: timestamp('pushed_at', { withTimezone: true }).defaultNow().notNull(),
-});
 
 export type WordRow = typeof words.$inferSelect;
 export type WordOccurrenceRow = typeof wordOccurrences.$inferSelect;

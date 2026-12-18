@@ -1,67 +1,67 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AnkiNotePayload, AnkiNotesPage } from '@bookorbit/types'
 
 const api = vi.hoisted(() => ({
-  ankiNotes: vi.fn<(target: unknown) => Promise<AnkiNotesPage>>(),
-  ankiSynced: vi.fn<(request: unknown) => Promise<void>>(() => Promise.resolve()),
-  blob: vi.fn<(path: string) => Promise<Blob | null>>(() => Promise.resolve(new Blob(['mp3']))),
+  ankiPackage: vi.fn<(target: unknown, deck: string) => Promise<{ apkg: Blob; notes: number; nextPage: number | null }>>(),
 }))
-vi.mock('../api/words.api', () => ({ wordsApi: api }))
+vi.mock('../api/words.api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../api/words.api')>()), wordsApi: api }))
 
-import { useAnki } from '../composables/useAnki'
+import { WordsApiError } from '../api/words.api'
+import { ankiDeckName, useAnki } from '../composables/useAnki'
 import { AnkiConnectError } from '../lib/anki-connect'
 
-function note(wordId: number, unchanged = false, audio = false): AnkiNotePayload {
-  return {
-    wordId,
-    fields: { BookOrbitId: `bookorbit-word-${wordId}` } as AnkiNotePayload['fields'],
-    hash: String(wordId).padStart(64, '0'),
-    audio: audio ? { filename: `bookorbit-word-${wordId}.mp3`, url: `/api/v1/words/occurrences/${wordId}/audio` } : null,
-    unchanged,
-  }
+function step(notes: number, nextPage: number | null) {
+  return { apkg: new Blob(['PK']), notes, nextPage }
 }
 
 function client() {
-  return {
-    version: vi.fn<() => Promise<number>>(),
-    ensureNoteType: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-    upsertNote: vi.fn<(n: AnkiNotePayload) => Promise<number>>((n) => Promise.resolve(n.wordId * 100)),
-  }
+  return { version: vi.fn<() => Promise<number>>(), importPackage: vi.fn<(apkg: Blob) => Promise<void>>(() => Promise.resolve()) }
 }
 
 describe('sending words to Anki', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('walks a whole book page by page and skips the notes Anki already has as they are', async () => {
-    api.ankiNotes
-      .mockResolvedValueOnce({ notes: [note(1), note(2, true)], nextPage: 2 })
-      .mockResolvedValueOnce({ notes: [note(3, false, true)], nextPage: null })
+  it('imports a whole book a page at a time, into the deck she named, and reports progress', async () => {
+    api.ankiPackage.mockResolvedValueOnce(step(200, 2)).mockResolvedValueOnce(step(12, null))
     const anki = client()
-    const result = await useAnki(() => anki as never).send({ scope: 'book', id: 9 })
-    expect(api.ankiNotes.mock.calls.map((c) => c[0])).toEqual([
-      { scope: 'book', id: 9, page: 1 },
-      { scope: 'book', id: 9, page: 2 },
+    const progress: number[] = []
+    const sender = useAnki(() => anki as never)
+    sender.prefs.value.deck = '  Mes mots  '
+    const result = await sender.send({ scope: 'book', id: 9 }, (sent) => progress.push(sent))
+    expect(api.ankiPackage.mock.calls).toEqual([
+      [{ scope: 'book', id: 9, page: 1 }, 'Mes mots'],
+      [{ scope: 'book', id: 9, page: 2 }, 'Mes mots'],
     ])
-    expect(anki.ensureNoteType).toHaveBeenCalledTimes(1)
-    expect(anki.upsertNote.mock.calls.map((c) => c[0].wordId)).toEqual([1, 3])
-    expect(api.blob).toHaveBeenCalledWith('/api/v1/words/occurrences/3/audio')
-    expect(api.ankiSynced).toHaveBeenCalledWith({ wordId: 3, noteId: 300, hash: note(3).hash })
-    expect(result).toEqual({ sent: 2, unchanged: 1, failure: null, message: null })
+    expect(anki.importPackage).toHaveBeenCalledTimes(2)
+    expect(progress).toEqual([200, 212])
+    expect(result).toEqual({ sent: 212, failure: null, message: null })
   })
 
-  it('does not open Anki when every note is already there unchanged', async () => {
-    api.ankiNotes.mockResolvedValueOnce({ notes: [note(5, true)], nextPage: null })
+  it('runs one send after the other, so two imports never race', async () => {
+    let release!: () => void
     const anki = client()
-    expect(await useAnki(() => anki as never).send({ ids: [5] })).toEqual({ sent: 0, unchanged: 1, failure: null, message: null })
-    expect(anki.ensureNoteType).not.toHaveBeenCalled()
+    anki.importPackage.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+    api.ankiPackage.mockResolvedValue(step(1, null))
+    const sender = useAnki(() => anki as never)
+    const first = sender.send({ ids: [1] })
+    const second = sender.send({ ids: [2] })
+    await vi.waitFor(() => expect(anki.importPackage).toHaveBeenCalledTimes(1))
+    expect(api.ankiPackage).toHaveBeenCalledTimes(1)
+    release()
+    await Promise.all([first, second])
+    expect(anki.importPackage).toHaveBeenCalledTimes(2)
   })
 
-  it('stops at the first AnkiConnect failure and says how many went through', async () => {
-    api.ankiNotes.mockResolvedValueOnce({ notes: [note(1), note(2)], nextPage: null })
+  it('tells an Anki failure from a BookOrbit one, and says how many went through first', async () => {
     const anki = client()
-    anki.upsertNote.mockResolvedValueOnce(100).mockRejectedValueOnce(new AnkiConnectError('not-running', 'down'))
-    const result = await useAnki(() => anki as never).send({ ids: [1, 2] })
-    expect(result).toMatchObject({ sent: 1, failure: 'not-running' })
-    expect(api.ankiSynced).toHaveBeenCalledTimes(1)
+    api.ankiPackage.mockResolvedValueOnce(step(200, 2)).mockRejectedValueOnce(new WordsApiError(500, null, 'boom'))
+    expect(await useAnki(() => anki as never).send({ scope: 'all' })).toEqual({ sent: 200, failure: 'server', message: 'boom' })
+    api.ankiPackage.mockResolvedValueOnce(step(3, null))
+    anki.importPackage.mockRejectedValueOnce(new AnkiConnectError('not-running', 'down'))
+    expect(await useAnki(() => anki as never).send({ ids: [1, 2, 3] })).toMatchObject({ sent: 0, failure: 'not-running' })
+  })
+
+  it('falls back to the default deck when the name is blank, and keeps a long name to 100 characters', () => {
+    expect(ankiDeckName('   ')).toBe('BookOrbit Words')
+    expect(ankiDeckName('x'.repeat(150))).toHaveLength(100)
   })
 })
