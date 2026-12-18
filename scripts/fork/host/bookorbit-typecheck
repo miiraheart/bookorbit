@@ -3,8 +3,10 @@
 # by a full gate round. Runs the same commands as gate.sh: the shared types and plugin api builds, then
 # `tsc --noEmit -p tsconfig.build.json` for the server and `vue-tsc --build` for the client, which covers the specs.
 # Usage: bookorbit-typecheck <commit> [server|client|both]
-# The commit must be in the server's repository (push it to the server first). It is checked out in a worktree of its
-# own, one run at a time; dependencies are installed from the lockfile only when the lockfile changed since the last run.
+# The commit must be in the server's repository (push it to the server first). Two runs go at once, each in a worktree
+# of its own (wt-typecheck and wt-typecheck-2, each with its lock): a caller takes the first free one and waits while
+# both are busy. Dependencies are installed from the lockfile only when it changed since that worktree's last run, and
+# hardlinked from the shared pnpm store, so the second worktree costs little disk.
 # This is not a verdict: nothing goes live on it. Only bookorbit-gate judges a commit.
 set -u
 ARG="${1:?commit}"
@@ -12,7 +14,6 @@ SIDE="${2:-both}"
 case "$SIDE" in server | client | both) ;; *) echo "side must be server, client or both"; exit 2 ;; esac
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
-WT="$FORK_HOME/wt-typecheck"
 STORE="$FORK_HOME/pnpm-store"
 LOGS="$FORK_HOME/gate-logs/typecheck"
 mkdir -p "$LOGS" "$STORE"
@@ -20,8 +21,26 @@ SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no s
 LOG="$LOGS/$SHA.$SIDE.log"
 U="$(id -u):$(id -g)"
 
-exec 7>> "$FORK_HOME/wt-typecheck.lock"
-flock 7
+# Slot 1 keeps the first worktree's name and lock, so runs that queued before the second slot existed still fit.
+SLOTS=(wt-typecheck wt-typecheck-2)
+WT=""
+waited=0
+while [ -z "$WT" ]; do
+  for slot in "${SLOTS[@]}"; do
+    exec 7>> "$FORK_HOME/$slot.lock"
+    if flock -n 7; then
+      WT="$FORK_HOME/$slot"
+      break
+    fi
+    exec 7>&-
+  done
+  if [ -z "$WT" ]; then
+    [ "$waited" = 1 ] || echo "both type-check slots are busy; waiting"
+    waited=1
+    sleep 5
+  fi
+done
+NAME=$(basename "$WT")
 
 if [ ! -e "$WT/.git" ]; then
   git -C "$REPO" worktree add --quiet --detach "$WT" "$SHA" || { echo "cannot create $WT"; exit 2; }
@@ -30,15 +49,15 @@ git -C "$WT" checkout --quiet --force --detach "$SHA" || { echo "cannot check ou
 
 hash=$(sha256sum "$WT/pnpm-lock.yaml" | cut -d' ' -f1)
 if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.lockfile-hash")" != "$hash" ]; then
-  docker run --rm --name "typecheck-install-${SHA:0:9}" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+  docker run --rm --name "typecheck-install-$NAME" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     -v "$WT:$WT" -v "$STORE:$STORE" -w "$WT" node:24 \
-    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method copy > "$LOGS/$SHA.install.log" 2>&1 \
+    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method hardlink > "$LOGS/$SHA.install.log" 2>&1 \
     || { tail -30 "$LOGS/$SHA.install.log"; echo "[FAIL] install from the lockfile"; exit 1; }
   echo "$hash" > "$WT/node_modules/.lockfile-hash"
 fi
 
-echo "typecheck $(date -u +%FT%TZ) commit $SHA side $SIDE" | tee "$LOG"
-docker run --rm --name "typecheck-${SHA:0:9}" -u "$U" -e HOME=/tmp -e SIDE="$SIDE" -v "$WT:$WT" -w "$WT" node:24 bash -c '
+echo "typecheck $(date -u +%FT%TZ) commit $SHA side $SIDE in $NAME" | tee "$LOG"
+docker run --rm --name "typecheck-$NAME" -u "$U" -e HOME=/tmp -e SIDE="$SIDE" -v "$WT:$WT" -w "$WT" node:24 bash -c '
   set -u
   (cd packages/types && npx tsc -p tsconfig.json) || { echo "[FAIL] shared types build"; exit 1; }
   (cd packages/plugin-api && npx tsc -p tsconfig.json) || { echo "[FAIL] plugin api build"; exit 1; }
