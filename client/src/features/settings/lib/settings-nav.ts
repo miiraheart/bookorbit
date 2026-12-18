@@ -16,6 +16,7 @@ import {
   Folder,
   Globe,
   Headphones,
+  Languages,
   Highlighter,
   History,
   Image,
@@ -48,6 +49,7 @@ import {
   Wrench,
   Zap,
 } from '@lucide/vue'
+import { WORDS_ANKI_DESCRIPTION_KEY, WORDS_ANKI_TITLE_KEY } from '@/features/words/i18n'
 import { Permission } from '@bookorbit/types'
 import { DISCOVER_SETTINGS_DESCRIPTION_KEY, DISCOVER_SETTINGS_TITLE_KEY } from '@/features/discover/i18n'
 
@@ -216,6 +218,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             descriptionKey: 'settings.nav.descriptions.readerFonts',
             icon: Type,
             keywords: 'font typeface family upload reader',
+          },
+          {
+            id: 'reader-words',
+            routeName: 'settings-reader-words',
+            labelKey: WORDS_ANKI_TITLE_KEY,
+            descriptionKey: WORDS_ANKI_DESCRIPTION_KEY,
+            icon: Languages,
+            keywords: 'words vocabulary anki ankiconnect apkg flashcards reverso',
           },
           {
             id: 'reader-general',

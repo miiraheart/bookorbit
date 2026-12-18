@@ -235,3 +235,32 @@ export class ApkgExportQueryDto extends ExportQueryDto {
   @MaxLength(100)
   deck?: string;
 }
+
+/** Either the words named by `ids`, or one page of a scope. */
+export class AnkiPackageQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  ids?: string;
+
+  @IsOptional()
+  @IsIn(['all', 'book', 'session'])
+  scope?: WordExportScope;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  id?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deck?: string;
+}

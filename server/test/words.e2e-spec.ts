@@ -134,6 +134,14 @@ describe('Words (e2e)', { timeout: 120_000 }, () => {
     const apkg = await call(owner, 'GET', `/words/export.apkg?scope=book&id=${book.bookId}&deck=Mes%20mots`);
     expect(apkg.statusCode, apkg.body.slice(0, 200)).toBe(200);
     expect(apkg.rawPayload.subarray(0, 2).toString()).toBe('PK');
+    const pkg = await call(owner, 'GET', `/words/anki/package?scope=book&id=${book.bookId}&page=1&deck=Mes%20mots`);
+    expect(pkg.statusCode, pkg.body.slice(0, 200)).toBe(200);
+    expect(pkg.rawPayload.subarray(0, 2).toString()).toBe('PK');
+    expect(pkg.headers['x-next-page']).toBeUndefined();
+    expect(Number(pkg.headers['x-notes'])).toBeGreaterThan(0);
+    expect((await call(owner, 'GET', `/words/anki/package?ids=${word.id}`)).statusCode).toBe(200);
+    expect((await call(peer, 'GET', `/words/anki/package?ids=${word.id}`)).statusCode).toBe(404);
+    expect((await call(owner, 'GET', '/words/anki/package')).statusCode).toBe(400);
     const books = (await call(owner, 'GET', '/words/books')).json() as { bookId: number; wordCount: number }[];
     expect(books).toContainEqual(expect.objectContaining({ bookId: book.bookId }));
     expect((await call(peer, 'GET', '/words/books')).json()).toEqual([]);

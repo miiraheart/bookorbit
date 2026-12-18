@@ -10,6 +10,9 @@ vi.mock('vue-sonner', () => ({ toast: toastMock }))
 const managesSettings = vi.hoisted(() => ({ value: true }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => managesSettings.value }) }))
 
+const ankiMock = vi.hoisted(() => ({ send: vi.fn<(target: { ids: number[] }) => Promise<unknown>>(), sendOnSave: { value: false } }))
+vi.mock('../composables/useAnki', () => ({ useAnki: () => ({ send: ankiMock.send, prefs: { value: { sendOnSave: ankiMock.sendOnSave.value } } }) }))
+
 import { useWordPopup, type WordPopupController } from '../composables/useWordPopup'
 import WordPopupBody from '../components/WordPopupBody.vue'
 
@@ -152,6 +155,19 @@ describe('word popup', () => {
     await nextTick()
     expect(wrapper.text()).toContain('Saved')
     expect(wrapper.text()).toContain('Learning')
+  })
+
+  it('sends a saved word to Anki when she asked for it, and says why when Anki cannot take it', async () => {
+    ankiMock.sendOnSave.value = true
+    ankiMock.send.mockResolvedValueOnce({ sent: 0, failure: 'not-running', message: null })
+    const { popup } = setup()
+    await popup.openFor(sentenceRange(), 'epubcfi(/6/4!/4/2,/1:5,/1:15)', { x: 100, top: 50, bottom: 70 })
+    const wrapper = mount(WordPopupBody, { props: { popup } })
+    await wrapper.get('[data-testid="word-save"]').trigger('click')
+    await flushPromises()
+    expect(ankiMock.send).toHaveBeenCalledWith({ ids: [SAVED.id] })
+    expect(toastMock.error).toHaveBeenCalledWith('Not sent to Anki: Anki is not running, or AnkiConnect is not installed.')
+    ankiMock.sendOnSave.value = false
   })
 
   it('takes back the highlight it drew when the word could not be saved, so a second Save never doubles it', async () => {

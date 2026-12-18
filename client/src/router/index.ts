@@ -1,6 +1,6 @@
 import { GOODREADS_TITLE_KEY } from '@/features/goodreads/i18n'
 import { DISCOVER_TITLE_KEY } from '@/features/discover/i18n'
-import { WORDS_TITLE_KEY } from '@/features/words/i18n'
+import { WORDS_ANKI_TITLE_KEY, WORDS_TITLE_KEY } from '@/features/words/i18n'
 import {
   createRouter,
   createWebHistory,
@@ -301,6 +301,12 @@ export const routes: RouteRecordRaw[] = [
             name: 'settings-reader-fonts',
             component: () => import('@/features/settings/FontsSettings.vue'),
             meta: { maxWidth: 'max-w-[82rem]', title: () => t('titles.reader.fonts') },
+          },
+          {
+            path: 'reader/words',
+            name: 'settings-reader-words',
+            component: () => import('@/features/words/views/WordsAnkiSettings.vue'),
+            meta: { title: () => t(WORDS_ANKI_TITLE_KEY) },
           },
           {
             path: 'reader/general',

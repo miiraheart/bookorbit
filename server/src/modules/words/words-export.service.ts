@@ -1,7 +1,9 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   ANKI_DECK_ID,
+  ANKI_NOTE_CSS,
   ANKI_NOTE_FIELDS,
+  ANKI_NOTE_TEMPLATE,
   ANKI_NOTE_TYPE_ID,
   ANKI_NOTE_TYPE_NAME,
   type AnkiNoteField,
@@ -74,24 +76,14 @@ export function noteFields(
   };
 }
 
-const CARD_CSS =
-  '.card{font-family:system-ui,sans-serif;font-size:20px;text-align:center}.sentence{font-size:22px;line-height:1.5}.muted{opacity:.7;font-size:16px}';
-
 /** The "BookOrbit Word" note type, frozen: its fields and id never change, so imports keep updating the same notes. */
 export const ANKI_MODEL: ApkgModel = {
   id: ANKI_NOTE_TYPE_ID,
   name: ANKI_NOTE_TYPE_NAME,
   fields: [...ANKI_NOTE_FIELDS],
   sortField: 'Lemma',
-  css: CARD_CSS,
-  templates: [
-    {
-      name: 'Meaning',
-      questionFormat: '<div class="sentence">{{Sentence}}</div>{{Audio}}<div class="muted">{{Word}}</div>',
-      answerFormat:
-        '{{FrontSide}}<hr id="answer"><div><b>{{Lemma}}</b> <span class="muted">{{POS}}</span></div><div>{{Translation}}</div><div class="muted">{{Definition}}</div><div class="muted">{{Examples}}</div><div class="muted">{{Conjugation}}</div><div class="muted">{{Book}}</div>',
-    },
-  ],
+  css: ANKI_NOTE_CSS,
+  templates: [{ name: ANKI_NOTE_TEMPLATE.name, questionFormat: ANKI_NOTE_TEMPLATE.front, answerFormat: ANKI_NOTE_TEMPLATE.back }],
 };
 
 export interface ExportScope {
@@ -127,6 +119,14 @@ function csvRow(word: Word): string {
     .join(',');
 }
 
+interface BuiltPackage {
+  bytes: Buffer;
+  notes: number;
+  clips: number;
+}
+
+export type AnkiPackageSource = { ids: readonly number[] } | (ExportScope & { page: number });
+
 /** A reader's words as a file, read a page at a time from her own list. */
 @Injectable()
 export class WordsExportService {
@@ -139,54 +139,107 @@ export class WordsExportService {
     private readonly audio: WordsAudioService,
   ) {}
 
+  /** Each word's note fields, from saved data and kept lookups read in batches: no new Reverso request. */
+  private async notesFor(
+    words: readonly Word[],
+    withAudio: (word: Word) => Promise<boolean> | boolean,
+  ): Promise<{ word: Word; fields: Record<AnkiNoteField, string> }[]> {
+    const keys = words.map((word) => {
+      const first = word.occurrences[0];
+      return first
+        ? {
+            kind: isPhrase(first.surface) ? ('segment' as const) : ('translate' as const),
+            key: lookupKey(first.surface, first.sentence || first.surface),
+          }
+        : null;
+    });
+    const [translations, segments, conjugations] = await Promise.all([
+      this.cache.takeMany<ParsedTranslation>(
+        'translate',
+        keys.flatMap((k) => (k?.kind === 'translate' ? [k.key] : [])),
+      ),
+      this.cache.takeMany<ParsedTranslation>(
+        'segment',
+        keys.flatMap((k) => (k?.kind === 'segment' ? [k.key] : [])),
+      ),
+      this.lookups.cachedConjugations(words.map((word) => word.lemma)),
+    ]);
+    const out: { word: Word; fields: Record<AnkiNoteField, string> }[] = [];
+    for (const [index, word] of words.entries()) {
+      const key = keys[index];
+      const lookup = key ? (key.kind === 'translate' ? translations : segments).get(key.key) : undefined;
+      const audio = await withAudio(word);
+      out.push({ word, fields: noteFields(word, { examples: lookup?.examples ?? [], conjugation: conjugations.get(word.lemma) ?? null, audio }) });
+    }
+    return out;
+  }
+
   /** An Anki package of the words in scope, each note built from saved data and kept lookups: no new Reverso request. */
   async apkg(user: RequestUser, scope: ExportScope, deckName: string): Promise<Buffer> {
-    const startedAt = Date.now();
-    this.logger.log(`[words.export] [start] userId=${user.id} scope=${scope.scope} id=${scope.id ?? 'none'} format=apkg - export started`);
-    try {
+    const built = await this.logged(user, `scope=${scope.scope} id=${scope.id ?? 'none'}`, async () => {
       const words: Word[] = [];
       for await (const page of this.pages(user, scope)) words.push(...page);
-      const keyOf = (word: Word) => {
-        const first = word.occurrences[0];
-        return first
-          ? {
-              kind: isPhrase(first.surface) ? ('segment' as const) : ('translate' as const),
-              key: lookupKey(first.surface, first.sentence || first.surface),
-            }
-          : null;
-      };
-      const keys = words.map(keyOf);
-      const [translations, segments, conjugations] = await Promise.all([
-        this.cache.takeMany<ParsedTranslation>(
-          'translate',
-          keys.flatMap((k) => (k?.kind === 'translate' ? [k.key] : [])),
-        ),
-        this.cache.takeMany<ParsedTranslation>(
-          'segment',
-          keys.flatMap((k) => (k?.kind === 'segment' ? [k.key] : [])),
-        ),
-        this.lookups.cachedConjugations(words.map((word) => word.lemma)),
-      ]);
-      const notes: ApkgNote[] = [];
-      const media: { name: string; bytes: Buffer }[] = [];
-      for (const [index, word] of words.entries()) {
-        const key = keys[index];
-        const lookup = key ? (key.kind === 'translate' ? translations : segments).get(key.key) : undefined;
-        const first = word.occurrences[0];
-        const clip =
-          first?.hasAudio && media.length < MAX_AUDIO_PER_EXPORT ? await this.audio.occurrenceClip(user, first.id).catch(() => null) : null;
-        if (clip) media.push({ name: audioFileName(word.id), bytes: clip });
-        const fields = noteFields(word, { examples: lookup?.examples ?? [], conjugation: conjugations.get(word.lemma) ?? null, audio: !!clip });
-        notes.push({ guid: ankiNoteId(word.id), fields: ANKI_NOTE_FIELDS.map((name) => fields[name]), tags: ['bookorbit', word.status] });
+      return this.packageOf(user, words, deckName);
+    });
+    return built.bytes;
+  }
+
+  /**
+   * The package AnkiConnect imports on the reader's Mac: the same notes, guids and note type as the
+   * download, so a collection fed from both never holds a word twice. A scope goes a page at a time,
+   * which keeps each package and its clips bounded; `ids` names words just saved.
+   */
+  async ankiPackage(user: RequestUser, source: AnkiPackageSource, deckName: string): Promise<BuiltPackage & { nextPage: number | null }> {
+    const label = 'ids' in source ? `ids=${source.ids.length}` : `scope=${source.scope} id=${source.id ?? 'none'} page=${source.page}`;
+    return this.logged(user, label, async () => {
+      if ('ids' in source) {
+        const words: Word[] = [];
+        for (const id of new Set(source.ids)) {
+          const word = await this.words.get(user, id).catch((error: unknown) => {
+            if (error instanceof NotFoundException) return null;
+            throw error;
+          });
+          if (word) words.push(word);
+        }
+        if (words.length === 0) throw new NotFoundException('None of these words is yours to send');
+        return { ...(await this.packageOf(user, words, deckName)), nextPage: null };
       }
-      const bytes = await writeApkg({ deck: { id: ANKI_DECK_ID, name: deckName }, model: ANKI_MODEL, notes, media });
+      const { items, total } = await this.words.list(user, { ...this.scopeFilter(source), page: source.page, pageSize: PAGE });
+      const nextPage = items.length === PAGE && source.page * PAGE < total ? source.page + 1 : null;
+      return { ...(await this.packageOf(user, items, deckName)), nextPage };
+    });
+  }
+
+  private async packageOf(user: RequestUser, words: readonly Word[], deckName: string): Promise<BuiltPackage> {
+    const media: { name: string; bytes: Buffer }[] = [];
+    const built = await this.notesFor(words, async (word) => {
+      const first = word.occurrences[0];
+      if (!first?.hasAudio || media.length >= MAX_AUDIO_PER_EXPORT) return false;
+      const clip = await this.audio.occurrenceClip(user, first.id).catch(() => null);
+      if (clip) media.push({ name: audioFileName(word.id), bytes: clip });
+      return !!clip;
+    });
+    const notes: ApkgNote[] = built.map(({ word, fields }) => ({
+      guid: ankiNoteId(word.id),
+      fields: ANKI_NOTE_FIELDS.map((name) => fields[name]),
+      tags: ['bookorbit', word.status],
+    }));
+    const bytes = await writeApkg({ deck: { id: ANKI_DECK_ID, name: deckName }, model: ANKI_MODEL, notes, media });
+    return { bytes, notes: notes.length, clips: media.length };
+  }
+
+  private async logged<T extends BuiltPackage>(user: RequestUser, label: string, run: () => Promise<T>): Promise<T> {
+    const startedAt = Date.now();
+    this.logger.log(`[words.export] [start] userId=${user.id} ${label} format=apkg - export started`);
+    try {
+      const result = await run();
       this.logger.log(
-        `[words.export] [end] userId=${user.id} scope=${scope.scope} format=apkg notes=${notes.length} clips=${media.length} bytes=${bytes.length} durationMs=${Date.now() - startedAt} - words exported`,
+        `[words.export] [end] userId=${user.id} ${label} format=apkg notes=${result.notes} clips=${result.clips} bytes=${result.bytes.length} durationMs=${Date.now() - startedAt} - words exported`,
       );
-      return bytes;
+      return result;
     } catch (error) {
       this.logger.warn(
-        `[words.export] [fail] userId=${user.id} scope=${scope.scope} format=apkg durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - export failed`,
+        `[words.export] [fail] userId=${user.id} ${label} format=apkg durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - export failed`,
       );
       throw error;
     }
@@ -211,9 +264,13 @@ export class WordsExportService {
     return `\ufeff${lines.join('\r\n')}\r\n`;
   }
 
-  private async *pages(user: RequestUser, scope: ExportScope): AsyncGenerator<Word[]> {
+  private scopeFilter(scope: ExportScope): { bookId?: number; sessionId?: number } {
     if (scope.scope !== 'all' && !scope.id) throw new NotFoundException('Choose a book or a lesson to export');
-    const filter = scope.scope === 'book' ? { bookId: scope.id } : scope.scope === 'session' ? { sessionId: scope.id } : {};
+    return scope.scope === 'book' ? { bookId: scope.id } : scope.scope === 'session' ? { sessionId: scope.id } : {};
+  }
+
+  private async *pages(user: RequestUser, scope: ExportScope): AsyncGenerator<Word[]> {
+    const filter = this.scopeFilter(scope);
     for (let page = 1; ; page++) {
       const { items, total } = await this.words.list(user, { ...filter, page, pageSize: PAGE });
       yield items;

@@ -255,3 +255,15 @@ export const ANKI_NOTE_TYPE_ID = 1797011000001;
 export const ANKI_DECK_ID = 1797011000002;
 /** The deck a package names when the reader gives none. */
 export const ANKI_DEFAULT_DECK_NAME = "BookOrbit Words";
+
+/** Words named at once in a package for AnkiConnect, as when a word is sent on save. */
+export const ANKI_IDS_PER_PACKAGE = 50;
+
+/** The card of the "BookOrbit Word" note type, the same in a package and through AnkiConnect. */
+export const ANKI_NOTE_CSS =
+  ".card{font-family:system-ui,sans-serif;font-size:20px;text-align:center}.sentence{font-size:22px;line-height:1.5}.muted{opacity:.7;font-size:16px}";
+export const ANKI_NOTE_TEMPLATE = {
+  name: "Meaning",
+  front: '<div class="sentence">{{Sentence}}</div>{{Audio}}<div class="muted">{{Word}}</div>',
+  back: '{{FrontSide}}<hr id="answer"><div><b>{{Lemma}}</b> <span class="muted">{{POS}}</span></div><div>{{Translation}}</div><div class="muted">{{Definition}}</div><div class="muted">{{Examples}}</div><div class="muted">{{Conjugation}}</div><div class="muted">{{Book}}</div>',
+} as const;

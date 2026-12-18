@@ -129,3 +129,44 @@ describe('Anki package export', () => {
     expect(markedSentence('Elle <b>chuchotait</b>.', 'chuchotait')).toBe('Elle &lt;b&gt;<b>chuchotait</b>&lt;/b&gt;.');
   });
 });
+
+describe('packages for AnkiConnect on the Mac', () => {
+  it('builds a book page by page and says which page comes next', async () => {
+    const { service, words } = setupAnki();
+    const full = Array.from({ length: 200 }, (_, i) => word(i + 1, `mot${i}`));
+    words.list.mockResolvedValueOnce({ items: full, total: 201, page: 1, pageSize: 200 });
+    const first = await service.ankiPackage(reader, { scope: 'book', id: 9, page: 1 }, 'Mes mots');
+    expect(words.list).toHaveBeenCalledWith(reader, { bookId: 9, page: 1, pageSize: 200 });
+    expect(first).toMatchObject({ notes: 200, nextPage: 2 });
+    expect(first.bytes.subarray(0, 2).toString()).toBe('PK');
+    words.list.mockResolvedValueOnce({ items: [word(201, 'dernier')], total: 201, page: 2, pageSize: 200 });
+    expect(await service.ankiPackage(reader, { scope: 'book', id: 9, page: 2 }, 'Mes mots')).toMatchObject({ notes: 1, nextPage: null });
+  });
+
+  it('packs the words just saved, with their clip, and leaves out a word deleted meanwhile', async () => {
+    const { service, words, audio } = setupAnki();
+    words.get.mockImplementation((_u: unknown, id: number) =>
+      id === 3 ? Promise.reject(new NotFoundException('gone')) : Promise.resolve(id === 1 ? withClip : word(2, 'maison')),
+    );
+    audio.occurrenceClip.mockResolvedValue(Buffer.from('mp3'));
+    const built = await service.ankiPackage(reader, { ids: [1, 3, 2, 1] }, 'Mes mots');
+    expect(words.get).toHaveBeenCalledTimes(3);
+    expect(built).toMatchObject({ notes: 2, clips: 1, nextPage: null });
+  });
+
+  it("refuses when none of the words is the reader's", async () => {
+    const { service, words } = setupAnki();
+    words.get.mockRejectedValue(new NotFoundException('gone'));
+    await expect(service.ankiPackage(reader, { ids: [7] }, 'Mes mots')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+const withClip = { ...word(1, 'chuchoter'), occurrences: [{ ...word(1, 'chuchoter').occurrences[0]!, id: 10, hasAudio: true }] };
+
+function setupAnki() {
+  const words = { list: vi.fn(), get: vi.fn() };
+  const cache = { takeMany: vi.fn(() => Promise.resolve(new Map())) };
+  const lookups = { cachedConjugations: vi.fn(() => Promise.resolve(new Map())) };
+  const audio = { occurrenceClip: vi.fn() };
+  return { service: new WordsExportService(words as never, cache as never, lookups as never, audio as never), words, audio };
+}

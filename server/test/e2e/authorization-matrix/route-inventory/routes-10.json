@@ -2571,5 +2571,18 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/words/words.controller.ts",
+    "className": "WordsController",
+    "methodName": "ankiPackage",
+    "httpMethod": "GET",
+    "path": "/words/anki/package",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
   }
 ]
