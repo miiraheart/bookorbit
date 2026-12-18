@@ -100,8 +100,12 @@ export class BookCompletionRepository {
    * not this one.
    */
   async findOpenMatching(userId: number, halves: { ebook: CompletionHalfIds; audiobook: CompletionHalfIds }): Promise<CompletionRow | null> {
-    const ebook = halfMatch(bookCompletions.ebookRequestId, bookCompletions.ebookBookId, halves.ebook);
-    const audiobook = halfMatch(bookCompletions.audiobookRequestId, bookCompletions.audiobookBookId, halves.audiobook);
+    const ebook = halfMatch(bookCompletions.ebookRequestId, landedBook(bookCompletions.ebookBookId, bookCompletions.ebookRequestId), halves.ebook);
+    const audiobook = halfMatch(
+      bookCompletions.audiobookRequestId,
+      landedBook(bookCompletions.audiobookBookId, bookCompletions.audiobookRequestId),
+      halves.audiobook,
+    );
     const anySame = [ebook.same, audiobook.same].filter((condition): condition is SQL => condition !== undefined);
     if (anySame.length === 0) return null;
     const [row] = await this.db
@@ -205,12 +209,17 @@ export interface CompletionHalfIds {
   bookId: number | null;
 }
 
+/** The half's book: the row's own, else the book its request landed as, before the row has taken it. */
+function landedBook(bookColumn: AnyPgColumn, requestColumn: AnyPgColumn): SQL {
+  return sql`coalesce(${bookColumn}, (select r.matched_book_id from book_requests r where r.id = ${requestColumn} and r.status = 'available'))`;
+}
+
 /** For one half: whether the row's half is this one, and whether it could be (this or not known on one side). */
-function halfMatch(requestColumn: AnyPgColumn, bookColumn: AnyPgColumn, half: CompletionHalfIds): { same?: SQL; compatible?: SQL } {
+function halfMatch(requestColumn: AnyPgColumn, book: SQL, half: CompletionHalfIds): { same?: SQL; compatible?: SQL } {
   const same = or(
     half.requestId !== null ? eq(requestColumn, half.requestId) : undefined,
-    half.bookId !== null ? eq(bookColumn, half.bookId) : undefined,
+    half.bookId !== null ? sql`${book} = ${half.bookId}` : undefined,
   );
   if (!same) return {};
-  return { same, compatible: or(same, and(isNull(requestColumn), isNull(bookColumn))) };
+  return { same, compatible: or(same, and(isNull(requestColumn), sql`${book} is null`)) };
 }

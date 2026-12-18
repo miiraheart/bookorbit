@@ -180,6 +180,19 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await completions.findOpenMatching(owner, halves(audiobook, ebook))).toBeNull();
   });
 
+  it('finds the open complete when one of its requests has landed but the row has not taken the book yet', async () => {
+    const owner = await user('landed');
+    const shelf = await library();
+    const ebook = (await book(shelf, [{ format: 'epub' }])).bookId;
+    const ebookRequest = await request(owner, 'ebook', 'available');
+    await db.update(schema.bookRequests).set({ matchedBookId: ebook }).where(eq(schema.bookRequests.id, ebookRequest));
+    const audiobookRequest = await request(owner, 'audiobook', 'searching');
+    const id = await completions.create({ userId: owner, title: 'Landed', ebookRequestId: ebookRequest, audiobookRequestId: audiobookRequest });
+
+    const again = { ebook: { requestId: null, bookId: ebook }, audiobook: { requestId: audiobookRequest, bookId: null } };
+    expect((await completions.findOpenMatching(owner, again))?.id).toBe(id);
+  });
+
   it('gives up on a complete still under way after a month, and only on that one', async () => {
     const owner = await user('expire');
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
