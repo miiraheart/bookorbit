@@ -16222,6 +16222,7 @@
       "prevNextPage": "Previous/next page",
       "goToStart": "Go to start of book",
       "goToEnd": "Go to end of book",
+      "stepParagraph": "Next/previous paragraph for the reading aids",
       "toggleBookmark": "Toggle bookmark",
       "toggleFullscreen": "Toggle fullscreen",
       "cycleFooterMode": "Cycle footer info mode"

@@ -152,6 +152,25 @@ describe('reading aids', () => {
     expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
   })
 
+  it('steps paragraph focus to the next and the previous paragraph from the keyboard', () => {
+    const reading = aids()
+    reading.attach(document)
+    const current = () => document.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id
+    expect(current()).toBe('a')
+    reading.stepFocus('next')
+    expect(current()).toBe('b')
+    reading.stepFocus('next')
+    reading.stepFocus('previous')
+    expect(current()).toBe('b')
+  })
+
+  it('stays on the last paragraph when there is none after it', () => {
+    const reading = aids()
+    reading.attach(document)
+    for (let step = 0; step < 10; step++) reading.stepFocus('next')
+    expect(document.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id).toBe('c')
+  })
+
   it('follows the paragraph at the reading line while scrolling', () => {
     const host = document.createElement('div')
     Object.defineProperty(host, 'clientHeight', { value: 600 })
@@ -208,6 +227,18 @@ describe('reading aids', () => {
       document.body.style.writingMode = ''
       expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
       expect(band.left + band.width / 2).toBe(20 + 250)
+    })
+
+    it('moves to the paragraph under a point dragged to on the book area, as a pointer there would', () => {
+      comfort = { ...EPUB_COMFORT_DEFAULTS, readingRuler: true, lineFocus: true }
+      const reading = aids(host)
+      reading.attach(document)
+      document.elementFromPoint = vi.fn<(x: number, y: number) => Element | null>(() => document.getElementById('c'))
+      reading.moveRuler({ x: 120, y: 310 })
+      expect(document.elementFromPoint).toHaveBeenCalledWith(100, 300)
+      expect(document.getElementById('c')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+      const band = reading.band.value!
+      expect(band.top + band.height / 2).toBe(310)
     })
 
     it('lights only the column the line is in on a two page spread', () => {

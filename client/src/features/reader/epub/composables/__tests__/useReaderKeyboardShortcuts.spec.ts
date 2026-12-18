@@ -13,6 +13,7 @@ function makeHandlers(): ShortcutHandlers {
     closePanel: vi.fn<() => void>(),
     goToStart: vi.fn<() => void>(),
     goToEnd: vi.fn<() => void>(),
+    stepFocus: vi.fn<(direction: 'next' | 'previous') => void>(),
   }
 }
 
@@ -49,6 +50,14 @@ describe('useReaderKeyboardShortcuts', () => {
     wrapper = mounted.wrapper
     result = mounted.result
   }
+
+  it('steps the reading aids to the next paragraph on "j" and the previous one on "k"', () => {
+    setup()
+    fireKey('j')
+    fireKey('k')
+    expect(handlers.stepFocus).toHaveBeenNthCalledWith(1, 'next')
+    expect(handlers.stepFocus).toHaveBeenNthCalledWith(2, 'previous')
+  })
 
   it('triggers toggleSidebar on "t" key', () => {
     setup()

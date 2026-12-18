@@ -222,6 +222,7 @@ const { showHelpModal } = useReaderKeyboardShortcuts(
     closePanel: closeAnyPanel,
     goToStart: () => navigateToFraction(0),
     goToEnd: () => navigateToFraction(1),
+    stepFocus: handleStepFocus,
   },
   { enabled: !isSpecializedReader },
 )
@@ -1002,6 +1003,16 @@ function jumpToLyricsLine(fragment: string) {
   void beginNarration(section, (item) => fragmentId(item.text) === id)
 }
 
+/** Paragraph focus and the ruler, stepped from the keyboard. */
+function handleStepFocus(direction: 'next' | 'previous') {
+  readerComfort.stepFocus(direction)
+}
+
+/** The ruler's handle, dragged on a touch screen, to a point of the book area. */
+function handleMoveRuler(point: { x: number; y: number }) {
+  readerComfort.moveRuler(point)
+}
+
 function handleBackToNarration() {
   if (readerComfort.lyricsActive.value) lyricsFollowPaused.value = false
   else void readerComfort.resumeFollow()
@@ -1453,6 +1464,7 @@ onUnmounted(() => {
           :page-fg="readerComfort.veilInk.value"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
+          @move-ruler="handleMoveRuler"
         />
       </div>
       <ReadAlongLyrics

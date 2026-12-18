@@ -26,6 +26,8 @@ describe('KeyboardShortcutsModal', () => {
     expect(text).toContain('Go to end of book')
     expect(text).toContain('Close panel')
     expect(text).toContain('Previous/next page')
+    expect(text).toContain('Next/previous paragraph for the reading aids')
+    expect(text).toContain('j / k')
   })
 
   it('renders the title', () => {
