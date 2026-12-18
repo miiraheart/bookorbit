@@ -54,6 +54,7 @@ const EPUB_SETTINGS_SCHEMA = z
     overrideBookFormatting: z.boolean(),
     footerDisplayMode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     fixedLayoutSpread: z.enum(['auto', 'none']),
+    pageChosen: z.literal(true).optional(),
     ...EPUB_COMFORT_SCHEMA_SHAPE,
   })
   .strict();

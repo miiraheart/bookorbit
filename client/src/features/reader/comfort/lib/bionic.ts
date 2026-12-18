@@ -7,12 +7,16 @@ export const BIONIC_CLASS = 'bo-bionic'
 export const INERT_ATTRIBUTE = 'data-bo-inert'
 const APPLIED_ATTRIBUTE = 'data-bo-bionic'
 const SKIPPED_TAGS = new Set(['script', 'style', 'pre', 'code', 'kbd', 'samp', 'textarea', 'rt', 'rp', 'svg', 'math', 'title', 'head'])
-/** A word: letters with their marks, soft hyphens and joiners, which never end it. */
-const WORD = /\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*/gu
-const SOFT_HYPHEN = '\u00AD'
-/** Scripts written without spaces, or with joined letters a bold cut would break: left as they are. */
+/**
+ * A word: letters with their marks, soft hyphens and joiners, which never end it. An apostrophe
+ * between letters (isn't, l'homme) keeps the word whole, so its end is never bolded as a second word.
+ */
+const WORD = /\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*(?:['\u2019]\p{L}[\p{L}\p{M}\u00AD\u200C\u200D]*)*/gu
+/** Inside a word but not letters: never counted when sizing the bold head. */
+const NOT_COUNTED = new Set(['\u00AD', "'", '\u2019'])
+/** Scripts written without spaces, or with joined letters a bold cut would break: a word with any of them is left as it is. */
 const UNSPLIT_SCRIPT =
-  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}]/u
 /** A letter with the marks that follow it, the unit a bold cut never splits. */
 const LETTER = /\P{M}\p{M}*/gu
 
@@ -24,14 +28,15 @@ export function bionicLength(length: number): number {
   return Math.ceil(length * 0.4)
 }
 
-/** Where the bold head of a word ends, in code units: whole letters with their accents, soft hyphens not counted. */
+/** Where the bold head of a word ends, in code units: whole letters with their accents, soft hyphens and apostrophes not counted. */
 function headEnd(word: string): number {
   const letters = Array.from(word.matchAll(LETTER), (match) => ({ segment: match[0], index: match.index })).filter(
-    ({ segment }) => segment !== SOFT_HYPHEN,
+    ({ segment }) => !NOT_COUNTED.has(segment),
   )
   const bold = bionicLength(letters.length)
   if (bold >= letters.length) return word.length
-  return letters[bold]!.index
+  const last = letters[bold - 1]!
+  return last.index + last.segment.length
 }
 
 function isSkipped(node: Node): boolean {

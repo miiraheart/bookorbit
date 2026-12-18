@@ -149,4 +149,87 @@ describe('EbookSettings', () => {
       fontStyle: 'italic',
     })
   })
+
+  it('lists the easy-reading fonts, so a preset font shows as picked', async () => {
+    readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    const select = wrapper.findAll('select').find((candidate) => candidate.find('optgroup').exists())!
+    const group = select.findAll('optgroup').find((candidate) => candidate.attributes('label') === 'Easy-reading fonts')
+    expect(group?.findAll('option').map((option) => option.text())).toEqual(['OpenDyslexic', 'Atkinson Hyperlegible Next', 'Lexend', 'Inter'])
+    expect((select.element as HTMLSelectElement).value).toBe('BoComfortLexend, sans-serif')
+  })
+
+  it('shows a saved style an easy-reading font cannot draw as the nearest one it can, without saving anything', async () => {
+    readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
+    readerSettingsMock.effective.value.fontStyle = 'italic'
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    expect(readerSettingsMock.update).not.toHaveBeenCalled()
+    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for')).element as HTMLSelectElement
+    expect(styles.selectedOptions[0]?.textContent?.trim()).toBe('Regular')
+  })
+
+  it('offers no italic for an easy-reading font that ships none', async () => {
+    readerSettingsMock.effective.value.fontFamily = 'BoComfortLexend, sans-serif'
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+
+    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for'))
+    const labels = styles.findAll('option').map((option) => option.text())
+    expect(labels.length).toBeGreaterThan(0)
+    expect(labels.some((label) => /italic/i.test(label))).toBe(false)
+  })
+
+  it('names every switch and slider, and marks the chosen flow, spread and theme', async () => {
+    const wrapper = mount(EbookSettings, { props: { embedded: true }, attachTo: document.body })
+    await flushPromises()
+
+    const nameOf = (el: Element) => {
+      const labelledBy = el.getAttribute('aria-labelledby')
+      if (labelledBy)
+        return labelledBy
+          .split(' ')
+          .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+          .join(' ')
+      if (el.getAttribute('aria-label')) return el.getAttribute('aria-label')
+      return el.id ? (document.querySelector(`label[for="${el.id}"]`)?.textContent?.trim() ?? '') : ''
+    }
+    const unnamed = wrapper.findAll('[role="switch"], input[type="range"]').filter((control) => !nameOf(control.element))
+    expect(unnamed.map((control) => control.html().slice(0, 80))).toEqual([])
+
+    const pressed = (text: string) =>
+      wrapper
+        .findAll('button')
+        .find((button) => button.text() === text)!
+        .attributes('aria-pressed')
+    expect(pressed('Paginated')).toBe('true')
+    expect(pressed('Scrolled')).toBe('false')
+    expect(pressed('Book default')).toBe('true')
+    expect(pressed('Single page')).toBe('false')
+    const themeButtons = wrapper.findAll('[data-theme-option]')
+    expect(themeButtons.length).toBeGreaterThan(1)
+    expect(themeButtons.filter((button) => button.attributes('aria-pressed') === 'true')).toHaveLength(1)
+    for (const button of [...themeButtons, ...wrapper.findAll('button[aria-pressed]')]) {
+      expect(button.attributes('type')).toBe('button')
+      expect(button.attributes('class')).toMatch(/focus-visible:(ring-2|outline-2)/)
+    }
+    wrapper.unmount()
+  })
+
+  it('gives every button a type and a visible keyboard focus', async () => {
+    const wrapper = mount(EbookSettings, { props: { embedded: true } })
+    await flushPromises()
+    const buttons = wrapper.findAll('button')
+    expect(buttons.length).toBeGreaterThan(4)
+    const missing = buttons
+      .filter(
+        (button) =>
+          button.attributes('type') !== 'button' || !/focus(-visible)?:(ring-2|ring-\[3px\]|outline-2)/.test(button.attributes('class') ?? ''),
+      )
+      .map((button) => button.attributes('aria-label') ?? (button.text() || button.html().slice(0, 120)))
+    expect(missing).toEqual([])
+  })
 })

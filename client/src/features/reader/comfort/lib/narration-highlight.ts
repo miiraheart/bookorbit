@@ -1,6 +1,7 @@
 import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
 import { BIONIC_CLASS } from './bionic'
-import { readableAlpha, rgba } from './contrast'
+import { blend, cssAlpha, readableAlpha, rgba } from './contrast'
+import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
 export const READ_ALONG_SENTENCE_CLASS = 'bo-read-along-sentence'
@@ -8,6 +9,15 @@ export const READ_ALONG_SENTENCE_CLASS = 'bo-read-along-sentence'
 export const READ_ALONG_WORD_CLASS = 'bo-read-along-word'
 
 const LEGACY_HIGHLIGHT = '#4fc3f7'
+/** Calm, high-visibility tints offered in the colour picker, with the key of their spoken name. */
+export const HIGHLIGHT_SWATCHES = [
+  { value: '#ffd54f', name: 'yellow' },
+  { value: '#81d4fa', name: 'skyBlue' },
+  { value: '#a5d6a7', name: 'mint' },
+  { value: '#f48fb1', name: 'pink' },
+  { value: '#ffab91', name: 'peach' },
+  { value: '#ce93d8', name: 'lavender' },
+] as const
 /** Share of the chosen strength the sentence gets while its spoken word is marked on top. */
 const SOFT_SHARE = 0.45
 /**
@@ -30,23 +40,32 @@ interface Tints {
   color: string
   strong: string
   soft: string
-  /** The word's own fill on top of the soft sentence, so the two together stay readable. */
-  strongOnSoft: string | null
+  /** The word's own fill on top of the soft sentence, so the two together reach the strength and no further. */
+  strongOnSoft: string
+}
+
+/** The sentence and the word-on-sentence shares that together make `total`, in the byte steps a page paints alpha with. */
+function layers(total: number): { soft: number; strongOnSoft: number } {
+  const soft = total * SOFT_SHARE
+  const round = (value: number) => cssAlpha(Math.round(value * 255) / 255)
+  return { soft: round(soft), strongOnSoft: round(Math.max(0, 1 - (1 - total) / (1 - soft))) }
 }
 
 function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tints {
   const opacity = comfort.readAlongHighlightOpacity
   const chosen = isHexColor(comfort.readAlongHighlightColor) ? comfort.readAlongHighlightColor : isHexColor(themeHighlight) ? themeHighlight : null
   const pageHex = page && isHexColor(page.fg) && isHexColor(page.bg) ? page : null
-  if (chosen || !pageHex) {
-    const color = chosen ?? LEGACY_HIGHLIGHT
-    return { color, strong: rgba(color, opacity), soft: rgba(color, opacity * SOFT_SHARE), strongOnSoft: null }
+  const color = chosen ?? (pageHex ? (isHexColor(pageHex.link) ? pageHex.link : pageHex.fg) : LEGACY_HIGHLIGHT)
+  const painted = (bg: string) => (alpha: number) => {
+    const { soft, strongOnSoft } = layers(alpha)
+    return [blend(color, bg, alpha), blend(color, blend(color, bg, soft), strongOnSoft)]
   }
-  // The untouched default never costs the text its contrast, in any theme; a strength she set is kept.
-  const color = isHexColor(pageHex.link) ? pageHex.link : pageHex.fg
-  const total = opacity === EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity ? readableAlpha(color, pageHex.fg, pageHex.bg, opacity) : opacity
-  const soft = total * SOFT_SHARE
-  const strongOnSoft = Math.max(0, 1 - (1 - total) / (1 - soft))
+  // The untouched default never costs the text its contrast, in any theme and with any colour; a strength she set is kept.
+  const total =
+    pageHex && opacity === EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity
+      ? readableAlpha(color, pageHex.fg, pageHex.bg, opacity, painted(pageHex.bg))
+      : opacity
+  const { soft, strongOnSoft } = layers(total)
   return { color, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
 }
 
@@ -87,11 +106,20 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     `${strong.join(', ')} { ${strongDeclarations(style, t.color, t.strong)} }`,
   ]
   if (style === 'bold') rules.push(`${strong.map((s) => `${s} *:not(b.${BIONIC_CLASS})`).join(', ')} { font-weight: 700 !important; }`)
-  if (unit === 'sentence-word') {
+  // Only the filled style has a strength to set, so only it tints the sentence around the word. The
+  // other styles mark the sentence with a faint dotted line: no fill, so the text keeps its contrast.
+  if (unit === 'sentence-word' && style === 'filled') {
     rules.push(
       `${at(`${sentence}:not(${active})`)} { background-color: ${t.soft} !important; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+      `${at(`${sentence} ${active}`)} { background-color: ${t.strongOnSoft} !important; }`,
     )
-    if (style === 'filled' && t.strongOnSoft) rules.push(`${at(`${sentence} ${active}`)} { background-color: ${t.strongOnSoft} !important; }`)
+  } else if (unit === 'sentence-word') {
+    rules.push(
+      // A bottom edge, not a text decoration, so a line the book draws through the sentence stays.
+      // On the block end, which is under horizontal text and beside vertical text.
+      // As heavy as the page colour rule that sets every border to the text colour.
+      `${at(`${sentence}:not(${active})${OUTRANK_PUBLISHER}`)} { border-block-end: 0.08em dotted ${t.color} !important; border-block-end-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+    )
   }
   if (unit === 'sentence') {
     rules.push(`${at(word)} { background-color: transparent !important; text-decoration: none !important; outline: none !important; }`)

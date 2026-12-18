@@ -1,5 +1,5 @@
 {
-  "id": "0ff3ce8d-252b-4ec3-8a0e-0aac3c9f9c80",
+  "id": "5f73ebb9-4ea6-49e8-a093-78a360b8eecc",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -29695,6 +29695,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "job_id": {
           "name": "job_id",
           "type": "uuid",
@@ -31972,12 +31984,6 @@
         },
         "both_landed_at": {
           "name": "both_landed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

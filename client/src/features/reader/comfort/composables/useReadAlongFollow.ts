@@ -6,6 +6,8 @@ import { READ_ALONG_SENTENCE_CLASS } from '../lib/narration-highlight'
 /** The parts of foliate's paginator the follower drives. */
 export interface FollowRenderer {
   scrolled?: boolean
+  /** `scrollLeft` in a scrolled vertical book, which `scrollToOffset` cannot move. */
+  scrollProp?: string
   start?: number
   size?: number
   viewSize?: number
@@ -53,9 +55,10 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let ownScroll: { from: number; target: number; until: number } | null = null
   const listened = new WeakSet<EventTarget>()
 
+  /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
   function renderer(): FollowRenderer | null {
     const r = view?.renderer
-    return r?.scrolled ? r : null
+    return r?.scrolled && r.scrollProp !== 'scrollLeft' ? r : null
   }
 
   /** Where the chapter starts in the scrolling area: below the view's top padding. */
@@ -162,6 +165,17 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     centre(lastSentence, false)
   }
 
+  /** Follows again from the next narrated item, forgetting a centring the reader interrupted. */
+  function release() {
+    paused.value = false
+    ownScroll = null
+  }
+
+  /** Stops following, as a scroll by hand does. */
+  function hold() {
+    if (options.active()) paused.value = true
+  }
+
   function reset() {
     paused.value = false
     lastSentence = null
@@ -169,5 +183,5 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     ownScroll = null
   }
 
-  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll, onRelocate }
+  return { paused, follower, install, listen, resume, release, hold, recentre, reset, handleUserScroll, onRelocate }
 }

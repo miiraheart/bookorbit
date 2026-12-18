@@ -5,6 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS } from '@bookorbit/types'
 import ReadAlongLyrics from '../components/ReadAlongLyrics.vue'
+import ReadAlongLyricsLine from '../components/ReadAlongLyricsLine.vue'
 import ReadAlongSettings from '../components/ReadAlongSettings.vue'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
@@ -35,7 +36,11 @@ function chapterOf(sentences: number): LyricsChapter {
 
 const DARK = { fg: '#e0e0e0', bg: '#222222' }
 
-function mountLyrics(chapter: LyricsChapter | null, fragment: string | null) {
+function mountLyrics(
+  chapter: LyricsChapter | null,
+  fragment: string | null,
+  spacing: { letterSpacing?: number; wordSpacing?: number; maxLineChars?: number } = {},
+) {
   return mount(ReadAlongLyrics, {
     attachTo: document.body,
     props: {
@@ -53,6 +58,9 @@ function mountLyrics(chapter: LyricsChapter | null, fragment: string | null) {
       highlightCss: `.${LYRICS_WORD_CLASS} { outline: 1px solid red; }`,
       markWords: true,
       followPaused: false,
+      letterSpacing: spacing.letterSpacing ?? null,
+      wordSpacing: spacing.wordSpacing ?? null,
+      maxLineChars: spacing.maxLineChars ?? null,
     },
   })
 }
@@ -157,6 +165,95 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('keeps what she sees, spoken word included, when a row above a tall sentence grows after measuring', async () => {
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = []
+    class FakeResizeObserver {
+      targets: Element[] = []
+      constructor(callback: ResizeObserverCallback) {
+        observers.push({ callback, targets: this.targets })
+      }
+      observe(target: Element) {
+        this.targets.push(target)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
+    })
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+    scroller.scrollTop = 2100
+
+    const firstRow = wrapper.get('[data-index="0"]').element
+    const observer = observers.find((entry) => entry.targets.includes(firstRow))!
+    const entry = { target: firstRow, borderBoxSize: [{ blockSize: VIEW_HEIGHT * 2 + 60, inlineSize: 390 }] } as unknown as ResizeObserverEntry
+    observer.callback([entry], {} as ResizeObserver)
+    await flushPromises()
+
+    expect(scrollTo).toHaveBeenCalled()
+    expect(scrollTo.mock.calls.at(-1)![0].top).toBe(2160)
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps a word follow going to the spoken word when a row above remeasures mid scroll', async () => {
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        targets: Element[] = []
+        constructor(callback: ResizeObserverCallback) {
+          observers.push({ callback, targets: this.targets })
+        }
+        observe(target: Element) {
+          this.targets.push(target)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
+    })
+    const word = (el: Element) => el.classList.contains(LYRICS_WORD_CLASS)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = word(this) ? 1500 : 0
+      const height = word(this) ? 40 : VIEW_HEIGHT
+      return { x: 0, y: top, top, left: 0, right: 390, bottom: top + height, width: 390, height, toJSON: () => ({}) } as DOMRect
+    })
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    try {
+      await flushPromises()
+      const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+      const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+      scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+      await wrapper.setProps({ currentFragment: `${HREF}#s1-w2` })
+      await flushPromises()
+      const spokenWordTop = scroller.scrollTop + 1500
+      const wordFollow = scrollTo.mock.calls.at(-1)![0]
+      expect(wordFollow.behavior).toBe('smooth')
+
+      const firstRow = wrapper.get('[data-index="0"]').element
+      const observer = observers.find((entry) => entry.targets.includes(firstRow))!
+      const entry = { target: firstRow, borderBoxSize: [{ blockSize: VIEW_HEIGHT * 2 + 60, inlineSize: 390 }] } as unknown as ResizeObserverEntry
+      observer.callback([entry], {} as ResizeObserver)
+      await flushPromises()
+
+      const landing = scrollTo.mock.calls.at(-1)![0]
+      expect(landing).toEqual({ top: wordFollow.top! + 60, behavior: 'smooth' })
+      expect(spokenWordTop + 60).toBeGreaterThanOrEqual(landing.top! + VIEW_HEIGHT * 0.1)
+      expect(spokenWordTop + 60 + 40).toBeLessThanOrEqual(landing.top! + VIEW_HEIGHT * 0.8)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('follows the spoken word through a sentence taller than the screen', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.hasAttribute('data-index') ? VIEW_HEIGHT * 2 : 0
@@ -184,6 +281,60 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('keeps the line being read in view on a narrow phone, where real lines are taller than the estimate', async () => {
+    const PHONE_VIEW = 844
+    const PHONE_ROW = 226
+    const lyricsBox = (el: Element) => el.getAttribute('data-testid') === 'read-along-lyrics'
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return lyricsBox(this) ? PHONE_VIEW : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (lyricsBox(this)) return PHONE_VIEW
+      return this.hasAttribute('data-index') ? PHONE_ROW : 0
+    })
+    const nativeScrollTo = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo')
+    const offsets = new WeakMap<Element, number>()
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+      return offsets.get(this) ?? 0
+    })
+    Element.prototype.scrollTo = function (this: Element, options?: ScrollToOptions | number) {
+      const top = typeof options === 'object' ? (options.top ?? 0) : 0
+      offsets.set(this, Math.max(0, top))
+      this.dispatchEvent(new Event('scroll'))
+    } as typeof Element.prototype.scrollTo
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: HTMLElement) {
+          const height = target.offsetHeight
+          const box = [{ blockSize: height, inlineSize: 390 }]
+          const entry = { target, contentRect: { height, width: 390 }, borderBoxSize: box, contentBoxSize: box }
+          setTimeout(() => this.callback([entry as unknown as ResizeObserverEntry], this as unknown as ResizeObserver), 5)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+
+    const wrapper = mountLyrics(chapterOf(200), `${HREF}#s120-w0`)
+    try {
+      for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 30))
+      await flushPromises()
+      const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+      const current = wrapper.get('[data-testid="lyrics-current"]').element.closest('[data-index]') as HTMLElement
+      const top = Number(/translateY\((-?[\d.]+)px\)/.exec(current.style.transform)![1]) - scroller.scrollTop
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(top + PHONE_ROW).toBeLessThanOrEqual(PHONE_VIEW)
+      expect(Math.abs(top + PHONE_ROW / 2 - PHONE_VIEW * 0.45)).toBeLessThanOrEqual(2)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+      if (nativeScrollTo) Object.defineProperty(Element.prototype, 'scrollTo', nativeScrollTo)
+      else Reflect.deleteProperty(Element.prototype, 'scrollTo')
+    }
+  })
+
   it('stops following when the reader scrolls, and follows again after a tap on a line', async () => {
     const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
     await flushPromises()
@@ -193,6 +344,175 @@ describe('lyrics view', () => {
     await wrapper.get(`[data-line-fragment="${HREF}#s3-w0"]`).trigger('click')
     expect(wrapper.emitted('update:followPaused')).toEqual([[true], [false]])
     wrapper.unmount()
+  })
+
+  it('stops following on the scroll keys and on a drag of the scrollbar, not only on a wheel or a swipe', async () => {
+    const pageKeys = vi.fn<(event: KeyboardEvent) => void>()
+    document.addEventListener('keydown', pageKeys)
+    for (const key of ['PageDown', 'ArrowDown', 'End']) {
+      const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+      await flushPromises()
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      wrapper.get('[data-testid="read-along-lyrics"]').element.dispatchEvent(event)
+      expect({ key, paused: wrapper.emitted('update:followPaused'), scrolls: !event.defaultPrevented }).toEqual({
+        key,
+        paused: [[true]],
+        scrolls: true,
+      })
+      wrapper.unmount()
+    }
+    document.removeEventListener('keydown', pageKeys)
+    expect(pageKeys).not.toHaveBeenCalled()
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    await scroller.trigger('pointerdown', { clientX: 200 })
+    expect(wrapper.emitted('update:followPaused')).toBeUndefined()
+    await scroller.trigger('pointerdown', { clientX: 395 })
+    expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  it('takes the scroll keys from the moment it opens, and leaves Space to play and pause', async () => {
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]').element as HTMLElement
+    expect(scroller.getAttribute('tabindex')).toBe('-1')
+    expect(scroller.hasAttribute('data-reader-own-keys')).toBe(true)
+    expect(scroller.className).toMatch(/focus-visible:ring-2/)
+    expect(document.activeElement).toBe(scroller)
+
+    const playPause = vi.fn<(event: KeyboardEvent) => void>()
+    window.addEventListener('keydown', playPause)
+    scroller.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    window.removeEventListener('keydown', playPause)
+    expect(playPause).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('names the view it focuses, and leaves focus where she put it while narration was starting', async () => {
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    expect(scroller.attributes('role')).toBe('region')
+    expect(scroller.attributes('aria-label')).toBe('Lyrics')
+    wrapper.unmount()
+
+    const button = document.createElement('button')
+    document.body.append(button)
+    button.focus()
+    const later = mountLyrics(chapterOf(3), `${HREF}#s0-w0`)
+    await flushPromises()
+    expect(document.activeElement).toBe(button)
+    later.unmount()
+    button.remove()
+  })
+
+  it('takes focus when opened from its own button, so the scroll keys reach it at once', async () => {
+    const opener = document.createElement('button')
+    opener.setAttribute('data-opens-lyrics', '')
+    document.body.append(opener)
+    opener.focus()
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s0-w0`)
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="read-along-lyrics"]').element)
+    wrapper.unmount()
+    opener.remove()
+  })
+
+  it('stops following when she drags a scrollbar that lies over the text (a phone or a trackpad)', async () => {
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    let top = 0
+    Object.defineProperty(scroller.element, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = value
+      },
+    })
+    top = 300
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toBeUndefined()
+    await scroller.trigger('pointerdown', { clientX: 380 })
+    top = 600
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  it('keeps following while she only holds the pointer on the view and the voice moves it', async () => {
+    const wrapper = mountLyrics(chapterOf(20), `${HREF}#s0-w0`)
+    await flushPromises()
+    const scroller = wrapper.get('[data-testid="read-along-lyrics"]')
+    let top = 0
+    Object.defineProperty(scroller.element, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = value
+      },
+    })
+    await scroller.trigger('pointerdown', { clientX: 10 })
+    await wrapper.setProps({ currentFragment: `${HREF}#s12-w0` })
+    await flushPromises()
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toBeUndefined()
+
+    top += 400
+    await scroller.trigger('scroll')
+    expect(wrapper.emitted('update:followPaused')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  it('keeps the letter and word spacing and the line length limit of the page', async () => {
+    const wrapper = mountLyrics(chapterOf(3), `${HREF}#s1-w0`, { letterSpacing: 0.05, wordSpacing: 0.2, maxLineChars: 60 })
+    await flushPromises()
+    const column = wrapper.get('[data-testid="read-along-lyrics"] > div').element as HTMLElement
+    expect(column.style.letterSpacing).toBe('0.05em')
+    expect(column.style.wordSpacing).toBe('0.2em')
+    expect(column.style.maxWidth).toBe('min(60ch, 100%)')
+    wrapper.unmount()
+  })
+
+  it('keeps Arabic-script words joined: they never take the letter spacing of the page', () => {
+    const token = (text: string) => ({ text, fragment: null, id: null, italic: false, bold: false })
+    const wrapper = mount(ReadAlongLyricsLine, {
+      props: {
+        line: { fragment: `${HREF}#s0`, text: 'Word نص', tokens: [token('Word '), token('نص')], wordLevel: false, paragraphStart: true } as never,
+        current: true,
+        spokenId: null,
+        color: '#000000',
+      },
+    })
+    const [latin, arabic] = wrapper.findAll('.lyrics-text > span').map((span) => span.find('[style*="letter-spacing"]').exists())
+    expect(latin).toBe(false)
+    expect(arabic).toBe(true)
+  })
+
+  it('keeps the Latin words of a token that mixes scripts spaced, unspacing only the joined ones', () => {
+    const wrapper = mount(ReadAlongLyricsLine, {
+      props: {
+        line: {
+          fragment: `${HREF}#s0`,
+          text: 'Hello مرحبا world',
+          tokens: [{ text: 'Hello مرحبا world', fragment: null, id: null, italic: false, bold: false }],
+          wordLevel: false,
+          paragraphStart: true,
+        } as never,
+        current: true,
+        spokenId: null,
+        color: '#000000',
+      },
+    })
+    const runs = wrapper.findAll('.lyrics-text > span > span').map((span) => [span.text(), (span.element as HTMLElement).style.letterSpacing])
+    expect(runs).toEqual([
+      ['Hello', ''],
+      ['مرحبا', 'normal'],
+      ['world', ''],
+    ])
+    expect(wrapper.get('.lyrics-text').text()).toBe('Hello مرحبا world')
   })
 
   it('uses the page colours of the reader, dark included, with readable lines around the one being read', async () => {
@@ -233,6 +553,8 @@ function fakeOverlay(): FoliateMediaOverlay {
     setVolume: vi.fn<(volume: number) => void>(),
     unlock: vi.fn<() => void>(),
     narratedChapter: vi.fn<() => null>(() => null),
+    seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
+    narrates: vi.fn<() => Promise<boolean>>(async () => true),
   })
 }
 

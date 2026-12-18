@@ -9,7 +9,7 @@ export const FR: typeof EN = {
   clear: 'Effacer',
   barLabel: 'Demande groupée',
   actions: {
-    ebook: 'Demander l’ebook',
+    ebook: 'Demander le livre numérique',
     audiobook: 'Demander le livre audio',
     both: 'Demander les deux',
     complete: 'Version complète',
@@ -20,9 +20,9 @@ export const FR: typeof EN = {
   completionsFailed: 'Impossible de charger l’avancement de vos livres complets',
   sheet: {
     title: {
-      ebook: 'Demande des ebooks',
+      ebook: 'Demande des livres numériques',
       audiobook: 'Demande des livres audio',
-      both: 'Demande des ebooks et des livres audio',
+      both: 'Demande des livres numériques et des livres audio',
       complete: 'Livres en version complète',
     },
     description:
@@ -37,7 +37,7 @@ export const FR: typeof EN = {
     notCompleted: {
       foreignRequest: {
         ebook:
-          'Non suivi jusqu’à la lecture synchronisée : quelqu’un d’autre a déjà demandé l’ebook. Rejoignez sa demande, puis redemandez la version complète de ce livre.',
+          'Non suivi jusqu’à la lecture synchronisée : quelqu’un d’autre a déjà demandé le livre numérique. Rejoignez sa demande, puis redemandez la version complète de ce livre.',
         audiobook:
           'Non suivi jusqu’à la lecture synchronisée : quelqu’un d’autre a déjà demandé le livre audio. Rejoignez sa demande, puis redemandez la version complète de ce livre.',
       },
@@ -47,7 +47,7 @@ export const FR: typeof EN = {
         'Non suivi jusqu’à la lecture synchronisée : un format n’est ni dans votre bibliothèque ni demandé par vous. Redemandez la version complète quand ce sera le cas.',
     },
   },
-  mediaKind: { ebook: 'Ebook', audiobook: 'Livre audio' },
+  mediaKind: { ebook: 'Livre numérique', audiobook: 'Livre audio' },
   outcome: { requested: 'Demandé', skipped: 'Ignoré', failed: 'Échec' },
   reason: {
     owned: 'Déjà dans votre bibliothèque',
@@ -66,8 +66,9 @@ export const FR: typeof EN = {
   },
   completions: {
     title: 'Livres complets',
-    description: 'Chaque livre demandé en version complète : son ebook et son livre audio, reliés, associés et transformés en lecture synchronisée.',
-    ebook: 'Ebook',
+    description:
+      'Chaque livre demandé en version complète : son livre numérique et son livre audio, reliés, associés et transformés en lecture synchronisée.',
+    ebook: 'Livre numérique',
     audiobook: 'Livre audio',
     paired: 'Associés',
     readAlong: 'Lecture synchronisée',
@@ -98,7 +99,7 @@ export const FR: typeof EN = {
       REQUEST_CANCELLED: 'Une demande a été annulée.',
       REQUEST_REJECTED: 'Une demande a été refusée.',
       NOT_LINKED: 'Les deux éditions n’ont pas été reliées comme une même œuvre. Reliez-les depuis la page du livre.',
-      EDITIONS_MERGED: 'L’ebook et le livre audio ont été fusionnés en un seul livre : il n’y a plus rien à relier ni à associer.',
+      EDITIONS_MERGED: 'Le livre numérique et le livre audio ont été fusionnés en un seul livre : il n’y a plus rien à relier ni à associer.',
       NOT_LINKED_LANGUAGE: 'Non reliées : les éditions sont dans des langues différentes.',
       NOT_LINKED_EDITION: 'Non reliées : les éditions diffèrent (tome ou version abrégée).',
       NOT_LINKED_TITLE: 'Non reliées : les titres diffèrent.',
@@ -113,7 +114,7 @@ export const FR: typeof EN = {
       LINK_SKIPPED_NO_PERMISSION: 'Liaison ignorée : votre compte ne peut pas modifier les détails des livres. Ils ont été associés sans elle.',
       NO_PERMISSION_READ_ALONG:
         'En pause : votre compte ne peut plus créer de lecture synchronisée. Cela reprendra là où c’était arrêté si ce droit revient.',
-      NO_PLAIN_EPUB: 'L’ebook n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
+      NO_PLAIN_EPUB: 'Le livre numérique n’a pas d’EPUB simple à partir duquel créer la lecture synchronisée.',
       UNSUPPORTED_LANGUAGE: 'La lecture synchronisée n’est pas disponible dans la langue de ce livre.',
       LANGUAGE_REQUIRED:
         'Le livre audio n’a pas de langue indiquée, la lecture synchronisée n’a donc pas été lancée. Indiquez la langue sur la page du livre audio ; un nouvel essai a lieu toutes les quelques heures, jusqu’à 30 jours après la demande.',
@@ -127,8 +128,8 @@ export const FR: typeof EN = {
     },
   },
   autoBuild: {
-    label: 'Créer automatiquement la lecture synchronisée des nouvelles paires ebook et livre audio',
-    hint: 'À chaque association d’un ebook à un livre audio, sa lecture synchronisée est mise en file. Les paires faites avant l’activation ne sont pas touchées.',
+    label: 'Créer automatiquement la lecture synchronisée des nouvelles paires livre numérique et livre audio',
+    hint: 'À chaque association d’un livre numérique à un livre audio, sa lecture synchronisée est mise en file. Les paires faites avant l’activation ne sont pas touchées.',
     failed: 'Impossible d’enregistrer le réglage',
   },
 }

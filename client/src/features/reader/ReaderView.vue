@@ -10,6 +10,7 @@ import { useReaderProgress, type NewerPosition } from './shared/composables/useR
 import { useReadingSession } from './shared/composables/useReadingSession'
 import { useReaderPageTitle } from './shared/composables/useReaderPageTitle'
 import { useReaderState } from './epub/composables/useReaderState'
+import { useReaderLook } from './epub/composables/useReaderLook'
 import { useReaderSettings } from './shared/composables/useReaderSettings'
 import { useCustomFonts } from './epub/composables/useCustomFonts'
 import { useVisibility } from './shared/composables/useVisibility'
@@ -32,6 +33,7 @@ import { useTtsPosition } from '@/features/tts/composables/useTtsPosition'
 import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
+import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import { injectMediaOverlayHighlightCss, MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from './media-overlay/lib/media-overlay-highlight'
 import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
@@ -53,11 +55,11 @@ import CbzReaderView from './cbz/CbzReaderView.vue'
 import ReadAlongLyrics from './comfort/components/ReadAlongLyrics.vue'
 import ReaderComfortOverlays from './comfort/components/ReaderComfortOverlays.vue'
 import { useReaderComfort } from './comfort/composables/useReaderComfort'
+import { spokenBlockOf } from './comfort/lib/comfort-css'
 import { useLyricsChapter } from './comfort/composables/useLyricsChapter'
-import { fragmentId, lyricsHighlightCss, lyricsMarksWords } from './comfort/lib/lyrics'
+import { fragmentId, lyricsHighlightCss, lyricsMarksWords, narratedElementIn } from './comfort/lib/lyrics'
 import { comfortFontFaceCssFor } from '@/lib/comfort-fonts'
 import AudiobookReaderView from './audiobook/AudiobookReaderView.vue'
-import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
 import { findMatchingCfiRange } from './epub/utils'
@@ -103,37 +105,17 @@ const sidebarLocationMetaByCfi = ref<Record<string, { chapterTitle: string | nul
 let sidebarLocationResolveSeq = 0
 
 const bookSettings = useReaderSettings(fileId, fileFormat)
-// False when overrideBookFormatting is off and the book has no per-book delta.
-// Prevents injecting any CSS so the book renders with its own embedded styles.
-const shouldApplyStyles = ref(true)
 
 const readerState = useReaderState()
-const {
-  state,
-  activeMode,
-  pageIsDark,
-  applyToRenderer,
-  setFontSize,
-  setLineHeight,
-  setParagraphSpacing,
-  setLetterSpacing,
-  setWordSpacing,
-  setTextIndent,
-  setFontFamily,
-  setFontWeight,
-  setFontStyle,
-  setMaxColumnCount,
-  setGap,
-  setMaxInlineSize,
-  setMaxBlockSize,
-  setJustify,
-  setHyphenate,
-  setIsDark,
-  setThemeName,
-  setFlow,
-  setFixedLayoutSpread,
-  setFontFaceCSS,
-} = readerState
+const { state, activeMode, pageIsDark, setFontFaceCSS } = readerState
+const look = useReaderLook({
+  readerState,
+  bookSettings,
+  getRenderer: () => getRenderer(),
+  layOut: layOutRenderer,
+  reopen: reopenEpubAtCurrentLocation,
+})
+const { shouldApplyStyles, pageColoured, applyUpdate, resetSettings } = look
 
 const customFonts = useCustomFonts()
 
@@ -201,6 +183,10 @@ function toggleSearch() {
 
 function toggleTapZones() {
   showTapZones.value = !showTapZones.value
+}
+
+function closeTapZones() {
+  showTapZones.value = false
 }
 
 async function toggleBookmark() {
@@ -305,6 +291,7 @@ const {
   getVisibleRange,
   getBlockIndexForRange,
   highlightBlock,
+  blockStart,
   showResumeHighlightFromCfi,
   showResumeHighlightFromBlock,
   clearHighlight,
@@ -348,7 +335,7 @@ watch(mediaOverlay.isPlaying, (playing) => {
 
 function ensureTtsAvailable(): boolean {
   if (isTtsAvailable) return true
-  toast.error('TTS currently supports EPUB files only')
+  toast.error(t('reader.toast.ttsEpubOnly'))
   return false
 }
 
@@ -373,6 +360,7 @@ function applySavedTtsResumeHighlight() {
 // The most recently loaded chapter document, used to re-mark the resume sentence
 // after narration stops (foliate clears its own highlight on stop).
 let currentChapterDoc: Document | null = null
+let currentChapterSection: number | null = null
 
 // The sentence statically highlighted to show where narration will resume from.
 // Tracked so it can be cleared once foliate takes over highlighting on play.
@@ -388,26 +376,26 @@ function clearResumeNarrationHighlight() {
 // On (re)load, mark the saved resume sentence in the freshly loaded chapter so the
 // user can see where playback will pick up. No-op while narration is active -
 // foliate owns the highlight then.
-function showResumeNarrationHighlight(doc: Document) {
+function showResumeNarrationHighlight(doc: Document, section: number | null) {
   clearResumeNarrationHighlight()
   if (mediaOverlay.isActive.value) return
-  const saved = getCurrentNarrationPos()
-  const id = saved?.fragment.split('#')[1]
-  if (!id) return
-  const el = doc.getElementById(id)
+  const position = getCurrentNarrationPos()
+  const el = narratedElementIn(doc, position?.fragment, { docSection: section, section: position?.section })
   if (!el) return
   const cls = mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS
   el.classList.add(cls)
   resumeNarrationHighlight = { el, cls }
 }
 
-function onChapterLoadHandler(doc: Document, viewEl: HTMLElement) {
+function onChapterLoadHandler(doc: Document, viewEl: HTMLElement, section: number) {
   currentChapterDoc = doc
+  currentChapterSection = section
   setFoliateSource(doc, viewEl)
-  readerComfort.onChapterLoad(doc)
+  readerComfort.onChapterLoad(doc, section)
+  readAlongTap.watchScroll()
   if (getMediaOverlay()) {
     injectMediaOverlayHighlightCss(doc, mediaActiveClass.value)
-    showResumeNarrationHighlight(doc)
+    showResumeNarrationHighlight(doc, section)
   }
 }
 
@@ -491,7 +479,7 @@ async function buildTtsBook(): Promise<{
   totalChapters: number
 } | null> {
   if (!bookMeta.value) {
-    toast.error('Book metadata not loaded yet')
+    toast.error(t('reader.toast.metadataNotLoaded'))
     return null
   }
   return {
@@ -630,7 +618,7 @@ watch([mediaOverlay.currentFragment, mediaOverlay.currentSectionIndex], ([fragme
 watch(
   () => mediaOverlay.isActive.value,
   (active, wasActive) => {
-    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc)
+    if (wasActive && !active && currentChapterDoc) showResumeNarrationHighlight(currentChapterDoc, currentChapterSection)
   },
 )
 
@@ -641,7 +629,7 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
   const startId = ++mediaOverlayStartId
   const mo = getMediaOverlay()
   if (!mo) {
-    toast.error('This book has no embedded narration')
+    toast.error(t('reader.toast.noEmbeddedNarration'))
     return
   }
   mediaOverlay.prime(mo)
@@ -719,7 +707,7 @@ async function handleReadFromHere() {
   try {
     const { providerId, voiceId, speed } = await resolveProviderAndVoice()
     if (!voiceId.trim()) {
-      toast.error('No TTS voices are available for the selected provider')
+      toast.error(t('reader.toast.noTtsVoices'))
       return
     }
     const chapterIdx = sectionIndex.value
@@ -730,7 +718,7 @@ async function handleReadFromHere() {
     const startBlock = blockIndex >= 0 ? blockIndex : 0
     await startPlayback(book, providerId, voiceId, speed, (chapterIndex) => getServerTextBlocks(fileId, chapterIndex), chapterIdx, startBlock)
   } catch {
-    toast.error('Failed to start TTS playback')
+    toast.error(t('reader.toast.ttsStartFailed'))
   }
 }
 
@@ -751,12 +739,12 @@ async function handleResumeTts() {
   try {
     const { providerId, voiceId, speed } = await resolveProviderAndVoice()
     if (!voiceId.trim()) {
-      toast.error('No TTS voices are available for the selected provider')
+      toast.error(t('reader.toast.noTtsVoices'))
       return
     }
     await startPlayback(book, providerId, voiceId, speed, (chapterIndex) => getServerTextBlocks(fileId, chapterIndex), chapterIdx, blockIdx)
   } catch {
-    toast.error('Failed to resume TTS playback')
+    toast.error(t('reader.toast.ttsResumeFailed'))
   }
 }
 
@@ -773,7 +761,7 @@ async function handleClearSavedTtsPosition() {
     showTtsResumePrompt.value = false
     clearHighlight()
   } catch {
-    toast.error('Failed to clear saved TTS position')
+    toast.error(t('reader.toast.ttsClearPositionFailed'))
   } finally {
     clearingSavedTtsPosition.value = false
   }
@@ -788,7 +776,7 @@ async function handlePlayFromCurrentPage() {
   try {
     const { providerId, voiceId, speed } = await resolveProviderAndVoice()
     if (!voiceId.trim()) {
-      toast.error('No TTS voices are available for the selected provider')
+      toast.error(t('reader.toast.noTtsVoices'))
       return
     }
     const chapterIdx = sectionIndex.value
@@ -798,7 +786,7 @@ async function handlePlayFromCurrentPage() {
     const startBlock = blockIndex >= 0 ? blockIndex : 0
     await startPlayback(book, providerId, voiceId, speed, (chapterIndex) => getServerTextBlocks(fileId, chapterIndex), chapterIdx, startBlock)
   } catch {
-    toast.error('Failed to start TTS playback')
+    toast.error(t('reader.toast.ttsStartFailed'))
   }
 }
 
@@ -822,18 +810,7 @@ function onApplyStylesHandler(renderer: FoliateRenderer) {
 // layout only: the saved settings stay as they are. A book shown with its own styles still gets
 // the scrolled view, since that is what keeps the narrated line in place.
 function layOutRenderer(renderer: FoliateRenderer) {
-  const options = readerComfort.rendererOptions()
-  if (shouldApplyStyles.value) {
-    applyToRenderer(renderer, options)
-    return
-  }
-  if (options.maxInlineSize) renderer.setAttribute('max-inline-size', `${Math.min(state.value.maxInlineSize, options.maxInlineSize)}px`)
-  else renderer.removeAttribute('max-inline-size')
-  const flow = options.flow ?? 'paginated'
-  if (flow !== 'scrolled' && renderer.getAttribute?.('flow') !== 'scrolled') return
-  if (flow === 'paginated') renderer.setAttribute('margin', '40px')
-  else renderer.removeAttribute('margin')
-  renderer.setAttribute('flow', flow)
+  look.styleRenderer(renderer, readerComfort.rendererOptions())
 }
 
 function reapplyRenderer() {
@@ -938,7 +915,7 @@ function canRunManualNavigation(): boolean {
   const now = Date.now()
   if (now - lastNavigationBlockedToastAt.value >= 1200) {
     lastNavigationBlockedToastAt.value = now
-    toast.info(mediaOverlay.isActive.value ? 'Pause narration to navigate pages.' : 'Pause TTS playback to navigate pages.')
+    toast.info(t(mediaOverlay.isActive.value ? 'reader.toast.pauseNarrationToNavigate' : 'reader.toast.pauseTtsToNavigate'))
   }
 
   return false
@@ -946,6 +923,14 @@ function canRunManualNavigation(): boolean {
 
 function handleBlockedPageInteraction() {
   canRunManualNavigation()
+}
+
+function handleBlockedPointerDown(e: PointerEvent) {
+  readAlongTap.layerPointerDown(e)
+}
+
+async function handleBlockedPointerUp(e: PointerEvent) {
+  if (!(await readAlongTap.layerPointerUp(e))) handleBlockedPageInteraction()
 }
 
 const {
@@ -973,6 +958,7 @@ const {
   getMediaOverlay,
   mediaActiveClass,
   redrawAnnotations,
+  setTextTapHandler,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
 const readerComfort = useReaderComfort({
@@ -980,6 +966,7 @@ const readerComfort = useReaderComfort({
   readerState,
   mediaOverlay,
   shouldApplyStyles,
+  pageColoured,
   isFixedLayout,
   containerRef,
   foliateView,
@@ -989,6 +976,12 @@ const readerComfort = useReaderComfort({
   applyLook: (partial) => void applyUpdate(partial),
   reapplyRenderer,
   goTo: (target) => goTo(target),
+  speech: {
+    active: () => isTtsActive.value,
+    playing: () => isTtsActive.value && playbackState.value === 'playing',
+    element: () =>
+      foliateReady.value && currentChapterIndex.value === sectionIndex.value ? spokenBlockOf(blockStart(currentBlockIndex.value)) : null,
+  },
 })
 
 const lyricsFontFamily = computed(() => {
@@ -1019,6 +1012,20 @@ function jumpToLyricsLine(fragment: string) {
   if (section === null || !id) return
   void beginNarration(section, (item) => fragmentId(item.text) === id)
 }
+
+const readAlongTap = useReadAlongTap({
+  getMediaOverlay,
+  getRenderer,
+  lyricsOpen: () => readerComfort.lyricsActive.value,
+  onMove: () => {
+    relocationSource = 'narration'
+    const wasHeld = readerComfort.followPaused.value
+    readerComfort.releaseFollow()
+    return () => {
+      if (wasHeld) readerComfort.holdFollow()
+    }
+  },
+})
 
 function handleBackToNarration() {
   if (readerComfort.lyricsActive.value) lyricsFollowPaused.value = false
@@ -1065,8 +1072,14 @@ function handleAnnotationClick(cfi: string, getAnchor: SelectionDetail['getAncho
   selection.show({ text: ann.text, cfi, range: null, getAnchor }, ann.id)
 }
 
+function handleSelectionInteractionStart() {
+  readAlongTap.noteSelectionInteraction(selection.visible.value)
+  selection.dismiss()
+}
+
 setTextSelectedHandler(handleTextSelected)
-setSelectionInteractionStartHandler(selection.dismiss)
+setSelectionInteractionStartHandler(handleSelectionInteractionStart)
+setTextTapHandler(readAlongTap)
 setAnnotationClickHandler(handleAnnotationClick)
 
 onUnmounted(clearFoliateSource)
@@ -1086,15 +1099,7 @@ onMounted(async () => {
   if (effective.footerDisplayMode !== undefined) {
     footerMode.value = effective.footerDisplayMode
   }
-  if (effective.overrideBookFormatting) {
-    shouldApplyStyles.value = true
-    seedState(effective)
-  } else if (bookSettings.isCustomized.value) {
-    shouldApplyStyles.value = true
-    seedState(bookSettings.bookDelta.value as Partial<ReaderState>)
-  } else {
-    shouldApplyStyles.value = false
-  }
+  look.loadSaved()
 
   const deepLinkCfi = typeof route.query.cfi === 'string' ? route.query.cfi : null
   const hadProgress = progress.percentage.value > 0
@@ -1152,38 +1157,6 @@ onMounted(async () => {
   }
 })
 
-const epubSetters: Record<string, (v: unknown) => void> = {
-  fontSize: (v) => setFontSize(v as number),
-  lineHeight: (v) => setLineHeight(v as number),
-  paragraphSpacing: (v) => setParagraphSpacing(v as number),
-  letterSpacing: (v) => setLetterSpacing(v as number | null),
-  wordSpacing: (v) => setWordSpacing(v as number | null),
-  textIndent: (v) => setTextIndent(v as number | null),
-  fontFamily: (v) => setFontFamily(v as string | null),
-  fontWeight: (v) => setFontWeight(v as number),
-  fontStyle: (v) => setFontStyle(v as EpubReaderSettings['fontStyle']),
-  maxColumnCount: (v) => setMaxColumnCount(v as number),
-  gap: (v) => setGap(v as number),
-  maxInlineSize: (v) => setMaxInlineSize(v as number),
-  maxBlockSize: (v) => setMaxBlockSize(v as number),
-  justify: (v) => setJustify(v as boolean),
-  hyphenate: (v) => setHyphenate(v as boolean),
-  isDark: (v) => setIsDark(v as boolean),
-  themeName: (v) => setThemeName(v as string),
-  flow: (v) => setFlow(v as 'paginated' | 'scrolled'),
-  fixedLayoutSpread: (v) => setFixedLayoutSpread(v as EpubReaderSettings['fixedLayoutSpread']),
-}
-
-// Applies settings to reactive refs (and renderer if open) without touching the delta.
-// Used for initial seeding on mount.
-function seedState(partial: Partial<ReaderState>) {
-  for (const [key, value] of Object.entries(partial)) {
-    epubSetters[key]?.(value)
-  }
-  const renderer = getRenderer()
-  if (renderer) layOutRenderer(renderer)
-}
-
 async function reopenEpubAtCurrentLocation() {
   const fallbackFraction = fraction.value > 0 ? fraction.value : progress.percentage.value > 0 ? progress.percentage.value / 100 : undefined
   await open(bookId, fileId, fileFormat, null, fallbackFraction, {
@@ -1193,34 +1166,10 @@ async function reopenEpubAtCurrentLocation() {
   sectionFractions.value = getSectionFractions()
 }
 
-// Applies a user-initiated change: updates reactive refs AND saves the changed field to delta.
-// Also enables style injection from this point forward (user has opted in by changing something).
-async function applyUpdate(partial: Partial<ReaderState>) {
-  const shouldReopenForSpread = partial.fixedLayoutSpread !== undefined && partial.fixedLayoutSpread !== state.value.fixedLayoutSpread
-  shouldApplyStyles.value = true
-  seedState(partial)
-  bookSettings.updateBookSettings(partial)
-  if (shouldReopenForSpread) {
-    await reopenEpubAtCurrentLocation()
-  }
-}
-
-// Drops this book's overrides and falls back to the reader defaults. The renderer keeps
-// injecting styles so the change is visible immediately rather than only after a reopen.
-async function resetSettings() {
-  const previousSpread = state.value.fixedLayoutSpread
-  bookSettings.resetBookSettings()
-  shouldApplyStyles.value = true
-  seedState(bookSettings.effective.value as EpubReaderSettings)
-  if (state.value.fixedLayoutSpread !== previousSpread) {
-    await reopenEpubAtCurrentLocation()
-  }
-}
-
 watch(
   () => footerMode.value,
   (mode) => {
-    bookSettings.updateBookSettings({ footerDisplayMode: mode })
+    look.saveFooterMode(mode)
     const renderer = getRenderer()
     if (renderer) {
       updateHeadsFeet(renderer, activeMode.value)
@@ -1455,13 +1404,7 @@ onUnmounted(() => {
   <PdfV4ReaderView v-if="isPdfFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
   <CbzReaderView v-else-if="isComicFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" :source="pageImageSource" />
   <AudiobookReaderView v-else-if="isAudioFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
-  <div
-    v-else
-    class="fixed inset-0 flex overflow-hidden"
-    :style="
-      shouldApplyStyles ? { background: activeMode.bg, colorScheme: pageIsDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
-    "
-  >
+  <div v-else class="fixed inset-0 flex overflow-hidden" :style="{ background: activeMode.bg, colorScheme: pageIsDark ? 'dark' : 'light' }">
     <div class="relative isolate flex min-w-0 flex-1 flex-col">
       <ReaderHeader
         :chapterTitle="chapterTitle"
@@ -1537,7 +1480,8 @@ onUnmounted(() => {
         </Transition>
         <ReaderComfortOverlays
           :band="readerComfort.rulerBand.value"
-          :page-bg="shouldApplyStyles ? activeMode.bg : 'Canvas'"
+          :page-bg="readerComfort.veilColour.value"
+          :page-fg="readerComfort.veilInk.value"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
         />
@@ -1558,15 +1502,19 @@ onUnmounted(() => {
         :font-face-css="customFonts.generateFontFaceCSS() + comfortFontFaceCssFor(state.fontFamily)"
         :highlight-css="lyricsHighlight"
         :mark-words="lyricsMarksWords(readerComfort.comfort.value)"
+        :letter-spacing="state.letterSpacing"
+        :word-spacing="state.wordSpacing"
+        :max-line-chars="readerComfort.comfort.value.maxLineChars"
         @jump="jumpToLyricsLine"
         @toggle-chrome="onMiddleTapHandler"
       />
       <div
         v-if="isNavigationLocked && !readerComfort.followsInScroll.value"
         class="absolute inset-0 z-[40] touch-none"
-        @pointerdown.stop.prevent="handleBlockedPageInteraction"
-        @touchstart.stop.prevent="handleBlockedPageInteraction"
-        @click.stop.prevent="handleBlockedPageInteraction"
+        @pointerdown.stop.prevent="handleBlockedPointerDown"
+        @pointerup.stop.prevent="handleBlockedPointerUp"
+        @touchstart.stop.prevent
+        @click.stop.prevent
       />
 
       <!-- Tap/Click Zones Reference Overlay -->
@@ -1574,9 +1522,10 @@ onUnmounted(() => {
         <div v-if="showTapZones" class="absolute inset-0 z-20 pointer-events-none flex select-none">
           <!-- Floating Exit Button -->
           <button
-            class="absolute top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-background/90 text-foreground border border-border/80 shadow-lg hover:bg-background pointer-events-auto flex items-center gap-2 text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 animate-pulse"
-            @click="showTapZones = false"
-            title="Close Guide"
+            type="button"
+            class="absolute top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-background/90 text-foreground border border-border/80 shadow-lg hover:bg-background pointer-events-auto flex items-center gap-2 text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 animate-pulse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 motion-reduce:animate-none motion-reduce:transition-none"
+            :title="t('reader.tapZones.close')"
+            @click="closeTapZones"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1593,7 +1542,7 @@ onUnmounted(() => {
               <line x1="18" x2="6" y1="6" y2="18" />
               <line x1="6" x2="18" y1="6" y2="18" />
             </svg>
-            <span>Exit Guide</span>
+            <span>{{ t('reader.tapZones.exit') }}</span>
           </button>
 
           <!-- Mobile Guide -->
@@ -1644,21 +1593,21 @@ onUnmounted(() => {
                 </span>
               </div>
               <div>
-                <h3 class="text-sm font-semibold tracking-wide uppercase text-foreground mb-1">Mobile Interactions</h3>
-                <p class="text-xs text-muted-foreground mb-4">Optimized for handheld touch reading</p>
+                <h3 class="text-sm font-semibold tracking-wide uppercase text-foreground mb-1">{{ t('reader.tapZones.mobileTitle') }}</h3>
+                <p class="text-xs text-muted-foreground mb-4">{{ t('reader.tapZones.mobileHint') }}</p>
                 <div class="space-y-3 text-left">
                   <div class="flex items-start gap-2.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-primary mt-1.5" />
                     <div>
-                      <p class="text-xs font-medium text-foreground">Tap Anywhere</p>
-                      <p class="text-[10px] text-muted-foreground">Toggles the header and footer overlays</p>
+                      <p class="text-xs font-medium text-foreground">{{ t('reader.tapZones.tapAnywhere') }}</p>
+                      <p class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.tapAnywhereHint') }}</p>
                     </div>
                   </div>
                   <div class="flex items-start gap-2.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-primary mt-1.5" />
                     <div>
-                      <p class="text-xs font-medium text-foreground">Swipe Left / Right</p>
-                      <p class="text-[10px] text-muted-foreground">Turns pages smoothly forward or backward</p>
+                      <p class="text-xs font-medium text-foreground">{{ t('reader.tapZones.swipe') }}</p>
+                      <p class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.swipeHint') }}</p>
                     </div>
                   </div>
                 </div>
@@ -1673,7 +1622,7 @@ onUnmounted(() => {
               class="h-16 w-full flex items-center justify-center border-b-2 border-dashed border-primary/40 bg-primary/[0.18] backdrop-blur-[3px] shrink-0"
             >
               <div
-                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse motion-reduce:animate-none"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -1691,8 +1640,8 @@ onUnmounted(() => {
                   <line x1="4" x2="20" y1="6" y2="6" />
                   <line x1="4" x2="20" y1="18" y2="18" />
                 </svg>
-                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Toggle Header</span>
-                <span class="text-[10px] text-muted-foreground">Click top edge (y &lt; 64px)</span>
+                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.toggleHeader') }}</span>
+                <span class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.toggleHeaderHint') }}</span>
               </div>
             </div>
 
@@ -1701,7 +1650,7 @@ onUnmounted(() => {
               <!-- Left Zone (30%) -->
               <div class="w-[30%] h-full flex flex-col items-center justify-center border-r-2 border-dashed border-primary/40 bg-primary/[0.08]">
                 <div
-                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse text-center"
+                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse motion-reduce:animate-none text-center"
                 >
                   <span class="p-2 rounded-full bg-primary/10 text-primary">
                     <svg
@@ -1719,15 +1668,15 @@ onUnmounted(() => {
                       <path d="m15 18-6-6 6-6" />
                     </svg>
                   </span>
-                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Previous Page</span>
-                  <span class="text-[10px] text-muted-foreground max-w-[120px]">Click left 30%</span>
+                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.previousPage') }}</span>
+                  <span class="text-[10px] text-muted-foreground max-w-[120px]">{{ t('reader.tapZones.previousPageHint') }}</span>
                 </div>
               </div>
 
               <!-- Middle Zone (40%) -->
               <div class="w-[40%] h-full flex flex-col items-center justify-center border-r-2 border-dashed border-primary/40 bg-transparent">
                 <div
-                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 text-muted-foreground text-center shadow-md animate-pulse"
+                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 text-muted-foreground text-center shadow-md animate-pulse motion-reduce:animate-none"
                 >
                   <span class="p-2 rounded-full bg-primary/10 text-primary">
                     <svg
@@ -1747,15 +1696,15 @@ onUnmounted(() => {
                       <line x1="4" x2="20" y1="18" y2="18" />
                     </svg>
                   </span>
-                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Toggle Header & Footer</span>
-                  <span class="text-[10px] text-muted-foreground max-w-[120px]">Click center 40%</span>
+                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.toggleChrome') }}</span>
+                  <span class="text-[10px] text-muted-foreground max-w-[120px]">{{ t('reader.tapZones.toggleChromeHint') }}</span>
                 </div>
               </div>
 
               <!-- Right Zone (30%) -->
               <div class="w-[30%] h-full flex flex-col items-center justify-center bg-primary/[0.08]">
                 <div
-                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse text-center"
+                  class="flex flex-col items-center gap-2 p-4 mx-2 rounded-xl bg-background/90 border border-border/70 shadow-md text-muted-foreground animate-pulse motion-reduce:animate-none text-center"
                 >
                   <span class="p-2 rounded-full bg-primary/10 text-primary">
                     <svg
@@ -1773,8 +1722,8 @@ onUnmounted(() => {
                       <path d="m9 18 6-6-6-6" />
                     </svg>
                   </span>
-                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Next Page</span>
-                  <span class="text-[10px] text-muted-foreground max-w-[120px]">Click right 30%</span>
+                  <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.nextPage') }}</span>
+                  <span class="text-[10px] text-muted-foreground max-w-[120px]">{{ t('reader.tapZones.nextPageHint') }}</span>
                 </div>
               </div>
             </div>
@@ -1784,7 +1733,7 @@ onUnmounted(() => {
               class="h-16 w-full flex items-center justify-center border-t-2 border-dashed border-primary/40 bg-primary/[0.18] backdrop-blur-[3px] shrink-0"
             >
               <div
-                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border/70 shadow-md text-muted-foreground text-center animate-pulse motion-reduce:animate-none"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -1802,8 +1751,8 @@ onUnmounted(() => {
                   <line x1="4" x2="20" y1="6" y2="6" />
                   <line x1="4" x2="20" y1="18" y2="18" />
                 </svg>
-                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">Toggle Footer</span>
-                <span class="text-[10px] text-muted-foreground">Click bottom edge (y &gt; height - 64px)</span>
+                <span class="text-xs font-semibold tracking-wide uppercase text-foreground">{{ t('reader.tapZones.toggleFooter') }}</span>
+                <span class="text-[10px] text-muted-foreground">{{ t('reader.tapZones.toggleFooterHint') }}</span>
               </div>
             </div>
           </div>
@@ -1961,5 +1910,15 @@ onUnmounted(() => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookmark-fade-enter-active,
+  .bookmark-fade-leave-active,
+  .tts-resume-fade-enter-active,
+  .tts-resume-fade-leave-active,
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: none;
+  }
 }
 </style>

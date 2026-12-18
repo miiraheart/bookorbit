@@ -212,8 +212,13 @@ describe('Discover v2 storage (e2e)', { timeout: 60_000 }, () => {
       .returning({ id: schema.users.id });
     userIds.push(user.id);
     expect(await users.preferences(user.id)).toBeNull();
-    await users.savePreferences(user.id, { order: ['for-you'], hidden: [] });
-    await users.savePreferences(user.id, { order: ['top-week'], hidden: ['france'] });
+    await users.editPreferences(user.id, () => ({ order: ['for-you'], hidden: [] }));
+    const seen: unknown[] = [];
+    await users.editPreferences(user.id, (stored) => {
+      seen.push(stored);
+      return { ...stored, order: ['top-week'], hidden: ['france'] };
+    });
+    expect(seen).toEqual([{ order: ['for-you'], hidden: [] }]);
     expect(await users.preferences(user.id)).toEqual({ order: ['top-week'], hidden: ['france'] });
     const candidate = { provider: 'goodreads', providerId: gid(1), title: 'Book 1', pageCount: 300 } as MetadataCandidate;
     await users.saveBookDetail(gid(1), candidate, new Date('2026-12-01T00:00:00Z'));

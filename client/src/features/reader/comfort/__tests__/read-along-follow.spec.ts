@@ -30,6 +30,25 @@ describe('read-along following', () => {
     expect(scrollToOffset).toHaveBeenLastCalledWith(5000 + 20 - 360, true)
   })
 
+  it('leaves a vertical chapter, which its scrolled view cannot hold in place, to the page to keep in view', () => {
+    const scrollToOffset = vi.fn<(offset: number, smooth?: boolean) => boolean>(() => false)
+    const renderer: FollowRenderer = {
+      scrolled: true,
+      scrollProp: 'scrollLeft',
+      size: 800,
+      viewSize: 20_000,
+      getContents: () => [{ index: 3, doc: document }],
+      scrollToOffset,
+    }
+    const view = Object.assign(new EventTarget(), { renderer }) as EventTarget & FollowView
+    const follow = useReadAlongFollow({ active: () => true, position: () => 'middle', reopenCurrent: async () => null, reducedMotion: () => false })
+    follow.install(view)
+
+    expect(view.mediaOverlayFollower!.keepsPlace(3)).toBe(false)
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    expect(scrollToOffset).not.toHaveBeenCalled()
+  })
+
   it('jumps without animation after a chapter change, and when motion is reduced', () => {
     const { view, scrollToOffset } = setup()
     view.mediaOverlayFollower!.follow(sentenceAt(100), true)
@@ -157,6 +176,27 @@ describe('read-along following', () => {
     now.mockRestore()
   })
 
+  it("forgets an interrupted centring once a tap releases following, so the reader's next scroll counts as theirs", () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    follow.handleUserScroll()
+    follow.release()
+    view.renderer!.start = 10
+    now.mockReturnValue(1200)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
+  it('holds following again when a tap could not move narration', () => {
+    const { follow } = setup()
+    follow.release()
+    follow.hold()
+    expect(follow.paused.value).toBe(true)
+  })
+
   it('stays out of the way when read-along is not leading a scrolled view', () => {
     const { follow, view, scrollToOffset } = setup(false)
     view.dispatchEvent(new Event('wheel'))
@@ -218,11 +258,11 @@ describe('comfort rules', () => {
   it('adds alignment and line focus only when switched on, and leaves line length to the renderer', () => {
     const off = comfortCss({ ...base, comfort: EPUB_COMFORT_DEFAULTS })
     expect(off).not.toContain(LINE_FOCUS_CURRENT_CLASS)
-    expect(off).not.toContain('hyphens: manual')
+    expect(off).not.toContain('hyphens: none')
     const on = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, plainAlignment: true, maxLineChars: 60, lineFocus: true } })
     expect(on).not.toContain('max-inline-size')
     expect(on).toContain('text-align: start !important')
-    expect(on).toContain('hyphens: manual !important')
+    expect(on).toContain('hyphens: none !important')
     expect(on).toContain(`.${LINE_FOCUS_CURRENT_CLASS}`)
   })
 })

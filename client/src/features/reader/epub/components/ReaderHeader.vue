@@ -158,7 +158,7 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
             :aria-label="props.isMediaOverlay ? t('reader.header.listenWithNarration') : t('reader.header.listenWithTts')"
             @click="emit('startTts')"
           >
-            <Headphones :size="18" :class="{ 'animate-pulse': props.isTtsActive }" />
+            <Headphones :size="18" :class="{ 'animate-pulse motion-reduce:animate-none': props.isTtsActive }" />
           </button>
         </TooltipTrigger>
         <TooltipContent>{{ ttsTooltip }}</TooltipContent>
@@ -210,13 +210,14 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
           <button
             class="viewer-btn hidden sm:flex"
             :class="props.showTapZones ? '!bg-muted !text-primary' : ''"
-            aria-label="Toggle tap zones"
+            :aria-label="t('reader.header.toggleTapZones')"
+            :aria-pressed="props.showTapZones"
             @click="emit('toggleTapZones')"
           >
             <Columns3 :size="18" />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Show tap zones</TooltipContent>
+        <TooltipContent>{{ t('reader.header.showTapZones') }}</TooltipContent>
       </Tooltip>
 
       <Tooltip>

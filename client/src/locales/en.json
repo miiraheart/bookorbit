@@ -1874,8 +1874,8 @@
             "instructions": "Instructions only"
           },
           "effort": "Reasoning effort",
-          "effortListed": "The levels this model lists. Automatic lets each feature choose.",
-          "effortListedDefault": "The levels this model lists. It uses {level} when none is sent. Automatic lets each feature choose.",
+          "effortListed": "The levels this model lists. Automatic sends each feature's level, fitted to the levels this model takes.",
+          "effortListedDefault": "The levels this model lists. It uses {level} when none is sent. Automatic sends each feature's level, fitted to the levels this model takes.",
           "effortNone": "This model takes no effort level.",
           "effortUnknown": "This provider doesn't list which levels its models take, and some quietly use a different level. Automatic lets each feature choose. Save, then Try it to check a level.",
           "efforts": {
@@ -1915,6 +1915,7 @@
             "provider-down": "The provider couldn't be reached or answered with an error. Try again in a moment.",
             "invalid-json": "The model didn't answer in the JSON asked for. A stronger model may do better.",
             "too-long": "The sample passage is too long for this model.",
+            "reasoning-overrun": "The model spent its whole answer allowance thinking. Choose a lower reasoning effort for this slot.",
             "bad-request": "The provider refused the request's parameters.",
             "cancelled": "Try it was cancelled.",
             "refused": "The model declined to read the sample passage."
@@ -2162,6 +2163,7 @@
             "provider-down": "Provider down",
             "invalid-json": "Invalid JSON",
             "too-long": "Too long for the model",
+            "reasoning-overrun": "Thinking used the whole answer",
             "bad-request": "Request refused",
             "cancelled": "Cancelled"
           }
@@ -16001,7 +16003,17 @@
       "bookmarkDeleteFailed": "Could not remove the bookmark",
       "bookmarkUpdateFailed": "Could not save the bookmark",
       "marksLoadFailed": "Could not load your highlights and bookmarks",
-      "noteDeleteFailed": "Could not delete the note"
+      "noteDeleteFailed": "Could not delete the note",
+      "ttsEpubOnly": "TTS currently supports EPUB files only",
+      "metadataNotLoaded": "Book metadata not loaded yet",
+      "noEmbeddedNarration": "This book has no embedded narration",
+      "noTtsVoices": "No TTS voices are available for the selected provider",
+      "ttsStartFailed": "Failed to start TTS playback",
+      "ttsResumeFailed": "Failed to resume TTS playback",
+      "ttsClearPositionFailed": "Failed to clear saved TTS position",
+      "pauseNarrationToNavigate": "Pause narration to navigate pages.",
+      "pauseTtsToNavigate": "Pause TTS playback to navigate pages.",
+      "settingsReset": "Settings reset to defaults"
     },
     "newerPositionDialog": {
       "title": "Continue from another device?",
@@ -16019,6 +16031,8 @@
       "unpinToolbar": "Unpin toolbar",
       "enterFullscreen": "Enter fullscreen",
       "exitFullscreen": "Exit fullscreen",
+      "toggleTapZones": "Toggle tap zones",
+      "showTapZones": "Show tap zones",
       "narrationPlaying": "Narration playing",
       "ttsPlaying": "TTS playing",
       "listenWithNarrationShort": "Listen (narration)",
@@ -16368,6 +16382,30 @@
       "titleLabel": "Title",
       "noteLabel": "Note",
       "notePlaceholder": "Optional note"
+    },
+    "tapZones": {
+      "close": "Close guide",
+      "exit": "Exit guide",
+      "mobileTitle": "Mobile interactions",
+      "mobileHint": "Made for reading on a touch screen",
+      "tapAnywhere": "Tap anywhere",
+      "tapAnywhereHint": "Shows or hides the header and footer",
+      "swipe": "Swipe left or right",
+      "swipeHint": "Turns the page forward or back",
+      "toggleHeader": "Toggle header",
+      "toggleHeaderHint": "Click the top edge (64 px)",
+      "previousPage": "Previous page",
+      "previousPageHint": "Click the left 30%",
+      "toggleChrome": "Toggle header and footer",
+      "toggleChromeHint": "Click the middle 40%",
+      "nextPage": "Next page",
+      "nextPageHint": "Click the right 30%",
+      "toggleFooter": "Toggle footer",
+      "toggleFooterHint": "Click the bottom edge (64 px)"
+    },
+    "skip": {
+      "back": "Back {count} seconds",
+      "forward": "Forward {count} seconds"
     }
   },
   "readingHistory": {
@@ -18435,6 +18473,7 @@
     "actionFailed": "Couldn't change the jobs.",
     "cost": "Cost",
     "costSoFar": "Cost so far",
+    "costOfEstimate": "{cost} of {estimate} estimated",
     "moreActions": "More actions: {name}",
     "moreActionsShort": "More actions",
     "whyLocked": "Why you can't change {name}",

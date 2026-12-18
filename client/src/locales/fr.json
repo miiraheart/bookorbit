@@ -1852,8 +1852,8 @@
             "instructions": "Instructions seulement"
           },
           "effort": "Effort de raisonnement",
-          "effortListed": "Les niveaux indiqués par ce modèle. Automatique laisse chaque fonctionnalité choisir.",
-          "effortListedDefault": "Les niveaux indiqués par ce modèle. Il utilise {level} quand aucun n'est envoyé. Automatique laisse chaque fonctionnalité choisir.",
+          "effortListed": "Les niveaux indiqués par ce modèle. Automatique envoie le niveau de chaque fonctionnalité, ajusté aux niveaux acceptés par ce modèle.",
+          "effortListedDefault": "Les niveaux indiqués par ce modèle. Il utilise {level} quand aucun n'est envoyé. Automatique envoie le niveau de chaque fonctionnalité, ajusté aux niveaux acceptés par ce modèle.",
           "effortNone": "Ce modèle n'accepte aucun niveau d'effort.",
           "effortUnknown": "Ce fournisseur n'indique pas les niveaux acceptés par ses modèles, et certains utilisent discrètement un autre niveau. Automatique laisse chaque fonctionnalité choisir. Enregistrez, puis utilisez Essai pour vérifier un niveau.",
           "efforts": {
@@ -1893,6 +1893,7 @@
             "provider-down": "Le fournisseur est injoignable ou a répondu par une erreur. Réessayez dans un instant.",
             "invalid-json": "Le modèle n'a pas répondu dans le JSON demandé. Un modèle plus puissant fera peut-être mieux.",
             "too-long": "Le passage d'exemple est trop long pour ce modèle.",
+            "reasoning-overrun": "Le modèle a utilisé toute sa marge de réponse pour réfléchir. Choisissez un effort de réflexion plus bas pour cet emplacement.",
             "bad-request": "Le fournisseur a refusé les paramètres de la requête.",
             "cancelled": "L'essai a été annulé.",
             "refused": "Le modèle a refusé de lire le passage d'exemple."
@@ -2140,6 +2141,7 @@
             "provider-down": "Fournisseur indisponible",
             "invalid-json": "JSON non valide",
             "too-long": "Trop long pour le modèle",
+            "reasoning-overrun": "Réflexion trop longue pour la réponse",
             "bad-request": "Requête refusée",
             "cancelled": "Annulée"
           }
@@ -15499,7 +15501,17 @@
       "bookmarkDeleteFailed": "Impossible de supprimer le signet",
       "bookmarkUpdateFailed": "Impossible d'enregistrer le signet",
       "marksLoadFailed": "Impossible de charger vos passages surlignés et signets",
-      "noteDeleteFailed": "Impossible de supprimer la remarque"
+      "noteDeleteFailed": "Impossible de supprimer la remarque",
+      "ttsEpubOnly": "La synthèse vocale ne fonctionne pour l'instant qu'avec les fichiers EPUB",
+      "metadataNotLoaded": "Les informations du livre ne sont pas encore chargées",
+      "noEmbeddedNarration": "Ce livre n'a pas de narration intégrée",
+      "noTtsVoices": "Aucune voix de synthèse n'est disponible pour ce fournisseur",
+      "ttsStartFailed": "Impossible de lancer la synthèse vocale",
+      "ttsResumeFailed": "Impossible de reprendre la synthèse vocale",
+      "ttsClearPositionFailed": "Impossible d'effacer la position de synthèse vocale enregistrée",
+      "pauseNarrationToNavigate": "Mettez la narration en pause pour tourner les pages.",
+      "pauseTtsToNavigate": "Mettez la synthèse vocale en pause pour tourner les pages.",
+      "settingsReset": "Réglages rétablis par défaut"
     },
     "newerPositionDialog": {
       "title": "Reprendre depuis un autre appareil ?",
@@ -15513,8 +15525,12 @@
       "toggleBookmark": "Activer/désactiver le signet",
       "cycleFooterMode": "Mode d'information du pied de page du cycle",
       "keyboardShortcutsHint": "Raccourcis clavier (?)",
+      "pinToolbar": "Épingler la barre d'outils",
+      "unpinToolbar": "Détacher la barre d'outils",
       "enterFullscreen": "Entrez en plein écran",
       "exitFullscreen": "Quitter le plein écran",
+      "toggleTapZones": "Afficher ou masquer les zones de toucher",
+      "showTapZones": "Afficher les zones de toucher",
       "narrationPlaying": "Narration en cours",
       "ttsPlaying": "Synthèse vocale en cours",
       "listenWithNarrationShort": "Écouter (narration)",
@@ -15538,6 +15554,8 @@
     "settings": {
       "title": "Paramètres",
       "ariaLabel": "Paramètres du lecteur",
+      "pinToolbarByDefault": "Épingler la barre d'outils par défaut",
+      "pinToolbarByDefaultHint": "Chaque livre s'ouvre avec la barre d'outils épinglée.",
       "close": "Fermer les paramètres",
       "reset": "Rétablir les valeurs par défaut",
       "modeLabel": "Style de couleur",
@@ -15862,6 +15880,30 @@
       "titleLabel": "Titre",
       "noteLabel": "Remarque",
       "notePlaceholder": "Remarque facultative"
+    },
+    "tapZones": {
+      "close": "Fermer le guide",
+      "exit": "Quitter le guide",
+      "mobileTitle": "Gestes sur mobile",
+      "mobileHint": "Pensé pour la lecture sur écran tactile",
+      "tapAnywhere": "Touchez n'importe où",
+      "tapAnywhereHint": "Affiche ou masque l'en-tête et le pied de page",
+      "swipe": "Balayez vers la gauche ou la droite",
+      "swipeHint": "Tourne la page en avant ou en arrière",
+      "toggleHeader": "Afficher ou masquer l'en-tête",
+      "toggleHeaderHint": "Cliquez sur le bord du haut (64 px)",
+      "previousPage": "Page précédente",
+      "previousPageHint": "Cliquez sur les 30 % de gauche",
+      "toggleChrome": "Afficher ou masquer l'en-tête et le pied de page",
+      "toggleChromeHint": "Cliquez sur les 40 % du milieu",
+      "nextPage": "Page suivante",
+      "nextPageHint": "Cliquez sur les 30 % de droite",
+      "toggleFooter": "Afficher ou masquer le pied de page",
+      "toggleFooterHint": "Cliquez sur le bord du bas (64 px)"
+    },
+    "skip": {
+      "back": "Reculer de {count} secondes",
+      "forward": "Avancer de {count} secondes"
     }
   },
   "readingHistory": {
@@ -17918,6 +17960,7 @@
     "actionFailed": "Impossible de modifier les tâches.",
     "cost": "Coût",
     "costSoFar": "Coût jusqu'ici",
+    "costOfEstimate": "{cost} sur {estimate} estimés",
     "moreActions": "Plus d'actions : {name}",
     "moreActionsShort": "Plus d'actions",
     "whyLocked": "Pourquoi vous ne pouvez pas modifier {name}",

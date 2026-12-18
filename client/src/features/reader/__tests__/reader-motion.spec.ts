@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+
+describe('reduced motion in the reader', () => {
+  it('stops the switch from sliding or springing', () => {
+    const wrapper = mount(ToggleSwitch, { props: { modelValue: true } })
+    expect(wrapper.get('button').classes()).toContain('motion-reduce:transition-none')
+    expect(wrapper.get('span').classes()).toContain('motion-reduce:transition-none')
+  })
+
+  it('turns off every reader transition when motion is reduced', () => {
+    const source = readFileSync(join(__dirname, '..', 'ReaderView.vue'), 'utf8')
+    const style = source.slice(source.indexOf('<style scoped>'))
+    const names = [...source.matchAll(/<Transition name="([\w-]+)"/g)].map((match) => match[1]!)
+    expect(names.length).toBeGreaterThan(0)
+    const reduced = style.slice(style.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(reduced.startsWith('@media')).toBe(true)
+    for (const name of names) {
+      expect(reduced).toContain(`.${name}-enter-active`)
+      expect(reduced).toContain(`.${name}-leave-active`)
+    }
+    expect(reduced).toContain('transition: none')
+  })
+
+  it('stops every pulse in the reader when motion is reduced', () => {
+    const files = ['ReaderView.vue', 'epub/components/ReaderHeader.vue']
+    const unguarded = files.flatMap((file) => {
+      const source = readFileSync(join(__dirname, '..', file), 'utf8')
+      return [...source.matchAll(/class="[^"]*animate-pulse[^"]*"|'animate-pulse[^']*'/g)]
+        .filter((match) => !match[0].includes('motion-reduce:animate-none'))
+        .map((match) => `${file}: ${match[0].slice(0, 60)}`)
+    })
+    expect(unguarded).toEqual([])
+  })
+})
