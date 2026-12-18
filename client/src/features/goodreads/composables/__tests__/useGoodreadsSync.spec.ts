@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 import type { GoodreadsOverview, GoodreadsSourceSummary, GoodreadsSyncRunState } from '@bookorbit/types'
 
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() } }))
 vi.mock('@/i18n/formatters', () => ({ formatRelativeTimeFromNow: (value: string) => `at ${value}` }))
-vi.mock('../../api/goodreads.api', () => ({ requestGoodreadsSync: vi.fn() }))
+vi.mock('../../api/goodreads.api', () => ({ requestGoodreadsSync: vi.fn<() => Promise<unknown>>() }))
 
 import { useGoodreadsSync } from '../useGoodreadsSync'
 
@@ -39,8 +39,8 @@ function setup(overview: GoodreadsOverview) {
   const sources = computed(() => state.value?.sources ?? [])
   const gt = (key: string, params: Record<string, unknown> = {}) => `${key}${Object.keys(params).length ? JSON.stringify(params) : ''}`
   const scope = effectScope()
-  const loadOverview = vi.fn(() => Promise.resolve())
-  const sync = scope.run(() => useGoodreadsSync({ overview: state, sources, gt, loadOverview, loadRows: vi.fn() }))!
+  const loadOverview = vi.fn<() => Promise<void>>(() => Promise.resolve())
+  const sync = scope.run(() => useGoodreadsSync({ overview: state, sources, gt, loadOverview, loadRows: vi.fn<(append?: boolean) => Promise<void>>() }))!
   return { sync, scope, loadOverview }
 }
 
