@@ -1,24 +1,33 @@
-import { DIV_PARAGRAPHS } from '../../epub/lib/text-blocks'
+import { DIV_PARAGRAPH_ATTRIBUTE } from '../../epub/lib/text-blocks'
 
+/** A paragraph, or a div the chapter uses as one (marked on load in every chapter). */
+const PARAGRAPHS = `p, [${DIV_PARAGRAPH_ATTRIBUTE}]`
 /** Paragraphs set apart from the running text, often in another size: a title, an epigraph, a caption. */
 const SET_APART = 'hgroup, header, blockquote, figure, aside, table'
 /** Enough paragraphs to find the usual size without reading a whole long chapter. */
 const SAMPLED_PARAGRAPHS = 40
 
-/**
- * A paragraph of the chapter's running text: the first one in the size most of its first paragraphs
- * share, so a styled title or an epigraph that comes first is not taken for the text.
- */
-function runningParagraph(body: HTMLElement, view: Window): Element | null {
-  const sample: { el: Element; size: string }[] = []
-  for (const el of body.querySelectorAll(`p, ${DIV_PARAGRAPHS}`)) {
-    if (el.closest(SET_APART)) continue
-    sample.push({ el, size: view.getComputedStyle(el).fontSize })
+function sampleParagraphs(body: HTMLElement, view: Window, keep: (el: Element) => boolean) {
+  const sample: { el: Element; size: string; length: number }[] = []
+  for (const el of body.querySelectorAll(PARAGRAPHS)) {
+    if (!keep(el)) continue
+    sample.push({ el, size: view.getComputedStyle(el).fontSize, length: el.textContent?.length ?? 0 })
     if (sample.length >= SAMPLED_PARAGRAPHS) break
   }
-  const counts = new Map<string, number>()
-  for (const { size } of sample) counts.set(size, (counts.get(size) ?? 0) + 1)
-  const usual = [...counts].reduce<[string, number] | null>((best, entry) => (best && best[1] >= entry[1] ? best : entry), null)?.[0]
+  return sample
+}
+
+/**
+ * A paragraph of the chapter's running text: the first one in the size that holds the most of its
+ * first paragraphs' text, so a styled title or an epigraph is not taken for the text, even when it is
+ * as many paragraphs. Quotes and headers are left out, unless the book sets all its text in them.
+ */
+function runningParagraph(body: HTMLElement, view: Window): Element | null {
+  const outside = sampleParagraphs(body, view, (el) => !el.closest(SET_APART))
+  const sample = outside.length > 0 ? outside : sampleParagraphs(body, view, () => true)
+  const text = new Map<string, number>()
+  for (const { size, length } of sample) text.set(size, (text.get(size) ?? 0) + length)
+  const usual = [...text].reduce<[string, number] | null>((best, entry) => (best && best[1] >= entry[1] ? best : entry), null)?.[0]
   return sample.find(({ size }) => size === usual)?.el ?? body.querySelector('p')
 }
 

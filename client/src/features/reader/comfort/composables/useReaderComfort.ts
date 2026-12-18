@@ -238,7 +238,10 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     requestAnimationFrame(() => veil.sample(doc))
     aids.attach(doc)
     // Measured in this chapter, once shown: the renderer lists it among its contents only after this.
-    const measureHere = () => measureLineIn(doc)
+    const measureHere = () => {
+      // A font of a chapter already left may finish loading later: only a chapter still shown is measured.
+      if (loadedDocs().includes(doc)) measureLineIn(doc)
+    }
     requestAnimationFrame(measureHere)
     void doc.fonts?.ready.then(measureHere)
     // A font picked later loads in this document after it was measured with the fallback.

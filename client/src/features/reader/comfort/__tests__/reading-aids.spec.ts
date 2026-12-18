@@ -308,6 +308,48 @@ describe('line length', () => {
     frame.remove()
   })
 
+  /** The width measured for 10 characters, where text is 10 px wide per px of font size. */
+  function measuredIn(markup: string): number | null {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = markup
+    const view = doc.defaultView!
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return rect(0, 0, (Number.parseFloat(view.getComputedStyle(this.parentElement!).fontSize) || 0) * 10, 0)
+    })
+    const width = measureLineWidth(doc, 10)
+    vi.restoreAllMocks()
+    frame.remove()
+    return width
+  }
+  const prose = (size: number, count = 1) =>
+    Array.from({ length: count }, () => `<p style="font-size: ${size}px">A running paragraph of ordinary length in the chapter.</p>`).join('')
+
+  it('measures in the running text when quotes outnumber its paragraphs', () => {
+    const quotes = Array.from(
+      { length: 3 },
+      () => '<blockquote><p style="font-size: 12px">A running paragraph of ordinary length in the chapter.</p></blockquote>',
+    ).join('')
+    expect(measuredIn(`${quotes}${prose(16, 2)}`)).toBe(160)
+  })
+
+  it('measures in the running text when a chapter has only a title and one paragraph', () => {
+    expect(measuredIn(`<p style="font-size: 30px">Title</p>${prose(16)}`)).toBe(160)
+  })
+
+  it('measures in the running text of a book that sets all of it in quotes', () => {
+    expect(measuredIn(`<blockquote><p style="font-size: 30px">Title</p>${prose(16, 2)}</blockquote>`)).toBe(160)
+  })
+
+  it('measures in div paragraphs under a paragraph title', () => {
+    const divs = Array.from(
+      { length: 3 },
+      () => '<div data-bo-focus-block style="font-size: 16px">A running paragraph of ordinary length in the chapter.</div>',
+    ).join('')
+    expect(measuredIn(`<p style="font-size: 30px">Title</p>${divs}`)).toBe(160)
+  })
+
   it('measures in the running text, not in an epigraph or a styled title that comes first', () => {
     const frame = document.createElement('iframe')
     document.body.append(frame)

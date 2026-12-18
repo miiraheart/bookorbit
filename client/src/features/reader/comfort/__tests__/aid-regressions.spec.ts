@@ -135,7 +135,7 @@ describe('line length limit reaches the renderer', () => {
     expect(await pageWidth(30, 'paginated')).toBe('268px')
   })
 
-  it('measures the chapter that just loaded, once its frame is shown, not the one before it', async () => {
+  it('measures the chapter that just loaded once its frame is shown, and not again for a chapter already left', async () => {
     const frames: FrameRequestCallback[] = []
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
     const chapter = (size: number) => {
@@ -150,14 +150,17 @@ describe('line length limit reaches the renderer', () => {
     }
     const before = chapter(500)
     const loaded = chapter(300)
+    const beforeFonts = Object.assign(new EventTarget(), { ready: new Promise<void>(() => {}) })
+    Object.defineProperty(before.doc, 'fonts', { value: beforeFonts })
+    let contents = [{ index: 0, doc: before.doc }]
     const readerState = useReaderState()
     readerState.setFlow('scrolled')
     const attributes: Record<string, string> = {}
     const renderer = Object.assign(new EventTarget(), {
       setAttribute: (name: string, value: string) => (attributes[name] = value),
       removeAttribute: (name: string) => delete attributes[name],
-      // As the renderer does: during the load event it still lists the chapter before.
-      getContents: () => [{ index: 0, doc: before.doc }],
+      // As the renderer does: during the load event it already lists the chapter that loads.
+      getContents: () => contents,
     }) as unknown as FoliateRenderer
     let api!: ReturnType<typeof useReaderComfort>
     const wrapper = mount(
@@ -184,16 +187,23 @@ describe('line length limit reaches the renderer', () => {
     )
     api.updateComfort({ maxLineChars: 30 })
     await nextTick()
+    api.onChapterLoad(before.doc, 0)
+    for (const callback of frames.splice(0)) callback(0)
+    contents = [{ index: 1, doc: loaded.doc }]
     loaded.frame.style.display = 'none'
     api.onChapterLoad(loaded.doc, 1)
     loaded.frame.style.display = 'block'
     for (const callback of frames.splice(0)) callback(0)
+    await nextTick()
+    // A font of the chapter just left finishes loading: the chapter on screen keeps its own measure.
+    beforeFonts.dispatchEvent(new Event('loadingdone'))
     await nextTick()
     readerState.applyToRenderer(renderer, api.rendererOptions())
     expect(attributes['max-inline-size']).toBe('300px')
     wrapper.unmount()
     before.frame.remove()
     loaded.frame.remove()
+    vi.restoreAllMocks()
   })
 
   it('leaves the page width setting alone when no limit is set', async () => {
