@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
+import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf, DiscoverSourceKey } from '@bookorbit/types';
 
 import { users } from './auth';
 
@@ -147,6 +147,16 @@ export const discoverRefreshRuns = pgTable(
     requests: integer('requests').notNull().default(0),
     feedsOk: integer('feeds_ok').notNull().default(0),
     feedsFailed: integer('feeds_failed').notNull().default(0),
+    /** The feeds the pass expects to read; raised when late feeds (top lists, Choice) become known. */
+    feedsPlanned: integer('feeds_planned').notNull().default(0),
+    /** The source being read now; null between sources and once the pass ends. */
+    currentSource: varchar('current_source', { length: 40 }).$type<DiscoverSourceKey>(),
+    /** The sources this pass has finished, in the order it read them. */
+    doneSources: text('done_sources')
+      .array()
+      .$type<DiscoverSourceKey[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     errorCode: varchar('error_code', { length: 30 }),
     error: text('error'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

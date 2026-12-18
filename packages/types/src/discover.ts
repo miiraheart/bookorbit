@@ -91,7 +91,8 @@ export interface DiscoverOverview {
   tabs: DiscoverTab[];
   /** The newest successful feed refresh, null before the first one. */
   refreshedAt: string | null;
-  refreshing: boolean;
+  /** The newest Discover pass, running or ended; null before the first one. */
+  fill: DiscoverFillProgress | null;
   feeds: DiscoverFeedStatus[];
 }
 
@@ -314,13 +315,31 @@ export interface DiscoverBookDetail {
   cards: BookCard[];
 }
 
-export interface DiscoverRefreshStatus {
+/**
+ * A Discover pass as everyone may see it, read from its run row: how far it got, which source it reads now, and
+ * how it ended. The page, Settings and the activity orb all read this one shape.
+ */
+export interface DiscoverFillProgress {
+  runId: number | null;
+  /** `nightly` and `full` read every source but nooSFere and Livraddict; `slow` reads only those two. */
+  kind: "nightly" | "full" | "slow" | null;
   running: boolean;
   startedAt: string | null;
   finishedAt: string | null;
-  requests: number;
   feedsOk: number;
   feedsFailed: number;
+  /** The feeds the pass expects to read; raised as late feeds become known, never below those read. */
+  feedsPlanned: number;
+  /** The source being read now, and the ones this pass has finished, in order. */
+  currentSource: DiscoverSourceKey | null;
+  doneSources: DiscoverSourceKey[];
+  /** Why it ended early: `challenge`, `throttled`, `paused`, `cap`, `crashed`, `interrupted`, or `checks_stopped` on a pass that completed. */
+  errorCode: string | null;
+}
+
+/** The same pass for those who may refresh: also its requests and the site's own words for a stop. */
+export interface DiscoverRefreshStatus extends DiscoverFillProgress {
+  requests: number;
   stopReason: string | null;
 }
 
@@ -340,6 +359,28 @@ export const DISCOVER_SOURCE_KEYS = [
 ] as const;
 
 export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
+
+/** Read only in the slow afternoon slot, a few pages 30 s apart, never in the nightly pass. */
+export const DISCOVER_SLOW_SOURCE_KEYS: readonly DiscoverSourceKey[] = ["noosfere", "livraddict"];
+
+/** The sources each shelf is built from; personal shelves read every source and are not listed. */
+export const DISCOVER_SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey[]>> = {
+  "top-week": ["goodreads-charts", "apple-fr"],
+  "top-month": ["goodreads-charts", "apple-fr"],
+  "top-year": ["goodreads-charts", "apple-fr"],
+  "new-releases": ["goodreads-genres", "google-books", "noosfere"],
+  "award-winners": ["goodreads-prizes", "wikipedia-prizes"],
+  "award-nominees": ["goodreads-prizes"],
+  "worth-the-hype": ["goodreads-charts", "goodreads-genres"],
+  "hidden-gems": ["goodreads-lists", "goodreads-genres"],
+  "public-lists": ["goodreads-lists", "livraddict"],
+  france: ["goodreads-charts"],
+  "france-prizes": ["goodreads-prizes", "wikipedia-prizes"],
+  "paris-reads": ["paris"],
+  "popular-all-time": ["goodreads-genres"],
+  "published-month": ["goodreads-charts"],
+  "published-year": ["goodreads-charts"],
+};
 
 /** The admin's choice: every source once, highest priority first, and the ones turned off. */
 export interface DiscoverSourceSettings {
@@ -373,5 +414,16 @@ export interface DiscoverSourceStatus {
   stopReason: string | null;
   /** A source that reads with an API key nobody has set yet (Google Books). */
   needsKey: boolean;
+  /** Where the newest pass stands with this source; null when that pass does not read it. */
+  fill: DiscoverSourceFill | null;
+}
+
+/**
+ * A source in the newest pass: being read, done, done with a feed that failed (and why), waiting its turn, or
+ * not reached because the pass stopped before it.
+ */
+export interface DiscoverSourceFill {
+  state: "reading" | "done" | "failed" | "waiting" | "not-reached";
+  error: string | null;
 }
 

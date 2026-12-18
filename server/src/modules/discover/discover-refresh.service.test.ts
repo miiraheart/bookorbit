@@ -222,9 +222,17 @@ describe('DiscoverRefreshService', () => {
     expect(runs[0]!.reports).toBeGreaterThan(0);
     expect(runs[0]!.ended).toEqual({
       status: 'completed',
-      counts: { requests: status.requests, feedsOk: status.feedsOk, feedsFailed: status.feedsFailed },
+      counts: {
+        requests: status.requests,
+        feedsOk: status.feedsOk,
+        feedsFailed: status.feedsFailed,
+        feedsPlanned: status.feedsOk + status.feedsFailed,
+        currentSource: null,
+        doneSources: status.doneSources,
+      },
       failure: null,
     });
+    expect(status.doneSources[0]).toBe('goodreads-charts');
   });
 
   it('ends a pass a bot challenge stopped as failed, with the code the Jobs page words', async () => {

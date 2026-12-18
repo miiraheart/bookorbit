@@ -22,7 +22,14 @@ describe('Discover refresh run queries (e2e)', { timeout: 60_000 }, () => {
   const tag = randomUUID().slice(0, 8);
   const userIds: number[] = [];
   const runIds: number[] = [];
-  const counts = { requests: 10, feedsOk: 8, feedsFailed: 2 };
+  const counts = {
+    requests: 10,
+    feedsOk: 8,
+    feedsFailed: 2,
+    feedsPlanned: 40,
+    currentSource: 'apple-fr' as const,
+    doneSources: ['goodreads-charts' as const],
+  };
 
   async function admin(name: string) {
     const [row] = await db
@@ -62,8 +69,26 @@ describe('Discover refresh run queries (e2e)', { timeout: 60_000 }, () => {
       errorCode: 'challenge',
     });
     expect(await repo.finish(run.id, 'completed', counts)).toBeNull();
-    await repo.progress(run.id, { requests: 99, feedsOk: 99, feedsFailed: 0 });
+    await repo.progress(run.id, { ...counts, requests: 99, feedsOk: 99, feedsFailed: 0 });
     expect((await repo.findByIds([run.id]))[0]).toMatchObject({ status: 'failed', requests: 10 });
+  });
+
+  it('keeps the plan, the source being read and the sources done, and reads the newest pass back', async () => {
+    const run = await started('full', null);
+    await repo.progress(run.id, { ...counts, currentSource: 'goodreads-lists', doneSources: ['goodreads-charts', 'apple-fr'] });
+    expect(await repo.latest()).toMatchObject({
+      id: run.id,
+      feedsPlanned: 40,
+      currentSource: 'goodreads-lists',
+      doneSources: ['goodreads-charts', 'apple-fr'],
+    });
+    await repo.finish(run.id, 'completed', { ...counts, currentSource: null, doneSources: ['goodreads-charts', 'apple-fr', 'goodreads-lists'] });
+    expect(await repo.latest()).toMatchObject({
+      id: run.id,
+      status: 'completed',
+      currentSource: null,
+      doneSources: ['goodreads-charts', 'apple-fr', 'goodreads-lists'],
+    });
   });
 
   it('fails a running run that stopped reporting and spares the live pass', async () => {

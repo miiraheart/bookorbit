@@ -65,7 +65,8 @@ describe('Discover pass outcomes', () => {
     const status = await service.run(false);
     expect(status.feedsFailed).toBe(0);
     expect(status.stopReason).toMatch(/book checks/);
-    expect(runs[0]!.ended).toMatchObject({ status: 'completed', failure: null });
+    // The run completes, with a note Settings shows: the lists are fresh, only the book checks stopped.
+    expect(runs[0]!.ended).toMatchObject({ status: 'completed', failure: { code: 'checks_stopped', error: expect.stringMatching(/book checks/) } });
   });
 
   it('records no slow run while nooSFere and Livraddict are both off', async () => {

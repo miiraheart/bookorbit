@@ -72,3 +72,21 @@ export function planNight(feeds: readonly PlannedFeed[], now: number, full: bool
   const awards = awardPlan(feeds, now);
   return { periodic: awards !== 'full' && periodicDue(feeds, now), awards };
 }
+
+/**
+ * How many of the feeds already known a pass with this plan reads, for its "n of m" line: the slow sites
+ * never, the twice-weekly pages only on their night, the award pages as the plan says, and nothing turned
+ * off. Feeds not known yet (a first night, new top lists) are counted as they are read.
+ */
+export function plannedFeedCount(feeds: readonly PlannedFeed[], plan: NightPlan, reads: (feedKey: string) => boolean): number {
+  const periodic = new Set(periodicFeedKeys());
+  const prizes = plan.awards === 'full' ? null : new Set(plan.awards.map((prize) => prizeFeedKey(prize)));
+  return feeds.filter((feed) => {
+    const key = feed.feedKey;
+    if (!reads(key)) return false;
+    if (periodic.has(key)) return plan.periodic;
+    if (key.startsWith('gr:choice:')) return plan.awards === 'full';
+    if (key.startsWith('gr:award:')) return prizes === null || prizes.has(key);
+    return true;
+  }).length;
+}
