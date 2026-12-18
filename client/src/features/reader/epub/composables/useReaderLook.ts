@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import type { EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import { BOOK_STYLE_KEYS, hasBookStyleKeys, bookChangeSave } from '../lib/book-look'
+import { presetHeldKeys } from '../../comfort/lib/preset-records'
 import type { FoliateRenderer } from './useFoliate'
 import { READER_STATE_DEFAULTS, type ApplyReaderStateOptions, type ReaderState, type useReaderState } from './useReaderState'
 
@@ -94,12 +95,25 @@ export function useReaderLook(options: ReaderLookOptions) {
     }
     const delta = (bookSettings.bookDelta.value ?? {}) as Record<string, unknown>
     const bookStyles = Object.fromEntries(BOOK_STYLE_KEYS.filter((key) => delta[key] !== undefined).map((key) => [key, delta[key]]))
-    seedState({ ...READER_STATE_DEFAULTS, ...bookStyles, isDark: settings.isDark, themeName: settings.themeName })
+    seedState({ ...READER_STATE_DEFAULTS, ...presetStyles(), ...bookStyles, isDark: settings.isDark, themeName: settings.themeName })
+  }
+
+  /** On a book that keeps its formatting, a preset that is on still applies its own look, like a book change. */
+  function presetStyles(): Partial<ReaderState> {
+    const account = bookSettings.accountDefaults.value as EpubReaderSettings
+    const source = account as unknown as Record<string, unknown>
+    const keys = presetHeldKeys(account).filter((key) => Object.hasOwn(READER_STATE_DEFAULTS, key))
+    return Object.fromEntries(keys.map((key) => [key, source[key]])) as Partial<ReaderState>
+  }
+
+  /** The reader styles the book: the account says so, the book has its own look changes, or a preset is on. */
+  function readerStylesBook(): boolean {
+    return effective().overrideBookFormatting || hasBookStyleKeys(bookSettings.bookDelta.value) || Object.keys(presetStyles()).length > 0
   }
 
   /** On open, after the saved settings were loaded. */
   function loadSaved() {
-    shouldApplyStyles.value = effective().overrideBookFormatting || hasBookStyleKeys(bookSettings.bookDelta.value)
+    shouldApplyStyles.value = readerStylesBook()
     seedSaved()
   }
 
@@ -117,9 +131,26 @@ export function useReaderLook(options: ReaderLookOptions) {
   async function resetSettings() {
     const previousSpread = readerState.state.value.fixedLayoutSpread
     bookSettings.resetBookSettings()
-    shouldApplyStyles.value = effective().overrideBookFormatting
+    shouldApplyStyles.value = readerStylesBook()
     seedSaved()
     if (readerState.state.value.fixedLayoutSpread !== previousSpread) await options.reopen()
+  }
+
+  /**
+   * A change saved on the account from the open book (a preset): shown here at once, under whatever
+   * this book pins, the way the next book will open.
+   */
+  function applyAccountLook(patch: Partial<EpubReaderSettings>) {
+    bookSettings.updateDefaultSettings(patch)
+    shouldApplyStyles.value = readerStylesBook()
+    seedSaved()
+  }
+
+  /** Drops some of this book's own keys, so the book follows the account for them again. */
+  function forgetBookKeys(keys: string[]) {
+    bookSettings.updateBookSettings({}, keys)
+    shouldApplyStyles.value = readerStylesBook()
+    seedSaved()
   }
 
   /** Footer mode is saved on the book only when the reader changes it, never by opening the book. */
@@ -127,5 +158,5 @@ export function useReaderLook(options: ReaderLookOptions) {
     if (mode !== effective().footerDisplayMode) bookSettings.updateBookSettings({ footerDisplayMode: mode })
   }
 
-  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, resetSettings, saveFooterMode }
+  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, applyAccountLook, forgetBookKeys, resetSettings, saveFooterMode }
 }

@@ -144,6 +144,74 @@ export interface EpubComfortSettings {
   /** Characters per line; null = no limit beyond the page width. */
   maxLineChars: number | null;
   customThemes: CustomReaderTheme[];
+  /** Account defaults only, never on a book: what each preset changed, so turning it off gives it back. */
+  comfortPresetDyslexia: ComfortPresetRecord | null;
+  comfortPresetAdhd: ComfortPresetRecord | null;
+}
+
+export type ComfortPresetId = "dyslexia" | "adhd";
+
+export type ComfortPresetValue = string | number | boolean | null;
+
+/**
+ * What one preset changed in the account defaults: per key the value it replaced and the value it
+ * set, and when it was turned on relative to the other preset, so turning it off gives back exactly
+ * what it took.
+ */
+export interface ComfortPresetRecord {
+  order: number;
+  keys: Record<string, { before: ComfortPresetValue; set: ComfortPresetValue }>;
+}
+
+export const COMFORT_PRESET_RECORD_KEY = {
+  dyslexia: "comfortPresetDyslexia",
+  adhd: "comfortPresetAdhd",
+} as const satisfies Record<ComfortPresetId, string>;
+
+export const COMFORT_PRESET_RECORD_KEYS: readonly string[] = Object.values(COMFORT_PRESET_RECORD_KEY);
+
+/** Every setting a preset may change; a record naming any other key is refused. */
+export const COMFORT_PRESET_SETTING_KEYS = [
+  "fontFamily",
+  "fontWeight",
+  "fontStyle",
+  "fontSize",
+  "lineHeight",
+  "letterSpacing",
+  "wordSpacing",
+  "paragraphSpacing",
+  "justify",
+  "hyphenate",
+  "plainAlignment",
+  "maxLineChars",
+  "lineFocus",
+  "bionicReading",
+] as const;
+
+export const COMFORT_PRESET_ORDER_MAX = 1_000_000;
+
+function isPresetValue(value: unknown): boolean {
+  return (
+    value === null ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value)) ||
+    (typeof value === "string" && value.length <= FONT_FAMILY_MAX)
+  );
+}
+
+/** Shape check for a stored record; the server also checks each value against its key's own rule. */
+export function isComfortPresetRecord(value: unknown): value is ComfortPresetRecord {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const { order, keys, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length > 0) return false;
+  if (!Number.isInteger(order) || (order as number) < 1 || (order as number) > COMFORT_PRESET_ORDER_MAX) return false;
+  if (!keys || typeof keys !== "object" || Array.isArray(keys)) return false;
+  const allowed: readonly string[] = COMFORT_PRESET_SETTING_KEYS;
+  return Object.entries(keys).every(([key, entry]) => {
+    if (!allowed.includes(key) || !entry || typeof entry !== "object") return false;
+    const fields = Object.keys(entry);
+    return fields.length === 2 && "before" in entry && "set" in entry && isPresetValue(entry.before) && isPresetValue(entry.set);
+  });
 }
 
 export const EPUB_COMFORT_DEFAULTS: EpubComfortSettings = {
@@ -163,6 +231,8 @@ export const EPUB_COMFORT_DEFAULTS: EpubComfortSettings = {
   plainAlignment: false,
   maxLineChars: null,
   customThemes: [],
+  comfortPresetDyslexia: null,
+  comfortPresetAdhd: null,
 };
 
 export const EPUB_COMFORT_KEYS = Object.keys(EPUB_COMFORT_DEFAULTS) as (keyof EpubComfortSettings)[];

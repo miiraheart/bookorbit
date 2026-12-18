@@ -62,6 +62,8 @@ function mountComfort(contents: { index: number; doc: Document }[] = []) {
           mediaActiveClass: ref(null),
           redrawAnnotations: () => {},
           applyLook: () => {},
+          applyAccountLook: () => {},
+          forgetBookKeys: () => {},
           reapplyRenderer: () => {},
           goTo: () => undefined,
         })

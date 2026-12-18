@@ -36,8 +36,10 @@ describe('reader wording', () => {
   })
 
   it('names a preset in French with a sentence that agrees with any preset name', () => {
-    expect(FR.presets.applied).not.toMatch(/^\{name\} appliqué$/)
-    expect(FR.presets.applied).toContain('{name}')
-    expect(EN.presets.applied).toContain('{name}')
+    for (const key of ['turnedOn', 'turnedOff'] as const) {
+      expect(FR.presets[key]).not.toMatch(/^\{name\} (activé|désactivé)$/)
+      expect(FR.presets[key]).toContain('{name}')
+      expect(EN.presets[key]).toContain('{name}')
+    }
   })
 })

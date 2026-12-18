@@ -69,6 +69,11 @@ const props = defineProps<{
   comfort?: EpubComfortSettings
   /** Only books with narration show the read-along section. */
   hasReadAlong?: boolean
+  activePresets?: ComfortPresetId[]
+  presetPinnedKeys?: string[]
+  turnOffAids?: () => Promise<() => void>
+  lineLimitedByPage?: boolean
+  oldPresetImprint?: ComfortPresetId | null
 }>()
 
 const emit = defineEmits<{
@@ -78,6 +83,7 @@ const emit = defineEmits<{
   toggleToolbarPin: []
   updateComfort: [patch: Partial<EpubComfortSettings>]
   preset: [id: ComfortPresetId]
+  dropOldPreset: []
 }>()
 
 const COLUMN_MIN = 1
@@ -184,7 +190,11 @@ function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
   updateComfort({ customThemes })
 }
 
-function applyPreset(id: ComfortPresetId) {
+function dropOldPreset() {
+  emit('dropOldPreset')
+}
+
+function togglePreset(id: ComfortPresetId) {
   emit('preset', id)
 }
 
@@ -661,7 +671,19 @@ const stepperButtonClass =
         </div>
 
         <div v-if="comfort" class="border-b border-border px-4 py-3.5" data-testid="reader-comfort-settings">
-          <ComfortAidsSettings :comfort="comfort" :look="state" @update-comfort="updateComfort" @update-look="selectTheme" @preset="applyPreset" />
+          <ComfortAidsSettings
+            :comfort="comfort"
+            :look="state"
+            :active-presets="activePresets"
+            :preset-pinned-keys="presetPinnedKeys"
+            :turn-off-aids="turnOffAids"
+            :line-limited-by-page="lineLimitedByPage"
+            :old-preset-imprint="oldPresetImprint"
+            @drop-old-preset="dropOldPreset"
+            @update-comfort="updateComfort"
+            @update-look="selectTheme"
+            @preset="togglePreset"
+          />
         </div>
       </template>
 

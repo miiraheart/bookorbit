@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   CBX_SPREAD_GAP_MAX,
   CBX_SPREAD_GAP_MIN,
+  COMFORT_PRESET_RECORD_KEYS,
   CSS_FONT_WEIGHT_MAX,
   CSS_FONT_WEIGHT_MIN,
   EPUB_COMFORT_KEYS,
@@ -25,39 +26,43 @@ import { z } from 'zod';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
-import { EPUB_COMFORT_SCHEMA_SHAPE } from './reader-comfort.schema';
+import { comfortPresetRecordSchema, EPUB_COMFORT_SCHEMA_SHAPE } from './reader-comfort.schema';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
 import { orderedPatch, orderedPut, orderedReset, type OrderScope, type RequestClock } from './reader-settings-ordering';
 
 const VALID_FORMAT_GROUPS = Object.keys(READER_GROUP_DEFAULTS) as ReaderFormatGroup[];
 const VALID_FORMAT_GROUPS_SET = new Set(VALID_FORMAT_GROUPS);
 
+const EPUB_FIELDS = {
+  themeName: z.string().min(1),
+  isDark: z.boolean(),
+  fontFamily: z.string().min(1).max(FONT_FAMILY_MAX).regex(FONT_FAMILY_PATTERN).nullable(),
+  fontWeight: z.number().int().min(CSS_FONT_WEIGHT_MIN).max(CSS_FONT_WEIGHT_MAX),
+  fontStyle: z.enum(['normal', 'italic']),
+  fontSize: z.number().min(EPUB_FONT_SIZE_MIN).max(EPUB_FONT_SIZE_MAX),
+  lineHeight: z.number().min(0.8).max(3),
+  paragraphSpacing: z.number().min(EPUB_PARAGRAPH_SPACING_MIN).max(EPUB_PARAGRAPH_SPACING_MAX),
+  letterSpacing: z.number().min(EPUB_LETTER_SPACING_MIN).max(EPUB_LETTER_SPACING_MAX).nullable(),
+  wordSpacing: z.number().min(EPUB_WORD_SPACING_MIN).max(EPUB_WORD_SPACING_MAX).nullable(),
+  textIndent: z.number().min(EPUB_TEXT_INDENT_MIN).max(EPUB_TEXT_INDENT_MAX).nullable(),
+  maxColumnCount: z.number().int().min(1).max(10),
+  gap: z.number().min(0).max(0.5),
+  maxInlineSize: z.number().int().min(400).max(1600),
+  maxBlockSize: z.number().int().min(600).max(2400),
+  justify: z.boolean(),
+  hyphenate: z.boolean(),
+  flow: z.enum(['paginated', 'scrolled']),
+  overrideBookFormatting: z.boolean(),
+  footerDisplayMode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  fixedLayoutSpread: z.enum(['auto', 'none']),
+  pageChosen: z.literal(true).optional(),
+  ...EPUB_COMFORT_SCHEMA_SHAPE,
+};
+
+const COMFORT_PRESET_RECORD_SCHEMA = comfortPresetRecordSchema(EPUB_FIELDS);
+
 const EPUB_SETTINGS_SCHEMA = z
-  .object({
-    themeName: z.string().min(1),
-    isDark: z.boolean(),
-    fontFamily: z.string().min(1).max(FONT_FAMILY_MAX).regex(FONT_FAMILY_PATTERN).nullable(),
-    fontWeight: z.number().int().min(CSS_FONT_WEIGHT_MIN).max(CSS_FONT_WEIGHT_MAX),
-    fontStyle: z.enum(['normal', 'italic']),
-    fontSize: z.number().min(EPUB_FONT_SIZE_MIN).max(EPUB_FONT_SIZE_MAX),
-    lineHeight: z.number().min(0.8).max(3),
-    paragraphSpacing: z.number().min(EPUB_PARAGRAPH_SPACING_MIN).max(EPUB_PARAGRAPH_SPACING_MAX),
-    letterSpacing: z.number().min(EPUB_LETTER_SPACING_MIN).max(EPUB_LETTER_SPACING_MAX).nullable(),
-    wordSpacing: z.number().min(EPUB_WORD_SPACING_MIN).max(EPUB_WORD_SPACING_MAX).nullable(),
-    textIndent: z.number().min(EPUB_TEXT_INDENT_MIN).max(EPUB_TEXT_INDENT_MAX).nullable(),
-    maxColumnCount: z.number().int().min(1).max(10),
-    gap: z.number().min(0).max(0.5),
-    maxInlineSize: z.number().int().min(400).max(1600),
-    maxBlockSize: z.number().int().min(600).max(2400),
-    justify: z.boolean(),
-    hyphenate: z.boolean(),
-    flow: z.enum(['paginated', 'scrolled']),
-    overrideBookFormatting: z.boolean(),
-    footerDisplayMode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
-    fixedLayoutSpread: z.enum(['auto', 'none']),
-    pageChosen: z.literal(true).optional(),
-    ...EPUB_COMFORT_SCHEMA_SHAPE,
-  })
+  .object({ ...EPUB_FIELDS, comfortPresetDyslexia: COMFORT_PRESET_RECORD_SCHEMA, comfortPresetAdhd: COMFORT_PRESET_RECORD_SCHEMA })
   .strict();
 
 const PDF_SETTINGS_SCHEMA = z
@@ -196,6 +201,14 @@ export class ReaderPreferencesService {
     return [...new Set(keys)];
   }
 
+  /** Preset records describe the account defaults; on a book they would describe nothing. */
+  private refuseAccountOnlyKeys(keys: string[]) {
+    const accountOnly = keys.filter((key) => COMFORT_PRESET_RECORD_KEYS.includes(key));
+    if (accountOnly.length > 0) {
+      throw new BadRequestException(`Reader settings key kept on the account only, not on a book: ${accountOnly.join(', ')}`);
+    }
+  }
+
   async getPreference(user: RequestUser, bookFileId: number) {
     await this.bookService.verifyFileAccess(bookFileId, user);
     return this.repo.findPreference(user.id, bookFileId);
@@ -218,6 +231,7 @@ export class ReaderPreferencesService {
   }
 
   async upsertPreference(user: RequestUser, bookFileId: number, settings: Record<string, unknown>, request: RequestClock) {
+    this.refuseAccountOnlyKeys(Object.keys(settings));
     const formatGroup = await this.bookScope(user, bookFileId);
     const validatedSettings = this.validatePartialSettings(formatGroup, settings);
     await this.repo.savePreferenceInOrder(user.id, bookFileId, (stored) => orderedPut(stored, validatedSettings, request, BOOK_SCOPE));
@@ -232,6 +246,7 @@ export class ReaderPreferencesService {
     const formatGroup = await this.bookScope(user, bookFileId);
     const { set, unset } = change;
 
+    this.refuseAccountOnlyKeys([...Object.keys(set ?? {}), ...(unset ?? [])]);
     const hasSet = !!set && Object.keys(set).length > 0;
     const hasUnset = !!unset && unset.length > 0;
     if (!hasSet && !hasUnset) {

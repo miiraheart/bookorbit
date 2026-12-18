@@ -1,4 +1,4 @@
-import { findComfortFont, type ComfortFont } from '@bookorbit/types'
+import { EPUB_FONT_SIZE_MAX, findComfortFont, type ComfortFont, type ComfortPresetId } from '@bookorbit/types'
 
 /**
  * Keys that replace the book's own typography or layout. A book delta holding one of them is shown
@@ -69,4 +69,60 @@ export function oldPresetPageKeys(delta: Record<string, unknown> | null | undefi
   const font = findComfortFont(typeof delta.fontFamily === 'string' ? delta.fontFamily : null)?.id
   const imprint = OLD_PRESET_IMPRINTS.find((preset) => preset.themeName === delta.themeName && preset.font === font)
   return imprint ? ['themeName', 'isDark'] : []
+}
+
+type ImprintValue = (value: unknown) => boolean
+
+const exactly =
+  (...allowed: unknown[]): ImprintValue =>
+  (value) =>
+    allowed.includes(value)
+const comfortFont =
+  (id: ComfortFont['id']): ImprintValue =>
+  (value) =>
+    typeof value === 'string' && findComfortFont(value)?.id === id
+
+/**
+ * The look the Dyslexia and ADHD presets saved on a book before they moved to the account (every
+ * version in the history of comfort/lib/presets.ts). Dyslexia's text size was the reader's own, raised
+ * to at least 20; its word spacing was 0.2 before 14 Dec 2026 and 0.15 since.
+ */
+const OLD_PRESET_LOOKS: { preset: ComfortPresetId; keys: Record<string, ImprintValue> }[] = [
+  {
+    preset: 'dyslexia',
+    keys: {
+      fontFamily: comfortFont('opendyslexic'),
+      fontWeight: exactly(400),
+      fontStyle: exactly('normal'),
+      fontSize: (value) => typeof value === 'number' && value >= 20 && value <= EPUB_FONT_SIZE_MAX,
+      lineHeight: exactly(1.8),
+      letterSpacing: exactly(0.05),
+      wordSpacing: exactly(0.2, 0.15),
+      paragraphSpacing: exactly(1),
+      justify: exactly(false),
+      hyphenate: exactly(false),
+    },
+  },
+  {
+    preset: 'adhd',
+    keys: {
+      fontFamily: comfortFont('atkinson-next'),
+      fontWeight: exactly(400),
+      fontStyle: exactly('normal'),
+      lineHeight: exactly(1.7),
+      justify: exactly(false),
+    },
+  },
+]
+
+/**
+ * A book delta that still holds every value an old preset saved there, unchanged. Its keys include the
+ * old page keys, so dropping them all at once cannot leave a cream page that then counts as chosen.
+ * A reader can pick the same values by hand, so this is offered to her, never applied silently.
+ */
+export function oldPresetImprint(delta: Record<string, unknown> | null | undefined): { preset: ComfortPresetId; keys: string[] } | null {
+  if (!delta) return null
+  const match = OLD_PRESET_LOOKS.find((look) => Object.entries(look.keys).every(([key, test]) => test(delta[key])))
+  if (!match) return null
+  return { preset: match.preset, keys: [...Object.keys(match.keys), ...oldPresetPageKeys(delta)] }
 }

@@ -31,7 +31,8 @@ const readerSettingsMock = vi.hoisted(() => ({
     } as EpubReaderSettings,
   },
   load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-  update: vi.fn<() => void>(),
+  refresh: vi.fn<(reportFailure?: boolean) => Promise<void>>().mockResolvedValue(undefined),
+  update: vi.fn<(patch: Partial<EpubReaderSettings>) => void>(),
   reset: vi.fn<() => void>(),
 }))
 
@@ -65,6 +66,59 @@ describe('EbookSettings', () => {
     readerSettingsMock.effective.value.textIndent = null
     customFontsMock.cssFamilyAvailable.mockReturnValue(true)
     customFontsMock.fetchAllFonts.mockResolvedValue(undefined)
+  })
+
+  it('turns a preset on for the account from the settings page, after reading the latest copy', async () => {
+    const wrapper = mount(EbookSettings)
+    await flushPromises()
+    await wrapper.get('[data-preset="dyslexia"]').trigger('click')
+    await flushPromises()
+    expect(readerSettingsMock.refresh).toHaveBeenCalledWith(false)
+    expect(readerSettingsMock.refresh.mock.invocationCallOrder[0]!).toBeLessThan(readerSettingsMock.update.mock.invocationCallOrder[0]!)
+    const patch = readerSettingsMock.update.mock.calls[0]![0]
+    expect(patch).toMatchObject({
+      lineHeight: 1.8,
+      plainAlignment: true,
+      comfortPresetDyslexia: { order: 1, keys: { lineHeight: { before: 1.5, set: 1.8 } } },
+    })
+  })
+
+  it('keeps the custom page colours through a reset of the settings', async () => {
+    const before = { ...readerSettingsMock.effective.value }
+    const calm = { id: 'calm-1', name: 'Calm', bg: '#f4efe4', fg: '#2b2620', link: '#1f5f8b', highlight: '#ffd54f' }
+    readerSettingsMock.effective.value = { ...before, customThemes: [calm] } as EpubReaderSettings
+    readerSettingsMock.reset.mockImplementation(() => {
+      readerSettingsMock.effective.value = { ...before }
+    })
+    const wrapper = mount(EbookSettings)
+    await flushPromises()
+    await wrapper.get('[data-testid="settings-reset-action"] button').trigger('click')
+    await flushPromises()
+    expect(readerSettingsMock.reset).toHaveBeenCalledTimes(1)
+    expect(readerSettingsMock.update).toHaveBeenCalledWith(expect.objectContaining({ customThemes: [calm] }))
+    readerSettingsMock.effective.value = before
+  })
+
+  it('keeps the presets that were on through a reset of the settings', async () => {
+    const before = { ...readerSettingsMock.effective.value }
+    readerSettingsMock.effective.value = {
+      ...before,
+      lineFocus: true,
+      bionicReading: true,
+      comfortPresetAdhd: { order: 1, keys: { lineFocus: { before: false, set: true }, bionicReading: { before: false, set: true } } },
+    } as EpubReaderSettings
+    readerSettingsMock.reset.mockImplementation(() => {
+      readerSettingsMock.effective.value = { ...before }
+    })
+    const wrapper = mount(EbookSettings)
+    await flushPromises()
+    await wrapper.get('[data-testid="settings-reset-action"] button').trigger('click')
+    await flushPromises()
+    expect(readerSettingsMock.reset).toHaveBeenCalledTimes(1)
+    expect(readerSettingsMock.update).toHaveBeenCalledWith(
+      expect.objectContaining({ lineFocus: true, bionicReading: true, comfortPresetAdhd: expect.objectContaining({ order: 1 }) }),
+    )
+    readerSettingsMock.effective.value = before
   })
 
   it('places one reset action at the end of the settings form', async () => {

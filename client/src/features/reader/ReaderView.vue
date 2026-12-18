@@ -1007,6 +1007,8 @@ const readerComfort = useReaderComfort({
   mediaActiveClass,
   redrawAnnotations,
   applyLook: (partial) => void applyUpdate(partial),
+  applyAccountLook: look.applyAccountLook,
+  forgetBookKeys: look.forgetBookKeys,
   reapplyRenderer,
   goTo: (target) => goTo(target),
   speech: {
@@ -1198,6 +1200,12 @@ async function reopenEpubAtCurrentLocation() {
   })
   setChapters(getChapters())
   sectionFractions.value = getSectionFractions()
+}
+
+/** The footer follows a reset too: the book's own footer mode goes with its other changes. */
+async function handleResetSettings() {
+  await resetSettings()
+  footerMode.value = (bookSettings.effective.value as EpubReaderSettings).footerDisplayMode
 }
 
 watch(
@@ -1476,11 +1484,17 @@ onUnmounted(() => {
             :toolbar-pinned-by-default="toolbarPinnedByDefault"
             :toolbar-pinned="isPinned"
             :comfort="readerComfort.comfort.value"
+            :active-presets="readerComfort.activePresets.value"
+            :preset-pinned-keys="readerComfort.presetPinnedKeys.value"
+            :turn-off-aids="readerComfort.turnOffAids"
+            :line-limited-by-page="readerComfort.lineLimitedByPage.value"
+            :old-preset-imprint="readerComfort.oldPresetImprint.value"
+            @drop-old-preset="readerComfort.dropOldPreset"
             :has-read-along="isMediaOverlayAvailable"
             @update-comfort="readerComfort.updateComfort"
-            @preset="readerComfort.applyPreset"
+            @preset="readerComfort.togglePreset"
             @update="applyUpdate"
-            @reset="resetSettings"
+            @reset="handleResetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"
             @toggle-toolbar-pin="togglePinned"
           />

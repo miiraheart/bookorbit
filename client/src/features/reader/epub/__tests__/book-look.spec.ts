@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COMFORT_FONTS } from '@bookorbit/types'
 import { activeSpacingPreset, comfortPreset } from '../../comfort/lib/presets'
-import { hasBookStyleKeys, oldPresetPageKeys } from '../lib/book-look'
+import { hasBookStyleKeys, oldPresetImprint, oldPresetPageKeys } from '../lib/book-look'
 
 const stack = (id: string) => COMFORT_FONTS.find((font) => font.id === id)!.stack
 
@@ -32,6 +32,45 @@ describe('page keys an old preset left on a book', () => {
     ['the imprint marked as picked by the reader', { themeName: 'cream', isDark: false, fontFamily: stack('opendyslexic'), pageChosen: true }],
   ])('leaves %s alone, as the reader may have chosen it', (_label, delta) => {
     expect(oldPresetPageKeys(delta)).toEqual([])
+  })
+})
+
+describe('look an old preset saved on a book', () => {
+  const dyslexiaLook = {
+    fontFamily: stack('opendyslexic'),
+    fontWeight: 400,
+    fontStyle: 'normal',
+    fontSize: 22,
+    lineHeight: 1.8,
+    letterSpacing: 0.05,
+    wordSpacing: 0.15,
+    paragraphSpacing: 1,
+    justify: false,
+    hyphenate: false,
+  }
+  const adhdLook = { fontFamily: stack('atkinson-next'), fontWeight: 400, fontStyle: 'normal', lineHeight: 1.7, justify: false }
+
+  it("finds each version of the old Dyslexia preset, with its page, and leaves the reader's other keys out", () => {
+    expect(oldPresetImprint({ ...dyslexiaLook, footerDisplayMode: 1 })).toEqual({ preset: 'dyslexia', keys: Object.keys(dyslexiaLook) })
+    expect(oldPresetImprint({ ...dyslexiaLook, wordSpacing: 0.2 })?.preset).toBe('dyslexia')
+    expect(oldPresetImprint({ ...dyslexiaLook, wordSpacing: 0.2, themeName: 'cream', isDark: false })).toEqual({
+      preset: 'dyslexia',
+      keys: [...Object.keys(dyslexiaLook), 'themeName', 'isDark'],
+    })
+  })
+
+  it('finds the old ADHD preset', () => {
+    expect(oldPresetImprint({ ...adhdLook, maxColumnCount: 1 })).toEqual({ preset: 'adhd', keys: Object.keys(adhdLook) })
+  })
+
+  it.each([
+    ['a value changed since', { ...dyslexiaLook, lineHeight: 2 }],
+    ['a value missing', { ...adhdLook, justify: undefined }],
+    ['a text size below the preset minimum', { ...dyslexiaLook, fontSize: 18 }],
+    ['another font', { ...adhdLook, fontFamily: 'Georgia, serif' }],
+    ['nothing saved', null],
+  ])('finds nothing with %s', (_label, delta) => {
+    expect(oldPresetImprint(delta as Record<string, unknown> | null)).toBeNull()
   })
 })
 

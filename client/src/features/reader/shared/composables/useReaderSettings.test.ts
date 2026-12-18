@@ -73,6 +73,13 @@ describe('useReaderSettings - load() with no localStorage', () => {
 })
 
 describe('useReaderSettings - load() with valid localStorage epub delta', () => {
+  it('does not offer a reset for the page-choice mark alone, which the book does not show', async () => {
+    localStorage.setItem(BOOK_KEY, JSON.stringify({ pageChosen: true }))
+    const marked = useReaderSettings(BOOK_FILE_ID, 'epub')
+    await marked.load()
+    expect(marked.isCustomized.value).toBe(false)
+  })
+
   it('sets bookDelta from localStorage and marks isCustomized', async () => {
     const delta = { fontSize: 20, isDark: true }
     localStorage.setItem(BOOK_KEY, JSON.stringify(delta))

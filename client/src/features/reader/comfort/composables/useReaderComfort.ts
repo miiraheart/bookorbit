@@ -1,7 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import type { EpubComfortSettings, EpubReaderSettings } from '@bookorbit/types'
+import { COMFORT_PRESET_SETTING_KEYS, type EpubComfortSettings, type EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import type { ApplyReaderStateOptions, ReaderState, useReaderState } from '../../epub/composables/useReaderState'
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
@@ -10,9 +10,10 @@ import { MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from '../../media-overlay/lib/medi
 import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
 import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
-import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
-import { comfortPreset, type ComfortPresetId } from '../lib/presets'
+import { inlineSizeForLine, measureLineWidth, pageWidthLimitsLine, type InlineSizeForLineInput } from '../lib/line-length'
+import { oldPresetImprint as findOldPresetImprint } from '../../epub/lib/book-look'
 import { useComfortI18n } from '../i18n'
+import { useComfortPresets } from './useComfortPresets'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
@@ -35,6 +36,10 @@ export interface ReaderComfortOptions {
   mediaActiveClass: Readonly<Ref<string | null>>
   /** Saves a look change on the book, as the settings panel does. */
   applyLook: (partial: Partial<ReaderState>) => void
+  /** Saves a change on the account and shows it on the open book (a preset). */
+  applyAccountLook: (patch: Partial<EpubReaderSettings>) => void
+  /** Drops some of the open book's own keys, so it follows the account for them. */
+  forgetBookKeys: (keys: string[]) => void
   /** Draws the saved highlights again after the chapter text was rewrapped. */
   redrawAnnotations: () => void
   /** Lays the renderer out again with `rendererOptions()`. */
@@ -52,7 +57,6 @@ const RATE_SAVE_DELAY_MS = 800
 /** Read-along and reading-comfort wiring for the EPUB reader. */
 export function useReaderComfort(options: ReaderComfortOptions) {
   const { readerState, mediaOverlay } = options
-  const { ct } = useComfortI18n()
 
   const comfort = computed(() => pickComfort(options.bookSettings.effective.value as EpubReaderSettings))
   /** A fixed-layout book hides the switches of the aids that reflow text, so none of them applies there. */
@@ -99,19 +103,22 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     const measured = (doc ? measureLineWidth(doc, chars) : null) ?? chars * AVERAGE_CHARACTER_EM * readerState.state.value.fontSize
     if (lineWidth.value === null || Math.abs(measured - lineWidth.value) >= 1) lineWidth.value = measured
   }
-  const lineCap = computed(() => {
+  const lineInput = computed<InlineSizeForLineInput | undefined>(() => {
     if (lineWidth.value === null || activeComfort.value.maxLineChars === null) return undefined
     const columns = height.value > width.value ? 1 : columnCap.value
     const gap = options.shouldApplyStyles.value ? readerState.state.value.gap : FOLIATE_DEFAULT_GAP
-    return inlineSizeForLine({
+    return {
       lineWidth: lineWidth.value,
       flow: rendererFlow.value,
       columns,
       gap,
       hostWidth: width.value,
       pageCap: readerState.state.value.maxInlineSize,
-    })
+    }
   })
+  const lineCap = computed(() => (lineInput.value ? inlineSizeForLine(lineInput.value) : undefined))
+  /** The line limit is not reached because of the page width setting, which the reader can widen. */
+  const lineLimitedByPage = computed(() => (lineInput.value ? pageWidthLimitsLine(lineInput.value) : false))
 
   function rendererOptions(): ApplyReaderStateOptions {
     return {
@@ -260,12 +267,24 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     aids.onRelocate(range)
   }
 
-  function applyPreset(id: ComfortPresetId) {
-    const preset = comfortPreset(id, readerState.state.value)
-    options.applyLook(preset.look as Partial<ReaderState>)
-    updateComfort(preset.comfort)
-    toast.success(ct('presets.applied', { name: ct(id === 'dyslexia' ? 'presets.dyslexia' : 'presets.adhd') }))
+  const presets = useComfortPresets({
+    current: () => options.bookSettings.accountDefaults.value as EpubReaderSettings,
+    refresh: options.bookSettings.refreshDefaults,
+    write: options.applyAccountLook,
+  })
+  const { ct } = useComfortI18n()
+  const oldImprint = computed(() => findOldPresetImprint(options.bookSettings.bookDelta.value as Record<string, unknown> | null))
+  const oldPresetImprint = computed(() => oldImprint.value?.preset ?? null)
+
+  function dropOldPreset() {
+    const imprint = oldImprint.value
+    if (!imprint) return
+    options.forgetBookKeys(imprint.keys)
+    toast.success(ct('presets.bookFollowsAccount'))
   }
+
+  const presetKeys: readonly string[] = COMFORT_PRESET_SETTING_KEYS
+  const presetPinnedKeys = computed(() => Object.keys(options.bookSettings.bookDelta.value ?? {}).filter((key) => presetKeys.includes(key)))
 
   const lyricsActive = computed(() => mediaOverlay.isActive.value && comfort.value.readAlongLyrics && !options.isFixedLayout.value)
   const showBackToNarration = computed(() => follow.paused.value && following() && !lyricsActive.value)
@@ -279,7 +298,13 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       isFixedLayout: options.isFixedLayout,
       updateLook: options.applyLook,
       updateComfort,
-      applyPreset,
+      activePresets: presets.active,
+      presetPinnedKeys,
+      togglePreset: presets.toggle,
+      turnOffAids: presets.turnOffAids,
+      lineLimitedByPage,
+      oldPresetImprint,
+      dropOldPreset,
     })
   })
   onUnmounted(() => {
@@ -293,7 +318,13 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   return {
     comfort,
     updateComfort,
-    applyPreset,
+    activePresets: presets.active,
+    presetPinnedKeys,
+    togglePreset: presets.toggle,
+    turnOffAids: presets.turnOffAids,
+    lineLimitedByPage,
+    oldPresetImprint,
+    dropOldPreset,
     rendererFlow,
     rendererOptions,
     beforeNarration,

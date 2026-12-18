@@ -1,7 +1,6 @@
 import { shallowRef, type ComputedRef, type Ref } from 'vue'
-import type { EpubComfortSettings } from '@bookorbit/types'
+import type { ComfortPresetId, EpubComfortSettings } from '@bookorbit/types'
 import type { ReaderState } from '../../epub/composables/useReaderState'
-import type { ComfortPresetId } from '../lib/presets'
 
 /**
  * What the open EPUB reader lends the read-along mini player, which lives in the app shell and
@@ -13,7 +12,13 @@ export interface ReaderDisplayController {
   isFixedLayout: Ref<boolean>
   updateLook: (patch: Partial<ReaderState>) => void
   updateComfort: (patch: Partial<EpubComfortSettings>) => void
-  applyPreset: (id: ComfortPresetId) => void
+  activePresets: ComputedRef<ComfortPresetId[]>
+  presetPinnedKeys: ComputedRef<string[]>
+  togglePreset: (id: ComfortPresetId) => Promise<void>
+  turnOffAids: () => Promise<() => void>
+  lineLimitedByPage: ComputedRef<boolean>
+  oldPresetImprint: ComputedRef<ComfortPresetId | null>
+  dropOldPreset: () => void
 }
 
 const controller = shallowRef<ReaderDisplayController | null>(null)

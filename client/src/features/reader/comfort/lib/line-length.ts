@@ -92,3 +92,13 @@ export function inlineSizeForLine({ lineWidth, flow, columns, gap, hostWidth, pa
     shown = divisor
   }
 }
+
+/**
+ * True when the page width setting keeps text columns narrower than the character limit asks and a
+ * wider page would fit on this screen; when the screen is what limits them, widening does nothing.
+ */
+export function pageWidthLimitsLine(input: InlineSizeForLineInput): boolean {
+  const room = input.hostWidth * (1 - input.gap)
+  if (!(input.pageCap < room)) return false
+  return inlineSizeForLine({ ...input, pageCap: room }) > inlineSizeForLine(input)
+}

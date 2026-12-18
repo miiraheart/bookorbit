@@ -168,3 +168,67 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     expect(fake.repo.saveDefaultInOrder).not.toHaveBeenCalled();
   });
 });
+
+describe('ReaderPreferencesService comfort preset records', () => {
+  let service: ReaderPreferencesService;
+  let fake: ReturnType<typeof fakeReaderPreferencesRepository>;
+
+  const dyslexia = {
+    order: 1,
+    keys: {
+      fontFamily: { before: null, set: 'OpenDyslexic, sans-serif' },
+      lineHeight: { before: 1.5, set: 1.8 },
+      plainAlignment: { before: false, set: true },
+      maxLineChars: { before: null, set: 65 },
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    books.verifyFileAccess.mockResolvedValue({ format: 'epub' });
+    fake = fakeReaderPreferencesRepository(() => AT.now - 60_000);
+    service = new ReaderPreferencesService(fake.repo as unknown as ReaderPreferencesRepository, books as unknown as BookService);
+  });
+
+  it('saves a record with the values it describes in one account patch', async () => {
+    const set = { comfortPresetDyslexia: dyslexia, fontFamily: 'OpenDyslexic, sans-serif', lineHeight: 1.8, plainAlignment: true, maxLineChars: 65 };
+    await service.patchDefault(user.id, 'epub', { set }, AT);
+    expect(fake.defaultSettings(3, 'epub')).toMatchObject(set);
+  });
+
+  it('removes a record by saving null, and keeps both records when an older client sends a full object without them', async () => {
+    await service.patchDefault(
+      user.id,
+      'epub',
+      { set: { comfortPresetDyslexia: dyslexia, comfortPresetAdhd: { order: 2, keys: { lineFocus: { before: false, set: true } } } } },
+      AT,
+    );
+    await service.patchDefault(user.id, 'epub', { set: { comfortPresetAdhd: null } }, { now: AT.now + 1 });
+    expect(fake.defaultSettings(3, 'epub')).toMatchObject({ comfortPresetDyslexia: dyslexia, comfortPresetAdhd: null });
+
+    const legacy: Record<string, unknown> = { ...EPUB_READER_DEFAULTS, fontSize: 22 };
+    for (const key of Object.keys(EPUB_COMFORT_DEFAULTS)) delete legacy[key];
+    await service.upsertDefault(user.id, 'epub', legacy, { now: AT.now + 2 });
+    expect(fake.defaultSettings(3, 'epub')).toMatchObject({ fontSize: 22, comfortPresetDyslexia: dyslexia });
+  });
+
+  it('refuses a record on a book, in a patch, an unset or a full save', async () => {
+    await expect(service.patchPreference(user, 5, { set: { comfortPresetDyslexia: dyslexia } }, AT)).rejects.toThrow(/account/);
+    await expect(service.patchPreference(user, 5, { unset: ['comfortPresetAdhd'] }, AT)).rejects.toThrow(/account/);
+    await expect(service.upsertPreference(user, 5, { fontSize: 20, comfortPresetAdhd: null }, AT)).rejects.toThrow(/account/);
+    expect(fake.repo.savePreferenceInOrder).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a key no preset sets', { ...dyslexia, keys: { themeName: { before: 'default', set: 'sepia' } } }],
+    ["a value that breaks the key's own rule", { ...dyslexia, keys: { fontFamily: { before: null, set: 'x;}body{' } } }],
+    ['a missing previous value', { ...dyslexia, keys: { lineHeight: { set: 1.8 } } }],
+    ['an extra field', { ...dyslexia, note: 'x' }],
+    ['an order below one', { ...dyslexia, order: 0 }],
+    ['an order that is not whole', { ...dyslexia, order: 1.5 }],
+  ])('refuses a record with %s', async (_label, record) => {
+    const saving = service.patchDefault(user.id, 'epub', { set: { comfortPresetDyslexia: record } }, AT);
+    await expect(saving).rejects.toBeInstanceOf(BadRequestException);
+    expect(fake.repo.saveDefaultInOrder).not.toHaveBeenCalled();
+  });
+});

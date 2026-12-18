@@ -76,6 +76,30 @@ function sendLeftovers(account: Account) {
   if (account.sync) sendLeftoverReaderSettings(readerSettingsStorage(account.id, account.sync))
 }
 
+/**
+ * Brings the account defaults up to date: this device's copy and, with sync on, the server's. Returns
+ * the copy to show, or undefined when the account changed meanwhile; `failed` when the server could
+ * not be read. Never throws.
+ */
+async function pullDefaults(
+  group: ReaderFormatGroup,
+  copy: ReturnType<typeof defaultsScope>,
+  account: Account,
+  sameAccount: () => () => boolean,
+  current: () => ReaderSettings | null,
+): Promise<{ value: ReaderSettings | null; failed: boolean } | undefined> {
+  if (!account.sync) return { value: copy.readLocal(), failed: false }
+  const stillSignedIn = sameAccount()
+  sendLeftovers(account)
+  await copy.sendPending()
+  if (!stillSignedIn()) return undefined
+  const mark = copy.mark()
+  const all = await readRemote(DEFAULTS_PATH)
+  if (!stillSignedIn()) return undefined
+  if (!all) return { value: current(), failed: true }
+  return { value: copy.reconcile(all.data[group] ?? null, current(), mark), failed: false }
+}
+
 // -- Per-book settings (used inside the reader) --
 
 export function useReaderSettings(bookFileId: number, format: string) {
@@ -104,9 +128,20 @@ export function useReaderSettings(bookFileId: number, format: string) {
       }) as ReaderSettings,
   )
 
+  /** The account defaults alone, built-in values underneath: what a preset reads and replaces. */
+  const accountDefaults = computed<ReaderSettings>(
+    () => ({ ...(READER_GROUP_DEFAULTS[group] as ReaderSettings), ...(defaultSettings.value ?? undefined) }) as ReaderSettings,
+  )
+
+  /** The book's own keys the reader shows: an old preset page and the page-choice mark are not among them. */
+  function shownKeys(value: Partial<ReaderSettings> | null): string[] {
+    if (group !== 'epub') return Object.keys(value ?? {})
+    return Object.keys(withoutOldPresetPage(value) ?? {}).filter((key) => key !== 'pageChosen')
+  }
+
   function setBookDelta(value: Partial<ReaderSettings> | null) {
     bookDelta.value = value
-    isCustomized.value = value !== null && Object.keys(value).length > 0
+    isCustomized.value = shownKeys(value).length > 0
   }
 
   const follow = serverCopies()
@@ -172,8 +207,15 @@ export function useReaderSettings(bookFileId: number, format: string) {
     defaults().clear(syncEnabled.value)
   }
 
+  /** Before a change worked out from the account defaults (a preset), so it starts from the latest copy. */
+  async function refreshDefaults() {
+    const pulled = await pullDefaults(group, defaults(), account(), sameAccount, () => defaultSettings.value)
+    if (pulled) defaultSettings.value = pulled.value
+  }
+
   return {
     effective,
+    accountDefaults,
     bookDelta,
     isCustomized,
     load,
@@ -182,6 +224,7 @@ export function useReaderSettings(bookFileId: number, format: string) {
     updateDefaultSettings,
     updateAccountSettings,
     resetDefaultSettings,
+    refreshDefaults,
   }
 }
 
@@ -205,19 +248,18 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
     const copy = scope()
     settings.value = copy.readLocal() as T | null
     follow([copy.onServerCopy((value) => (settings.value = value as T | null))])
-    if (!syncEnabled.value) return
-    const stillSignedIn = sameAccount()
-    sendLeftovers(account())
-    await copy.sendPending()
-    if (!stillSignedIn()) return
-    const mark = copy.mark()
-    const all = await readRemote(DEFAULTS_PATH)
-    if (!stillSignedIn()) return
-    if (!all) {
-      reportLoadFailure()
+    await refresh()
+  }
+
+  /** Brings the page up to date with the latest copy; also before a preset is worked out. */
+  async function refresh(reportFailure = true) {
+    const pulled = await pullDefaults(group, scope(), account(), sameAccount, () => settings.value)
+    if (!pulled) return
+    if (pulled.failed) {
+      if (reportFailure) reportLoadFailure()
       return
     }
-    settings.value = copy.reconcile(all.data[group] ?? null, settings.value, mark) as T | null
+    settings.value = pulled.value as T | null
   }
 
   function update(patch: Partial<T>) {
@@ -232,5 +274,5 @@ export function useReaderDefaultSettings<T extends ReaderSettings>(format: strin
     toast.success(i18n.global.t('reader.toast.settingsReset'))
   }
 
-  return { effective, load, update, reset }
+  return { effective, load, refresh, update, reset }
 }

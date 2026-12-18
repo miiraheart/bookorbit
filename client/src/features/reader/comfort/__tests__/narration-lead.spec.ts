@@ -238,6 +238,8 @@ describe('aids following the voice', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => {},
             goTo: () => undefined,
             speech,
@@ -410,6 +412,8 @@ describe('ruler veil on a book that keeps its own colours', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => {},
             goTo: () => undefined,
           })
@@ -466,6 +470,8 @@ describe('ruler veil on a book that keeps its own colours', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => {},
             goTo: () => undefined,
           })

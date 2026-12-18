@@ -116,6 +116,8 @@ describe('line length limit reaches the renderer', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => readerState.applyToRenderer(renderer, api.rendererOptions()),
             goTo: () => undefined,
           })
@@ -178,6 +180,8 @@ describe('line length limit reaches the renderer', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => readerState.applyToRenderer(renderer, api.rendererOptions()),
             goTo: () => undefined,
           })
