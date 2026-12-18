@@ -46,6 +46,7 @@ import { StoryGuidesRepository } from './story-guides.repository';
 import { StoryGuidesService } from './story-guides.service';
 import { StoryTextRepository } from './story-text.repository';
 import { StoryTextService } from './story-text.service';
+import { StoryTextModule } from './text/story-text.module';
 import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types';
 
 /**
@@ -62,6 +63,7 @@ import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types
     LibraryModule,
     NotificationModule,
     UserModule,
+    StoryTextModule,
     AiJobsModule.register({ imports: [AiModule], ports: AI_JOBS_PORTS_PROVIDER }),
   ],
   controllers: [
