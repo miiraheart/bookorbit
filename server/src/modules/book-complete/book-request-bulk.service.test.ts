@@ -559,6 +559,26 @@ describe('BookRequestBulkService', () => {
     await expect(service.getBatch(batch.id, { id: 8 } as never)).rejects.toThrow('not found');
   });
 
+  it("reads each request's status now with the batch, so the sheet never shows a request as still asked once it moved on", async () => {
+    const { service, items, repository } = setup();
+    service.kick = () => null;
+    const batch = await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    items[0]!.status = 'done';
+    items[0]!.halves = [
+      { mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 500, requestVisible: true, bookId: null, message: null },
+      { mediaKind: 'audiobook', outcome: 'skipped', reason: 'requested', requestId: 501, requestVisible: false, bookId: null, message: null },
+    ];
+    repository.findRequestStatuses.mockImplementation((ids: number[]) => new Map(ids.map((id) => [id, 'downloading'])));
+
+    const read = await service.getBatch(batch.id, USER);
+
+    expect(read.items[0]!.halves.map((half) => [half.mediaKind, half.requestStatus])).toEqual([
+      ['ebook', 'downloading'],
+      ['audiobook', null],
+    ]);
+    expect(repository.findRequestStatuses).toHaveBeenLastCalledWith([500]);
+  });
+
   it('files each format where the form that picked the books said', async () => {
     const { service, requests } = setup();
     const destinations = { ebook: { targetLibraryId: 3, targetFolderId: 30, preferredFormats: ['epub'] }, audiobook: { targetLibraryId: 4 } };

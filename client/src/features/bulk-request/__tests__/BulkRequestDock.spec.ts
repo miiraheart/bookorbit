@@ -62,8 +62,26 @@ function batch(status: 'queued' | 'done'): BulkRequestBatch {
         halves:
           status === 'done'
             ? [
-                { mediaKind: 'ebook', outcome: 'skipped', reason: 'owned', requestId: null, requestVisible: false, bookId: 3, message: null },
-                { mediaKind: 'audiobook', outcome: 'skipped', reason: 'requested', requestId: 40, requestVisible: true, bookId: null, message: null },
+                {
+                  mediaKind: 'ebook',
+                  outcome: 'skipped',
+                  reason: 'owned',
+                  requestId: null,
+                  requestVisible: false,
+                  bookId: 3,
+                  message: null,
+                  requestStatus: null,
+                },
+                {
+                  mediaKind: 'audiobook',
+                  outcome: 'skipped',
+                  reason: 'requested',
+                  requestId: 40,
+                  requestVisible: true,
+                  bookId: null,
+                  message: null,
+                  requestStatus: null,
+                },
               ]
             : [],
       },

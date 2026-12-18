@@ -96,11 +96,17 @@ export interface BulkRequestHalfResult {
 export const BULK_ITEM_STATUSES = ["queued", "running", "done"] as const;
 export type BulkItemStatus = (typeof BULK_ITEM_STATUSES)[number];
 
+/** A half as the sheet reads it: what the run did, and where its request stands now. */
+export interface BulkRequestHalfState extends BulkRequestHalfResult {
+  /** The request's status when the batch was read; null without a request the viewer may open. */
+  requestStatus: BookRequestStatus | null;
+}
+
 export interface BulkRequestItemState {
   key: string;
   title: string;
   status: BulkItemStatus;
-  halves: BulkRequestHalfResult[];
+  halves: BulkRequestHalfState[];
   /** The "complete" tracker the item started, for that action. */
   completionId: number | null;
 }

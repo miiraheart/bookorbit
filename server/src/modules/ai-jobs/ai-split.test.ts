@@ -42,6 +42,12 @@ describe('splitWhileTooLong', () => {
     expect(await splitWhileTooLong('aaaa bbbb cccc dddd', attempt, 4)).toEqual(['aaaa', 'bbbb', 'cccc', 'dddd']);
   });
 
+  it('does not split a reply its thinking filled, since a shorter input does not shorten thinking', async () => {
+    const attempt = vi.fn(() => Promise.reject(new AiError('reasoning-overrun')));
+    await expect(splitWhileTooLong('word '.repeat(500).trim(), attempt)).rejects.toMatchObject({ code: 'reasoning-overrun' });
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
   it('passes on any other error unchanged', async () => {
     const outage = new AiError('provider-down');
     await expect(splitWhileTooLong('text', () => Promise.reject(outage))).rejects.toBe(outage);

@@ -15,6 +15,7 @@ export const EN = {
   },
   completeHint: 'Requests whichever format is missing, links and pairs them, then builds the read-along.',
   tooMany: 'At most {max} books at a time',
+  live: { downloading: 'Downloading {percent}%' },
   confirm: {
     title: '{count, plural, one {Request # book?} other {Request # books?}}',
     titleComplete: '{count, plural, one {Get # book complete?} other {Get # books complete?}}',

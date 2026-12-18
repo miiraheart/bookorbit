@@ -11,6 +11,10 @@ vi.mock('../api/bulkRequest.api', () => ({
   previewBulkRequest: vi.fn<(action: BulkRequestAction, items: BulkRequestItemPayload[]) => Promise<BulkRequestPreview>>(),
 }))
 vi.mock('vue-sonner', () => ({ toast: { error: vi.fn<(message: string) => void>() } }))
+const requestChanges = vi.hoisted(() => ({ listeners: [] as (() => void)[] }))
+vi.mock('@/features/book-requests/composables/useBookRequestProgress', () => ({
+  useBookRequestProgress: () => ({ onRequestsChanged: (listener: () => void) => requestChanges.listeners.push(listener) }),
+}))
 
 import { toast } from 'vue-sonner'
 import { createBulkRequest, fetchBulkRequest, previewBulkRequest } from '../api/bulkRequest.api'
@@ -71,6 +75,46 @@ describe('useBulkRequestRun', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('reads the batch again when one of its requests moves on, while its sheet is open, even after the run ended', async () => {
+    requestChanges.listeners.length = 0
+    const done = { ...queued(5), items: [{ ...queued(5).items[0]!, status: 'done' as const }] }
+    mockCreate.mockResolvedValue(done)
+    mockFetch.mockResolvedValue(done)
+    const { wrapper, run } = setup()
+    await sendAnswered(run(), 'both', true)
+
+    for (const listener of requestChanges.listeners) listener()
+    await flushPromises()
+    expect(mockFetch).toHaveBeenCalledWith(5)
+
+    run().close()
+    mockFetch.mockClear()
+    for (const listener of requestChanges.listeners) listener()
+    await flushPromises()
+    expect(mockFetch).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('never lets an older read put a finished book back to running', async () => {
+    requestChanges.listeners.length = 0
+    const running = queued(5)
+    const done = { ...queued(5), items: [{ ...queued(5).items[0]!, status: 'done' as const }] }
+    mockCreate.mockResolvedValue(running)
+    const slow = deferred<BulkRequestBatch>()
+    mockFetch.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(done)
+    const { wrapper, run } = setup()
+    await sendAnswered(run(), 'both', true)
+
+    for (const listener of requestChanges.listeners) listener()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(run().batch.value?.items[0]!.status).toBe('done')
+
+    slow.resolve(running)
+    await flushPromises()
+    expect(run().batch.value?.items[0]!.status).toBe('done')
+    wrapper.unmount()
   })
 
   it('shows what it will do before sending, and sends only once confirmed', async () => {
