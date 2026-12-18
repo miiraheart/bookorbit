@@ -9,7 +9,7 @@ import { MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from '../../media-overlay/lib/medi
 import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
 import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
-import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
+import { inlineSizeForLine, measureLineWidth, pageWidthLimitsLine, type InlineSizeForLineInput } from '../lib/line-length'
 import { useComfortPresets } from './useComfortPresets'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
@@ -98,19 +98,22 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     const measured = (doc ? measureLineWidth(doc, chars) : null) ?? chars * AVERAGE_CHARACTER_EM * readerState.state.value.fontSize
     if (lineWidth.value === null || Math.abs(measured - lineWidth.value) >= 1) lineWidth.value = measured
   }
-  const lineCap = computed(() => {
+  const lineInput = computed<InlineSizeForLineInput | undefined>(() => {
     if (lineWidth.value === null || activeComfort.value.maxLineChars === null) return undefined
     const columns = height.value > width.value ? 1 : columnCap.value
     const gap = options.shouldApplyStyles.value ? readerState.state.value.gap : FOLIATE_DEFAULT_GAP
-    return inlineSizeForLine({
+    return {
       lineWidth: lineWidth.value,
       flow: rendererFlow.value,
       columns,
       gap,
       hostWidth: width.value,
       pageCap: readerState.state.value.maxInlineSize,
-    })
+    }
   })
+  const lineCap = computed(() => (lineInput.value ? inlineSizeForLine(lineInput.value) : undefined))
+  /** The line limit is not reached because of the page width setting, which the reader can widen. */
+  const lineLimitedByPage = computed(() => (lineInput.value ? pageWidthLimitsLine(lineInput.value) : false))
 
   function rendererOptions(): ApplyReaderStateOptions {
     return {
@@ -283,6 +286,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       presetPinnedKeys,
       togglePreset: presets.toggle,
       turnOffAids: presets.turnOffAids,
+      lineLimitedByPage,
     })
   })
   onUnmounted(() => {
@@ -300,6 +304,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     presetPinnedKeys,
     togglePreset: presets.toggle,
     turnOffAids: presets.turnOffAids,
+    lineLimitedByPage,
     rendererFlow,
     rendererOptions,
     beforeNarration,

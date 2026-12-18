@@ -1486,6 +1486,7 @@ onUnmounted(() => {
             :active-presets="readerComfort.activePresets.value"
             :preset-pinned-keys="readerComfort.presetPinnedKeys.value"
             :turn-off-aids="readerComfort.turnOffAids"
+            :line-limited-by-page="readerComfort.lineLimitedByPage.value"
             :has-read-along="isMediaOverlayAvailable"
             @update-comfort="readerComfort.updateComfort"
             @preset="readerComfort.togglePreset"

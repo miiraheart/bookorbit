@@ -98,6 +98,7 @@ function setFlow(value: string) {
       :active-presets="controller.activePresets.value"
       :preset-pinned-keys="controller.presetPinnedKeys.value"
       :turn-off-aids="controller.turnOffAids"
+      :line-limited-by-page="controller.lineLimitedByPage.value"
       @update-comfort="controller.updateComfort"
       @update-look="look"
       @preset="controller.togglePreset"

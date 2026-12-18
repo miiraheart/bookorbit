@@ -72,6 +72,7 @@ const props = defineProps<{
   activePresets?: ComfortPresetId[]
   presetPinnedKeys?: string[]
   turnOffAids?: () => Promise<() => void>
+  lineLimitedByPage?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -670,6 +671,7 @@ const stepperButtonClass =
             :active-presets="activePresets"
             :preset-pinned-keys="presetPinnedKeys"
             :turn-off-aids="turnOffAids"
+            :line-limited-by-page="lineLimitedByPage"
             @update-comfort="updateComfort"
             @update-look="selectTheme"
             @preset="togglePreset"

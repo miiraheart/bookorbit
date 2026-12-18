@@ -16,7 +16,7 @@ import { useReaderComfort } from '../composables/useReaderComfort'
 import { useReadingAids } from '../composables/useReadingAids'
 import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, setLineFocus } from '../lib/comfort-css'
 import { markDivBlocks } from '../../epub/lib/text-blocks'
-import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
+import { inlineSizeForLine, measureLineWidth, pageWidthLimitsLine } from '../lib/line-length'
 
 const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
 const opacity = (id: string) => getComputedStyle(document.getElementById(id)!).opacity
@@ -273,6 +273,15 @@ describe('line length', () => {
               const limit = inlineSizeForLine({ lineWidth, flow: 'paginated', columns, gap, hostWidth, pageCap })
               expect(paginatedText(limit, hostWidth, columns, gap)).toBeLessThanOrEqual(lineWidth + 0.5)
             }
+  })
+
+  it('says when the page width setting, not the screen, keeps lines shorter than the limit', () => {
+    const line = { lineWidth: 600, columns: 1, gap: 0.05 }
+    expect(pageWidthLimitsLine({ ...line, flow: 'paginated', hostWidth: 1440, pageCap: 400 })).toBe(true)
+    expect(pageWidthLimitsLine({ ...line, flow: 'scrolled', hostWidth: 1440, pageCap: 500 })).toBe(true)
+    expect(pageWidthLimitsLine({ ...line, flow: 'paginated', hostWidth: 1440, pageCap: 1600 })).toBe(false)
+    expect(pageWidthLimitsLine({ ...line, flow: 'paginated', hostWidth: 390, pageCap: 720 })).toBe(false)
+    expect(pageWidthLimitsLine({ ...line, flow: 'scrolled', hostWidth: 390, pageCap: 720 })).toBe(false)
   })
 
   it('keeps the limit at the rounding boundary where the size is checked before it is rounded', () => {

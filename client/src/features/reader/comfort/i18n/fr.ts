@@ -60,6 +60,7 @@ export const FR: typeof EN = {
     spacingWide: 'Large',
     spacingWider: 'Très large',
     lineLength: 'Longueur de ligne maximale',
+    lineLengthLimited: 'Limitée par la largeur de page. Élargissez la page pour afficher plus de caractères.',
     lineLengthValue: '{count} caractères',
     lineLengthLimit: 'Limiter la longueur des lignes',
   },

@@ -225,6 +225,15 @@ describe('preset switches in the reading aids', () => {
     expect(preset.find('[data-aids-off]').exists()).toBe(true)
   })
 
+  it('says when the page width keeps lines shorter than the limit, and only while a limit is on', () => {
+    const limited = mount(ComfortAidsSettings, {
+      props: { comfort: { ...EPUB_COMFORT_DEFAULTS, maxLineChars: 70 }, look: EPUB_READER_DEFAULTS, lineLimitedByPage: true },
+    })
+    expect(limited.get('[data-line-limited]').text()).toBe('Limited by the page width. Widen the page to fit more.')
+    const noLimit = mount(ComfortAidsSettings, { props: { comfort: EPUB_COMFORT_DEFAULTS, look: EPUB_READER_DEFAULTS, lineLimitedByPage: true } })
+    expect(noLimit.find('[data-line-limited]').exists()).toBe(false)
+  })
+
   it('shows no pin note when the book keeps nothing a preset sets', () => {
     const wrapper = mountAids([], [])
     expect(wrapper.find('[data-preset-pinned]').exists()).toBe(false)

@@ -59,6 +59,7 @@ export const EN = {
     spacingWide: 'Wide',
     spacingWider: 'Wider',
     lineLength: 'Maximum line length',
+    lineLengthLimited: 'Limited by the page width. Widen the page to fit more.',
     lineLengthValue: '{count} characters',
     lineLengthLimit: 'Limit line length',
   },

@@ -32,6 +32,8 @@ const props = defineProps<{
   presetPinnedKeys?: string[]
   /** Turns both presets and every aid off; resolves to the undo. */
   turnOffAids?: () => Promise<() => void>
+  /** In the reader: the page width keeps lines shorter than the limit asks. */
+  lineLimitedByPage?: boolean
 }>()
 const emit = defineEmits<{
   updateComfort: [patch: Partial<EpubComfortSettings>]
@@ -247,6 +249,9 @@ const presets = computed(() =>
         :display-value="ct('aids.lineLengthValue', { count: comfort.maxLineChars })"
         @update:model-value="setMaxLineChars"
       />
+      <p v-if="comfort.maxLineChars !== null && lineLimitedByPage" data-line-limited class="text-xs text-muted-foreground">
+        {{ ct('aids.lineLengthLimited') }}
+      </p>
     </div>
   </div>
 </template>

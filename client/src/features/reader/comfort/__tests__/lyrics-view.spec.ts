@@ -579,6 +579,7 @@ describe('lyrics controls on a fixed layout book', () => {
       presetPinnedKeys: computed(() => []),
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
       turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
+      lineLimitedByPage: computed(() => false),
     })
   }
 
