@@ -75,6 +75,9 @@ describe('narration mini player', () => {
       setVolume: vi.fn<(volume: number) => void>(),
       unlock: vi.fn<() => void>(),
       narratedChapter: vi.fn<() => null>(() => null),
+      seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
+      narrates: vi.fn<() => Promise<boolean>>(async () => true),
+      cue: vi.fn<() => Promise<boolean>>(async () => true),
     }) satisfies FoliateMediaOverlay
     overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })

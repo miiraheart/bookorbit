@@ -87,12 +87,13 @@ export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlon
     state,
     repo: {
       read: () => Promise.resolve(clone()),
-      update: <T>(apply: (store: ReadAlongPairsStore) => T): Promise<T> => {
+      /** Like the real repository's transaction: an apply that throws or rejects leaves the store as it was. */
+      update: async <T>(apply: (store: ReadAlongPairsStore) => T | Promise<T>): Promise<T> => {
         const next = clone();
-        const result = apply(next);
+        const result = await apply(next);
         state.store = next;
         state.writes += 1;
-        return Promise.resolve(result);
+        return result;
       },
       pruneGoneAudiobooks: () => {
         if (![...state.fates.values()].some((fate) => !fate.exists))
