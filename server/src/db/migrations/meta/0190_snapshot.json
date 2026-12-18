@@ -1,5 +1,5 @@
 {
-  "id": "ecf01f4d-caff-4e36-83cc-878f38d802bc",
+  "id": "62b368bb-edeb-4ff0-b145-86016a5c4681",
   "prevId": "5f73ebb9-4ea6-49e8-a093-78a360b8eecc",
   "version": "7",
   "dialect": "postgresql",
@@ -12339,71 +12339,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.reader_default_clocks": {
-      "name": "reader_default_clocks",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "format_group": {
-          "name": "format_group",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reset_at": {
-          "name": "reset_at",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_times": {
-          "name": "key_times",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "reader_default_clocks_user_id_users_id_fk": {
-          "name": "reader_default_clocks_user_id_users_id_fk",
-          "tableFrom": "reader_default_clocks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "reader_default_clocks_user_id_format_group_pk": {
-          "name": "reader_default_clocks_user_id_format_group_pk",
-          "columns": [
-            "user_id",
-            "format_group"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "reader_default_clocks_format_group_chk": {
-          "name": "reader_default_clocks_format_group_chk",
-          "value": "\"reader_default_clocks\".\"format_group\" in ('epub', 'pdf', 'cbx', 'audio')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.reader_default_preferences": {
       "name": "reader_default_preferences",
       "schema": "",
@@ -12487,95 +12422,6 @@
           "value": "\"reader_default_preferences\".\"format_group\" in ('epub', 'pdf', 'cbx', 'audio')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.reader_preference_clocks": {
-      "name": "reader_preference_clocks",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "book_file_id": {
-          "name": "book_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reset_at": {
-          "name": "reset_at",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_times": {
-          "name": "key_times",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        }
-      },
-      "indexes": {
-        "reader_preference_clocks_book_file_id_idx": {
-          "name": "reader_preference_clocks_book_file_id_idx",
-          "columns": [
-            {
-              "expression": "book_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "reader_preference_clocks_user_id_users_id_fk": {
-          "name": "reader_preference_clocks_user_id_users_id_fk",
-          "tableFrom": "reader_preference_clocks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "reader_preference_clocks_book_file_id_book_files_id_fk": {
-          "name": "reader_preference_clocks_book_file_id_book_files_id_fk",
-          "tableFrom": "reader_preference_clocks",
-          "tableTo": "book_files",
-          "columnsFrom": [
-            "book_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "reader_preference_clocks_user_id_book_file_id_pk": {
-          "name": "reader_preference_clocks_user_id_book_file_id_pk",
-          "columns": [
-            "user_id",
-            "book_file_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.reader_preferences": {
@@ -26255,6 +26101,284 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.storygraph_server_block": {
+      "name": "storygraph_server_block",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "detected_at": {
+          "name": "detected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "storygraph_server_block_single_row_chk": {
+          "name": "storygraph_server_block_single_row_chk",
+          "value": "\"storygraph_server_block\".\"id\" = 1"
+        },
+        "storygraph_server_block_step_chk": {
+          "name": "storygraph_server_block_step_chk",
+          "value": "\"storygraph_server_block\".\"step\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.storygraph_sync_runs": {
+      "name": "storygraph_sync_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trigger": {
+          "name": "trigger",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "total_books": {
+          "name": "total_books",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "processed_books": {
+          "name": "processed_books",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "synced_books": {
+          "name": "synced_books",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "skipped_books": {
+          "name": "skipped_books",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "failed_books": {
+          "name": "failed_books",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_at": {
+          "name": "paused_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "heartbeat_at": {
+          "name": "heartbeat_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dismissed_at": {
+          "name": "dismissed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "storygraph_sync_runs_user_unfinished_uidx": {
+          "name": "storygraph_sync_runs_user_unfinished_uidx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"storygraph_sync_runs\".\"status\" in ('running', 'paused')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storygraph_sync_runs_status_created_idx": {
+          "name": "storygraph_sync_runs_status_created_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storygraph_sync_runs_finished_idx": {
+          "name": "storygraph_sync_runs_finished_idx",
+          "columns": [
+            {
+              "expression": "\"finished_at\" desc",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"id\" desc",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storygraph_sync_runs_user_finished_idx": {
+          "name": "storygraph_sync_runs_user_finished_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"finished_at\" desc",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"id\" desc",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "storygraph_sync_runs_user_id_users_id_fk": {
+          "name": "storygraph_sync_runs_user_id_users_id_fk",
+          "tableFrom": "storygraph_sync_runs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "storygraph_sync_runs_status_chk": {
+          "name": "storygraph_sync_runs_status_chk",
+          "value": "\"storygraph_sync_runs\".\"status\" in ('running', 'paused', 'completed', 'failed', 'cancelled')"
+        },
+        "storygraph_sync_runs_trigger_chk": {
+          "name": "storygraph_sync_runs_trigger_chk",
+          "value": "\"storygraph_sync_runs\".\"trigger\" in ('manual', 'auto', 'retry')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.storygraph_user_settings": {
