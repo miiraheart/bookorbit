@@ -39,7 +39,7 @@ async function setup(override: { s: number; textKey?: string } | null, status: S
     bookTitle: vi.fn().mockResolvedValue('A Planted Tale'),
   };
   const positions = {
-    readStatus: vi.fn().mockResolvedValue({ status: 'reading', finishedAt: null, origin: 'bookorbit' }),
+    readStatus: vi.fn().mockResolvedValue({ status: 'reading', markedAt: null, origin: 'bookorbit' }),
     position: vi.fn().mockResolvedValue({
       userId: user.id,
       bookId: BOOK,

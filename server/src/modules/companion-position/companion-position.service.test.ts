@@ -57,7 +57,7 @@ function setup({ status = null, row = null, progress = null, seconds = 0, story 
 }
 
 const cfiIn = (spine: number) => `epubcfi(/6/${(spine + 1) * 2}!/4/2/1:0)`;
-const reading = { status: 'reading' as const, finishedAt: null, origin: 'kobo' as const };
+const reading = { status: 'reading' as const, markedAt: null, origin: 'kobo' as const };
 
 describe('CompanionPositionService', () => {
   it('opens nothing for a book she has not started', async () => {
@@ -74,21 +74,36 @@ describe('CompanionPositionService', () => {
     ['koreader', 'finished-on-device'],
   ] as const)('opens a finished book whole, with the reason for origin %s', async (origin, reason) => {
     for (const status of ['read', 'skimmed', 'rereading'] as const) {
-      expect((await setup({ status: { status, finishedAt: EARLIER, origin } }).service.cutFor(1, 7, FILE)).cut).toEqual({ kind: 'whole', reason });
+      expect((await setup({ status: { status, markedAt: EARLIER, origin } }).service.cutFor(1, 7, FILE)).cut).toEqual({ kind: 'whole', reason });
     }
   });
 
-  it('uses where she said she is, until a read finishes on a later day', async () => {
+  it('keeps where she said she is over a finish her reader marked, whenever it came', async () => {
+    for (const origin of ['kobo', 'koreader', 'bookorbit'] as const) {
+      const said = { overrideS: 4, overrideSetAt: EARLIER };
+      expect((await setup({ status: { status: 'read', markedAt: null, origin }, row: said }).service.cutFor(1, 7, FILE)).cut).toEqual({
+        kind: 'section',
+        s: 4,
+        reason: 'set-by-you',
+      });
+    }
+  });
+
+  it('keeps where she said she is over a read imported later', async () => {
     const said = { overrideS: 4, overrideSetAt: EARLIER };
-    expect((await setup({ status: { status: 'read', finishedAt: null, origin: 'kobo' }, row: said }).service.cutFor(1, 7, FILE)).cut).toEqual({
+    expect((await setup({ status: { status: 'read', markedAt: LATER, origin: 'hardcover' }, row: said }).service.cutFor(1, 7, FILE)).cut).toEqual({
       kind: 'section',
       s: 4,
       reason: 'set-by-you',
     });
-    expect((await setup({ status: { status: 'read', finishedAt: LATER, origin: 'manual' }, row: said }).service.cutFor(1, 7, FILE)).cut).toEqual({
-      kind: 'whole',
-      reason: 'marked-read',
-    });
+  });
+
+  it('opens the whole book once she marks it read herself after setting her place, the same day too', async () => {
+    const said = { overrideS: 4, overrideSetAt: new Date('2026-12-18T09:00:00Z') };
+    const after = { status: 'read' as const, markedAt: new Date('2026-12-18T19:00:00Z'), origin: 'manual' as const };
+    expect((await setup({ status: after, row: said }).service.cutFor(1, 7, FILE)).cut).toEqual({ kind: 'whole', reason: 'marked-read' });
+    const before = { ...after, markedAt: new Date('2026-12-18T08:00:00Z') };
+    expect((await setup({ status: before, row: said }).service.cutFor(1, 7, FILE)).cut).toEqual({ kind: 'section', s: 4, reason: 'set-by-you' });
   });
 
   it('ignores everything kept for another text of the book', async () => {

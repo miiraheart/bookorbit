@@ -31,10 +31,14 @@ function finishedReason(origin: ReadingAttemptOrigin | null): CompanionCutReason
   return 'imported-read';
 }
 
+/**
+ * Where she said she is holds until she marks the book read herself after saying it. A finish her
+ * reader marked never replaces it (chosen as recommended; the owner may overrule).
+ */
 function overrideHolds(row: CompanionPositionRow | null, status: CompanionReadStatus | null): row is CompanionPositionRow & { overrideSetAt: Date } {
   if (!row?.overrideSetAt) return false;
   const finished = !!status && FINISHED.includes(status.status);
-  return !(finished && status.finishedAt !== null && status.finishedAt > row.overrideSetAt);
+  return !(finished && status.origin === 'manual' && status.markedAt !== null && status.markedAt > row.overrideSetAt);
 }
 
 /** The spine index her readers last left her at in a file: the text place, or the narration when it moved later. */
@@ -53,7 +57,7 @@ function sectionCut(s: number | null, reason: CompanionCutReason): CompanionCut 
 /**
  * How far one person's Constellations open in one book, failing closed. The place is kept per text: a
  * row written for another text of the book counts for nothing. In order: where she said she is, unless
- * a read of the book finished on a later day; a finished status, which opens the whole book with its
+ * she marked the book read herself after saying it; a finished status, which opens the whole book with its
  * reason; the exact place her readers saved for the guide's file (web, Kobo and KOReader all keep it as
  * a CFI; narration counts when it moved later), as the last story section finished before it. That
  * place only moves forward. It moves by itself one section at a time, or further when the reading
