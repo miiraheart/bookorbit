@@ -1,3 +1,27 @@
+import { DIV_PARAGRAPHS } from '../../epub/lib/text-blocks'
+
+/** Paragraphs set apart from the running text, often in another size: a title, an epigraph, a caption. */
+const SET_APART = 'hgroup, header, blockquote, figure, aside, table'
+/** Enough paragraphs to find the usual size without reading a whole long chapter. */
+const SAMPLED_PARAGRAPHS = 40
+
+/**
+ * A paragraph of the chapter's running text: the first one in the size most of its first paragraphs
+ * share, so a styled title or an epigraph that comes first is not taken for the text.
+ */
+function runningParagraph(body: HTMLElement, view: Window): Element | null {
+  const sample: { el: Element; size: string }[] = []
+  for (const el of body.querySelectorAll(`p, ${DIV_PARAGRAPHS}`)) {
+    if (el.closest(SET_APART)) continue
+    sample.push({ el, size: view.getComputedStyle(el).fontSize })
+    if (sample.length >= SAMPLED_PARAGRAPHS) break
+  }
+  const counts = new Map<string, number>()
+  for (const { size } of sample) counts.set(size, (counts.get(size) ?? 0) + 1)
+  const usual = [...counts].reduce<[string, number] | null>((best, entry) => (best && best[1] >= entry[1] ? best : entry), null)?.[0]
+  return sample.find(({ size }) => size === usual)?.el ?? body.querySelector('p')
+}
+
 /** Average characters per word in running prose, spaces included: one word gap per this many characters. */
 const CHARACTERS_PER_WORD = 6
 
@@ -9,7 +33,7 @@ export function measureLineWidth(doc: Document, chars: number): number | null {
   const body = doc.body
   const view = doc.defaultView
   if (!body || !view) return null
-  const host = body.querySelector('p') ?? body
+  const host = runningParagraph(body, view) ?? body
   const probe = doc.createElement('span')
   probe.setAttribute('aria-hidden', 'true')
   probe.style.cssText = `position: absolute !important; visibility: hidden !important; display: block !important; inline-size: ${chars}ch !important; block-size: 0 !important; padding: 0 !important; border: 0 !important;`

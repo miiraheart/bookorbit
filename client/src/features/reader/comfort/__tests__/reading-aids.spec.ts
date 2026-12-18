@@ -308,6 +308,21 @@ describe('line length', () => {
     frame.remove()
   })
 
+  it('measures in the running text, not in an epigraph or a styled title that comes first', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    const prose = Array.from({ length: 5 }, (_, index) => `<p style="font-size: 16px">Prose ${index}</p>`).join('')
+    doc.body.innerHTML = `<p style="font-size: 30px">Title</p><blockquote><p style="font-size: 12px">Epigraph</p></blockquote>${prose}`
+    const view = doc.defaultView!
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return rect(0, 0, (Number.parseFloat(view.getComputedStyle(this.parentElement!).fontSize) || 0) * 10, 0)
+    })
+    expect(measureLineWidth(doc, 10)).toBe(160)
+    vi.restoreAllMocks()
+    frame.remove()
+  })
+
   it('counts the chapter letter and word spacing while the probe is still in the page', () => {
     const frame = document.createElement('iframe')
     document.body.append(frame)

@@ -135,6 +135,67 @@ describe('line length limit reaches the renderer', () => {
     expect(await pageWidth(30, 'paginated')).toBe('268px')
   })
 
+  it('measures the chapter that just loaded, once its frame is shown, not the one before it', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    const chapter = (size: number) => {
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      const doc = frame.contentDocument!
+      doc.body.innerHTML = '<p>Text</p>'
+      vi.spyOn(doc.defaultView!.Element.prototype, 'getBoundingClientRect').mockImplementation(() =>
+        frame.style.display === 'none' ? ({ width: 0 } as DOMRect) : ({ width: size } as DOMRect),
+      )
+      return { frame, doc }
+    }
+    const before = chapter(500)
+    const loaded = chapter(300)
+    const readerState = useReaderState()
+    readerState.setFlow('scrolled')
+    const attributes: Record<string, string> = {}
+    const renderer = Object.assign(new EventTarget(), {
+      setAttribute: (name: string, value: string) => (attributes[name] = value),
+      removeAttribute: (name: string) => delete attributes[name],
+      // As the renderer does: during the load event it still lists the chapter before.
+      getContents: () => [{ index: 0, doc: before.doc }],
+    }) as unknown as FoliateRenderer
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(43, 'epub'),
+            readerState,
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(null),
+            getRenderer: () => renderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations: () => {},
+            applyLook: () => {},
+            reapplyRenderer: () => readerState.applyToRenderer(renderer, api.rendererOptions()),
+            goTo: () => undefined,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.updateComfort({ maxLineChars: 30 })
+    await nextTick()
+    loaded.frame.style.display = 'none'
+    api.onChapterLoad(loaded.doc, 1)
+    loaded.frame.style.display = 'block'
+    for (const callback of frames.splice(0)) callback(0)
+    await nextTick()
+    readerState.applyToRenderer(renderer, api.rendererOptions())
+    expect(attributes['max-inline-size']).toBe('300px')
+    wrapper.unmount()
+    before.frame.remove()
+    loaded.frame.remove()
+  })
+
   it('leaves the page width setting alone when no limit is set', async () => {
     expect(await pageWidth(null, 'paginated')).toBe('720px')
   })
