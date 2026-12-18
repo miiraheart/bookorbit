@@ -45,8 +45,10 @@ function setup() {
   const annotations = { deleteAnnotation: vi.fn(() => Promise.resolve(undefined)) };
   const lookup = {
     keepLookup: vi.fn(() => Promise.resolve(undefined)),
-    cachedConjugation: vi.fn(() =>
-      Promise.resolve({ infinitive: 'chuchoter', tenses: [{ mood: 'Indicatif', tense: 'Présent', forms: ['nous chuchotons'] }] }),
+    cachedConjugations: vi.fn(() =>
+      Promise.resolve(
+        new Map([['chuchoter', { infinitive: 'chuchoter', tenses: [{ mood: 'Indicatif', tense: 'Présent', forms: ['nous chuchotons'] }] }]]),
+      ),
     ),
   };
   const service = new WordsService(
@@ -94,9 +96,9 @@ describe('WordsService', () => {
     expect(ctx.repo.updateWord).toHaveBeenCalledWith(3, 5, expect.objectContaining({ translations: ['to whisper', 'whispered', 'murmured'] }));
   });
 
-  it("refuses a highlight that is not the reader's, and a file from another book", async () => {
+  it("answers a highlight that is not the reader's as not found, and refuses a file from another book", async () => {
     ctx.repo.ownsAnnotation.mockResolvedValueOnce(false);
-    await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(NotFoundException);
     ctx.books.verifyFileAccess.mockResolvedValueOnce({ bookId: 10 });
     await expect(ctx.service.save(reader, request)).rejects.toBeInstanceOf(BadRequestException);
     expect(ctx.repo.insertOccurrence).not.toHaveBeenCalled();
@@ -118,9 +120,11 @@ describe('WordsService', () => {
     expect(ctx.annotations.deleteAnnotation).toHaveBeenCalledWith(9, 77, reader);
   });
 
-  it('lists the written forms of saved lemmas for underlining', async () => {
+  it('lists the written forms of saved lemmas for underlining, reading their conjugations in one go', async () => {
     const lemmas = await ctx.service.savedLemmas(reader, 9);
     expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(9, reader);
+    expect(ctx.lookup.cachedConjugations).toHaveBeenCalledTimes(1);
+    expect(ctx.lookup.cachedConjugations).toHaveBeenCalledWith(['chuchoter']);
     expect(lemmas).toEqual([{ lemma: 'chuchoter', status: 'learning', forms: expect.arrayContaining(['chuchotait', 'chuchoter', 'chuchotons']) }]);
   });
 

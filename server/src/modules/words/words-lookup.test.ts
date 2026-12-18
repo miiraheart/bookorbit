@@ -36,6 +36,9 @@ function memoryCache() {
       return Promise.resolve();
     }),
     sweep: vi.fn(() => Promise.resolve(0)),
+    takeMany: vi.fn((kind: string, keys: readonly string[]) =>
+      Promise.resolve(new Map(keys.flatMap((key) => (store.has(`${kind}:${key}`) ? [[key, store.get(`${kind}:${key}`)!.payload]] : [])))),
+    ),
   };
   return { store, cache: cache as unknown as WordsCacheRepository & typeof cache };
 }
@@ -49,6 +52,15 @@ describe('lookups and their cache', () => {
   }
   const translateCalls = (fetchImpl: { mock: { calls: unknown[][] } }) =>
     fetchImpl.mock.calls.filter(([url]) => String(url).includes('Translate')).length;
+
+  it('points Reverso at the word in the sentence it sends, once spaces are tidied', async () => {
+    const { fetchImpl, service } = setup();
+    await service.lookup({ word: 'chuchotait', sentence: '  Elle   chuchotait.', wordPos: 9 });
+    const [, init] = fetchImpl.mock.calls.find(([url]) => String(url).includes('TranslateWord'))! as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as { Source: string; WordPos: string };
+    expect(body.Source).toBe('Elle chuchotait.');
+    expect(body.Source.slice(Number(body.WordPos))).toMatch(/^chuchotait/);
+  });
 
   it('asks Reverso once per word, sentence and direction, then answers from the cache', async () => {
     const { fetchImpl, service } = setup();
@@ -77,8 +89,9 @@ describe('lookups and their cache', () => {
   it('keeps the table of a verb it met, so the export and the underline can use it', async () => {
     const { service } = setup();
     await service.lookup({ word: 'rendit', sentence: 'Il rendit le livre.', wordPos: 3 });
-    expect((await service.cachedConjugation('rendre'))?.infinitive).toBe('rendre');
-    expect(await service.cachedConjugation('maison')).toBeNull();
+    const tables = await service.cachedConjugations(['rendre', 'maison']);
+    expect(tables.get('rendre')?.infinitive).toBe('rendre');
+    expect(tables.has('maison')).toBe(false);
   });
 
   it('asks Reverso again at once when the reader presses "Try again now"', async () => {

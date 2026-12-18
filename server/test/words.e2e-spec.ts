@@ -93,7 +93,8 @@ describe('Words (e2e)', { timeout: 120_000 }, () => {
     expect((await call(peer, 'PATCH', `/words/sessions/${lesson.id}`, { end: true })).statusCode).toBe(404);
     expect((await call(peer, 'DELETE', `/words/occurrences/${word.occurrences[0]!.id}`)).statusCode).toBe(404);
     expect(((await call(peer, 'GET', '/words')).json() as { total: number }).total).toBe(0);
-    expect((await call(peer, 'POST', '/words', saveBody(annotationId))).statusCode).toBe(400);
+    // Another reader's highlight reads as missing, never as someone else's.
+    expect((await call(peer, 'POST', '/words', saveBody(annotationId))).statusCode).toBe(404);
 
     const lemmas = (await call(owner, 'GET', `/words/lemmas?bookId=${book.bookId}`)).json() as { lemma: string; forms: string[] }[];
     expect(lemmas[0]).toMatchObject({ lemma: 'chuchoter' });
@@ -101,6 +102,20 @@ describe('Words (e2e)', { timeout: 120_000 }, () => {
 
     const bySession = (await call(owner, 'GET', `/words?sessionId=${lesson.id}`)).json() as { items: Word[] };
     expect(bySession.items.map((w) => w.id)).toEqual([word.id]);
+  });
+
+  it('keeps one lesson open per reader, even when two starts arrive at once, and a lesson ends once', async () => {
+    const [a, b] = await Promise.all([
+      call(owner, 'POST', '/words/sessions', { title: 'A' }),
+      call(owner, 'POST', '/words/sessions', { title: 'B' }),
+    ]);
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    const sessions = (await call(owner, 'GET', '/words/sessions')).json() as WordSession[];
+    expect(sessions.filter((session) => session.endedAt === null)).toHaveLength(1);
+    const open = sessions.find((session) => session.endedAt === null)!;
+    const ended = (await call(owner, 'PATCH', `/words/sessions/${open.id}`, { end: true })).json() as WordSession;
+    const endedAgain = (await call(owner, 'PATCH', `/words/sessions/${open.id}`, { end: true })).json() as WordSession;
+    expect(endedAgain.endedAt).toBe(ended.endedAt);
   });
 
   it('refuses a book the reader cannot open', async () => {

@@ -116,7 +116,7 @@ export class WordsService {
       if (file.bookId !== request.bookId) throw new BadRequestException('The file does not belong to this book');
     }
     if (request.annotationId != null && !(await this.repo.ownsAnnotation(user.id, request.bookId, request.annotationId))) {
-      throw new BadRequestException('The highlight is not yours or not in this book');
+      throw new NotFoundException(`Highlight ${request.annotationId} not found in this book`);
     }
 
     const existing = await this.repo.findByLemma(user.id, 'fr', lemma);
@@ -181,9 +181,10 @@ export class WordsService {
   async savedLemmas(user: RequestUser, bookId?: number): Promise<SavedLemma[]> {
     if (bookId !== undefined) await this.books.verifyBookAccess(bookId, user);
     const rows = await this.repo.savedLemmas(user.id);
+    const tables = await this.lookup.cachedConjugations(rows.map((row) => row.lemma));
     const out: SavedLemma[] = [];
     for (const { lemma, status, surfaces } of rows) {
-      const table = await this.lookup.cachedConjugation(lemma);
+      const table = tables.get(lemma);
       const forms = [...(table ? conjugatedForms(table) : []), lemma, ...surfaces].map(normalizeWord);
       out.push({ lemma, status: status as WordStatus, forms: [...new Set(forms)] });
     }

@@ -45,7 +45,12 @@ export const wordSessions = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
   },
-  (t) => [index('word_sessions_user_idx').on(t.userId, t.startedAt)],
+  (t) => [
+    index('word_sessions_user_idx').on(t.userId, t.startedAt),
+    uniqueIndex('word_sessions_one_open_idx')
+      .on(t.userId)
+      .where(sql`${t.endedAt} is null`),
+  ],
 );
 
 /** Where a saved word was met: the sentence, its place in the book and the highlight drawn on it. */

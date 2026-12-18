@@ -74,6 +74,7 @@ CREATE INDEX "word_occurrences_session_idx" ON "word_occurrences" USING btree ("
 CREATE INDEX "word_occurrences_book_file_idx" ON "word_occurrences" USING btree ("book_file_id");--> statement-breakpoint
 CREATE INDEX "word_occurrences_annotation_idx" ON "word_occurrences" USING btree ("annotation_id");--> statement-breakpoint
 CREATE INDEX "word_sessions_user_idx" ON "word_sessions" USING btree ("user_id","started_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "word_sessions_one_open_idx" ON "word_sessions" USING btree ("user_id") WHERE "word_sessions"."ended_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "words_user_language_lemma_idx" ON "words" USING btree ("user_id","language","lemma");--> statement-breakpoint
 CREATE INDEX "words_upkeep_runs_status_idx" ON "words_upkeep_runs" USING btree ("status","created_at");--> statement-breakpoint
 CREATE INDEX "words_upkeep_runs_finished_idx" ON "words_upkeep_runs" USING btree ("finished_at");--> statement-breakpoint

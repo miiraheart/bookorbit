@@ -69,7 +69,9 @@ export class WordsLookupService {
     const phrase = isPhrase(word);
     const key = lookupKey(word, sentence || word);
     const kind = phrase ? 'segment' : 'translate';
-    const wordPos = Math.max(0, Math.min(sentence.length, request.wordPos));
+    // The position was counted on the sentence as sent; spaces were tidied since, so count it again on what Reverso gets.
+    const tidiedBefore = request.sentence.slice(0, Math.max(0, request.wordPos)).replace(/\s+/g, ' ').trimStart().length;
+    const wordPos = Math.min(sentence.length, tidiedBefore);
     try {
       const fromCache = await this.cache.take<ParsedTranslation>(kind, key);
       const parsed =
@@ -121,9 +123,11 @@ export class WordsLookupService {
     return { segment, cached: !!cached };
   }
 
-  /** The table a saved verb belongs to, only if a lookup already brought it: no Reverso request. */
-  cachedConjugation(lemma: string): Promise<WordConjugation | null> {
-    return this.cache.take<WordConjugation>('conjugation', conjugationKey(lemma));
+  /** The tables saved verbs belong to, by lemma, only those a lookup already brought: no Reverso request. One query. */
+  async cachedConjugations(lemmas: readonly string[]): Promise<Map<string, WordConjugation>> {
+    const keys = new Map(lemmas.map((lemma) => [conjugationKey(lemma), lemma]));
+    const tables = await this.cache.takeMany<WordConjugation>('conjugation', [...keys.keys()]);
+    return new Map([...tables].map(([key, table]) => [keys.get(key)!, table]));
   }
 
   /** A saved word keeps its lookup for good. */

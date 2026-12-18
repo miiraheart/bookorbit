@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -22,6 +22,16 @@ export class WordsCacheRepository {
       .where(and(eq(wordLookupCache.kind, kind), eq(wordLookupCache.keyHash, keyHash)))
       .returning({ payload: wordLookupCache.payload });
     return row ? (row.payload as T) : null;
+  }
+
+  /** Several stored payloads by key, read in one query; keys with nothing stored are left out. Does not mark them used. */
+  async takeMany<T>(kind: WordCacheKind, keyHashes: readonly string[]): Promise<Map<string, T>> {
+    if (keyHashes.length === 0) return new Map();
+    const rows = await this.db
+      .select({ keyHash: wordLookupCache.keyHash, payload: wordLookupCache.payload })
+      .from(wordLookupCache)
+      .where(and(eq(wordLookupCache.kind, kind), inArray(wordLookupCache.keyHash, [...new Set(keyHashes)])));
+    return new Map(rows.map((row) => [row.keyHash, row.payload as T]));
   }
 
   async put(kind: WordCacheKind, keyHash: string, payload: unknown, keep = false): Promise<void> {

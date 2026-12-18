@@ -1,5 +1,5 @@
 {
-  "id": "b64d6dce-cfa3-40e6-8df5-8f310518d7c7",
+  "id": "a4bf6c47-f13a-4619-bb0e-8de18e88d31c",
   "prevId": "62b368bb-edeb-4ff0-b145-86016a5c4681",
   "version": "7",
   "dialect": "postgresql",
@@ -33013,6 +33013,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "word_sessions_one_open_idx": {
+          "name": "word_sessions_one_open_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"word_sessions\".\"ended_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

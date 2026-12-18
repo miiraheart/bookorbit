@@ -148,19 +148,19 @@ export class WordsRepository {
   }
 
   /** Lemmas the reader saved, with status, optionally only those met in one book. */
-  async savedLemmas(userId: number, bookId?: number): Promise<{ lemma: string; status: string; surfaces: string[] }[]> {
+  /** Every lemma the reader saved with the written forms met, one row per lemma, grouped in SQL. */
+  async savedLemmas(userId: number): Promise<{ lemma: string; status: string; surfaces: string[] }[]> {
     const rows = await this.db
-      .select({ lemma: words.lemma, status: words.status, surface: wordOccurrences.surface })
+      .select({
+        lemma: words.lemma,
+        status: words.status,
+        surfaces: sql<string[]>`coalesce(array_agg(distinct ${wordOccurrences.surface}) filter (where ${wordOccurrences.surface} is not null), '{}')`,
+      })
       .from(words)
       .leftJoin(wordOccurrences, eq(wordOccurrences.wordId, words.id))
-      .where(and(eq(words.userId, userId), bookId === undefined ? undefined : eq(wordOccurrences.bookId, bookId)));
-    const byLemma = new Map<string, { lemma: string; status: string; surfaces: string[] }>();
-    for (const row of rows) {
-      const entry = byLemma.get(row.lemma) ?? { lemma: row.lemma, status: row.status, surfaces: [] };
-      if (row.surface && !entry.surfaces.includes(row.surface)) entry.surfaces.push(row.surface);
-      byLemma.set(row.lemma, entry);
-    }
-    return [...byLemma.values()];
+      .where(eq(words.userId, userId))
+      .groupBy(words.id, words.lemma, words.status);
+    return rows;
   }
 
   async activeSession(userId: number) {
@@ -173,8 +173,10 @@ export class WordsRepository {
     return row ?? null;
   }
 
+  /** Ends the lesson still open, then opens this one; a reader's starts take turns, so two taps never leave two open. */
   async startSession(userId: number, title: string) {
     return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('word_sessions'), ${userId})`);
       await tx
         .update(wordSessions)
         .set({ endedAt: sql`now()` })
@@ -187,7 +189,7 @@ export class WordsRepository {
   async updateSession(userId: number, id: number, patch: { title?: string; end?: boolean }) {
     const [row] = await this.db
       .update(wordSessions)
-      .set({ ...(patch.title !== undefined && { title: patch.title }), ...(patch.end && { endedAt: sql`now()` }) })
+      .set({ ...(patch.title !== undefined && { title: patch.title }), ...(patch.end && { endedAt: sql`coalesce(${wordSessions.endedAt}, now())` }) })
       .where(and(eq(wordSessions.userId, userId), eq(wordSessions.id, id)))
       .returning();
     return row ?? null;
