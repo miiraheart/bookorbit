@@ -89,7 +89,7 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
 
     await bulk.markRunning(second!.id, batchId);
     await bulk.finishItem(second!.id, [{ ...cancelledHalf, outcome: 'failed', reason: null, message: 'nope' }], null);
-    expect(await bulk.settleBatches(batchId)).toEqual([{ id: batchId, userId: owner }]);
+    expect(await bulk.settleBatches(batchId)).toEqual([expect.objectContaining({ id: batchId, userId: owner, status: 'completed' })]);
     const ended = (await jobs.pageForJobs(page('history', owner))).find((row) => row.id === batchId)!;
     expect(ended).toMatchObject({ status: 'completed', done: 2, failedBooks: 1 });
     expect(ended.finishedAt).not.toBeNull();
@@ -184,16 +184,17 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     const ids = async (view: 'queue' | 'needs-you' | 'failed' | 'history') => (await jobs.pageForJobs(page(view, owner))).map((row) => row.id).sort();
     expect(await ids('queue')).toEqual([waiting]);
     expect(await ids('needs-you')).toEqual([review, attention].sort());
-    expect(await ids('failed')).toEqual([oldAttention, failed, lapsed].sort());
-    expect(await ids('history')).toEqual([ready, cancelled, longLapsed].sort());
-    expect(await jobs.countForJobs({ id: owner }, new Date(Date.now() - 7 * DAY))).toEqual({ running: 1, needsYou: 2, failed: 3 });
+    // A stop nobody fixed turned failed at day 30: 40 days old, it left Failed 10 days ago, whatever touched it since.
+    expect(await ids('failed')).toEqual([failed, lapsed].sort());
+    expect(await ids('history')).toEqual([ready, cancelled, oldAttention, longLapsed].sort());
+    expect(await jobs.countForJobs({ id: owner }, new Date(Date.now() - 7 * DAY))).toEqual({ running: 1, needsYou: 2, failed: 2 });
     expect(await jobs.pageForJobs(page('queue', other))).toEqual([]);
 
     expect(await completions.dismiss(failed)).toMatchObject({ id: failed });
     expect(await completions.dismiss(failed)).toBeNull();
     expect(await completions.dismiss(waiting)).toBeNull();
-    expect(await ids('failed')).toEqual([oldAttention, lapsed].sort());
-    expect(await ids('history')).toEqual([ready, cancelled, failed, longLapsed].sort());
+    expect(await ids('failed')).toEqual([lapsed]);
+    expect(await ids('history')).toEqual([ready, cancelled, failed, oldAttention, longLapsed].sort());
     expect((await completions.findOpen()).map((row) => row.id)).not.toContain(cancelled);
   });
 
