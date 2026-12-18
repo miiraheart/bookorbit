@@ -27,6 +27,7 @@ import { formatNumber } from '@/i18n/formatters'
 import { useI18n } from 'vue-i18n'
 import { primarySeriesUnit, primarySeriesVolumeIndex, seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
 import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 const { t } = useI18n()
 
@@ -45,7 +46,6 @@ const { detail, loading, fetch } = useBookDetail()
 const coverLoaded = ref(false)
 const coverFailed = ref(false)
 const coverImageRatio = ref<number | null>(null)
-const providerIconErrors = ref<Record<string, boolean>>({})
 const descriptionExpanded = ref(false)
 const genresExpanded = ref(false)
 const coverLightboxOpen = ref(false)
@@ -59,7 +59,6 @@ watch(
       coverImageRatio.value = null
       descriptionExpanded.value = false
       genresExpanded.value = false
-      providerIconErrors.value = {}
       fetch(id)
     }
   },
@@ -273,15 +272,11 @@ function handleDelete() {
                     class="inline-flex size-6 items-center justify-center rounded-xs border transition-colors hover:bg-muted/60"
                     :style="providerLinkStyle(link.key)"
                   >
-                    <img
-                      v-if="link.iconUrl && !providerIconErrors[link.key]"
-                      :src="link.iconUrl"
-                      :alt="link.label"
-                      class="size-3.5 rounded-[2px] object-contain"
-                      loading="lazy"
-                      @error="providerIconErrors[link.key] = true"
-                    />
-                    <span v-else class="text-[8px] font-bold leading-none text-foreground">{{ link.fallback }}</span>
+                    <ProviderIcon :src="link.iconUrl" :alt="link.label" class="size-3.5 rounded-[2px] object-contain" loading="lazy">
+                      <template #fallback>
+                        <span class="text-[8px] font-bold leading-none text-foreground">{{ link.fallback }}</span>
+                      </template>
+                    </ProviderIcon>
                   </a>
                 </div>
                 <p v-if="authorLine" class="text-xs text-foreground mt-2">{{ authorLine }}</p>

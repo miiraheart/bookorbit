@@ -18,6 +18,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import AchievementResetSetting from './components/AchievementResetSetting.vue'
 import { useOnboardingTour } from '@/features/onboarding/composables/useOnboardingTour'
 import { useLoginOptions } from '@/features/auth/composables/useLoginOptions'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
@@ -545,7 +546,7 @@ function closeUnlinkDialog() {
               :key="identity.id"
               class="flex items-center gap-3 rounded-md border border-border bg-muted/30 px-3 py-2"
             >
-              <img v-if="identity.providerIconUrl" :src="identity.providerIconUrl" alt="" class="size-5 shrink-0 rounded-xs object-contain" />
+              <ProviderIcon :src="identity.providerIconUrl" class="size-5 shrink-0 rounded-xs object-contain" />
               <div class="min-w-0 flex-1">
                 <p class="settings-label truncate">{{ identity.providerName }}</p>
                 <p class="settings-hint truncate">{{ identity.oidcSubject }}</p>
@@ -576,8 +577,9 @@ function closeUnlinkDialog() {
                 :disabled="linkingSlug !== null || accountEditBlocked"
                 @click="initiateOidcLink(provider)"
               >
-                <img v-if="provider.iconUrl" :src="provider.iconUrl" alt="" class="size-3 shrink-0 object-contain" />
-                <Link v-else :size="12" aria-hidden="true" />
+                <ProviderIcon :src="provider.iconUrl" class="size-3 shrink-0 object-contain">
+                  <template #fallback><Link :size="12" aria-hidden="true" /></template>
+                </ProviderIcon>
                 {{
                   linkingSlug === provider.slug
                     ? t('settings.account.connectedAccounts.redirecting')

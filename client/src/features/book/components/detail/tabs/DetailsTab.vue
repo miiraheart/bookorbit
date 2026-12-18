@@ -117,6 +117,7 @@ import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkle
 import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAloudInvite'
 import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 type FileProgress = {
   percentage: number
@@ -959,7 +960,6 @@ const collections = ref<CollectionMembership[]>([])
 const koboState = ref<BookKoboState | null>(null)
 const supplementalLoading = ref(false)
 const resettingFileIds = ref<number[]>([])
-const providerIconErrors = ref<Record<string, boolean>>({})
 
 const providerLinks = computed(() => [
   ...createBookProviderLinks(props.book.providerIds, providerLinkSettings.value),
@@ -1487,7 +1487,6 @@ async function loadSupplemental() {
 watch(
   () => `${props.book.id}:${props.book.files.map((f) => f.id).join(',')}:${canViewKobo.value ? 'kobo' : 'nokobo'}`,
   () => {
-    providerIconErrors.value = {}
     void loadSupplemental()
   },
   { immediate: true },
@@ -2014,15 +2013,11 @@ watch(
             :style="providerLinkStyle(link.key)"
           >
             <span class="flex size-6 items-center justify-center">
-              <img
-                v-if="link.iconUrl && !providerIconErrors[link.key]"
-                :src="link.iconUrl"
-                :alt="link.label"
-                class="size-3.5 rounded-[2px] object-contain"
-                loading="lazy"
-                @error="providerIconErrors[link.key] = true"
-              />
-              <span v-else class="text-[8px] font-bold leading-none text-foreground">{{ link.fallback }}</span>
+              <ProviderIcon :src="link.iconUrl" :alt="link.label" class="size-3.5 rounded-[2px] object-contain" loading="lazy">
+                <template #fallback>
+                  <span class="text-[8px] font-bold leading-none text-foreground">{{ link.fallback }}</span>
+                </template>
+              </ProviderIcon>
             </span>
             <span
               v-if="communityRatingByProvider[link.key]"
@@ -2039,15 +2034,11 @@ watch(
             :style="providerLinkStyle(badge.key)"
           >
             <span class="flex size-6 items-center justify-center">
-              <img
-                v-if="!providerIconErrors[badge.key]"
-                :src="badge.iconUrl ?? undefined"
-                :alt="badge.label"
-                class="size-3.5 rounded-[2px] object-contain"
-                loading="lazy"
-                @error="providerIconErrors[badge.key] = true"
-              />
-              <span v-else class="text-[8px] font-bold leading-none text-foreground">{{ badge.fallback }}</span>
+              <ProviderIcon :src="badge.iconUrl" :alt="badge.label" class="size-3.5 rounded-[2px] object-contain" loading="lazy">
+                <template #fallback>
+                  <span class="text-[8px] font-bold leading-none text-foreground">{{ badge.fallback }}</span>
+                </template>
+              </ProviderIcon>
             </span>
             <span
               class="flex h-full items-center border-l border-border/60 bg-background/50 px-1.5 text-[11px] font-semibold tabular-nums text-foreground"

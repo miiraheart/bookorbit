@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { getProviderColor } from '@/lib/provider-colors'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 const props = defineProps<{
   providerKey: string
@@ -31,15 +32,12 @@ const monogram = computed(() => {
     :style="enabled ? { '--provider-color': color ?? getProviderColor(providerKey) } : undefined"
     aria-hidden="true"
   >
-    <img
-      v-if="iconPath"
-      :src="iconPath"
-      alt=""
-      class="size-4.5 object-contain transition-[filter,opacity]"
-      :class="enabled ? '' : 'opacity-70 grayscale'"
-    />
-    <span v-else class="text-[11px] font-bold leading-none tracking-tight" :class="enabled ? '' : 'text-muted-foreground'">
-      {{ monogram }}
-    </span>
+    <ProviderIcon :src="iconPath" class="size-4.5 object-contain transition-[filter,opacity]" :class="enabled ? '' : 'opacity-70 grayscale'">
+      <template #fallback>
+        <span class="text-[11px] font-bold leading-none tracking-tight" :class="enabled ? '' : 'text-muted-foreground'">
+          {{ monogram }}
+        </span>
+      </template>
+    </ProviderIcon>
   </span>
 </template>
