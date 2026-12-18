@@ -55,6 +55,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'author-enrichment': UserSearch,
   'bulk-run': Layers,
   'story-guide-import': Import,
+  'storygraph-sync': RefreshCw,
   'book-complete': BookCheck,
   'bulk-request': ListPlus,
   'read-along-states': RefreshCw,

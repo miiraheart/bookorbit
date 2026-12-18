@@ -503,7 +503,7 @@ describe('BookRequestBulkService', () => {
           : { ...none, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: false },
     });
     const result = await foreign.service.submitItem('complete', book('A'), USER);
-    expect(result.halves[1]).toMatchObject({ reason: 'requested', requestId: 77, requestVisible: false });
+    expect(result.halves[1]).toMatchObject({ reason: 'requested', requestId: null, requestVisible: false });
     expect(result.completionId).toBeNull();
     expect(foreign.completions.start).not.toHaveBeenCalled();
 
@@ -557,6 +557,17 @@ describe('BookRequestBulkService', () => {
     service.kick = () => null;
     const batch = await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
     await expect(service.getBatch(batch.id, { id: 8 } as never)).rejects.toThrow('not found');
+  });
+
+  it("never names another person's request in a batch, even one stored before that was enforced", async () => {
+    const { service, items } = setup();
+    service.kick = () => null;
+    const batch = await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+    items[0]!.halves = [
+      { mediaKind: 'ebook', outcome: 'skipped', reason: 'requested', requestId: 41, requestVisible: false, bookId: null, message: null },
+    ];
+    const presented = await service.getBatch(batch.id, USER);
+    expect(presented.items[0]!.halves).toEqual([expect.objectContaining({ reason: 'requested', requestId: null, requestVisible: false })]);
   });
 
   it('files each format where the form that picked the books said', async () => {

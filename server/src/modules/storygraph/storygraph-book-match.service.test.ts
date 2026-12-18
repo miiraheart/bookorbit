@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphBookMatchService } from './storygraph-book-match.service';
 
 const mockRepo = {
@@ -64,6 +65,38 @@ describe('StorygraphBookMatchService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRepo.upsertBookState.mockResolvedValue({});
+  });
+
+  describe('StoryGraph bot check', () => {
+    const blocked = () => new StorygraphBlockedError('2026-12-17T12:30:00.000Z');
+
+    it('lets the block through instead of calling the book unmatched', async () => {
+      mockRepo.findBookState.mockResolvedValue(undefined);
+      mockClient.get.mockRejectedValue(blocked());
+
+      await expect(makeService().matchBook(1, cookies, baseBook)).rejects.toBeInstanceOf(StorygraphBlockedError);
+      expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
+    });
+
+    it('lets the block through while scoring candidates', async () => {
+      mockRepo.findBookState.mockResolvedValue(undefined);
+      mockClient.get.mockImplementation((_userId: number, _cookies: unknown, path: string) =>
+        path.startsWith('/browse')
+          ? Promise.resolve({ status: 200, redirectedToSignIn: false, html: searchHtml('a', 'b') })
+          : Promise.reject(blocked()),
+      );
+
+      await expect(makeService().matchBook(1, cookies, baseBook)).rejects.toBeInstanceOf(StorygraphBlockedError);
+    });
+
+    it('lets the block through for a pasted link, the editions list and an edition switch', async () => {
+      mockClient.get.mockRejectedValue(blocked());
+      const service = makeService();
+
+      await expect(service.resolveManualInput(1, cookies, 'abc-123')).rejects.toBeInstanceOf(StorygraphBlockedError);
+      await expect(service.getEditions(1, cookies, 'abc-123')).rejects.toBeInstanceOf(StorygraphBlockedError);
+      await expect(service.switchEdition(1, cookies, 'abc-123', 'def-456')).rejects.toBeInstanceOf(StorygraphBlockedError);
+    });
   });
 
   it('returns the cached match without making a request when state has no error', async () => {

@@ -27,7 +27,17 @@ import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { BookCompletionService } from './book-completion.service';
 import { BookRequestBulkRepository, type BulkBatchRow, type BulkItemRow } from './book-request-bulk.repository';
-import { availabilityQuery, half, halfFromError, halfFromSubmit, keepEarlier, kindsFor, skipFromAvailability, stoppedHalves } from './bulk-plan';
+import {
+  availabilityQuery,
+  half,
+  halfFromError,
+  halfFromSubmit,
+  keepEarlier,
+  kindsFor,
+  presentHalf,
+  skipFromAvailability,
+  stoppedHalves,
+} from './bulk-plan';
 
 /** At least this long between two books, so a batch never stacks searches on the trackers. */
 export const BULK_MIN_GAP_MS = 15_000;
@@ -171,7 +181,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         key: item.payload.key,
         title: item.payload.title,
         status: item.status,
-        halves: item.halves,
+        halves: item.halves.map(presentHalf),
         completionId: item.completionId,
       })),
     };

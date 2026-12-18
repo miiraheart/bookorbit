@@ -146,6 +146,12 @@ describe('ReadAloudPairListService.candidates', () => {
     expect(shown.dismissed.map((candidate) => candidate.ebookBookId)).toEqual([2614, 2712, 3757, 5639]);
   });
 
+  it('names only the dismissed ebooks the caller can open', async () => {
+    const { service, pairs } = setup({ hidden: [2712] });
+    pairs.state.store.dismissed['2238'] = [2614, 2712];
+    expect((await service.candidates(2238, {}, EDITOR)).dismissedEbookBookIds).toEqual([2614]);
+  });
+
   it('reports the stored pair', async () => {
     const { service } = setup();
     expect(await service.candidates(2254, {}, EDITOR)).toMatchObject({ pair: { ebookBookId: 2699 }, pairState: 'ok' });

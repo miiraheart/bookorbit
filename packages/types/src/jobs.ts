@@ -23,6 +23,7 @@ export const JOB_TYPES = [
   "author-enrichment",
   "bulk-run",
   "story-guide-import",
+  "storygraph-sync",
   "book-complete",
   "bulk-request",
   "read-along-states",
@@ -78,6 +79,7 @@ export const JOBS_VIEW_PERMISSIONS: readonly [Permission, Permission, ...Permiss
   Permission.ManageBookRequests,
   Permission.ManageLibraries,
   Permission.ManageMetadataConfig,
+  Permission.StorygraphSync,
 ];
 
 export interface JobSubject {

@@ -137,6 +137,21 @@ describe('ReadAloudPairsRepository storage', () => {
     expect(state.value).toBe('{broken');
   });
 
+  it('logs why the stored pairs could not be read, where callers only see a plain refusal', async () => {
+    const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { db } = makeDb(JSON.stringify({ version: 9, pairs: {} }));
+    const repo = new ReadAloudPairsRepository(db as never);
+    await expect(repo.read()).rejects.toThrow();
+    await expect(repo.update(() => undefined)).rejects.toThrow();
+    expect(errors).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[read_aloud\.pairs\.read\] \[fail\] durationMs=\d+ errorClass=\w+ error=".*unsupported version 9.*" - /),
+    );
+    expect(errors).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[read_aloud\.pairs\.update\] \[fail\] durationMs=\d+ errorClass=\w+ error=".*unsupported version 9.*" - /),
+    );
+    errors.mockRestore();
+  });
+
   it('writes an entry it cannot read back unchanged instead of dropping it', async () => {
     const { db, state } = makeDb(JSON.stringify({ version: 1, pairs: { '9': { ebookBookId: 'x' } }, dismissed: { abc: [1] } }));
     const repo = new ReadAloudPairsRepository(db as never);
