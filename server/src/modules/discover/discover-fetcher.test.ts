@@ -124,15 +124,27 @@ describe('DiscoverFetcher', () => {
     await expect(fetcher.page('/genres/most_read/fantasy')).resolves.toBe(body);
   });
 
-  it('reads a page that a redirect kept on Goodreads', async () => {
-    const { fetcher } = setup([{ status: 200, body: 'page', url: 'https://goodreads.com/award/show/13-booker-prize' }]);
+  it('follows a redirect that stays on Goodreads, one hop at a time', async () => {
+    const { fetcher, urls } = setup([
+      { status: 301, headers: { location: 'https://goodreads.com/award/show/13-booker-prize' } },
+      { status: 200, body: 'page' },
+    ]);
     await expect(fetcher.page('/award/show/13-booker-prize')).resolves.toBe('page');
+    expect(urls).toEqual(['https://www.goodreads.com/award/show/13-booker-prize', 'https://goodreads.com/award/show/13-booker-prize']);
   });
 
-  it('does not read a page that a redirect took off Goodreads', async () => {
-    const { fetcher } = setup([{ status: 200, body: 'page', url: 'https://www.goodreads.com.example.net/x' }]);
-    await expect(fetcher.page('/x')).rejects.toThrow('redirected off Goodreads to www.goodreads.com.example.net');
+  it('never sends anything to a host a redirect points off Goodreads', async () => {
+    const { fetcher, urls } = setup([{ status: 302, headers: { location: 'https://www.goodreads.com.example.net/x' } }]);
+    await expect(fetcher.page('/x')).rejects.toThrow('redirected off www.goodreads.com to www.goodreads.com.example.net');
+    expect(urls).toEqual(['https://www.goodreads.com/x']);
     expect(fetcher.requests).toBe(1);
+  });
+
+  it('gives up after five redirects', async () => {
+    const hop = { status: 302, headers: { location: '/x' } };
+    const { fetcher, urls } = setup([hop, hop, hop, hop, hop, hop, hop]);
+    await expect(fetcher.page('/x')).rejects.toThrow('too many redirects from www.goodreads.com');
+    expect(urls).toHaveLength(6);
   });
 
   it('does not read a page past the size cap', async () => {

@@ -73,6 +73,7 @@ export function hasChallengeMarkers(body: string): boolean {
 }
 
 const GOODREADS_HOST = new URL(GOODREADS_ORIGIN.base).hostname;
+const MAX_REDIRECTS = 5;
 
 function hostOf(origin: DiscoverOrigin): string {
   return new URL(origin.base).hostname;
@@ -164,20 +165,7 @@ export class DiscoverFetcher {
   private async sendNow(path: string, origin: DiscoverOrigin): Promise<Answer> {
     this.sent += 1;
     try {
-      const res = await this.deps.fetch(
-        `${origin.base}${path}`,
-        {
-          headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(this.limits.timeoutMs),
-        },
-        this.proxies.get(hostOf(origin)),
-      );
-      const host = new URL(res.url).hostname;
-      if (!origin.hosts.includes(host)) {
-        void res.body?.cancel().catch(() => undefined);
-        throw new Error(`redirected off Goodreads to ${host}`);
-      }
+      const res = await this.followWithin(`${origin.base}${path}`, origin);
       return {
         status: res.status,
         body: origin.encoding
@@ -188,6 +176,29 @@ export class DiscoverFetcher {
     } catch (err) {
       if (err instanceof ProviderThrottleError) return { status: 429, body: '', retryAfterSeconds: err.retryAfterSeconds };
       throw err;
+    }
+  }
+
+  /**
+   * Follows redirects one hop at a time, checking each hop's host before anything is sent to it, so the headers a
+   * source needs (an API key among them) never reach a host outside the source's own list.
+   */
+  private async followWithin(start: string, origin: DiscoverOrigin): Promise<Response> {
+    const init: RequestInit = {
+      headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(this.limits.timeoutMs),
+    };
+    let url = start;
+    for (let hop = 0; ; hop += 1) {
+      const res = await this.deps.fetch(url, init, this.proxies.get(hostOf(origin)));
+      const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (!location) return res;
+      void res.body?.cancel().catch(() => undefined);
+      const next = new URL(location, url);
+      if (!origin.hosts.includes(next.hostname)) throw new Error(`redirected off ${hostOf(origin)} to ${next.hostname}`);
+      if (hop >= MAX_REDIRECTS) throw new Error(`too many redirects from ${hostOf(origin)}`);
+      url = next.href;
     }
   }
 }
