@@ -51,6 +51,7 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
     novellaCount: 0,
     paddedFirst: 0,
     unsafeIndex: 0,
+    novellaManual: 0,
   };
   const booksBySeries = new Map<number, number[]>();
   let gappedFirst = 0;
@@ -178,11 +179,14 @@ describe('Series gaps book filter (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
     seriesIds.prequelLastNumber = await createSeries('Prequel last number', 4, 'hardcover');
     for (const index of ['0', '1', '2']) await seedBook(shelf, seriesIds.prequelLastNumber, `Prequel last number ${index}`, index);
 
-    seriesIds.novellaLastNumber = await createSeries('Novella last number', 3, 'manual');
+    seriesIds.novellaLastNumber = await createSeries('Novella last number', 3, 'hardcover');
     for (const index of ['1', '2', '2.5']) await seedBook(shelf, seriesIds.novellaLastNumber, `Novella last number ${index}`, index);
 
     seriesIds.novellaCount = await createSeries('Novella count', 4, 'amazon');
     for (const index of ['1', '2', '2.5']) await seedBook(shelf, seriesIds.novellaCount, `Novella count ${index}`, index);
+
+    seriesIds.novellaManual = await createSeries('Novella manual count', 3, 'manual');
+    for (const index of ['1', '2', '2.5']) await seedBook(shelf, seriesIds.novellaManual, `Novella manual count ${index}`, index);
 
     seriesIds.paddedFirst = await createSeries('Padded first');
     for (const index of ['0000000001', '3']) await seedBook(shelf, seriesIds.paddedFirst, `Padded first ${index}`, index);

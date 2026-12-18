@@ -28,6 +28,7 @@ export const MANUAL_SERIES_TOTAL_SOURCE = 'manual';
 
 /**
  * Sources whose total is the number of the last main book rather than a count of books. Only such
- * a total can be read past a prequel or a novella the reader owns: a count may include them.
+ * a total can be read past a prequel or a novella the reader owns: a count may include them. A
+ * manual total is a count, because the metadata editor asks for the books in the series.
  */
-export const LAST_NUMBER_SERIES_TOTAL_SOURCES: readonly string[] = [MetadataProviderKey.HARDCOVER, MANUAL_SERIES_TOTAL_SOURCE];
+export const LAST_NUMBER_SERIES_TOTAL_SOURCES: readonly string[] = [MetadataProviderKey.HARDCOVER];

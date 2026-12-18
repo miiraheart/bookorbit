@@ -29,13 +29,14 @@ describe('computeSeriesGaps', () => {
 
   it('trusts a total that names the last main number while a prequel or novella is owned', () => {
     expect(computeSeriesGaps(['0', '1', '2'], 3, 5, 'hardcover')).toEqual([3, 4, 5]);
-    expect(computeSeriesGaps(['0', '1', '2'], 3, 5, 'manual')).toEqual([3, 4, 5]);
     expect(computeSeriesGaps(['1', '2', '2.5'], 3, 4, 'hardcover')).toEqual([3, 4]);
     expect(computeSeriesGaps(['0', '1', '2', '4'], 4, 4, 'hardcover')).toEqual([3]);
   });
 
   it('does not trust a count that may include the prequel or novella', () => {
     expect(computeSeriesGaps(['0', '1', '2'], 3, 5, 'amazon')).toEqual([]);
+    expect(computeSeriesGaps(['0', '1', '2'], 3, 3, 'manual')).toEqual([]);
+    expect(computeSeriesGaps(['1', '2', '2.5'], 3, 3, 'manual')).toEqual([]);
     expect(computeSeriesGaps(['0', '1', '2'], 3, 5, null)).toEqual([]);
     expect(computeSeriesGaps(['1', '2', '2.5'], 3, 4, 'comicvine')).toEqual([]);
     expect(computeSeriesGaps(['0', '1', '3'], 3, 5, 'amazon')).toEqual([2]);
