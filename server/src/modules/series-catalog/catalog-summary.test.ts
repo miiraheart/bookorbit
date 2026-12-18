@@ -61,3 +61,18 @@ describe('nextRefreshAt', () => {
     expect(nextRefreshAt({ state: 'ambiguous', finished: false, nextReleaseDate: null }, TODAY)).toBeNull();
   });
 });
+
+describe('catalogColumns on The Stormlight Archive', () => {
+  it('names book 5 as the last out, six books to come and Horneater next', () => {
+    const body = JSON.parse(readFileSync(join(__dirname, 'test-fixtures', 'hardcover-series-the-stormlight-archive.json'), 'utf8')) as {
+      data: { series: HardcoverSeriesAnswer[] };
+    };
+    const stormlight = body.data.series.find((series) => series.canonical_id === null)!;
+    expect(catalogColumns(toCatalogEntries(stormlight, TODAY))).toEqual({
+      lastReleasedPosition: '5',
+      releasedMainCount: 5,
+      announcedCount: 6,
+      nextReleaseDate: '2027-12-01',
+    });
+  });
+});

@@ -85,3 +85,39 @@ describe('releasePrecisionOf', () => {
     expect(releasePrecisionOf(date)).toBe(precision);
   });
 });
+
+describe('toCatalogEntries on The Stormlight Archive (written by hand from the 2026-12-18 capture)', () => {
+  const series = fixture('hardcover-series-the-stormlight-archive').find((candidate) => candidate.canonical_id === null)!;
+  const entries = toCatalogEntries(series, TODAY);
+  const titles = (kind: string, released?: boolean) =>
+    entries
+      .filter((entry) => entry.kind === kind && (released === undefined || entry.released === released))
+      .map((entry) => `${entry.position} ${entry.title}`);
+
+  it('keeps five books out and five announced, each dated to its year', () => {
+    expect(titles('main', true)).toEqual(['1 The Way of Kings', '2 Words of Radiance', '3 Oathbringer', '4 Rhythm of War', '5 Wind and Truth']);
+    expect(titles('main', false)).toEqual([
+      '6 Untitled Stormlight Archive #6',
+      '7 Untitled Stormlight Archive #7',
+      '8 Untitled Stormlight Archive #8',
+      '9 Untitled Stormlight Archive #9',
+      '10 Untitled Stormlight Archive #10',
+    ]);
+  });
+
+  it('reads the half-numbered books as novellas, Horneater still to come', () => {
+    expect(titles('novella')).toEqual(['2.1 Elsecaller and King Lopen the First of Alethkar', '2.5 Edgedancer', '3.5 Dawnshard', '4.5 Horneater']);
+    expect(entries.find((entry) => entry.title === 'Horneater')).toMatchObject({
+      releaseDate: '2027-12-01',
+      releasePrecision: 'month',
+      released: false,
+    });
+  });
+
+  it('keeps the early draft before book 1, five box sets and the companion apart', () => {
+    expect(titles('prequel')).toEqual(['0.1 The Way of Kings Prime']);
+    expect(titles('compilation')).toHaveLength(5);
+    expect(titles('companion')).toHaveLength(1);
+    expect(entries).toHaveLength(21);
+  });
+});
