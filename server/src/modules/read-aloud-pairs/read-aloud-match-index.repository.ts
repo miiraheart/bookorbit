@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, inArray, sql } from 'drizzle-orm';
-import { AUDIO_FORMAT_LIST, languageSubtagOf, READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_QUARTZNET_LANGUAGES } from '@bookorbit/types';
+import { AUDIO_FORMAT_LIST, languageSubtagOf, READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_QUARTZNET_LANGUAGES, readAlongBuildLanguage } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { DB } from '../../db';
@@ -58,11 +58,6 @@ export function madeFromPair(
   pair: { ebookFileId: number; fileHash: string | null },
 ): boolean {
   return file.epubFileId === pair.ebookFileId || (pair.fileHash !== null && file.epubHash === pair.fileHash);
-}
-
-/** The language a read-along is built in unless one is chosen: the audiobook's own, else the pair's. */
-export function readAlongBuildLanguage(audiobookLanguage: string | null | undefined, pairLanguage: string | null | undefined): string | null {
-  return languageSubtagOf(audiobookLanguage, READ_ALOUD_QUARTZNET_LANGUAGES) ?? pairLanguage ?? null;
 }
 
 /**

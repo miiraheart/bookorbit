@@ -9,14 +9,13 @@ import {
   OnModuleDestroy,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
+import { canGenerateReadAlong, READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookService } from '../book/book.service';
 import { BookLinkService, canEditBookLinks, type SameWorkLinkOutcome } from '../book-link/book-link.service';
-import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
