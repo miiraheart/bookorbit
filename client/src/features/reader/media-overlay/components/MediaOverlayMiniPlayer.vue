@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, Headphones, MicVocal, Pause, Play, SkipBack, SkipForward, SlidersHorizontal, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useMediaOverlay } from '../composables/useMediaOverlay'
+import { useMiniPlayerSpace } from '../composables/useMiniPlayerSpace'
 import { useTtsMiniPlayerUi } from '@/features/tts/composables/useTtsMiniPlayerUi'
 import TtsSpeedControl from '@/features/tts/components/TtsSpeedControl.vue'
 import TtsSleepTimerPicker from '@/features/tts/components/TtsSleepTimerPicker.vue'
@@ -42,6 +43,42 @@ const { ct } = useComfortI18n()
 
 const showPanel = ref(false)
 const showDisplay = ref(false)
+
+/** The closed player's reach from the window bottom, so the reader keeps its last line above it. */
+const playerRoot = ref<HTMLElement | null>(null)
+const { setSpace } = useMiniPlayerSpace()
+let playerObserver: ResizeObserver | null = null
+
+function measureSpace() {
+  if (!playerRoot.value) {
+    setSpace(0)
+    return
+  }
+  if (showPanel.value || showDisplay.value) return
+  setSpace(window.innerHeight - playerRoot.value.getBoundingClientRect().top)
+}
+
+watch(playerRoot, (root, previous) => {
+  playerObserver?.disconnect()
+  previous?.removeEventListener('transitionend', measureSpace)
+  if (!root) {
+    setSpace(0)
+    return
+  }
+  root.addEventListener('transitionend', measureSpace)
+  if (typeof ResizeObserver !== 'undefined') {
+    playerObserver = new ResizeObserver(measureSpace)
+    playerObserver.observe(root)
+  }
+  void nextTick(measureSpace)
+})
+watch([showPanel, showDisplay, isReaderFooterVisible], () => void nextTick(measureSpace))
+window.addEventListener('resize', measureSpace)
+onUnmounted(() => {
+  window.removeEventListener('resize', measureSpace)
+  playerObserver?.disconnect()
+  setSpace(0)
+})
 
 interface PositionRow {
   scope: 'chapter' | 'book'
@@ -148,6 +185,8 @@ function handleStop() {
   <Transition name="slide-up">
     <div
       v-if="isActive"
+      ref="playerRoot"
+      data-mini-player
       class="fixed z-50 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] max-w-[480px] sm:max-w-[600px] lg:max-w-[720px] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
     >
