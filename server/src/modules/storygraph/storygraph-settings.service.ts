@@ -9,8 +9,10 @@ import type {
 } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { StorygraphRepository } from './storygraph.repository';
+import { StorygraphServerBlockService } from './storygraph-server-block.service';
 
 const VALID_BOOK_SYNC_MODES: StorygraphBookSyncMode[] = ['all_eligible', 'selected_only'];
 
@@ -21,6 +23,7 @@ export class StorygraphSettingsService {
   constructor(
     private readonly repo: StorygraphRepository,
     private readonly client: StorygraphClientService,
+    private readonly block: StorygraphServerBlockService,
   ) {}
 
   async getSettings(userId: number): Promise<StorygraphSettings> {
@@ -38,6 +41,7 @@ export class StorygraphSettingsService {
       autoSyncOnProgressUpdate: row?.autoSyncOnProgressUpdate ?? true,
       excludedLibraryIds: row?.excludedLibraryIds ?? [],
       lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
+      serverBlock: this.block.current(),
     };
   }
 
@@ -123,6 +127,7 @@ export class StorygraphSettingsService {
       );
       return { valid };
     } catch (err) {
+      if (err instanceof StorygraphBlockedError) throw err;
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(
