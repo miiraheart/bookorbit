@@ -73,4 +73,5 @@ export const wordsApi = {
   },
   clipPath: (bookId: number, fileId: number, fragment: string) => `${BASE}/clip${query({ bookId, fileId, fragment })}`,
   csvPath: (scope: WordExportScope, id?: number) => `${BASE}/export.csv${query({ scope, id })}`,
+  apkgPath: (scope: WordExportScope, id?: number) => `${BASE}/export.apkg${query({ scope, id })}`,
 }

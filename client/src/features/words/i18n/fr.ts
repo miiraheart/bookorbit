@@ -87,6 +87,7 @@ export const FR: typeof EN = {
   },
   export: {
     title: 'Exporter',
+    apkg: 'Paquet Anki (.apkg)',
     csv: 'CSV',
     sheet: 'Fiche de leçon',
     exporting: 'Préparation du fichier',

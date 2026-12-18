@@ -14,13 +14,14 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Permission } from '@bookorbit/types';
+import { ANKI_DEFAULT_DECK_NAME, Permission } from '@bookorbit/types';
 import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo, WordBook } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import {
+  ApkgExportQueryDto,
   ClipQueryDto,
   ExportQueryDto,
   SavedLemmasQueryDto,
@@ -77,6 +78,13 @@ export class WordsController {
   @Get('books')
   books(@CurrentUser() user: RequestUser): Promise<WordBook[]> {
     return this.words.savedBooks(user);
+  }
+
+  @Get('export.apkg')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async exportApkg(@CurrentUser() user: RequestUser, @Query() query: ApkgExportQueryDto): Promise<StreamableFile> {
+    const bytes = await this.exports.apkg(user, { scope: query.scope, id: query.id }, query.deck?.trim() || ANKI_DEFAULT_DECK_NAME);
+    return new StreamableFile(bytes, { type: 'application/apkg', disposition: 'attachment; filename="bookorbit-words.apkg"', length: bytes.length });
   }
 
   @Get('export.csv')

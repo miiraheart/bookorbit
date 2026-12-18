@@ -1,6 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 
-import { csvCell, WordsExportService } from './words-export.service';
+import type { ApkgModel, ApkgNote } from './anki-apkg';
+import { csvCell, markedSentence, WordsExportService } from './words-export.service';
+
+const writeApkg = vi.hoisted(() =>
+  vi.fn<
+    (input: { deck: { id: number; name: string }; model: ApkgModel; notes: ApkgNote[]; media: { name: string; bytes: Buffer }[] }) => Promise<Buffer>
+  >(() => Promise.resolve(Buffer.from('PK'))),
+);
+vi.mock('./anki-apkg', () => ({ writeApkg }));
 
 const reader = { id: 3 } as never;
 
@@ -49,7 +57,12 @@ function setup(total = 2) {
       }),
     ),
   };
-  return { service: new WordsExportService(words as never), words };
+  const cache = {
+    takeMany: vi.fn(() => Promise.resolve(new Map([['k', { examples: [{ source: 'Il <em>chuchotait</em>', target: 'He <em>whispered</em>' }] }]]))),
+  };
+  const lookups = { cachedConjugations: vi.fn(() => Promise.resolve(new Map())) };
+  const audio = { occurrenceClip: vi.fn(() => Promise.resolve(Buffer.from('mp3'))) };
+  return { service: new WordsExportService(words as never, cache as never, lookups as never, audio as never), words, cache, lookups, audio };
 }
 
 describe('CSV export', () => {
@@ -84,5 +97,35 @@ describe('CSV export', () => {
 
   it('refuses a book or lesson export without saying which', async () => {
     await expect(setup().service.csv(reader, { scope: 'book' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('Anki package export', () => {
+  it('builds one note per word in the frozen BookOrbit Word type, under the deck name asked for', async () => {
+    const { service, lookups } = setup(3);
+    expect((await service.apkg(reader, { scope: 'all' }, 'Mes mots')).toString()).toBe('PK');
+    const input = writeApkg.mock.calls.at(-1)![0];
+    expect(input.deck).toEqual({ id: 1797011000002, name: 'Mes mots' });
+    expect(input.model.name).toBe('BookOrbit Word');
+    expect(input.notes.map((n) => n.guid)).toEqual(['bookorbit-word-1', 'bookorbit-word-2', 'bookorbit-word-3']);
+    expect(input.notes[0]!.fields).toHaveLength(input.model.fields.length);
+    expect(input.notes[0]!.tags).toEqual(['bookorbit', 'learning']);
+    expect(lookups.cachedConjugations).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds the narrated sentence of words that have one, and none for the others', async () => {
+    const { service, words } = setup(2);
+    const listed = await words.list(reader, { page: 1, pageSize: 200 });
+    listed.items[0]!.occurrences[0]!.hasAudio = true;
+    words.list.mockResolvedValueOnce(listed as never);
+    await service.apkg(reader, { scope: 'all' }, 'D');
+    const input = writeApkg.mock.calls.at(-1)![0];
+    expect(input.media.map((m) => m.name)).toEqual(['bookorbit-word-1.mp3']);
+    expect(input.notes[0]!.fields.at(-1)).toBe('[sound:bookorbit-word-1.mp3]');
+    expect(input.notes[1]!.fields.at(-1)).toBe('');
+  });
+
+  it('marks the word in its sentence and escapes everything else', () => {
+    expect(markedSentence('Elle <b>chuchotait</b>.', 'chuchotait')).toBe('Elle &lt;b&gt;<b>chuchotait</b>&lt;/b&gt;.');
   });
 });

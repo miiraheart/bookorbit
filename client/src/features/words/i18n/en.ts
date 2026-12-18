@@ -86,6 +86,7 @@ export const EN = {
   },
   export: {
     title: 'Export',
+    apkg: 'Anki deck (.apkg)',
     csv: 'CSV',
     sheet: 'Lesson sheet',
     exporting: 'Preparing the file',

@@ -131,6 +131,9 @@ describe('Words (e2e)', { timeout: 120_000 }, () => {
     expect(csv.statusCode).toBe(200);
     expect(csv.body).toContain('"chuchoter"');
     expect((await call(owner, 'GET', '/words/export.csv?scope=book')).statusCode).toBe(404);
+    const apkg = await call(owner, 'GET', `/words/export.apkg?scope=book&id=${book.bookId}&deck=Mes%20mots`);
+    expect(apkg.statusCode, apkg.body.slice(0, 200)).toBe(200);
+    expect(apkg.rawPayload.subarray(0, 2).toString()).toBe('PK');
     const books = (await call(owner, 'GET', '/words/books')).json() as { bookId: number; wordCount: number }[];
     expect(books).toContainEqual(expect.objectContaining({ bookId: book.bookId }));
     expect((await call(peer, 'GET', '/words/books')).json()).toEqual([]);

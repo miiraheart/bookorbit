@@ -232,3 +232,26 @@ export interface WordBook {
 }
 
 export type WordExportScope = "all" | "book" | "session";
+
+/** The frozen field list of the "BookOrbit Word" note type. Never reorder or rename. */
+export const ANKI_NOTE_FIELDS = [
+  "BookOrbitId",
+  "Word",
+  "Lemma",
+  "Translation",
+  "POS",
+  "Sentence",
+  "SentenceEN",
+  "Examples",
+  "Conjugation",
+  "Definition",
+  "Book",
+  "Audio",
+] as const;
+export type AnkiNoteField = (typeof ANKI_NOTE_FIELDS)[number];
+export const ANKI_NOTE_TYPE_NAME = "BookOrbit Word";
+export const ANKI_NOTE_TYPE_ID = 1797011000001;
+/** Fixed so note GUIDs stay the same whatever the deck is called. */
+export const ANKI_DECK_ID = 1797011000002;
+/** The deck a package names when the reader gives none. */
+export const ANKI_DEFAULT_DECK_NAME = "BookOrbit Words";

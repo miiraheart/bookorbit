@@ -228,3 +228,10 @@ export class ExportQueryDto {
   @Min(1)
   id?: number;
 }
+
+export class ApkgExportQueryDto extends ExportQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deck?: string;
+}
