@@ -53,6 +53,7 @@ const overlayVisibilityClass = computed(() =>
   touchRevealed.value ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto',
 )
 const pillFadeClass = computed(() => (touchRevealed.value ? 'opacity-0' : 'group-hover:opacity-0'))
+const primaryScaleClass = computed(() => (touchRevealed.value ? 'scale-100' : 'scale-75 group-hover:scale-100'))
 
 function revealTouchOverlay() {
   if (!props.selectionMode) touchRevealed.value = true
@@ -141,7 +142,14 @@ function handleToggle() {
           />
 
           <div class="absolute inset-0 z-10 overflow-hidden rounded-[inherit]">
-            <slot v-if="!selectionMode && $slots.badges" name="badges" />
+            <div
+              v-if="!selectionMode && $slots.badges"
+              class="pointer-events-none absolute inset-0 transition-opacity duration-150"
+              :class="pillFadeClass"
+              data-testid="goodreads-remote-badges"
+            >
+              <slot name="badges" />
+            </div>
             <div
               v-if="!selectionMode && (!$slots.badges || (row.request && row.bookIds.length === 0))"
               class="absolute top-1.5 right-1.5 z-10 pointer-events-none"
@@ -190,7 +198,8 @@ function handleToggle() {
               <div class="flex-1 flex items-center justify-center">
                 <button
                   type="button"
-                  class="size-[30cqi] flex items-center justify-center rounded-full bg-primary text-white shadow-2xl transition-all duration-300 scale-75 group-hover:scale-100 hover:scale-110 active:scale-90"
+                  class="size-[30cqi] flex items-center justify-center rounded-full bg-primary text-white shadow-2xl transition-all duration-300 hover:scale-110 active:scale-90"
+                  :class="primaryScaleClass"
                   :aria-label="gt('bookInfo')"
                   :title="gt('bookInfo')"
                   data-testid="goodreads-remote-primary"

@@ -31,11 +31,12 @@ function row(overrides: Partial<GoodreadsShelfRow> = {}): GoodreadsShelfRow {
   }
 }
 
-function mountCard(props: Partial<InstanceType<typeof GoodreadsRemoteCard>['$props']> = {}) {
+function mountCard(props: Partial<InstanceType<typeof GoodreadsRemoteCard>['$props']> = {}, slots: Record<string, string> = {}) {
   const Empty = defineComponent({ render: () => null })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Empty }] })
   return mount(GoodreadsRemoteCard, {
     props: { row: row(), canRequest: true, ...props },
+    slots,
     global: { plugins: [router], stubs: { GoodreadsRemoteMenu: true } },
   })
 }
@@ -164,6 +165,28 @@ describe('GoodreadsRemoteCard', () => {
       wrapper.get('.book-cover-surface').element.dispatchEvent(event)
 
       expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('fades the badges a page puts on the cover while a held touch shows the panel, as hovering does', async () => {
+      const wrapper = mountCard({}, { badges: '<span data-testid="page-badge" />' })
+      const badges = () => wrapper.get('[data-testid="goodreads-remote-badges"]')
+
+      expect(badges().classes()).toContain('group-hover:opacity-0')
+      await longPress(wrapper)
+
+      expect(badges().classes()).toContain('opacity-0')
+      expect(badges().find('[data-testid="page-badge"]').exists()).toBe(true)
+    })
+
+    it('shows the info button at full size when a held touch reveals the panel, as hovering does', async () => {
+      const wrapper = mountCard()
+      const primary = () => wrapper.get('[data-testid="goodreads-remote-primary"]')
+
+      expect(primary().classes()).toEqual(expect.arrayContaining(['scale-75', 'group-hover:scale-100']))
+      await longPress(wrapper)
+
+      expect(primary().classes()).toContain('scale-100')
+      expect(primary().classes()).not.toContain('scale-75')
     })
 
     it('never reveals the panel while selecting, so it is not left open once selection ends', async () => {

@@ -47,7 +47,7 @@ const TONE: Record<State, string> = {
     <Tooltip>
       <TooltipTrigger as-child>
         <span
-          class="pointer-events-auto absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full shadow-sm transition-opacity duration-150 group-hover:opacity-0"
+          class="pointer-events-auto absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full shadow-sm"
           :class="TONE[state]"
           role="img"
           :aria-label="label"
