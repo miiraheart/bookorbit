@@ -18,7 +18,7 @@ export const FR: typeof EN = {
     dyslexia: 'Adapté à la dyslexie',
     dyslexiaHint: 'OpenDyslexic, texte plus grand, espacement accru, aligné à gauche',
     adhd: 'Concentration TDAH',
-    adhdHint: 'Atkinson Hyperlegible, focus sur la ligne, début des mots en gras',
+    adhdHint: 'Atkinson Hyperlegible, focus sur le paragraphe, début des mots en gras',
     applied: 'Réglage « {name} » appliqué',
   },
   aids: {
@@ -27,7 +27,7 @@ export const FR: typeof EN = {
     bionicHint: 'Met en gras le début de chaque mot pour guider le regard',
     ruler: 'Règle de lecture',
     rulerHint: 'Une bande claire suit la ligne lue, ou votre pointeur, et assombrit le reste',
-    lineFocus: 'Focus sur la ligne',
+    lineFocus: 'Focus sur le paragraphe',
     lineFocusHint: 'Atténue tous les paragraphes sauf celui en cours',
     plainAlignment: 'Aligné à gauche, sans césure',
     plainAlignmentHint: 'Remplace la mise en page du livre : marge droite libre et mots entiers',
