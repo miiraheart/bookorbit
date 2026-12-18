@@ -450,6 +450,8 @@ describe('line limit and late fonts', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => {},
             goTo: () => undefined,
           })
@@ -503,6 +505,8 @@ describe('fixed-layout books', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => {},
             goTo: () => undefined,
           })
@@ -579,6 +583,8 @@ describe('line focus during read-along', () => {
             mediaActiveClass: ref(null),
             redrawAnnotations: () => {},
             applyLook: () => {},
+            applyAccountLook: () => {},
+            forgetBookKeys: () => {},
             reapplyRenderer: () => {},
             goTo: () => undefined,
           })

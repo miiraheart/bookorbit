@@ -92,7 +92,7 @@ describe('account look changes made from the open book', () => {
     const reader = await open()
     localStorage.setItem('reader:u1:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, fontSize: 23 }))
     await reader.settings.refreshDefaults()
-    expect(reader.settings.effective.value.fontSize).toBe(23)
+    expect((reader.settings.effective.value as EpubReaderSettings).fontSize).toBe(23)
     reader.close()
   })
 })

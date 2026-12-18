@@ -14,7 +14,7 @@ import { activePresets, prunePresets, turnPresetOff, turnPresetOn, type PresetCh
 type Values = Record<string, ComfortPresetValue>
 
 const { customThemes: _themes, ...comfortStart } = EPUB_COMFORT_DEFAULTS
-const START: Values = { ...EPUB_READER_DEFAULTS, ...comfortStart } as Values
+const START: Values = { ...EPUB_READER_DEFAULTS, ...comfortStart } as unknown as Values
 
 function presetValues(id: ComfortPresetId, values: Values): Values {
   const preset = comfortPreset(id, { fontSize: values.fontSize as number })
