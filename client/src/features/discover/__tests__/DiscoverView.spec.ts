@@ -330,6 +330,31 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-list-card"] a').attributes('href')).toBe('/discover/lists/1?lang=fr')
   })
 
+  it('gives each card one line under its title like a library card: a coming release, else its prize, else its rating', async () => {
+    const award = { key: 'hugo', name: 'Hugo Award', year: 2025, role: 'winner' as const }
+    const items = [
+      discoverItem('2001', { releaseDate: '2099-03-04', award, avgRating: 4.1, ratingsCount: 900 }),
+      discoverItem('2002', {
+        award,
+        avgRating: 4.1,
+        ratingsCount: 900,
+        appearances: [{ shelf: 'award', award: { ...award, key: 'nebula', name: 'Nebula Award' } }] as never,
+      }),
+      discoverItem('2003', { avgRating: 4.25, ratingsCount: 1200 }),
+      discoverItem('2004'),
+    ]
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items }] }))
+    const { wrapper } = await render()
+    const cards = wrapper.findAll('[data-testid="discover-card"]')
+    const lines = (index: number) =>
+      ['discover-release-date', 'discover-badge', 'discover-rating'].filter((id) => cards[index].find(`[data-testid="${id}"]`).exists())
+    expect([0, 1, 2, 3].map(lines)).toEqual([['discover-release-date'], ['discover-badge'], ['discover-rating'], []])
+    expect(cards[0].find('[data-testid="discover-release-date"]').text()).toContain('2099')
+    expect(cards[1].find('[data-testid="discover-badge"]').text()).toContain('Hugo Award')
+    expect(cards[1].text()).not.toContain('Nebula Award')
+    expect(cards[2].find('[data-testid="discover-rating"]').text()).toContain('4.25')
+  })
+
   it('offers requests for a book known by title and ISBN only, and opens its sheet at once from what the page showed', async () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     const key = 't:0123456789abcdef0123456789abcdef'
@@ -372,7 +397,7 @@ describe('DiscoverView', () => {
     expect(opened).not.toHaveBeenCalled()
   })
 
-  it('shows the French edition with the title Goodreads lists under it, and asks the sheet in the page language', async () => {
+  it('shows the French edition on the card and the title Goodreads lists in its sheet, asked in the page language', async () => {
     mocks.fetchTab.mockResolvedValue(
       tabPage({
         hero: [],
@@ -389,8 +414,14 @@ describe('DiscoverView', () => {
         ],
       }),
     )
+    mocks.fetchBook.mockResolvedValue(bookDetail({ item: discoverItem('1001', { title: 'Quatrième aile', originalTitle: 'Fourth Wing' }) }))
     const { wrapper } = await render('/discover?lang=fr&book=1001')
-    expect(wrapper.find('[data-testid="discover-original-title"]').text()).toBe('Listed as Fourth Wing')
+    await flushPromises()
+    const card = wrapper.findAll('[data-testid="discover-card"]')[0]
+    expect(card.text()).toContain('Quatrième aile')
+    expect(card.text()).not.toContain('Fourth Wing')
+    const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
+    expect(sheet.find('[data-testid="goodreads-detail-original-title"]').text()).toBe('Listed as Fourth Wing')
     expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'fr')
   })
 

@@ -32,7 +32,6 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
           :item="item"
           :can-request="canRequest"
           :busy="requestingKey !== null"
-          hide-rank
           @open="handleOpen(item)"
           @request="handleRequest(item, $event)"
         />

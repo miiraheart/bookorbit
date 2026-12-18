@@ -137,6 +137,7 @@ function handleReload() {
               :cards="cards"
               :series-label="series"
               :author-to="authorTo"
+              :original-title="item.originalTitle"
               hide-reading
             />
             <div
