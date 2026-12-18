@@ -55,6 +55,19 @@ describe('job copy', () => {
     )
   })
 
+  it('words a hold on new work during a server update through each of its ends', () => {
+    expect(jobTypeLabel('work-hold')).toBe('Update hold')
+    expect(jobTypeIcon('work-hold')).not.toBe(jobTypeIcon('time-machine'))
+    const active = job({ type: 'work-hold', status: 'paused', reason: 'held' })
+    expect(jobSubjectLabel(active)).toBe('New work held for a server update')
+    expect(jobReasonText(active)).toBe('New read-alongs and automatic request searches wait until the update finishes.')
+    expect(jobOutcomeText(job({ type: 'work-hold', status: 'completed' }))).toBe('Released when the update finished.')
+    expect(jobReasonText(job({ type: 'work-hold', status: 'failed', reason: 'expired' }))).toBe(
+      'The hold ran out before the update released it, so work started again on its own.',
+    )
+    expect(jobOutcomeText(job({ type: 'work-hold', status: 'cancelled', reason: 'lifted' }))).toBe('Lifted early by an admin.')
+  })
+
   it('words read-aloud jobs the way the book page does', () => {
     expect(jobTypeLabel('read-along')).toBe('Read-along')
     expect(jobPlaceText(job({ type: 'read-along', status: 'queued', position: 2 }))).toBe('#2 in read-alongs')

@@ -2,6 +2,7 @@ import { DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS } from '@bookorbit/types';
 import type { ReleaseCandidateItem, ReleaseTier } from '@bookorbit/types';
 
 import type { BookRequestRow } from '../../../db/schema';
+import { workHoldStub } from '../../work-hold/testing/work-hold-stub';
 import type { ReleaseCandidate } from '../indexers/indexer-adapter';
 import { scoreRelease, toReleaseItem, type ScoringRequest } from '../indexers/release-scoring';
 import { RequestAutomationService } from './request-automation.service';
@@ -68,6 +69,8 @@ function makeService(passes: ReleaseCandidateItem[][], options: { request?: Part
     { on: vi.fn() } as never,
     { notifyApprovers: vi.fn().mockResolvedValue(undefined) } as never,
     { wait: vi.fn().mockResolvedValue(undefined) } as never,
+    workHoldStub() as never,
+    { defer: vi.fn() } as never,
   );
   return { service, fulfillment, search };
 }

@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { ReadAlongPair } from '@bookorbit/types';
 
+import { workHoldStub } from '../work-hold/testing/work-hold-stub';
+
 import { ReadAloudPairedEpub } from './read-aloud-paired-epub';
 import { ReadAloudPresenter } from './read-aloud-presenter.service';
 import { ReadAloudService } from './read-aloud.service';
@@ -97,6 +99,7 @@ function setup(options: { files?: unknown[]; pair?: ReadAlongPair | null; ebookF
       publish: vi.fn().mockResolvedValue(555),
     } as never,
     { dir: vi.fn((id: string) => `/data/read-aloud/jobs/${id}`), remove: vi.fn().mockResolvedValue(undefined) } as never,
+    workHoldStub() as never,
     pairedEpub,
   );
   return { service, jobs, books, pairs };

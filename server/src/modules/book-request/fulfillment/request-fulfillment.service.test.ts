@@ -3,6 +3,7 @@ import { NotificationType, UNSETTLED_BOOK_REQUEST_DOWNLOAD_STATUSES, WORKER_WRIT
 
 import type { RequestUser } from '../../../common/types/request-user';
 import type { BookRequestDownloadRow, BookRequestRow } from '../../../db/schema';
+import { workHoldStub } from '../../work-hold/testing/work-hold-stub';
 import { newznabClientKey } from '../indexers/adapters/newznab.adapter';
 import { HeldDownloadFailedException } from '../download-clients/download-client-adapter';
 import { IndexerRetryExhaustedException, IndexerSearchException } from '../indexers/indexer-adapter';
@@ -56,6 +57,7 @@ function makeService(
     indexers?: Record<string, unknown>;
     releases?: Record<string, unknown>;
     indexerAdapter?: Record<string, unknown>;
+    held?: boolean;
   } = {},
 ) {
   const requests = {
@@ -107,6 +109,7 @@ function makeService(
   };
   const gateway = { emitChanged: vi.fn(), emitProgress: vi.fn() };
   const events = { emit: vi.fn() };
+  const hold = workHoldStub(overrides.held);
 
   const service = new RequestFulfillmentService(
     requests as never,
@@ -120,6 +123,7 @@ function makeService(
     notifier as never,
     gateway as never,
     events as never,
+    hold as never,
   );
 
   return {
@@ -152,6 +156,25 @@ describe('RequestFulfillmentService.grab', () => {
     expect(downloads.create.mock.invocationCallOrder[0]).toBeLessThan(adapter.add.mock.invocationCallOrder[0]);
     expect(events.emit).toHaveBeenCalledWith('book-request.download.queued');
     expect(events.emit.mock.invocationCallOrder[0]).toBeGreaterThan(downloads.create.mock.invocationCallOrder[0]);
+  });
+
+  it('refuses a person with 409 WORK_HELD while work is held, before claiming anything', async () => {
+    const { service, requests, downloads, adapter } = makeService({ held: true });
+
+    const refusal = service.grab(7, { magnet: MAGNET }, user());
+    await expect(refusal).rejects.toBeInstanceOf(ConflictException);
+    await expect(refusal).rejects.toMatchObject({ response: expect.objectContaining({ errorCode: 'WORK_HELD' }) });
+    expect(requests.findById).not.toHaveBeenCalled();
+    expect(requests.claimForGrab).not.toHaveBeenCalled();
+    expect(downloads.create).not.toHaveBeenCalled();
+    expect(adapter.add).not.toHaveBeenCalled();
+  });
+
+  it('lets the automation finish a grab it already started while work is held', async () => {
+    const { service, downloads } = makeService({ held: true });
+
+    await service.grab(7, { magnet: MAGNET }, null);
+    expect(downloads.create).toHaveBeenCalledWith(expect.objectContaining({ automated: true }));
   });
 
   it('marks who grabbed it, because only an unattended attempt may be retried unattended', async () => {
