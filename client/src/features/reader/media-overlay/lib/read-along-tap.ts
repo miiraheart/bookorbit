@@ -75,7 +75,8 @@ function characterUnderPoint(doc: Document, caret: Caret, x: number, y: number):
 export function textTapRange(doc: Document, x: number, y: number): Range | null {
   const hit = doc.elementFromPoint?.(x, y)
   const body = doc.body
-  if (!hit || !body || hit === body || !body.contains(hit)) return null
+  // The body itself counts: text can sit right in it. Empty space fails the character check below.
+  if (!hit || !body || !body.contains(hit)) return null
   if (hit.closest(NOT_TEXT_SELECTOR)) return null
   const caret = caretAt(doc, x, y)
   if (!caret || !hit.contains(caret.node)) return null
