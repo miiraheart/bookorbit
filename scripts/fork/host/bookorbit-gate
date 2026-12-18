@@ -18,6 +18,8 @@ FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
 STORE="$FORK_HOME/pnpm-store"
+# The e2e specs' database server: the image the live database runs, pinned so a gate never pulls a moved tag.
+E2E_PG_IMAGE="${BOOKORBIT_E2E_PG_IMAGE:-pgvector/pgvector@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782}"
 LIVE_BRANCH=audibox/3.12.0
 TRUSTED="origin/$LIVE_BRANCH"
 if [ -d "$ARG" ]; then
@@ -93,7 +95,9 @@ snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 # $5 user, $6 waivable files, $7 reviewed gate.sh, $8 install log, $9 skipped files, $10 reviewed list of upstream
 # failures, mounted over the copy's own so gate.sh checks and prints the reviewed entries. The install log is written
 # by this host into a folder no container mounts, so the judged code cannot turn it into a link to another file before
-# it is read here.
+# it is read here. $11 Postgres image for the e2e specs: started for this run on a network of its own, on tmpfs, with
+# no host port, and removed with its network on every exit. Names are per commit, so leftovers of a killed run of the
+# same commit are removed first. The checks container joins that network; it still gets no Docker socket.
 IN_SLOT='
 docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   -v "$1:$1" -v "$3:$3" -w "$1" node:24 \
@@ -103,7 +107,24 @@ docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_
   exit 1
 }
 echo "[PASS] install from the lockfile"
-docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
+pg="$4-pg"
+net="$4-net"
+cleanup() { docker rm -f "$4" "$pg" > /dev/null 2>&1; docker network rm "$net" > /dev/null 2>&1; }
+cleanup
+trap cleanup EXIT INT TERM HUP
+docker network create --label bookorbit-gate=1 "$net" > /dev/null &&
+  docker run -d --rm --name "$pg" --label bookorbit-gate=1 --network "$net" --memory=4g --shm-size=256m \
+    --tmpfs /var/lib/postgresql:size=2g -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit \
+    "${11}" > /dev/null || { echo "[FAIL] start the e2e database"; exit 1; }
+ready=0
+for _ in $(seq 60); do
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -U bookorbit > /dev/null 2>&1; then ready=1; break; fi
+  sleep 2
+done
+[ "$ready" = 1 ] || { docker logs --tail 20 "$pg"; echo "[FAIL] the e2e database did not come up in 2 minutes"; exit 1; }
+echo "[PASS] e2e database up"
+docker run --rm --name "$4" --label bookorbit-gate=1 --network "$net" \
+  -e E2E_DATABASE_URL="postgres://bookorbit:bookorbit@$pg:5432/bookorbit_e2e" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
@@ -111,7 +132,7 @@ docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_G
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST"
+  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" "$E2E_PG_IMAGE"
   code=$?
   verdict=FAIL
   if [ "$code" = 0 ]; then
