@@ -3,6 +3,7 @@ import {
   ensureMediaOverlayActiveClass,
   injectMediaOverlayHighlightCss,
   MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
+  releaseResumeMark,
   MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE,
 } from './media-overlay-highlight'
 
@@ -80,5 +81,26 @@ describe('media overlay highlight CSS', () => {
 
     expect(frame.contentWindow?.getComputedStyle(sentence).backgroundColor).toBe('rgba(79, 195, 247, 0.3)')
     frame.remove()
+  })
+})
+
+describe('releaseResumeMark', () => {
+  function marked(id: string) {
+    const el = document.createElement('span')
+    el.id = id
+    el.classList.add('-epub-media-overlay-active')
+    return el
+  }
+
+  it('leaves the class on the element narration now lights, since foliate marked it too', () => {
+    const el = marked('w12')
+    releaseResumeMark({ el, cls: '-epub-media-overlay-active' }, 'w12')
+    expect(el.classList.contains('-epub-media-overlay-active')).toBe(true)
+  })
+
+  it('takes the class off when narration lights something else', () => {
+    const el = marked('w12')
+    releaseResumeMark({ el, cls: '-epub-media-overlay-active' }, 'w40')
+    expect(el.classList.contains('-epub-media-overlay-active')).toBe(false)
   })
 })
