@@ -2349,8 +2349,9 @@ export class BookService {
       if (dto.seriesMemberships !== undefined) {
         if (options.seriesMembershipsFromCurrent) await this.seriesMemberships?.lockForBook(id, tx);
         const previous = (await this.seriesMemberships?.findByBookId(id, tx)) ?? [];
-        const memberships = options.seriesMembershipsFromCurrent ? options.seriesMembershipsFromCurrent(previous) : dto.seriesMemberships;
-        if (memberships === null) throw new ConflictException(`Book ${id} series memberships changed during the save`);
+        const rebuilt = options.seriesMembershipsFromCurrent?.(previous);
+        if (rebuilt === null) throw new ConflictException(`Book ${id} series memberships changed during the save`);
+        const memberships = rebuilt ?? dto.seriesMemberships;
         const totalOptions = { previousSeriesIds: new Set(previous.map((membership) => membership.seriesId)) };
         await this.seriesMemberships?.replaceForBook(id, memberships, tx);
         // After replaceForBook, because it is what creates any series row the editor named.

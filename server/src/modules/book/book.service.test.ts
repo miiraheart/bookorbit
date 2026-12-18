@@ -2135,6 +2135,22 @@ describe('BookService', () => {
       expect(seriesMemberships.replaceForBook).not.toHaveBeenCalled();
     });
 
+    it('updateMetadata still clears every series membership when sent null, with no rebuild asked for', async () => {
+      const seriesMemberships = {
+        findByBookId: vi
+          .fn()
+          .mockResolvedValue([{ seriesId: 31, seriesName: 'Harry Potter', seriesIndex: '4', displayOrder: 0, expectedBookCount: null }]),
+        replaceForBook: vi.fn().mockResolvedValue([]),
+      };
+      const { service } = makeService({ seriesMemberships });
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5 } as never);
+
+      await service.updateMetadata(5, { seriesMemberships: null }, makeUser());
+
+      expect(seriesMemberships.replaceForBook).toHaveBeenCalledWith(5, null, expect.anything());
+    });
+
     it('updateMetadata cleans chapters instead of rejecting them and records who changed them', async () => {
       const { service, bookRepo } = makeService();
       const user = makeUser();
