@@ -51,8 +51,8 @@ export class StoryCompanionRepository {
     return { ...status, origin: attempt?.origin ?? null };
   }
 
-  async setOverride(userId: number, bookId: number, override: CompanionOverride): Promise<void> {
-    const values = { overrideS: override.whole ? null : override.s, overrideWhole: override.whole, overrideSetAt: new Date() };
+  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
+    const values = { textKey, overrideS: override.whole ? null : override.s, overrideWhole: override.whole, overrideSetAt: new Date() };
     await this.db
       .insert(companionPositions)
       .values({ userId, bookId, ...values })

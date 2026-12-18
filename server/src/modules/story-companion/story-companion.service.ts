@@ -47,7 +47,7 @@ export class StoryCompanionService {
   /** What a book's link shows. It never reads the guide. */
   async entry(bookId: number, user: RequestUser): Promise<CompanionEntry> {
     const { status } = await this.guides.status(bookId, undefined, user);
-    const [state, cut] = await Promise.all([this.stateOf(bookId, status), this.positions.cutFor(user.id, bookId)]);
+    const [state, cut] = await Promise.all([this.stateOf(bookId, status), this.positions.cutFor(user.id, bookId, status.textKey)]);
     return { bookId, state, cut, canManage: status.canManage };
   }
 
@@ -85,15 +85,19 @@ export class StoryCompanionService {
 
   /** Sets where she is, or goes back to what her reading says. A section must be one of the guide's. */
   async setPosition(bookId: number, request: CompanionPositionRequest, user: RequestUser): Promise<CompanionEntry> {
-    if (request.mode === 'section') {
-      const { guide } = await this.load(bookId, request.fileId, user);
-      const s = request.s;
-      if (s === undefined || !guide?.sections.some((section) => section.s === s)) throw new BadRequestException('Unknown section');
-      await this.repository.setOverride(user.id, bookId, { whole: false, s });
-    } else {
+    if (request.mode === 'clear') {
       await this.guides.status(bookId, request.fileId, user);
-      if (request.mode === 'whole') await this.repository.setOverride(user.id, bookId, { whole: true });
-      else await this.repository.clearOverride(user.id, bookId);
+      await this.repository.clearOverride(user.id, bookId);
+      return await this.entry(bookId, user);
+    }
+    const { status, guide } = await this.load(bookId, request.fileId, user);
+    if (!guide || !status.textKey) throw new BadRequestException('No guide to set a place in');
+    if (request.mode === 'whole') {
+      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: true });
+    } else {
+      const s = request.s;
+      if (s === undefined || !guide.sections.some((section) => section.s === s)) throw new BadRequestException('Unknown section');
+      await this.repository.setOverride(user.id, bookId, status.textKey, { whole: false, s });
     }
     return await this.entry(bookId, user);
   }
@@ -105,7 +109,7 @@ export class StoryCompanionService {
 
   private async load(bookId: number, fileId: number | undefined, user: RequestUser): Promise<BookGuide> {
     const { status } = await this.guides.status(bookId, fileId, user);
-    const cut = await this.positions.cutFor(user.id, bookId);
+    const cut = await this.positions.cutFor(user.id, bookId, status.textKey);
     let state = await this.stateOf(bookId, status);
     let guide: StoryGuidePayloadV1 | null = null;
     if (state === 'ready' && status.fileId !== null) {

@@ -25,7 +25,10 @@ export function useCompanionBook(bookId: MaybeRefOrGetter<number>) {
       const answer = await getCompanionOverview(toValue(bookId))
       if (ask === asked) overview.value = answer
     } catch {
-      if (ask === asked) failed.value = true
+      if (ask !== asked) return
+      // Never keep showing a cut she may have just moved back from.
+      overview.value = null
+      failed.value = true
     } finally {
       if (ask === asked) loading.value = false
     }
@@ -36,6 +39,7 @@ export function useCompanionBook(bookId: MaybeRefOrGetter<number>) {
     try {
       await setCompanionPosition(toValue(bookId), request)
       toast.success(ct('position.saved'))
+      overview.value = null
       revision.value += 1
       await load()
       return true

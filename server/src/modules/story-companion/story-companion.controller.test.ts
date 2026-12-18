@@ -23,18 +23,25 @@ const readyStatus: StoryGuideStatus = {
   job: null,
 };
 
-async function setup(override: { s: number } | null, status: StoryGuideStatus = readyStatus) {
+async function setup(override: { s: number; textKey?: string } | null, status: StoryGuideStatus = readyStatus) {
   const guides = {
     status: vi.fn().mockResolvedValue({ status, etag: '"x"' }),
     content: vi.fn().mockResolvedValue({ kind: 'found', body: structuredClone(PLANTED_GUIDE), etag: '"g"' }),
   };
   const repository = {
     readStatus: vi.fn().mockResolvedValue({ status: 'reading', finishedAt: null, origin: 'bookorbit' }),
-    position: vi
-      .fn()
-      .mockResolvedValue(
-        override ? { userId: user.id, bookId: BOOK, overrideS: override.s, overrideWhole: false, overrideSetAt: new Date('2026-12-02') } : null,
-      ),
+    position: vi.fn().mockResolvedValue(
+      override
+        ? {
+            userId: user.id,
+            bookId: BOOK,
+            textKey: override.textKey ?? PLANTED_GUIDE.textKey,
+            overrideS: override.s,
+            overrideWhole: false,
+            overrideSetAt: new Date('2026-12-02'),
+          }
+        : null,
+    ),
     setOverride: vi.fn().mockResolvedValue(undefined),
     clearOverride: vi.fn().mockResolvedValue(undefined),
     contentFormats: vi.fn().mockResolvedValue(['m4b', 'mp3']),
@@ -94,6 +101,22 @@ describe('StoryCompanionController', () => {
     expect((await (await setup({ s: CUT_AT })).controller.overview(BOOK, {}, user)).fromCopy).toBe(false);
   });
 
+  it('opens nothing from a place set in another text of the book', async () => {
+    const { controller } = await setup({ s: 4, textKey: 'another-text' });
+    const overview = await controller.overview(BOOK, {}, user);
+    expect(overview.cut).toEqual({ kind: 'none', reason: 'position-unknown' });
+    expect((await controller.entities(BOOK, {}, user)).total).toBe(0);
+  });
+
+  it('counts only what is met at the cut', async () => {
+    const { controller } = await setup({ s: CUT_AT });
+    const overview = await controller.overview(BOOK, {}, user);
+    expect(overview.kinds).toEqual({ character: 3, place: 1 });
+    expect(overview.mattered.map((person) => person.name)).toEqual(['Arin', 'the wanderer', 'the stranger']);
+    expect((await controller.entities(BOOK, {}, user)).total).toBe(4);
+    expect((await controller.entities(BOOK, { kind: 'character' }, user)).total).toBe(3);
+  });
+
   it('answers an entity met later exactly like an unknown id', async () => {
     const { controller } = await setup({ s: CUT_AT });
     const later = await caught(controller.entity(BOOK, companionEntityId(PLANTED_GUIDE.textKey, 'mirelle'), {}, user));
@@ -114,9 +137,9 @@ describe('StoryCompanionController', () => {
     const { controller, repository } = await setup(null);
     await expect(controller.setPosition(BOOK, { mode: 'section', s: 99 }, user)).rejects.toThrow('Unknown section');
     await controller.setPosition(BOOK, { mode: 'section', s: 3 }, user);
-    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, { whole: false, s: 3 });
+    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 });
     await controller.setPosition(BOOK, { mode: 'whole' }, user);
-    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, { whole: true });
+    expect(repository.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true });
     await controller.setPosition(BOOK, { mode: 'clear' }, user);
     expect(repository.clearOverride).toHaveBeenCalledWith(user.id, BOOK);
   });

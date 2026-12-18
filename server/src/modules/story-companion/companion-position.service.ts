@@ -22,10 +22,11 @@ function finishedReason(origin: ReadingAttemptOrigin | null): CompanionCutReason
 export class CompanionPositionService {
   constructor(private readonly repository: StoryCompanionRepository) {}
 
-  async cutFor(userId: number, bookId: number): Promise<CompanionCut> {
+  /** `textKey` is the text of the guide being cut; a place set against another text counts for nothing. */
+  async cutFor(userId: number, bookId: number, textKey: string | null): Promise<CompanionCut> {
     const [status, position] = await Promise.all([this.repository.readStatus(userId, bookId), this.repository.position(userId, bookId)]);
     const finished = !!status && FINISHED.includes(status.status);
-    if (position && !(finished && status.finishedAt !== null && status.finishedAt > position.overrideSetAt)) {
+    if (position && position.textKey === textKey && !(finished && status.finishedAt !== null && status.finishedAt > position.overrideSetAt)) {
       return position.overrideWhole || position.overrideS === null
         ? { kind: 'whole', reason: 'set-by-you' }
         : { kind: 'section', s: position.overrideS, reason: 'set-by-you' };

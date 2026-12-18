@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgTable, primaryKey, smallint, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 import { users } from './auth';
 import { books } from './books';
 
 /**
  * Where somebody said she is in a book, for Constellations: a section (the guide's spine index) or
- * the whole book. It holds until her reading marks the book finished after it was set.
+ * the whole book. It holds until her reading marks the book finished after it was set. Sections are
+ * spine indexes of one text, so the place keeps the text key it was set against and counts for no other.
  */
 export const companionPositions = pgTable(
   'companion_positions',
@@ -17,6 +18,7 @@ export const companionPositions = pgTable(
     bookId: integer('book_id')
       .notNull()
       .references(() => books.id, { onDelete: 'cascade' }),
+    textKey: varchar('text_key', { length: 64 }).notNull(),
     overrideS: smallint('override_s'),
     overrideWhole: boolean('override_whole').notNull().default(false),
     overrideSetAt: timestamp('override_set_at', { withTimezone: true }).notNull().defaultNow(),
