@@ -11,13 +11,23 @@ type Deferral = { requestId: number; trigger: 'approval' | 'auto_approval' | 're
 
 function joined(id: number, overrides: Partial<BookRequestRow> = {}) {
   return {
-    request: { id, title: 'Dune', status: 'approved', targetLibraryId: 2, mediaKind: 'ebook', authors: ['Frank Herbert'], ...overrides } as BookRequestRow,
+    request: {
+      id,
+      title: 'Dune',
+      status: 'approved',
+      targetLibraryId: 2,
+      mediaKind: 'ebook',
+      authors: ['Frank Herbert'],
+      ...overrides,
+    } as BookRequestRow,
   };
 }
 
 function makeAutomation(hold = workHoldStub()) {
   const settings = {
-    get: vi.fn().mockResolvedValue({ ...DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS, autoGrabEnabled: true, autoSearchEnabled: true, autoRetryEnabled: true }),
+    get: vi
+      .fn()
+      .mockResolvedValue({ ...DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS, autoGrabEnabled: true, autoSearchEnabled: true, autoRetryEnabled: true }),
   };
   const requests = {
     findById: vi.fn((id: number) => Promise.resolve(joined(id))),

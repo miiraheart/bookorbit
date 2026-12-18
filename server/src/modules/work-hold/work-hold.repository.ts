@@ -123,7 +123,11 @@ export class WorkHoldRepository {
 
   /** Failed and History, newest end first. An ended hold always has `ended_at`, by the table's check. */
   private async endedPage(query: WorkHoldPageQuery): Promise<WorkHoldPageRow[]> {
-    const columns: KeysetColumns = { prefix: [{ kind: 'time', expr: sql`${holds.endedAt}` }], suffix: [], id: { kind: 'uuid', expr: sql`${holds.id}` } };
+    const columns: KeysetColumns = {
+      prefix: [{ kind: 'time', expr: sql`${holds.endedAt}` }],
+      suffix: [],
+      id: { kind: 'uuid', expr: sql`${holds.id}` },
+    };
     const ended = microseconds(sql`${holds.endedAt}`);
     const rows = await this.db
       .select({ ...PAGE_COLUMNS, ended })

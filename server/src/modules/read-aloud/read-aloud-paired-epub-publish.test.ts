@@ -203,9 +203,15 @@ describe('ReadAloudModule wiring for paired ebooks', () => {
         ReadAloudPresenter,
         ReadAloudPairedEpub,
         ...[ReadAloudJobRepository, ReadAloudWorkerClientService, BookService, UserService, LibraryService, ReadAloudActivityService].map(stub),
-        ...[ReadAloudNotifier, ReadAloudWorkspace, GeneratedBookFileService, FileWriteService, ReadAloudPairsRepository, WorkHoldService, readAloudConfig.KEY].map(
-          stub,
-        ),
+        ...[
+          ReadAloudNotifier,
+          ReadAloudWorkspace,
+          GeneratedBookFileService,
+          FileWriteService,
+          ReadAloudPairsRepository,
+          WorkHoldService,
+          readAloudConfig.KEY,
+        ].map(stub),
       ],
     }).compile();
     const helper = moduleRef.get(ReadAloudPairedEpub);
