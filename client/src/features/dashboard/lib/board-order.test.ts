@@ -132,13 +132,13 @@ describe('layOutBoard', () => {
     expect(layOutBoard(items, { ...desktop, shelvesPerRow: 2 }).map((block) => block.kind === 'shelf' && block.shared)).toEqual([true, true, false])
   })
 
-  it('never sets square audiobook covers beside book covers', () => {
+  it('pairs the listening shelf like any other, since every shelf shows book-shaped covers', () => {
     const listening = { ...shelf('b'), type: 'continue-listening' as const }
     const items = [shelf('a'), listening, shelf('c'), shelf('d')].map(shelfItem)
 
     expect(layOutBoard(items, { ...desktop, shelvesPerRow: 2 }).map((block) => block.kind === 'shelf' && block.shared)).toEqual([
-      false,
-      false,
+      true,
+      true,
       true,
       true,
     ])

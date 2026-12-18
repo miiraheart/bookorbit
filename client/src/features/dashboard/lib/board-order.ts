@@ -1,4 +1,4 @@
-import { SCROLLER_TYPE, WIDGET_TYPE, type ScrollerConfig, type ScrollerType } from '@bookorbit/types'
+import { WIDGET_TYPE, type ScrollerConfig } from '@bookorbit/types'
 
 import type { DashboardWidgetType } from './widget-lineup'
 import { cardBasis, widgetRows, type WidgetGrid } from './widget-rows'
@@ -37,20 +37,12 @@ export function shelfItem(shelf: ScrollerConfig): ShelfItem {
   return { kind: 'shelf', key: `shelf-${shelf.id}`, shelf }
 }
 
-/** Audiobooks have square covers; every other shelf shows book covers. */
-export function coverShapeOf(type: ScrollerType): 'square' | 'book' {
-  return type === SCROLLER_TYPE.CONTINUE_LISTENING ? 'square' : 'book'
-}
-
-/**
- * Shelves in rows of `perRow`. Two share a row only when their covers have one shape: beside
- * taller book covers, a row of square ones would leave a band of nothing under it.
- */
+/** Shelves in rows of `perRow`. Every shelf shows book-shaped covers, so any two can share a row. */
 export function shelfRows<T extends ShelfItem>(shelves: readonly T[], perRow: number): T[][] {
   const rows: T[][] = []
   for (const shelf of shelves) {
     const last = rows.at(-1)
-    if (last && last.length < perRow && coverShapeOf(last[0]!.shelf.type) === coverShapeOf(shelf.shelf.type)) last.push(shelf)
+    if (last && last.length < perRow) last.push(shelf)
     else rows.push([shelf])
   }
   return rows
