@@ -331,6 +331,42 @@ describe('narration highlight', () => {
     expect(css).not.toContain('border-bottom:')
   })
 
+  it.each(themes.flatMap((theme) => [`${theme.name}:light`, `${theme.name}:dark`]))(
+    'draws every highlight mark at least 3:1 from the page in %s, whatever colour was chosen',
+    (key) => {
+      const [name, mode] = key.split(':') as [string, 'light' | 'dark']
+      const page = pageOf(name, mode === 'dark')
+      const hex = (rgb: string) =>
+        '#' +
+        (rgb.match(/\d+/g) ?? [])
+          .slice(0, 3)
+          .map((n) => Number(n).toString(16).padStart(2, '0'))
+          .join('')
+      for (const swatch of ['#ffd54f', '#a5d6a7', '#ce93d8']) {
+        for (const style of ['filled', 'underline', 'outline', 'bold'] as const) {
+          render(WORD_BOOK, page, { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: swatch })
+          const sentence = getComputedStyle(document.getElementById('s')!)
+          const word = getComputedStyle(document.getElementById('w0')!)
+          const wordMark = { filled: [], bold: [], underline: [word.textDecorationColor], outline: [word.outlineColor] }[style] as string[]
+          const marks = [sentence.borderBottomColor, ...wordMark.filter(Boolean)]
+          expect(sentence.borderBottomStyle, `${style} ${swatch}`).toBe('dotted')
+          for (const mark of marks) expect(contrastRatio(hex(mark), page.bg), `${style} ${swatch} ${mark}`).toBeGreaterThanOrEqual(3)
+        }
+      }
+    },
+  )
+
+  it('keeps the chosen fill strength while marking the filled sentence', () => {
+    render(WORD_BOOK, pageOf('cream', false), {
+      readAlongHighlightStyle: 'filled',
+      readAlongHighlightUnit: 'sentence',
+      readAlongHighlightColor: '#ffd54f',
+      readAlongHighlightOpacity: 0.6,
+    })
+    expect(getComputedStyle(document.getElementById('s')!).backgroundColor).toBe('rgba(255, 213, 79, 0.6)')
+    expect(getComputedStyle(document.getElementById('s')!).borderBottomStyle).not.toBe('none')
+  })
+
   it('keeps the sentence mark in the highlight colour on a page the reader colours', () => {
     const dark = pageOf('default', true)
     render(WORD_BOOK, dark, { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: '#ffd54f' })
