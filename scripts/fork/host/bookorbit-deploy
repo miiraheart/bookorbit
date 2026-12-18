@@ -54,7 +54,10 @@ if (!env) fail('the environment of the server process cannot be read');
 if (process.env.PROBE === 'database' || process.env.PROBE === 'candidate') {
   if (!env.DATABASE_URL) fail('the server process has no database address');
   const { Client } = require('/app/node_modules/pg');
-  const client = new Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  // A server that connects and then stops answering must not hold a deploy or a rollback: the query has its own
+  // deadline, and the whole probe gives up after 10 s without keeping a quick answer waiting.
+  const client = new Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000, query_timeout: 5000 });
+  setTimeout(() => fail('probe timed out'), 10000).unref();
   client.connect().then(() => client.query(process.env.ID_QUERY)).then((r) => { console.log(Object.values(r.rows[0])[0]); return client.end(); }).catch((e) => fail(e.name));
 } else {
   const url = env.READ_ALOUD_WORKER_URL?.trim().replace(/\/$/, '');
