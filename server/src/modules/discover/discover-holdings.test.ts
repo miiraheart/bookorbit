@@ -77,7 +77,7 @@ describe('Settling ownership by Goodreads work', () => {
         return Promise.resolve();
       },
     };
-    return { run: (budget = 30) => settleOwnership(fetcher, holdings, store, NOW, budget), paths, saved, holdings };
+    return { run: (budget = 30) => settleOwnership(fetcher, holdings, store, NOW, budget), paths, saved, holdings, store };
   }
 
   it('reads both sides of a pair: a book page for a Goodreads id, an ISBN lookup for an ISBN, and keeps each work', async () => {
@@ -142,6 +142,16 @@ describe('Settling ownership by Goodreads work', () => {
     expect(await run(40)).toBe(1);
     expect((holdings as unknown as { languages: [string, string][] }).languages).toEqual([['111', 'english']]);
     expect(saved[0]).toEqual(['gr:111', '111', 'now', '2792775']);
+  });
+
+  it('passes a failed write of a check on to the caller instead of skipping it as an unreadable book', async () => {
+    const page = (path: string) => (path.startsWith('/book/show/') ? fixture('book-work-2767052.html') : null);
+    const ownership = setup([{ itemKey: 'gr:1', libraryKey: 'gr:2' }], {}, page);
+    ownership.store.saveMatch = () => Promise.reject(new Error('db gone'));
+    await expect(ownership.run()).rejects.toThrow('db gone');
+    const editions = setup([], {}, page, ['111']);
+    editions.holdings.saveEditionLanguage = () => Promise.reject(new Error('db gone'));
+    await expect(editions.run()).rejects.toThrow('db gone');
   });
 
   it('asks nothing for a recent miss, and stops the pass on a challenge', async () => {

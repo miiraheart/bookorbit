@@ -13,27 +13,38 @@ async function bookPage(fetcher: DiscoverFetcher, goodreadsId: string): Promise<
   return facts;
 }
 
+async function isbnLookup(fetcher: DiscoverFetcher, isbn: string): Promise<{ goodreadsId: string | null; workId: string | null }> {
+  const path = `/book/auto_complete?format=json&q=${isbn}`;
+  const body = await fetcher.page(path);
+  const hits = body === null ? [] : parseAutocomplete(body);
+  if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
+  return { goodreadsId: hits[0]?.goodreadsId ?? null, workId: hits[0]?.workId ?? null };
+}
+
+/**
+ * A Goodreads read for one book; null when Goodreads cannot answer for it (a timeout, a 4xx, a redirect off the
+ * site), so the book waits for another night. A stop ends the checks. Only the read is covered: a failed write of
+ * the answer reaches the caller.
+ */
+async function readable<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (err) {
+    if (isStop(err)) throw err;
+    return null;
+  }
+}
+
 /** One work check: a book page for a Goodreads id, an ISBN lookup for an ISBN; the answer is kept either way. */
 async function checkKey(fetcher: DiscoverFetcher, store: MatchStore, key: string, now: number): Promise<void> {
   const [kind, value] = key.split(':') as ['gr' | 'isbn', string];
   if (kind === 'gr') {
-    await store.saveMatch(key, value, new Date(now), (await bookPage(fetcher, value)).workId);
+    const facts = await readable(() => bookPage(fetcher, value));
+    if (facts) await store.saveMatch(key, value, new Date(now), facts.workId);
     return;
   }
-  const path = `/book/auto_complete?format=json&q=${value}`;
-  const body = await fetcher.page(path);
-  const hits = body === null ? [] : parseAutocomplete(body);
-  if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
-  await store.saveMatch(key, hits[0]?.goodreadsId ?? null, new Date(now), hits[0]?.workId ?? null);
-}
-
-/** A book Goodreads cannot answer for (a timeout, a 4xx, a redirect off the site) is left for another night; a stop ends the checks. */
-async function unlessUnreadable(check: () => Promise<void>): Promise<void> {
-  try {
-    await check();
-  } catch (err) {
-    if (isStop(err)) throw err;
-  }
+  const hit = await readable(() => isbnLookup(fetcher, value));
+  if (hit) await store.saveMatch(key, hit.goodreadsId, new Date(now), hit.workId);
 }
 
 /**
@@ -65,15 +76,14 @@ export async function settleOwnership(
   const editionShare = Math.min(editions.length, DISCOVER_OWNERSHIP.editionChecksPerNight);
   for (const key of due) {
     if (used() >= budget - editionShare) break;
-    await unlessUnreadable(() => checkKey(fetcher, store, key, now));
+    await checkKey(fetcher, store, key, now);
   }
   for (const goodreadsId of editions) {
     if (used() >= budget) break;
-    await unlessUnreadable(async () => {
-      const facts = await bookPage(fetcher, goodreadsId);
-      await holdings.saveEditionLanguage(goodreadsId, facts.language);
-      await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
-    });
+    const facts = await readable(() => bookPage(fetcher, goodreadsId));
+    if (!facts) continue;
+    await holdings.saveEditionLanguage(goodreadsId, facts.language);
+    await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
   }
   return used();
 }

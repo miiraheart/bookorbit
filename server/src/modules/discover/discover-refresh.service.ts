@@ -18,7 +18,7 @@ import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-source
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { settleOwnership } from './discover-ownership-pass';
-import { CHECKS_STOP, sourceStop, stopSource } from './discover-source-stops';
+import { CHECKS_STOP, sourceStop, stopSource, type SourceStop } from './discover-source-stops';
 import { DiscoverFrenchRepository } from './discover-french.repository';
 import { TitleMatcher } from './discover-title-matcher';
 import {
@@ -223,7 +223,14 @@ export class DiscoverRefreshService {
     const now = this.fetchDeps.now();
     const budget = DISCOVER_OWNERSHIP.checksPerNight;
     this.logger.log(`[discover.checks] [start] budget=${budget} - book checks started`);
-    const stopped = await sourceStop(this.french, CHECKS_STOP, now);
+    let stopped: SourceStop | null;
+    try {
+      stopped = await sourceStop(this.french, CHECKS_STOP, now);
+    } catch (err) {
+      // An unreadable stop may be an active one: the checks wait rather than risk asking Goodreads during it.
+      this.logFail('[discover.checks]', now, err, 'book checks skipped, their stop could not be read');
+      return 0;
+    }
     if (stopped) {
       this.logger.log(
         `[discover.checks] [end] durationMs=${this.fetchDeps.now() - now} skipped=true until=${stopped.until} reason="${sanitizeLogValue(stopped.reason)}" - book checks still stopped`,
@@ -241,15 +248,34 @@ export class DiscoverRefreshService {
     } catch (err) {
       // Nothing in the checks ends the pass: a site's stop is kept for the checks alone, anything else waits a night.
       const stopped = err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError;
-      if (stopped) {
-        const nextNight = new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(now)).toMillis();
-        await stopSource(this.french, CHECKS_STOP, now, err.message, Math.min(DISCOVER_OWNERSHIP.stopMs, nextNight - now));
-      }
+      const saved = stopped ? await this.stopChecks(err.message) : false;
       this.logger.warn(
-        `[discover.checks] [fail] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} stopped=${stopped} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(message(err))}" - book checks stopped, the pass stands`,
+        `[discover.checks] [fail] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} stopped=${stopped} stopSaved=${saved} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(message(err))}" - book checks stopped, the pass stands`,
       );
     }
     return fetcher.requests;
+  }
+
+  /**
+   * Stops the checks until the next nightly start after the stop itself, so checks that crossed that start are not
+   * stopped only until a time already past. False when the stop could not be written.
+   */
+  private async stopChecks(reason: string): Promise<boolean> {
+    const at = this.fetchDeps.now();
+    const nextNight = new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(at)).toMillis();
+    try {
+      await stopSource(this.french, CHECKS_STOP, at, reason, Math.min(DISCOVER_OWNERSHIP.stopMs, nextNight - at));
+      return true;
+    } catch (err) {
+      this.logFail('[discover.checks_stop]', at, err, 'book checks stop not saved');
+      return false;
+    }
+  }
+
+  private logFail(event: string, startedAt: number, err: unknown, note: string): void {
+    this.logger.warn(
+      `${event} [fail] durationMs=${this.fetchDeps.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(message(err))}" - ${note}`,
+    );
   }
 
   /** Each genre's list catalogue first, so tonight's top lists come from it, then its new releases and popular shelf. */
