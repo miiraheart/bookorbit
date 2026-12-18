@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getValidToken, refreshAccessToken } from '@/lib/api'
+import { keepMediaSignIn, MEDIA_SIGN_IN_MARGIN_MS } from '@/features/reader/shared/lib/media-sign-in'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { breakpointsTailwind, useBreakpoints, useLocalStorage, useMediaQuery } from '@vueuse/core'
@@ -112,8 +114,24 @@ function openPageText() {
 function onTextOpenChange(open: boolean) {
   showPageText.value = open
 }
+/**
+ * Page images load with the session cookie. It is kept fresh while the comic is open, as the narration
+ * player keeps it; one that still lapsed (after sleep, or a renewal that failed) fails every page until
+ * the session is renewed, so the first failure renews it and loads the pages again, and a page that
+ * still fails soon after keeps the error and its Retry button.
+ */
+const stopMediaSignIn = keepMediaSignIn(ref(true), () => getValidToken({ minValidityMs: MEDIA_SIGN_IN_MARGIN_MS }))
+onUnmounted(stopMediaSignIn)
+const AUTH_RECOVERY_COOLDOWN_MS = 5_000
+let lastAuthRecoveryAt: number | null = null
 function onImageError() {
   imageError.value = true
+  if (lastAuthRecoveryAt !== null && Date.now() - lastAuthRecoveryAt < AUTH_RECOVERY_COOLDOWN_MS) return
+  lastAuthRecoveryAt = Date.now()
+  void refreshAccessToken().then(
+    () => (disposed ? undefined : retryImages()),
+    () => undefined,
+  )
 }
 async function retryImages() {
   await load()
