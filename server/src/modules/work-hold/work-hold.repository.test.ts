@@ -101,6 +101,6 @@ describe('WorkHoldRepository', () => {
     const { repository, query, sent } = makeRepository();
     query.mockResolvedValueOnce({ rows: [[1, 2]] });
     await expect(repository.countForJobs(CUTOFF)).resolves.toEqual({ active: 1, failed: 2 });
-    expect(sent().text).toContain('count(*) filter (where "work_holds"."status" = \'active\')');
+    expect(sent().text).toMatch(/^select count\(\*\) filter \(where "status" = 'active'\), count\(\*\) filter \(where \("work_holds"\."status" = \$1 and "work_holds"\."ended_at" > \$2\)\) from "work_holds"/);
   });
 });

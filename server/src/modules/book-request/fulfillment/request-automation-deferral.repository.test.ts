@@ -31,7 +31,7 @@ describe('RequestAutomationDeferralRepository', () => {
     expect(text).toMatch(/^\s*delete from "request_automation_deferrals"/);
     expect(text).toContain('order by d.created_at, d.request_id');
     expect(text).toContain('for update skip locked');
-    expect(text).toMatch(/returning "request_id" as request_id, "trigger" as trigger/);
+    expect(text).toMatch(/returning "request_automation_deferrals"\."request_id" as request_id, "request_automation_deferrals"\."trigger" as trigger/);
   });
 
   it('answers null once nothing is deferred', async () => {
