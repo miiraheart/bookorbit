@@ -166,7 +166,7 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
       return Promise.race([flushAfterRunning(), gaveUp]).finally(() => clearTimeout(wait))
     },
     pending,
-    onKept(listener) {
+    onKept(listener: (settings: Record<string, unknown> | null) => void) {
       keptListeners.add(listener)
       return () => keptListeners.delete(listener)
     },
