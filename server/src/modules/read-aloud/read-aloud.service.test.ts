@@ -80,7 +80,7 @@ function makeService(
     publisher as never,
     workspace as never,
   );
-  return { service, jobs, worker, books, activity, notifier, publisher, workspace };
+  return { service, jobs, worker, books, activity, notifier, publisher, workspace, users };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -570,6 +570,16 @@ describe('ReadAloudService.resolveProcessingContext', () => {
       expect(jobs.findSourceFiles).not.toHaveBeenCalled();
     },
   );
+
+  it('names a requester who lost the read-along right with its own code, so whoever follows the job can wait for the right', async () => {
+    const { service, users, jobs } = makeService();
+    users.findByIdWithPermissions.mockResolvedValue({ ...OWNER, permissions: [] });
+
+    const failure = await service.resolveProcessingContext(jobRow()).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: 'requester_not_permitted' });
+    expect(classifyReadAloudError(failure)).toBe('requester_not_permitted');
+    expect(jobs.findSourceFiles).not.toHaveBeenCalled();
+  });
 
   it('lets an unexpected access-check failure through unchanged', async () => {
     const { service, books } = makeService();

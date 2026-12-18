@@ -28,7 +28,6 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     bothLandedAt: null,
     linkSkip: null,
     mayReadAlong: true,
-    pausedForReadAlongRight: false,
     now: NOW,
     ...overrides,
   };
@@ -72,7 +71,7 @@ describe('nextCompletionStep', () => {
       });
       expect(
         nextCompletionStep(
-          snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION, pairedEbookBookId: 10, job: { id: 'j', status: 'completed' } }),
+          snapshot({ ...onShelf, linkSkip: LINK_SKIPPED_NO_PERMISSION, pairedEbookBookId: 10, job: { id: 'j', status: 'completed', errorCode: null } }),
         ),
       ).toEqual({
         kind: 'settle',
@@ -118,14 +117,16 @@ describe('nextCompletionStep', () => {
 
     it('follows a read-along someone else started, whatever the requester may do', () => {
       expect(
-        nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, mayReadAlong: false, job: { id: 'j', status: 'processing' } })),
+        nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, mayReadAlong: false, job: { id: 'j', status: 'processing', errorCode: null } })),
       ).toMatchObject({ kind: 'settle', state: 'building', jobId: 'j' });
     });
 
     const paired = { ...landed, linked: true, pairedEbookBookId: 10 };
 
-    it('pauses instead of failing when the job failed after the requester lost the read-along right', () => {
-      expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong: false, job: { id: 'j', status: 'failed' } }))).toEqual({
+    const refused = { id: 'j', status: 'failed', errorCode: 'requester_not_permitted' };
+
+    it('pauses instead of failing when the worker refused the job because the requester lost the read-along right', () => {
+      expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong: false, job: refused }))).toEqual({
         kind: 'settle',
         state: 'attention',
         reason: NO_PERMISSION_READ_ALONG,
@@ -133,8 +134,8 @@ describe('nextCompletionStep', () => {
       });
     });
 
-    it('builds again once the right comes back after that pause', () => {
-      expect(nextCompletionStep(snapshot({ ...paired, pausedForReadAlongRight: true, job: { id: 'j', status: 'failed' } }))).toEqual({
+    it('builds again once the right comes back after that refusal, whatever was saved in between', () => {
+      expect(nextCompletionStep(snapshot({ ...paired, job: refused }))).toEqual({
         kind: 'build',
         ebookBookId: 10,
         audiobookBookId: 20,
@@ -142,15 +143,25 @@ describe('nextCompletionStep', () => {
       });
     });
 
+    it('still ends on a job that failed for another reason, even after the right was removed', () => {
+      const broken = { id: 'j', status: 'failed', errorCode: 'audio_processing_failed' };
+      for (const mayReadAlong of [false, true]) {
+        expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong, job: broken }))).toEqual({
+          kind: 'settle',
+          state: 'failed',
+          reason: 'READ_ALONG_FAILED',
+          jobId: 'j',
+        });
+      }
+    });
+
     it('still ends on a job a person cancelled, with or without the right', () => {
-      expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong: false, job: { id: 'j', status: 'cancelled' } }))).toMatchObject({
-        state: 'failed',
-        reason: 'READ_ALONG_CANCELLED',
-      });
-      expect(nextCompletionStep(snapshot({ ...paired, pausedForReadAlongRight: true, job: { id: 'j', status: 'cancelled' } }))).toMatchObject({
-        state: 'failed',
-        reason: 'READ_ALONG_CANCELLED',
-      });
+      for (const mayReadAlong of [false, true]) {
+        expect(nextCompletionStep(snapshot({ ...paired, mayReadAlong, job: { id: 'j', status: 'cancelled', errorCode: null } }))).toMatchObject({
+          state: 'failed',
+          reason: 'READ_ALONG_CANCELLED',
+        });
+      }
     });
   });
 
@@ -214,7 +225,7 @@ describe('nextCompletionStep', () => {
   it('builds straight away when the missing format landed in the same book', () => {
     const sameBook = { ebookRequest: null, ebookBookId: 10, audiobookRequest: request('available', 10) };
     expect(nextCompletionStep(snapshot(sameBook))).toEqual({ kind: 'build', ebookBookId: 10, audiobookBookId: 10, note: null });
-    expect(nextCompletionStep(snapshot({ ...sameBook, job: { id: 'j', status: 'processing' } }))).toMatchObject({
+    expect(nextCompletionStep(snapshot({ ...sameBook, job: { id: 'j', status: 'processing', errorCode: null } }))).toMatchObject({
       kind: 'settle',
       state: 'building',
     });
@@ -255,7 +266,7 @@ describe('nextCompletionStep', () => {
     ['failed', 'failed', 'READ_ALONG_FAILED'],
     ['cancelled', 'failed', 'READ_ALONG_CANCELLED'],
   ])('follows a %s read-along job to %s', (status, state, reason) => {
-    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, job: { id: 'j1', status } }))).toEqual({
+    expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, job: { id: 'j1', status, errorCode: null } }))).toEqual({
       kind: 'settle',
       state,
       reason,
@@ -271,5 +282,10 @@ describe('nextCompletionStep', () => {
     expect(readAlongProgress('review', 'awaiting_review')).toBe('review');
     expect(readAlongProgress('ready', 'completed')).toBe('ready');
     expect(readAlongProgress('failed', 'failed')).toBe('failed');
+  });
+
+  it('does not call the read-along failed while it waits for the right to come back', () => {
+    expect(readAlongProgress('attention', 'failed', NO_PERMISSION_READ_ALONG)).toBe('none');
+    expect(readAlongProgress('failed', 'failed', 'READ_ALONG_FAILED')).toBe('failed');
   });
 });
