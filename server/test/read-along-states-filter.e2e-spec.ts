@@ -127,8 +127,22 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
   it('matches nothing from a snapshot of the first version, whose sets meant something else', async () => {
     const open = await library();
     const audio = await book(open);
-    const value = JSON.stringify({ version: 1, ready: [audio], paired: [audio], pairable: [], both: [], pairs: [], suggestions: [], ownEpub: [] });
+    const ebook = await book(open);
+    // Filled the way the current version would read it, so only the version check keeps these out.
+    const value = JSON.stringify({
+      version: 1,
+      ready: [audio],
+      paired: [audio],
+      pairable: [],
+      both: [],
+      pairs: [[audio, ebook, true]],
+      suggestions: [[audio, ebook, true]],
+      built: [audio],
+      ownEpub: [],
+    });
     await db.update(schema.appSettings).set({ value }).where(eq(schema.appSettings.key, READ_ALONG_BOOK_STATES_SETTING_KEY));
     expect(await matching('readAlongState', 'ready', [open.libraryId])).toEqual([]);
+    expect(await matching('readAlongState', 'paired', [open.libraryId])).toEqual([]);
+    expect(await matching('readAlongState', 'pairable', [open.libraryId])).toEqual([]);
   });
 });
