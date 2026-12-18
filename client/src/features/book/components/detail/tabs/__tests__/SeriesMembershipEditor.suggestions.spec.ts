@@ -5,7 +5,7 @@ import type { BookSeriesIndexSuggestions } from '@bookorbit/types'
 import type { EditableSeriesMembership } from '../../../../composables/useMetadataEditor'
 import SeriesMembershipEditor from '../SeriesMembershipEditor.vue'
 
-const apiMock = vi.hoisted(() => vi.fn())
+const apiMock = vi.hoisted(() => vi.fn<(input: string, init?: RequestInit) => Promise<Response>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 
 const SUGGESTIONS: BookSeriesIndexSuggestions = {
@@ -25,7 +25,7 @@ function mountHost(memberships: EditableSeriesMembership[], bookId?: number) {
     components: { SeriesMembershipEditor },
     setup() {
       const value = ref<EditableSeriesMembership[]>(memberships)
-      const searchFn = vi.fn().mockResolvedValue([])
+      const searchFn = vi.fn<(query: string) => Promise<string[]>>().mockResolvedValue([])
       return { value, searchFn, bookId }
     },
     template: '<SeriesMembershipEditor v-model="value" :search-fn="searchFn" :book-id="bookId" />',

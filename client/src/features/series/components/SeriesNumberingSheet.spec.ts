@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SeriesUnnumberedBooks } from '@bookorbit/types'
 import SeriesNumberingSheet from './SeriesNumberingSheet.vue'
 
-const apiMock = vi.hoisted(() => vi.fn())
+const apiMock = vi.hoisted(() => vi.fn<(input: string, init?: RequestInit) => Promise<Response>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<(message: string) => void>(), warning: vi.fn<(message: string) => void>() } }))
 
 const LIST: SeriesUnnumberedBooks = {
   seriesId: 7367,
@@ -33,7 +33,7 @@ function rows() {
 describe('SeriesNumberingSheet', () => {
   beforeEach(() => {
     apiMock.mockReset()
-    apiMock.mockImplementation((url: string, init?: RequestInit) =>
+    apiMock.mockImplementation((_url: string, init?: RequestInit) =>
       Promise.resolve(init?.method === 'PATCH' ? json({ updated: [2172], conflicts: [], locked: [], failed: [] }) : json(LIST)),
     )
   })
