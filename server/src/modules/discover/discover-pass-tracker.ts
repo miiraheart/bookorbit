@@ -94,11 +94,6 @@ export class DiscoverPassTracker {
     this.failure = { code: stopCode(err), error: err.message };
   }
 
-  /** A site stopped only the book checks after the lists were read: the admin's status says so, the run still completes. */
-  checksStopped(err: Error): void {
-    this.state.stopReason = `book checks stopped: ${err.message}`;
-  }
-
   crashed(err: unknown): void {
     this.state.stopReason = `crashed: ${message(err)}`;
     this.failure = { code: 'crashed', error: message(err) };
