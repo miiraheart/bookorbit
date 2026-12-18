@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { WORD_SESSIONS_LISTED, type WordStatus } from '@bookorbit/types';
+import { WORD_BOOKS_LISTED, WORD_SESSIONS_LISTED, type WordStatus } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { wordOccurrences, words, wordSessions, type WordOccurrenceRow, type WordRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+
+/** A book or a lesson whose places a list shows first. */
+export type PlaceScope = { bookId: number; sessionId?: never } | { sessionId: number; bookId?: never };
 
 export interface WordFilters {
   bookId?: number;
@@ -144,13 +147,19 @@ export class WordsRepository {
     return { rows, total: Number(total) };
   }
 
-  /** The first `perWord` places of each word, oldest first, in one query. */
-  async occurrencesOf(userId: number, wordIds: number[], perWord: number): Promise<WordOccurrenceRow[]> {
+  /** The first `perWord` places of each word, oldest first, those of `scope` (a book or a lesson) before any other, in one query. */
+  async occurrencesOf(userId: number, wordIds: number[], perWord: number, scope?: PlaceScope): Promise<WordOccurrenceRow[]> {
+    const first =
+      scope?.bookId !== undefined
+        ? sql`case when ${wordOccurrences.bookId} = ${scope.bookId} then 0 else 1 end`
+        : scope?.sessionId !== undefined
+          ? sql`case when ${wordOccurrences.sessionId} = ${scope.sessionId} then 0 else 1 end`
+          : sql`0`;
     if (wordIds.length === 0) return [];
     const ranked = this.db
       .select({
         id: wordOccurrences.id,
-        rank: sql<number>`row_number() over (partition by ${wordOccurrences.wordId} order by ${wordOccurrences.createdAt}, ${wordOccurrences.id})`.as(
+        rank: sql<number>`row_number() over (partition by ${wordOccurrences.wordId} order by ${first}, ${wordOccurrences.createdAt}, ${wordOccurrences.id})`.as(
           'rank',
         ),
       })
@@ -162,7 +171,7 @@ export class WordsRepository {
       .from(wordOccurrences)
       .innerJoin(ranked, eq(ranked.id, wordOccurrences.id))
       .where(sql`${ranked.rank} <= ${perWord}`)
-      .orderBy(wordOccurrences.createdAt, wordOccurrences.id);
+      .orderBy(ranked.rank);
     return rows.map(({ occurrence }) => occurrence);
   }
 
@@ -184,7 +193,8 @@ export class WordsRepository {
       .from(wordOccurrences)
       .where(eq(wordOccurrences.userId, userId))
       .groupBy(wordOccurrences.bookId)
-      .orderBy(desc(sql`count(distinct ${wordOccurrences.wordId})`));
+      .orderBy(desc(sql`count(distinct ${wordOccurrences.wordId})`))
+      .limit(WORD_BOOKS_LISTED);
   }
 
   /** Every lemma the reader saved with the written forms met, one row per lemma, grouped in SQL. */
@@ -250,6 +260,14 @@ export class WordsRepository {
       .where(eq(wordSessions.userId, userId))
       .orderBy(desc(wordSessions.startedAt))
       .limit(WORD_SESSIONS_LISTED);
+  }
+
+  async sessionWordCount(userId: number, id: number): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(distinct ${wordOccurrences.wordId})`.mapWith(Number) })
+      .from(wordOccurrences)
+      .where(and(eq(wordOccurrences.userId, userId), eq(wordOccurrences.sessionId, id)));
+    return row?.count ?? 0;
   }
 
   async findSession(userId: number, id: number) {

@@ -60,6 +60,10 @@ const lessonLabel = computed(() => sessions.value.find((s) => s.id === sessionId
 
 async function load(more = false) {
   if (waitingForChoice.value) {
+    // A request still on its way for the previous view must not fill this one.
+    loadId++
+    loading.value = false
+    failed.value = false
     words.value = []
     total.value = 0
     return
@@ -93,8 +97,12 @@ async function load(more = false) {
 }
 
 async function loadChoices() {
-  if (view.value === 'book' && books.value.length === 0) books.value = await wordsApi.books().catch(() => [])
-  if (view.value === 'lesson' && sessions.value.length === 0) sessions.value = await wordsApi.sessions().catch(() => [])
+  try {
+    if (view.value === 'book' && books.value.length === 0) books.value = await wordsApi.books()
+    if (view.value === 'lesson' && sessions.value.length === 0) sessions.value = await wordsApi.sessions()
+  } catch {
+    toast.error(wt('page.loadFailed'))
+  }
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -116,6 +124,10 @@ function handleClearSearch() {
 
 function handleView(next: View) {
   view.value = next
+}
+
+function handleAnyStatus() {
+  status.value = null
 }
 
 function handleStatus(next: WordStatus | null) {
@@ -242,7 +254,7 @@ function lessonLine(session: WordSession): string {
         </BrowseInlineGroup>
         <BrowseInlineGroup :label="wt('page.statusFilter')" :value="status === null ? null : wt(`status.${status}`)" :active="status !== null">
           <div :class="segmentTrack" role="tablist" :aria-label="wt('page.statusFilter')">
-            <button type="button" role="tab" :class="segmentItem" :aria-selected="status === null" @click="handleStatus(null)">
+            <button type="button" role="tab" :class="segmentItem" :aria-selected="status === null" @click="handleAnyStatus">
               {{ wt('page.anyStatus') }}
             </button>
             <button

@@ -24,7 +24,7 @@ import { AnnotationService } from '../annotation/annotation.service';
 import { BookService } from '../book/book.service';
 import { conjugatedForms, normalizeWord } from './reverso/reverso.parse';
 import { WordsLookupService } from './words-lookup.service';
-import { WordsRepository } from './words.repository';
+import { WordsRepository, type PlaceScope } from './words.repository';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -103,9 +103,12 @@ export class WordsService {
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(query.pageSize ?? DEFAULT_PAGE_SIZE)));
     if (query.bookId !== undefined) await this.books.verifyBookAccess(query.bookId, user);
     const { rows, total } = await this.repo.list(user.id, query, page, pageSize);
+    const scope: PlaceScope | undefined =
+      query.bookId !== undefined ? { bookId: query.bookId } : query.sessionId !== undefined ? { sessionId: query.sessionId } : undefined;
     const occurrences = await this.occurrencesOf(
       user,
       rows.map((r) => r.id),
+      scope,
     );
     return { items: rows.map((row) => wordDto(row, occurrences)), total, page, pageSize };
   }
@@ -126,12 +129,22 @@ export class WordsService {
             user,
           )
         : new Map<number, string | null>();
-    return rows.map((row) => ({ bookId: row.bookId, title: titles.get(row.bookId) ?? null, wordCount: row.wordCount }));
+    // A book she may no longer open cannot be listed by: its words stay in All.
+    return rows
+      .filter((row) => titles.has(row.bookId))
+      .map((row) => ({ bookId: row.bookId, title: titles.get(row.bookId) ?? null, wordCount: row.wordCount }));
   }
 
-  private async occurrencesOf(user: RequestUser, wordIds: number[]): Promise<WordPlaces> {
+  /** One lesson for its sheet, however old; another reader's reads as missing. */
+  async session(user: RequestUser, id: number): Promise<WordSession> {
+    const row = await this.repo.findSession(user.id, id);
+    if (!row) throw new NotFoundException(`Lesson ${id} not found`);
+    return sessionDto(row, await this.repo.sessionWordCount(user.id, id));
+  }
+
+  private async occurrencesOf(user: RequestUser, wordIds: number[], scope?: PlaceScope): Promise<WordPlaces> {
     const [rows, counts] = await Promise.all([
-      this.repo.occurrencesOf(user.id, wordIds, WORD_OCCURRENCES_SHOWN),
+      this.repo.occurrencesOf(user.id, wordIds, WORD_OCCURRENCES_SHOWN, scope),
       this.repo.occurrenceCounts(user.id, wordIds),
     ]);
     const titles =

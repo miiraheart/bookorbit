@@ -218,6 +218,8 @@ export interface StartWordSessionRequest {
 
 /** Places of a word shown with it: a word met a hundred times still loads as a short row. */
 export const WORD_OCCURRENCES_SHOWN = 5;
+/** The books with the most saved words listed for the by-book view. */
+export const WORD_BOOKS_LISTED = 500;
 /** The newest lessons listed for the lesson view. */
 export const WORD_SESSIONS_LISTED = 200;
 

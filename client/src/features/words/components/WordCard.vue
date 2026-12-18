@@ -119,7 +119,11 @@ const field = 'mt-1 w-full rounded-md border border-border bg-background px-2 py
         <p lang="fr" class="text-foreground">« {{ occurrence.sentence }} »</p>
         <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{{ [occurrence.bookTitle, occurrence.chapterTitle].filter(Boolean).join(' · ') }}</span>
-          <router-link :to="readerLink(occurrence)" class="inline-flex items-center gap-1 text-primary hover:underline">
+          <router-link
+            v-if="occurrence.bookTitle !== null"
+            :to="readerLink(occurrence)"
+            class="inline-flex items-center gap-1 text-primary hover:underline"
+          >
             <BookOpen :size="12" />{{ wt('page.openInBook') }}
           </router-link>
         </p>

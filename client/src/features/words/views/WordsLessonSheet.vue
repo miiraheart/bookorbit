@@ -25,8 +25,7 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const sessions = await wordsApi.sessions()
-    session.value = sessions.find((s) => s.id === id) ?? null
+    session.value = await wordsApi.session(id)
     const all: Word[] = []
     for (let page = 1; ; page++) {
       const { items, total } = await wordsApi.list({ sessionId: id, page, pageSize: PAGE })

@@ -100,6 +100,11 @@ export class WordsController {
     return { session: await this.words.activeSession(user) };
   }
 
+  @Get('sessions/:id')
+  session(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number): Promise<WordSession> {
+    return this.words.session(user, id);
+  }
+
   @Post('sessions')
   startSession(@CurrentUser() user: RequestUser, @Body() dto: StartSessionDto): Promise<WordSession> {
     return this.words.startSession(user, dto.title);

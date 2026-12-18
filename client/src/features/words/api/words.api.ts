@@ -60,6 +60,7 @@ export const wordsApi = {
   remove: (id: number) => send<void>(`/${id}`, 'DELETE'),
   books: () => json<WordBook[]>('/books'),
   sessions: () => json<WordSession[]>('/sessions'),
+  session: (id: number) => json<WordSession>(`/sessions/${id}`),
   list: (q: WordListQuery) => json<WordListResponse>(query({ ...q })),
   lemmas: (bookId: number) => json<SavedLemma[]>(`/lemmas${query({ bookId })}`),
   activeSession: () => json<{ session: WordSession | null }>('/sessions/active'),

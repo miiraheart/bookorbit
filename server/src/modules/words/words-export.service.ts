@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Word, WordExportScope } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { WordsService } from './words.service';
 
 const PAGE = 200;
@@ -13,7 +14,7 @@ export interface ExportScope {
 
 /** Every cell quoted; a cell that a spreadsheet would run as a formula is kept as text. */
 export function csvCell(value: string | null | undefined): string {
-  const text = (value ?? '').replace(/\r?\n/g, ' ');
+  const text = (value ?? '').replace(/[\r\n]+/g, ' ').trimStart();
   const safe = /^[=+\-@\t]/.test(text) ? `'${text}` : text;
   return `"${safe.replace(/"/g, '""')}"`;
 }
@@ -49,8 +50,16 @@ export class WordsExportService {
   /** One row per word with the first place it was met, readable by Excel (BOM, CRLF). */
   async csv(user: RequestUser, scope: ExportScope): Promise<string> {
     const startedAt = Date.now();
+    this.logger.log(`[words.export] [start] userId=${user.id} scope=${scope.scope} id=${scope.id ?? 'none'} format=csv - export started`);
     const lines = [CSV_HEADER.join(',')];
-    for await (const page of this.pages(user, scope)) for (const word of page) lines.push(csvRow(word));
+    try {
+      for await (const page of this.pages(user, scope)) for (const word of page) lines.push(csvRow(word));
+    } catch (error) {
+      this.logger.warn(
+        `[words.export] [fail] userId=${user.id} scope=${scope.scope} format=csv durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - export failed`,
+      );
+      throw error;
+    }
     this.logger.log(
       `[words.export] [end] userId=${user.id} scope=${scope.scope} format=csv words=${lines.length - 1} durationMs=${Date.now() - startedAt} - words exported`,
     );

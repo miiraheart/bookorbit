@@ -58,6 +58,7 @@ describe('CSV export', () => {
     expect(csvCell('=SUM(A1)')).toBe(`"'=SUM(A1)"`);
     expect(csvCell('line\nbreak')).toBe('"line break"');
     expect(csvCell(null)).toBe('""');
+    expect(csvCell('\r=HYPERLINK("x")')).toBe(`" '=HYPERLINK(""x"")"`.replace(' ', ''));
   });
 
   it('writes one row per word with its first place, readable by Excel (BOM, CRLF)', async () => {
