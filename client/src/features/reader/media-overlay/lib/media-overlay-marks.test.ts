@@ -120,4 +120,27 @@ describe('MediaOverlayMarks', () => {
     expect(marked(doc)).toEqual([])
     expect(doc.documentElement.classList.contains('playing')).toBe(false)
   })
+
+  it('marks every word of a printed sentence as the sentence when the book tags no sentences, and the spoken one as the word', () => {
+    const doc = new DOMParser().parseFromString(
+      `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head><body><p>` +
+        `<span id="w0">You</span> <span id="w1">barely</span>. <span id="w2">Then</span>.</p></body></html>`,
+      'application/xhtml+xml',
+    )
+    const marks = new MediaOverlayMarks(ACTIVE)
+    const first = [doc.getElementById('w0')!, doc.getElementById('w1')!]
+    marks.mark(marks.begin(), doc.getElementById('w0')!, null, first)
+    marks.mark(marks.begin(), doc.getElementById('w1')!, null, first)
+    expect(marked(doc)).toEqual(['w0:bo-read-along-sentence', `w1:bo-read-along-sentence ${ACTIVE} bo-read-along-word`])
+    expect(first.map((el) => el.getAttribute('data-bo-sentence-group'))).toEqual(['w0', 'w0'])
+
+    marks.mark(marks.begin(), doc.getElementById('w2')!, null, [doc.getElementById('w2')!])
+    // A one-word sentence is marked like a sentence-level item: one element, no group.
+    expect(marked(doc)).toEqual([`w2:bo-read-along-sentence ${ACTIVE}`])
+    expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(0)
+    marks.mark(marks.begin(), doc.getElementById('w0')!, null, first)
+    expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(2)
+    marks.clear()
+    expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(0)
+  })
 })

@@ -24,8 +24,11 @@ const sentenceElementOf = (el) => {
 export class MediaOverlayMarks {
   static sentenceClass = 'bo-read-along-sentence'
   static wordClass = 'bo-read-along-word'
+  // BookOrbit: a sentence the book does not tag is the group of words the app found by its printed
+  // punctuation; every one of them is marked, and this attribute names the group on each.
+  static groupAttribute = 'data-bo-sentence-group'
   #words = new Set()
-  #sentence = null
+  #sentences = []
   #generation = 0
   constructor(activeClass, playbackActiveClass) {
     this.activeClass = activeClass
@@ -34,17 +37,21 @@ export class MediaOverlayMarks {
   begin() {
     return ++this.#generation
   }
-  mark(generation, el, sentenceEl) {
+  mark(generation, el, sentenceEl, group = null) {
     if (generation !== this.#generation) return false
     this.#clearWords()
-    const sentence = INLINE_SENTENCE_ELEMENTS.has(sentenceEl?.localName) ? sentenceEl : sentenceElementOf(el)
-    if (sentence !== this.#sentence) {
+    const tagged = INLINE_SENTENCE_ELEMENTS.has(sentenceEl?.localName) ? sentenceEl : sentenceElementOf(el)
+    const sentences = tagged === el && group?.length > 1 && group.includes(el) ? group : [tagged]
+    if (sentences.length !== this.#sentences.length || sentences.some((sentence, i) => sentence !== this.#sentences[i])) {
       this.#clearSentence()
-      sentence.classList.add(MediaOverlayMarks.sentenceClass)
-      this.#sentence = sentence
+      for (const sentence of sentences) {
+        sentence.classList.add(MediaOverlayMarks.sentenceClass)
+        if (sentences.length > 1) sentence.setAttribute(MediaOverlayMarks.groupAttribute, sentences[0].id || 'group')
+      }
+      this.#sentences = sentences
     }
     el.classList.add(this.activeClass)
-    if (el !== sentence) el.classList.add(MediaOverlayMarks.wordClass)
+    if (el !== sentences[0] || sentences.length > 1) el.classList.add(MediaOverlayMarks.wordClass)
     if (this.playbackActiveClass) el.ownerDocument.documentElement.classList.add(this.playbackActiveClass)
     this.#words.add(el)
     return true
@@ -67,8 +74,11 @@ export class MediaOverlayMarks {
     this.#words.clear()
   }
   #clearSentence() {
-    this.#sentence?.classList.remove(MediaOverlayMarks.sentenceClass)
-    this.#sentence = null
+    for (const sentence of this.#sentences) {
+      sentence.classList.remove(MediaOverlayMarks.sentenceClass)
+      sentence.removeAttribute(MediaOverlayMarks.groupAttribute)
+    }
+    this.#sentences = []
   }
 }
 
@@ -477,7 +487,10 @@ export class View extends HTMLElement {
           }
           const sentence = e.detail.sentence ? this.resolveNavigation(e.detail.sentence) : null
           const sentenceEl = sentence?.index === resolved.index ? sentence.anchor(content.doc) : null
-          return marks.mark(generation, el, sentenceEl?.classList ? sentenceEl : null) ? el : null
+          // BookOrbit: words narrated one by one in a book that tags no sentences: the app names the
+          // printed sentence the word is in, so the Sentence unit lights a sentence, not a word.
+          const group = sentenceEl ? null : (this.mediaOverlaySentenceOf?.(el, resolved.index) ?? null)
+          return marks.mark(generation, el, sentenceEl?.classList ? sentenceEl : null, group) ? el : null
         }
         // BookOrbit: following the voice relocates the page, and every relocation collapses the selection,
         // so a reader selecting text keeps it; the sentence is still marked wherever it is laid out.

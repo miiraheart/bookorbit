@@ -165,6 +165,44 @@ export function sentencePieces(doc: Document, items: NarratedItem[]): SentencePi
   return located.map((entry) => ({ items: [entry.item], sentenceId: null, range: contentsOf(entry.el), head: '', tail: '' }))
 }
 
+/**
+ * For a chapter narrated word by word that tags no sentences: each narrated word's printed sentence,
+ * as the words that make it up, so the highlight can light the sentence and not one word. Empty for
+ * a chapter that tags its sentences or is narrated sentence by sentence.
+ */
+export function sentenceGroupsIn(doc: Document, items: NarratedItem[]): Map<Element, Element[]> {
+  const groups = new Map<Element, Element[]>()
+  if (items.some((item) => item.sentence)) return groups
+  for (const piece of sentencePieces(doc, items)) {
+    const words = piece.items.flatMap((item) => {
+      const id = fragmentId(item.text)
+      const el = id ? doc.getElementById(id) : null
+      return el ? [el] : []
+    })
+    if (words.length < 2) continue
+    for (const word of words) groups.set(word, words)
+  }
+  return groups
+}
+
+/**
+ * What the page asks for each narrated word of a book that tags no sentences (view.js
+ * `mediaOverlaySentenceOf`): the words of its printed sentence, worked out once per page document.
+ */
+export function sentenceGroupHook(narrated: () => { sectionIndex: number; items: NarratedItem[] } | null) {
+  const cache = new WeakMap<Document, { items: NarratedItem[]; groups: Map<Element, Element[]> }>()
+  return (el: Element, sectionIndex: number): Element[] | null => {
+    const chapter = narrated()
+    if (!chapter || chapter.sectionIndex !== sectionIndex) return null
+    let entry = cache.get(el.ownerDocument)
+    if (!entry || entry.items !== chapter.items) {
+      entry = { items: chapter.items, groups: sentenceGroupsIn(el.ownerDocument, chapter.items) }
+      cache.set(el.ownerDocument, entry)
+    }
+    return entry.groups.get(el) ?? null
+  }
+}
+
 function append(tokens: LyricsToken[], token: LyricsToken) {
   const previous = tokens.at(-1)
   let text = token.text.replace(/\s+/g, ' ')

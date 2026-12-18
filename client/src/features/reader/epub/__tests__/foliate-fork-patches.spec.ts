@@ -113,6 +113,16 @@ const PATCHES: Patch[] = [
   },
   {
     file: 'view.js',
+    marker: 'a sentence the book does not tag is the group of words',
+    anchors: ["static groupAttribute = 'data-bo-sentence-group'", 'mark(generation, el, sentenceEl, group = null) {'],
+  },
+  {
+    file: 'view.js',
+    marker: 'words narrated one by one in a book that tags no sentences',
+    anchors: ['const group = sentenceEl ? null : (this.mediaOverlaySentenceOf?.(el, resolved.index) ?? null)'],
+  },
+  {
+    file: 'view.js',
     marker: 'marking goes through MediaOverlayMarks',
     anchors: ['const marks = new MediaOverlayMarks(activeClass, playbackActiveClass)', 'marks.miss(generation)'],
   },

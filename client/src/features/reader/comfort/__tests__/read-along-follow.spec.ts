@@ -96,6 +96,25 @@ describe('read-along following', () => {
     expect(reopenCurrent).toHaveBeenCalled()
   })
 
+  it('holds still for the next word of a printed sentence on the same line, in a book that tags no sentences', () => {
+    const { view, scrollToOffset } = setup()
+    const follower = view.mediaOverlayFollower!
+    const word = (id: string, group: string, top: number) => {
+      const el = document.createElement('span')
+      el.id = id
+      el.className = 'bo-read-along-sentence'
+      el.setAttribute('data-bo-sentence-group', group)
+      document.body.append(el)
+      el.getBoundingClientRect = () => ({ top, height: 20, bottom: top + 20, left: 0, right: 50, width: 50, x: 0, y: top, toJSON: () => ({}) })
+      return el
+    }
+    follower.follow(word('a', 'a', 5000), false)
+    follower.follow(word('b', 'a', 5001), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    follower.follow(word('c', 'c', 5001), false)
+    expect(scrollToOffset).toHaveBeenCalledTimes(2)
+  })
+
   it('holds still for the next word on the same line, and moves for a new line or sentence', () => {
     const { view, scrollToOffset } = setup()
     const follower = view.mediaOverlayFollower!

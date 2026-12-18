@@ -5,6 +5,8 @@ import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
 export const READ_ALONG_SENTENCE_CLASS = 'bo-read-along-sentence'
+/** Put by the marker on every word of a printed sentence, when the book tags no sentences (view.js `MediaOverlayMarks`). */
+export const SENTENCE_GROUP_ATTRIBUTE = 'data-bo-sentence-group'
 /** Put on the spoken word when the book is narrated word by word. */
 export const READ_ALONG_WORD_CLASS = 'bo-read-along-word'
 
