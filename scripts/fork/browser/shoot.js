@@ -3,11 +3,11 @@
  * 390 and 1440 px, light and dark, English and French, into OUTDIR as <page>-<width>-<mode>-<language>.png, with
  * shots.json saying for each shot what loaded, which step failed and which errors the page logged.
  * Started by run-shots.sh inside the d3-shots container. Env: BASE_URL, WUSER, WPW, OUTDIR, SPEC (the list's path).
- * The account's language is put back to what it was in the end, whatever happens.
+ * The account's language and colour scheme are put back to what they were in the end, whatever happens.
  */
 const fs = require('fs')
 const { specProblems, shotPlan, WIDTHS } = require('./shot-spec.js')
-const { launch, go, shot, sleep, tag, consoleLog, setLanguage, setColorMode, OUT } = require('./lib-browser.js')
+const { launch, go, shot, sleep, tag, consoleLog, setLanguage, setColorMode, colorMode, OUT } = require('./lib-browser.js')
 
 const spec = JSON.parse(fs.readFileSync(process['env'].SPEC, 'utf8'))
 const problems = specProblems(spec)
@@ -51,7 +51,9 @@ async function runStep(page, step) {
     const { browser, page } = await launch(width, WIDTHS[width].height, WIDTHS[width].mobile)
     await go(page, '/')
     const startLanguage = await page.evaluate(() => document.documentElement.lang)
+    const startMode = await colorMode(page)
     let language = startLanguage
+    let mode = null
     try {
       for (const entry of shots) {
         tag(entry.file)
@@ -62,9 +64,12 @@ async function runStep(page, step) {
             if (!switched.ok) throw new Error(`the app did not switch to ${entry.language} (lang ${switched.lang})`)
             language = entry.language
           }
+          if (mode !== entry.mode) {
+            const switched = await setColorMode(page, entry.mode)
+            if (!switched.ok) throw new Error(`the app did not switch to ${entry.mode}`)
+            mode = entry.mode
+          }
           await go(page, entry.page.path)
-          const mode = await setColorMode(page, entry.mode)
-          if (!mode.ok) throw new Error(`the page is not in ${entry.mode} mode`)
           if (entry.page.waitFor) {
             result.waitFor = await page
               .waitForSelector(entry.page.waitFor, { timeout: 20000 })
@@ -89,6 +94,10 @@ async function runStep(page, step) {
         results.push({ ...result, ok })
       }
     } finally {
+      if (mode !== null && mode !== startMode) {
+        const back = await setColorMode(page, startMode).catch(() => ({ ok: false }))
+        console.log('colour scheme put back to', startMode, back.ok ? 'ok' : 'FAILED')
+      }
       if (language !== startLanguage && startLanguage) {
         const back = await setLanguage(page, startLanguage).catch((error) => ({ ok: false, lang: error.message }))
         console.log('language put back to', startLanguage, back.ok ? 'ok' : `FAILED (${back.lang})`)

@@ -114,17 +114,31 @@ async function setLanguage(page, locale) {
   return { locale, lang, ok: lang === locale }
 }
 
-/**
- * Light or dark for this browser only: the app follows the system scheme when its theme is "system", so the
- * account's choice is not touched. Says whether the page really is in that mode.
- */
-async function setColorMode(page, mode) {
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: mode }])
-  await page.evaluate(() => localStorage.setItem('theme', JSON.stringify('system')))
-  await page.reload({ waitUntil: 'networkidle2', timeout: 45000 }).catch(() => {})
-  await sleep(800)
-  const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
-  return { mode, ok: dark === (mode === 'dark') }
+const MODE_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' }
+
+/** The account's colour scheme as stored by the app: light, dark or system. */
+async function colorMode(page) {
+  return page.evaluate(() => {
+    try {
+      return JSON.parse(localStorage.getItem('theme') ?? '"system"')
+    } catch {
+      return localStorage.getItem('theme') ?? 'system'
+    }
+  })
 }
 
-module.exports = { launch, go, login, shot, shotEl, sleep, tag, saveConsole, buttons, setLanguage, setColorMode, consoleLog, BASE, OUT }
+/**
+ * Light, dark or system the way a person picks it (Settings, Appearance), which the account keeps, so a later page
+ * load and the server sync agree. Says whether the page really is in that mode.
+ */
+async function setColorMode(page, mode) {
+  await go(page, '/settings/appearance')
+  const button = await page.waitForSelector(`button:has(svg[class*="lucide-${MODE_ICONS[mode]}"])`, { timeout: 15000 }).catch(() => null)
+  if (!button) return { mode, ok: false }
+  await button.click()
+  await sleep(1500)
+  const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
+  return { mode, ok: mode === 'system' || dark === (mode === 'dark') }
+}
+
+module.exports = { launch, go, login, shot, shotEl, sleep, tag, saveConsole, buttons, setLanguage, setColorMode, colorMode, consoleLog, BASE, OUT }
