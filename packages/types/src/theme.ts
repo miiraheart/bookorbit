@@ -72,6 +72,36 @@ export const ACCENT_IDS = [
 ] as const;
 export type Accent = (typeof ACCENT_IDS)[number];
 
+/** The accent a reader may choose: a preset, or her own colour (`customAccent`). */
+export const ACCENT_CHOICE_IDS = [...ACCENT_IDS, "custom"] as const;
+export type AccentChoice = (typeof ACCENT_CHOICE_IDS)[number];
+
+/**
+ * A reader's own accent, as the light-mode colour in OKLCH; the dark-mode colour and the text on
+ * both are derived from it. Chroma is kept inside sRGB for its hue and lightness.
+ */
+export interface CustomAccent {
+  h: number;
+  c: number;
+  l: number;
+}
+
+export const CUSTOM_ACCENT_LIMITS = {
+  h: { min: 0, max: 360 },
+  c: { min: 0, max: 0.37 },
+  l: { min: 0.3, max: 0.9 },
+} as const;
+
+export function isCustomAccent(value: unknown): value is CustomAccent {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.length !== 3) return false;
+  return (["h", "c", "l"] as const).every((key) => {
+    const n = (value as Record<string, unknown>)[key];
+    return typeof n === "number" && Number.isFinite(n) && n >= CUSTOM_ACCENT_LIMITS[key].min && n <= CUSTOM_ACCENT_LIMITS[key].max;
+  });
+}
+
 export const RADIUS_IDS = ["sharp", "default", "rounded", "pill"] as const;
 export type Radius = (typeof RADIUS_IDS)[number];
 
@@ -175,7 +205,9 @@ export const WALLPAPER_DIM_DEFAULT = 35;
 
 export interface ThemePreferences {
   theme: Theme;
-  accent: Accent;
+  accent: AccentChoice;
+  /** The reader's own accent; present when `accent` is `custom`. Optional so older clients stay valid. */
+  customAccent?: CustomAccent;
   radius: Radius;
   background: Background;
   brightness: number;
