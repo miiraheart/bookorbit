@@ -116,18 +116,86 @@ same_database() {
   db=$(q "$ID_QUERY") && [ -n "$db" ] || { echo "bookorbit-db cannot be read"; return 2; }
   [ "$app" = "$db" ] || { echo "$who would use another database than bookorbit-db"; return 1; }
 }
-# Work that a switch would cut off. A query that fails refuses; it never counts as nothing running. Queued
-# read-aloud jobs due within the next 20 minutes count, since the server would hand one to the worker any moment.
-assert_idle() {
+# Work that a switch would cut off, named, or nothing when there is none. A query that fails counts as busy, never as
+# nothing running. Queued read-aloud jobs due within the next 20 minutes count, since the server would hand one to
+# the worker any moment, unless "held": then the app takes no new job while the work hold stands.
+busy_reason() {
   local moving running due worker
-  moving=$(q "select count(*) from book_requests where status in ('downloading','importing','searching')") || refuse "cannot read book requests"
-  [ "$moving" = 0 ] || refuse "$moving book requests are in flight"
-  running=$(q "select count(*) from read_aloud_jobs where status = 'processing'") || refuse "cannot read read-aloud jobs"
-  [ "$running" = 0 ] || refuse "$running read-aloud jobs are being processed"
-  due=$(q "select count(*) from read_aloud_jobs where status = 'queued' and paused_at is null and cancel_requested = false and next_attempt_at < now() + interval '20 minutes'") || refuse "cannot read read-aloud jobs"
-  [ "$due" = 0 ] || refuse "$due read-aloud jobs are queued and due: pause them or wait"
-  worker=$(app_probe worker) || refuse "cannot ask the read-aloud worker whether it is busy ($worker)"
-  case "$worker" in idle*) ;; *) refuse "read-aloud worker: $worker" ;; esac
+  moving=$(q "select count(*) from book_requests where status in ('searching','grabbed','downloading','importing')") || { echo "cannot read book requests"; return 1; }
+  [ "$moving" = 0 ] || { echo "$moving book requests are in flight"; return 1; }
+  running=$(q "select count(*) from read_aloud_jobs where status = 'processing'") || { echo "cannot read read-aloud jobs"; return 1; }
+  [ "$running" = 0 ] || { echo "$running read-aloud jobs are being processed"; return 1; }
+  if [ "${1:-}" != held ]; then
+    due=$(q "select count(*) from read_aloud_jobs where status = 'queued' and paused_at is null and cancel_requested = false and next_attempt_at < now() + interval '20 minutes'") || { echo "cannot read read-aloud jobs"; return 1; }
+    [ "$due" = 0 ] || { echo "$due read-aloud jobs are queued and due: pause them or wait"; return 1; }
+  fi
+  worker=$(app_probe worker) || { echo "cannot ask the read-aloud worker whether it is busy ($worker)"; return 1; }
+  case "$worker" in idle*) ;; *) echo "read-aloud worker: $worker"; return 1 ;; esac
+}
+assert_idle() {
+  local why
+  why=$(busy_reason "${1:-}") || refuse "$why"
+}
+# The work hold (server/src/modules/work-hold): while it stands, the app starts no new read-aloud job, search or
+# download, and puts off automatic ones until it ends. It ends by itself after 30 minutes, so a deploy that dies
+# never freezes work. An app older than the hold has no work_holds table: the deploy then works as before it.
+HOLD=""
+HOLD_END=stopped
+hold_supported() { [ "$(q "select to_regclass('public.work_holds') is not null")" = t ]; }
+take_hold() {
+  q "update work_holds set status = 'expired', ended_at = now(), end_reason = 'expired' where status = 'active' and expires_at <= now()" > /dev/null || return 1
+  HOLD=$(q "with h as (insert into work_holds (reason, held_by, expires_at) values ('deploy', 'bookorbit-deploy', now() + interval '30 minutes') returning id) select id from h") || { HOLD=""; return 1; }
+  [ -n "$HOLD" ]
+}
+HOLD_ACK_TRIES=15
+hold_acknowledged() {
+  for _ in $(seq 1 "$HOLD_ACK_TRIES"); do
+    [ "$(q "select acknowledged_at is not null from work_holds where id = '$HOLD'")" != t ] || return 0
+    sleep 2
+  done
+  return 1
+}
+# Pushes the expiry 30 minutes on. Fails when the hold ended meanwhile, for example lifted from the Jobs page.
+renew_hold() {
+  [ "$(q "with h as (update work_holds set expires_at = now() + interval '30 minutes' where id = '$HOLD' and status = 'active' returning id) select count(*) from h")" = 1 ]
+}
+# Leaves the hold standing when the app is in doubt; it still ends by itself at its expiry.
+keep_hold() {
+  [ -z "$HOLD" ] || echo "new work stays held (hold $HOLD) until it expires or is lifted on the Jobs page"
+  HOLD=""
+}
+release_hold() {
+  [ -n "$HOLD" ] || return 0
+  q "update work_holds set status = 'released', ended_at = now(), end_reason = '$1' where id = '$HOLD' and status = 'active'" > /dev/null 2>&1 \
+    || echo "the work hold $HOLD could not be released: it ends by itself at its expiry"
+  HOLD=""
+}
+# Takes the hold (or carries on the one an interrupted deploy left), releases it on every way out, and waits for the
+# running app to take it up. "resume" skips the wait: the new image starts held until it has read the table.
+hold_new_work() {
+  if [ "${1:-}" = resume ]; then
+    HOLD=$(read_state hold)
+    { [ -n "$HOLD" ] && renew_hold; } || take_hold || refuse "the work hold cannot be taken: is another one active on the Jobs page?"
+  else
+    take_hold || refuse "the work hold cannot be taken: is another one active on the Jobs page?"
+  fi
+  trap 'release_hold "$HOLD_END"' EXIT
+  trap 'exit 130' INT TERM
+  [ "${1:-}" = resume ] || hold_acknowledged || refuse "the running app did not take up the work hold within $((HOLD_ACK_TRIES * 2)) seconds"
+}
+# Waits, with new work held, until nothing a switch would cut off has run for two looks in a row, up to 10 minutes.
+wait_idle() {
+  local why="" calm=0
+  for _ in $(seq 1 120); do
+    if why=$(busy_reason held); then
+      calm=$((calm + 1))
+      [ "$calm" -lt 2 ] || return 0
+    else
+      calm=0
+    fi
+    sleep 5
+  done
+  refuse "still busy after 10 minutes with new work held: $why"
 }
 # The local live branch follows what is live. When a worktree has it checked out, that worktree moves with it, and
 # only when it holds no uncommitted changes to tracked files, so nobody's work is lost (reset --keep also refuses
@@ -163,8 +231,8 @@ record() {
 # phase is forward until a rollback is decided, then rolling-back: a resume never turns a decided rollback into a
 # recorded deploy.
 write_state() {
-  printf 'phase=%s\nnew=%s\nold=%s\nsha=%s\noldsha=%s\ntag=%s\nstamp=%s\ndump=%s\nbefore=%s\n' \
-    "$1" "$NEW" "$OLD" "$SHA" "$OLDSHA" "$TAG" "$stamp" "$dump" "$before" > "$STATE.tmp"
+  printf 'phase=%s\nnew=%s\nold=%s\nsha=%s\noldsha=%s\ntag=%s\nstamp=%s\ndump=%s\nbefore=%s\nhold=%s\n' \
+    "$1" "$NEW" "$OLD" "$SHA" "$OLDSHA" "$TAG" "$stamp" "$dump" "$before" "$HOLD" > "$STATE.tmp"
   mv "$STATE.tmp" "$STATE"
 }
 read_state() { sed -n "s/^$1=//p" "$STATE"; }
@@ -186,16 +254,18 @@ roll_back() {
       [ "$rc" = 2 ] || break
       sleep 5
     done
-    [ "$rc" != 1 ] || { echo "ROLLBACK NOT STARTED: $db. Recreating the app now could change a database the dump $dump does not cover. Look at the compose settings, then run bookorbit-deploy --resume"; exit 5; }
+    [ "$rc" != 1 ] || { echo "ROLLBACK NOT STARTED: $db. Recreating the app now could change a database the dump $dump does not cover. Look at the compose settings, then run bookorbit-deploy --resume"; keep_hold; exit 5; }
     [ "$rc" = 0 ] || echo "switching back without a database answer ($db): the same settings pointed at bookorbit-db when this deploy started"
     bring_up || echo "the compose command failed while switching back"
   fi
   if wait_settled "$OLD" 60 && db=$(same_database); then
     record "rolled back from ${NEW:7:12} commit $SHA to ${OLD:7:12} commit $OLDSHA reason \"$1\" dump $dump"
     close_state rolled-back
+    HOLD_END=rolled-back
     echo "rolled back to ${OLD:7:12}. Note: migrations that already ran are not undone; the dump is $dump"
   else
     echo "ROLLBACK NOT CONFIRMED: the app is not healthy on ${OLD:7:12}${db:+, or $db}. Look at it now, then run bookorbit-deploy --resume. The dump is $dump"
+    keep_hold
   fi
   exit 5
 }
@@ -220,6 +290,7 @@ finish() {
   docker tag "$NEW" bookorbit-custom:3.12.0
   local branch="$LIVE_BRANCH here at ${SHA:0:9}"
   move_live_branch "$SHA" || branch="WARNING: the local $LIVE_BRANCH could not be moved to ${SHA:0:9}, move it by hand"
+  release_hold deployed
   record "live image ${NEW:7:12} tag $TAG commit $SHA replaced ${OLD:7:12} commit $OLDSHA rollback bookorbit-custom:rollback-$stamp dump $dump migrations $before->$(q "select count(*) from drizzle.__drizzle_migrations")$1"
   close_state deployed
   echo "DEPLOYED. $branch. Merged on GitHub."
@@ -242,6 +313,8 @@ if [ "$MODE" = "--resume" ]; then
   phase=$(read_state phase)
   [ -n "$NEW" ] && [ -n "$OLD" ] && [ -n "$SHA" ] && [ -n "$stamp" ] || refuse "the record $STATE is damaged: look at it and at the running app"
   echo "resuming the deploy of ${NEW:7:12} commit ${SHA:0:9} over ${OLD:7:12} commit ${OLDSHA:0:9} (phase ${phase:-forward})"
+  # The interrupted deploy's hold, if it still stands, carries on; otherwise a new one covers the rest of the watch.
+  ! hold_supported || hold_new_work resume
   [ "$phase" != rolling-back ] || roll_back "a rollback was already decided before the interruption"
   if wait_settled "$NEW" 20; then finish " (recorded by --resume)"; else roll_back "found after an interruption: state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null || echo none) image=$(running_image 2>/dev/null | cut -c8-19)"; fi
   exit 0
@@ -262,11 +335,24 @@ git -C "$REPO" merge-base --is-ancestor "$OLDSHA" "$SHA" || refuse "commit $SHA 
 [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -ge 5 ] || refuse "less than 5G free on /"
 assert_window
 reason=$(same_database) || refuse "$reason"
-assert_idle
+if hold_supported; then
+  why=$(busy_reason) || echo "busy now ($why): the deploy will hold new work and wait up to 10 minutes"
+  held=yes
+else
+  assert_idle
+  held=""
+  echo "the running app has no work hold: the deploy refuses while anything runs"
+fi
 why=$(live_branch_movable "$SHA") || refuse "$why. Until then it cannot be moved to $SHA"
 reason=$(same_database next) || refuse "$reason"
 echo "checks passed: image ${NEW:7:12} commit ${SHA:0:9} replaces ${OLD:7:12} commit ${OLDSHA:0:9}"
 [ "$MODE" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
+
+if [ -n "$held" ]; then
+  hold_new_work
+  echo "new work held (hold $HOLD); waiting for what runs to finish"
+  wait_idle
+fi
 
 stamp=$(date -u +%Y%m%d%H%M%S)
 dump="$APP/backups/bookorbit-db-before-$TAG-$stamp.dump"
@@ -274,7 +360,12 @@ docker exec bookorbit-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F
 [ "$(docker exec -i bookorbit-db pg_restore -l < "$dump" | grep -c 'TABLE DATA')" -gt 100 ] || refuse "the database dump looks incomplete: $dump"
 docker exec -i bookorbit-db pg_restore -f /dev/null < "$dump" || refuse "the database dump cannot be read to the end: $dump"
 before=$(q "select count(*) from drizzle.__drizzle_migrations")
-assert_idle
+if [ -n "$held" ]; then
+  renew_hold || refuse "the work hold was lifted during the deploy: nothing was switched; the dump is $dump"
+  assert_idle held
+else
+  assert_idle
+fi
 [ "$(running_image)" = "$OLD" ] || refuse "the live container changed while the dump ran"
 assert_window
 docker tag "$OLD" "bookorbit-custom:rollback-$stamp"
