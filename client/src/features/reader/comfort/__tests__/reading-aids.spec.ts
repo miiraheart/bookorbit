@@ -210,6 +210,18 @@ describe('reading aids', () => {
       expect(band.left + band.width / 2).toBe(20 + 250)
     })
 
+    it('moves to the paragraph under a point dragged to on the book area, as a pointer there would', () => {
+      comfort = { ...EPUB_COMFORT_DEFAULTS, readingRuler: true, lineFocus: true }
+      const reading = aids(host)
+      reading.attach(document)
+      document.elementFromPoint = vi.fn<(x: number, y: number) => Element | null>(() => document.getElementById('c'))
+      reading.moveRuler({ x: 120, y: 310 })
+      expect(document.elementFromPoint).toHaveBeenCalledWith(100, 300)
+      expect(document.getElementById('c')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
+      const band = reading.band.value!
+      expect(band.top + band.height / 2).toBe(310)
+    })
+
     it('lights only the column the line is in on a two page spread', () => {
       document.getElementById('b')!.getClientRects = () => [rect(0, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
       const reading = aids(host)

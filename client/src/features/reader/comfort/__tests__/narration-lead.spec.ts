@@ -371,6 +371,65 @@ describe('ruler colours', () => {
     expect(wrapper.get('[data-testid="reading-ruler"]').attributes('style')).toContain('color: rgb(224, 224, 224)')
   })
 
+  function touchScreen(coarse: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: coarse && query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      onchange: null,
+      dispatchEvent: () => false,
+    }))
+  }
+
+  it('offers a handle at the end of the band on a touch screen, and dragging it moves the ruler', async () => {
+    touchScreen(true)
+    const wrapper = mount(ReaderComfortOverlays, {
+      props: { band: { top: 100, height: 40, left: 50, width: 400 }, pageBg: '#ffffff', pageFg: '#000000', showBackToNarration: false },
+      attachTo: document.body,
+    })
+    const handle = wrapper.get('[data-testid="reading-ruler-handle"]')
+    expect(handle.attributes('style')).toContain('left: 428px')
+    expect(handle.attributes('style')).toContain('top: 98px')
+    expect(handle.attributes('aria-label')).toBe('Move the reading ruler')
+    await handle.trigger('pointerdown', { clientX: 450, clientY: 120, pointerId: 1 })
+    await handle.trigger('pointermove', { clientX: 450, clientY: 300, pointerId: 1 })
+    await handle.trigger('pointerup', { clientX: 450, clientY: 300, pointerId: 1 })
+    await handle.trigger('pointermove', { clientX: 450, clientY: 400, pointerId: 1 })
+    expect(wrapper.emitted('moveRuler')).toEqual([[{ x: 450, y: 300 }]])
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('puts the handle under an upright band in vertical text', () => {
+    touchScreen(true)
+    const wrapper = mount(ReaderComfortOverlays, {
+      props: {
+        band: { vertical: true, top: 40, height: 400, left: 300, width: 36 },
+        pageBg: '#ffffff',
+        pageFg: '#000000',
+        showBackToNarration: false,
+      },
+    })
+    const style = wrapper.get('[data-testid="reading-ruler-handle"]').attributes('style') ?? ''
+    expect(style).toContain('left: 296px')
+    expect(style).toContain('top: 418px')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('offers no handle where a pointer can follow the line itself', () => {
+    touchScreen(false)
+    const wrapper = mount(ReaderComfortOverlays, {
+      props: { band: { top: 100, height: 40, left: 50, width: 400 }, pageBg: '#ffffff', pageFg: '#000000', showBackToNarration: false },
+    })
+    expect(wrapper.find('[data-testid="reading-ruler-handle"]').exists()).toBe(false)
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('shades the pages on both sides of an upright band in vertical text, and its column above and below', () => {
     const wrapper = mount(ReaderComfortOverlays, {
       props: {

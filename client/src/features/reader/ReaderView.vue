@@ -1002,6 +1002,11 @@ function jumpToLyricsLine(fragment: string) {
   void beginNarration(section, (item) => fragmentId(item.text) === id)
 }
 
+/** The ruler's handle, dragged on a touch screen, to a point of the book area. */
+function handleMoveRuler(point: { x: number; y: number }) {
+  readerComfort.moveRuler(point)
+}
+
 function handleBackToNarration() {
   if (readerComfort.lyricsActive.value) lyricsFollowPaused.value = false
   else void readerComfort.resumeFollow()
@@ -1453,6 +1458,7 @@ onUnmounted(() => {
           :page-fg="readerComfort.veilInk.value"
           :show-back-to-narration="showBackToNarration"
           @back-to-narration="handleBackToNarration"
+          @move-ruler="handleMoveRuler"
         />
       </div>
       <ReadAlongLyrics

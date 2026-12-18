@@ -253,6 +253,26 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return changed
   }
 
+  /** Moves the ruler and the focus to a point of the book area: the ruler's handle, dragged on a touch screen. */
+  function moveRuler(point: { x: number; y: number }) {
+    const host = options.host()
+    if (!host) return
+    for (const doc of options.docs()) {
+      const offset = frameOffset(doc, host)
+      if (!offset) continue
+      const x = point.x - offset.x
+      const y = point.y - offset.y
+      const target = doc.elementFromPoint(x, y)
+      if (!target) continue
+      pointer = { doc, x, y, target }
+      stepped = false
+      const block = focusBlockOf(target)
+      if (block) focus(doc, block)
+      measure()
+      return
+    }
+  }
+
   /** Called for each chapter as it loads. */
   function attach(doc: Document) {
     decorate(doc)
@@ -325,5 +345,5 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return blockAtLine(range, { x, y: host.clientHeight * READING_LINE - offset.y }, writingMode)
   }
 
-  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure }
+  return { band, attach, refresh, onSentence, showSentence, onRelocate, measure, moveRuler }
 }

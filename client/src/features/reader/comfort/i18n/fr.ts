@@ -27,6 +27,7 @@ export const FR: typeof EN = {
     bionicHint: 'Met en gras le début de chaque mot pour guider le regard',
     ruler: 'Règle de lecture',
     rulerHint: 'Une bande claire suit la ligne lue, ou votre pointeur, et assombrit le reste',
+    rulerHandle: 'Déplacer la règle de lecture',
     lineFocus: 'Focus sur la ligne',
     lineFocusHint: 'Atténue tous les paragraphes sauf celui en cours',
     plainAlignment: 'Aligné à gauche, sans césure',

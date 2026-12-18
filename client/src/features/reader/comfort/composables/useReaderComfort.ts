@@ -292,6 +292,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     onChapterLoad,
     onRelocate,
     rulerBand: aids.band,
+    moveRuler: aids.moveRuler,
     veilColour: veil.colour,
     veilInk: veil.ink,
     followPaused: follow.paused,

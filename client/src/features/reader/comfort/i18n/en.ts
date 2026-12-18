@@ -26,6 +26,7 @@ export const EN = {
     bionicHint: 'Bolds the first part of each word to guide the eye',
     ruler: 'Reading ruler',
     rulerHint: 'A bright band follows the narrated line, or your pointer, and dims the rest',
+    rulerHandle: 'Move the reading ruler',
     lineFocus: 'Line focus',
     lineFocusHint: 'Dims every paragraph except the one you are on',
     plainAlignment: 'Left aligned, no hyphens',
