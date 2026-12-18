@@ -2166,6 +2166,26 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  playlists: {
+    id: "playlists",
+    name: "Playlists",
+    timeout: 60,
+    lane: "full",
+    description: "Playlists and Up next: ownership, mixed items, reorder, bulk add, smart rules, wanted rows, import and export",
+    vitestTarget: "test/playlists.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/playlists-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/playlists/**",
+      "server/src/modules/collection/next-up.repository.ts",
+      "server/src/modules/book-consolidation/**",
+      "server/src/common/utils/uploaded-picture.ts",
+      "server/test/playlists.e2e-spec.ts",
+      "packages/types/src/playlist.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
 });
 
 export function listE2ESuites() {
