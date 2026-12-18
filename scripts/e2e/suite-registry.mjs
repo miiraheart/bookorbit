@@ -722,7 +722,26 @@ export const E2E_SUITES = Object.freeze({
     changedPaths: [
       "server/src/modules/book-complete/**",
       "server/src/modules/read-aloud-pairs/read-aloud-pairs.repository.ts",
+      "server/src/modules/read-aloud-pairs/read-along-pairs.storage.ts",
       "server/test/book-complete.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
+  "read-along-pairs-storage": {
+    id: "read-along-pairs-storage",
+    name: "Read-along Pair Tables",
+    timeout: 30,
+    lane: "full",
+    description:
+      "Read-along pairs, dismissals and suggestions in tables: the one-time import of the old settings row, and writes that change only their own rows",
+    vitestTarget: "test/read-along-pairs-storage.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/read-along-pairs-storage-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/read-aloud-pairs/**",
+      "server/src/modules/read-along-index/**",
+      "server/test/read-along-pairs-storage.e2e-spec.ts",
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
