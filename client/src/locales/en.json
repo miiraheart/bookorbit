@@ -18737,6 +18737,28 @@
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
+      },
+      "maintenance": {
+        "label": "Maintenance",
+        "title": "Maintenance task",
+        "titles": {
+          "audio-bitrate": "Measuring audio bitrates"
+        },
+        "kinds": {
+          "audio-bitrate": "Measuring the bitrate of audio files scanned before it was stored"
+        },
+        "progress": "{done} of {total}",
+        "completed": "Done.",
+        "completedFailed": "{count, plural, one {Done, # item failed.} other {Done, # items failed.}}",
+        "cancelledAt": "Cancelled after {done} of {total}. It starts again at the next server start.",
+        "failedDefault": "Stopped on an error.",
+        "reasons": {
+          "interrupted": "Stopped reporting: the server restarted or the task hung. It starts again where it stopped.",
+          "items-failed": "Some items could not be done. Retry starts again at the first one that failed.",
+          "crashed": "Stopped on an error. Retry starts again where it stopped.",
+          "shutdown": "Stopped when the server shut down. It starts again where it stopped at the next start.",
+          "unknown-task": "Left by another version of the server. This version does not run it."
+        }
       }
     },
     "reasons": {

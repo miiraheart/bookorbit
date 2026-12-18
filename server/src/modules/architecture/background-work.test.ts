@@ -45,10 +45,9 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
 const FORK_WITHOUT_JOB_YET: Record<string, string> = {
   'src/modules/book-complete/book-completion.service.ts': 'bookorbit-fork-74i',
   'src/modules/discover/discover-refresh.job.ts': 'bookorbit-fork-74i',
-  'src/modules/metadata/audio-bitrate-backfill.service.ts': 'bookorbit-fork-liud',
   'src/modules/read-aloud-pairs/read-along-book-states.service.ts': 'bookorbit-fork-74i',
 };
-const FORK_DEBT_CEILING = 4;
+const FORK_DEBT_CEILING = 3;
 
 /** Files that schedule work for a job of their own module: workers, dispatchers, sweeps and watchdogs of that job. */
 const REPORTS_THROUGH: Record<string, JobType> = {
@@ -63,6 +62,7 @@ const REPORTS_THROUGH: Record<string, JobType> = {
   'src/modules/bulk-runs/bulk-run-dispatcher.service.ts': 'bulk-run',
   'src/modules/chapter-editor/chapter-job.service.ts': 'chapter-edit',
   'src/modules/chapter-health/chapter-lookup.worker.ts': 'chapter-lookup',
+  'src/modules/maintenance-runs/maintenance-runner.service.ts': 'maintenance',
   'src/modules/read-aloud/read-aloud-lifecycle.service.ts': 'read-along',
   'src/modules/read-aloud/read-aloud-publisher.service.ts': 'read-along',
   'src/modules/read-aloud/read-aloud-worker.service.ts': 'read-along',
@@ -115,10 +115,10 @@ const TIMER_KINDS: Record<string, TimerKind> = {
   'src/modules/hardcover/hardcover-auto-sync-scheduler.service.ts': 'scheduler',
   'src/modules/jobs/jobs.gateway.ts': 'debounce',
   'src/modules/kobo/services/kepub-conversion.service.ts': 'timeout',
+  'src/modules/maintenance-runs/maintenance-runner.service.ts': 'timeout',
   'src/modules/metadata-fetch/metadata-fetch.service.ts': 'timeout',
   'src/modules/metadata-fetch/providers/provider-utils.ts': 'timeout',
   'src/modules/metadata-http-provider/metadata-provider-directory.service.ts': 'timeout',
-  'src/modules/metadata/audio-bitrate-backfill.service.ts': 'scheduler',
   'src/modules/metadata/extractors/audio.extractor.ts': 'timeout',
   'src/modules/metadata/regex/regex-metadata.service.ts': 'timeout',
   'src/modules/read-aloud-pairs/read-along-book-states.service.ts': 'scheduler',

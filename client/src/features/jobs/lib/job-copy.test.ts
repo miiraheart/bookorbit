@@ -165,6 +165,13 @@ describe('job copy', () => {
     expect(jobOutcomeText(job({ type: 'storygraph-sync', status: 'completed', extra: { failed: 2 } }))).toBe('Synced, 2 books failed.')
     expect(jobOutcomeText(job({ type: 'storygraph-sync', status: 'cancelled', done: 3, total: 9 }))).toBe('Cancelled after 3 of 9 books.')
     expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))
+    expect(jobTypeLabel('maintenance')).toBe('Maintenance')
+    expect(jobSubjectLabel(job({ type: 'maintenance', kind: 'audio-bitrate' }))).toBe('Measuring audio bitrates')
+    expect(jobPhaseText(job({ type: 'maintenance', status: 'running', kind: 'audio-bitrate', done: 40, total: 200 }))).toBe('40 of 200')
+    expect(jobReasonText(job({ type: 'maintenance', status: 'failed', reason: 'items-failed' }))).toBe(
+      'Some items could not be done. Retry starts again at the first one that failed.',
+    )
+    expect(jobTypeIcon('maintenance')).not.toBe(jobTypeIcon('time-machine'))
   })
 
   it('says the AI provider refused a story guide when the row carries its words', () => {

@@ -3,23 +3,34 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { MaintenanceTaskRegistry, type MaintenanceContext, type MaintenanceTask } from '../maintenance-runs/maintenance-task.registry';
 import { AudioBitrateBackfillService } from './audio-bitrate-backfill.service';
 
 type Row = { id: number; absolutePath: string };
 
-function fakeRepository(batches: Row[][]) {
+function fakeRepository(batches: Row[][], total = batches.flat().length) {
   const findFilesWithoutBitrate = vi.fn<(afterId: number, limit: number) => Promise<Row[]>>();
   for (const batch of batches) findFilesWithoutBitrate.mockResolvedValueOnce(batch);
   findFilesWithoutBitrate.mockResolvedValue([]);
-  return { findFilesWithoutBitrate, writeBitrate: vi.fn<(fileId: number, kbps: number) => Promise<void>>().mockResolvedValue(undefined) };
+  return {
+    countFilesWithoutBitrate: vi.fn<(afterId: number) => Promise<number>>().mockResolvedValue(total),
+    findFilesWithoutBitrate,
+    writeBitrate: vi.fn<(fileId: number, kbps: number) => Promise<void>>().mockResolvedValue(undefined),
+  };
 }
 
-function makeService(batches: Row[][], marker: string | null = null, measure = vi.fn()) {
+function makeService(batches: Row[][], measure = vi.fn(), marker: string | null = null) {
   const repository = fakeRepository(batches);
   const appSettings = { getValue: vi.fn().mockResolvedValue(marker), setValue: vi.fn().mockResolvedValue(undefined) };
-  const metadata = { probeAudioBitrate: measure };
-  const service = new AudioBitrateBackfillService(repository as never, appSettings as never, metadata as never);
-  return { service, appSettings, metadata, repository, limit: repository.findFilesWithoutBitrate };
+  const tasks = new MaintenanceTaskRegistry();
+  const service = new AudioBitrateBackfillService(repository as never, appSettings as never, { probeAudioBitrate: measure } as never, tasks);
+  service.onModuleInit();
+  return { task: tasks.get('audio-bitrate') as MaintenanceTask, appSettings, repository };
+}
+
+function context(checkpoint: Record<string, unknown> | null = null, abort = new AbortController()) {
+  const report = vi.fn<MaintenanceContext['report']>().mockResolvedValue(undefined);
+  return { context: { checkpoint, signal: abort.signal, report }, report, abort };
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'bitrate-backfill-'));
@@ -30,65 +41,101 @@ const onDisk = (name: string) => {
 };
 
 describe('AudioBitrateBackfillService', () => {
-  it('measures every audio file still without a bitrate, batch after batch, then marks itself done', async () => {
-    const measure = vi.fn().mockResolvedValue(64);
-    const { service, appSettings, limit, repository } = makeService(
-      [[{ id: 1, absolutePath: onDisk('a.m4b') }], [{ id: 5, absolutePath: onDisk('b.mp3') }]],
-      null,
-      measure,
-    );
+  it('registers itself as a maintenance task that waits after boot', () => {
+    const { task } = makeService([]);
+    expect(task).toMatchObject({ key: 'audio-bitrate', signature: 'v1', startDelayMs: 60_000 });
+  });
 
-    await expect(service.run()).resolves.toEqual({ measured: 2, unmeasured: 0, missing: 0, failed: 0 });
-    expect(measure).toHaveBeenCalledWith(join(dir, 'a.m4b'));
-    expect(measure).toHaveBeenCalledWith(join(dir, 'b.mp3'));
-    expect(limit).toHaveBeenCalledTimes(3);
+  it('measures every audio file still without a bitrate, batch after batch, reporting as it goes', async () => {
+    const measure = vi.fn().mockResolvedValue(64);
+    const { task, repository } = makeService([[{ id: 1, absolutePath: onDisk('a.m4b') }], [{ id: 5, absolutePath: onDisk('b.mp3') }]], measure);
+    const { context: ctx, report } = context();
+
+    await expect(task.run(ctx)).resolves.toEqual({
+      done: 2,
+      total: 2,
+      failed: 0,
+      extra: { measured: 2, unmeasured: 0, missing: 0 },
+      checkpoint: { afterId: 5 },
+    });
     expect(repository.writeBitrate.mock.calls).toEqual([
       [1, 64],
       [5, 64],
     ]);
-    expect(appSettings.setValue).toHaveBeenCalledWith('audio_bitrate_backfill', '1');
+    expect(report).toHaveBeenCalledTimes(3);
+    expect(report.mock.calls[1]![0]).toMatchObject({ done: 1, checkpoint: { afterId: 1 } });
   });
 
-  it('leaves a file that is not on disk alone and still finishes', async () => {
-    const measure = vi.fn();
-    const { service, appSettings } = makeService([[{ id: 1, absolutePath: join(dir, 'gone.m4b') }]], null, measure);
-
-    await expect(service.run()).resolves.toEqual({ measured: 0, unmeasured: 0, missing: 1, failed: 0 });
-    expect(measure).not.toHaveBeenCalled();
-    expect(appSettings.setValue).toHaveBeenCalledWith('audio_bitrate_backfill', '1');
-  });
-
-  it('counts a file no reader can measure without holding the run open', async () => {
+  it('counts files not on disk or not measurable without failing the run', async () => {
     const measure = vi.fn().mockResolvedValue(null);
-    const { service, appSettings } = makeService(
+    const { task } = makeService(
       [
         [
-          { id: 1, absolutePath: onDisk('c.mp3') },
-          { id: 2, absolutePath: onDisk('d.mp3') },
+          { id: 1, absolutePath: join(dir, 'gone.m4b') },
+          { id: 2, absolutePath: onDisk('c.mp3') },
         ],
       ],
-      null,
       measure,
     );
 
-    await expect(service.run()).resolves.toMatchObject({ unmeasured: 2, failed: 0 });
-    expect(appSettings.setValue).toHaveBeenCalled();
+    await expect(task.run(context().context)).resolves.toMatchObject({ failed: 0, extra: { measured: 0, unmeasured: 1, missing: 1 } });
   });
 
-  it('tries again at the next start when the run itself failed', async () => {
-    const measure = vi.fn().mockRejectedValue(new Error('connection lost'));
-    const { service, appSettings } = makeService([[{ id: 1, absolutePath: onDisk('e.m4b') }]], null, measure);
+  it('keeps going past a failed file and leaves the checkpoint before it, so a retry tries it again', async () => {
+    const measure = vi.fn().mockRejectedValueOnce(new Error('probe crashed')).mockResolvedValue(96);
+    const { task } = makeService([[{ id: 3, absolutePath: onDisk('d.m4b') }], [{ id: 8, absolutePath: onDisk('e.m4b') }]], measure);
 
-    await expect(service.run()).resolves.toMatchObject({ failed: 1 });
-    expect(appSettings.setValue).not.toHaveBeenCalled();
+    await expect(task.run(context().context)).resolves.toMatchObject({ done: 2, failed: 1, checkpoint: { afterId: 2 } });
   });
 
-  it('does nothing once done', async () => {
-    const measure = vi.fn();
-    const { service, limit } = makeService([[{ id: 1, absolutePath: onDisk('f.m4b') }]], '1', measure);
+  it('continues from the checkpoint of an earlier attempt', async () => {
+    const { task, repository } = makeService([]);
 
-    await expect(service.run()).resolves.toEqual({ measured: 0, unmeasured: 0, missing: 0, failed: 0 });
-    expect(limit).not.toHaveBeenCalled();
-    expect(measure).not.toHaveBeenCalled();
+    await task.run(context({ afterId: 40 }).context);
+    expect(repository.countFilesWithoutBitrate).toHaveBeenCalledWith(40);
+    expect(repository.findFilesWithoutBitrate).toHaveBeenCalledWith(40, 200);
+  });
+
+  it('stops between batches once cancelled', async () => {
+    const measure = vi.fn().mockResolvedValue(64);
+    const { task, repository } = makeService([[{ id: 1, absolutePath: onDisk('f.m4b') }], [{ id: 2, absolutePath: onDisk('g.m4b') }]], measure);
+    const { context: ctx, report, abort } = context();
+    report.mockImplementation((progress) => {
+      if (progress.done === 1) abort.abort();
+      return Promise.resolve();
+    });
+
+    await expect(task.run(ctx)).resolves.toMatchObject({ done: 1, checkpoint: { afterId: 1 } });
+    expect(repository.findFilesWithoutBitrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the rest of a batch for the next attempt when cancelled in the middle of it', async () => {
+    const abort = new AbortController();
+    const measure = vi.fn().mockImplementation(() => {
+      abort.abort();
+      return Promise.resolve(64);
+    });
+    const { task } = makeService(
+      [
+        [
+          { id: 3, absolutePath: onDisk('h.m4b') },
+          { id: 4, absolutePath: onDisk('i.m4b') },
+          { id: 9, absolutePath: onDisk('j.m4b') },
+        ],
+      ],
+      measure,
+    );
+
+    const result = await task.run(context(null, abort).context);
+    expect(measure.mock.calls.length).toBeLessThan(3);
+    expect((result.checkpoint as { afterId: number }).afterId).toBeLessThan(9);
+  });
+
+  it('reads the old settings marker as done and keeps writing it on completion', async () => {
+    const { task, appSettings } = makeService([], vi.fn(), '1');
+
+    await expect(task.legacyDone!()).resolves.toBe(true);
+    await task.onCompleted!();
+    expect(appSettings.setValue).toHaveBeenCalledWith('audio_bitrate_backfill', '1');
   });
 });

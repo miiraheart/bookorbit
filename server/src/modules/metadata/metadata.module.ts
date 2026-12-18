@@ -7,6 +7,7 @@ import { AudiobookChaptersModule } from '../audiobook-chapters/audiobook-chapter
 import { BookMetadataLockModule } from '../book-metadata-lock/book-metadata-lock.module';
 import { BookCoverStoreModule } from '../book-cover-store/book-cover-store.module';
 import { EmbeddingModule } from '../embedding/embedding.module';
+import { MaintenanceRunsModule } from '../maintenance-runs/maintenance-runs.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
 import { NarratorModule } from '../narrator/narrator.module';
 import { AudioBitrateBackfillRepository } from './audio-bitrate-backfill.repository';
@@ -24,6 +25,7 @@ import { MetadataService } from './metadata.service';
     BookMetadataLockModule,
     BookCoverStoreModule,
     EmbeddingModule,
+    MaintenanceRunsModule,
     MetadataScoreModule,
     NarratorModule,
     DjvuDocumentModule,

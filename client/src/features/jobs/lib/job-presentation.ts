@@ -21,6 +21,7 @@ import {
   Sparkles,
   StepForward,
   UserSearch,
+  Wrench,
   X,
 } from '@lucide/vue'
 import type { JobActionKind, JobListItem, JobType } from '@bookorbit/types'
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  maintenance: Wrench,
 }
 
 /** A type this page does not know yet still gets an icon. */

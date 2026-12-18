@@ -1,110 +1,103 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { stat } from 'fs/promises';
 
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { MaintenanceTaskRegistry, type MaintenanceContext, type MaintenanceOutcome } from '../maintenance-runs/maintenance-task.registry';
 import { AudioBitrateBackfillRepository } from './audio-bitrate-backfill.repository';
 import { MetadataService } from './metadata.service';
 
+/** Where servers before the Jobs runner recorded the backfill as done; still written, so going back to one does not redo it. */
 const SETTING_KEY = 'audio_bitrate_backfill';
 const VERSION = 1;
+export const AUDIO_BITRATE_TASK_KEY = 'audio-bitrate';
 const EVENT = 'metadata.audio_bitrate_backfill';
 const BATCH_SIZE = 200;
 const CONCURRENCY = 2;
 /** After boot, so the first scan and the first requests are not competing with it. */
 const START_DELAY_MS = 60_000;
 
-export interface AudioBitrateBackfillTotals {
-  measured: number;
-  /** Read, but the reader reported no bitrate; or not readable as audio at all. */
-  unmeasured: number;
-  missing: number;
-  failed: number;
-}
-
 /**
- * Measures the bitrate of audio files scanned before the column existed, once. New and changed
- * files are measured by the scan itself; this only fills the ones already there.
+ * Measures the bitrate of audio files scanned before the column existed, once, as a maintenance job.
+ * New and changed files are measured by the scan itself; this only fills the ones already there.
  *
- * A file that is not on disk, or that no reader can measure, is left alone and does not hold the run
- * open: probing it again at every start would find the same. Only an error of the run itself (the
- * database, say) leaves it to the next start.
+ * A file that is not on disk, or that no reader can measure, is counted and left alone: probing it
+ * again would find the same. A file whose probe throws counts as failed, and the run ends failed so a
+ * retry can try those again from where it stopped.
  */
 @Injectable()
-export class AudioBitrateBackfillService implements OnApplicationBootstrap, OnModuleDestroy {
+export class AudioBitrateBackfillService implements OnModuleInit {
   private readonly logger = new Logger(AudioBitrateBackfillService.name);
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<AudioBitrateBackfillTotals> | null = null;
 
   constructor(
     private readonly repository: AudioBitrateBackfillRepository,
     private readonly appSettings: AppSettingsService,
     private readonly metadata: MetadataService,
+    private readonly tasks: MaintenanceTaskRegistry,
   ) {}
 
-  onApplicationBootstrap(): void {
-    this.timer = setTimeout(() => {
-      const startedAt = Date.now();
-      void this.run().catch((error: unknown) => this.logFailure(error, startedAt));
-    }, START_DELAY_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearTimeout(this.timer);
-  }
-
-  run(): Promise<AudioBitrateBackfillTotals> {
-    if (this.running) return this.running;
-    this.running = this.backfill().finally(() => {
-      this.running = null;
+  onModuleInit(): void {
+    this.tasks.register({
+      key: AUDIO_BITRATE_TASK_KEY,
+      signature: `v${VERSION}`,
+      startDelayMs: START_DELAY_MS,
+      legacyDone: async () => (await this.appSettings.getValue(SETTING_KEY)) === String(VERSION),
+      onCompleted: () => this.appSettings.setValue(SETTING_KEY, String(VERSION)),
+      run: (context) => this.backfill(context),
     });
-    return this.running;
   }
 
-  private async backfill(): Promise<AudioBitrateBackfillTotals> {
-    const totals: AudioBitrateBackfillTotals = { measured: 0, unmeasured: 0, missing: 0, failed: 0 };
-    if ((await this.appSettings.getValue(SETTING_KEY)) === String(VERSION)) return totals;
-    const startedAt = Date.now();
-    this.logger.log(`[${EVENT}] [start] version=${VERSION} - measuring audio files scanned before bitrates were stored`);
+  async backfill({ checkpoint, signal, report }: MaintenanceContext): Promise<MaintenanceOutcome> {
+    let afterId = typeof checkpoint?.afterId === 'number' ? checkpoint.afterId : 0;
+    const total = await this.repository.countFilesWithoutBitrate(afterId);
+    const counts = { measured: 0, unmeasured: 0, missing: 0, failed: 0 };
+    // The next attempt starts again at the first file that failed or was left when cancelled; the ones before it are settled.
+    let firstOpenId: number | null = null;
+    const leaveOpen = (id: number) => {
+      firstOpenId = firstOpenId === null ? id : Math.min(firstOpenId, id);
+    };
+    const outcome = (): MaintenanceOutcome => ({
+      done: counts.measured + counts.unmeasured + counts.missing + counts.failed,
+      total,
+      failed: counts.failed,
+      extra: { measured: counts.measured, unmeasured: counts.unmeasured, missing: counts.missing },
+      checkpoint: { afterId: firstOpenId === null ? afterId : firstOpenId - 1 },
+    });
+    await report(outcome());
 
-    let afterId = 0;
-    for (;;) {
+    while (!signal.aborted) {
       const files = await this.repository.findFilesWithoutBitrate(afterId, BATCH_SIZE);
       if (files.length === 0) break;
-      afterId = files[files.length - 1].id;
       await mapWithConcurrency(files, CONCURRENCY, async (file) => {
+        if (signal.aborted) {
+          leaveOpen(file.id);
+          return;
+        }
         if (!(await isFile(file.absolutePath))) {
-          totals.missing++;
+          counts.missing++;
           return;
         }
         try {
           const bitrateKbps = await this.metadata.probeAudioBitrate(file.absolutePath);
           if (bitrateKbps === null) {
-            totals.unmeasured++;
+            counts.unmeasured++;
             return;
           }
           await this.repository.writeBitrate(file.id, bitrateKbps);
-          totals.measured++;
+          counts.measured++;
         } catch (error) {
-          totals.failed++;
-          this.logFailure(error, startedAt, file.id);
+          counts.failed++;
+          leaveOpen(file.id);
+          this.logger.warn(
+            `[${EVENT}] [fail] fileId=${file.id} errorClass=${error instanceof Error ? error.name : 'UnknownError'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - audio bitrate not measured`,
+          );
         }
       });
+      afterId = files[files.length - 1].id;
+      await report(outcome());
     }
-
-    if (totals.failed === 0) await this.appSettings.setValue(SETTING_KEY, String(VERSION));
-    this.logger.log(
-      `[${EVENT}] [end] version=${VERSION} durationMs=${Date.now() - startedAt} measured=${totals.measured} unmeasured=${totals.unmeasured} missing=${totals.missing} failed=${totals.failed} - audio bitrate backfill finished`,
-    );
-    return totals;
-  }
-
-  private logFailure(error: unknown, startedAt: number, fileId?: number): void {
-    this.logger.warn(
-      `[${EVENT}] [fail] version=${VERSION} fileId=${fileId ?? 'none'} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'UnknownError'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - audio bitrate backfill failed`,
-    );
+    return outcome();
   }
 }
 

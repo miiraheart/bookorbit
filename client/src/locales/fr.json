@@ -18216,6 +18216,28 @@
           "crashed": "La synchronisation s’est arrêtée sur une erreur. Ses livres restent en attente.",
           "not-connected": "Annulée : StoryGraph n’est plus connecté pour ce compte."
         }
+      },
+      "maintenance": {
+        "label": "Maintenance",
+        "title": "Tâche de maintenance",
+        "titles": {
+          "audio-bitrate": "Mesure du débit des fichiers audio"
+        },
+        "kinds": {
+          "audio-bitrate": "Mesure du débit des fichiers audio analysés avant qu’il soit enregistré"
+        },
+        "progress": "{done} sur {total}",
+        "completed": "Terminé.",
+        "completedFailed": "{count, plural, one {Terminé, # élément en échec.} other {Terminé, # éléments en échec.}}",
+        "cancelledAt": "Annulée après {done} sur {total}. Elle reprend au prochain démarrage du serveur.",
+        "failedDefault": "Arrêtée sur une erreur.",
+        "reasons": {
+          "interrupted": "A cessé de répondre : redémarrage du serveur ou tâche bloquée. Elle reprend là où elle s’était arrêtée.",
+          "items-failed": "Certains éléments n’ont pas pu être traités. Réessayer reprend au premier en échec.",
+          "crashed": "Arrêtée sur une erreur. Réessayer reprend là où elle s’était arrêtée.",
+          "shutdown": "Arrêtée à l’arrêt du serveur. Elle reprend là où elle s’était arrêtée au prochain démarrage.",
+          "unknown-task": "Laissée par une autre version du serveur. Cette version ne l’exécute pas."
+        }
       }
     },
     "reasons": {
