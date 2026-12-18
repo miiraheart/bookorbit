@@ -117,3 +117,50 @@ export const goodreadsItemBooks = pgTable(
   },
   (t) => [primaryKey({ columns: [t.itemId, t.bookId] }), index('goodreads_item_books_book_idx').on(t.bookId)],
 );
+
+export const GOODREADS_SYNC_RUN_STATUSES = ['running', 'paused', 'completed', 'failed', 'cancelled'] as const;
+export type GoodreadsSyncRunStatus = (typeof GOODREADS_SYNC_RUN_STATUSES)[number];
+export type GoodreadsSyncRunTrigger = 'manual' | 'scheduled' | 'source-added' | 'retry';
+
+/**
+ * One pass of a user's Goodreads sync over the sources the app reads. A pass that meets Goodreads' bot
+ * check or a lasting throttle waits as paused until the shared pause ends; a sync asked for during a
+ * pass is noted on it (`againRequestedAt`) and runs as the next pass, so no request is lost.
+ */
+export const goodreadsSyncRuns = pgTable(
+  'goodreads_sync_runs',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trigger: varchar('trigger', { length: 16 }).$type<GoodreadsSyncRunTrigger>().notNull(),
+    status: varchar('status', { length: 16 }).$type<GoodreadsSyncRunStatus>().notNull().default('running'),
+    sourcesTotal: integer('sources_total').notNull().default(0),
+    sourcesDone: integer('sources_done').notNull().default(0),
+    sourcesFailed: integer('sources_failed').notNull().default(0),
+    itemsRead: integer('items_read').notNull().default(0),
+    errorCode: varchar('error_code', { length: 32 }),
+    againRequestedAt: timestamp('again_requested_at', { withTimezone: true }),
+    retryAt: timestamp('retry_at', { withTimezone: true }),
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+  },
+  (t) => [
+    // One unfinished pass per account: a second request joins it instead of racing it.
+    uniqueIndex('goodreads_sync_runs_user_unfinished_uidx')
+      .on(t.userId)
+      .where(sql`${t.status} in ('running', 'paused')`),
+    index('goodreads_sync_runs_status_created_idx').on(t.status, t.createdAt),
+    index('goodreads_sync_runs_finished_idx').on(sql`${t.finishedAt} desc`, sql`${t.id} desc`),
+    index('goodreads_sync_runs_user_finished_idx').on(t.userId, sql`${t.finishedAt} desc`, sql`${t.id} desc`),
+    check('goodreads_sync_runs_status_chk', sql`${t.status} in ('running', 'paused', 'completed', 'failed', 'cancelled')`),
+    check('goodreads_sync_runs_trigger_chk', sql`${t.trigger} in ('manual', 'scheduled', 'source-added', 'retry')`),
+  ],
+);
+
+export type GoodreadsSyncRun = typeof goodreadsSyncRuns.$inferSelect;

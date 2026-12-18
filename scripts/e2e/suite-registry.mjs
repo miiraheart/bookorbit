@@ -2081,6 +2081,24 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "goodreads-sync": {
+    id: "goodreads-sync",
+    name: "Goodreads Sync",
+    timeout: 60,
+    lane: "full",
+    description:
+      "In-app Goodreads sync on Postgres: one unfinished pass per account (asked twice at once), a paused pass resumed on the same row, a cancel that stays final, the sweep of silent passes, Jobs paging and dismiss, the bounded history, and list books matched to present copies the account may see",
+    vitestTarget: "test/goodreads-sync.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/goodreads-sync-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/goodreads/**",
+      "server/src/db/migrations/0194_fork_goodreads_sync_runs.sql",
+      "server/test/goodreads-sync.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "push-repository": {
     id: "push-repository",
     name: "Push Queries",

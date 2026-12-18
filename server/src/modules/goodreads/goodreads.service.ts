@@ -15,7 +15,9 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
 import type { AddGoodreadsSourceDto, ListGoodreadsItemsDto, ReplaceGoodreadsSnapshotDto } from './dto';
 import { loadShelfCards } from './goodreads-cards';
+import { pushVerdict } from './goodreads-push-verdict';
 import { requestKey, shelfRow } from './goodreads-requests';
+import { GoodreadsSyncService } from './goodreads-sync.service';
 import { GoodreadsItemsRepository, type ShelfCounts, type SourceCounts } from './goodreads-items.repository';
 import { GoodreadsRepository, type GoodreadsSourceRow, type IncomingItem } from './goodreads.repository';
 
@@ -23,9 +25,6 @@ import { GoodreadsRepository, type GoodreadsSourceRow, type IncomingItem } from 
 const SHELF_ORDER = ['currently-reading', 'read-next', 'to-read', 'next-in-series', 'read'];
 const DEFAULT_LIMIT = 50;
 const MAX_SOURCES = 30;
-
-/** Below this many listed books a source may shrink freely; above it, losing more than half in one push is suspect. */
-export const SUSPECT_PUSH_MIN_ITEMS = 20;
 
 function shelfRank(name: string): number {
   const index = SHELF_ORDER.indexOf(name);
@@ -41,16 +40,6 @@ export function parseGoodreadsSource(url: string): { kind: 'user' | 'list'; ref:
   const user = /goodreads\.com\/(?:user\/show|review\/list)\/(\d{1,12})/i.exec(value);
   if (user) return { kind: 'user', ref: user[1] };
   throw new BadRequestException('Paste a Goodreads profile or list link (goodreads.com/user/show/... or goodreads.com/list/show/...)');
-}
-
-/**
- * A push that would drop more than half of a source holding many books is most likely a page that
- * parsed to nothing, not a real clear-out. It is refused unless a person confirmed the drop; the sync
- * job never confirms one.
- */
-export function pushVerdict(activeBefore: number, incoming: number, confirmDrop: boolean): 'accept' | 'refuse' {
-  if (confirmDrop || activeBefore < SUSPECT_PUSH_MIN_ITEMS || incoming * 2 >= activeBefore) return 'accept';
-  return 'refuse';
 }
 
 /** `YYYY-MM-DD` from what the sync job sends, or null. */
@@ -121,6 +110,7 @@ export class GoodreadsService {
     private readonly items: GoodreadsItemsRepository,
     private readonly bookService: BookService,
     private readonly libraryScope: LibraryScopeService,
+    private readonly sync: GoodreadsSyncService,
   ) {}
 
   private async sourceOf(userId: number, slug: string): Promise<GoodreadsSourceRow> {
@@ -262,6 +252,7 @@ export class GoodreadsService {
   async requestSync(userId: number): Promise<GoodreadsOverview> {
     const own = await this.repo.ensureOwnSource(userId);
     await this.repo.updateSource(own.id, { syncRequestedAt: new Date(this.now()) });
+    await this.sync.request(userId, 'manual');
     return this.getOverview(userId);
   }
 
@@ -283,6 +274,8 @@ export class GoodreadsService {
         name: name || (kind === 'list' ? `List ${ref}` : `Member ${ref}`),
         nameLocked: Boolean(name),
         own: false,
+        // Followed lists are read by the app; members and her own shelves still by the sync script.
+        syncEngine: kind === 'list' ? 'app' : 'script',
         addedAt: now,
       },
       MAX_SOURCES,
@@ -290,6 +283,7 @@ export class GoodreadsService {
     );
     if (!added) throw new BadRequestException(`At most ${MAX_SOURCES} Goodreads sources`);
     this.logger.log(`[goodreads.add_source] [end] userId=${userId} source=${sanitizeLogValue(slug)} - goodreads source followed`);
+    if (kind === 'list') await this.sync.request(userId, 'source-added');
     return this.getOverview(userId);
   }
 
