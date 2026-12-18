@@ -107,6 +107,18 @@ describe('GoodreadsDetailView', () => {
     expect(lookupGoodreadsBook).toHaveBeenCalledWith('55401')
   })
 
+  it('shows placeholders, not a spinner, while it looks the book up', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    vi.mocked(lookupGoodreadsBook).mockImplementation(() => new Promise((resolve) => (answer = resolve as never)))
+    const { wrapper } = await mountAt('/goodreads/book/me/55401')
+    const waiting = wrapper.find('[data-testid="goodreads-detail-looking-up"]')
+    expect(waiting.attributes('role')).toBe('status')
+    expect(waiting.find('.animate-spin').exists()).toBe(false)
+    answer(candidate)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-detail-looking-up"]').exists()).toBe(false)
+  })
+
   it('renders the library details layout from the fixture', async () => {
     const { wrapper } = await mountAt('/goodreads/book/me/55401')
 

@@ -133,6 +133,39 @@ describe('GoodreadsView', () => {
     })
   })
 
+  it('offers a retry when the shelf fails to load, instead of saying the shelf is empty, and loads it again', async () => {
+    const loaded = await vi.mocked(fetchGoodreadsShelf)()
+    vi.mocked(fetchGoodreadsShelf).mockRejectedValue(new Error('offline'))
+    const wrapper = await mountView()
+    expect(wrapper.text()).not.toContain('No books on this shelf')
+    const panel = wrapper.find('[role="alert"]')
+    expect(panel.text()).toContain('Could not load your Goodreads shelves')
+    vi.mocked(fetchGoodreadsShelf).mockResolvedValue(loaded)
+    await panel.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="goodreads-card"]').length).toBeGreaterThan(0)
+  })
+
+  it('offers a retry when the whole page fails to load', async () => {
+    vi.mocked(fetchGoodreadsOverview).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountView()
+    await wrapper.find('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-sources"]').exists()).toBe(true)
+  })
+
+  it('shows placeholders while the first shelf page loads, and the shared empty state for an empty shelf', async () => {
+    const waiting: ((page: unknown) => void)[] = []
+    vi.mocked(fetchGoodreadsShelf).mockImplementation(() => new Promise((resolve) => waiting.push(resolve as never)) as never)
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="goodreads-rows-loading"]').exists()).toBe(true)
+    for (const release of waiting) release({ total: 0, items: [], cards: [] })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-rows-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-empty"]').text()).toContain('No books on this shelf')
+  })
+
   it('renders the toolbar, owned cards, remote cards and the unavailable fallback', async () => {
     const wrapper = await mountView()
 

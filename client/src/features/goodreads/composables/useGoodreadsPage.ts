@@ -91,10 +91,19 @@ export function useGoodreadsPage() {
     selectedKeys.value = new Set()
   })
 
-  onMounted(async () => {
-    void language.load()
+  /** The page frame, then the open shelf: on first load and on Retry after either failed. */
+  async function reload() {
     await loadOverview()
     if (shelf.value) await loadRows(false)
+  }
+
+  function handleRetry() {
+    void reload()
+  }
+
+  onMounted(async () => {
+    void language.load()
+    await reload()
   })
 
   function handleSelectSource(id: string) {
@@ -271,6 +280,7 @@ export function useGoodreadsPage() {
     canBulkRequest,
     bulkCancelIds,
     emptyText,
+    handleRetry,
     shelfLabel,
     readDate,
     firstSeen,
