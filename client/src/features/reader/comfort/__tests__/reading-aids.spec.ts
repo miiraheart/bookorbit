@@ -33,15 +33,24 @@ function withLineFocus(markup: string) {
 }
 
 describe('the comfort style sheet', () => {
-  it('reaches a chapter whose document has no head of its own', () => {
+  it('reaches a chapter whose document has no head of its own, and moves no location in it', async () => {
+    const CFI = (await import('../../../../../public/assets/foliate/epubcfi.js')) as { fromRange: (range: Range) => string }
     const chapter = new DOMParser().parseFromString(
-      '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>One</p></body></html>',
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>One two</p></body></html>',
       'application/xhtml+xml',
     )
-    expect(chapter.head).toBeNull()
+    const at = () => {
+      const range = chapter.createRange()
+      range.setStart(chapter.querySelector('p')!.firstChild!, 4)
+      return CFI.fromRange(range)
+    }
+    const before = at()
     applyComfortStyle(chapter, 'p { color: red }')
-    expect(chapter.head?.lastElementChild?.textContent).toBe('p { color: red }')
-    expect(chapter.head?.namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+    applyComfortStyle(chapter, 'p { color: blue }')
+    expect(at()).toBe(before)
+    const styles = chapter.querySelectorAll('style')
+    expect(styles).toHaveLength(1)
+    expect(styles[0]!.textContent).toBe('p { color: blue }')
   })
 })
 
@@ -163,20 +172,6 @@ describe('reading aids', () => {
     narrated = document.getElementById('w')
     reading.onRelocate(null)
     expect(document.getElementById('b')!.classList.contains(LINE_FOCUS_CURRENT_CLASS)).toBe(true)
-  })
-
-  it('moves the focus at the first pointer move, then once per frame to where the pointer last was', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
-    const reading = aids()
-    reading.attach(document)
-    const current = () => document.querySelector(`.${LINE_FOCUS_CURRENT_CLASS}`)?.id
-    frames.splice(0)
-    for (const id of ['a', 'b', 'c']) document.getElementById(id)!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
-    expect(current()).toBe('a')
-    for (const callback of frames.splice(0)) callback(0)
-    expect(current()).toBe('c')
-    vi.restoreAllMocks()
   })
 
   it('follows the paragraph at the reading line while scrolling', () => {

@@ -178,16 +178,6 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return firstBlockIn(whole)
   }
 
-  // A pointer moves many times a frame: the first move is acted on at once, the ones after it once
-  // per frame, where the pointer is when the frame comes.
-  let pointerQueued = false
-  let pointerMoved = false
-  function followPointer() {
-    if (!pointer) return
-    const block = focusBlockOf(pointer.target)
-    if (block) focus(pointer.doc, block)
-    measure()
-  }
   function handlePointer(event: PointerEvent) {
     if (options.narrating()) return
     // A chapter's elements come from its frame's realm, where `instanceof Element` is always false.
@@ -195,17 +185,9 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const doc = target?.ownerDocument ?? (event.currentTarget as Document)
     pointer = { doc, x: event.clientX, y: event.clientY, target }
     stepped = false
-    if (pointerQueued) {
-      pointerMoved = true
-      return
-    }
-    followPointer()
-    pointerQueued = true
-    requestAnimationFrame(() => {
-      pointerQueued = false
-      if (pointerMoved) followPointer()
-      pointerMoved = false
-    })
+    const block = focusBlockOf(target)
+    if (block) focus(doc, block)
+    measure()
   }
 
   function decorate(doc: Document): boolean {
