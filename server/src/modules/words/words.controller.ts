@@ -93,6 +93,7 @@ export class WordsController {
 
   /** The narrated sentence a word sits in, for Play before the word is saved. */
   @Get('clip')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async clip(@CurrentUser() user: RequestUser, @Query() query: ClipQueryDto): Promise<StreamableFile> {
     const clip = await this.audio.sentenceClip(user, query.bookId, query.fileId, query.fragment);
     if (!clip) throw new NotFoundException('No narration for this sentence');
@@ -100,6 +101,7 @@ export class WordsController {
   }
 
   @Get('occurrences/:id/audio')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async occurrenceAudio(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number): Promise<StreamableFile> {
     const clip = await this.audio.occurrenceClip(user, id);
     if (!clip) throw new NotFoundException('No narration for this sentence');

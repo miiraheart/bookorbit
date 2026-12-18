@@ -45,10 +45,11 @@ function setup(answer: () => Promise<{ translations: unknown[] }> = () => Promis
   const runs = fakeRuns();
   const reverso = { translateWord: vi.fn(answer), skipRest: vi.fn() };
   const cache = { sweep: vi.fn(() => Promise.resolve(12)) };
+  const audio = { sweepClips: vi.fn(() => Promise.resolve(3)) };
   const changes = { notify: vi.fn() };
   const notifications = { notify: vi.fn(() => Promise.resolve()) };
-  const service = new WordsUpkeepService(reverso as never, cache as never, runs as never, changes as never, notifications as never);
-  return { service, runs, reverso, cache, changes, notifications };
+  const service = new WordsUpkeepService(reverso as never, cache as never, audio as never, runs as never, changes as never, notifications as never);
+  return { service, runs, reverso, cache, audio, changes, notifications };
 }
 
 const down = () => Promise.reject(new ReversoUnavailableError({ state: 'unavailable', retryAt: null }));
@@ -88,9 +89,11 @@ describe('WordsUpkeepService', () => {
   });
 
   it('sweeps the lookup cache as its own task, and fails the sweep, without an alert, when it cannot run', async () => {
-    const { service, runs, cache, notifications } = setup();
+    const { service, runs, cache, audio, notifications } = setup();
     expect(await service.cacheSweep()).toBe(true);
     expect(cache.sweep).toHaveBeenCalledWith(expect.any(Date));
+    // Sentence clips nobody played for as long are cleared in the same run.
+    expect(audio.sweepClips).toHaveBeenCalledWith(cache.sweep.mock.calls[0]![0]);
     expect(runs.rows).toMatchObject([{ task: 'cache-sweep', status: 'completed' }]);
     cache.sweep.mockRejectedValueOnce(new Error('connection reset'));
     expect(await service.cacheSweep()).toBe(false);

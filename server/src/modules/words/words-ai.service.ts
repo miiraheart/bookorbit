@@ -46,7 +46,7 @@ export function wordAiCacheKey(request: WordAiRequest, choice: Pick<AiSlotChoice
         v: PROMPT_VERSION,
         kind: request.kind,
         lemma: request.lemma.trim().toLowerCase(),
-        word: request.kind === 'explain' ? request.word.trim().toLowerCase() : null,
+        word: request.word.trim().toLowerCase(),
         sentence: sentenceHash(request.sentence),
         connectionId: choice.connectionId,
         model: choice.model,
