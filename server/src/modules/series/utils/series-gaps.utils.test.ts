@@ -16,6 +16,13 @@ describe('computeSeriesGaps', () => {
     expect(computeSeriesGaps(['0000000000', '1', '3'], 3, null, null)).toEqual([2]);
   });
 
+  it('reads a zero-padded number by its value and gives up on a number too large to place', () => {
+    expect(computeSeriesGaps(['0', '1', '3', '0000000001'], 4, null, null)).toEqual([2]);
+    expect(computeSeriesGaps(['1', '3', '12345678901'], 3, null, null)).toEqual([]);
+    expect(computeSeriesGaps(['1', '3', '99999999999999999999'], 3, null, null)).toEqual([]);
+    expect(resolveLadderRange(['1', '3', '99999999999999999999'], 3, null, null)).toBeUndefined();
+  });
+
   it('places novellas between volumes without hiding the gap around them', () => {
     expect(computeSeriesGaps(['1', '2', '2.5', '4'], 4, null, null)).toEqual([3]);
   });

@@ -59,6 +59,11 @@ function collectMissing(integerIndices: number[], from: number, to: number): num
   return gaps;
 }
 
+/** A whole number past any series length. It makes the line unreadable rather than being dropped, exactly as in `seriesHasGapsSql`. */
+function hasOversizedIndex(indices: string[]): boolean {
+  return indices.some((idx) => /^\d+$/.test(idx) && Number(idx) > MAX_SERIES_TOTAL_BOOKS);
+}
+
 function mainSequencePositions(indices: string[]): number[] {
   return indices
     .filter((idx) => /^\d+$/.test(idx))
@@ -77,11 +82,10 @@ export function computeSeriesGaps(
   expectedBookCountSource: string | null,
 ): number[] {
   const integerIndices = mainSequencePositions(indices);
-  if (integerIndices.length === 0) return [];
+  if (integerIndices.length === 0 || hasOversizedIndex(indices)) return [];
 
   const min = Math.min(...integerIndices);
   const max = Math.max(...integerIndices);
-  if (max > MAX_SERIES_TOTAL_BOOKS) return [];
 
   const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount, expectedBookCountSource);
 
@@ -106,11 +110,10 @@ export function resolveLadderRange(
   expectedBookCountSource: string | null,
 ): { from: number; to: number } | undefined {
   const integerIndices = mainSequencePositions(indices);
-  if (integerIndices.length === 0) return undefined;
+  if (integerIndices.length === 0 || hasOversizedIndex(indices)) return undefined;
 
   const min = Math.min(...integerIndices);
   const max = Math.max(...integerIndices);
-  if (max > MAX_SERIES_TOTAL_BOOKS) return undefined;
 
   const expectedMax = resolveTrustedExpectedMax(indices, bookCount, integerIndices, expectedBookCount, expectedBookCountSource);
   return expectedMax === undefined ? { from: min, to: max } : { from: 1, to: expectedMax };

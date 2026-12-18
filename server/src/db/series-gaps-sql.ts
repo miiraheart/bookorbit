@@ -19,9 +19,8 @@ import { bookSeries, bookSeriesMemberships, books } from './schema';
  * novella stay out of the line; while one is owned, only a total that names the last main number
  * (`LAST_NUMBER_SERIES_TOTAL_SOURCES`) is trusted, since a count may include it.
  *
- * Indices of ten digits or more are treated as unusable rather than cast, which is where this is
- * fractionally stricter than the TypeScript: that function drops them for exceeding the
- * safe-integer range, and either way the line reports no gaps.
+ * A whole number is read by its value, so `0000000001` is book 1. One past any series length makes
+ * the whole line unreadable, as in the TypeScript; a number of ten digits or more is never cast.
  */
 export function seriesHasGapsSql(): SQL<boolean> {
   return sql<boolean>`(${volumeLineHasGaps()} OR ${chapterRunsHaveGaps()})`;
@@ -96,16 +95,22 @@ function chapterRunsHaveGaps(): SQL {
   ), false)`;
 }
 
+/** The index without its leading zeros when it is a whole number, else null. `0` and `000` become ''. */
+function wholeNumberDigits(idx: SQL): SQL {
+  return sql`CASE WHEN ${idx} ~ '^[0-9]+$' THEN ltrim(${idx}, '0') END`;
+}
+
 /**
  * The index as a main-run position, or null. The cast sits in its own CASE because Postgres does
  * not promise to test the pattern before the cast when both share one condition.
  */
 function mainSequencePosition(idx: SQL): SQL {
-  const asInt = sql`CASE WHEN ${idx} ~ '^[0-9]{1,9}$' THEN ${idx}::int END`;
+  const digits = wholeNumberDigits(idx);
+  const asInt = sql`CASE WHEN ${digits} ~ '^[0-9]{1,9}$' THEN ${digits}::int END`;
   return sql`CASE WHEN ${asInt} >= ${FIRST_MAIN_SERIES_POSITION} THEN ${asInt} END`;
 }
 
-/** Too long to cast. A zero padded that far is still a prequel, so it stays out of the line instead. */
+/** Too long to cast. Shorter numbers past the series length are caught by the line's max check. */
 function isOversized(idx: SQL): SQL {
-  return sql`(${idx} ~ '^[0-9]{10,}$' AND ${idx} !~ '^0+$')`;
+  return sql`${wholeNumberDigits(idx)} ~ '^[0-9]{10,}$'`;
 }
