@@ -170,6 +170,8 @@
   --nav-shadow: var(--shell-shadow);
   --nav-blur: var(--shell-backdrop);
   --nav-radius: var(--shell-radius);
+  --nav-icon: var(--sidebar-foreground);
+  --nav-icon-active: var(--primary);
 
   /* Accent glow behind the top of the main column (.shell-glow). --glow-band is the style's own reach and
      --glow-reach the user's multiplier on it, written on <html>. A texture keeps its tile size at any reach;

@@ -6,7 +6,7 @@
 export const THEME_AREAS = [
   {
     name: 'navigation',
-    variables: '--nav-fill, --nav-sheet-fill, --nav-edge, --nav-shadow, --nav-blur (.nav-backdrop), --nav-radius',
+    variables: '--nav-fill, --nav-sheet-fill, --nav-edge, --nav-shadow, --nav-blur (.nav-backdrop), --nav-radius, --nav-icon, --nav-icon-active',
     files: [
       'components/AppSidebar.vue',
       'components/MobileShellBar.vue',

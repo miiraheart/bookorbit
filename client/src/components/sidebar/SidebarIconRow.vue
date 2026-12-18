@@ -16,9 +16,9 @@ const ICON_SIZE = 16
 const CHIP_MAX = 99
 
 const tileClass = [
-  'relative flex size-8 items-center justify-center rounded-(--nav-radius) border border-(--shell-accent-line) text-sidebar-foreground outline-hidden',
+  'relative flex size-8 items-center justify-center rounded-(--nav-radius) border border-(--shell-accent-line) text-(--nav-icon) outline-hidden',
   'transition-colors duration-150 hover:bg-(--shell-accent-wash) focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-  'data-[active=true]:border-primary/60 data-[active=true]:bg-(--sidebar-active-bg) data-[active=true]:text-primary',
+  'data-[active=true]:border-primary/60 data-[active=true]:bg-(--sidebar-active-bg) data-[active=true]:text-(--nav-icon-active)',
 ].join(' ')
 
 /** Library totals are not work waiting on the user, so only accent counts earn a chip on the tile. */
