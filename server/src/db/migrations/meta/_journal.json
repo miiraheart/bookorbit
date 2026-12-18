@@ -1338,6 +1338,13 @@
       "when": 1797582093361,
       "tag": "0190_fork_storygraph_sync_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797590889809,
+      "tag": "0191_fork_goodreads_pace",
+      "breakpoints": true
     }
   ]
 }

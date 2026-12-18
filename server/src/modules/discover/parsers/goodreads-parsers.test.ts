@@ -4,7 +4,7 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 
 import { JURIED_PRIZES } from '../discover.config';
-import type { DiscoverFetcher } from '../discover-fetcher';
+import type { DiscoverFetcher } from '../../goodreads-http/discover-fetcher';
 import { fetchChoiceFeed, selectPrizeRows } from '../discover-feeds';
 import { parseAwardPage } from './goodreads-award.parser';
 import { parseChoiceCategory, parseChoiceIndex } from './goodreads-choice.parser';

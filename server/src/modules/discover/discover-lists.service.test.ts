@@ -7,7 +7,7 @@ import type { DiscoverUserRepository } from './discover-user.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverOnDemandService, DiscoverUserLimitError } from './discover-on-demand.service';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace } from '../goodreads-http/discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import { DAY, fixture, NOW, quietNight, setup as refreshSetup, storedList } from './discover-refresh.test-helpers';
 import type { FeedResult } from './discover-feeds';

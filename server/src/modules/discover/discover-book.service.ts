@@ -13,7 +13,7 @@ import { MetadataFetchService } from '../metadata-fetch/metadata-fetch.service';
 import { DISCOVER_POLITENESS } from './discover.config';
 import { DiscoverItemsService } from './discover-items.service';
 import { UserRateLimiter } from './discover-limits';
-import { DiscoverPace, type PaceClock } from './discover-pace';
+import { DiscoverPace, type PaceClock } from '../goodreads-http/discover-pace';
 import { pick } from './discover-shelf-input';
 import { DISCOVER_DETAIL } from './discover-sources.config';
 import { DiscoverUserRepository } from './discover-user.repository';

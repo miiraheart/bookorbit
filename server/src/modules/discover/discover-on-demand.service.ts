@@ -8,9 +8,9 @@ import {
   DiscoverThrottledError,
   defaultFetchDeps,
   type DiscoverFetchDeps,
-} from './discover-fetcher';
+} from '../goodreads-http/discover-fetcher';
 import { UserRateLimiter } from './discover-limits';
-import { DiscoverPace, DiscoverPausedError } from './discover-pace';
+import { DiscoverPace, DiscoverPausedError } from '../goodreads-http/discover-pace';
 import { DISCOVER_ON_DEMAND, DISCOVER_PAUSE_MS } from './discover-sources.config';
 
 const HOUR_MS = 60 * 60 * 1000;

@@ -5,7 +5,7 @@ import {
   googleBooksPath,
   type GOOGLE_BOOKS_QUERIES,
 } from './discover-google-books.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import type { TitleMatcher } from './discover-title-matcher';
 import { parseGoogleVolumes } from './parsers/google-books.parser';
