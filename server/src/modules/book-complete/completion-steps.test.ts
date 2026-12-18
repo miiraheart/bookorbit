@@ -53,6 +53,22 @@ describe('nextCompletionStep', () => {
     });
   });
 
+  it('never links again two shelf books it already paired, when an editor has since unlinked them', () => {
+    const unlinkedAfterPairing = {
+      ebookRequest: null,
+      audiobookRequest: null,
+      ebookBookId: 10,
+      audiobookBookId: 20,
+      linked: false,
+      pairedEbookBookId: 10,
+    };
+    expect(nextCompletionStep(snapshot(unlinkedAfterPairing))).toEqual({ kind: 'build', ebookBookId: 10, audiobookBookId: 20, note: null });
+    expect(nextCompletionStep(snapshot({ ...unlinkedAfterPairing, job: { id: 'j', status: 'processing' } }))).toMatchObject({
+      kind: 'settle',
+      state: 'building',
+    });
+  });
+
   describe('for a requester missing a permission', () => {
     const onShelf = { ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20 };
 

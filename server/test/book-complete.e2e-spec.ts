@@ -162,6 +162,24 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(order).toEqual(['l1', 's1', 'l2', 'l3']);
   });
 
+  it('finds the open complete of the same pair only, never one of another pair that shares one book', async () => {
+    const owner = await user('match');
+    const shelf = await library();
+    const ebook = (await book(shelf, [{ format: 'epub' }])).bookId;
+    const audiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const otherAudiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const id = await completions.create({ userId: owner, title: 'Pair', ebookBookId: ebook, audiobookBookId: audiobook });
+    const halves = (ebookBookId: number | null, audiobookBookId: number | null) => ({
+      ebook: { requestId: null, bookId: ebookBookId },
+      audiobook: { requestId: null, bookId: audiobookBookId },
+    });
+
+    expect((await completions.findOpenMatching(owner, halves(ebook, audiobook)))?.id).toBe(id);
+    expect((await completions.findOpenMatching(owner, halves(ebook, null)))?.id).toBe(id);
+    expect(await completions.findOpenMatching(owner, halves(ebook, otherAudiobook))).toBeNull();
+    expect(await completions.findOpenMatching(owner, halves(audiobook, ebook))).toBeNull();
+  });
+
   it('gives up on a complete still under way after a month, and only on that one', async () => {
     const owner = await user('expire');
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
