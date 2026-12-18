@@ -34,7 +34,6 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
   'src/modules/story-guides/copies/story-guide-copies.service.ts': 'copy queue wake',
   'src/modules/story-guides/fixes/story-guide-fixes.service.ts': 'cleanup',
   'src/modules/story-guides/story-text.service.ts': 'text recompute at boot',
-  'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
   'src/modules/upload/upload-session.service.ts': 'cleanup',
   'src/modules/user-statistics/user-statistics-aggregation.job.ts': 'statistics roll-up',
 };
@@ -69,6 +68,9 @@ const REPORTS_THROUGH: Record<string, JobType> = {
   'src/modules/read-aloud/read-aloud-worker.service.ts': 'read-along',
   'src/modules/scanner/scan-job-housekeeping.service.ts': 'library-scan',
   'src/modules/story-guides/sharing/story-guide-import-checks.service.ts': 'story-guide-import',
+  'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'storygraph-sync',
+  'src/modules/storygraph/storygraph-server-block.service.ts': 'storygraph-sync',
+  'src/modules/storygraph/storygraph-sync-runs.service.ts': 'storygraph-sync',
 };
 
 const SCHEDULES = /@SystemCron\(|@Cron\(|@Interval\(|@Timeout\(|\bsetInterval\(/;
@@ -134,6 +136,7 @@ const TIMER_KINDS: Record<string, TimerKind> = {
   'src/modules/story-guides/text/text-worker-pool.ts': 'timeout',
   'src/modules/story-guides/text/text-worker.ts': 'timeout',
   'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'scheduler',
+  'src/modules/storygraph/storygraph-server-block.service.ts': 'scheduler',
   'src/modules/upload/upload-storage.service.ts': 'timeout',
 };
 const JOB_SOURCE_TYPE = /readonly type = '([a-z0-9-]+)' as const/;
