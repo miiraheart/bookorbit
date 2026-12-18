@@ -21,6 +21,13 @@ export const COMPLETION_STOPPED: SQL = or(
   and(eq(bookCompletions.state, 'attention'), sql`not (${ATTENTION_FRESH})`),
 )!;
 
+/** When a "complete" last changed state for the Jobs area: a stop nobody fixed turned failed at day 30, whatever wrote it last. */
+export const COMPLETION_CHANGED_AT: SQL = sql`case when ${bookCompletions.state} = 'attention' and not (${ATTENTION_FRESH}) then ${bookCompletions.createdAt} + make_interval(days => ${COMPLETION_ATTENTION_DAYS}) else ${bookCompletions.updatedAt} end`;
+
+export function completionChangedAt(row: Pick<CompletionRow, 'state' | 'createdAt' | 'updatedAt'>, now: number): Date {
+  return row.state === 'attention' && completionJobStatus(row, now) === 'failed' ? new Date(row.createdAt.getTime() + ATTENTION_MS) : row.updatedAt;
+}
+
 /** The same rules as the SQL above, for one row. */
 export function completionJobStatus(row: Pick<CompletionRow, 'state' | 'createdAt'>, now: number): JobStatus {
   if ((COMPLETION_RUNNING_STATES as readonly string[]).includes(row.state)) return 'running';

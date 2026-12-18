@@ -18,7 +18,7 @@ import { JobSourceRegistry } from '../jobs/job-source.registry';
 import { BookCompletionJobsRepository, type CompletionJobPageRow } from './book-completion-jobs.repository';
 import type { CompletionRow } from './book-completion.repository';
 import { BookCompletionService } from './book-completion.service';
-import { completionJobStatus } from './completion-job-states';
+import { completionChangedAt, completionJobStatus } from './completion-job-states';
 
 export const BOOK_COMPLETE_FAILED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const JOB_ID = /^[1-9][0-9]{0,9}$/;
@@ -180,7 +180,7 @@ export class BookCompleteJobSource implements JobSource<BookCompleteJobRow>, OnM
       createdAt: row.createdAt.toISOString(),
       startedAt: status === 'running' ? row.createdAt.toISOString() : null,
       pausedAt: null,
-      finishedAt: open ? null : row.updatedAt.toISOString(),
+      finishedAt: open ? null : completionChangedAt(row, this.now()).toISOString(),
       extra: null,
     };
   }

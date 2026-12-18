@@ -86,6 +86,15 @@ describe('BookCompleteJobSource', () => {
     expect(ready!.item).toMatchObject({ status: 'completed', reason: null, finishedAt: '2026-12-10T11:00:00.000Z' });
   });
 
+  it('dates a stop nobody fixed within the month from the day it gave up, not from its last change', async () => {
+    const createdAt = new Date('2026-11-01T00:00:00Z');
+    const { source } = makeSource([
+      row({ id: 7, state: 'attention', reason: 'NO_PLAIN_EPUB', createdAt, updatedAt: new Date('2026-11-02T00:00:00Z') }),
+    ]);
+    const [lapsed] = await source.list({ ...QUERY, view: 'failed' });
+    expect(lapsed!.item).toMatchObject({ status: 'failed', reason: 'NO_PLAIN_EPUB', finishedAt: '2026-12-01T00:00:00.000Z' });
+  });
+
   it('asks a person for a read-along to review and for a stop they can fix', async () => {
     const { source } = makeSource([row({ state: 'review' }), row({ id: 6, state: 'attention', reason: 'NO_PLAIN_EPUB' })]);
     const [review, attention] = await source.list({ ...QUERY, view: 'needs-you' });

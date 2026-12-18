@@ -35,17 +35,17 @@ function makeSource(rows: StateRefreshPageRow[]) {
 }
 
 const user = (permissions: Permission[], id = 7) => ({ id, active: true, isSuperuser: false, permissions }) as never;
-const manager = { user: user([Permission.LibraryGenerateReadAloud]), access: { own: false, all: true } };
+const manager = { user: user([Permission.ManageAppSettings]), access: { own: false, all: true } };
 const reader = { user: user([Permission.BookRequestAccess], 8), access: { own: false, all: false } };
 const QUERY = { view: 'queue' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 14, limit: 51 };
 const listed = (row: StateRefreshPageRow) => ({ nativeId: String(row.id), key: row.key, run: row, item: {} as never });
 
 describe('ReadAlongStatesJobSource', () => {
-  it('registers itself and is seen by those who make read-alongs or manage the server, as ownerless work', () => {
+  it('registers itself and is seen by those who manage the server, as ownerless work; making read-alongs alone never opens the Everyone view', () => {
     const { source, registry } = makeSource([]);
     source.onModuleInit();
     expect(registry.register).toHaveBeenCalledWith(source);
-    expect(source.access(user([Permission.LibraryGenerateReadAloud]))).toEqual({ own: false, all: true });
+    expect(source.access(user([Permission.LibraryGenerateReadAloud]))).toEqual({ own: false, all: false });
     expect(source.access(user([Permission.ManageAppSettings]))).toEqual({ own: false, all: true });
     expect(source.access(user([Permission.BookRequestAccess]))).toEqual({ own: false, all: false });
   });

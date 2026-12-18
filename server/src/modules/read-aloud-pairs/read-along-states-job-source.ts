@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { Permission, type JobActionKind, type JobCounts, type JobStatus, type JobSubject } from '@bookorbit/types';
+import { type JobActionKind, type JobCounts, type JobStatus, type JobSubject } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -14,6 +14,7 @@ import type {
   SourceRow,
 } from '../jobs/job-source';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
+import { managesReadAlong } from '../read-aloud/read-aloud.service';
 import { ReadAlongBookStatesService } from './read-along-book-states.service';
 import { ReadAlongStateRefreshesRepository, type StateRefreshPageRow, type StateRefreshRow } from './read-along-state-refreshes.repository';
 
@@ -57,10 +58,7 @@ export class ReadAlongStatesJobSource implements JobSource<ReadAlongStatesJobRow
   }
 
   access(user: RequestUser): JobAccess {
-    const all =
-      user.active &&
-      (user.isSuperuser || user.permissions.includes(Permission.ManageAppSettings) || user.permissions.includes(Permission.LibraryGenerateReadAloud));
-    return { own: false, all };
+    return { own: false, all: user.active && managesReadAlong(user) };
   }
 
   async list(query: SourceListQuery): Promise<ReadAlongStatesJobRow[]> {

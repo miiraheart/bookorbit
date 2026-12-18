@@ -9,7 +9,7 @@ import { bookCompletions } from '../../db/schema';
 import type { JobKey, JobPosition, KeysetColumns } from '../jobs/job-keyset';
 import { afterPosition, keysetOrder, microseconds } from '../jobs/job-keyset';
 import type { CompletionRow } from './book-completion.repository';
-import { COMPLETION_NEEDS_YOU, COMPLETION_RUNNING, COMPLETION_STOPPED } from './completion-job-states';
+import { COMPLETION_CHANGED_AT, COMPLETION_NEEDS_YOU, COMPLETION_RUNNING, COMPLETION_STOPPED } from './completion-job-states';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -87,7 +87,7 @@ export class BookCompletionJobsRepository {
 
   /** Needs you, Failed and History, newest change first. */
   private async timedPage(query: CompletionJobsPageQuery): Promise<CompletionJobPageRow[]> {
-    const changed = sql`${bookCompletions.updatedAt}`;
+    const changed = COMPLETION_CHANGED_AT;
     const columns: KeysetColumns = {
       prefix: [{ kind: 'time', expr: changed }],
       suffix: [],
@@ -114,12 +114,12 @@ export class BookCompletionJobsRepository {
     if (view === 'failed') return this.failedShown(cutoffAt);
     return or(
       inArray(bookCompletions.state, ['ready', 'cancelled']),
-      and(COMPLETION_STOPPED, or(sql`${bookCompletions.updatedAt} <= ${cutoffAt}`, sql`${bookCompletions.dismissedAt} is not null`)),
+      and(COMPLETION_STOPPED, or(sql`${COMPLETION_CHANGED_AT} <= ${cutoffAt}`, sql`${bookCompletions.dismissedAt} is not null`)),
     )!;
   }
 
   private failedShown(cutoffAt: Date): SQL {
-    return and(COMPLETION_STOPPED, NOT_DISMISSED, sql`${bookCompletions.updatedAt} > ${cutoffAt}`)!;
+    return and(COMPLETION_STOPPED, NOT_DISMISSED, sql`${COMPLETION_CHANGED_AT} > ${cutoffAt}`)!;
   }
 
   private owned(owner: { id: number } | null): SQL | undefined {
