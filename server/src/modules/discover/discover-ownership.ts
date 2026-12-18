@@ -1,12 +1,10 @@
 import {
   BOOK_REQUEST_MEDIA_KINDS,
-  GOODREADS_OWN_SOURCE_ID,
   GOODREADS_PROVIDER_KEY,
   type BookRequestAvailability,
   type BookRequestAvailabilityQuery,
   type BookRequestMediaKind,
   type GoodreadsRequests,
-  type GoodreadsShelfItem,
 } from '@bookorbit/types';
 
 import { mergeRequests } from '../author-works/author-works-rows';
@@ -72,19 +70,4 @@ export function foldOwnership(
     result.set(goodreadsId, { ...entry, requests: mergeRequests(ownRequests.get(goodreadsId), active) });
   }
   return result;
-}
-
-/** From the stored Goodreads snapshot: library copies per Goodreads id, and the copies on her own "read" shelf. */
-export function readSnapshot(data: Record<string, unknown> | null): { bookIdsByGoodreadsId: Map<string, number[]>; readBookIds: number[] } {
-  const items = Array.isArray(data?.items) ? (data.items as Partial<GoodreadsShelfItem & { source: string }>[]) : [];
-  const bookIdsByGoodreadsId = new Map<string, number[]>();
-  const read = new Set<number>();
-  for (const item of items) {
-    const bookIds = Array.isArray(item.bookIds) ? item.bookIds.filter((id): id is number => Number.isInteger(id)) : [];
-    if (bookIds.length === 0) continue;
-    if (item.goodreadsId)
-      bookIdsByGoodreadsId.set(item.goodreadsId, [...new Set([...(bookIdsByGoodreadsId.get(item.goodreadsId) ?? []), ...bookIds])]);
-    if ((item.source ?? GOODREADS_OWN_SOURCE_ID) === GOODREADS_OWN_SOURCE_ID && item.shelves?.includes('read')) bookIds.forEach((id) => read.add(id));
-  }
-  return { bookIdsByGoodreadsId, readBookIds: [...read] };
 }

@@ -1,6 +1,6 @@
 import { DISCOVER_OPTIONS } from './discover.config';
 import { choiceFeedKey, choiceIndexKey, fetchChoiceFeed, fetchChoiceIndex, type FeedResult } from './discover-feeds';
-import { isStop, type DiscoverFetcher } from './discover-fetcher';
+import { isStop, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { DiscoverRepository } from './discover.repository';
 
 /** What reading the Choice Awards needs from the run going on. */

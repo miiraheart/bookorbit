@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MetadataCandidate } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import type { GoodreadsShelvesService } from '../goodreads/goodreads-shelves.service';
 import type { MetadataFetchService } from '../metadata-fetch/metadata-fetch.service';
 import { discoverItem } from './discover.fixtures';
 import { DiscoverBookService } from './discover-book.service';
 import type { DiscoverItemsService } from './discover-items.service';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace } from '../goodreads-http/discover-pace';
 import type { DiscoverUserRepository, StoredBookDetail } from './discover-user.repository';
 import type { DiscoverRepository, StoredDiscoverItem } from './discover.repository';
 
@@ -51,14 +51,18 @@ function setup(
       return options.lookup ? options.lookup() : Promise.resolve({ candidate });
     }),
   };
-  const goodreads = { findSnapshot: vi.fn(() => Promise.resolve(options.shelf ? { items: options.shelf } : null)) };
+  const goodreads = {
+    itemByGoodreadsId: vi.fn((_userId: number, goodreadsId: string) =>
+      Promise.resolve((options.shelf ?? []).find((row) => row.goodreadsId === goodreadsId) ?? null),
+    ),
+  };
   const pace = options.pace ?? new DiscoverPace();
   const service = new DiscoverBookService(
     repo as unknown as DiscoverRepository,
     users as unknown as DiscoverUserRepository,
     items as unknown as DiscoverItemsService,
     metadata as unknown as MetadataFetchService,
-    goodreads as unknown as GoodreadsRepository,
+    goodreads as unknown as GoodreadsShelvesService,
     pace,
   );
   service.clock = {

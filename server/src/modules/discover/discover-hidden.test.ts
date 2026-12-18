@@ -32,7 +32,7 @@ function input(entries: StoredDiscoverEntry[]): ShelfInput {
     items: new Map(entries.map((entry) => [entry.item.id, entry.item])),
     history: EMPTY_HISTORY,
     lists: [],
-    taste: buildTaste(null, [], new Map()),
+    taste: buildTaste([], [], new Map()),
   };
 }
 

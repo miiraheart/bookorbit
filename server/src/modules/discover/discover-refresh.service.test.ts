@@ -308,5 +308,14 @@ describe('DiscoverRefreshService', () => {
     first.paths.length = 0;
     await first.service.slowPass();
     expect(first.paths.some((path) => path.includes('noosfere.org'))).toBe(false);
+    expect(first.pace.isPaused(first.clock())).toBe(false);
+  }, 60_000);
+
+  it('pauses every Goodreads caller when Goodreads challenges a lookup of the slow slot', async () => {
+    const challenged = (path: string) => (path.startsWith('/book/auto_complete') ? { status: 403, body: '<title>Just a moment...</title>' } : null);
+    const slow = setup({ sources: { disabled: [] }, override: challenged });
+    await slow.service.slowPass();
+    expect(slow.paths.some((path) => path.startsWith('/book/auto_complete'))).toBe(true);
+    expect(slow.pace.isPaused(slow.clock())).toBe(true);
   }, 60_000);
 });

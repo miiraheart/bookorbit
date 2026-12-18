@@ -5,7 +5,7 @@ import { APPLE_CHARTS, appleFeedKey } from './discover-apple.config';
 import { fetchAppleChartFeed } from './discover-apple-feeds';
 import { WIKI_PRIZES, wikiFeedKey } from './discover-french.config';
 import { fetchWikiPrizeFeed } from './discover-french-feeds';
-import { isOtherSiteStop, type DiscoverFetcher } from './discover-fetcher';
+import { isOtherSiteStop, type DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import { GOOGLE_BOOKS_QUERIES, googleBooksFeedKey } from './discover-google-books.config';
 import { fetchGoogleBooksFeed } from './discover-google-books-feeds';

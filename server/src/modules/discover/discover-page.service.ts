@@ -11,10 +11,11 @@ import {
   type DiscoverTabKey,
   type DiscoverTabPage,
   type DiscoverShelfPreferences,
+  type GoodreadsStoredItem,
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import { GoodreadsShelvesService } from '../goodreads/goodreads-shelves.service';
 import { scoreTabs } from './discover-genres';
 import { hiddenBy, withoutHidden } from './discover-hidden';
 import { defaultShelfOrder, sourceRules, type SourceRules } from './discover-sources';
@@ -25,7 +26,6 @@ import { DiscoverItemsService } from './discover-items.service';
 import { normalizePreferences } from './discover-limits';
 import { DiscoverListsRepository } from './discover-lists.repository';
 import { localDate } from './discover-night-plan';
-import { readSnapshot } from './discover-ownership';
 import { historyNeeds } from './discover-chart-shelves';
 import { DiscoverPageCache, type SharedTabInput } from './discover-page-cache';
 import type { ShelfDraft, ShelfInput, ShelfPick } from './discover-shelf-input';
@@ -91,7 +91,7 @@ export class DiscoverPageService {
     private readonly history: DiscoverHistoryRepository,
     private readonly lists: DiscoverListsRepository,
     private readonly users: DiscoverUserRepository,
-    private readonly goodreads: GoodreadsRepository,
+    private readonly goodreads: GoodreadsShelvesService,
     private readonly items: DiscoverItemsService,
     private readonly cache: DiscoverPageCache,
     private readonly sources: DiscoverSourcesRepository,
@@ -108,8 +108,9 @@ export class DiscoverPageService {
   }
 
   /** Her genre tabs by books read, most first, and their scores. */
-  async tabScores(userId: number): Promise<Map<DiscoverGenreTab, number>> {
-    const { readBookIds } = readSnapshot(await this.goodreads.findSnapshot(userId));
+  async tabScores(userId: number, ownItems?: readonly GoodreadsStoredItem[]): Promise<Map<DiscoverGenreTab, number>> {
+    const items = ownItems ?? (await this.goodreads.ownItems(userId));
+    const readBookIds = [...new Set(items.filter((item) => item.shelves.includes('read')).flatMap((item) => item.bookIds))];
     return scoreTabs(await this.users.readGenres(userId, readBookIds));
   }
 
@@ -143,17 +144,14 @@ export class DiscoverPageService {
     { preferences, rules }: { preferences: DiscoverShelfPreferences; rules: SourceRules },
   ): Promise<ShelfInput> {
     const today = localDate(this.now());
-    const [scores, snapshot, library] = await Promise.all([
-      this.tabScores(user.id),
-      this.goodreads.findSnapshot(user.id),
-      this.users.readBooks(user.id),
-    ]);
+    const [ownItems, library] = await Promise.all([this.goodreads.ownItems(user.id), this.users.readBooks(user.id)]);
+    const scores = await this.tabScores(user.id, ownItems);
     const topTabs = [...scores]
       .filter(([, score]) => score > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([key]) => key);
     const shared = await this.shared(tab, today, topTabs);
-    const input = withoutHidden({ tab, lang, today, topTabs, ...shared, taste: buildTaste(snapshot, library, scores) }, hiddenBy(preferences));
+    const input = withoutHidden({ tab, lang, today, topTabs, ...shared, taste: buildTaste(ownItems, library, scores) }, hiddenBy(preferences));
     const hiddenLists = new Set(preferences.hiddenLists.map((entry) => entry.key));
     return {
       ...input,

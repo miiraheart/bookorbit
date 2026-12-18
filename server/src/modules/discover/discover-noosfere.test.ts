@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { DiscoverFetcher } from './discover-fetcher';
+import type { DiscoverFetcher } from '../goodreads-http/discover-fetcher';
 import { fetchNoosfereFeed } from './discover-noosfere-feeds';
 import { TitleMatcher, type StoredMatch } from './discover-title-matcher';
 

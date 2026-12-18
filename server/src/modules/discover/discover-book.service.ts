@@ -8,12 +8,12 @@ import {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import { GoodreadsShelvesService } from '../goodreads/goodreads-shelves.service';
 import { MetadataFetchService } from '../metadata-fetch/metadata-fetch.service';
 import { DISCOVER_POLITENESS } from './discover.config';
 import { DiscoverItemsService } from './discover-items.service';
 import { UserRateLimiter } from './discover-limits';
-import { DiscoverPace, type PaceClock } from './discover-pace';
+import { DiscoverPace, type PaceClock } from '../goodreads-http/discover-pace';
 import { pick } from './discover-shelf-input';
 import { DISCOVER_DETAIL } from './discover-sources.config';
 import { DiscoverUserRepository } from './discover-user.repository';
@@ -69,7 +69,7 @@ export class DiscoverBookService {
     private readonly users: DiscoverUserRepository,
     private readonly items: DiscoverItemsService,
     private readonly metadata: MetadataFetchService,
-    private readonly goodreads: GoodreadsRepository,
+    private readonly goodreads: GoodreadsShelvesService,
     private readonly pace: DiscoverPace,
   ) {}
 
@@ -106,9 +106,10 @@ export class DiscoverBookService {
 
   async book(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetail> {
     if (!GOODREADS_ID_RE.test(goodreadsId)) throw new BadRequestException('A Goodreads book id is digits only');
-    const [[stored], snapshot] = await Promise.all([this.repo.itemsByGoodreadsIds([goodreadsId]), this.goodreads.findSnapshot(user.id)]);
-    const rows = (Array.isArray(snapshot?.items) ? snapshot.items : []) as Partial<GoodreadsShelfItem>[];
-    const shelfRow = rows.find((row) => row.goodreadsId === goodreadsId);
+    const [[stored], shelfRow] = await Promise.all([
+      this.repo.itemsByGoodreadsIds([goodreadsId]),
+      this.goodreads.itemByGoodreadsId(user.id, goodreadsId),
+    ]);
     if (!stored && !shelfRow) throw new NotFoundException(`No Discover book ${goodreadsId}`);
     const item = stored ?? fromShelf(shelfRow!, new Date(this.clock.now()));
     const [{ candidate, status }, decorated, authorId] = await Promise.all([
