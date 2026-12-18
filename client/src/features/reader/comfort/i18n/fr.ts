@@ -16,9 +16,11 @@ export const FR: typeof EN = {
     title: 'Réglages en un geste',
     hint: 'Ces réglages ne font que choisir des valeurs. Vous pouvez tout modifier ensuite.',
     dyslexia: 'Adapté à la dyslexie',
-    dyslexiaHint: 'OpenDyslexic, texte d’au moins 20 px, lignes plus hautes, espacement accru, aligné à gauche sans césure, lignes de 65 caractères au plus',
+    dyslexiaHint:
+      'OpenDyslexic, texte d’au moins 20 px, lignes plus hautes, espacement accru, aligné à gauche sans césure, lignes de 65 caractères au plus',
     adhd: 'Concentration TDAH',
-    adhdHint: 'Atkinson Hyperlegible, lignes plus hautes, texte non justifié, focus sur le paragraphe, début des mots en gras, lignes de 70 caractères au plus',
+    adhdHint:
+      'Atkinson Hyperlegible, lignes plus hautes, texte non justifié, focus sur le paragraphe, début des mots en gras, lignes de 70 caractères au plus',
     applied: 'Réglage « {name} » appliqué',
   },
   aids: {
