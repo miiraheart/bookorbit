@@ -27,7 +27,6 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
   'src/modules/reading-help/reading-help.service.ts': 'cleanup',
   'src/modules/readwise/readwise-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
   'src/modules/seed/cleanup.service.ts': 'cleanup',
-  'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'per-user auto-sync scheduler',
   'src/modules/upload/upload-session.service.ts': 'cleanup',
   'src/modules/user-statistics/user-statistics-aggregation.job.ts': 'statistics roll-up',
 };
@@ -107,6 +106,7 @@ const TIMER_KINDS: Record<string, TimerKind> = {
   'src/modules/story-guides/text/text-worker-pool.ts': 'timeout',
   'src/modules/story-guides/text/text-worker.ts': 'timeout',
   'src/modules/storygraph/storygraph-auto-sync-scheduler.service.ts': 'scheduler',
+  'src/modules/storygraph/storygraph-server-block.service.ts': 'scheduler',
   'src/modules/upload/upload-storage.service.ts': 'timeout',
 };
 const JOB_SOURCE_TYPE = /readonly type = '([a-z0-9-]+)' as const/;
