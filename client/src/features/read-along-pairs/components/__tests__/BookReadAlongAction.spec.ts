@@ -161,7 +161,7 @@ describe('BookReadAlongAction', () => {
       ],
     })
     const wrapper = await render(book([EPUB]))
-    expect(wrapper.get('[data-step="create"]').exists()).toBe(true)
+    expect(wrapper.find('[data-step="create"]').exists()).toBe(true)
     expect(JSON.stringify(wrapper.getComponent(RouterLinkStub).props('to'))).toContain('23')
   })
 
