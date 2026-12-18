@@ -12,9 +12,14 @@ import { RequestAutomationService } from './request-automation.service';
  * each attempt may search every enabled tracker. Each attempt re-runs every guard, so a deferral
  * whose request moved on meanwhile simply does nothing.
  */
+/** A claim this old belongs to a run that stopped, whatever server holds it: no attempt runs that long. */
+const STALE_CLAIM_MS = 30 * 60_000;
+
 @Injectable()
 export class RequestAutomationDrainService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RequestAutomationDrainService.name);
+  /** Every claim made before this server started belongs to a run that is gone. */
+  private readonly startedAt = Date.now();
   private draining: Promise<void> | null = null;
   private stopListening: (() => void) | null = null;
 
@@ -47,7 +52,7 @@ export class RequestAutomationDrainService implements OnModuleInit, OnModuleDest
     let failed = 0;
     try {
       while (!this.hold.held) {
-        const next = await this.deferrals.takeNext();
+        const next = await this.deferrals.claimNext(new Date(Math.max(this.startedAt, Date.now() - STALE_CLAIM_MS)));
         if (!next) break;
         if (taken === 0) this.logger.log(`[${event}] [start] - running automated attempts deferred by a work hold`);
         if (taken > 0) await this.searchDelay.wait();
@@ -63,6 +68,8 @@ export class RequestAutomationDrainService implements OnModuleInit, OnModuleDest
             )}" - deferred attempt failed`,
           );
         }
+        // Removed once its attempt ran, failed or not; a crash before this leaves it for the next drain.
+        await this.deferrals.finish(next.requestId, next.claim);
       }
     } catch (error) {
       this.logger.warn(

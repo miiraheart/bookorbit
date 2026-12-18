@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
   varchar,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -284,6 +285,9 @@ export const requestAutomationDeferrals = pgTable(
       .references(() => bookRequests.id, { onDelete: 'cascade' }),
     trigger: varchar('trigger', { length: 20 }).$type<RequestAutomationTrigger>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set while a drain runs this attempt; the row is removed only under the same claim once it ran. */
+    claimId: uuid('claim_id'),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
   },
   (t) => [
     index('request_automation_deferrals_created_idx').on(t.createdAt, t.requestId),
