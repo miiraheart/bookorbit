@@ -115,7 +115,6 @@ export class DiscoverLevelsRepository {
     }
   }
 
-  /** Books at these levels, at most so many unknown words a page, easiest first (level, then unknown words). */
   /**
    * One level row for a reader, easiest first: measured books in these levels, in the libraries she can see
    * (all of them when `libraryIds` is null), with an unknown-words-a-page limit either way, tagged with one
