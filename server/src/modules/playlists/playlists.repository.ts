@@ -9,7 +9,6 @@ import {
   bookFiles,
   bookMetadata,
   bookRequests,
-  playlistImportRemaps,
   playlistItems,
   playlists,
   upNextHistory,
@@ -336,25 +335,6 @@ export class PlaylistsRepository {
       .leftJoin(playlistItems, eq(playlistItems.playlistId, playlists.id))
       .where(and(eq(playlists.userId, userId), eq(playlists.kind, 'manual'), eq(playlists.archived, false)))
       .orderBy(asc(playlists.displayOrder), asc(playlists.name));
-  }
-
-  async findRemaps(userId: number, sourceKeys: string[]): Promise<Map<string, number>> {
-    const map = new Map<string, number>();
-    if (sourceKeys.length === 0) return map;
-    const rows = await this.db
-      .select({ sourceKey: playlistImportRemaps.sourceKey, bookId: playlistImportRemaps.bookId })
-      .from(playlistImportRemaps)
-      .where(and(eq(playlistImportRemaps.userId, userId), inArray(playlistImportRemaps.sourceKey, sourceKeys)));
-    for (const row of rows) map.set(row.sourceKey, row.bookId);
-    return map;
-  }
-
-  async saveRemaps(userId: number, remaps: Array<{ sourceKey: string; bookId: number }>): Promise<void> {
-    if (remaps.length === 0) return;
-    await this.db
-      .insert(playlistImportRemaps)
-      .values(remaps.map((remap) => ({ userId, ...remap })))
-      .onConflictDoUpdate({ target: [playlistImportRemaps.userId, playlistImportRemaps.sourceKey], set: { bookId: sql`excluded.book_id` } });
   }
 
   async findQueue(userId: number): Promise<Playlist | null> {

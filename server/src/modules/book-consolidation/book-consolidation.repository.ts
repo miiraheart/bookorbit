@@ -503,7 +503,6 @@ export class BookConsolidationRepository {
       )
       update playlist_items i set position = ranked.position from ranked where ranked.id = i.id
     `);
-    await tx.execute(sql`update playlist_import_remaps set book_id = ${k} where book_id = ${s}`);
     await tx.execute(sql`
       update up_next_history h set book_id = ${k}
       where h.book_id = ${s} and not exists (select 1 from up_next_history t where t.book_id = ${k} and t.user_id = h.user_id)

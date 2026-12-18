@@ -16,9 +16,6 @@ export type PlaylistLimitPick = (typeof PLAYLIST_LIMIT_PICKS)[number];
 export const PLAYLIST_ITEM_SORTS = ["manual", "title", "author", "series", "added", "length", "releaseDate", "progress"] as const;
 export type PlaylistItemSort = (typeof PLAYLIST_ITEM_SORTS)[number];
 
-export const PLAYLIST_IMPORT_FORMATS = ["csv", "goodreads", "cbl"] as const;
-export type PlaylistImportFormat = (typeof PLAYLIST_IMPORT_FORMATS)[number];
-
 export const PLAYLIST_EXPORT_FORMATS = ["csv", "goodreads", "cbl", "json"] as const;
 export type PlaylistExportFormat = (typeof PLAYLIST_EXPORT_FORMATS)[number];
 
@@ -120,27 +117,3 @@ export const UP_NEXT_FILL_MODES = ["append", "replace"] as const;
 export type UpNextFillMode = (typeof UP_NEXT_FILL_MODES)[number];
 
 export type UpNextFillRequest = { source: "playlist" | "series"; id: number; mode: UpNextFillMode };
-
-export type PlaylistImportCandidate = { bookId: number; title: string | null; authors: string[] };
-
-export type PlaylistImportRow = {
-  index: number;
-  title: string;
-  author: string | null;
-  isbn: string | null;
-  label: string | null;
-  /** Normalised isbn or "title|author": the key a fix is remembered under. */
-  sourceKey: string;
-  status: "matched" | "remembered" | "unmatched";
-  bookId: number | null;
-  candidates: PlaylistImportCandidate[];
-};
-
-export type PlaylistImportPreview = { name: string; rows: PlaylistImportRow[] };
-
-export type PlaylistImportConfirm = {
-  name: string;
-  description?: string | null;
-  /** Rows left without a book become wanted rows. */
-  rows: Array<{ title: string; author: string | null; isbn: string | null; label: string | null; bookId: number | null; sourceKey: string; remember: boolean }>;
-};

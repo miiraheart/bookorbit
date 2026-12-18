@@ -19,7 +19,6 @@ import {
 import {
   ICON_VALUE_MAX_LENGTH,
   PLAYLIST_FORMATS,
-  PLAYLIST_IMPORT_FORMATS,
   PLAYLIST_KINDS,
   PLAYLIST_LIMIT_PICKS,
   PLAYLIST_MAX_ITEMS,
@@ -27,7 +26,6 @@ import {
   PLAYLIST_NOTE_MAX_LENGTH,
   type GroupRule,
   type PlaylistFormat,
-  type PlaylistImportFormat,
   type PlaylistKind,
   type PlaylistLimitPick,
   UP_NEXT_FILL_MODES,
@@ -258,74 +256,6 @@ export class PlaylistBulkDto {
   @ValidateNested()
   @Type(() => PlaylistBulkCreateDto)
   create?: PlaylistBulkCreateDto;
-}
-
-export class PlaylistImportPreviewDto {
-  @IsIn(PLAYLIST_IMPORT_FORMATS)
-  format: PlaylistImportFormat;
-
-  @IsString()
-  @MaxLength(2_000_000)
-  content: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(PLAYLIST_NAME_MAX_LENGTH)
-  name?: string;
-}
-
-export class PlaylistImportRowDto {
-  @IsString()
-  @MaxLength(1000)
-  title: string;
-
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsString()
-  @MaxLength(1000)
-  author: string | null;
-
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsString()
-  @MaxLength(20)
-  isbn: string | null;
-
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsString()
-  @MaxLength(32)
-  label: string | null;
-
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsInt()
-  bookId: number | null;
-
-  @IsString()
-  @MaxLength(2000)
-  sourceKey: string;
-
-  @IsBoolean()
-  remember: boolean;
-}
-
-export class PlaylistImportConfirmDto {
-  @IsString()
-  @MaxLength(PLAYLIST_NAME_MAX_LENGTH)
-  name: string;
-
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsString()
-  @MaxLength(4000)
-  description?: string | null;
-
-  @IsArray()
-  @ArrayMaxSize(PLAYLIST_MAX_ITEMS)
-  @ValidateNested({ each: true })
-  @Type(() => PlaylistImportRowDto)
-  rows: PlaylistImportRowDto[];
 }
 
 export class UpNextUndoDto {

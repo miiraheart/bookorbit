@@ -2,7 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { FileUp, ListVideo, Pin, Plus, Sparkles } from '@lucide/vue'
+import { ListVideo, Pin, Plus, Sparkles } from '@lucide/vue'
 import type { PlaylistDetail, PlaylistKind, PlaylistSummary } from '@bookorbit/types'
 import EmptyState from '@/components/EmptyState.vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
@@ -11,7 +11,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useDraggableList } from '@/features/dashboard/composables/useDraggableList'
 import PlaylistCover from '../components/PlaylistCover.vue'
 import PlaylistEditSheet from '../components/PlaylistEditSheet.vue'
-import PlaylistImportDialog from '../components/PlaylistImportDialog.vue'
 import UpNextStrip from '../components/UpNextStrip.vue'
 import { usePlaylists } from '../composables/usePlaylists'
 import { splitLength } from '../lib/playlist-plan'
@@ -25,7 +24,6 @@ const { playlists, loaded, refresh, reorder } = usePlaylists()
 
 const tiles = ref<PlaylistSummary[]>([])
 const createKind = ref<PlaylistKind | null>(null)
-const importOpen = ref(false)
 
 const { dragOverIndex, onDragStart, onDragOver, onDrop, onDragEnd } = useDraggableList(tiles)
 
@@ -46,10 +44,6 @@ function opened(playlist: PlaylistDetail) {
   void router.push({ name: 'playlist', params: { id: playlist.id } })
 }
 
-function openImport() {
-  importOpen.value = true
-}
-
 function createSmart() {
   createKind.value = 'smart'
 }
@@ -68,9 +62,6 @@ function handleCreateOpen(open: boolean) {
     <PageTitleRow :title="pt('title')" :icon="ListVideo">
       <template #subtitle>{{ pt('subtitle') }}</template>
       <template #actions>
-        <Button variant="outline" size="sm" data-testid="playlists-import" @click="openImport"
-          ><FileUp class="mr-1 size-4" />{{ pt('import.open') }}</Button
-        >
         <Button variant="outline" size="sm" data-testid="playlists-new-smart" @click="createSmart"
           ><Sparkles class="mr-1 size-4" />{{ pt('newSmart') }}</Button
         >
@@ -130,6 +121,5 @@ function handleCreateOpen(open: boolean) {
       @update:open="handleCreateOpen"
       @saved="opened"
     />
-    <PlaylistImportDialog v-model:open="importOpen" @imported="opened" />
   </div>
 </template>

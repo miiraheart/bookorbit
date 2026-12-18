@@ -5,9 +5,6 @@ import type {
   PlaylistDetail,
   PlaylistExportFormat,
   PlaylistFormat,
-  PlaylistImportConfirm,
-  PlaylistImportFormat,
-  PlaylistImportPreview,
   PlaylistItemView,
   PlaylistItemsResponse,
   PlaylistSummary,
@@ -98,9 +95,6 @@ export const playlistsApi = {
   upNext: () => request<UpNextResponse>('/up-next'),
   upNextUndo: (bookId: number) => request<UpNextResponse>('/up-next/undo', { method: 'POST', body: { bookId } }),
   upNextFill: (body: UpNextFillRequest) => request<{ added: number }>('/up-next/fill', { method: 'POST', body }),
-  importPreview: (format: PlaylistImportFormat, content: string, name?: string) =>
-    request<PlaylistImportPreview>('/import/preview', { method: 'POST', body: { format, content, ...(name ? { name } : {}) } }),
-  importConfirm: (body: PlaylistImportConfirm) => request<PlaylistDetail>('/import/confirm', { method: 'POST', body }),
   async uploadCover(id: number, file: File): Promise<{ coverVersion: number }> {
     const form = new FormData()
     form.append('file', file)

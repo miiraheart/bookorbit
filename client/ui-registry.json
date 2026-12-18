@@ -530,7 +530,6 @@
     "src/features/playlists/components/PlaylistCover.vue",
     "src/features/playlists/components/PlaylistDetailHeader.vue",
     "src/features/playlists/components/PlaylistEditSheet.vue",
-    "src/features/playlists/components/PlaylistImportDialog.vue",
     "src/features/playlists/components/PlaylistItemGrid.vue",
     "src/features/playlists/components/PlaylistItemRow.vue",
     "src/features/playlists/components/PlaylistMenuItem.vue",

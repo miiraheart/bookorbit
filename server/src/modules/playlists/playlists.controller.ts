@@ -30,8 +30,6 @@ import {
   CreatePlaylistDto,
   MovePlaylistItemsDto,
   PlaylistBulkDto,
-  PlaylistImportConfirmDto,
-  PlaylistImportPreviewDto,
   RemovePlaylistItemsDto,
   ReorderPlaylistItemsDto,
   ReorderPlaylistsDto,
@@ -103,16 +101,6 @@ export class PlaylistsController {
   bulk(@Body() dto: PlaylistBulkDto, @CurrentUser() user: RequestUser) {
     if (!dto.playlistIds?.length && !dto.create) throw new BadRequestException('Pick a playlist or name a new one');
     return this.playlists.bulk(dto, user);
-  }
-
-  @Post('import/preview')
-  importPreview(@Body() dto: PlaylistImportPreviewDto, @CurrentUser() user: RequestUser) {
-    return this.transfer.preview(dto, user);
-  }
-
-  @Post('import/confirm')
-  importConfirm(@Body() dto: PlaylistImportConfirmDto, @CurrentUser() user: RequestUser) {
-    return this.transfer.confirm(dto, user);
   }
 
   @Get(':id')

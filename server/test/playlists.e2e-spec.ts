@@ -1,14 +1,7 @@
 import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 
-import type {
-  PlaylistBookIndex,
-  PlaylistDetail,
-  PlaylistImportPreview,
-  PlaylistItemsResponse,
-  PlaylistSummary,
-  UpNextResponse,
-} from '@bookorbit/types';
+import type { PlaylistBookIndex, PlaylistDetail, PlaylistItemsResponse, PlaylistSummary, UpNextResponse } from '@bookorbit/types';
 
 import * as schema from '../src/db/schema';
 import {
@@ -208,36 +201,6 @@ describe('Playlists (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
     expect((await items(list.id)).items[0]!.finished).toBe(true);
 
     await ctx.db.delete(schema.userBookStatus).where(eq(schema.userBookStatus.bookId, books.ebook));
-  });
-
-  it('imports with a match step, keeps unmatched rows as wanted, and remembers a fix', async () => {
-    const csv = 'Title,Author,ISBN13\nWhatever Title,Someone,9782070360024\nPaper Moon,,\nNot Here At All,Nobody,\n';
-    const preview = (await call(owner, 'POST', '/playlists/import/preview', { format: 'csv', content: csv })).json<PlaylistImportPreview>();
-    expect(preview.rows.map((row) => [row.status, row.bookId])).toEqual([
-      ['matched', books.isbn],
-      ['matched', books.ebook],
-      ['unmatched', null],
-    ]);
-
-    const rows = preview.rows.map((row) => ({
-      title: row.title,
-      author: row.author,
-      isbn: row.isbn,
-      label: row.label,
-      sourceKey: row.sourceKey,
-      bookId: row.index === 2 ? null : row.bookId,
-      remember: row.index === 1,
-    }));
-    rows[1]!.bookId = books.pair;
-    const created = await call(owner, 'POST', '/playlists/import/confirm', { name: `Imported ${randomUUID()}`, rows });
-    expect(created.statusCode).toBe(201);
-
-    const view = await items(created.json<PlaylistDetail>().id);
-    expect(view.items.map((item) => item.bookId)).toEqual([books.isbn, books.pair, null]);
-    expect(view.items[2]!.wanted).toMatchObject({ title: 'Not Here At All', author: 'Nobody' });
-
-    const again = (await call(owner, 'POST', '/playlists/import/preview', { format: 'csv', content: csv })).json<PlaylistImportPreview>();
-    expect(again.rows[1]).toMatchObject({ status: 'remembered', bookId: books.pair });
   });
 
   it('keeps a book the library lacks as a wanted row, and refuses an empty add', async () => {

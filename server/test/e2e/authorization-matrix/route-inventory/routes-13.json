@@ -106,32 +106,6 @@
   {
     "file": "server/src/modules/playlists/playlists.controller.ts",
     "className": "PlaylistsController",
-    "methodName": "importPreview",
-    "httpMethod": "POST",
-    "path": "/playlists/import/preview",
-    "permissions": [],
-    "libraryAccess": [],
-    "isPublic": false,
-    "allowDefault": false,
-    "useGuards": [],
-    "apiKey": "write"
-  },
-  {
-    "file": "server/src/modules/playlists/playlists.controller.ts",
-    "className": "PlaylistsController",
-    "methodName": "importConfirm",
-    "httpMethod": "POST",
-    "path": "/playlists/import/confirm",
-    "permissions": [],
-    "libraryAccess": [],
-    "isPublic": false,
-    "allowDefault": false,
-    "useGuards": [],
-    "apiKey": "write"
-  },
-  {
-    "file": "server/src/modules/playlists/playlists.controller.ts",
-    "className": "PlaylistsController",
     "methodName": "findOne",
     "httpMethod": "GET",
     "path": "/playlists/:id",

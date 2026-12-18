@@ -38,13 +38,20 @@ export const playlists = pgTable(
       .$onUpdateFn(() => new Date()),
   },
   (t) => [
-    uniqueIndex('playlists_user_name_uidx').on(t.userId, t.name).where(sql`${t.kind} <> 'queue'`),
-    uniqueIndex('playlists_user_queue_uidx').on(t.userId).where(sql`${t.kind} = 'queue'`),
+    uniqueIndex('playlists_user_name_uidx')
+      .on(t.userId, t.name)
+      .where(sql`${t.kind} <> 'queue'`),
+    uniqueIndex('playlists_user_queue_uidx')
+      .on(t.userId)
+      .where(sql`${t.kind} = 'queue'`),
     index('playlists_user_order_idx').on(t.userId, t.displayOrder),
     check('playlists_kind_chk', sql`${t.kind} in ('manual', 'smart', 'queue')`),
     check('playlists_cover_mode_chk', sql`${t.coverMode} in ('mosaic', 'custom')`),
     check('playlists_limit_pick_chk', sql`${t.limitPick} in ('order', 'random', 'oldest', 'shortest')`),
-    check('playlists_limits_positive_chk', sql`(${t.limitCount} is null or ${t.limitCount} > 0) and (${t.limitMinutes} is null or ${t.limitMinutes} > 0)`),
+    check(
+      'playlists_limits_positive_chk',
+      sql`(${t.limitCount} is null or ${t.limitCount} > 0) and (${t.limitMinutes} is null or ${t.limitMinutes} > 0)`,
+    ),
   ],
 );
 
@@ -68,27 +75,14 @@ export const playlistItems = pgTable(
     addedAt: timestamp('added_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    uniqueIndex('playlist_items_playlist_book_uidx').on(t.playlistId, t.bookId).where(sql`${t.bookId} is not null`),
+    uniqueIndex('playlist_items_playlist_book_uidx')
+      .on(t.playlistId, t.bookId)
+      .where(sql`${t.bookId} is not null`),
     index('playlist_items_playlist_position_idx').on(t.playlistId, t.position),
     index('playlist_items_book_idx').on(t.bookId),
     check('playlist_items_format_chk', sql`${t.format} in ('auto', 'ebook', 'audiobook', 'pair')`),
     check('playlist_items_book_or_wanted_chk', sql`${t.bookId} is not null or ${t.wantedTitle} is not null`),
   ],
-);
-
-export const playlistImportRemaps = pgTable(
-  'playlist_import_remaps',
-  {
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    sourceKey: text('source_key').notNull(),
-    bookId: integer('book_id')
-      .notNull()
-      .references(() => books.id, { onDelete: 'cascade' }),
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.sourceKey] })],
 );
 
 /** Books that left Up next because they were finished, newest first, so the queue page can offer an undo. */
