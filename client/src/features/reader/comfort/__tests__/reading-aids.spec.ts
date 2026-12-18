@@ -254,6 +254,56 @@ describe('reading aids', () => {
       reading.onSentence(sentence)
       expect(reading.band.value).toBeNull()
     })
+
+    it('stands upright on the narrated sentence in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getBoundingClientRect = () => rect(240, 100, 20, 200)
+      reading.onSentence(sentence)
+      const band = reading.band.value!
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+      expect(band.left + band.width / 2).toBe(20 + 250)
+    })
+
+    it('veils nothing when the line is on a page above or below the view in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 1800, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getBoundingClientRect = () => rect(240, 1900, 20, 200)
+      reading.onSentence(sentence)
+      document.body.style.writingMode = ''
+      expect(reading.band.value).toBeNull()
+    })
+
+    it('takes the part of a paragraph on the page shown, not the part on the page before, in vertical text', () => {
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, -600, 300, 500), rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 250, 600)
+      const band = reading.band.value!
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+    })
+
+    it('stands upright in sideways text too', () => {
+      document.body.style.writingMode = 'sideways-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 250, 200)
+      const band = reading.band.value
+      document.body.style.writingMode = ''
+      expect(band?.vertical).toBe(true)
+    })
   })
 })
 

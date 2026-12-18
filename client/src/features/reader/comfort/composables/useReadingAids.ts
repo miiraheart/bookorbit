@@ -67,12 +67,15 @@ function columnAt(block: Element | null, x: number, y: number): { left: number; 
 function rowAt(block: Element | null, x: number, y: number): { top: number; bottom: number } | null {
   if (!block) return null
   const rects = Array.from(block.getClientRects())
-  const hit = rects.find((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) ?? rects.find((r) => x >= r.left && x <= r.right)
+  const inColumn = rects.filter((r) => x >= r.left && x <= r.right)
+  // A paragraph that runs over a page break has a part on each page, one above the other.
+  const distance = (r: DOMRect) => (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0)
+  const hit = inColumn.reduce<DOMRect | null>((best, r) => (!best || distance(r) < distance(best) ? r : best), null)
   return hit ? { top: hit.top, bottom: hit.bottom } : null
 }
 
 function isVertical(doc: Document): boolean {
-  return Boolean(doc.body && doc.defaultView?.getComputedStyle(doc.body).writingMode.startsWith('vertical'))
+  return Boolean(doc.body && /^(vertical|sideways)/.test(doc.defaultView?.getComputedStyle(doc.body).writingMode ?? ''))
 }
 
 /** How many text nodes the first-line search looks through before giving up. */
@@ -141,7 +144,11 @@ export function useReadingAids(options: ReadingAidsOptions) {
     if (left + line.width <= 0 || (host.clientWidth > 0 && left >= host.clientWidth)) return null
     const row = rowAt(block, line.left + line.width / 2, line.y)
     if (!row) return { vertical: true, top: 0, height: host.clientHeight, left, width: line.width }
-    return { vertical: true, top: offset.y + row.top, height: row.bottom - row.top, left, width: line.width }
+    const top = offset.y + row.top
+    const height = row.bottom - row.top
+    // Paged vertical text turns its pages up and down: a column on a page turned away sits above or below.
+    if (top + height <= 0 || (host.clientHeight > 0 && top >= host.clientHeight)) return null
+    return { vertical: true, top, height, left, width: line.width }
   }
 
   /** The band around a line box (or a point), at least `MIN_BAND_LINES` lines of `lineOf` thick, along the text's own lines. */
