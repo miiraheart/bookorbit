@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -95,10 +96,11 @@ describe('GeneratedBookFileService', () => {
       updateFileStateAfterMetadataWrite: vi.fn().mockResolvedValue(undefined),
     };
     const fileLocks = { withLock: vi.fn((_path: string, fn: () => Promise<unknown>) => fn()) };
+    const libraries = { verifyAccess: vi.fn().mockResolvedValue(undefined), verifyAccessLevel: vi.fn().mockResolvedValue(undefined) };
     const service = new GeneratedBookFileService(
       { beginFileWrites: vi.fn().mockResolvedValue(null) } as never,
       repository as never,
-      { verifyAccess: vi.fn().mockResolvedValue(undefined) } as never,
+      libraries as never,
       validator as never,
       { assertWithinRoot: vi.fn().mockResolvedValue(undefined) } as never,
       uploads as never,
@@ -106,7 +108,7 @@ describe('GeneratedBookFileService', () => {
       fileLocks as never,
       fileWriteRepo as never,
     );
-    return { service, folder, uploads, fileWriteRepo, fileLocks, repository };
+    return { service, folder, uploads, fileWriteRepo, fileLocks, repository, libraries };
   }
 
   it('copies the file into the book folder and registers it without any upload size limit', async () => {
@@ -127,6 +129,28 @@ describe('GeneratedBookFileService', () => {
     expect(uploads.registerBookFile).toHaveBeenCalledWith(
       expect.objectContaining({ bookId: 12, destination: join(folder, 'novel.readaloud.epub'), format: 'epub', fileHash: expect.any(String) }),
     );
+  });
+
+  it('writes a file that needs edit access only for someone who still has it, checked under the book lock', async () => {
+    const { service, folder, uploads, libraries, fileLocks } = makeService(null);
+    await import('node:fs/promises').then((fs) => fs.mkdir(folder, { recursive: true }));
+    libraries.verifyAccessLevel.mockImplementation(() => {
+      expect(fileLocks.withLock).toHaveBeenCalled();
+      return Promise.reject(new ForbiddenException('You do not have editor access to this library'));
+    });
+    const add = {
+      bookId: 12,
+      sourcePath: source,
+      partialKey: 'abc',
+      maxBytes: 1e12,
+      user: USER,
+      filename: 'novel.readaloud.epub',
+      access: 'editor' as const,
+    };
+    await expect(service.addFile(add)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(libraries.verifyAccessLevel).toHaveBeenCalledWith(USER, expect.any(Number), 'editor');
+    expect(uploads.registerBookFile).not.toHaveBeenCalled();
+    expect(await readdir(folder)).toEqual([]);
   });
 
   it('never overwrites: a taken name gets a numbered sibling', async () => {

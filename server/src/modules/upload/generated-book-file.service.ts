@@ -6,6 +6,8 @@ import { link, lstat, open, readdir, rename, rm, stat, statfs, unlink } from 'no
 import { basename, dirname, extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
+import type { AccessLevel } from '@bookorbit/types';
+
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { FileLockService, bookOperationLockKey } from '../file-write/file-lock.service';
@@ -72,6 +74,8 @@ export type GeneratedFileSource = {
   partialKey: string;
   maxBytes: number;
   user: RequestUser;
+  /** The library access the writer must hold when the file is written; a viewer by default. */
+  access?: Extract<AccessLevel, 'viewer' | 'editor'>;
 };
 
 /**
@@ -116,7 +120,7 @@ export class GeneratedBookFileService {
     event: string,
     startedAt: number,
   ): Promise<{ fileId: number; reused: boolean }> {
-    const book = await this.loadBook(source.bookId, source.user);
+    const book = await this.loadBook(source.bookId, source.user, source.access ?? 'viewer');
     using _write = libraryFilePolicy.beginWrite(book.libraryId, book.readOnly);
     const filename = fitGeneratedFilename(this.validator.sanitizeFilename(source.filename));
     const format = this.assertAllowed(book, filename);
@@ -204,7 +208,7 @@ export class GeneratedBookFileService {
   }
 
   private async replaceFileLocked(source: GeneratedFileSource & { fileId: number }, event: string, startedAt: number): Promise<{ fileId: number }> {
-    const book = await this.loadBook(source.bookId, source.user);
+    const book = await this.loadBook(source.bookId, source.user, source.access ?? 'viewer');
     using _write = libraryFilePolicy.beginWrite(book.libraryId, book.readOnly);
     const target = await this.loadTarget(source.bookId, source.fileId);
     const folder = dirname(target.absolutePath);
@@ -252,10 +256,11 @@ export class GeneratedBookFileService {
     }
   }
 
-  private async loadBook(bookId: number, user: RequestUser) {
+  private async loadBook(bookId: number, user: RequestUser, access: Extract<AccessLevel, 'viewer' | 'editor'>) {
     const book = await this.repository.findBookPlacement(bookId);
     if (!book) throw new NotFoundException(`Book ${bookId} not found`);
-    await this.libraryService.verifyAccess(user, book.libraryId);
+    if (access === 'viewer') await this.libraryService.verifyAccess(user, book.libraryId);
+    else await this.libraryService.verifyAccessLevel(user, book.libraryId, access);
     if (book.organizationMode === 'book_per_file') {
       throw new GeneratedFileError('not_allowed', 'Single-file libraries cannot hold more than one file per book');
     }

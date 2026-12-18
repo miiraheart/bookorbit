@@ -355,8 +355,7 @@ export class ReadAloudService {
 
   /** Starts publishing in the background: copying a large audiobook can outlast an HTTP request. */
   async publish(jobId: string, user: RequestUser, force = false): Promise<ReadAloudJob> {
-    const current = await this.findManageable(jobId, user);
-    await this.books.verifyBookAccess(current.bookId, user, 'editor');
+    const current = await this.findChangeable(jobId, user);
     await this.pairedEpub?.assertPublishable(current, force);
     const row = await this.jobs.claimForPublishing(jobId);
     if (!row) throw new ConflictException('This read-aloud job is not awaiting review');
@@ -376,7 +375,7 @@ export class ReadAloudService {
   }
 
   async retryJob(jobId: string, user: RequestUser): Promise<ReadAloudJobRow> {
-    await this.findManageable(jobId, user);
+    await this.findChangeable(jobId, user);
     const row = await this.jobs.retry(jobId);
     if (!row) throw new ConflictException('This job cannot be retried; start a new one instead');
     await this.activity.record(jobId, 'info', 'queued', 'retry_requested');
@@ -385,7 +384,7 @@ export class ReadAloudService {
   }
 
   async resync(jobId: string, dto: ResyncReadAloudJobDto, user: RequestUser): Promise<ReadAloudJob> {
-    await this.findManageable(jobId, user);
+    await this.findChangeable(jobId, user);
     const decisions: ReadAloudDecisions = { chapters: dto.decisions.chapters, audio: dto.decisions.audio ?? [] };
     const row = await this.jobs.resync(jobId, decisions, 'aligning');
     if (!row) throw new ConflictException('Only a job awaiting review can be re-synced');
@@ -496,6 +495,9 @@ export class ReadAloudService {
     if (!user || !user.active) throw new ReadAloudJobError('source_missing', 'The requesting account is no longer active');
     if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryGenerateReadAloud)) {
       throw new ReadAloudJobError('source_missing', 'The requesting account no longer has read-aloud permission');
+    }
+    if (user.permissions.includes(Permission.DemoRestricted)) {
+      throw new ReadAloudJobError('source_missing', 'The requesting account is now a demo account');
     }
     await this.books.verifyBookAccess(row.bookId, user, 'editor').catch((error: unknown) => {
       // A denial is permanent for this job; an HTTP exception would otherwise read as a retryable unknown failure.
@@ -667,6 +669,13 @@ export class ReadAloudService {
   private async findManageable(jobId: string, user: RequestUser): Promise<ReadAloudJobRow> {
     const row = await this.findAccessible(jobId, user);
     if (!canManageReadAloudJob(row, user as ReadAloudViewer)) throw new ForbiddenException('Only the person who started this job can change it');
+    return row;
+  }
+
+  /** A job whose next step writes into the book's folder: only its requester, and only while they may change the book. */
+  private async findChangeable(jobId: string, user: RequestUser): Promise<ReadAloudJobRow> {
+    const row = await this.findManageable(jobId, user);
+    await this.books.verifyBookAccess(row.bookId, user, 'editor');
     return row;
   }
 
