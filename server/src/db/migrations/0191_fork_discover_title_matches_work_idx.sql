@@ -1,0 +1,1 @@
+CREATE INDEX "discover_title_matches_work_idx" ON "discover_title_matches" USING btree ("work_id") WHERE "discover_title_matches"."work_id" is not null;

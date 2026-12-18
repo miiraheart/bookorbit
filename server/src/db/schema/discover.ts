@@ -1,4 +1,5 @@
 import { boolean, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
 
 /** One outside book shown on the Discover page, shared by every feed that lists it. Ownership is never stored: it depends on the viewer. */
@@ -110,13 +111,21 @@ export const discoverBookDetails = pgTable('discover_book_details', {
  * A prize winner read by title and author (from Wikipedia), matched once to a Goodreads book. A null
  * Goodreads id means no match was found; it is looked for again after a while.
  */
-export const discoverTitleMatches = pgTable('discover_title_matches', {
-  key: varchar('key', { length: 300 }).primaryKey(),
-  goodreadsId: varchar('goodreads_id', { length: 64 }),
-  /** The Goodreads work the matched edition belongs to, when the answer gave it. */
-  workId: varchar('work_id', { length: 32 }),
-  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const discoverTitleMatches = pgTable(
+  'discover_title_matches',
+  {
+    key: varchar('key', { length: 300 }).primaryKey(),
+    goodreadsId: varchar('goodreads_id', { length: 64 }),
+    /** The Goodreads work the matched edition belongs to, when the answer gave it. */
+    workId: varchar('work_id', { length: 32 }),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('discover_title_matches_work_idx')
+      .on(t.workId)
+      .where(sql`${t.workId} is not null`),
+  ],
+);
 
 /** What a French source said about one of its books (a nooSFere book page), read once and kept. */
 export const discoverSourceCache = pgTable('discover_source_cache', {
