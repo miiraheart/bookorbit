@@ -38,6 +38,14 @@ describe('bulk request payloads', () => {
     })
   })
 
+  it('leaves out a Goodreads cover that is not an http or https address, so one bad row never refuses the batch', () => {
+    const row = (coverUrl: string) => ({ key: '9', goodreadsId: '9', title: 'Dune', authors: ['Frank Herbert'], coverUrl }) as GoodreadsShelfItem
+    expect(goodreadsItemPayload(row('/assets/nophoto.png'), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row('data:image/png;base64,AAAA'), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row('not a url'), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row('http://img/d.jpg'), null)).toMatchObject({ coverUrl: 'http://img/d.jpg' })
+  })
+
   it('asks for a library book from that book, with a whole series position only', () => {
     expect(
       libraryBookPayload({
