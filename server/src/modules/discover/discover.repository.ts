@@ -180,7 +180,7 @@ export class DiscoverRepository {
               language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
-              frIsbn13: sql`coalesce(${discoverItems.frIsbn13}, excluded.fr_isbn13)`,
+              frIsbn13: sql`coalesce(excluded.fr_isbn13, ${discoverItems.frIsbn13})`,
               updatedAt: now,
             },
           })

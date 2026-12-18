@@ -140,6 +140,18 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     expect(covers).not.toContain('https://img/4.jpg');
   });
 
+  it('keeps the ISBN a store lists a title-only book under now, and never clears it for a listing without one', async () => {
+    const titleBook = (isbn13: string | null) => book(60, { goodreadsId: `${run}-t60`, source: 'title', isbn13 });
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000001'), tab: 'all', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000002'), tab: 'all', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook(null), tab: 'all', rank: 1, award: null }]));
+    const [row] = await db
+      .select()
+      .from(schema.discoverItems)
+      .where(eq(schema.discoverItems.sourceId, `${run}-t60`));
+    expect(row?.frIsbn13).toBe('9782000000002');
+  });
+
   it('keeps a failed feed rows and its last success, and records the error', async () => {
     await repo.replaceFeed(feed('flaky', [{ book: book(6), tab: 'romance', rank: 1, award: null }]));
     const [before] = await db
