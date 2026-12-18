@@ -280,10 +280,10 @@ describe('DiscoverService', () => {
   });
 
   it('adds the level rows to a French page only, with her level settings', async () => {
-    const { pages, levels } = setup({ preferences: { levels: { min: 'A2', max: 'B1', maxUnknownPerPage: 12 } } });
+    const { pages, levels } = setup({ preferences: { levels: { min: 'B1+', max: 'C1', maxUnknownPerPage: 12 } } });
     expect((await pages.page(user, 'fantasy', 'all')).levels).toBeNull();
     const french = await pages.page(user, 'fantasy', 'fr');
     expect(french.levels).toMatchObject({ empty: true });
-    expect(levels.rows).toHaveBeenCalledWith(user, 'fantasy', { min: 'A2', max: 'B1', maxUnknownPerPage: 12 });
+    expect(levels.rows).toHaveBeenCalledWith(user, 'fantasy', { min: 'B1+', max: 'C1', maxUnknownPerPage: 12 });
   });
 });

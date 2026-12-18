@@ -78,6 +78,8 @@ describe('Measured reading levels', () => {
 
   it('keeps her level settings sane, steps one level up, and maps genres to tabs', () => {
     expect(normalizeLevels(null)).toEqual({ min: 'B1', max: 'B2', maxUnknownPerPage: null });
+    expect(normalizeLevels({ min: 'A1', max: 'A2+', maxUnknownPerPage: 4 })).toEqual({ min: 'B1', max: 'B2', maxUnknownPerPage: 4 });
+    expect(normalizeLevels({ min: 'A2', max: 'B1' })).toEqual({ min: 'B1', max: 'B1', maxUnknownPerPage: null });
     expect(normalizeLevels({ min: 'C1', max: 'A2', maxUnknownPerPage: -3 })).toEqual({ min: 'C1', max: 'C1', maxUnknownPerPage: null });
     expect(stepUpLevels({ min: 'B1', max: 'B2', maxUnknownPerPage: null })).toEqual(['B2+', 'C1']);
     expect(stepUpLevels({ min: 'C1', max: 'C1+', maxUnknownPerPage: null })).toEqual(['C2']);

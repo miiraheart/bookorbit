@@ -9,7 +9,7 @@ import {
   type DiscoverShelfKey,
   type DiscoverShelfPreferences,
 } from '@bookorbit/types';
-import { isCefr, levelIndex, normalizeLevels } from './discover-levels';
+import { isOfferedLevel, levelIndex, normalizeLevels } from './discover-levels';
 
 /** At most `limit` uses per user in any `windowMs`. Only uses that are taken count, so a refused one costs nothing. */
 export class UserRateLimiter {
@@ -76,11 +76,11 @@ function checkLevels(value: unknown): unknown {
   const levels = (value ?? {}) as Record<string, unknown>;
   const unknown = levels.maxUnknownPerPage;
   const ok =
-    isCefr(levels.min) &&
-    isCefr(levels.max) &&
+    isOfferedLevel(levels.min) &&
+    isOfferedLevel(levels.max) &&
     levelIndex(levels.min) <= levelIndex(levels.max) &&
     (unknown === null || (typeof unknown === 'number' && Number.isFinite(unknown) && unknown >= 0 && unknown <= 500));
-  if (!ok) throw new BadRequestException('levels must give a CEFR min and max in order, and at most 500 unknown words a page or none');
+  if (!ok) throw new BadRequestException('levels must give a CEFR min and max from B1 up, in order, and at most 500 unknown words a page or none');
   return value;
 }
 

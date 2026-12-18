@@ -1,4 +1,4 @@
-import { CEFR_LEVELS, type CefrLevel, type DiscoverGenreTab, type DiscoverLevelSettings } from '@bookorbit/types';
+import { CEFR_LEVELS, CEFR_OFFERED_LEVELS, type CefrLevel, type DiscoverGenreTab, type DiscoverLevelSettings } from '@bookorbit/types';
 
 export const DEFAULT_LEVELS: DiscoverLevelSettings = { min: 'B1', max: 'B2', maxUnknownPerPage: null };
 
@@ -22,6 +22,11 @@ export function isCefr(value: unknown): value is CefrLevel {
   return typeof value === 'string' && (CEFR_LEVELS as readonly string[]).includes(value);
 }
 
+/** A level she may choose: B1 and above, never A1 or A2. */
+export function isOfferedLevel(value: unknown): value is CefrLevel {
+  return isCefr(value) && CEFR_OFFERED_LEVELS.includes(value);
+}
+
 /** The levels of "One step up": the two just above her range (B2+ and C1 above the default B1 to B2). */
 export function stepUpLevels(settings: DiscoverLevelSettings): CefrLevel[] {
   const above = levelIndex(settings.max) + 1;
@@ -31,9 +36,9 @@ export function stepUpLevels(settings: DiscoverLevelSettings): CefrLevel[] {
 /** Stored or saved level settings made whole; anything malformed falls back to the default. */
 export function normalizeLevels(value: unknown): DiscoverLevelSettings {
   const stored = (value ?? {}) as Partial<Record<keyof DiscoverLevelSettings, unknown>>;
-  const min = isCefr(stored.min) ? stored.min : DEFAULT_LEVELS.min;
+  const min = isOfferedLevel(stored.min) ? stored.min : DEFAULT_LEVELS.min;
   const max =
-    isCefr(stored.max) && levelIndex(stored.max) >= levelIndex(min)
+    isOfferedLevel(stored.max) && levelIndex(stored.max) >= levelIndex(min)
       ? stored.max
       : levelIndex(DEFAULT_LEVELS.max) >= levelIndex(min)
         ? DEFAULT_LEVELS.max
