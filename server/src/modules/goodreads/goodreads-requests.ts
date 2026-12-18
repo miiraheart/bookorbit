@@ -16,15 +16,19 @@ export interface RequestRow {
   selfServe?: boolean;
 }
 
-/** Rows newest first: the first one seen per book and kind wins. A retired comic request stands for the ebook. */
-export function groupRequests(rows: readonly RequestRow[]): Map<string, GoodreadsRequests> {
+/** Rows newest first: the first one seen per book and kind wins. A retired comic request stands for the ebook. Books are told apart by `keyOf`, the provider id by default. */
+export function groupRequests<Row extends RequestRow>(
+  rows: readonly Row[],
+  keyOf: (row: Row) => string | null = (row) => row.providerId,
+): Map<string, GoodreadsRequests> {
   const found = new Map<string, GoodreadsRequests>();
   for (const row of rows) {
-    if (!row.providerId) continue;
+    const key = keyOf(row);
+    if (!key) continue;
     const kind = isBookRequestMediaKind(row.mediaKind) ? row.mediaKind : 'ebook';
-    const entry = found.get(row.providerId) ?? {};
+    const entry = found.get(key) ?? {};
     entry[kind] ??= { id: row.id, status: row.status as BookRequestStatus, ...(row.selfServe ? { selfServe: true } : {}) };
-    found.set(row.providerId, entry);
+    found.set(key, entry);
   }
   return found;
 }

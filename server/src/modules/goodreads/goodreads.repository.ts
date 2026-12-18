@@ -56,4 +56,22 @@ export class GoodreadsRepository {
       .orderBy(desc(schema.bookRequests.id));
     return groupRequests(rows);
   }
+
+  /** The newest request per ISBN and media kind this user made, from any page: how a book no provider knows is asked for. */
+  async findIsbnRequests(userId: number, isbns: string[]): Promise<Map<string, GoodreadsRequests>> {
+    if (isbns.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: schema.bookRequests.id,
+        status: schema.bookRequests.status,
+        providerId: schema.bookRequests.providerId,
+        isbn13: schema.bookRequests.isbn13,
+        mediaKind: schema.bookRequests.mediaKind,
+        selfServe: schema.bookRequests.selfServe,
+      })
+      .from(schema.bookRequests)
+      .where(and(eq(schema.bookRequests.userId, userId), inArray(schema.bookRequests.isbn13, isbns)))
+      .orderBy(desc(schema.bookRequests.id));
+    return groupRequests(rows, (row) => row.isbn13);
+  }
 }

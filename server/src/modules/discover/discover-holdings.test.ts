@@ -163,7 +163,12 @@ describe('Ownership on the page', () => {
     const service = new DiscoverItemsService(
       { entriesOfItems: () => Promise.resolve([]) } as unknown as DiscoverRepository,
       { all: () => Promise.resolve([]) } as unknown as DiscoverListsRepository,
-      { findSnapshot: () => Promise.resolve(null), findRequests: () => Promise.resolve(new Map()) } as unknown as GoodreadsRepository,
+      {
+        findSnapshot: () => Promise.resolve(null),
+        findRequests: () => Promise.resolve(new Map()),
+        findIsbnRequests: (...[, isbns]: [number, string[]]) =>
+          Promise.resolve(new Map(isbns.map((isbn) => [isbn, { ebook: { id: 70, status: 'declined' } }]))),
+      } as unknown as GoodreadsRepository,
       { checkAvailability: availability } as unknown as BookRequestService,
       {
         findCardsByIds: (_: unknown, ids: number[]) => Promise.resolve(ids.filter((id) => visible.includes(id)).map((id) => ({ id }))),
@@ -198,7 +203,7 @@ describe('Ownership on the page', () => {
     expect(item).toMatchObject({ bookIds: [9001], holdings: { formats: ['M4B'], ebook: false, audiobook: true } });
   });
 
-  it('asks about a store book with no Goodreads book by its ISBN alone, so its request shows; a title-only winner is not asked about', async () => {
+  it('asks about a store book with no Goodreads book by its ISBN alone, so its requests show, closed ones too; a title-only winner is not asked about', async () => {
     const apple = discoverEntry({
       id: 2,
       goodreadsId: 't:abc',
@@ -217,7 +222,7 @@ describe('Ownership on the page', () => {
     expect(page.toItem({ item: apple.item, entry: apple, rank: 1, movement: null })).toMatchObject({
       isbn13: '9782017349563',
       providerKey: null,
-      requests: { audiobook: { id: 77, status: 'pending' } },
+      requests: { ebook: { id: 70, status: 'declined' }, audiobook: { id: 77, status: 'pending' } },
     });
   });
 });
