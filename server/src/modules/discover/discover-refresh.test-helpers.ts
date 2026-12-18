@@ -217,7 +217,7 @@ export function setup(
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, stored: sources, clock: () => clock };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, french, stored: sources, clock: () => clock };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */
