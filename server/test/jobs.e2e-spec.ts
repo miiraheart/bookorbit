@@ -438,6 +438,20 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
     expect(all.get(`storygraph-sync:${storygraphPaused}`)).toMatchObject({ status: 'paused', reason: 'bot-check' });
   });
 
+  it('pages the queue by cursor without skipping or repeating a StoryGraph sync', async () => {
+    const whole = (await list(settingsAdmin, 'queue', '&scope=everyone&limit=100')).body.items.map((item) => item.id);
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await list(settingsAdmin, 'queue', `&scope=everyone&limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+      expect(page.status).toBe(200);
+      paged.push(...page.body.items.map((item) => item.id));
+      cursor = page.body.next;
+    } while (cursor);
+    expect(paged).toEqual(whole);
+    expect(paged.indexOf(`storygraph-sync:${storygraphRunning}`)).toBeLessThan(paged.indexOf(`storygraph-sync:${storygraphPaused}`));
+  });
+
   it('names the types and scopes each viewer has beside the counts', async () => {
     const editorList = (await list(editor, 'queue', '&counts=1')).body;
     expect(editorList.types).toEqual(['chapter-edit', 'chapter-lookup', 'bulk-run']);

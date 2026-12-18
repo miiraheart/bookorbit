@@ -61,7 +61,7 @@ describe('StoryGraph sync run queries (e2e)', { timeout: 60_000 }, () => {
     const paused = await repo.pauseRun(run.id, retryAt, { synced: 3, skipped: 1, failed: 0 });
     expect(paused).toMatchObject({ id: run.id, status: 'paused', processedBooks: 4 });
     expect(paused!.retryAt?.getTime()).toBe(retryAt.getTime());
-    expect(await repo.pausedUserIds()).toContain(id);
+    expect(await repo.pausedRuns()).toContainEqual({ id: run.id, userId: id });
 
     const resumed = await repo.start(id, 'retry', 6);
     expect(resumed).toMatchObject({ joined: false, run: { id: run.id, status: 'running', totalBooks: 6, retryAt: null } });
@@ -75,7 +75,8 @@ describe('StoryGraph sync run queries (e2e)', { timeout: 60_000 }, () => {
     const paused = await repo.pause(id, new Date(Date.now() + 60_000));
     expect(paused).toMatchObject({ status: 'paused', trigger: 'auto' });
 
-    expect(await repo.cancelPaused(id, 'not-connected')).toMatchObject({ id: paused.id, status: 'cancelled', errorCode: 'not-connected' });
+    expect(await repo.cancelPaused(paused.id + 1_000_000, 'not-connected')).toBeNull();
+    expect(await repo.cancelPaused(paused.id, 'not-connected')).toMatchObject({ id: paused.id, status: 'cancelled', errorCode: 'not-connected' });
   });
 
   it('never reopens a run that ended while a resume or a pause was on its way', async () => {

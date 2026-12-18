@@ -148,16 +148,19 @@ export class StorygraphSyncRunsRepository {
     });
   }
 
-  async pausedUserIds(): Promise<number[]> {
-    const rows = await this.db.select({ userId: storygraphSyncRuns.userId }).from(storygraphSyncRuns).where(eq(storygraphSyncRuns.status, 'paused'));
-    return rows.map((row) => row.userId);
+  async pausedRuns(): Promise<Array<{ id: number; userId: number }>> {
+    return await this.db
+      .select({ id: storygraphSyncRuns.id, userId: storygraphSyncRuns.userId })
+      .from(storygraphSyncRuns)
+      .where(eq(storygraphSyncRuns.status, 'paused'));
   }
 
-  async cancelPaused(userId: number, errorCode: string): Promise<StorygraphSyncRun | null> {
+  /** Cancels this paused run, never another the account opened since it was listed. */
+  async cancelPaused(id: number, errorCode: string): Promise<StorygraphSyncRun | null> {
     const [row] = await this.db
       .update(storygraphSyncRuns)
       .set({ status: 'cancelled', errorCode, finishedAt: new Date(), retryAt: null })
-      .where(and(eq(storygraphSyncRuns.userId, userId), eq(storygraphSyncRuns.status, 'paused')))
+      .where(and(eq(storygraphSyncRuns.id, id), eq(storygraphSyncRuns.status, 'paused')))
       .returning();
     return row ?? null;
   }
