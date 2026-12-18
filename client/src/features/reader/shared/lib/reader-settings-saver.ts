@@ -47,9 +47,19 @@ function reportFailure() {
   toast.error(i18n.global.t('reader.toast.settingsSaveFailed'))
 }
 
-/** When a change is made, on the server's clock once it is known. */
+/** The last time given out on each clock, so two changes made in one millisecond keep their order. */
+const lastStamp = { device: -Infinity, server: -Infinity }
+
+/**
+ * When a change is made, on the server's clock once it is known. Each time is later than the one
+ * before it from this tab: a reset and a change made right after it in the same millisecond would
+ * otherwise tie, and a tie goes to the reset.
+ */
 function stamp(): { at: number; serverClock?: true } {
-  const { at, onDevice } = serverNow()
+  const { at: now, onDevice } = serverNow()
+  const clock = onDevice ? 'device' : 'server'
+  const at = Math.max(now, lastStamp[clock] + 1)
+  lastStamp[clock] = at
   return onDevice ? { at } : { at, serverClock: true }
 }
 
@@ -219,6 +229,8 @@ export function resetReaderSettingsSavers(): void {
   sweptPrefixes.clear()
   failureShown = false
   forgetServerTime()
+  lastStamp.device = -Infinity
+  lastStamp.server = -Infinity
 }
 
 if (typeof window !== 'undefined') {
