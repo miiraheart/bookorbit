@@ -5,14 +5,28 @@ import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwor
 // updates (a chapter title, a position) must not show on the controls of the one playing now.
 let owner: symbol | null = null
 
-type MediaHandlers = { play: () => void; pause: () => void; previoustrack: () => void; nexttrack: () => void; stop: () => void }
+/** The book a player shows on the lock screen. */
+export type MediaSessionBook = Pick<TtsCurrentBook, 'title' | 'author' | 'coverUrl'>
+
+type Action = () => void
+/** What a player answers on the lock screen; an action it does not have is cleared, never inherited. */
+type MediaHandlers = {
+  play: Action
+  pause: Action
+  previoustrack: Action
+  nexttrack: Action
+  stop?: Action
+  seekbackward?: Action
+  seekforward?: Action
+}
+const ACTIONS = ['play', 'pause', 'previoustrack', 'nexttrack', 'stop', 'seekbackward', 'seekforward'] as const
 
 export function useTtsMediaSession() {
   const me = Symbol('media-session-user')
   let artworkUrl: string | null = null
   let metadataRevision = 0
   const owns = () => owner === null || owner === me
-  let shown: { book: TtsCurrentBook; chapterTitle: string | null } | null = null
+  let shown: { book: MediaSessionBook; chapterTitle: string | null } | null = null
   let actions: MediaHandlers | null = null
 
   function releaseArtwork() {
@@ -30,20 +44,30 @@ export function useTtsMediaSession() {
   }
 
   /** Takes over the media session for this player, with the book as its title. */
-  function setMetadata(book: TtsCurrentBook) {
+  function setMetadata(book: MediaSessionBook) {
     if (!('mediaSession' in navigator)) return
     claim()
     publishMetadata(book, null)
   }
 
   /** Shows the chapter being heard; kept for later while another player owns the media session. */
-  function updateMetadata(book: TtsCurrentBook, chapterTitle: string | null) {
+  function updateMetadata(book: MediaSessionBook, chapterTitle: string | null) {
     if (!('mediaSession' in navigator)) return
     if (owner !== me) shown = { book, chapterTitle }
     else publishMetadata(book, chapterTitle)
   }
 
-  function publishMetadata(book: TtsCurrentBook, chapterTitle: string | null) {
+  /**
+   * Shows the book at once when no other player holds the media session; otherwise keeps it for when this
+   * player starts playing, so opening a player never takes the lock screen from one that is playing.
+   */
+  function offerMetadata(book: MediaSessionBook) {
+    if (!('mediaSession' in navigator)) return
+    if (owner === null || owner === me) setMetadata(book)
+    else shown = { book, chapterTitle: null }
+  }
+
+  function publishMetadata(book: MediaSessionBook, chapterTitle: string | null) {
     shown = { book, chapterTitle }
     releaseArtwork()
     const revision = metadataRevision
@@ -99,18 +123,23 @@ export function useTtsMediaSession() {
     }
   }
 
+  /** Keeps this player's actions; they go on the lock screen now only if no other player holds it. */
   function registerHandlers(handlers: MediaHandlers) {
     if (!('mediaSession' in navigator)) return
     actions = handlers
-    applyHandlers(handlers)
+    if (owns()) applyHandlers(handlers)
   }
 
   function applyHandlers(handlers: MediaHandlers) {
-    navigator.mediaSession.setActionHandler('play', handlers.play)
-    navigator.mediaSession.setActionHandler('pause', handlers.pause)
-    navigator.mediaSession.setActionHandler('previoustrack', handlers.previoustrack)
-    navigator.mediaSession.setActionHandler('nexttrack', handlers.nexttrack)
-    navigator.mediaSession.setActionHandler('stop', handlers.stop)
+    for (const action of ACTIONS) setAction(action, handlers[action] ?? null)
+  }
+
+  function setAction(action: MediaSessionAction, handler: Action | null) {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler)
+    } catch {
+      // A browser that does not know an action (seeking on some) refuses it; the others still apply.
+    }
   }
 
   function clearHandlers() {
@@ -120,15 +149,12 @@ export function useTtsMediaSession() {
     releaseArtwork()
     if (!owns()) return
     owner = null
-    navigator.mediaSession.setActionHandler('play', null)
-    navigator.mediaSession.setActionHandler('pause', null)
-    navigator.mediaSession.setActionHandler('previoustrack', null)
-    navigator.mediaSession.setActionHandler('nexttrack', null)
-    navigator.mediaSession.setActionHandler('stop', null)
+    for (const action of ACTIONS) setAction(action, null)
   }
 
   return {
     setMetadata,
+    offerMetadata,
     updateMetadata,
     setPlaybackState,
     setPositionState,

@@ -100,7 +100,7 @@ describe('useMediaOverlay session', () => {
     mo.dispatchEvent(new CustomEvent('statechange', { detail: { state: 'playing' } }))
     expect(session.metadata?.title).toBe('Chapter one')
     expect(session.playbackState).toBe('playing')
-    expect(session.setActionHandler).toHaveBeenLastCalledWith('stop', expect.any(Function))
+    expect(session.setActionHandler.mock.calls.filter(([action]) => action === 'stop').at(-1)?.[1]).toEqual(expect.any(Function))
     expect(session.setActionHandler.mock.calls.filter(([action, handler]) => action === 'play' && handler === ttsPlay)).toHaveLength(1)
 
     tts.setPlaybackState('playing')
