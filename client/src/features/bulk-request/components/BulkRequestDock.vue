@@ -4,6 +4,7 @@ import type { BulkSelection } from '../composables/useBulkSelection'
 import { useBulkRequestRun } from '../composables/useBulkRequestRun'
 import BulkRequestBar from './BulkRequestBar.vue'
 import BulkResultSheet from './BulkResultSheet.vue'
+import BulkRequestConfirm from './BulkRequestConfirm.vue'
 
 /**
  * Select mode's bar and the result sheet for one page. `pageItems` are the payloads of every book
@@ -33,6 +34,13 @@ function handleClear() {
 function handleClose() {
   run.close()
 }
+function handleConfirmSend() {
+  run.confirm()
+}
+
+function handleCancelSend() {
+  run.cancel()
+}
 </script>
 
 <template>
@@ -47,4 +55,5 @@ function handleClose() {
     @run="handleRun"
   />
   <BulkResultSheet :batch="run.batch.value" :open="run.open.value" @close="handleClose" />
+  <BulkRequestConfirm :confirmation="run.confirming.value" @confirm="handleConfirmSend" @cancel="handleCancelSend" />
 </template>

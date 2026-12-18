@@ -7,6 +7,7 @@ import { useBulkRequestRun } from '../composables/useBulkRequestRun'
 import { useGetCompleteAccess } from '../composables/useGetCompleteAccess'
 import { BULK_REQUEST_MESSAGE_ROOT } from '../i18n'
 import BulkResultSheet from './BulkResultSheet.vue'
+import BulkRequestConfirm from './BulkRequestConfirm.vue'
 
 /**
  * "Get complete" for one book: whichever of its ebook and audiobook is missing is requested, and
@@ -23,6 +24,13 @@ function handleClick() {
 
 function handleClose() {
   run.close()
+}
+function handleConfirmSend() {
+  run.confirm()
+}
+
+function handleCancelSend() {
+  run.cancel()
 }
 </script>
 
@@ -41,4 +49,5 @@ function handleClose() {
     {{ run.sending.value ? t(`${BULK_REQUEST_MESSAGE_ROOT}.getComplete.busy`) : t(`${BULK_REQUEST_MESSAGE_ROOT}.getComplete.action`) }}
   </Button>
   <BulkResultSheet :batch="run.batch.value" :open="run.open.value" @close="handleClose" />
+  <BulkRequestConfirm :confirmation="run.confirming.value" @confirm="handleConfirmSend" @cancel="handleCancelSend" />
 </template>
