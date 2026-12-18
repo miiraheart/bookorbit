@@ -104,6 +104,6 @@ describe('a complete book whose audiobook is already paired with another ebook',
 
   it('says the existing pair is kept and where to change it, in English and French', async () => {
     expect(await reasonText('en')).toContain('the audiobook is already paired with another ebook, and that pair is kept')
-    expect(await reasonText('fr')).toContain('le livre audio est déjà associé à un autre ebook, et cette association est gardée')
+    expect(await reasonText('fr')).toContain('le livre audio est déjà associé à un autre livre numérique, et cette association est gardée')
   })
 })
