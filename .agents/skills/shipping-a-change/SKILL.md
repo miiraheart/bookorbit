@@ -5,14 +5,14 @@ description: Use when a change is ready to leave your machine - opening a pull r
 
 # From a finished change to live
 
-The live branch is `audibox/3.12.0`. Nothing reaches it except through a pull request, and nothing goes live except a commit the gate passed.
+The live branch is the one `LIVE_BRANCH` names in `scripts/fork/host/live-branch.sh`, the only place it is written. Nothing reaches it except through a pull request, and nothing goes live except a commit the gate passed.
 
 ## 1. Pull request
 
 - One branch per change, cut from the live branch, kept short. A change is one finished slice: small enough to review, complete from the screen to the job.
 - `bash scripts/fork/gate.sh` passes locally or on the server before the pull request is opened.
 - Scan what will be pushed for private strings (the server's host names, home paths, keys). The fork is public.
-- Open the pull request into `audibox/3.12.0`. Its description says what changed, how it was verified (the `verifying-changes` report) and carries the screenshots.
+- Open the pull request into the live branch. Its description says what changed, how it was verified (the `verifying-changes` report) and carries the screenshots.
 - The "Fork gate" check and the review bot run on it. Read every finding. Fix it, or answer it with the reason it does not apply. Never dismiss one unread.
 
 ## 2. Merge
@@ -22,7 +22,7 @@ The live branch is `audibox/3.12.0`. Nothing reaches it except through a pull re
 
 ## 3. Build and deploy, on the server
 
-The commands live in `scripts/fork/host` and are installed on the server's path:
+The commands live in `scripts/fork/host` and are installed on the server's path. Two files of that folder are installed beside the gate logs instead, in the fork folder: `heavy.sh` and `live-branch.sh`, which names the live branch and the live image tag for every command. A new release line changes that one file and installs it; the gate fails if either name is written anywhere else:
 
 - `bookorbit-gate <worktree | commit>`: runs the gate on that commit in a container that sees only a copy of the commit and its own step logs, and writes the verdict to the gate logs. It runs `gate.sh` and reads `scripts/fork/known-upstream-failures.txt` from the live branch on GitHub, never from the judged commit, so a change to either counts once it is merged (and, when it needs a new `bookorbit-gate`, once that copy is installed). Each listed test has a mode: `skip` (this runner does not run it) or `rerun` (this runner lets it fail only when it passes one of three reruns). Only this runner may skip or waive, only while the file is the one of the upstream tag, and every run prints what it skipped (`[SKIPPED]`, with the reason) or waived (`[LISTED]`). The pull request runner runs every listed test and waives nothing.
 - `bookorbit-build <worktree | commit> <tag>`: builds the image from the commit as git stores it, only for a commit with a gate pass, and labels the image with that commit.

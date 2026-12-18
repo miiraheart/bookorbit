@@ -5,7 +5,7 @@ set -u
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
-LIVE_BRANCH=audibox/3.12.0
+. "$FORK_HOME/live-branch.sh" || { echo "no $FORK_HOME/live-branch.sh: install it from scripts/fork/host"; exit 2; }
 img=$(docker inspect bookorbit --format '{{.Image}}' 2>/dev/null)
 livesha=$(docker image inspect "$img" --format '{{index .Config.Labels "fork.commit"}}' 2>/dev/null)
 [ -n "$livesha" ] || livesha=$(git -C "$REPO" rev-parse "$LIVE_BRANCH")
@@ -17,7 +17,7 @@ echo "last deploy: $(tail -1 "$LOGS/deploys.log" 2>/dev/null | cut -c1-140)"
 [ ! -f "$LOGS/deploy.state" ] || echo "INTERRUPTED DEPLOY of tag $(sed -n 's/^tag=//p' "$LOGS/deploy.state"): run bookorbit-deploy --resume"
 echo
 printf '%-34s %-10s %-7s %-22s %-9s %s\n' BRANCH TIP AHEAD STATE GATE "ON GITHUB"
-for b in $(git -C "$REPO" for-each-ref --format='%(refname:short)' 'refs/heads/port/3.12.0-*' "refs/heads/$LIVE_BRANCH" | sort); do
+for b in $(git -C "$REPO" for-each-ref --format='%(refname:short)' "refs/heads/port/$LIVE_TAG-*" "refs/heads/$LIVE_BRANCH" | sort); do
   tip=$(git -C "$REPO" rev-parse "$b")
   ahead=$(git -C "$REPO" rev-list --count "$livesha..$tip" 2>/dev/null || echo "?")
   if [ "$tip" = "$livesha" ]; then state=live

@@ -23,6 +23,7 @@ step() {
   echo "[$verdict] $name ($(( $(date +%s) - start ))s): $(grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests |Test Files |error|Error|problems|warnings and|✖' | tail -2 | tr '\n' ' ' | cut -c1-200)"
   if [ "$verdict" = FAIL ]; then grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | tail -40; fi
 }
+step "live branch named once"  . bash scripts/fork/check-live-branch.sh
 step "shared types build"      packages/types npx tsc -p tsconfig.json
 step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"

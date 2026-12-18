@@ -18,7 +18,7 @@ FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
 STORE="$FORK_HOME/pnpm-store"
-LIVE_BRANCH=audibox/3.12.0
+. "$FORK_HOME/live-branch.sh" || { echo "no $FORK_HOME/live-branch.sh: install it from scripts/fork/host"; exit 2; }
 TRUSTED="origin/$LIVE_BRANCH"
 if [ -d "$ARG" ]; then
   W=$(cd "$ARG" && pwd)
