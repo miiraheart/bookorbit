@@ -1,0 +1,27 @@
+HTTP/2 200 
+date: Fri, 18 Dec 2026 17:23:43 GMT
+content-type: application/json; charset=utf-8
+cache-control: max-age=0, private, must-revalidate
+etag: W/"95244d99822db2e9207619a567c28b35"
+ratelimit: "Free (JWT)";r=4;t=0, "daily";r=4999;t=23777
+ratelimit-policy: "Free (JWT)";q=60;w=60;burst=5, "daily";q=5000;w=86400
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=63072000; includeSubDomains
+vary: Accept, Origin
+vary: accept-encoding
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-ratelimit-daily-limit: 5000
+x-ratelimit-daily-remaining: 4999
+x-ratelimit-daily-reset: 1797638400
+x-ratelimit-limit: 5
+x-ratelimit-remaining: 4
+x-ratelimit-reset: 1797614623
+x-request-id: e8dbf3ca-9858-4130-9d94-64d078850b9f
+x-runtime: 0.054517
+x-xss-protection: 0
+cf-cache-status: DYNAMIC
+server: cloudflare
+cf-ray: a6bfdb62ec70bbdd-FRA
+
