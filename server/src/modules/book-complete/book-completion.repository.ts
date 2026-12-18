@@ -214,12 +214,15 @@ function landedBook(bookColumn: AnyPgColumn, requestColumn: AnyPgColumn): SQL {
   return sql`coalesce(${bookColumn}, (select r.matched_book_id from book_requests r where r.id = ${requestColumn} and r.status = 'available'))`;
 }
 
-/** For one half: whether the row's half is this one, and whether it could be (this or not known on one side). */
+/**
+ * For one half: whether the row's half is this one, and whether it could be: this one, or its book not
+ * known yet (a request still under way) while the ask names no other request.
+ */
 function halfMatch(requestColumn: AnyPgColumn, book: SQL, half: CompletionHalfIds): { same?: SQL; compatible?: SQL } {
   const same = or(
     half.requestId !== null ? eq(requestColumn, half.requestId) : undefined,
     half.bookId !== null ? sql`${book} = ${half.bookId}` : undefined,
   );
   if (!same) return {};
-  return { same, compatible: or(same, and(isNull(requestColumn), sql`${book} is null`)) };
+  return { same, compatible: or(same, and(sql`${book} is null`, half.requestId !== null ? isNull(requestColumn) : undefined)) };
 }

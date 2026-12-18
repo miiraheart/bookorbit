@@ -193,6 +193,24 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect((await completions.findOpenMatching(owner, again))?.id).toBe(id);
   });
 
+  it('keeps a half whose request is still under way open to its book, but never to another request', async () => {
+    const owner = await user('pending');
+    const shelf = await library();
+    const audiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const ebookRequest = await request(owner, 'ebook', 'searching');
+    const audiobookRequest = await request(owner, 'audiobook', 'downloading');
+    const otherAudiobookRequest = await request(owner, 'audiobook', 'searching');
+    const id = await completions.create({ userId: owner, title: 'Pending', ebookRequestId: ebookRequest, audiobookRequestId: audiobookRequest });
+    const ask = (audiobookHalf: { requestId: number | null; bookId: number | null }) => ({
+      ebook: { requestId: ebookRequest, bookId: null },
+      audiobook: audiobookHalf,
+    });
+
+    expect((await completions.findOpenMatching(owner, ask({ requestId: audiobookRequest, bookId: null })))?.id).toBe(id);
+    expect((await completions.findOpenMatching(owner, ask({ requestId: null, bookId: audiobook })))?.id).toBe(id);
+    expect(await completions.findOpenMatching(owner, ask({ requestId: otherAudiobookRequest, bookId: null }))).toBeNull();
+  });
+
   it('gives up on a complete still under way after a month, and only on that one', async () => {
     const owner = await user('expire');
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
