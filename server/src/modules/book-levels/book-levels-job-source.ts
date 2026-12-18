@@ -21,7 +21,7 @@ import { BookLevelsService } from './book-levels.service';
 /** A failed run stays in Failed for a week. */
 export const BOOK_LEVELS_FAILED_VISIBLE_MS = 7 * 24 * 60 * 60 * 1000;
 const RUN_ID = /^[1-9][0-9]{0,9}$/;
-const SETTINGS_URL = '/settings/discover';
+const SETTINGS_URL = '/settings/account/discover';
 
 export interface BookLevelsJobRow extends SourceRow {
   run: BookLevelRunPageRow;
@@ -68,7 +68,8 @@ export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModul
   }
 
   access(user: RequestUser): JobAccess {
-    return { own: false, all: user.active && (user.isSuperuser || user.permissions.includes(Permission.ManageMetadataConfig)) };
+    const manages = user.permissions.includes(Permission.ManageMetadataConfig) || user.permissions.includes(Permission.ManageAppSettings);
+    return { own: false, all: user.active && (user.isSuperuser || manages) };
   }
 
   async list(query: SourceListQuery): Promise<BookLevelsJobRow[]> {

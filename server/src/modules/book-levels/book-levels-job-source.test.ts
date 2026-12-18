@@ -70,6 +70,7 @@ describe('BookLevelsJobSource', () => {
     expect(source.access(manager)).toEqual({ own: false, all: true });
     expect(source.access(user(1, [], true))).toEqual({ own: false, all: true });
     expect(source.access(reader)).toEqual({ own: false, all: false });
+    expect(source.access(user(3, [Permission.ManageAppSettings]))).toEqual({ own: false, all: true });
   });
 
   it('lists runs only in reads that cover ownerless work, with the cursor passed through', async () => {
