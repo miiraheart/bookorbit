@@ -121,7 +121,7 @@ export function pathCandidates(path: string, roots: readonly FolderRoot[]): stri
   return [path, ...under];
 }
 
-/** The tabs a measured book belongs to; it shows on the All tab whatever its genres. */
-export function levelTabs(genres: readonly string[]): DiscoverGenreTab[] {
-  return [...new Set(genres.flatMap((genre) => LEVEL_GENRE_TABS[genre] ?? []))];
+/** The measuring script's genres shown under a Discover tab. */
+export function levelGenresOf(tab: DiscoverGenreTab): string[] {
+  return Object.entries(LEVEL_GENRE_TABS).flatMap(([genre, tabs]) => (tabs.includes(tab) ? [genre] : []));
 }

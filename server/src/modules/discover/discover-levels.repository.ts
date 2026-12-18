@@ -10,6 +10,18 @@ import type { MeasuredBook } from './discover-levels';
 
 type Db = NodePgDatabase<typeof schema>;
 
+export interface LevelRowQuery {
+  userId: number;
+  /** The libraries she can see; null when she sees them all. */
+  libraryIds: readonly number[] | null;
+  levels: readonly CefrLevel[];
+  /** Books within this many unknown words a page (or not measured for it), or over it; null for any. */
+  unknown: { atMost: number } | { over: number } | null;
+  /** The measuring script's genres of a tab; null for every book. */
+  genres: readonly string[] | null;
+  limit: number;
+}
+
 export interface StoredLevel {
   bookId: number;
   cefr: CefrLevel;
@@ -104,15 +116,34 @@ export class DiscoverLevelsRepository {
   }
 
   /** Books at these levels, at most so many unknown words a page, easiest first (level, then unknown words). */
-  async atLevels(levels: readonly CefrLevel[], maxUnknownPerPage: number | null): Promise<StoredLevel[]> {
-    if (levels.length === 0) return [];
+  /**
+   * One level row for a reader, easiest first: measured books in these levels, in the libraries she can see
+   * (all of them when `libraryIds` is null), with an unknown-words-a-page limit either way, tagged with one
+   * of the genres when given, that she has not read; at most `limit`.
+   */
+  async levelRow(query: LevelRowQuery): Promise<StoredLevel[]> {
+    if (query.levels.length === 0 || query.libraryIds?.length === 0 || query.genres?.length === 0) return [];
+    const unknown =
+      query.unknown === null
+        ? sql``
+        : 'atMost' in query.unknown
+          ? sql`and (l.unknown_per_page is null or l.unknown_per_page <= ${query.unknown.atMost})`
+          : sql`and l.unknown_per_page > ${query.unknown.over}`;
     return rows<StoredLevel>(
       this.db,
       sql`
-        select book_id as "bookId", cefr, unknown_per_page as "unknownPerPage", pages_est as "pagesEst", genres
-        from discover_book_levels
-        where cefr in (${list(levels)}) ${maxUnknownPerPage === null ? sql`` : sql`and (unknown_per_page is null or unknown_per_page <= ${maxUnknownPerPage})`}
-        order by array_position(array[${list(CEFR_LEVELS)}]::text[], cefr::text), unknown_per_page asc nulls last, book_id
+        select l.book_id as "bookId", l.cefr, l.unknown_per_page as "unknownPerPage", l.pages_est as "pagesEst", l.genres
+        from discover_book_levels l
+        join books b on b.id = l.book_id
+        where l.cefr in (${list(query.levels)})
+          ${query.libraryIds === null ? sql`` : sql`and b.library_id in (${list(query.libraryIds)})`}
+          ${unknown}
+          ${query.genres === null ? sql`` : sql`and l.genres ?| array[${list(query.genres)}]::text[]`}
+          and not exists (
+            select 1 from user_book_status s where s.user_id = ${query.userId} and s.book_id = l.book_id and s.status = 'read'
+          )
+        order by array_position(array[${list(CEFR_LEVELS)}]::text[], l.cefr::text), l.unknown_per_page asc nulls last, l.book_id
+        limit ${query.limit}
       `,
     );
   }

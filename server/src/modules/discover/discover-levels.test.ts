@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BookCard } from '@bookorbit/types';
 
+import type { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import type { BookService } from '../book/book.service';
 import type { CustomMetadataRepository } from '../custom-metadata/custom-metadata.repository';
 import type { CustomMetadataService } from '../custom-metadata/custom-metadata.service';
-import { authorName, levelTabs, normalizeLevels, parseMeasuredBooks, pathCandidates, stepUpLevels } from './discover-levels';
+import { authorName, levelGenresOf, normalizeLevels, parseMeasuredBooks, pathCandidates, stepUpLevels } from './discover-levels';
 import type { DiscoverLevelsRepository, StoredLevel } from './discover-levels.repository';
 import { DiscoverLevelsService } from './discover-levels.service';
-import type { DiscoverUserRepository } from './discover-user.repository';
 
 const FILE = {
   '/datalib/books/Ellana.epub': {
@@ -81,7 +81,8 @@ describe('Measured reading levels', () => {
     expect(normalizeLevels({ min: 'C1', max: 'A2', maxUnknownPerPage: -3 })).toEqual({ min: 'C1', max: 'C1', maxUnknownPerPage: null });
     expect(stepUpLevels({ min: 'B1', max: 'B2', maxUnknownPerPage: null })).toEqual(['B2+', 'C1']);
     expect(stepUpLevels({ min: 'C1', max: 'C1+', maxUnknownPerPage: null })).toEqual(['C2']);
-    expect(levelTabs(['polar', 'sorcieres_fantastique', 'unknown'])).toEqual(['mystery-thriller', 'fantasy', 'horror']);
+    expect(levelGenresOf('horror')).toEqual(['horreur', 'sorcieres_fantastique']);
+    expect(levelGenresOf('mystery-thriller')).toEqual(['polar', 'thriller_psy']);
   });
 });
 
@@ -92,7 +93,7 @@ describe('DiscoverLevelsService', () => {
     options: {
       field?: { id: number; type: string; archivedAt: Date | null } | null;
       levels?: Record<string, StoredLevel[]>;
-      read?: number[];
+      rows?: StoredLevel[][];
       visible?: number[];
     } = {},
   ) {
@@ -104,7 +105,7 @@ describe('DiscoverLevelsService', () => {
       libraryIdsOf: vi.fn(() => Promise.resolve([3])),
       fieldLibraryIds: vi.fn(() => Promise.resolve([1])),
       any: vi.fn(() => Promise.resolve(Object.keys(options.levels ?? {}).length > 0)),
-      atLevels: vi.fn((levels: string[]) => Promise.resolve(levels.flatMap((level) => options.levels?.[level] ?? []))),
+      levelRow: vi.fn(() => Promise.resolve(options.rows?.shift() ?? [])),
     };
     const custom = {
       createField: vi.fn(() => Promise.resolve({ id: 77 })),
@@ -112,7 +113,7 @@ describe('DiscoverLevelsService', () => {
       restoreField: vi.fn(() => Promise.resolve()),
     };
     const customRepo = { findFieldByKey: vi.fn(() => Promise.resolve(options.field ?? null)), upsertValue: vi.fn(() => Promise.resolve()) };
-    const users = { readBooks: vi.fn(() => Promise.resolve((options.read ?? []).map((bookId) => ({ bookId, status: 'read' })))) };
+    const libraryScope = { visibleIdsOrAll: vi.fn(() => Promise.resolve([3, 4])) };
     const books = {
       findCardsByIds: vi.fn((_: unknown, ids: number[]) =>
         Promise.resolve(ids.filter((id) => (options.visible ?? ids).includes(id)).map((id) => ({ id, title: `Book ${id}` }) as BookCard)),
@@ -120,12 +121,12 @@ describe('DiscoverLevelsService', () => {
     };
     const service = new DiscoverLevelsService(
       repo as unknown as DiscoverLevelsRepository,
-      users as unknown as DiscoverUserRepository,
       books as unknown as BookService,
       custom as unknown as CustomMetadataService,
       customRepo as unknown as CustomMetadataRepository,
+      libraryScope as unknown as LibraryScopeService,
     );
-    return { service, repo, custom, customRepo };
+    return { service, repo, custom, customRepo, libraryScope };
   }
 
   it('matches by file path, else by title and author, stores the levels and writes the CEFR custom field', async () => {
@@ -165,35 +166,29 @@ describe('DiscoverLevelsService', () => {
     expect(customRepo.upsertValue).toHaveBeenCalledWith(11, 5, { valueText: 'B1' });
   });
 
-  it('offers her unread books at her level, easiest first, by tab genre, and one step up', async () => {
-    const level = (bookId: number, cefr: 'B1' | 'B2' | 'C1', genres: string[]): StoredLevel => ({
-      bookId,
-      cefr,
-      unknownPerPage: bookId,
-      pagesEst: 300,
-      genres,
-    });
+  it('asks for her unread books in her libraries at her level, easiest first, and one step up, a row at a time', async () => {
+    const level = (bookId: number, cefr: 'B1' | 'B2' | 'C1'): StoredLevel => ({ bookId, cefr, unknownPerPage: bookId, pagesEst: 300, genres: [] });
     const { service, repo } = setup({
-      levels: {
-        B1: [level(1, 'B1', ['polar']), level(2, 'B1', ['fantasy_epique'])],
-        B2: [level(3, 'B2', ['fantasy_epique'])],
-        C1: [level(4, 'C1', ['fantasy_epique'])],
-        C2: [level(5, 'C2', ['fantasy_epique'])],
-      },
-      read: [2],
-      visible: [1, 3, 4, 5],
+      levels: { B1: [level(1, 'B1')] },
+      rows: [[level(1, 'B1'), level(2, 'B1')], [level(3, 'B2')], [level(4, 'C1')]],
+      visible: [1, 3, 4],
     });
-    const all = await service.rows(user, 'all', { min: 'B1', max: 'B2', maxUnknownPerPage: 8 });
-    expect(all.atLevel.map((book) => [book.card.id, book.cefr])).toEqual([
-      [1, 'B1'],
-      [3, 'B2'],
-    ]);
-    expect(all.stepUp.map((book) => book.card.id)).toEqual([4]);
-    expect(repo.atLevels).toHaveBeenCalledWith(['B1', 'B1+', 'B2'], null);
-    const capped = await service.rows(user, 'all', { min: 'B1', max: 'B2', maxUnknownPerPage: 2 });
-    expect(capped.atLevel.map((book) => book.card.id)).toEqual([1]);
+    const capped = await service.rows(user, 'fantasy', { min: 'B1', max: 'B2', maxUnknownPerPage: 2 });
+    expect(capped.atLevel.map((book) => [book.card.id, book.cefr])).toEqual([[1, 'B1']]);
     expect(capped.stepUp.map((book) => book.card.id)).toEqual([3, 4]);
-    expect((await service.rows(user, 'fantasy', { min: 'B1', max: 'B2', maxUnknownPerPage: null })).atLevel.map((book) => book.card.id)).toEqual([3]);
+    const base = { userId: user.id, libraryIds: [3, 4], genres: ['sorcieres_fantastique', 'fantasy_epique'], limit: 40 };
+    expect(repo.levelRow.mock.calls).toEqual([
+      [{ ...base, levels: ['B1', 'B1+', 'B2'], unknown: { atMost: 2 } }],
+      [{ ...base, levels: ['B1', 'B1+', 'B2'], unknown: { over: 2 } }],
+      [{ ...base, levels: ['B2+', 'C1'], unknown: null }],
+    ]);
+  });
+
+  it('asks for every genre on the All tab and no over-the-limit row when she set no limit', async () => {
+    const { service, repo } = setup({ levels: { B1: [] } });
+    await service.rows(user, 'all', { min: 'B1', max: 'B2', maxUnknownPerPage: null });
+    expect(repo.levelRow).toHaveBeenCalledTimes(2);
+    expect(repo.levelRow).toHaveBeenCalledWith(expect.objectContaining({ genres: null, unknown: null, levels: ['B1', 'B1+', 'B2'] }));
     expect((await setup().service.rows(user, 'all', { min: 'B1', max: 'B2', maxUnknownPerPage: null })).empty).toBe(true);
   });
 });

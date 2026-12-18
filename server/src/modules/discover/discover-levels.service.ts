@@ -5,17 +5,18 @@ import {
   CEFR_LEVELS,
   type DiscoverLevelImportResult,
   type DiscoverLevelRows,
+  type DiscoverGenreTab,
   type DiscoverLevelSettings,
   type DiscoverTabKey,
 } from '@bookorbit/types';
 
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { CustomMetadataRepository } from '../custom-metadata/custom-metadata.repository';
 import { CustomMetadataService } from '../custom-metadata/custom-metadata.service';
-import { levelIndex, levelTabs, parseMeasuredBooks, pathCandidates, stepUpLevels, type FolderRoot, type MeasuredBook } from './discover-levels';
+import { levelGenresOf, levelIndex, parseMeasuredBooks, pathCandidates, stepUpLevels, type FolderRoot, type MeasuredBook } from './discover-levels';
 import { DiscoverLevelsRepository, type StoredLevel } from './discover-levels.repository';
-import { DiscoverUserRepository } from './discover-user.repository';
 
 /** The custom field that shows a book's CEFR level on its page and to the smart playlist rules. */
 /** When she already has a "cefr" field of another type, the levels go to "CEFR (Discover)" instead. */
@@ -28,10 +29,10 @@ const ROW_LIMIT = 20;
 export class DiscoverLevelsService {
   constructor(
     private readonly levels: DiscoverLevelsRepository,
-    private readonly users: DiscoverUserRepository,
     private readonly books: BookService,
     private readonly customFields: CustomMetadataService,
     private readonly customRepo: CustomMetadataRepository,
+    private readonly libraryScope: LibraryScopeService,
   ) {}
 
   /**
@@ -102,20 +103,20 @@ export class DiscoverLevelsService {
   async rows(user: RequestUser, tab: DiscoverTabKey, settings: DiscoverLevelSettings): Promise<DiscoverLevelRows> {
     if (!(await this.levels.any())) return { atLevel: [], stepUp: [], settings, empty: true };
     const range = CEFR_LEVELS.filter((level) => levelIndex(level) >= levelIndex(settings.min) && levelIndex(level) <= levelIndex(settings.max));
-    const [inRange, above, reads] = await Promise.all([
-      this.levels.atLevels(range, null),
-      this.levels.atLevels(stepUpLevels(settings), null),
-      this.users.readBooks(user.id),
-    ]);
+    const base = {
+      userId: user.id,
+      libraryIds: await this.libraryScope.visibleIdsOrAll(user),
+      genres: tab === 'all' ? null : levelGenresOf(tab as DiscoverGenreTab),
+      limit: ROW_LIMIT * 2,
+    };
     const cap = settings.maxUnknownPerPage;
-    const overCap = (row: StoredLevel) => cap !== null && row.unknownPerPage !== null && row.unknownPerPage > cap;
-    const atLevel = inRange.filter((row) => !overCap(row));
     /** A book of her range with more unknown words a page than she asked for is a step up too, before the next level. */
-    const stepUp = [...inRange.filter(overCap), ...above];
-    const read = new Set(reads.filter((entry) => entry.status === 'read').map((entry) => entry.bookId));
-    const keep = (rows: StoredLevel[]) =>
-      rows.filter((row) => !read.has(row.bookId) && (tab === 'all' || levelTabs(row.genres).includes(tab as never))).slice(0, ROW_LIMIT * 2);
-    const picked = [keep(atLevel), keep(stepUp)];
+    const [atLevel, overCap, above] = await Promise.all([
+      this.levels.levelRow({ ...base, levels: range, unknown: cap === null ? null : { atMost: cap } }),
+      cap === null ? Promise.resolve([]) : this.levels.levelRow({ ...base, levels: range, unknown: { over: cap } }),
+      this.levels.levelRow({ ...base, levels: stepUpLevels(settings), unknown: null }),
+    ]);
+    const picked = [atLevel, [...overCap, ...above].slice(0, ROW_LIMIT * 2)];
     const cards = new Map(
       (await this.books.findCardsByIds(user, [...new Set(picked.flat().map((row) => row.bookId))])).map((card) => [card.id, card]),
     );
