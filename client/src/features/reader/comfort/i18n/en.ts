@@ -80,6 +80,7 @@ export const EN = {
     display: 'Display settings',
     closeDisplay: 'Close display settings',
     jumpTo: 'Play from: {text}',
+    transport: 'Playback',
     lyricsView: 'Lyrics',
     lyricsLoading: 'Waiting for the narration',
     lyricsEmpty: 'No text to show for this part',
