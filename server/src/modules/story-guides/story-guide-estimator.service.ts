@@ -69,8 +69,10 @@ export class StoryGuideEstimator {
     });
   }
 
-  async totalCost(texts: readonly Sections[], steps: readonly string[]): Promise<number | null> {
-    const slots = await this.settings.slots();
+  /** The cost of building several books, priced as each build would be estimated on `models`. */
+  async totalCost(texts: readonly Sections[], steps: readonly string[], models: AiJobModels): Promise<number | null> {
+    const [slots, table] = await Promise.all([this.settings.slots(), this.rates.table(STORY_GUIDE_FEATURE)]);
+    const tokens = learnedFor(steps, models, (step, use) => table.tokensPerUnit(step, use));
     let total = 0;
     for (const text of texts) {
       const { cost } = estimateStoryGuide({
@@ -79,6 +81,7 @@ export class StoryGuideEstimator {
         steps,
         prices: { fast: slots.fast.prices, careful: slots.careful.prices },
         rates: {},
+        tokens,
       });
       if (cost === null) return null;
       total += cost;

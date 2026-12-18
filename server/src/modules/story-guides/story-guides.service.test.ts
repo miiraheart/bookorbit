@@ -647,6 +647,14 @@ describe('StoryGuideEstimator', () => {
     expect((await estimator(rates).estimate(text, ['names'], { fast: { connectionId: 1, model: 'other' } })).cost).toBe(shape.cost);
   });
 
+  it('totals several books at the same learned tokens a single build is estimated at', async () => {
+    const row = { id: 9, feature: 'story-guides', step: 'names', connectionId: 1, model: 'm', effort: null, units: 1, lanes: 1, durationMs: 60_000 };
+    const heavy = [{ ...row, inputTokens: 3_000, outputTokens: 40_000, jobId: null, createdAt: new Date('2026-12-17T00:00:00Z') }];
+    const rates = { table: vi.fn().mockResolvedValue(new AiStepRateTable(heavy)) } as unknown as AiStepRates;
+    const one = (await estimator(rates).estimate(text, ['names'], models)).cost!;
+    expect(await estimator(rates).totalCost([text, text], ['names'], models)).toBeCloseTo(one * 2, 4);
+  });
+
   it('lists each model it has learned, with its connection, newest first, steps in pipeline order', async () => {
     const rows = [
       { step: 'lines', model: 'm', durationMs: 12_000, units: 2, lanes: 1, createdAt: new Date('2026-11-10T00:00:00Z') },
