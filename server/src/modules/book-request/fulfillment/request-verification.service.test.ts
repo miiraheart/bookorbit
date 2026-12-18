@@ -523,7 +523,7 @@ describe('RequestVerificationService against the configured threshold', () => {
         expect.objectContaining({ id: 11 }),
         expect.objectContaining({ id: 7 }),
         expect.stringContaining('this second copy waits'),
-        expect.anything(),
+        {},
       );
       expect(requests.updateIf).not.toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available' }));
       expect(pairing.pairImported).not.toHaveBeenCalled();
@@ -1054,7 +1054,7 @@ describe('RequestVerificationService review surface', () => {
 
       expect(settings.defaultFolderIn).toHaveBeenCalledWith('ebook', 2);
       expect(requests.findFirstFolderId).not.toHaveBeenCalled();
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.objectContaining({ libraryId: 2, folderId: 21 }));
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 21, identity: expect.any(Object) });
     });
 
     it('files into the first folder of a library the instance has no default for', async () => {
@@ -1067,7 +1067,7 @@ describe('RequestVerificationService review surface', () => {
 
       expect(settings.defaultFolderIn).toHaveBeenCalledWith('ebook', 2);
       expect(requests.findFirstFolderId).toHaveBeenCalledWith(2);
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.objectContaining({ libraryId: 2, folderId: 3 }));
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
     });
 
     it('never replaces a folder the request already carries', async () => {
@@ -1076,7 +1076,7 @@ describe('RequestVerificationService review surface', () => {
       await service.fileHeldImport(7, { id: 9 } as never);
 
       expect(settings.defaultFolderIn).not.toHaveBeenCalled();
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.objectContaining({ libraryId: 2, folderId: 3 }));
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
     });
 
     it('reads the default of the request own medium', async () => {
@@ -1093,7 +1093,7 @@ describe('RequestVerificationService review surface', () => {
       await service.fileHeldImport(7, { id: 9 } as never);
 
       expect(settings.defaultFolderIn).not.toHaveBeenCalled();
-      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, expect.objectContaining({ libraryId: 2, folderId: 3 }));
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
     });
   });
 
