@@ -17,6 +17,7 @@ import { DiscoverPace } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import type { DiscoverFrenchRepository } from './discover-french.repository';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
+import type { DiscoverRefreshRunsService } from './discover-refresh-runs.service';
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
@@ -184,6 +185,25 @@ export function setup(
   };
   const pace = options.pace ?? new DiscoverPace();
   const cache = new DiscoverPageCache();
+  /** The run rows the passes write, as the Jobs page would read them. */
+  const runs: { kind: string; requestedBy: number | null; reports: number; ended: null | { status: string; counts: unknown; failure: unknown } }[] =
+    [];
+  const runsService = {
+    begin: (kind: string, requestedBy: number | null) => {
+      const run = { kind, requestedBy, reports: 0, ended: null as (typeof runs)[number]['ended'] };
+      runs.push(run);
+      return Promise.resolve({
+        report: () => {
+          run.reports += 1;
+          return Promise.resolve();
+        },
+        end: (status: string, counts: unknown, failure: unknown) => {
+          run.ended = { status, counts, failure };
+          return Promise.resolve();
+        },
+      });
+    },
+  };
   const service = new DiscoverRefreshService(
     repo as unknown as DiscoverRepository,
     listsRepo as unknown as DiscoverListsRepository,
@@ -200,6 +220,7 @@ export function setup(
       settings: () => Promise.resolve(normalizeSources(options.sources ?? null)),
       googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
     } as unknown as DiscoverSourcesRepository,
+    runsService as unknown as DiscoverRefreshRunsService,
   );
   service.fetchDeps = {
     now: () => clock,
@@ -217,7 +238,7 @@ export function setup(
       return Promise.resolve(res);
     },
   };
-  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, stored: sources, clock: () => clock };
+  return { service, repo, calls, paths, replaced, replaceOptions, failed, pace, cache, matches, stored: sources, clock: () => clock, runs };
 }
 
 /** The feeds as a full award pass that started at `passAt` left them, with `failing` prizes failed in it. */

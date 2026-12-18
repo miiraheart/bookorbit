@@ -1,6 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import type { DiscoverRefreshRunKind } from '../../db/schema';
+
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
 import { ALL_PRIZES } from './discover-french.config';
 import { readChoiceAwards } from './discover-choice-pass';
@@ -47,6 +50,16 @@ import {
 } from './discover-source-feeds';
 import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
+import type { DiscoverRunCounts } from './discover-refresh-runs.repository';
+import { DiscoverRefreshRunsService, type DiscoverPassRecord, type DiscoverRunFailure } from './discover-refresh-runs.service';
+
+/** The code a stopped pass's run ends with, which the Jobs page words. */
+function stopCode(err: Error): string {
+  if (err instanceof DiscoverChallengeError) return 'challenge';
+  if (err instanceof DiscoverThrottledError) return 'throttled';
+  if (err instanceof DiscoverPausedError) return 'paused';
+  return 'cap';
+}
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -70,6 +83,8 @@ export class DiscoverRefreshService {
   politeness: DiscoverPoliteness = DISCOVER_POLITENESS;
   /** The admin's source settings for the run going on: a source turned off is not read. */
   private rules: SourceRules = ALL_SOURCES_ON;
+  /** The run row of the pass going on, which hears of each feed read. */
+  private record: DiscoverPassRecord | null = null;
 
   constructor(
     private readonly repo: DiscoverRepository,
@@ -80,6 +95,7 @@ export class DiscoverRefreshService {
     private readonly french: DiscoverFrenchRepository,
     private readonly holdings: DiscoverHoldingsRepository,
     private readonly sources: DiscoverSourcesRepository,
+    private readonly runs: DiscoverRefreshRunsService,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -87,9 +103,9 @@ export class DiscoverRefreshService {
   }
 
   /** Starts a run in the background and answers at once; a run already going is left alone. */
-  start(full: boolean): DiscoverRefreshStatus {
+  start(full: boolean, requestedBy: number | null = null): DiscoverRefreshStatus {
     if (!this.state.running) {
-      void this.run(full).catch((err: unknown) => this.logger.error(`[discover.refresh] [fail] - ${message(err)}`));
+      void this.run(full, requestedBy).catch((err: unknown) => this.logger.error(`[discover.refresh] [fail] - ${message(err)}`));
     }
     return this.status();
   }
@@ -99,78 +115,143 @@ export class DiscoverRefreshService {
    * lists. Twice a week the genre catalogues, new releases and popular shelves. Awards as their plan says.
    * Charts come first so a stopped pass never costs a night of chart history.
    */
-  async run(full: boolean): Promise<DiscoverRefreshStatus> {
+  async run(full: boolean, requestedBy: number | null = null): Promise<DiscoverRefreshStatus> {
+    const fetcher = new DiscoverFetcher(this.fetchDeps, this.politeness, this.pace);
+    return await this.pass(full ? 'full' : 'nightly', requestedBy, fetcher, () => this.nightly(fetcher, full));
+  }
+
+  /**
+   * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
+   * Livraddict), each turned on in the settings, a few pages 30 s apart. One pass at a time: skipped while another runs.
+   */
+  async slowPass(): Promise<DiscoverRefreshStatus> {
+    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
+    return await this.pass('slow', null, fetcher, () => this.slow(fetcher));
+  }
+
+  /**
+   * One pass at a time, recorded as a run for the Jobs page. A site that stops the pass ends it failed with that code;
+   * a crash ends it failed `crashed` and says so in the status, never as a finished refresh.
+   */
+  private async pass(
+    kind: DiscoverRefreshRunKind,
+    requestedBy: number | null,
+    fetcher: DiscoverFetcher,
+    body: () => Promise<number>,
+  ): Promise<DiscoverRefreshStatus> {
     if (this.state.running) return this.status();
     const deps = this.fetchDeps;
-    const fetcher = new DiscoverFetcher(deps, this.politeness, this.pace);
+    const startedAt = deps.now();
     this.state = {
       running: true,
-      startedAt: new Date(deps.now()).toISOString(),
+      startedAt: new Date(startedAt).toISOString(),
       finishedAt: null,
       requests: 0,
       feedsOk: 0,
       feedsFailed: 0,
       stopReason: null,
     };
-    const startedAt = deps.now();
     let checks = 0;
-    const snapshotDate = localDate(startedAt);
+    let failure: DiscoverRunFailure = null;
+    let record: DiscoverPassRecord | null = null;
     try {
+      record = await this.runs.begin(kind, requestedBy);
+      this.record = record;
       try {
-        if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
-        this.rules = sourceRules(await this.sources.settings());
-        const feeds = await this.repo.listFeeds();
-        const plan = planNight(feeds, startedAt, full);
-        const french = this.frenchPass(fetcher);
-        for (const chart of CHART_FEEDS) {
-          await this.feed(
-            fetcher,
-            chartFeedKey(chart.country, chart.period),
-            () => fetchChartFeed(fetcher, chart.country, chart.period),
-            snapshotDate,
-          );
-        }
-        await french.apple(snapshotDate);
-        const googleKey = await this.sources.googleBooksKey();
-        if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
-        for (const genre of TRENDING_GENRES)
-          await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
-        for (const period of ['month', 'year'] as const)
-          await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
-        const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
-        if (plan.periodic) {
-          await this.periodic(fetcher);
-          await french.wikiPrizes(fromYear);
-        }
-        await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
-        await this.topLists(fetcher);
-        if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
-          await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
-            repo: this.repo,
-            feed: (key, load) => this.feed(fetcher, key, load),
-            fail: (key, err) => this.fail(key, err),
-          });
-        for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
-          await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+        checks = await body();
       } catch (err) {
         if (!isStop(err)) throw err;
-        if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
+        if (kind !== 'slow' && (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError))
+          this.pace.pause(deps.now() + DISCOVER_PAUSE_MS);
         this.state.stopReason = err.message;
-        this.logger.warn(`[discover.refresh] [stop] requests=${fetcher.requests} - ${err.message}`);
+        failure = { code: stopCode(err), error: err.message };
+        this.logger.warn(`[discover.refresh] [stop] kind=${kind} requests=${fetcher.requests} - ${err.message}`);
       }
-      if (!this.state.stopReason) checks = await this.checkBooks();
-      await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
-      const orphans = await this.repo.deleteOrphanItems();
       this.logger.log(
-        `[discover.refresh] [end] durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed} orphans=${orphans}`,
+        `[discover.refresh] [end] kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${checks} ok=${this.state.feedsOk} failed=${this.state.feedsFailed}`,
+      );
+    } catch (err) {
+      failure = { code: 'crashed', error: message(err) };
+      this.state.stopReason = `crashed: ${message(err)}`;
+      this.logger.error(
+        `[discover.refresh] [fail] kind=${kind} durationMs=${deps.now() - startedAt} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(message(err))}" - refresh crashed`,
       );
     } finally {
       this.state.requests = fetcher.requests + checks;
       this.state.finishedAt = new Date(deps.now()).toISOString();
       this.state.running = false;
+      this.record = null;
       this.cache.clear();
     }
+    await record?.end(failure ? 'failed' : 'completed', this.counts(), failure).catch((err: unknown) => {
+      this.logger.error(
+        `[discover.refresh] [fail] kind=${kind} durationMs=${deps.now() - startedAt} errorClass=RunWrite error="${sanitizeLogValue(message(err))}" - run not ended`,
+      );
+    });
     return this.status();
+  }
+
+  /** The nightly (or full) feeds, then the book checks and the clean-up; returns the checks' requests. */
+  private async nightly(fetcher: DiscoverFetcher, full: boolean): Promise<number> {
+    const deps = this.fetchDeps;
+    const startedAt = deps.now();
+    const snapshotDate = localDate(startedAt);
+    let stop: Error | null = null;
+    try {
+      if (this.pace.isPaused(startedAt)) throw new DiscoverPausedError(this.pace.pausedUntil);
+      this.rules = sourceRules(await this.sources.settings());
+      const feeds = await this.repo.listFeeds();
+      const plan = planNight(feeds, startedAt, full);
+      const french = this.frenchPass(fetcher);
+      for (const chart of CHART_FEEDS) {
+        await this.feed(fetcher, chartFeedKey(chart.country, chart.period), () => fetchChartFeed(fetcher, chart.country, chart.period), snapshotDate);
+      }
+      await french.apple(snapshotDate);
+      const googleKey = await this.sources.googleBooksKey();
+      if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
+      for (const genre of TRENDING_GENRES)
+        await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
+      for (const period of ['month', 'year'] as const)
+        await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
+      const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
+      if (plan.periodic) {
+        await this.periodic(fetcher);
+        await french.wikiPrizes(fromYear);
+      }
+      await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+      await this.topLists(fetcher);
+      if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
+        await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
+          repo: this.repo,
+          feed: (key, load) => this.feed(fetcher, key, load),
+          fail: (key, err) => this.fail(key, err),
+        });
+      for (const prize of plan.awards === 'full' ? ALL_PRIZES : plan.awards)
+        await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
+    } catch (err) {
+      if (!isStop(err)) throw err;
+      stop = err;
+    }
+    const checks = stop ? 0 : await this.checkBooks();
+    await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
+    await this.repo.deleteOrphanItems();
+    if (stop) throw stop;
+    return checks;
+  }
+
+  private async slow(fetcher: DiscoverFetcher): Promise<number> {
+    this.rules = sourceRules(await this.sources.settings());
+    const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
+    const now = this.fetchDeps.now();
+    if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
+    const feeds = await this.repo.listFeeds();
+    if (this.rules.enabled(livraddictFeedKey('fantasy')))
+      await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
+    return 0;
+  }
+
+  private counts(): DiscoverRunCounts {
+    return { requests: this.state.requests, feedsOk: this.state.feedsOk, feedsFailed: this.state.feedsFailed };
   }
 
   private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {
@@ -182,29 +263,6 @@ export class DiscoverRefreshService {
       (key, load, date) => this.feed(fetcher, key, load, date),
       now,
     );
-  }
-
-  /**
-   * The slow slot, at another hour than the nightly pass: the French sites that refused a burst (nooSFere,
-   * Livraddict), each turned on in the settings, a few pages 30 s apart. Skipped while a pass runs.
-   */
-  async slowPass(): Promise<void> {
-    if (this.state.running) return;
-    const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace);
-    this.rules = sourceRules(await this.sources.settings());
-    const french = this.frenchPass(fetcher, SLOW_SOURCES.lookups);
-    const now = this.fetchDeps.now();
-    try {
-      if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
-      const feeds = await this.repo.listFeeds();
-      if (this.rules.enabled(livraddictFeedKey('fantasy')))
-        await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
-    } catch (err) {
-      if (!isStop(err)) throw err;
-      this.logger.warn(`[discover.refresh] [slow-stop] requests=${fetcher.requests} - ${err.message}`);
-    } finally {
-      this.cache.clear();
-    }
   }
 
   /** The book checks of `settleOwnership` on their own allowance, after the pass; a stop here ends only the checks. Returns the requests spent. */
@@ -283,6 +341,7 @@ export class DiscoverRefreshService {
       return false;
     } finally {
       this.state.requests = fetcher.requests;
+      await this.record?.report(this.counts());
     }
   }
 
