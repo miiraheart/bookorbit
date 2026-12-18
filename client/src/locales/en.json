@@ -18737,6 +18737,26 @@
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
+      },
+      "book-levels": {
+        "label": "Reading levels",
+        "title": "Reading levels",
+        "kinds": {
+          "manual": "Importing the French word list",
+          "retry": "Importing the French word list again"
+        },
+        "phases": {
+          "lexicon": "Reading the word list"
+        },
+        "completed": "Word list ready.",
+        "failedDefault": "The run stopped on an error.",
+        "reasons": {
+          "lexicon-missing": "No French word list: put Lexique383.tsv in the configured place (by default the app data folder, lexicons), then retry.",
+          "lexicon-unreadable": "The word list file could not be read.",
+          "lexicon-invalid": "The word list file holds no usable row: is it Lexique 3.83?",
+          "interrupted": "Stopped reporting: the server restarted during the run. Retry it.",
+          "internal": "The run stopped on an error. Retry it."
+        }
       }
     },
     "reasons": {

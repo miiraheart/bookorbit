@@ -7,6 +7,7 @@ import { CEFR_LEVELS, CEFR_OFFERED_LEVELS, type CefrLevel, type DiscoverLevelImp
 import { errorMessage } from '@/lib/api-json'
 import { importDiscoverLevels, saveDiscoverLevels } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import DiscoverWordList from './DiscoverWordList.vue'
 
 /**
  * Settings > Discover, "French at my level": the CEFR range and unknown words a page her French tabs offer,
@@ -143,5 +144,6 @@ function importSummary(result: DiscoverLevelImportResult): string {
         {{ importSummary(lastImport) }}
       </p>
     </div>
+    <DiscoverWordList v-if="admin" />
   </section>
 </template>

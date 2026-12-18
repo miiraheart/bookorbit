@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   saveSources: vi.fn<(settings: { order: string[]; disabled: string[] }) => Promise<unknown>>(),
   saveLevels: vi.fn<(levels: unknown) => Promise<unknown>>(),
   importLevels: vi.fn<(file: unknown) => Promise<unknown>>(),
+  fetchWordList: vi.fn<() => Promise<unknown>>(),
+  importWordList: vi.fn<() => Promise<unknown>>(),
   toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>() },
 }))
 
@@ -21,6 +23,8 @@ vi.mock('../api/discover.api', () => ({
   saveDiscoverSources: mocks.saveSources,
   saveDiscoverLevels: mocks.saveLevels,
   importDiscoverLevels: mocks.importLevels,
+  fetchBookLevelsWordList: mocks.fetchWordList,
+  importBookLevelsWordList: mocks.importWordList,
 }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
@@ -62,6 +66,7 @@ describe('Discover settings', () => {
       levels: { min: 'B1', max: 'B2', maxUnknownPerPage: null },
     })
     mocks.fetchSources.mockResolvedValue(sources())
+    mocks.fetchWordList.mockResolvedValue({ lexicon: null, lastRun: null })
     mocks.saveSources.mockImplementation((settings) => Promise.resolve(sources(settings.disabled)))
     mocks.unhideEntry.mockImplementation((kind) =>
       Promise.resolve({
@@ -168,5 +173,58 @@ describe('Discover settings', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="discover-levels-settings"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="discover-levels-import"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discover-word-list"]').exists()).toBe(false)
+    expect(mocks.fetchWordList).not.toHaveBeenCalled()
+  })
+
+  it('lets an admin import the French word list as a job, follows the run, and credits the list', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    const lexicon = { name: 'Lexique 3.83', formCount: 142694, lemmaCount: 46947, importedAt: AT }
+    mocks.importWordList.mockResolvedValue({
+      lexicon: null,
+      lastRun: { id: 3, status: 'running', errorCode: null, imported: null, finishedAt: null },
+    })
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="discover-word-list-current"]').text()).toBe('No word list imported yet.')
+    expect(wrapper.find('[data-testid="discover-word-list-attribution"]').text()).toBe(
+      'Word frequencies: Lexique 3.83, New and Pallier, lexique.org, CC BY-SA 4.0.',
+    )
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await wrapper.find('[data-testid="discover-word-list-import"]').trigger('click')
+      await flushPromises()
+      expect(mocks.toast.success).toHaveBeenCalledWith('Import asked: follow it on the Jobs page.')
+      expect(wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('Importing the word list')
+      expect(wrapper.find('[data-testid="discover-word-list-import"]').attributes('disabled')).toBeDefined()
+
+      mocks.fetchWordList.mockResolvedValue({ lexicon, lastRun: { id: 3, status: 'completed', errorCode: null, imported: true, finishedAt: AT } })
+      await vi.advanceTimersByTimeAsync(2000)
+      await flushPromises()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(wrapper.find('[data-testid="discover-word-list-current"]').text()).toMatch(/^Lexique 3\.83: 142,694 forms, 46,947 words, imported /)
+    expect(wrapper.find('[data-testid="discover-word-list-import"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('tells an admin when the word list file is missing, or is the one already imported', async () => {
+    mocks.permissions.add('manage_metadata_config')
+    mocks.fetchWordList.mockResolvedValue({
+      lexicon: null,
+      lastRun: { id: 1, status: 'needs-you', errorCode: 'lexicon-missing', imported: null, finishedAt: null },
+    })
+    const missing = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    expect(missing.wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('No word list file at the configured place.')
+
+    mocks.fetchWordList.mockResolvedValue({
+      lexicon: { name: 'Lexique 3.83', formCount: 1, lemmaCount: 1, importedAt: AT },
+      lastRun: { id: 2, status: 'completed', errorCode: null, imported: false, finishedAt: AT },
+    })
+    const unchanged = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    expect(unchanged.wrapper.find('[data-testid="discover-word-list-run"]').text()).toContain('The file is the one already imported.')
   })
 })

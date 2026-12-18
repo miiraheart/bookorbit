@@ -265,6 +265,21 @@ export const FR: DiscoverMessages = {
     imported:
       '{matched} livres sur {received} retrouvés ({byPath} par chemin, {byTitle} par titre) ; {unmatched} introuvables, {skipped} sans niveau',
     importFailed: 'Impossible d’importer les niveaux de lecture',
+    wordList: {
+      title: 'Liste de mots française',
+      hint: 'Les niveaux de lecture sont mesurés avec Lexique 3.83. Placez Lexique383.tsv à l’endroit configuré (par défaut le dossier de données de l’application, lexicons), puis importez-le. Un fichier déjà importé est laissé tel quel.',
+      none: 'Aucune liste de mots importée pour l’instant.',
+      current: '{name} : {forms} formes, {lemmas} mots, importée le {date}',
+      button: 'Importer la liste de mots',
+      asked: 'Import demandé : suivez-le dans la page Tâches.',
+      running: 'Import de la liste de mots…',
+      unchanged: 'Le fichier est celui déjà importé.',
+      missing: 'Aucun fichier de liste de mots à l’endroit configuré.',
+      failed: 'Le dernier import a échoué : voir la page Tâches.',
+      loadFailed: 'Impossible de lire l’état de la liste de mots',
+      importFailed: 'Impossible de demander l’import',
+      attribution: 'Fréquences des mots : Lexique 3.83, New et Pallier, lexique.org, CC BY-SA 4.0.',
+    },
   },
   hidden: {
     listHidden: 'Liste masquée dans Découvrir : {label}',

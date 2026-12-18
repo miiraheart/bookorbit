@@ -1,4 +1,5 @@
 import type {
+  BookLevelsWordList,
   DiscoverBookDetail,
   DiscoverGridSort,
   DiscoverHiddenKind,
@@ -89,6 +90,16 @@ export function saveDiscoverLevels(levels: DiscoverLevelSettings): Promise<Disco
 /** Imports the measuring script's file of reading levels (admin). */
 export function importDiscoverLevels(file: unknown): Promise<DiscoverLevelImportResult> {
   return apiJson<DiscoverLevelImportResult>('/api/v1/admin/discover/levels', jsonBody('POST', file), 'discover.levels.importFailed')
+}
+
+/** The French word list the reading levels are measured with, and its last import run (admin). */
+export function fetchBookLevelsWordList(): Promise<BookLevelsWordList> {
+  return apiJson<BookLevelsWordList>('/api/v1/admin/book-levels/word-list', undefined, 'discover.levels.wordList.loadFailed')
+}
+
+/** Asks for the word list import, which runs on the Jobs page (admin). */
+export function importBookLevelsWordList(): Promise<BookLevelsWordList> {
+  return apiJson<BookLevelsWordList>('/api/v1/admin/book-levels/word-list/import', { method: 'POST' }, 'discover.levels.wordList.importFailed')
 }
 
 export function saveDiscoverPreferences(preferences: Pick<DiscoverShelfPreferences, 'order' | 'hidden'>): Promise<DiscoverShelfPreferences> {

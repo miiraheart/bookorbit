@@ -408,6 +408,7 @@
     "src/features/discover/components/DiscoverShelfRow.vue",
     "src/features/discover/components/DiscoverSpotlightRow.vue",
     "src/features/discover/components/DiscoverToolbar.vue",
+    "src/features/discover/components/DiscoverWordList.vue",
     "src/features/discover/views/DiscoverListView.vue",
     "src/features/discover/views/DiscoverSettings.vue",
     "src/features/discover/views/DiscoverShelfView.vue",
