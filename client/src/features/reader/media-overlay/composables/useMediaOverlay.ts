@@ -125,6 +125,8 @@ function onHighlight(e: Event) {
   const section = detail?.sectionIndex
   currentSectionIndex.value = Number.isInteger(section) && (section as number) >= 0 ? (section as number) : null
   if (typeof detail?.text !== 'string') return
+  // Narration reached a place, so a load error from an earlier move is over (a paused move sends no 'playing').
+  errorCode.value = null
   currentFragment.value = detail.text
   currentSentenceFragment.value = typeof detail.sentence === 'string' ? detail.sentence : detail.text
   if (currentSectionIndex.value !== null) refreshMetadata(detail.text, currentSectionIndex.value)
