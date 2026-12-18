@@ -78,6 +78,7 @@ export type SeriesLadderRow = {
   id: number;
   name: string;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
   members: SeriesMemberRow[];
   membersTruncated: boolean;
 };
@@ -337,7 +338,12 @@ export class SeriesRepository {
     if (params.seriesIds.length === 0 || params.libraryIds.length === 0) return [];
     const [rows, members] = await Promise.all([
       this.db
-        .select({ id: bookSeries.id, name: bookSeries.name, expectedBookCount: bookSeries.expectedBookCount })
+        .select({
+          id: bookSeries.id,
+          name: bookSeries.name,
+          expectedBookCount: bookSeries.expectedBookCount,
+          expectedBookCountSource: bookSeries.expectedBookCountSource,
+        })
         .from(bookSeries)
         .where(and(inArray(bookSeries.id, params.seriesIds), eq(bookSeries.kind, 'books'))),
       this.fetchSeriesMembers(params.seriesIds, params.libraryIds, params.userId, params.contentFilters),
@@ -403,7 +409,7 @@ export class SeriesRepository {
     const { kind, firstYear, lastYear, undatedCount } = row;
     const counts = { bookCount: row.bookCount, workCount: row.workCount, readCount: row.readCount, kind, firstYear, lastYear, undatedCount };
     if (kind === 'periodical') {
-      return { id: row.id, name: row.name, ...counts, expectedBookCount: null, authors: [], indices: [], members: [] };
+      return { id: row.id, name: row.name, ...counts, expectedBookCount: null, expectedBookCountSource: null, authors: [], indices: [], members: [] };
     }
 
     const [authorsMap, memberRows] = await Promise.all([

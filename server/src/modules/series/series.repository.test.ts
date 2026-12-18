@@ -459,6 +459,7 @@ describe('SeriesRepository', () => {
       await expect(repo.findDetail({ seriesId: 42, userId: 7, libraryIds: [1] })).resolves.toEqual({
         ...row,
         expectedBookCount: null,
+        expectedBookCountSource: null,
         authors: [],
         indices: [],
         members: [],

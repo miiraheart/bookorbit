@@ -207,6 +207,7 @@ export class SeriesService {
         truncated: row.membersTruncated,
         bookCount: row.members.length,
         expectedBookCount: row.expectedBookCount,
+        expectedBookCountSource: row.expectedBookCountSource,
         slotLimit,
       });
       const onLadder = new Set(ladder.volumes.map((slot) => slot.bookId));
