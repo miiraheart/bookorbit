@@ -413,7 +413,8 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
     expect(editorList.types).toEqual(['chapter-edit', 'chapter-lookup', 'bulk-run']);
     expect(editorList.scopes).toEqual(['mine']);
     const requests = (await list(requestManager, 'queue', '&counts=1')).body;
-    expect(requests.types).toEqual(['request-download']);
+    // A request manager also sees everyone's Get complete books and bulk requests.
+    expect(requests.types).toEqual(['request-download', 'book-complete', 'bulk-request']);
     expect(requests.scopes).toEqual(['mine', 'everyone']);
     expect((await list(editor, 'queue')).body.types).toBeUndefined();
   });
