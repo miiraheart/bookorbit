@@ -19,7 +19,10 @@ export class DiscoverChallengeError extends Error {
   }
 }
 
-/** Goodreads kept refusing (429 or 5xx) through the retries, or asked for a longer wait than allowed: the whole pass stops. */
+/**
+ * Goodreads kept refusing (429 or 5xx) through the retries, or asked for a longer wait than allowed: the whole pass
+ * stops, except in the book checks after it, which stop only themselves.
+ */
 export class DiscoverThrottledError extends Error {
   constructor(
     readonly path: string,
@@ -160,7 +163,7 @@ export class DiscoverFetcher {
   }
 }
 
-/** Ends the whole pass: the feeds not reached keep yesterday's rows. */
+/** Ends the whole pass (the feeds not reached keep yesterday's rows), or only the book checks when met there. */
 export function isStop(err: unknown): err is DiscoverChallengeError | DiscoverRequestCapError | DiscoverThrottledError | DiscoverPausedError {
   return (
     err instanceof DiscoverChallengeError ||

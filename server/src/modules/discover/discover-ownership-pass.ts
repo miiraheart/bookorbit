@@ -1,6 +1,6 @@
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import type { DiscoverHoldingsRepository } from './discover-holdings.repository';
-import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { DiscoverChallengeError, hasChallengeMarkers, isStop, type DiscoverFetcher } from './discover-fetcher';
 import type { MatchStore } from './discover-title-matcher';
 import { parseAutocomplete } from './parsers/goodreads-autocomplete.parser';
 import { parseEditionFacts, type EditionFacts } from './parsers/goodreads-work.parser';
@@ -25,6 +25,15 @@ async function checkKey(fetcher: DiscoverFetcher, store: MatchStore, key: string
   const hits = body === null ? [] : parseAutocomplete(body);
   if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
   await store.saveMatch(key, hits[0]?.goodreadsId ?? null, new Date(now), hits[0]?.workId ?? null);
+}
+
+/** A book Goodreads cannot answer for (a timeout, a 4xx, a redirect off the site) is left for another night; a stop ends the checks. */
+async function unlessUnreadable(check: () => Promise<void>): Promise<void> {
+  try {
+    await check();
+  } catch (err) {
+    if (isStop(err)) throw err;
+  }
 }
 
 /**
@@ -56,13 +65,15 @@ export async function settleOwnership(
   const editionShare = Math.min(editions.length, DISCOVER_OWNERSHIP.editionChecksPerNight);
   for (const key of due) {
     if (used() >= budget - editionShare) break;
-    await checkKey(fetcher, store, key, now);
+    await unlessUnreadable(() => checkKey(fetcher, store, key, now));
   }
   for (const goodreadsId of editions) {
     if (used() >= budget) break;
-    const facts = await bookPage(fetcher, goodreadsId);
-    await holdings.saveEditionLanguage(goodreadsId, facts.language);
-    await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
+    await unlessUnreadable(async () => {
+      const facts = await bookPage(fetcher, goodreadsId);
+      await holdings.saveEditionLanguage(goodreadsId, facts.language);
+      await store.saveMatch(`gr:${goodreadsId}`, goodreadsId, new Date(now), facts.workId);
+    });
   }
   return used();
 }

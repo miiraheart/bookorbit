@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
+import { CronTime } from 'cron';
+
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { SYSTEM_TIME_ZONE } from '../../common/utils/timezone.utils';
 
 import { DISCOVER_OPTIONS, DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
 import { ALL_PRIZES } from './discover-french.config';
@@ -48,7 +51,7 @@ import {
   popularFeedKey,
   type ListPageResult,
 } from './discover-source-feeds';
-import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES } from './discover-sources.config';
+import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_LISTS, DISCOVER_PAUSE_MS, GENRE_SOURCES, DISCOVER_NIGHTLY_CRON } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
 
 function message(err: unknown): string {
@@ -236,12 +239,14 @@ export class DiscoverRefreshService {
       await settleOwnership(fetcher, this.holdings, this.french, now, budget);
       this.logger.log(`[discover.checks] [end] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} - book checks completed`);
     } catch (err) {
-      if (!isStop(err)) throw err;
-      if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) {
-        await stopSource(this.french, CHECKS_STOP, now, err.message, DISCOVER_OWNERSHIP.stopMs);
+      // Nothing in the checks ends the pass: a site's stop is kept for the checks alone, anything else waits a night.
+      const stopped = err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError;
+      if (stopped) {
+        const nextNight = new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(now)).toMillis();
+        await stopSource(this.french, CHECKS_STOP, now, err.message, Math.min(DISCOVER_OWNERSHIP.stopMs, nextNight - now));
       }
       this.logger.warn(
-        `[discover.checks] [fail] durationMs=${this.fetchDeps.now() - now} checks=${fetcher.requests} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - book checks stopped, the pass stands`,
+        `[discover.checks] [fail] durationMs=${this.fetchDeps.now() - now} requests=${fetcher.requests} stopped=${stopped} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(message(err))}" - book checks stopped, the pass stands`,
       );
     }
     return fetcher.requests;
