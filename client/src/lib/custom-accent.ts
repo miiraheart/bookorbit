@@ -45,7 +45,7 @@ export function inSrgbGamut({ l, c, h }: OklchValue): boolean {
 /** The most chroma sRGB can show at this lightness and hue. */
 export function maxSrgbChroma(l: number, h: number): number {
   let low = 0
-  let high = CUSTOM_ACCENT_LIMITS.c.max
+  let high: number = CUSTOM_ACCENT_LIMITS.c.max
   if (inSrgbGamut({ l, c: high, h })) return high
   for (let i = 0; i < 30; i++) {
     const mid = (low + high) / 2
