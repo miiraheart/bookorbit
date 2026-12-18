@@ -199,7 +199,7 @@ describe('useReaderState', () => {
     expect(css).toContain('line-height: 1.8 !important;')
     expect(css).toContain('font-size: 20px;')
     expect(css).toContain('text-align: start !important;')
-    expect(css).toContain('hyphens: none;')
+    expect(css).toContain('hyphens: none !important;')
   })
 
   it('leaves elements marked with the book alignment out of the reader alignment rule', () => {
@@ -207,7 +207,7 @@ describe('useReaderState', () => {
 
     const css = state.generateCSS()
 
-    expect(css).toContain(':is(p, li, blockquote, dd):where(:not([data-bookorbit-book-align]))')
+    expect(css).toContain(':is(p, li, blockquote, dd, :where(:root[data-bo-div-text]) [data-bo-focus-block]):not([data-bookorbit-book-align])')
     expect(css).toContain('text-align: justify !important;')
     expect(css).not.toMatch(/p, li, blockquote, dd \{[^}]*text-align/)
   })
@@ -248,7 +248,7 @@ describe('useReaderState', () => {
     const state = useReaderState()
 
     expect(state.paragraphSpacing.value).toBe(0)
-    expect(state.generateCSS()).not.toContain('margin-block:')
+    expect(state.generateCSS()).not.toContain('margin-block')
   })
 
   it('generates logical paragraph margins for positive spacing', () => {
@@ -257,9 +257,8 @@ describe('useReaderState', () => {
 
     const css = state.generateCSS()
 
-    expect(css).toContain('margin-block: 0 1.6em !important;')
-    expect(css).toContain(':is(hgroup, header) p')
-    expect(css).toContain('margin-block: unset !important;')
+    expect(css).toContain('margin-block-end: 1.6em !important;')
+    expect(css).toContain('margin-block-start: 0 !important;')
   })
 
   it('preserves publisher typography when nullable controls are unset', () => {
@@ -307,6 +306,46 @@ describe('useReaderState', () => {
     expect(css).toContain(':is(hgroup, header, figure, figcaption, blockquote, li) > p')
   })
 
+  describe('page colours over a publisher colour marked important', () => {
+    function shownColours(css: string) {
+      const frame = document.createElement('iframe')
+      document.body.appendChild(frame)
+      const doc = frame.contentDocument!
+      const publisher = doc.createElement('style')
+      publisher.textContent = '.bodytext { color: #000000 !important; border-color: #000000 !important; } a.note { color: #000000 !important; }'
+      doc.head.appendChild(publisher)
+      const ours = doc.createElement('style')
+      ours.textContent = css
+      doc.head.appendChild(ours)
+      doc.body.innerHTML = '<p class="bodytext">text <a class="note" href="#n1">1</a></p><span class="book-active">spoken</span>'
+      const view = frame.contentWindow!
+      const shown = {
+        text: view.getComputedStyle(doc.querySelector('.bodytext')!).color,
+        border: view.getComputedStyle(doc.querySelector('.bodytext')!).borderTopColor,
+        link: view.getComputedStyle(doc.querySelector('a')!).color,
+      }
+      frame.remove()
+      return shown
+    }
+
+    it.each([
+      ['a book that keeps its formatting', (state: ReturnType<typeof useReaderState>) => state.generatePageColourCSS()],
+      ['a styled book', (state: ReturnType<typeof useReaderState>) => state.generateCSS()],
+    ])('shows the theme text and link colours on a dark page for %s', (_label, css) => {
+      const state = useReaderState()
+      state.setIsDark(true)
+      const mode = state.activeMode.value
+      const shown = shownColours(css(state))
+      const rgb = (hex: string) => {
+        const n = Number.parseInt(hex.slice(1), 16)
+        return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+      }
+      expect(shown.text).toBe(rgb(mode.fg))
+      expect(shown.border).toBe(rgb(mode.fg))
+      expect(shown.link).toBe(rgb(mode.link))
+    })
+  })
+
   describe('font style', () => {
     it('leaves weight and slant out of the CSS while they sit at their defaults', () => {
       const state = useReaderState()
@@ -336,7 +375,7 @@ describe('useReaderState', () => {
       state.setFontWeight(700)
       state.setFontStyle('italic')
 
-      const descendantRule = state.generateCSS().match(/body \*\s*\{[^}]*\}/)?.[0] ?? ''
+      const descendantRule = state.generateCSS().match(/body \*[^{]*\{[^}]*\}/)?.[0] ?? ''
 
       expect(descendantRule).toContain('font-family: inherit !important;')
       expect(descendantRule).not.toContain('font-weight')

@@ -5,10 +5,12 @@ import { useElementSize } from '@vueuse/core'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
 import EmptyState from '@/components/EmptyState.vue'
 import { Skeleton } from '@/components/ui/skeleton'
-import { FOLLOW_RATIOS, followOffset } from '../lib/follow'
+import { FOLLOW_RATIOS, followOffset, isTallSentence } from '../lib/follow'
+import { decideFollow, followCause, type FollowAction, type WordBox } from '../lib/lyrics-follow'
 import { currentLineIndex, fragmentId, LYRICS_WORD_CLASS, mutedLyricsColor, type LyricsChapter } from '../lib/lyrics'
 import { useComfortI18n } from '../i18n'
 import ReadAlongLyricsLine from './ReadAlongLyricsLine.vue'
+import { useLyricsOwnInput } from '../composables/useLyricsOwnInput'
 
 const props = defineProps<{
   chapter: LyricsChapter | null
@@ -27,16 +29,18 @@ const props = defineProps<{
   highlightCss: string
   /** False when she lights whole sentences: the line is the sentence and no word is marked. */
   markWords: boolean
+  /** The page's own spacing and line limit, in em and characters; null keeps the font's own. */
+  letterSpacing: number | null
+  wordSpacing: number | null
+  maxLineChars: number | null
 }>()
 const emit = defineEmits<{ jump: [fragment: string]; toggleChrome: [] }>()
 const followPaused = defineModel<boolean>('followPaused', { default: false })
 
 const { ct } = useComfortI18n()
 
-const TALL_LINE_SHARE = 0.8
-const WORD_MARGIN_SHARE = 0.1
-
 const scroller = ref<HTMLElement | null>(null)
+const ownInput = useLyricsOwnInput(scroller, followPaused)
 const { height: viewport } = useElementSize(scroller)
 
 const style = document.createElement('style')
@@ -66,6 +70,9 @@ const textStyle = computed(() => ({
   fontFamily: props.fontFamily ?? 'serif',
   fontSize: `clamp(16px, ${fontPx.value}px, 8vw)`,
   lineHeight: String(props.lineHeight),
+  ...(props.letterSpacing === null ? {} : { letterSpacing: `${props.letterSpacing}em` }),
+  ...(props.wordSpacing === null ? {} : { wordSpacing: `${props.wordSpacing}em` }),
+  ...(props.maxLineChars === null ? {} : { maxWidth: `min(${props.maxLineChars}ch, 100%)` }),
 }))
 const muted = computed(() => mutedLyricsColor(props.fg, props.bg))
 
@@ -101,10 +108,28 @@ function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+let pendingTop: number | null = null
+/** Where the view last moved itself to: a scroll that lands there is the voice's, not her drag. */
+let ownTop: number | null = null
+
 function scrollTo(el: HTMLElement, top: number, smooth: boolean) {
   const behavior = smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
-  if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior })
+  const native = typeof el.scrollTo === 'function'
+  pendingTop = native && behavior === 'smooth' ? top : null
+  ownTop = top
+  if (native) el.scrollTo({ top, behavior })
   else el.scrollTop = top
+}
+
+function handleScroll() {
+  const position = scroller.value?.scrollTop ?? 0
+  const ours = pendingTop !== null || (ownTop !== null && Math.abs(position - ownTop) <= 1)
+  if (pendingTop !== null && Math.abs(position - pendingTop) <= 1) pendingTop = null
+  if (!ours) ownInput.onScroll()
+}
+
+function handleScrollEnd() {
+  pendingTop = null
 }
 
 function currentItem() {
@@ -112,36 +137,74 @@ function currentItem() {
   return index === null ? undefined : virtualizer.value.measurementsCache[index]
 }
 
-function scrollToCurrent(smooth: boolean) {
+/**
+ * Where the view must scroll to follow the line being read. It moves when rows are measured: on a
+ * narrow screen real lines are much taller than the estimate, so the first scroll is only a guess.
+ */
+const followTarget = computed(() => {
   const el = scroller.value
+  const content = totalSize.value
   const item = currentItem()
-  if (!el || !item) return
-  scrollTo(el, followOffset({ top: item.start, height: item.size, viewport: el.clientHeight, content: totalSize.value }, props.position), smooth)
-}
+  if (!el || !item) return null
+  return followOffset({ top: item.start, height: item.size, viewport: viewport.value || el.clientHeight, content }, props.position)
+})
 
-/** A sentence taller than the view is followed word by word, so the spoken word never runs off screen. */
-async function keepSpokenWordInView() {
-  const el = scroller.value
-  const item = currentItem()
-  if (followPaused.value || !el || !item || item.size <= el.clientHeight * TALL_LINE_SHARE) return
-  await nextTick()
-  const word = el.querySelector(`.${LYRICS_WORD_CLASS}`)
-  if (!word) return
-  const view = el.getBoundingClientRect()
-  const rect = word.getBoundingClientRect()
-  if (rect.top >= view.top + view.height * WORD_MARGIN_SHARE && rect.bottom <= view.bottom - view.height * WORD_MARGIN_SHARE * 2) return
-  scrollTo(el, Math.max(0, el.scrollTop + rect.top - view.top - view.height * FOLLOW_RATIOS[props.position]), true)
-}
-
-watch(spokenId, () => void keepSpokenWordInView())
-
+/** While following, the follow alone owns the scroll position: the virtualizer's anchoring would shift it a second time. */
 watch(
-  () => [props.chapter, currentIndex.value, followPaused.value, viewport.value, props.position] as const,
-  async ([chapter, , paused], previous) => {
+  followPaused,
+  (paused) => {
+    if (paused) pendingTop = null
+    virtualizer.value.shouldAdjustScrollPositionOnItemSizeChange = paused ? undefined : () => false
+  },
+  { immediate: true },
+)
+
+function spokenWordBox(el: HTMLElement): WordBox | null {
+  const word = el.querySelector(`.${LYRICS_WORD_CLASS}`)
+  if (!word) return null
+  const rect = word.getBoundingClientRect()
+  const top = el.scrollTop + rect.top - el.getBoundingClientRect().top
+  return { top, bottom: top + rect.height }
+}
+
+function applyFollow(el: HTMLElement, action: FollowAction) {
+  if (action.kind === 'scroll') scrollTo(el, action.top, action.smooth)
+  if (action.kind !== 'shift') return
+  scrollTo(el, el.scrollTop + action.delta, false)
+  if (action.pending !== null) scrollTo(el, action.pending, true)
+}
+
+/** Line and spoken word share this one follow, so a later event re-aims a smooth scroll instead of cancelling it. */
+watch(
+  () => [props.chapter, currentIndex.value, followPaused.value, viewport.value, props.position, followTarget.value, spokenId.value] as const,
+  async ([chapter, index, paused, height, position, target, spoken], previous) => {
     if (paused) return
-    const sameChapter = chapter === previous?.[0]
+    const cause = followCause({
+      chapter: !previous || chapter !== previous[0],
+      paused: paused !== previous?.[2],
+      line: index !== previous?.[1],
+      layout: height !== previous?.[3] || position !== previous?.[4],
+      word: spoken !== previous?.[6],
+    })
     await nextTick()
-    scrollToCurrent(sameChapter && previous?.[2] === paused)
+    const el = scroller.value
+    if (!el) return
+    const view = el.clientHeight
+    const item = currentItem()
+    const action = decideFollow({
+      paused: followPaused.value,
+      cause,
+      tall: !!item && isTallSentence(item.size, view),
+      viewport: view,
+      ratio: FOLLOW_RATIOS[props.position],
+      maxScroll: Math.max(0, totalSize.value - (viewport.value || view)),
+      scrollTop: el.scrollTop,
+      pending: pendingTop,
+      previousTarget: previous?.[5] ?? null,
+      target,
+      word: spokenWordBox(el),
+    })
+    applyFollow(el, action)
   },
   { immediate: true },
 )
@@ -151,7 +214,11 @@ function rowClass(index: number): string {
 }
 
 function handleUserScroll() {
-  if (!followPaused.value) followPaused.value = true
+  ownInput.pauseFollow()
+}
+
+function handlePointerDown(event: PointerEvent) {
+  ownInput.onPointerDown(event)
 }
 
 function handleClick(event: MouseEvent) {
@@ -169,9 +236,10 @@ function handleClick(event: MouseEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter' && event.key !== ' ') return
   const line = event.target instanceof HTMLElement ? event.target : null
   const fragment = line?.dataset.lineFragment
+  if (ownInput.onScrollKey(event)) return
+  if (event.key !== 'Enter' && event.key !== ' ') return
   if (!fragment) return
   event.preventDefault()
   event.stopPropagation()
@@ -183,13 +251,20 @@ function handleKeydown(event: KeyboardEvent) {
 <template>
   <div
     ref="scroller"
-    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 sm:px-10"
+    tabindex="-1"
+    role="region"
+    :aria-label="ct('readAlong.lyricsView')"
+    data-reader-own-keys
+    class="absolute inset-0 z-[45] overflow-y-auto overscroll-contain px-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/55 sm:px-10"
     :style="{ background: bg, color: fg }"
     data-testid="read-along-lyrics"
     @click="handleClick"
     @keydown="handleKeydown"
+    @scroll.passive="handleScroll"
+    @scrollend="handleScrollEnd"
     @wheel.passive="handleUserScroll"
     @touchmove.passive="handleUserScroll"
+    @pointerdown="handlePointerDown"
   >
     <div
       v-if="!chapter"

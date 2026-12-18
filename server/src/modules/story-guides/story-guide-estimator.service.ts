@@ -4,6 +4,7 @@ import {
   STORY_GUIDE_TIMED_STEPS,
   type AiJobEstimate,
   type AiJobModels,
+  type AiJobSlotModel,
   type StoryGuideModelSpeed,
   type StoryGuideSpeedResetRequest,
   type StoryGuideSpeedResetResponse,
@@ -28,6 +29,20 @@ export interface StoryGuideRunProgress {
 
 const TIMED_STEPS = new Set<string>(STORY_GUIDE_TIMED_STEPS);
 
+/** What the table learned for each model step, on the model the step's slot would use. */
+function learnedFor<T>(
+  steps: readonly string[],
+  models: AiJobModels,
+  read: (step: string, use: AiJobSlotModel | undefined) => T,
+): Partial<Record<string, T>> {
+  const learned: Partial<Record<string, T>> = {};
+  for (const step of steps) {
+    const shape = STORY_GUIDE_STEP_COSTS[step];
+    if (shape) learned[step] = read(step, models[shape.slot]);
+  }
+  return learned;
+}
+
 function isTimedStep(step: string): step is StoryGuideTimedStep {
   return TIMED_STEPS.has(step);
 }
@@ -43,18 +58,21 @@ export class StoryGuideEstimator {
 
   /** `models` are the connections and models the steps would use. */
   async estimate(text: Sections, steps: readonly string[], models: AiJobModels): Promise<AiJobEstimate> {
-    const [slots, rates] = await Promise.all([this.settings.slots(), this.ratesFor(steps, models)]);
+    const [slots, table] = await Promise.all([this.settings.slots(), this.rates.table(STORY_GUIDE_FEATURE)]);
     return estimateStoryGuide({
       sections: text.sections,
       language: text.language,
       steps,
       prices: { fast: slots.fast.prices, careful: slots.careful.prices },
-      rates,
+      rates: learnedFor(steps, models, (step, use) => table.msPerUnit(step, use)),
+      tokens: learnedFor(steps, models, (step, use) => table.tokensPerUnit(step, use)),
     });
   }
 
-  async totalCost(texts: readonly Sections[], steps: readonly string[]): Promise<number | null> {
-    const slots = await this.settings.slots();
+  /** The cost of building several books, priced as each build would be estimated on `models`. */
+  async totalCost(texts: readonly Sections[], steps: readonly string[], models: AiJobModels): Promise<number | null> {
+    const [slots, table] = await Promise.all([this.settings.slots(), this.rates.table(STORY_GUIDE_FEATURE)]);
+    const tokens = learnedFor(steps, models, (step, use) => table.tokensPerUnit(step, use));
     let total = 0;
     for (const text of texts) {
       const { cost } = estimateStoryGuide({
@@ -63,6 +81,7 @@ export class StoryGuideEstimator {
         steps,
         prices: { fast: slots.fast.prices, careful: slots.careful.prices },
         rates: {},
+        tokens,
       });
       if (cost === null) return null;
       total += cost;
@@ -86,12 +105,7 @@ export class StoryGuideEstimator {
 
   private async ratesFor(steps: readonly string[], models: AiJobModels): Promise<StoryGuideStepRates> {
     const table = await this.rates.table(STORY_GUIDE_FEATURE);
-    const rates: StoryGuideStepRates = {};
-    for (const step of steps) {
-      const shape = STORY_GUIDE_STEP_COSTS[step];
-      if (shape) rates[step] = table.msPerUnit(step, models[shape.slot]);
-    }
-    return rates;
+    return learnedFor(steps, models, (step, use) => table.msPerUnit(step, use));
   }
 
   /** What each model has managed at each effort, newest first, for the AI settings page. */

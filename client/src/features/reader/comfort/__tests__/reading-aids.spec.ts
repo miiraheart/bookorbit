@@ -14,7 +14,8 @@ import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { useReadingAids } from '../composables/useReadingAids'
-import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, markDivBlocks, setLineFocus } from '../lib/comfort-css'
+import { applyComfortStyle, comfortCss, focusBlockOf, LINE_FOCUS_CURRENT_CLASS, setLineFocus } from '../lib/comfort-css'
+import { markDivBlocks } from '../../epub/lib/text-blocks'
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 
 const page = { fg: '#000000', bg: '#ffffff', link: '#0066cc' }
@@ -49,6 +50,23 @@ describe('line focus', () => {
     expect(opacity('c')).toBe('1')
   })
 
+  it('dims a block inside a dimmed one only once, so a quote or a list never fades to near nothing', () => {
+    withLineFocus(
+      '<blockquote id="q"><p id="qa">One</p><p id="qb">Two</p></blockquote><ul id="list"><li id="li"><p id="lp">Three</p></li></ul><p id="c">Four</p>',
+    )
+    setLineFocus(document, document.getElementById('c'))
+    expect(opacity('q')).toBe('0.3')
+    expect(opacity('qa')).toBe('1')
+    expect(opacity('li')).toBe('0.3')
+    expect(opacity('lp')).toBe('1')
+
+    setLineFocus(document, document.getElementById('qa'))
+    expect(opacity('q')).toBe('1')
+    expect(opacity('qb')).toBe('0.3')
+    expect(opacity('li')).toBe('0.3')
+    expect(opacity('lp')).toBe('1')
+  })
+
   it('finds paragraphs a book sets as plain divs', () => {
     withLineFocus('<div id="chapter"><div id="a"><span id="word">One</span></div><div id="b">Two</div></div>')
     markDivBlocks(document)
@@ -56,6 +74,19 @@ describe('line focus', () => {
     expect(document.getElementById('chapter')!.hasAttribute('data-bo-focus-block')).toBe(false)
     setLineFocus(document, focusBlockOf(document.getElementById('word')))
     expect(opacity('b')).toBe('0.3')
+  })
+
+  it('leaves the page untouched when the next spoken word is in the same paragraph', () => {
+    withLineFocus('<ul><li id="item"><p id="a">One two</p></li></ul><p id="b">Three</p>')
+    setLineFocus(document, document.getElementById('a'))
+    const observer = new MutationObserver(() => {})
+    observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] })
+    setLineFocus(document, document.getElementById('a'))
+    expect(observer.takeRecords()).toEqual([])
+    setLineFocus(document, document.getElementById('b'))
+    expect(observer.takeRecords().length).toBeGreaterThan(0)
+    observer.disconnect()
+    expect(opacity('item')).toBe('0.3')
   })
 
   it('fades only when the reader allows motion', () => {
@@ -273,6 +304,63 @@ describe('line length', () => {
     })
     vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 60, 0))
     expect(measureLineWidth(doc, 60)).toBeNull()
+    vi.restoreAllMocks()
+    frame.remove()
+  })
+
+  /** The width measured for 10 characters, where text is 10 px wide per px of font size. */
+  function measuredIn(markup: string): number | null {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = markup
+    const view = doc.defaultView!
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return rect(0, 0, (Number.parseFloat(view.getComputedStyle(this.parentElement!).fontSize) || 0) * 10, 0)
+    })
+    const width = measureLineWidth(doc, 10)
+    vi.restoreAllMocks()
+    frame.remove()
+    return width
+  }
+  const prose = (size: number, count = 1) =>
+    Array.from({ length: count }, () => `<p style="font-size: ${size}px">A running paragraph of ordinary length in the chapter.</p>`).join('')
+
+  it('measures in the running text when quotes outnumber its paragraphs', () => {
+    const quotes = Array.from(
+      { length: 3 },
+      () => '<blockquote><p style="font-size: 12px">A running paragraph of ordinary length in the chapter.</p></blockquote>',
+    ).join('')
+    expect(measuredIn(`${quotes}${prose(16, 2)}`)).toBe(160)
+  })
+
+  it('measures in the running text when a chapter has only a title and one paragraph', () => {
+    expect(measuredIn(`<p style="font-size: 30px">Title</p>${prose(16)}`)).toBe(160)
+  })
+
+  it('measures in the running text of a book that sets all of it in quotes', () => {
+    expect(measuredIn(`<blockquote><p style="font-size: 30px">Title</p>${prose(16, 2)}</blockquote>`)).toBe(160)
+  })
+
+  it('measures in div paragraphs under a paragraph title', () => {
+    const divs = Array.from(
+      { length: 3 },
+      () => '<div data-bo-focus-block style="font-size: 16px">A running paragraph of ordinary length in the chapter.</div>',
+    ).join('')
+    expect(measuredIn(`<p style="font-size: 30px">Title</p>${divs}`)).toBe(160)
+  })
+
+  it('measures in the running text, not in an epigraph or a styled title that comes first', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    const prose = Array.from({ length: 5 }, (_, index) => `<p style="font-size: 16px">Prose ${index}</p>`).join('')
+    doc.body.innerHTML = `<p style="font-size: 30px">Title</p><blockquote><p style="font-size: 12px">Epigraph</p></blockquote>${prose}`
+    const view = doc.defaultView!
+    vi.spyOn(view.Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return rect(0, 0, (Number.parseFloat(view.getComputedStyle(this.parentElement!).fontSize) || 0) * 10, 0)
+    })
+    expect(measureLineWidth(doc, 10)).toBe(160)
     vi.restoreAllMocks()
     frame.remove()
   })

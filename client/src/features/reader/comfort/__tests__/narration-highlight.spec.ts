@@ -5,6 +5,8 @@ import { useReaderState } from '../../epub/composables/useReaderState'
 import { allBuiltInThemes as themes } from '../../epub/constants/themes'
 import { comfortCss, applyComfortStyle } from '../lib/comfort-css'
 import { blend, contrastRatio, readableAlpha } from '../lib/contrast'
+import { HIGHLIGHT_SWATCHES } from '../lib/narration-highlight'
+import { narratedElementIn } from '../lib/lyrics'
 
 const ACTIVE = '-epub-media-overlay-active'
 const CLEAR = 'rgba(0, 0, 0, 0)'
@@ -47,6 +49,12 @@ function render(markup: string, page: Page, comfort: Partial<EpubComfortSettings
 }
 
 const bg = (id: string) => getComputedStyle(document.getElementById(id)!).backgroundColor
+/** The fill strength a rule declares, as written (jsdom keeps only two decimals of a computed alpha). */
+function declaredAlpha(css: string, selector: string): number {
+  const rule = css.split('\n').find((line) => line.includes(`${selector} {`))
+  return Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(rule ?? '')?.[1] ?? Number.NaN)
+}
+const rgbaOf = (id: string) => /rgba?\(([^)]*)\)/.exec(bg(id))![1]!.split(',').map(Number)
 const alphaOf = (id: string) => Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(bg(id))?.[1] ?? 1)
 const lit = (id: string) => bg(id) !== CLEAR && bg(id) !== 'rgb(255, 255, 255)' && bg(id) !== 'rgb(255, 255, 0)'
 
@@ -141,7 +149,7 @@ describe('narration highlight', () => {
   })
 
   it.each([
-    { unit: 'sentence-word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: true },
+    { unit: 'sentence-word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: false },
     { unit: 'sentence', strong: 's', otherWordBold: true, wordOutlined: false, sentenceTinted: false },
     { unit: 'word', strong: 'w0', otherWordBold: false, wordOutlined: true, sentenceTinted: false },
   ] as const)('draws each style for the $unit unit on the right element', ({ unit, strong, otherWordBold, wordOutlined, sentenceTinted }) => {
@@ -205,5 +213,112 @@ describe('narration highlight', () => {
     const cream = themes.find((t) => t.name === 'cream')!.light
     const alpha = readableAlpha(cream.link, cream.fg, cream.bg, EPUB_COMFORT_DEFAULTS.readAlongHighlightOpacity)
     expect(contrastRatio(cream.bg, blend(cream.link, cream.bg, alpha))).toBeGreaterThan(1.6)
+  })
+
+  it('keeps text readable on every swatch at the default strength, the word over its sentence included', () => {
+    for (const theme of themes) {
+      for (const [mode, isDark] of [
+        [theme.light, false],
+        [theme.dark, true],
+      ] as const) {
+        for (const { value: swatch } of HIGHLIGHT_SWATCHES) {
+          const css = comfortCss({
+            comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: swatch },
+            activeClass: ACTIVE,
+            themeHighlight: null,
+            page: mode,
+          })
+          const sentence = blend(swatch, mode.bg, declaredAlpha(css, `.bo-read-along-sentence:not(.${ACTIVE})`))
+          const stacked = declaredAlpha(css, `.bo-read-along-sentence .${ACTIVE}`)
+          const word = blend(swatch, sentence, Number.isNaN(stacked) ? declaredAlpha(css, `html:root body .${ACTIVE}`) : stacked)
+          const floor = Math.min(4.5, contrastRatio(mode.fg, mode.bg))
+          expect(contrastRatio(mode.fg, word), `${swatch} on ${theme.name} ${isDark ? 'dark' : 'light'}`).toBeGreaterThanOrEqual(floor)
+        }
+      }
+    }
+  })
+
+  it('keeps text readable with any chosen colour at the default strength, checked on the alphas the page is given', () => {
+    const steps = ['00', '33', '66', '99', 'cc', 'ff']
+    const colours = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)))
+    const unreadable: string[] = []
+    for (const theme of themes) {
+      for (const mode of [theme.light, theme.dark]) {
+        const floor = Math.min(4.5, contrastRatio(mode.fg, mode.bg))
+        for (const colour of colours) {
+          const css = comfortCss({
+            comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightColor: colour },
+            activeClass: ACTIVE,
+            themeHighlight: null,
+            page: mode,
+          })
+          const sentence = blend(colour, mode.bg, declaredAlpha(css, `.bo-read-along-sentence:not(.${ACTIVE})`))
+          const word = blend(colour, sentence, declaredAlpha(css, `.bo-read-along-sentence .${ACTIVE}`))
+          if (contrastRatio(mode.fg, word) < floor) unreadable.push(`${colour} on ${theme.name}`)
+        }
+      }
+    }
+    expect(unreadable).toEqual([])
+  })
+
+  it('never stacks a chosen colour past its strength where the word sits in its sentence', () => {
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightColor: '#22aa88', readAlongHighlightOpacity: 0.6 })
+    const combined = 1 - (1 - alphaOf('s')) * (1 - alphaOf('w0'))
+    expect(combined).toBeCloseTo(0.6, 2)
+    expect(rgbaOf('w0').slice(0, 3)).toEqual([34, 170, 136])
+  })
+
+  it.each(['bold', 'underline', 'outline'] as const)('paints no fill behind the sentence in the %s style, whose strength cannot be set', (style) => {
+    render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word' })
+    expect(bg('s')).toBe(CLEAR)
+  })
+
+  it.each(['bold', 'underline', 'outline'] as const)(
+    'still marks the sentence in the %s style, with a faint dotted line instead of a fill',
+    (style) => {
+      const edge = (id: string) => getComputedStyle(document.getElementById(id)!).borderBottomStyle
+      render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word' })
+      expect(edge('s')).toBe('dotted')
+      expect(bg('s')).toBe(CLEAR)
+
+      render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: style, readAlongHighlightUnit: 'word' })
+      expect(edge('s')).not.toBe('dotted')
+    },
+  )
+
+  it('draws the sentence mark on the block end, so it runs alongside vertical text too', () => {
+    const css = comfortCss({
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' },
+      activeClass: ACTIVE,
+      themeHighlight: null,
+      page: pageOf('default', true),
+    })
+    expect(css).toContain('border-block-end:')
+    expect(css).not.toContain('border-bottom:')
+  })
+
+  it('keeps the sentence mark in the highlight colour on a page the reader colours', () => {
+    const dark = pageOf('default', true)
+    render(WORD_BOOK, dark, { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: '#ffd54f' })
+    expect(getComputedStyle(document.getElementById('s')!).borderBottomColor).toBe('rgb(255, 213, 79)')
+  })
+
+  it("keeps a book's own line through the sentence (a strikethrough) while it is narrated", () => {
+    const decoration = (id: string) => getComputedStyle(document.getElementById(id)!).textDecoration
+    const struck = WORD_BOOK.replace('class="bo-read-along-sentence"', 'class="bo-read-along-sentence" style="text-decoration: line-through"')
+    render(struck, pageOf('default', true), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence-word' })
+    expect(decoration('s')).toContain('line-through')
+  })
+
+  it('finds the resume sentence of a non-ASCII id written percent-encoded', () => {
+    document.body.innerHTML = '<p><span id="phrase-été">Été</span></p>'
+    expect(narratedElementIn(document, 'chapitre.xhtml#phrase-%C3%A9t%C3%A9')?.textContent).toBe('Été')
+    expect(narratedElementIn(document, null)).toBeNull()
+  })
+
+  it('marks the resume sentence only in its own chapter, never one in another chapter with the same id', () => {
+    document.body.innerHTML = '<p><span id="s1">Elsewhere</span></p>'
+    expect(narratedElementIn(document, 'ch5.xhtml#s1', { docSection: 2, section: 5 })).toBeNull()
+    expect(narratedElementIn(document, 'ch5.xhtml#s1', { docSection: 5, section: 5 })?.textContent).toBe('Elsewhere')
   })
 })

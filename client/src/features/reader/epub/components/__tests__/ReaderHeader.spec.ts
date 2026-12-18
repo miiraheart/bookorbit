@@ -164,4 +164,11 @@ describe('ReaderHeader', () => {
 
     expect(wrapper.find('button[aria-label="Listen with TTS"]').exists()).toBe(false)
   })
+
+  it('stops the listening pulse when the reader asks for reduced motion', () => {
+    const wrapper = mountHeader({ isTtsActive: true, isTtsAvailable: true })
+    const icon = wrapper.get('button[aria-label="Listen with TTS"] svg')
+    expect(icon.classes()).toContain('animate-pulse')
+    expect(icon.classes()).toContain('motion-reduce:animate-none')
+  })
 })
