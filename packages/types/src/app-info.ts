@@ -178,6 +178,8 @@ export const SERVER_FEATURES = [
    */
   "story-guide-copies",
   "story-guide-files",
+  /** Release search answers carry `sendTargets`: the client a torrent or usenet release goes to when sent. */
+  "release-send-targets",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];

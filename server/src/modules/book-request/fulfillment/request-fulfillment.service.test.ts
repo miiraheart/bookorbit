@@ -1339,6 +1339,18 @@ describe('RequestFulfillmentService.listReleases', () => {
     );
   });
 
+  it('names the client each kind of release would be sent to, as the grab would choose it', async () => {
+    const findPreferredEnabled = vi.fn((types: readonly string[]) =>
+      Promise.resolve(types.includes('qbittorrent') ? { id: 4, name: 'qBittorrent' } : undefined),
+    );
+    const { service, releases } = makeService({ clients: { findPreferredEnabled } });
+    releases.search.mockResolvedValue({ releases: [], indexers: [] });
+
+    await expect(service.listReleases(7)).resolves.toMatchObject({ sendTargets: { torrent: 'qBittorrent', usenet: null } });
+    expect(findPreferredEnabled).toHaveBeenCalledWith(['qbittorrent', 'transmission', 'deluge', 'rtorrent', 'torbox']);
+    expect(findPreferredEnabled).toHaveBeenCalledWith(['nzbget', 'sabnzbd']);
+  });
+
   it('rejects an invalid manual ISBN instead of silently dropping it', async () => {
     const { service, releases } = makeService();
 

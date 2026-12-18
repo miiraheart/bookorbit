@@ -8405,8 +8405,6 @@
         "sourceReleases": "{count, plural, one {# release} other {# releases}}",
         "sourceNone": "一致するものはありません",
         "sourceFiltered": "{count} 除外された",
-        "sourcesSearched": "{count,plural,one{# ソースが検索されました} other{# ソースが検索されました}}",
-        "showEachSource": "それぞれを表示",
         "uncovered": "{count, plural, one {# enabled source does} other {# enabled source does}} not carry this type of book",
         "fixSource": "設定で修正",
         "searchInstead": "代わりにこれを検索",

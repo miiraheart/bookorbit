@@ -8408,8 +8408,6 @@
         "sourceReleases": "{count, plural, one {# κυκλοφορεί} other {# κυκλοφορεί}}",
         "sourceNone": "δεν υπάρχουν αντιστοιχίες",
         "sourceFiltered": "Το {count} φιλτραρίστηκε",
-        "sourcesSearched": "{count, plural, one {# αναζήτηση πηγαίου κώδικα} other {# αναζήτησαν πηγές}}",
-        "showEachSource": "Εμφάνιση κάθε",
         "uncovered": "{count, plural, one {# η ενεργοποιημένη πηγή κάνει} other {# οι ενεργοποιημένες πηγές κάνουν}} δεν μεταφέρουν αυτό το είδος βιβλίου",
         "fixSource": "Διόρθωση στις ρυθμίσεις",
         "searchInstead": "Αναζήτηση αντ' αυτού",

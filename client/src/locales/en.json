@@ -11921,7 +11921,8 @@
       "bulkLeft": "{count, plural, one {Left # request} other {Left # requests}}",
       "bulkCancelled": "{count, plural, one {# request cancelled} other {# requests cancelled}}",
       "bulkDeleted": "{count, plural, one {# request deleted} other {# requests deleted}}",
-      "uploadCancelled": "Upload cancelled"
+      "uploadCancelled": "Upload cancelled",
+      "grabbedFrom": "Download started: {route}"
     },
     "errors": {
       "loadFailed": "Could not load requests",
@@ -12039,8 +12040,6 @@
         "sourceReleases": "{count, plural, one {# release} other {# releases}}",
         "sourceNone": "no matches",
         "sourceFiltered": "{count} filtered out",
-        "sourcesSearched": "{count, plural, one {# source searched} other {# sources searched}}",
-        "showEachSource": "Show each",
         "uncovered": "{count, plural, one {# enabled source does} other {# enabled sources do}} not carry this kind of book",
         "fixSource": "Fix in settings",
         "searchInstead": "Search this instead",
@@ -12308,6 +12307,22 @@
         "usenet": "Usenet",
         "direct": "Direct download",
         "directPill": "Direct"
+      },
+      "route": {
+        "send": "Send {source} release",
+        "sendTo": "Send {source} release to {client}",
+        "sendNoClient": "Send {source} release: no {protocol} client is switched on",
+        "downloadDirect": "Send {source} release: the server downloads it directly",
+        "lineLabel": "Where a sent release goes",
+        "toClient": "{protocol} to {client}",
+        "noClient": "{protocol}: no client switched on",
+        "direct": "Direct: saved by the server",
+        "noClientReason": "No {protocol} client is switched on. Add or switch one on under Settings, System, Requests.",
+        "showOnly": "Show only releases from {source}",
+        "showAll": "Show releases from every source",
+        "emptySources": "{count, plural, one {# source found none} other {# sources found none}}",
+        "filtered": "Showing {shown} of {total}, from {source}",
+        "clearFilter": "Show all"
       }
     },
     "seed": {

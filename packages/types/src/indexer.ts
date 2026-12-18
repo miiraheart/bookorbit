@@ -627,6 +627,18 @@ export interface ReleaseSearchResult {
   searchedAt: string;
   /** True when this came from the short-lived cache rather than a fresh hit on every tracker. */
   cached: boolean;
+  /**
+   * The client a torrent or usenet release goes to when sent from the picker, null when none is
+   * enabled. A direct download needs none. Absent from servers without `release-send-targets` and
+   * from results the automation builds for itself.
+   */
+  sendTargets?: ReleaseSendTargets;
+}
+
+/** Download client names by delivery, as the grab would pick them. */
+export interface ReleaseSendTargets {
+  torrent: string | null;
+  usenet: string | null;
 }
 
 /**

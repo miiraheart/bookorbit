@@ -11386,8 +11386,6 @@
         "sourceReleases": "{count, plural, one {#} many {# rilascia} other {# rilascia}}",
         "sourceNone": "nessuna corrispondenza",
         "sourceFiltered": "{count} filtrato",
-        "sourcesSearched": "{count, plural, one {# fonte cercata} many {# fonti cercate} other {# fonti cercate}}",
-        "showEachSource": "Mostra ciascuno",
         "uncovered": "{count, plural, one {# fa} many {# fonti abilitate lo fanno} other {# fonti abilitate lo fanno}} non portare questo tipo di libro",
         "fixSource": "Correzione nelle impostazioni",
         "searchInstead": "Cerca invece questo",
