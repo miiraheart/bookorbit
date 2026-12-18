@@ -79,7 +79,7 @@ export class StorygraphSyncService {
   /** The pass each account's worker is driving, by account. Every cleanup checks it still owns the slot. */
   private readonly passes = new Map<number, Pass>();
   /** A start in progress, so a second request made meanwhile joins it instead of starting a second pass. */
-  private readonly starting = new Map<number, Promise<number>>();
+  private readonly starting = new Map<number, { trigger: StorygraphSyncRunTrigger; run: Promise<number> }>();
 
   constructor(
     private readonly repo: StorygraphRepository,
@@ -271,10 +271,15 @@ export class StorygraphSyncService {
       return existing.runId;
     }
     const pending = this.starting.get(userId);
-    if (pending) return await pending;
-    const start = this.beginSync(userOrId, userId, trigger).finally(() => this.starting.delete(userId));
-    this.starting.set(userId, start);
-    return await start;
+    if (pending) {
+      const joined = await pending.run;
+      // A retry that found its paused run ended starts nothing; a manual or scheduled sync that joined it still owes one.
+      if (joined || pending.trigger !== 'retry' || trigger === 'retry') return joined;
+      return await this.syncAll(userOrId, trigger);
+    }
+    const run = this.beginSync(userOrId, userId, trigger).finally(() => this.starting.delete(userId));
+    this.starting.set(userId, { trigger, run });
+    return await run;
   }
 
   private async beginSync(userOrId: RequestUser | number, userId: number, trigger: StorygraphSyncRunTrigger): Promise<number> {

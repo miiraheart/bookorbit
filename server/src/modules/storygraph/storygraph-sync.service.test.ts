@@ -422,6 +422,29 @@ describe('StorygraphSyncService', () => {
       expect(mockRepo.findSyncableBooksBatch).not.toHaveBeenCalled();
     });
 
+    it('starts its own pass when a manual sync joined a retry that found its paused run ended', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.countSyncableBooks.mockResolvedValue(0);
+      mockRepo.findBookStatesByBookIds.mockReturnValue(new Promise(() => {}));
+      mockRepo.findSyncableBooksBatch.mockResolvedValue([readingBook]);
+      mockRuns.start.mockResolvedValueOnce({ run: null, joined: false }).mockResolvedValueOnce({ run: { id: 503, userId: 1 }, joined: false });
+
+      const svc = makeService();
+      const [retry, manual] = await Promise.all([svc.syncAll(1, 'retry'), svc.syncAll(1)]);
+
+      expect(retry).toBe(0);
+      expect(manual).toBe(503);
+      expect(mockRuns.start).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not start again when the manual start it joined found no StoryGraph session', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+
+      const svc = makeService();
+      expect(await Promise.all([svc.syncAll(1), svc.syncAll(1)])).toEqual([0, 0]);
+      expect(mockSettingsService.getCookiesForUser).toHaveBeenCalledTimes(1);
+    });
+
     it('ends the running run as cancelled when the sync is cancelled', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
       mockRepo.countSyncableBooks.mockResolvedValue(1);
