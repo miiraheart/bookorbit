@@ -13,6 +13,8 @@ import type { MetadataCacheSummary } from '@/features/metadata-cache/lib/metadat
 import { isSafeWebsite, lifeDateLabel } from '../lib/author-facts'
 import { authorProviderLabel, authorProviderSourceUrl } from '../lib/author-metadata-match'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
+import AuthorPortrait from './AuthorPortrait.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   author: AuthorDetail
@@ -112,6 +114,7 @@ const displayImageUrl = computed(() => {
   return display || null
 })
 const canOpenImageLightbox = computed(() => Boolean(displayImageUrl.value))
+const portraitSubject = computed(() => ({ id: props.author.id, name: props.author.name, imageUrl: props.imageUrl ?? null, coverBookId: null }))
 const bioExpanded = ref(false)
 
 watch(resolvedBio, () => {
@@ -128,18 +131,15 @@ watch(resolvedBio, () => {
           :class="canOpenImageLightbox ? 'cursor-zoom-in' : ''"
           @click="canOpenImageLightbox && (imageLightboxOpen = true)"
         >
-          <img
-            v-if="displayImageUrl"
-            :src="displayImageUrl"
-            :alt="t('author.header.portraitAlt', { name: author.name })"
-            class="h-full w-full object-cover"
-          />
-          <div
-            v-else
-            class="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5 text-3xl font-semibold text-primary"
-          >
-            {{ initials }}
-          </div>
+          <AuthorPortrait :author="portraitSubject" :alt="t('author.header.portraitAlt', { name: author.name })" :cover-fallback="false">
+            <template #monogram>
+              <div
+                class="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5 text-3xl font-semibold text-primary"
+              >
+                {{ initials }}
+              </div>
+            </template>
+          </AuthorPortrait>
         </div>
 
         <div class="min-w-0 flex-1">
@@ -292,7 +292,7 @@ watch(resolvedBio, () => {
       >
         <X class="size-5" />
       </button>
-      <img
+      <CoverCandidateImage
         :src="displayImageUrl"
         :alt="`${author.name} portrait`"
         class="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"

@@ -111,7 +111,7 @@ const adjustedTop = computed(() => {
         class="pointer-events-none fixed z-[200] rounded-lg border border-border bg-popover p-1.5 shadow-xl transition-opacity duration-150"
         :style="{ top: `${adjustedTop}px`, left: `${adjustedLeft}px` }"
       >
-        <BookCoverImage :book-id="bookId" type="cover" :version="version" class="h-[240px] w-auto rounded-md object-contain" />
+        <BookCoverImage :book-id="bookId" type="cover" :version="version" class="aspect-[2/3] h-[240px] rounded-md" />
       </div>
     </Teleport>
   </div>
