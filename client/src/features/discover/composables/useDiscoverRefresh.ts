@@ -66,7 +66,7 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
   }
 
   function announce(ended: DiscoverRefreshStatus): void {
-    if (ended.stopReason && ended.errorCode !== 'checks_stopped') toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: ended.stopReason }))
+    if (ended.errorCode) toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: ended.stopReason ?? ended.errorCode }))
     else toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: ended.feedsOk, failed: ended.feedsFailed }))
   }
 

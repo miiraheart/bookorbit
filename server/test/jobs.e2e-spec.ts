@@ -43,6 +43,10 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
   let outsider!: TestUserSession;
   let discoverRunning!: number;
   let discoverFailed!: number;
+  let storygrapher!: TestUserSession;
+  let otherStorygrapher!: TestUserSession;
+  let storygraphRunning!: number;
+  let storygraphPaused!: number;
 
   let editorChapterJob!: string;
   let otherChapterJob!: string;
@@ -76,6 +80,8 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
     metadataManager = await createUserAndLogin(ctx, { permissions: [Permission.ManageMetadataConfig] });
     reader = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateReadAloud] });
     outsider = await createUserAndLogin(ctx, { permissions: [Permission.LibraryUpload] });
+    storygrapher = await createUserAndLogin(ctx, { permissions: [Permission.StorygraphSync] });
+    otherStorygrapher = await createUserAndLogin(ctx, { permissions: [Permission.StorygraphSync] });
     for (const user of [editor, otherEditor, merger, libraryManager, reader]) await grantLibraryAccess(ctx, user.userId, library.libraryId, 'editor');
 
     const now = new Date();
@@ -202,6 +208,16 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
       .returning({ id: schema.discoverRefreshRuns.id });
     discoverRunning = runningPass!.id;
     discoverFailed = failedPass!.id;
+
+    const [runningSync, pausedSync] = await ctx.db
+      .insert(schema.storygraphSyncRuns)
+      .values([
+        { userId: storygrapher.userId, trigger: 'manual', status: 'running', totalBooks: 12, processedBooks: 5, startedAt: now, heartbeatAt: now },
+        { userId: otherStorygrapher.userId, trigger: 'auto', status: 'paused', retryAt: new Date(now.getTime() + 30 * 60_000), pausedAt: now },
+      ])
+      .returning({ id: schema.storygraphSyncRuns.id });
+    storygraphRunning = runningSync!.id;
+    storygraphPaused = pausedSync!.id;
   });
 
   afterAll(async () => {
@@ -435,6 +451,34 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
 
     const editorQueue = await list(editor, 'queue');
     expect(editorQueue.body.items.some((item) => item.type === 'discover-refresh')).toBe(false);
+  });
+
+  it('lists StoryGraph syncs in the queue: a reader their own, a settings manager everyone’s', async () => {
+    const own = await list(storygrapher, 'queue');
+    expect(own.status).toBe(200);
+    const mine = byId(own.body.items);
+    expect(mine.get(`storygraph-sync:${storygraphRunning}`)).toMatchObject({ status: 'running', done: 5, total: 12 });
+    expect(mine.has(`storygraph-sync:${storygraphPaused}`)).toBe(false);
+
+    const everyone = await list(settingsAdmin, 'queue', '&scope=everyone');
+    expect(everyone.status).toBe(200);
+    const all = byId(everyone.body.items);
+    expect(all.get(`storygraph-sync:${storygraphRunning}`)).toMatchObject({ status: 'running' });
+    expect(all.get(`storygraph-sync:${storygraphPaused}`)).toMatchObject({ status: 'paused', reason: 'bot-check' });
+  });
+
+  it('pages the queue by cursor without skipping or repeating a StoryGraph sync', async () => {
+    const whole = (await list(settingsAdmin, 'queue', '&scope=everyone&limit=100')).body.items.map((item) => item.id);
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await list(settingsAdmin, 'queue', `&scope=everyone&limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+      expect(page.status).toBe(200);
+      paged.push(...page.body.items.map((item) => item.id));
+      cursor = page.body.next;
+    } while (cursor);
+    expect(paged).toEqual(whole);
+    expect(paged.indexOf(`storygraph-sync:${storygraphRunning}`)).toBeLessThan(paged.indexOf(`storygraph-sync:${storygraphPaused}`));
   });
 
   it('names the types and scopes each viewer has beside the counts', async () => {

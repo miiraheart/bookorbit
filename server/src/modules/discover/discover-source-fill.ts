@@ -27,5 +27,5 @@ export function sourceFill(
   }
   if (pass.running) return { state: 'waiting', error: null };
   // An ended pass that never reached the source: a stop cut it short, or this night does not read it.
-  return pass.errorCode && pass.errorCode !== 'checks_stopped' ? { state: 'not-reached', error: null } : null;
+  return pass.errorCode ? { state: 'not-reached', error: null } : null;
 }

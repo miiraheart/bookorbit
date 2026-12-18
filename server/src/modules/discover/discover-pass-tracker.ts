@@ -51,10 +51,6 @@ export class DiscoverPassTracker {
   private state: DiscoverRefreshStatus = { ...IDLE };
   private record: DiscoverPassRecord | null = null;
   private failure: DiscoverRunFailure = null;
-  /** A stop during the book checks: the run still completes, with this note on it. */
-  private note: DiscoverRunFailure = null;
-  private opened: Promise<void> = Promise.resolve();
-  private markOpened: () => void = () => undefined;
 
   constructor(private readonly runs: DiscoverRefreshRunsService) {}
 
@@ -66,11 +62,6 @@ export class DiscoverPassTracker {
   /** The newest pass as its run row says, whichever process wrote it. */
   async latest(): Promise<DiscoverRefreshStatus | null> {
     return await this.runs.latestStatus();
-  }
-
-  /** Settles once the claimed pass has its run row (or failed to open it), so a caller can read the row. */
-  whenOpened(): Promise<void> {
-    return this.opened;
   }
 
   get running(): boolean {
@@ -91,19 +82,13 @@ export class DiscoverPassTracker {
     if (this.state.running) return false;
     this.state = { ...IDLE, running: true, startedAt: new Date(now).toISOString(), doneSources: [] };
     this.failure = null;
-    this.note = null;
-    this.opened = new Promise((resolve) => (this.markOpened = resolve));
     return true;
   }
 
   async open(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<void> {
-    try {
-      this.state.kind = kind;
-      this.record = await this.runs.begin(kind, requestedBy);
-      this.state.runId = this.record.id;
-    } finally {
-      this.markOpened();
-    }
+    this.state.kind = kind;
+    this.record = await this.runs.begin(kind, requestedBy);
+    this.state.runId = this.record.id;
   }
 
   /** The feeds the pass expects to read; only ever raised, so a late-known feed never makes the count go back. */
@@ -159,32 +144,41 @@ export class DiscoverPassTracker {
     this.state.errorCode = this.failure.code;
   }
 
-  /** A site stopped only the book checks after the lists were read: the admin's status says so, the run still completes. */
-  checksStopped(err: Error): void {
-    this.state.stopReason = `book checks stopped: ${err.message}`;
-    this.note = { code: 'checks_stopped', error: this.state.stopReason };
-    this.state.errorCode = 'checks_stopped';
-  }
-
   crashed(err: unknown): void {
     this.state.stopReason = `crashed: ${message(err)}`;
     this.failure = { code: 'crashed', error: message(err) };
     this.state.errorCode = 'crashed';
   }
 
-  /** Frees the slot and ends the run; a failed write of the run's end is logged, never thrown into the pass. */
+  /**
+   * Ends the run, then frees the slot, so no other pass starts before this one's end is written; returns this
+   * pass's own ending. A failed write of the end is logged, never thrown into the pass.
+   */
   async close(now: number, requests: number, kind: DiscoverRefreshRunKind, startedAt: number): Promise<DiscoverRefreshStatus> {
-    if (!this.failure) this.finishSource();
-    this.state = { ...this.state, requests, finishedAt: new Date(now).toISOString(), running: false, currentSource: null };
-    if (!this.failure) this.state.feedsPlanned = this.state.feedsOk + this.state.feedsFailed;
+    this.state.requests = requests;
+    if (!this.failure) {
+      this.finishSource();
+      this.state.feedsPlanned = this.state.feedsOk + this.state.feedsFailed;
+    }
+    this.state.currentSource = null;
+    const ended: DiscoverRefreshStatus = {
+      ...this.state,
+      doneSources: [...this.state.doneSources],
+      finishedAt: new Date(now).toISOString(),
+      running: false,
+    };
     const record = this.record;
     this.record = null;
-    await record?.end(this.failure ? 'failed' : 'completed', this.counts(), this.failure ?? this.note).catch((err: unknown) => {
+    try {
+      await record?.end(this.failure ? 'failed' : 'completed', this.counts(), this.failure);
+    } catch (err) {
       this.logger.error(
         `[discover.refresh_end] [fail] runId=${record?.id} kind=${kind} durationMs=${now - startedAt} errorClass=${errorClass(err)} error="${sanitizeLogValue(message(err))}" - run not ended`,
       );
-    });
-    return this.status();
+    } finally {
+      this.state = ended;
+    }
+    return { ...ended };
   }
 
   private counts(): DiscoverRunCounts {

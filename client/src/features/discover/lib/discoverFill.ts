@@ -18,7 +18,7 @@ export function fillCounts(fill: DiscoverFillProgress): { done: number; total: n
   return { done, total: Math.max(fill.feedsPlanned, done) }
 }
 
-/** The end codes that cut a pass short; `checks_stopped` completes the lists and is only a note. */
+/** A pass that ended with an error code was cut short; a completed one carries none. */
 export function stoppedEarly(fill: DiscoverFillProgress | null | undefined): boolean {
-  return !!fill && !fill.running && fill.errorCode !== null && fill.errorCode !== 'checks_stopped'
+  return !!fill && !fill.running && fill.errorCode !== null
 }

@@ -333,7 +333,7 @@ export interface DiscoverFillProgress {
   /** The source being read now, and the ones this pass has finished, in order. */
   currentSource: DiscoverSourceKey | null;
   doneSources: DiscoverSourceKey[];
-  /** Why it ended early: `challenge`, `throttled`, `paused`, `cap`, `crashed`, `interrupted`, or `checks_stopped` on a pass that completed. */
+  /** Why it ended early: `challenge`, `throttled`, `paused`, `cap`, `crashed` or `interrupted`; null for a completed pass. */
   errorCode: string | null;
 }
 

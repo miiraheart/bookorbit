@@ -534,7 +534,7 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-fill-stopped"]').exists()).toBe(false)
   })
 
-  it('says why the last fill stopped early, in the Jobs page words, and nothing for a fill that only cut the book checks', async () => {
+  it('says why the last fill stopped early, in the Jobs page words, and nothing for a fill that completed', async () => {
     const ended = {
       runId: 3,
       kind: 'full' as const,
@@ -555,7 +555,7 @@ describe('DiscoverView', () => {
     expect(stopped.wrapper.find('[data-testid="discover-shelf-filling"]').exists()).toBe(false)
     stopped.wrapper.unmount()
 
-    mocks.fetchOverview.mockResolvedValue(overview({ fill: { ...ended, errorCode: 'checks_stopped' } }))
+    mocks.fetchOverview.mockResolvedValue(overview({ fill: { ...ended, errorCode: null } }))
     const checks = await render()
     expect(checks.wrapper.find('[data-testid="discover-fill-stopped"]').exists()).toBe(false)
   })

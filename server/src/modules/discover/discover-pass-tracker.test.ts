@@ -79,19 +79,6 @@ describe('DiscoverPassTracker progress', () => {
       failure: { code: 'challenge' },
     });
   });
-
-  it('settles whenOpened once the run row exists, so Refresh now can answer from it', async () => {
-    const { tracker, opened } = setup();
-    tracker.claim(0);
-    let settled = false;
-    const waiting = tracker.whenOpened().then(() => (settled = true));
-    await Promise.resolve();
-    expect(settled).toBe(false);
-    await tracker.open('full', 7);
-    await waiting;
-    expect(opened()).toBe(1);
-    expect(tracker.status().runId).toBe(41);
-  });
 });
 
 describe('plannedFeedCount', () => {
