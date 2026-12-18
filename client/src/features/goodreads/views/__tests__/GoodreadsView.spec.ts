@@ -4,6 +4,10 @@ import { defineComponent, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { BookCard, BookFileRef, GoodreadsOverview, GoodreadsShelfRow } from '@bookorbit/types'
 
+vi.mock('@/features/book-requests/composables/useBookRequestVisibility', async () => {
+  const { computed } = await import('vue')
+  return { useBookRequestVisibility: () => ({ showBookRequests: computed(() => true) }) }
+})
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<Response>>(async () => new Response('{}', { status: 200 })) }))
 vi.mock('@/features/scanner/composables/useScanProgress', () => ({ getSocket: () => ({ on: vi.fn<() => void>(), off: vi.fn<() => void>() }) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({

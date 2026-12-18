@@ -98,6 +98,10 @@ vi.mock('../api/series', () => ({
   fetchSeriesBooks: (...args: unknown[]) => mocks.fetchSeriesBooks(...args),
 }))
 
+vi.mock('@/features/book-requests/composables/useBookRequestVisibility', async () => {
+  const { computed } = await import('vue')
+  return { useBookRequestVisibility: () => ({ showBookRequests: computed(() => true) }) }
+})
 vi.mock('@/lib/api', () => ({
   api: (...args: unknown[]) => mocks.api(...args),
 }))

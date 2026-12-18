@@ -17,6 +17,10 @@ vi.mock('@/features/collection/composables/useCollections', () => ({
   useCollections: () => ({ collections: ref([]), fetchCollections: vi.fn<() => Promise<void>>() }),
 }))
 
+vi.mock('@/features/auth/composables/usePermissions', async () => {
+  const { computed } = await import('vue')
+  return { usePermissions: () => ({ hasPermission: () => true, isDemoRestrictedAccount: computed(() => false) }) }
+})
 vi.mock('@/lib/api', () => ({
   api: vi.fn<() => Promise<Response>>(async () => new Response('[]', { status: 200 })),
 }))
