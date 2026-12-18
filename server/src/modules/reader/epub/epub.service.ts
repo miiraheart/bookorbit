@@ -503,8 +503,12 @@ export class EpubService {
     const start = range?.start ?? 0;
     const end = range?.end ?? size - 1;
     const length = end - start + 1;
-    const body = length > 0 ? await openEpubZipEntryRange(resolved.absolutePath, entry, start, end, dataStart) : Buffer.alloc(0);
-    if (!(body instanceof Buffer)) this.watchRange(body, startedAt, { bookId, fileId: resolved.fileId, rangeHeader, length, size, entry });
+    let body: Readable | Buffer = Buffer.alloc(0);
+    if (length > 0) {
+      const stream = await openEpubZipEntryRange(resolved.absolutePath, entry, start, end, dataStart);
+      this.watchRange(stream, startedAt, { bookId, fileId: resolved.fileId, rangeHeader, length, size, entry });
+      body = stream;
+    }
     return {
       body,
       length,
