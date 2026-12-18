@@ -174,13 +174,23 @@ export class WordsService {
   async remove(user: RequestUser, id: number): Promise<void> {
     const highlights = await this.repo.deleteWord(user.id, id);
     if (highlights === null) throw new NotFoundException(`Word ${id} not found`);
-    for (const { bookId, annotationId } of highlights) await this.removeHighlight(user, bookId, annotationId);
+    await this.removeUnusedHighlights(user, highlights);
   }
 
   async removeOccurrence(user: RequestUser, id: number): Promise<void> {
     const row = await this.repo.deleteOccurrence(user.id, id);
     if (!row) throw new NotFoundException(`Occurrence ${id} not found`);
-    if (row.annotationId !== null) await this.removeHighlight(user, row.bookId, row.annotationId);
+    if (row.annotationId !== null) await this.removeUnusedHighlights(user, [{ bookId: row.bookId, annotationId: row.annotationId }]);
+  }
+
+  /** A highlight goes with the last saved word that marks it, never while another still does. */
+  private async removeUnusedHighlights(user: RequestUser, highlights: { bookId: number; annotationId: number }[]): Promise<void> {
+    if (highlights.length === 0) return;
+    const inUse = await this.repo.highlightsInUse(
+      user.id,
+      highlights.map(({ annotationId }) => annotationId),
+    );
+    for (const { bookId, annotationId } of highlights) if (!inUse.has(annotationId)) await this.removeHighlight(user, bookId, annotationId);
   }
 
   /** Saved lemmas with every written form Reverso's conjugator gave for them, so the reader can underline them. */

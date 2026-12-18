@@ -89,6 +89,16 @@ export class WordsRepository {
     });
   }
 
+  /** The highlights among these that a saved word still marks. */
+  async highlightsInUse(userId: number, annotationIds: readonly number[]): Promise<Set<number>> {
+    if (annotationIds.length === 0) return new Set();
+    const rows = await this.db
+      .selectDistinct({ annotationId: wordOccurrences.annotationId })
+      .from(wordOccurrences)
+      .where(and(eq(wordOccurrences.userId, userId), inArray(wordOccurrences.annotationId, [...new Set(annotationIds)])));
+    return new Set(rows.flatMap(({ annotationId }) => (annotationId === null ? [] : [annotationId])));
+  }
+
   async insertOccurrence(values: typeof wordOccurrences.$inferInsert): Promise<WordOccurrenceRow> {
     const [row] = await this.db.insert(wordOccurrences).values(values).returning();
     return row!;

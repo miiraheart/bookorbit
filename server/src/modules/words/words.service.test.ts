@@ -38,6 +38,7 @@ function setup() {
     ownsAnnotation: vi.fn(() => Promise.resolve(true)),
     activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
     occurrencesOf: vi.fn(() => Promise.resolve([])),
+    highlightsInUse: vi.fn(() => Promise.resolve(new Set<number>())),
     savingFor: vi.fn(<T>(_userId: number, work: (inside: unknown) => Promise<T>) => work(repo)),
     list: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
     savedLemmas: vi.fn(() => Promise.resolve([{ lemma: 'chuchoter', status: 'learning', surfaces: ['Chuchotait'] }])),
@@ -115,6 +116,16 @@ describe('WordsService', () => {
     await expect(ctx.service.update(reader, 5, { status: 'known' })).rejects.toBeInstanceOf(NotFoundException);
     ctx.repo.deleteWord.mockResolvedValueOnce(null);
     await expect(ctx.service.remove(reader, 5)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('keeps a highlight another saved word still marks, when one word or one place goes', async () => {
+    ctx.repo.highlightsInUse.mockResolvedValue(new Set([77]));
+    await ctx.service.remove(reader, 5);
+    expect(ctx.annotations.deleteAnnotation).not.toHaveBeenCalled();
+    ctx.repo.deleteOccurrence.mockResolvedValueOnce({ id: 8, bookId: 9, annotationId: 77 });
+    await ctx.service.removeOccurrence(reader, 8);
+    expect(ctx.annotations.deleteAnnotation).not.toHaveBeenCalled();
+    expect(ctx.repo.highlightsInUse).toHaveBeenCalledWith(3, [77]);
   });
 
   it('removes the highlights a deleted word drew', async () => {
