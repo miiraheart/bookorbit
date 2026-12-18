@@ -2,7 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 
 import type { BookSeriesIndexSuggestions, SeriesUnnumberedBooks, SetSeriesIndexesRequest, SetSeriesIndexesResult } from '@bookorbit/types';
 import { SERIES_UNNUMBERED_LIMIT } from '@bookorbit/types';
-import { SeriesMembershipService, type SeriesMembershipInput, type SeriesMembershipRef } from '../../common/services/series-membership.service';
+import { SeriesMembershipService, type SeriesMembershipRef } from '../../common/services/series-membership.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
@@ -10,6 +10,9 @@ import { BookMetadataLockService } from '../book-metadata-lock/book-metadata-loc
 import { LibraryService } from '../library/library.service';
 import { SeriesNumberingRepository, type UnnumberedMemberRow } from './series-numbering.repository';
 import { suggestSeriesIndexes } from './utils/series-index-suggestions.utils';
+
+/** A membership as the metadata save takes it, with a series name that is always set. */
+type MembershipWithPosition = Pick<SeriesMembershipRef, 'seriesName' | 'seriesIndex' | 'unit' | 'volumeIndex'>;
 
 const DISC_FOLDER = /^(?:cd|disc|disk|part)\s*\d+$/i;
 
@@ -76,7 +79,7 @@ export class SeriesNumberingService {
 
   private async writeIndex(user: RequestUser, seriesId: number, bookId: number, seriesIndex: string): Promise<'updated' | 'conflicts' | 'failed'> {
     // Rebuilt inside the save from the memberships as they are then, so a position set meanwhile is never overwritten.
-    const withPosition = (current: SeriesMembershipRef[]): SeriesMembershipInput[] | null => {
+    const withPosition = (current: SeriesMembershipRef[]): MembershipWithPosition[] | null => {
       const target = current.find((membership) => membership.seriesId === seriesId);
       if (!target || target.seriesIndex !== null) return null;
       return current.map((membership) => ({
