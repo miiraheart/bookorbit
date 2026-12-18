@@ -29,7 +29,7 @@ export class RequestAutomationDeferralRepository {
     await this.db
       .insert(deferrals)
       .values({ requestId, trigger })
-      .onConflictDoUpdate({ target: deferrals.requestId, set: { claimId: null, claimedAt: null } });
+      .onConflictDoUpdate({ target: deferrals.requestId, set: { claimId: sql`null`, claimedAt: sql`null` } });
   }
 
   /**
