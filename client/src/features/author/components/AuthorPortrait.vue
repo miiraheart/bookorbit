@@ -20,7 +20,10 @@ import { authorInitials } from '../lib/author-identity'
  */
 const props = withDefaults(
   defineProps<{
-    author: AuthorSummary
+    /** An author, or only a name and a picture: a provider's candidate, a portrait being previewed. */
+    author: Pick<AuthorSummary, 'id' | 'name' | 'imageUrl' | 'coverBookId'>
+    /** Names the portrait for a screen reader where nothing beside it does. */
+    alt?: string
     shape?: 'square' | 'circle'
     /** Marks cover-derived artwork so it never reads as a photograph of the person. */
     showSourceBadge?: boolean
@@ -30,7 +33,7 @@ const props = withDefaults(
      */
     coverFallback?: boolean
   }>(),
-  { shape: 'square', showSourceBadge: true, coverFallback: true },
+  { alt: '', shape: 'square', showSourceBadge: true, coverFallback: true },
 )
 
 const { t } = useI18n()
@@ -88,21 +91,23 @@ function handleCoverError() {
   <span
     class="@container relative flex h-full w-full items-center justify-center overflow-hidden"
     :class="shape === 'circle' ? 'rounded-full' : 'rounded-[inherit]'"
-    :style="monogramStyle"
+    :style="$slots.monogram ? undefined : monogramStyle"
   >
-    <span
-      class="select-none font-serif font-semibold leading-none tracking-tight text-[length:clamp(0.55rem,36cqw,2.25rem)]"
-      :style="{ color: monogramStyle.color }"
-      aria-hidden="true"
-    >
-      {{ initials }}
-    </span>
+    <slot name="monogram">
+      <span
+        class="select-none font-serif font-semibold leading-none tracking-tight text-[length:clamp(0.55rem,36cqw,2.25rem)]"
+        :style="{ color: monogramStyle.color }"
+        aria-hidden="true"
+      >
+        {{ initials }}
+      </span>
+    </slot>
 
     <img
       v-if="portraitSrc"
       :src="portraitSrc"
-      alt=""
-      aria-hidden="true"
+      :alt="alt"
+      :aria-hidden="alt ? undefined : 'true'"
       loading="lazy"
       decoding="async"
       fetchpriority="low"

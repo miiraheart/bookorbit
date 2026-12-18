@@ -3,11 +3,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ExternalLink, Loader2, Pin } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { providerBadgeStyle, toDisplayCoverUrl, hideOnError } from '@/features/book/lib/metadata-fetch'
+import { providerBadgeStyle } from '@/features/book/lib/metadata-fetch'
 import type { AuthorMatchEntry } from '../composables/useAuthorMatchPicker'
 import { isSafeWebsite, lifeDateLabel } from '../lib/author-facts'
 import { authorInitials } from '../lib/author-identity'
 import { authorProviderLabel, authorProviderSourceUrl } from '../lib/author-metadata-match'
+import AuthorPortrait from './AuthorPortrait.vue'
 
 const props = defineProps<{
   entry: AuthorMatchEntry | null
@@ -23,7 +24,7 @@ const { t } = useI18n()
 
 const candidate = computed(() => props.entry?.candidate ?? null)
 const providerLabel = computed(() => (candidate.value ? authorProviderLabel(candidate.value.provider) : ''))
-const imageUrl = computed(() => toDisplayCoverUrl(candidate.value?.imageUrl))
+const portraitSubject = computed(() => ({ id: 0, name: candidate.value?.name ?? '', imageUrl: candidate.value?.imageUrl ?? null, coverBookId: null }))
 const initials = computed(() => authorInitials(candidate.value?.name ?? ''))
 const bornLabel = computed(() => lifeDateLabel(candidate.value?.birthDate, candidate.value?.birthYear))
 const diedLabel = computed(() => lifeDateLabel(candidate.value?.deathDate, candidate.value?.deathYear))
@@ -68,8 +69,11 @@ function handleBack() {
       <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
         <div class="flex items-start gap-4">
           <span class="relative block h-32 w-24 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-border">
-            <img v-if="imageUrl" :src="imageUrl" alt="" class="size-full object-cover" @error="hideOnError" />
-            <span v-else class="grid size-full place-items-center text-2xl font-semibold text-primary" aria-hidden="true">{{ initials }}</span>
+            <AuthorPortrait :author="portraitSubject" :cover-fallback="false">
+              <template #monogram>
+                <span class="grid size-full place-items-center text-2xl font-semibold text-primary" aria-hidden="true">{{ initials }}</span>
+              </template>
+            </AuthorPortrait>
           </span>
           <div class="min-w-0">
             <h3 class="text-lg font-semibold leading-snug [overflow-wrap:anywhere] text-foreground">{{ candidate.name }}</h3>
