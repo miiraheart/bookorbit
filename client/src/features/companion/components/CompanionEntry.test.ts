@@ -25,7 +25,7 @@ async function mountEntry(entry: Entry | null, linkOnly = false) {
 }
 
 function entry(change: Partial<Entry>): Entry {
-  return { bookId: 7, state: 'ready', cut: { kind: 'whole', reason: 'marked-read' }, canManage: false, ...change }
+  return { bookId: 7, state: 'ready', cut: { kind: 'whole', reason: 'marked-read' }, pendingJump: null, canManage: false, ...change }
 }
 
 describe('CompanionEntry', () => {
