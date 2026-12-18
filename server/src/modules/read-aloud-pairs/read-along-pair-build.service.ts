@@ -26,6 +26,9 @@ export function autoBuildRefusalCode(error: unknown): string {
   return 'error';
 }
 
+/** A try only queues a read-along, a matter of seconds: one still running after this lost its end. */
+export const AUTO_BUILD_STALE_MS = 15 * 60_000;
+
 export interface PairBuildSource {
   audiobookBookId: number;
   ebookBookId: number;
@@ -40,6 +43,8 @@ export interface PairBuildSource {
 @Injectable()
 export class ReadAlongPairBuildService implements OnApplicationBootstrap {
   private readonly logger = new Logger(ReadAlongPairBuildService.name);
+  /** Taken before any boot hook runs, so the boot sweep never fails a try this server made. */
+  private readonly startedAt = new Date();
 
   constructor(
     private readonly readAloud: ReadAloudService,
@@ -50,9 +55,14 @@ export class ReadAlongPairBuildService implements OnApplicationBootstrap {
   ) {}
 
   /** A try still running when the server starts died with the last process: it is failed, never left running. */
-  async onApplicationBootstrap(): Promise<void> {
+  onApplicationBootstrap(): Promise<void> {
+    return this.failInterrupted(this.startedAt);
+  }
+
+  /** Fails the tries left running from before `before`: at boot the last server's, before each try the ones that lost their end. */
+  private async failInterrupted(before: Date): Promise<void> {
     try {
-      const owners = await this.attempts.failInterrupted();
+      const owners = await this.attempts.failInterrupted(before);
       for (const ownerId of new Set(owners)) this.changed(ownerId);
     } catch (error) {
       this.logger.warn(
@@ -95,6 +105,7 @@ export class ReadAlongPairBuildService implements OnApplicationBootstrap {
     try {
       const { autoBuildPairs } = await this.preferences.getReadAloudPreferences(user.id);
       if (autoBuildPairs !== true) return;
+      await this.failInterrupted(new Date(Date.now() - AUTO_BUILD_STALE_MS));
       attempt = await this.startAttempt(user.id, source);
       const job = await this.build(source, user);
       if (attempt) await this.completeAttempt(attempt, job.id);

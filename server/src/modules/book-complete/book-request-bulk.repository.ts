@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { BulkRequestAction, BulkRequestHalfResult, BulkRequestItemPayload, BulkSkipReason } from '@bookorbit/types';
 
@@ -36,7 +36,7 @@ export class BookRequestBulkRepository {
   }
 
   /**
-   * The next item to work on: one left running by a restart first, then, among batches that have
+   * The next item to work on: one left running by a restart first, even in a batch stopped meanwhile, then, among batches that have
    * not stopped, the earliest position of any batch (oldest batch first on a tie), so batches take
    * turns and one long batch never holds a short one back until it ends.
    */
@@ -45,7 +45,12 @@ export class BookRequestBulkRepository {
       .select({ item: bookRequestBulkItems, batch: bookRequestBulkBatches })
       .from(bookRequestBulkItems)
       .innerJoin(bookRequestBulkBatches, eq(bookRequestBulkBatches.id, bookRequestBulkItems.batchId))
-      .where(and(inArray(bookRequestBulkItems.status, ['running', 'queued']), sql`${bookRequestBulkBatches.stoppedReason} is null`))
+      .where(
+        or(
+          eq(bookRequestBulkItems.status, 'running'),
+          and(eq(bookRequestBulkItems.status, 'queued'), sql`${bookRequestBulkBatches.stoppedReason} is null`),
+        ),
+      )
       .orderBy(
         sql`case when ${bookRequestBulkItems.status} = 'running' then 0 else 1 end`,
         asc(bookRequestBulkItems.position),

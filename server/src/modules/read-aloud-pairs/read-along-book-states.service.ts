@@ -26,6 +26,8 @@ export const READ_ALONG_BOOK_STATES_BOOT_DELAY_MS = 30_000;
 @Injectable()
 export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(ReadAlongBookStatesService.name);
+  /** Taken before any boot hook runs, so the boot sweep never fails a refresh this server started. */
+  private readonly startedAt = new Date();
   private running: Promise<void> | null = null;
   private again = false;
   /** The queued row written for a refresh asked for while one ran, awaited before the rerun claims it. */
@@ -45,7 +47,7 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
 
   onApplicationBootstrap(): void {
     this.stopListening = this.index.onInvalidate(() => void this.refresh('pair-write'));
-    void this.failInterrupted();
+    void this.failInterrupted(this.startedAt);
     this.bootTimer = setTimeout(() => void this.refresh('boot'), READ_ALONG_BOOK_STATES_BOOT_DELAY_MS);
     this.bootTimer.unref?.();
   }
@@ -104,10 +106,13 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     } while (this.again);
   }
 
-  /** A refresh still running when the server starts died with the last process: it is failed, never left running. */
-  private async failInterrupted(): Promise<void> {
+  /**
+   * A refresh still running from before `before` is dead: at boot, one the last server left; when a refresh
+   * starts, one whose end could not be written, since refreshes here run one at a time. Failed, never left running.
+   */
+  private async failInterrupted(before: Date): Promise<void> {
     try {
-      const count = await this.runs.failInterrupted();
+      const count = await this.runs.failInterrupted(before);
       if (count > 0) {
         this.logger.warn(
           `[read_aloud.book_states] [fail] count=${count} errorClass=Interrupted error="server stopped" - refreshes left running marked failed`,
@@ -121,6 +126,7 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
 
   /** Starts the run row; a refresh still happens when the row cannot be written, it is only not shown. */
   private async startRun(trigger: ReadAlongStatesRefreshTrigger): Promise<StateRefreshRow | null> {
+    await this.failInterrupted(new Date());
     try {
       const run = await this.runs.start(trigger);
       this.changed();

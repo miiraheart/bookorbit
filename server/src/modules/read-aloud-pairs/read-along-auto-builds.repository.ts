@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { JobView } from '@bookorbit/types';
 
@@ -49,12 +49,12 @@ export class ReadAlongAutoBuildsRepository {
       .where(and(eq(a.id, id), eq(a.status, 'running')));
   }
 
-  /** A try still running when the server starts died with the last process. Returns their owners. */
-  async failInterrupted(): Promise<number[]> {
+  /** A try still running that was made before `before` died, with the last server or before its end was written. Returns their owners. */
+  async failInterrupted(before: Date): Promise<number[]> {
     const rows = await this.db
       .update(a)
       .set({ status: 'failed', errorCode: 'interrupted', finishedAt: new Date() })
-      .where(eq(a.status, 'running'))
+      .where(and(eq(a.status, 'running'), lt(a.createdAt, before)))
       .returning({ userId: a.userId });
     return rows.map((row) => row.userId);
   }

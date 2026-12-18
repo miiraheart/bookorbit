@@ -19,7 +19,15 @@ function deferred() {
   return { promise, resolve };
 }
 
-type FakeRun = { id: number; status: string; trigger: string; errorCode: string | null; pairs: number | null; dismissedAt: Date | null };
+type FakeRun = {
+  id: number;
+  status: string;
+  trigger: string;
+  errorCode: string | null;
+  pairs: number | null;
+  dismissedAt: Date | null;
+  startedAt?: Date;
+};
 
 /** The run rows in memory, with the one-queued rule the unique index keeps in the database. */
 function fakeRuns() {
@@ -34,8 +42,8 @@ function fakeRuns() {
     enqueue: vi.fn((trigger: string) => Promise.resolve(rows.some((row) => row.status === 'queued') ? false : !!add('queued', trigger))),
     start: vi.fn((trigger: string) => {
       const queued = rows.find((row) => row.status === 'queued');
-      if (queued) queued.status = 'running';
-      return Promise.resolve(queued ?? add('running', trigger));
+      if (queued) Object.assign(queued, { status: 'running', startedAt: new Date() });
+      return Promise.resolve(queued ?? Object.assign(add('running', trigger), { startedAt: new Date() }));
     }),
     complete: vi.fn((id: number, outcome: { pairs: number }) => {
       Object.assign(
@@ -51,8 +59,8 @@ function fakeRuns() {
       );
       return Promise.resolve();
     }),
-    failInterrupted: vi.fn(() => {
-      const running = rows.filter((row) => row.status === 'running');
+    failInterrupted: vi.fn((before: Date) => {
+      const running = rows.filter((row) => row.status === 'running' && (row.startedAt ?? new Date(0)) < before);
       for (const row of running) Object.assign(row, { status: 'failed', errorCode: 'interrupted' });
       return Promise.resolve(running.length);
     }),
@@ -171,6 +179,40 @@ describe('ReadAlongBookStatesService', () => {
     await service.refresh();
     expect(states.write).toHaveBeenCalledTimes(1);
     expect(runs.complete).not.toHaveBeenCalled();
+  });
+
+  it('fails a refresh whose closing write was lost when the next one starts, so it never stays running', async () => {
+    const { service, runs } = setup();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    runs.complete.mockRejectedValueOnce(new Error('connection reset'));
+    await service.refresh('schedule');
+    expect(runs.rows[0]).toMatchObject({ status: 'running' });
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await service.refresh('schedule');
+    expect(runs.rows.map((row) => [row.status, row.errorCode])).toEqual([
+      ['failed', 'interrupted'],
+      ['completed', null],
+    ]);
+  });
+
+  it('at boot, fails only the refreshes started before this server did, never one a boot hook just started', async () => {
+    vi.useFakeTimers();
+    const { service, runs, index } = setup();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    runs.rows.push({ id: 9, status: 'running', trigger: 'schedule', errorCode: null, pairs: null, dismissedAt: null, startedAt: new Date(0) });
+    const gate = deferred();
+    const view = await index.forAll();
+    index.forAll.mockImplementationOnce(() => gate.promise.then(() => view));
+    vi.advanceTimersByTime(5);
+    const live = service.refresh('pair-write');
+    await vi.waitFor(() => expect(runs.rows).toHaveLength(2));
+    service.onApplicationBootstrap();
+    await vi.waitFor(() => expect(runs.rows[0]).toMatchObject({ status: 'failed', errorCode: 'interrupted' }));
+    expect(runs.rows[1]).toMatchObject({ status: 'running', trigger: 'pair-write' });
+    gate.resolve();
+    await live;
+    expect(runs.rows[1]).toMatchObject({ status: 'completed' });
+    service.onModuleDestroy();
   });
 
   it('marks a refresh left running by a stopped server as failed at boot', async () => {

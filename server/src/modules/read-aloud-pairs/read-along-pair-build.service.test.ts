@@ -10,12 +10,19 @@ function setup(preferences: { autoBuildPairs?: boolean; defaultGranularity?: 'wo
   const readAloud = { create: vi.fn(() => ({ id: 'job-1' })), reportRefusedBuild: vi.fn(() => Promise.resolve()) };
   const prefs = { getReadAloudPreferences: vi.fn(() => ({ defaultLanguage: null, ...preferences })) };
   const files = { findReadAlongOutputs: vi.fn(() => Promise.resolve([{ epubFileId: 9001 }])) };
-  const rows: { id: number; userId: number; status: string; readAlongJobId: string | null; errorCode: string | null; dismissedAt: Date | null }[] =
-    [];
+  const rows: {
+    id: number;
+    userId: number;
+    status: string;
+    readAlongJobId: string | null;
+    errorCode: string | null;
+    dismissedAt: Date | null;
+    createdAt?: Date;
+  }[] = [];
   const attempts = {
     rows,
     start: vi.fn((userId: number) => {
-      const row = { id: rows.length + 1, userId, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null };
+      const row = { id: rows.length + 1, userId, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null, createdAt: new Date() };
       rows.push(row);
       return Promise.resolve(row);
     }),
@@ -33,8 +40,8 @@ function setup(preferences: { autoBuildPairs?: boolean; defaultGranularity?: 'wo
       );
       return Promise.resolve();
     }),
-    failInterrupted: vi.fn(() => {
-      const running = rows.filter((row) => row.status === 'running');
+    failInterrupted: vi.fn((before: Date) => {
+      const running = rows.filter((row) => row.status === 'running' && (row.createdAt ?? new Date(0)) < before);
       for (const row of running) Object.assign(row, { status: 'failed', errorCode: 'interrupted' });
       return Promise.resolve(running.map((row) => row.userId));
     }),
@@ -148,6 +155,36 @@ describe('ReadAlongPairBuildService', () => {
     attempts.complete.mockRejectedValueOnce(new Error('db down'));
     await service.buildIfAutomatic(SOURCE, USER);
     expect(attempts.fail).not.toHaveBeenCalled();
+  });
+
+  it('fails a try whose closing write was lost once it is older than any try takes, when the next one starts', async () => {
+    const { service, attempts } = setup({ autoBuildPairs: true });
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    attempts.rows.push({
+      id: 1,
+      userId: 7,
+      status: 'running',
+      readAlongJobId: null,
+      errorCode: null,
+      dismissedAt: null,
+      createdAt: new Date(Date.now() - 16 * 60_000),
+    });
+    attempts.rows.push({ id: 2, userId: 8, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null, createdAt: new Date() });
+    await service.buildIfAutomatic(SOURCE, USER);
+    expect(attempts.rows.map((row) => [row.id, row.status, row.errorCode])).toEqual([
+      [1, 'failed', 'interrupted'],
+      [2, 'running', null],
+      [3, 'completed', null],
+    ]);
+  });
+
+  it('at boot, fails only the tries made before this server started', async () => {
+    const { service, attempts } = setup({ autoBuildPairs: true });
+    attempts.rows.push({ id: 1, userId: 7, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null, createdAt: new Date(0) });
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    attempts.rows.push({ id: 2, userId: 8, status: 'running', readAlongJobId: null, errorCode: null, dismissedAt: null, createdAt: new Date() });
+    await service.onApplicationBootstrap();
+    expect(attempts.rows.map((row) => row.status)).toEqual(['failed', 'running']);
   });
 
   it('marks a try left running by a stopped server as failed at boot, and dismisses a failed one', async () => {

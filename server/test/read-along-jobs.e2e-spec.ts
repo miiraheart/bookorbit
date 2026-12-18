@@ -109,6 +109,8 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     expect(await bulk.stopBatch(batchId, 'cancelled', () => [cancelledHalf])).toBe(true);
     expect(await bulk.stopBatch(batchId, 'cancelled', () => [cancelledHalf])).toBe(false);
     expect(await bulk.settleBatches(batchId)).toEqual([]);
+    // After a restart the book that was under way is still taken up and finished, so the batch can end.
+    expect((await bulk.nextItem())?.item.id).toBe(first!.id);
     await bulk.finishItem(first!.id, [], null);
     await bulk.settleBatches(batchId);
     const [batch] = await bulk.findBatchesByIds([batchId]);
@@ -142,6 +144,21 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     const review = await insert('review');
     const attention = await insert('attention');
     const oldAttention = await insert('attention', new Date(Date.now() - 40 * DAY));
+    // Stuck on the same stop since soon after it was asked for: it turned failed at day 30, not when it last changed.
+    const lapsed = await completions.create({
+      userId: owner,
+      title: 'C lapsed',
+      state: 'attention',
+      createdAt: new Date(Date.now() - 31 * DAY),
+      updatedAt: new Date(Date.now() - 29 * DAY),
+    });
+    const longLapsed = await completions.create({
+      userId: owner,
+      title: 'C long lapsed',
+      state: 'attention',
+      createdAt: new Date(Date.now() - 45 * DAY),
+      updatedAt: new Date(Date.now() - 44 * DAY),
+    });
     const failed = await insert('failed');
     const ready = await insert('ready');
     const cancelled = await insert('linking');
@@ -153,16 +170,16 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     const ids = async (view: 'queue' | 'needs-you' | 'failed' | 'history') => (await jobs.pageForJobs(page(view, owner))).map((row) => row.id).sort();
     expect(await ids('queue')).toEqual([waiting]);
     expect(await ids('needs-you')).toEqual([review, attention].sort());
-    expect(await ids('failed')).toEqual([oldAttention, failed].sort());
-    expect(await ids('history')).toEqual([ready, cancelled].sort());
-    expect(await jobs.countForJobs({ id: owner }, new Date(Date.now() - 7 * DAY))).toEqual({ running: 1, needsYou: 2, failed: 2 });
+    expect(await ids('failed')).toEqual([oldAttention, failed, lapsed].sort());
+    expect(await ids('history')).toEqual([ready, cancelled, longLapsed].sort());
+    expect(await jobs.countForJobs({ id: owner }, new Date(Date.now() - 7 * DAY))).toEqual({ running: 1, needsYou: 2, failed: 3 });
     expect(await jobs.pageForJobs(page('queue', other))).toEqual([]);
 
     expect(await completions.dismiss(failed)).toMatchObject({ id: failed });
     expect(await completions.dismiss(failed)).toBeNull();
     expect(await completions.dismiss(waiting)).toBeNull();
-    expect(await ids('failed')).toEqual([oldAttention]);
-    expect(await ids('history')).toEqual([ready, cancelled, failed].sort());
+    expect(await ids('failed')).toEqual([oldAttention, lapsed].sort());
+    expect(await ids('history')).toEqual([ready, cancelled, failed, longLapsed].sort());
     expect((await completions.findOpen()).map((row) => row.id)).not.toContain(cancelled);
   });
 
@@ -176,7 +193,8 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     const fresh = await runs.start('schedule');
     expect(fresh).toMatchObject({ status: 'running', trigger: 'schedule' });
     await runs.complete(claimed.id, { pairs: 3, suggestions: 2, built: 1 });
-    expect(await runs.failInterrupted()).toBe(1);
+    expect(await runs.failInterrupted(new Date(fresh.startedAt!.getTime()))).toBe(0);
+    expect(await runs.failInterrupted(new Date())).toBe(1);
     const [left] = await runs.findByIds([fresh.id]);
     expect(left).toMatchObject({ status: 'failed', errorCode: 'interrupted' });
 
@@ -205,7 +223,8 @@ describe('Read-along work on the Jobs page (e2e)', { timeout: 60_000 }, () => {
     await attempts.complete(queued.id, 'job-1');
     await attempts.fail(refused.id, 'job-active');
     const left = await attempts.start(owner, null as never, null as never);
-    expect((await attempts.failInterrupted()).filter((id) => id === owner)).toHaveLength(1);
+    expect((await attempts.failInterrupted(new Date(left.createdAt.getTime()))).filter((id) => id === owner)).toHaveLength(0);
+    expect((await attempts.failInterrupted(new Date())).filter((id) => id === owner)).toHaveLength(1);
 
     const failedIds = (await attempts.pageForJobs(page('failed', owner))).map((row) => row.id).sort();
     expect(failedIds).toEqual([refused.id, left.id].sort());

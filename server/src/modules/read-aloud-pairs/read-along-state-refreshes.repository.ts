@@ -74,12 +74,12 @@ export class ReadAlongStateRefreshesRepository {
       .where(and(eq(r.id, id), eq(r.status, 'running')));
   }
 
-  /** A refresh still running when the server starts died with the last one. Returns how many. */
-  async failInterrupted(): Promise<number> {
+  /** A refresh still running that started before `before` died, with the last server or before its end was written. Returns how many. */
+  async failInterrupted(before: Date): Promise<number> {
     const rows = await this.db
       .update(r)
       .set({ status: 'failed', errorCode: 'interrupted', finishedAt: new Date() })
-      .where(eq(r.status, 'running'))
+      .where(and(eq(r.status, 'running'), lt(r.startedAt, before)))
       .returning({ id: r.id });
     return rows.length;
   }
