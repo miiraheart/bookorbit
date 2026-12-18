@@ -18,6 +18,7 @@ import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
 import { useVoiceLead, type SpokenText } from './useVoiceLead'
 import { useChapterVeil } from './useChapterVeil'
+import { closingListeners } from '../lib/closing-listeners'
 
 export type { SpokenText }
 
@@ -230,7 +231,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   }
   const scrollWatched = new WeakSet<object>()
   // Aborted when the reader closes, so no chapter, font set or renderer keeps calling into it.
-  const listening = new AbortController()
+  const listening = closingListeners()
 
   const veil = useChapterVeil({
     pageColoured: () => (options.pageColoured ?? options.shouldApplyStyles).value,
@@ -248,12 +249,12 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     measureLine()
     void doc.fonts?.ready.then(measureLine)
     // A font picked later loads in this document after it was measured with the fallback.
-    doc.fonts?.addEventListener('loadingdone', measureLine, { signal: listening.signal })
+    if (doc.fonts) doc.fonts.addEventListener('loadingdone', measureLine, { signal: listening.signalFor(doc.fonts, doc) })
     follow.listen(doc)
     const renderer = options.getRenderer() as (FoliateRenderer & EventTarget) | null
     if (renderer && !scrollWatched.has(renderer)) {
       scrollWatched.add(renderer)
-      renderer.addEventListener('scroll', onRendererScroll, { signal: listening.signal })
+      renderer.addEventListener('scroll', onRendererScroll, { signal: listening.signalFor(renderer) })
     }
     voice.chapterLoaded(doc)
   }
@@ -286,7 +287,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
   onUnmounted(() => {
-    listening.abort()
+    listening.closeAll()
     aids.stop()
     follow.stop()
     flushRateSave()

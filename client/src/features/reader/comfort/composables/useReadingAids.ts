@@ -3,6 +3,7 @@ import type { EpubComfortSettings } from '@bookorbit/types'
 import { applyBionic, removeBionic } from '../lib/bionic'
 import { applyComfortStyle, blockAtLine, firstBlockIn, focusBlockOf, hasLineFocus, setLineFocus } from '../lib/comfort-css'
 import { markDivBlocks } from '../../epub/lib/text-blocks'
+import { closingListeners } from '../lib/closing-listeners'
 
 /** The reading ruler's band, in the coordinates of the book area it is drawn over. */
 export interface RulerBand {
@@ -99,7 +100,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
   let lastRange: Range | null = null
   const attached = new WeakSet<Document>()
   // Aborted when the reader closes, so no chapter keeps calling into it.
-  const listening = new AbortController()
+  const listening = closingListeners()
 
   function place(doc: Document, host: HTMLElement, line: { top: number; height: number; x: number }, block: Element | null): RulerBand | null {
     const offset = frameOffset(doc, host)
@@ -212,8 +213,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
     }
     if (attached.has(doc)) return
     attached.add(doc)
-    doc.addEventListener('pointermove', handlePointer, { passive: true, signal: listening.signal })
-    doc.addEventListener('pointerdown', handlePointer, { passive: true, signal: listening.signal })
+    doc.addEventListener('pointermove', handlePointer, { passive: true, signal: listening.signalFor(doc) })
+    doc.addEventListener('pointerdown', handlePointer, { passive: true, signal: listening.signalFor(doc) })
   }
 
   /** Re-applies every aid after a setting changed. */
@@ -276,7 +277,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
 
   /** Stops listening to every chapter, when the reader closes. */
   function stop() {
-    listening.abort()
+    listening.closeAll()
   }
 
   return { band, attach, refresh, onSentence, showSentence, onRelocate, measure, stop }
