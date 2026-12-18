@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { DiscoverAwardRole } from '@bookorbit/types';
 
-import { bookIdFromHref, largeCover, squash, type ParsedBook } from './goodreads-page-utils';
+import { bookIdFromHref, largeCover, squash, type ParsedBook } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 export interface ChoiceCategoryLink {
   /** The category part of the slug, e.g. `fantasy`, `ya-fiction`, `debut-novel`. */

@@ -7,7 +7,7 @@ import type { DiscoverItem, DiscoverShelfPreferences, DiscoverTabPage } from '@b
 
 import * as schema from '../src/db/schema';
 import { DiscoverRepository } from '../src/modules/discover/discover.repository';
-import type { ParsedBook } from '../src/modules/discover/parsers/goodreads-page-utils';
+import type { ParsedBook } from '../src/modules/goodreads-http/parsers/goodreads-page-utils';
 import {
   authHeader,
   closeAuthorizationMatrixE2EContext,

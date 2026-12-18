@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 
-import { bookIdFromHref, largeCover, parsePublishedYear, parseRating, squash, unescapeJsString, type ParsedBook } from './goodreads-page-utils';
+import { bookIdFromHref, largeCover, parsePublishedYear, parseRating, squash, unescapeJsString, type ParsedBook } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 const TOOLTIP_RE = /new Tip\(\$\('(bookCover\d+_\d+)'\),\s*"((?:[^"\\]|\\.)*)"/g;
 const WRAPPER_ID_RE = /^bookCover\d+_(\d+)$/;

@@ -1,4 +1,4 @@
-import { squash } from './goodreads-page-utils';
+import { squash } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** One book of a nooSFere monthly releases page. */
 export interface NoosfereListed {

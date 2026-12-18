@@ -2,7 +2,7 @@ import * as cheerio from 'cheerio';
 import type { DiscoverGenreTab } from '@bookorbit/types';
 
 import type { WikiPrize, WikiPrizeSection } from '../discover-french.config';
-import { squash } from './goodreads-page-utils';
+import { squash } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** One winner as a French Wikipedia prize page lists it: no Goodreads id, only title and author. */
 export interface WikiWinner {

@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 
-import { bookIdFromHref, foldCategory, largeCover, parseRating, squash, type ParsedBook } from './goodreads-page-utils';
+import { bookIdFromHref, foldCategory, largeCover, parseRating, squash, type ParsedBook } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 export interface AwardRow extends ParsedBook {
   /** The award line without its year, e.g. "Nebula Award for Best Novel". */

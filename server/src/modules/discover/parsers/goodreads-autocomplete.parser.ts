@@ -1,4 +1,4 @@
-import { safeCover, squash, type ParsedBook } from './goodreads-page-utils';
+import { safeCover, squash, type ParsedBook } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** One hit of Goodreads' book autocomplete, as JSON. */
 interface AutocompleteHit {

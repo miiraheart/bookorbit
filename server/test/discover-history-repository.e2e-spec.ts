@@ -18,7 +18,7 @@ import { DiscoverHistoryRepository } from '../src/modules/discover/discover-hist
 import { DiscoverListsRepository } from '../src/modules/discover/discover-lists.repository';
 import { DiscoverUserRepository } from '../src/modules/discover/discover-user.repository';
 import { DiscoverRepository } from '../src/modules/discover/discover.repository';
-import type { ParsedBook } from '../src/modules/discover/parsers/goodreads-page-utils';
+import type { ParsedBook } from '../src/modules/goodreads-http/parsers/goodreads-page-utils';
 
 type Db = NodePgDatabase<typeof schema>;
 

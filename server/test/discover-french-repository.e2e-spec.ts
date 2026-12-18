@@ -14,7 +14,7 @@ import { createPostgresClientConfig } from '../src/db/postgres-connection-config
 import type { FeedEntry, FeedResult } from '../src/modules/discover/discover-feeds';
 import { DiscoverFrenchRepository } from '../src/modules/discover/discover-french.repository';
 import { DISCOVER_SOURCE_TITLE, DiscoverRepository } from '../src/modules/discover/discover.repository';
-import type { ParsedBook } from '../src/modules/discover/parsers/goodreads-page-utils';
+import type { ParsedBook } from '../src/modules/goodreads-http/parsers/goodreads-page-utils';
 
 type Db = NodePgDatabase<typeof schema>;
 

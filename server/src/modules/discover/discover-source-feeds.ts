@@ -6,9 +6,9 @@ import { stopIfChallenge, type FeedEntry, type FeedResult } from './discover-fee
 import { parsePopularByDate } from './parsers/goodreads-dated.parser';
 import { parseGenreMostRead } from './parsers/goodreads-genre.parser';
 import { parseListTag, type ParsedListCard } from './parsers/goodreads-list-tag.parser';
-import type { ParsedBook } from './parsers/goodreads-page-utils';
+import type { ParsedBook } from '../goodreads-http/parsers/goodreads-page-utils';
 import { parseShelfPage } from './parsers/goodreads-shelf.parser';
-import { parseListHeader, parseRankedTable, type ListHeader, type RankedBook } from './parsers/goodreads-table.parser';
+import { parseListHeader, parseRankedTable, type ListHeader, type RankedBook } from '../goodreads-http/parsers/goodreads-table.parser';
 
 const DURATION: Record<DiscoverPeriod, string> = { week: 'w', month: 'm', year: 'y' };
 

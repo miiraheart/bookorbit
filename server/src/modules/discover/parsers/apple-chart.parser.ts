@@ -1,4 +1,4 @@
-import { safeCover, squash } from './goodreads-page-utils';
+import { safeCover, squash } from '../../goodreads-http/parsers/goodreads-page-utils';
 
 /** One book of an Apple Books top chart. */
 export interface AppleBook {
