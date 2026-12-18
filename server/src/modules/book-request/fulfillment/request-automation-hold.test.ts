@@ -54,12 +54,35 @@ function makeAutomation(hold = workHoldStub()) {
   const notifier = { notifyApprovers: vi.fn().mockResolvedValue(undefined) };
   const searchDelay = { wait: vi.fn().mockResolvedValue(undefined) };
   const queue: Deferral[] = [];
+  // A claim stands for a drain running that deferral's attempt; the row stays until the attempt is over.
+  const claims = new Map<number, { token: string; at: number }>();
+  let tokens = 0;
   const deferrals = {
     defer: vi.fn((requestId: number, trigger: Deferral['trigger']) => {
       if (!queue.some((entry) => entry.requestId === requestId)) queue.push({ requestId, trigger });
+      claims.delete(requestId);
       return Promise.resolve();
     }),
-    takeNext: vi.fn(() => Promise.resolve(queue.shift() ?? null)),
+    claimNext: vi.fn((staleBefore: Date) => {
+      const entry = queue.find((candidate) => {
+        const claim = claims.get(candidate.requestId);
+        return !claim || claim.at < staleBefore.getTime();
+      });
+      if (!entry) return Promise.resolve(null);
+      const token = `claim-${++tokens}`;
+      claims.set(entry.requestId, { token, at: Date.now() });
+      return Promise.resolve({ ...entry, claim: token });
+    }),
+    finish: vi.fn((requestId: number, claim: string) => {
+      if (claims.get(requestId)?.token === claim) {
+        claims.delete(requestId);
+        queue.splice(
+          queue.findIndex((entry) => entry.requestId === requestId),
+          1,
+        );
+      }
+      return Promise.resolve();
+    }),
   };
   const automation = new RequestAutomationService(
     settings as never,
@@ -74,7 +97,7 @@ function makeAutomation(hold = workHoldStub()) {
     deferrals as never,
   );
   const drain = new RequestAutomationDrainService(hold as never, deferrals as never, automation, searchDelay as never);
-  return { automation, drain, hold, settings, requests, downloads, releases, fulfillment, events, searchDelay, deferrals, queue };
+  return { automation, drain, hold, settings, requests, downloads, releases, fulfillment, events, searchDelay, deferrals, queue, claims };
 }
 
 /** `considerRequest` is fire and forget, so a test lets its microtasks run. */
@@ -172,7 +195,7 @@ describe('RequestAutomationDrainService', () => {
 
     await t.drain.drain();
 
-    expect(t.deferrals.takeNext).toHaveBeenCalledTimes(1);
+    expect(t.deferrals.claimNext).toHaveBeenCalledTimes(1);
     expect(t.queue).toEqual([{ requestId: 8, trigger: 'approval' }]);
   });
 
@@ -187,6 +210,44 @@ describe('RequestAutomationDrainService', () => {
     await t.drain.drain();
 
     expect(run).toHaveBeenCalledTimes(1);
+    expect(t.queue).toEqual([{ requestId: 7, trigger: 'approval' }]);
+  });
+
+  it('keeps a deferral in place while its attempt runs, so a crash mid-attempt loses nothing', async () => {
+    const t = makeAutomation();
+    t.queue.push({ requestId: 7, trigger: 'approval' });
+    let during: Deferral[] = [];
+    vi.spyOn(t.automation, 'runDeferred').mockImplementation(() => {
+      during = [...t.queue];
+      return Promise.resolve();
+    });
+
+    await t.drain.drain();
+
+    expect(during).toEqual([{ requestId: 7, trigger: 'approval' }]);
+    expect(t.deferrals.finish).toHaveBeenCalledWith(7, 'claim-1');
+    expect(t.queue).toEqual([]);
+  });
+
+  it('takes up a deferral that a run which stopped before this server started had claimed', async () => {
+    const t = makeAutomation();
+    t.queue.push({ requestId: 7, trigger: 'approval' });
+    t.claims.set(7, { token: 'crashed', at: Date.now() - 60_000 });
+
+    await t.drain.drain();
+
+    expect(t.releases.search).toHaveBeenCalledTimes(1);
+    expect(t.queue).toEqual([]);
+  });
+
+  it('leaves alone a deferral a live drain has claimed', async () => {
+    const t = makeAutomation();
+    t.queue.push({ requestId: 7, trigger: 'approval' });
+    t.claims.set(7, { token: 'live', at: Date.now() + 60_000 });
+
+    await t.drain.drain();
+
+    expect(t.releases.search).not.toHaveBeenCalled();
     expect(t.queue).toEqual([{ requestId: 7, trigger: 'approval' }]);
   });
 
@@ -247,7 +308,7 @@ describe('RequestAutomationDrainService', () => {
 
     await service.onApplicationBootstrap();
     await settle();
-    expect(t.deferrals.takeNext).not.toHaveBeenCalled();
+    expect(t.deferrals.claimNext).not.toHaveBeenCalled();
 
     holds.findActive.mockResolvedValue(null);
     await service.refresh();
