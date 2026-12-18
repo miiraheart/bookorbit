@@ -76,7 +76,7 @@ describe('Discover sources', () => {
       items: new Map(entries.map((entry) => [entry.item.id, entry.item])),
       history: EMPTY_HISTORY,
       lists: [],
-      taste: buildTaste(null, [], new Map()),
+      taste: buildTaste([], [], new Map()),
     };
     const winners = (rank?: ShelfInput['sourceRank']) =>
       buildShelves({ ...input, sourceRank: rank })

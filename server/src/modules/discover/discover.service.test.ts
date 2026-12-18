@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Permission, type DiscoverItem } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import type { GoodreadsShelvesService } from '../goodreads/goodreads-shelves.service';
 import { discoverEntry } from './discover.fixtures';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverItemsService } from './discover-items.service';
@@ -110,7 +110,7 @@ function setup(
     history as unknown as DiscoverHistoryRepository,
     { all: () => Promise.resolve(options.lists ?? []) } as unknown as DiscoverListsRepository,
     users as unknown as DiscoverUserRepository,
-    { findSnapshot: () => Promise.resolve(null) } as unknown as GoodreadsRepository,
+    { ownItems: () => Promise.resolve([]) } as unknown as GoodreadsShelvesService,
     items as unknown as DiscoverItemsService,
     cache,
     { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,

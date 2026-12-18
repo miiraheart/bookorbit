@@ -39,7 +39,7 @@ function input(list: StoredDiscoverEntry[], extra: Partial<ShelfInput> = {}): Sh
     items: new Map(list.map((entry) => [entry.item.id, entry.item])),
     history: EMPTY_HISTORY,
     lists: [],
-    taste: buildTaste(null, [], new Map()),
+    taste: buildTaste([], [], new Map()),
     ...extra,
   };
 }

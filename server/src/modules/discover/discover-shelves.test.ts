@@ -31,7 +31,7 @@ function input(list: StoredDiscoverEntry[], extra: Partial<ShelfInput> = {}): Sh
     items,
     history: EMPTY_HISTORY,
     lists: [],
-    taste: buildTaste(null, [], new Map()),
+    taste: buildTaste([], [], new Map()),
     ...extra,
   };
 }
@@ -169,7 +169,7 @@ describe('Discover shelves', () => {
         { goodreadsId: '1099', title: 'Other', authors: ['Casual Writer'], rating: 2, shelves: ['read'], readAt: '2026-10-01' },
       ],
     };
-    const taste = buildTaste(snapshot, [], new Map([['fantasy', 3]]));
+    const taste = buildTaste(snapshot.items, [], new Map([['fantasy', 3]]));
     const list = entries('gr:most_read:fantasy', 'trending', 'fantasy', [
       book(1, { title: 'Fourth Wing (The Empyrean, #1)', authors: ['Rebecca Yarros'] }),
       book(2, { title: 'Iron Flame (The Empyrean, #2)', authors: ['Rebecca Yarros'] }),
@@ -198,7 +198,7 @@ describe('Discover shelves', () => {
         },
       ],
     };
-    const taste = buildTaste(snapshot, [], new Map([['fantasy', 3]]));
+    const taste = buildTaste(snapshot.items, [], new Map([['fantasy', 3]]));
     const yarros = (id: number, title: string) => book(id, { title, authors: ['Rebecca Yarros'] });
     const list = entries('gr:most_read:fantasy', 'trending', 'fantasy', [
       yarros(1, 'Fourth Wing (The Empyrean, #1)'),

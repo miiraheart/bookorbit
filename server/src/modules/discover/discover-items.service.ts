@@ -4,11 +4,11 @@ import type { BookCard, DiscoverItem, DiscoverTabKey } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { BookRequestService } from '../book-request/book-request.service';
-import { GoodreadsRepository } from '../goodreads/goodreads.repository';
+import { GoodreadsShelvesService } from '../goodreads/goodreads-shelves.service';
 import { DiscoverListsRepository } from './discover-lists.repository';
 import { holdingsOf } from './discover-holdings';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
-import { availabilityQueries, foldOwnership, readSnapshot } from './discover-ownership';
+import { availabilityQueries, foldOwnership } from './discover-ownership';
 import { otherAppearances, toDiscoverItem } from './discover-rows';
 import type { ShelfPick } from './discover-shelf-input';
 import { DISCOVER_SOURCE_TITLE, DiscoverRepository, type StoredDiscoverItem } from './discover.repository';
@@ -28,7 +28,7 @@ export class DiscoverItemsService {
   constructor(
     private readonly repo: DiscoverRepository,
     private readonly lists: DiscoverListsRepository,
-    private readonly goodreads: GoodreadsRepository,
+    private readonly goodreads: GoodreadsShelvesService,
     private readonly requests: BookRequestService,
     private readonly books: BookService,
     private readonly holdings: DiscoverHoldingsRepository,
@@ -41,10 +41,11 @@ export class DiscoverItemsService {
     if (all.length === 0) return { toItem: (pick) => toDiscoverItem(pick, [], NO_OWNERSHIP, null, new Map(), french), cards: [] };
     const shown = all.filter((item) => item.source !== DISCOVER_SOURCE_TITLE);
     const { index, queries } = availabilityQueries(shown);
-    const [answers, snapshot, ownRequests, appearances, lists, sameWork, checking] = await Promise.all([
+    const goodreadsIds = shown.map((item) => item.goodreadsId);
+    const [answers, shelfBookIds, ownRequests, appearances, lists, sameWork, checking] = await Promise.all([
       this.requests.checkAvailability(queries, user),
-      this.goodreads.findSnapshot(user.id),
-      this.goodreads.findRequests(
+      this.goodreads.bookIdsByGoodreadsIds(user.id, goodreadsIds),
+      this.goodreads.requests(
         user.id,
         shown.map((item) => item.goodreadsId),
       ),
@@ -53,7 +54,7 @@ export class DiscoverItemsService {
       this.holdings.sameWork(shown.map((item) => item.goodreadsId)),
       this.holdings.checking(shown.map((item) => item.goodreadsId)),
     ]);
-    const ownership = foldOwnership(index, answers, readSnapshot(snapshot).bookIdsByGoodreadsId, ownRequests);
+    const ownership = foldOwnership(index, answers, shelfBookIds, ownRequests);
     for (const [goodreadsId, bookIds] of sameWork) {
       const owned = ownership.get(goodreadsId);
       if (owned) owned.bookIds = [...new Set([...owned.bookIds, ...bookIds])];

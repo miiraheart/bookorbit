@@ -2063,6 +2063,24 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "goodreads-shelves": {
+    id: "goodreads-shelves",
+    name: "Goodreads Shelves",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Goodreads shelves on Postgres: the move of the old per-user JSON row into the tables (twice), shelf counts and the NEW badge, sorting and accent-blind search, books by the same author, a book that leaves and returns, the push guard, library copies limited to what the user may see, and per-user isolation",
+    vitestTarget: "test/goodreads-shelves.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/goodreads-shelves-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/goodreads/**",
+      "server/src/db/migrations/0193_fork_goodreads_move_snapshot.sql",
+      "server/test/goodreads-shelves.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "push-repository": {
     id: "push-repository",
     name: "Push Queries",
