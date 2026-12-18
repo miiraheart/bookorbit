@@ -243,8 +243,13 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
     return new Map(items.map((item) => [item.id, item]));
   }
 
-  it('refuses the area to an account that holds no job permission', async () => {
-    expect((await list(outsider, 'queue')).status).toBe(403);
+  // Every member sees their own Goodreads sync passes (Mira, 2026-12-17), so the area opens to an
+  // account with no job permission, with only its own rows and never everyone's.
+  it('opens the area to an account that holds no job permission with only its own rows', async () => {
+    const own = await list(outsider, 'queue');
+    expect(own.status).toBe(200);
+    expect(own.body.items).toEqual([]);
+    expect((await list(outsider, 'failed', '&scope=everyone')).status).toBe(403);
   });
 
   it('shows an editor their own chapter work and bulk actions only, and refuses them everyone else', async () => {

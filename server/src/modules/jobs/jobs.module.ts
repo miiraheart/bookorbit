@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { JobChangesService } from './job-changes.service';
 import { JobSourceRegistry } from './job-source.registry';
+import { JobsAccessGuard } from './jobs-access.guard';
 import { JobsController } from './jobs.controller';
 import { JobsGateway } from './jobs.gateway';
 import { JobsService } from './jobs.service';
@@ -13,7 +14,7 @@ import { JobsService } from './jobs.service';
  */
 @Module({
   controllers: [JobsController],
-  providers: [JobChangesService, JobSourceRegistry, JobsGateway, JobsService],
+  providers: [JobChangesService, JobSourceRegistry, JobsAccessGuard, JobsGateway, JobsService],
   exports: [JobChangesService, JobSourceRegistry],
 })
 export class JobsModule {}

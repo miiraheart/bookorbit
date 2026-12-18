@@ -1905,23 +1905,12 @@
     "methodName": "list",
     "httpMethod": "GET",
     "path": "/jobs",
-    "permissions": [
-      "Permission.ManageAppSettings",
-      "Permission.LibraryGenerateStoryGuide",
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.LibraryMergeBooks",
-      "Permission.LibraryEditMetadata",
-      "Permission.LibraryDeleteBooks",
-      "Permission.BookRequestSelfFulfill",
-      "Permission.ManageBookRequests",
-      "Permission.ManageLibraries",
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": [],
     "permissionMode": "any",
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
-    "useGuards": [],
+    "useGuards": ["JobsAccessGuard"],
     "apiKey": "interactive"
   },
   {
@@ -1930,23 +1919,12 @@
     "methodName": "summary",
     "httpMethod": "GET",
     "path": "/jobs/summary",
-    "permissions": [
-      "Permission.ManageAppSettings",
-      "Permission.LibraryGenerateStoryGuide",
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.LibraryMergeBooks",
-      "Permission.LibraryEditMetadata",
-      "Permission.LibraryDeleteBooks",
-      "Permission.BookRequestSelfFulfill",
-      "Permission.ManageBookRequests",
-      "Permission.ManageLibraries",
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": [],
     "permissionMode": "any",
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
-    "useGuards": [],
+    "useGuards": ["JobsAccessGuard"],
     "apiKey": "interactive"
   },
   {
@@ -1955,23 +1933,12 @@
     "methodName": "act",
     "httpMethod": "POST",
     "path": "/jobs/actions",
-    "permissions": [
-      "Permission.ManageAppSettings",
-      "Permission.LibraryGenerateStoryGuide",
-      "Permission.LibraryGenerateReadAloud",
-      "Permission.LibraryMergeBooks",
-      "Permission.LibraryEditMetadata",
-      "Permission.LibraryDeleteBooks",
-      "Permission.BookRequestSelfFulfill",
-      "Permission.ManageBookRequests",
-      "Permission.ManageLibraries",
-      "Permission.ManageMetadataConfig"
-    ],
+    "permissions": [],
     "permissionMode": "any",
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
-    "useGuards": [],
+    "useGuards": ["JobsAccessGuard"],
     "apiKey": "interactive"
   },
   {

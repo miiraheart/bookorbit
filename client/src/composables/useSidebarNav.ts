@@ -18,13 +18,12 @@ import {
   Users,
   Wrench,
 } from '@lucide/vue'
-import { JOBS_VIEW_PERMISSIONS, Permission, type BrowseCounts, type SidebarSectionId } from '@bookorbit/types'
+import { Permission, type BrowseCounts, type SidebarSectionId } from '@bookorbit/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
 import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
-import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
 import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { formatList } from '@/i18n/formatters'
@@ -48,8 +47,6 @@ interface NavContext {
   outstandingRequestTotal: number
   outstandingRequestLabel: string
   browseCounts: BrowseCounts | null
-  /** The server builds story guides now; until it does, the permission to build them shows no jobs. */
-  storyGuidesBuilding?: boolean
   /** The viewer's own jobs, phrased for the Jobs entry; null until the summary has loaded. */
   jobs?: JobsNavState | null
 }
@@ -136,12 +133,6 @@ function routeNameStartsWith(route: RouteLocationNormalizedLoaded, prefix: strin
 
 /** Tags share the Genres row: the index switches between the two. */
 const GENRE_ROUTE_NAMES = new Set(['genres', 'genre-detail', 'tags', 'tag-detail'])
-
-/** Building story guides shows jobs only while the server builds them; every other Jobs permission always does. */
-function canSeeJobs(context: NavContext): boolean {
-  if (context.storyGuidesBuilding === true) return true
-  return JOBS_VIEW_PERMISSIONS.some((name) => name !== Permission.LibraryGenerateStoryGuide && context.hasPermission(name))
-}
 
 /** Browse badges stay out of the row until the counts have loaded and there is something to count. */
 function browseBadge(key: keyof BrowseCounts): (context: NavContext) => SidebarNavBadge | null {
@@ -261,8 +252,6 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'primary',
     to: { name: 'jobs-activity' },
     isActive: (route) => routeNameStartsWith(route, 'jobs-'),
-    permission: [...JOBS_VIEW_PERMISSIONS],
-    visible: canSeeJobs,
     badge: (context) =>
       context.jobs && context.jobs.needsYou > 0 ? { value: context.jobs.needsYou, label: context.jobs.needsYouLabel, tone: 'accent' } : null,
     signal: (context) => context.jobs?.signal ?? null,
@@ -336,7 +325,6 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const { summary: bookDockSummary } = useBookDockSummary()
   const { counts: browseCounts } = useBrowseCounts()
   const { showBookRequests } = useBookRequestVisibility()
-  const { storyGuides } = useAppInfo()
   const { summary: jobsSummary } = useJobsSummary()
   const nextUp = useNextUp()
   void nextUp.ensureLoaded()
@@ -381,7 +369,6 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       outstandingRequestTotal,
       outstandingRequestLabel: t(outstandingRequestLabelKey, { count: outstandingRequestTotal }),
       browseCounts: browseCounts.value,
-      storyGuidesBuilding: storyGuides.value?.building === true,
       jobs: jobs.value,
     }
   })
