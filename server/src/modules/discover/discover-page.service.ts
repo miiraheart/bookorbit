@@ -179,7 +179,8 @@ export class DiscoverPageService {
       .map((shelf) => ({
         ...shelf,
         total: shelf.shape === 'lists' ? shelf.lists.length : shelf.picks.length,
-        picks: shelf.picks.slice(0, PAGE_LIMIT[shelf.shape]),
+        // A personal shelf drops the books she holds and read only once they are decorated: it keeps every pick until then, so its count and its first page stay full.
+        picks: shelf.picks.slice(0, PERSONAL.has(shelf.key) ? DISCOVER_SHELF_LIMITS.grid : PAGE_LIMIT[shelf.shape]),
       }));
     const decorated = await this.items.prepare(
       user,
@@ -202,7 +203,9 @@ export class DiscoverPageService {
   /** Personal shelves leave out books she already holds and has read: the library knows those, the feeds do not. */
   private toShelf(shelf: ShelfDraft & { total: number }, toItem: (p: ShelfPick) => DiscoverItem, input: ShelfInput): DiscoverShelfData {
     const readHeld = (item: DiscoverItem) => item.bookIds.some((id) => input.taste.readBookIds.has(id));
-    const items = shelf.picks.map(toItem).filter((item) => !PERSONAL.has(shelf.key) || !readHeld(item));
+    const personal = PERSONAL.has(shelf.key);
+    const kept = shelf.picks.map(toItem).filter((item) => !personal || !readHeld(item));
+    const items = personal ? kept.slice(0, PAGE_LIMIT[shelf.shape]) : kept;
     return {
       id: shelf.id,
       key: shelf.key,
@@ -218,7 +221,7 @@ export class DiscoverPageService {
         items: column.picks.map(toItem),
       })),
       prizes: shelf.prizes,
-      total: shelf.total,
+      total: personal ? kept.length : shelf.total,
       comparedWith: shelf.comparedWith,
       notice: shelf.notice,
     };
