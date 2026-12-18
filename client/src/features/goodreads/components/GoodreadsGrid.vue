@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
-import { bookGridColumns } from '@/features/book/lib/book-grid'
+import { useBookGridStyle } from '@/features/book/composables/useBookGridStyle'
 import GoodreadsOwnedItem from './GoodreadsOwnedItem.vue'
 import GoodreadsRemoteCard from './GoodreadsRemoteCard.vue'
 import type { GoodreadsLibrary } from '../composables/useGoodreadsLibrary'
@@ -11,11 +11,8 @@ import type { GoodreadsPage } from '../composables/useGoodreadsPage'
 /** The shelf as cover cards, sized by the same cover size and gap settings as a library grid. */
 const props = defineProps<{ page: GoodreadsPage; library: GoodreadsLibrary }>()
 
-const { portraitCoverSize, portraitGridGap, cardInfoMode } = useDisplaySettings()
-const gridStyle = computed(() => ({
-  gap: `${portraitGridGap.value}px`,
-  gridTemplateColumns: bookGridColumns(portraitCoverSize.value),
-}))
+const { cardInfoMode } = useDisplaySettings()
+const gridStyle = useBookGridStyle()
 const showLabel = computed(() => cardInfoMode.value === 'below-cover')
 const selectionMode = computed(() => props.page.selectedKeys.size > 0)
 const requestBusy = computed(() => props.page.requestingKey !== null || props.page.bulkBusy)

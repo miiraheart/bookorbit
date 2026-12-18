@@ -3,8 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Star } from '@lucide/vue'
 import type { AuthorWork, BookCard, BookRequestMediaKind } from '@bookorbit/types'
-import { useDisplaySettings } from '@/composables/useDisplaySettings'
-import { bookGridColumns } from '@/features/book/lib/book-grid'
+import { useBookGridStyle } from '@/features/book/composables/useBookGridStyle'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import ReadAlongPairPanel from '@/features/goodreads/components/readalong/ReadAlongPairPanel.vue'
 import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
@@ -34,14 +33,12 @@ function at(key: string, params: Record<string, unknown> = {}): string {
 }
 
 const NO_CARDS: BookCard[] = []
-const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
+const gridStyle = useBookGridStyle()
 const entries = computed(() => props.state.visible.map((work) => ({ work, row: toShelfRow(work) })))
 const selection = useBulkSelection()
 const { payloadFor } = useGoodreadsBulkPayloads()
 const pageItems = computed(() => entries.value.map((entry) => payloadFor(entry.row)))
-const listStyle = computed(() =>
-  props.layout === 'grid' ? { gap: `${portraitGridGap.value}px`, gridTemplateColumns: bookGridColumns(portraitCoverSize.value) } : undefined,
-)
+const listStyle = computed(() => (props.layout === 'grid' ? gridStyle.value : undefined))
 const itemWidth = computed(() => (props.layout === 'grid' ? '' : props.size === 'lg' ? 'w-31 shrink-0' : 'w-30 shrink-0'))
 
 function ratingText(work: AuthorWork): string {
