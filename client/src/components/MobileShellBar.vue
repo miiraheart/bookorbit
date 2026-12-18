@@ -29,7 +29,7 @@ function handleSearch() {
 <template>
   <div
     v-if="visible"
-    class="relative z-30 mx-(--shell-gap) mt-(--shell-gap) flex h-12 flex-none shrink-0 items-center gap-2 rounded-(--shell-radius) border border-(--shell-border) bg-(--shell-surface) px-2 shadow-(--shell-shadow) shell-backdrop"
+    class="relative z-30 mx-(--shell-gap) mt-(--shell-gap) flex h-12 flex-none shrink-0 items-center gap-2 rounded-(--nav-radius) border border-(--nav-edge) bg-(--nav-fill) px-2 shadow-(--nav-shadow) nav-backdrop"
     data-testid="mobile-shell-bar"
   >
     <span class="relative flex">

@@ -26,7 +26,7 @@ const { t } = useI18n()
   <div
     v-if="collapsible === 'none'"
     data-slot="sidebar"
-    :class="cn('bg-sidebar text-sidebar-foreground saturate-150 flex h-full w-(--sidebar-width) flex-col', props.class)"
+    :class="cn('bg-(--nav-sheet-fill) text-sidebar-foreground saturate-150 flex h-full w-(--sidebar-width) flex-col', props.class)"
     v-bind="$attrs"
   >
     <slot />
@@ -38,7 +38,7 @@ const { t } = useI18n()
       data-slot="sidebar"
       data-mobile="true"
       :side="side"
-      class="bg-sidebar text-sidebar-foreground saturate-150 w-(--sidebar-width) p-0 [&>button]:hidden"
+      class="bg-(--nav-sheet-fill) text-sidebar-foreground saturate-150 w-(--sidebar-width) p-0 [&>button]:hidden"
       :style="{
         '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
       }"
@@ -82,7 +82,7 @@ const { t } = useI18n()
     >
       <div
         data-sidebar="sidebar"
-        class="relative z-0 flex h-full w-full flex-col border-r border-(--shell-border) bg-(--shell-surface) shell-backdrop group-data-[variant=floating]:rounded-(--shell-radius) group-data-[variant=floating]:border group-data-[variant=floating]:shadow-(--shell-shadow)"
+        class="relative z-0 flex h-full w-full flex-col border-r border-(--nav-edge) bg-(--nav-fill) nav-backdrop group-data-[variant=floating]:rounded-(--nav-radius) group-data-[variant=floating]:border group-data-[variant=floating]:shadow-(--nav-shadow)"
       >
         <slot />
       </div>

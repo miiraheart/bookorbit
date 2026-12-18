@@ -162,6 +162,14 @@
   --shell-border: var(--shell-accent-line);
   --shell-backdrop: blur(24px) saturate(150%);
   --shell-shadow: var(--elevation-lg);
+  /* Navigation (sidebar, phone drawer, phone bar). An appearance look overrides these; ink and row states stay
+     the --sidebar-* tokens. */
+  --nav-fill: var(--shell-surface);
+  --nav-sheet-fill: var(--sidebar);
+  --nav-edge: var(--shell-border);
+  --nav-shadow: var(--shell-shadow);
+  --nav-blur: var(--shell-backdrop);
+  --nav-radius: var(--shell-radius);
 
   /* Accent glow behind the top of the main column (.shell-glow). --glow-band is the style's own reach and
      --glow-reach the user's multiplier on it, written on <html>. A texture keeps its tile size at any reach;

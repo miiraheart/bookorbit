@@ -83,7 +83,7 @@ provideSidebarContext({
       '--sidebar-width': desktopSidebarWidth,
       '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
     }"
-    :class="cn('group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full', props.class)"
+    :class="cn('group/sidebar-wrapper has-data-[variant=inset]:bg-(--nav-sheet-fill) flex min-h-svh w-full', props.class)"
     v-bind="$attrs"
   >
     <TooltipProvider :delay-duration="0">

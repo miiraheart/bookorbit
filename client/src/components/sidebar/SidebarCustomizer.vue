@@ -121,7 +121,7 @@ onUnmounted(() => {
 <template>
   <section class="flex flex-col" :aria-labelledby="titleId" data-testid="sidebar-customizer">
     <!-- The 20px icon slot and 8px gap put the title and hint on the same columns as the rows below. -->
-    <div class="mx-2 mt-1.5 mb-0.5 rounded-(--shell-radius) border border-(--shell-accent-line) bg-(--shell-accent-tint) px-[7px] pt-2 pb-[9px]">
+    <div class="mx-2 mt-1.5 mb-0.5 rounded-(--nav-radius) border border-(--shell-accent-line) bg-(--shell-accent-tint) px-[7px] pt-2 pb-[9px]">
       <h2
         :id="titleId"
         ref="titleRef"

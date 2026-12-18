@@ -84,12 +84,12 @@ const trailingRoomClass = 'pr-6'
           />
           <span
             v-if="signal?.attention"
-            class="pointer-events-none absolute -end-0.5 -top-px hidden size-[7px] rounded-full bg-primary ring-2 ring-(--shell-surface) group-data-[collapsible=icon]:block"
+            class="pointer-events-none absolute -end-0.5 -top-px hidden size-[7px] rounded-full bg-primary ring-2 ring-(--nav-fill) group-data-[collapsible=icon]:block"
             aria-hidden="true"
           />
           <span
             v-if="signal?.failed"
-            class="pointer-events-none absolute -end-0.5 -bottom-px size-[7px] rounded-full bg-destructive ring-2 ring-(--shell-surface)"
+            class="pointer-events-none absolute -end-0.5 -bottom-px size-[7px] rounded-full bg-destructive ring-2 ring-(--nav-fill)"
             aria-hidden="true"
           />
         </span>

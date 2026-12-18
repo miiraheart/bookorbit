@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { installedPaletteNames, palettePattern, paletteUtilities } from './palette-colours.mjs'
+import { themeAreaOf } from './theme-areas.mjs'
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url))
 const sourceDirectory = path.join(clientRoot, 'src')
@@ -131,7 +132,12 @@ for (const file of await sourceFiles(sourceDirectory)) {
     }
   }
 
+  const area = themeAreaOf(relativePath)
   for (const [index, line] of lines.entries()) {
+    for (const match of area ? line.matchAll(area.forbidden) : []) {
+      errors.push(`${relativePath}:${index + 1}: ${match[0]} - ${area.name} paints through ${area.variables}.`)
+    }
+
     for (const match of line.matchAll(LEGACY_SETTINGS_BUTTON_PATTERN)) {
       errors.push(`${relativePath}:${index + 1}: ${match[0]} - use the shared Button component and its variants.`)
     }
@@ -160,4 +166,4 @@ if (errors.length > 0) {
   throw new Error(`Style validation failed:\n${errors.join('\n')}`)
 }
 
-console.log('Validated style tokens, palette colours, modal backdrops and shared settings buttons')
+console.log('Validated style tokens, palette colours, modal backdrops, shared settings buttons and appearance areas')

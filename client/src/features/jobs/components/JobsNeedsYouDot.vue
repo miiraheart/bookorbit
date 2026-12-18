@@ -13,7 +13,7 @@ const { t } = useI18n()
 const { summary } = useJobsSummary()
 
 const count = computed(() => summary.value?.needsYou ?? 0)
-const ringClass = computed(() => (props.ring === 'shell' ? 'ring-(--shell-surface)' : 'ring-background'))
+const ringClass = computed(() => (props.ring === 'shell' ? 'ring-(--nav-fill)' : 'ring-background'))
 </script>
 
 <template>

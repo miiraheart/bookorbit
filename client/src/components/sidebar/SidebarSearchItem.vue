@@ -24,7 +24,7 @@ function handleOpen() {
     <SidebarMenuButton
       :tooltip="t('common.search')"
       class="group/item w-full min-w-0 gap-2 px-2 font-normal"
-      :class="framed ? 'h-8 rounded-(--shell-radius) border border-(--shell-accent-line)' : 'h-7 rounded-md'"
+      :class="framed ? 'h-8 rounded-(--nav-radius) border border-(--shell-accent-line)' : 'h-7 rounded-md'"
       data-tour="global-search"
       aria-haspopup="dialog"
       @click="handleOpen"

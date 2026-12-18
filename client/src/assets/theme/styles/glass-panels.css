@@ -8,6 +8,10 @@ html[data-style='glass'] .shell-backdrop {
   backdrop-filter: var(--shell-backdrop);
 }
 
+html[data-style='glass'] .nav-backdrop {
+  backdrop-filter: var(--nav-blur);
+}
+
 html[data-style='glass'] .app-shell-scroll {
   --card: color-mix(in oklch, var(--glass-card-solid) var(--glass-panel-alpha), transparent);
   /* Titles and empty states sit straight on the wallpaper; a halo in the ground colour keeps them legible on a busy picture. */

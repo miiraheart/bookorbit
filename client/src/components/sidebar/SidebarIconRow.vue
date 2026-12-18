@@ -16,7 +16,7 @@ const ICON_SIZE = 16
 const CHIP_MAX = 99
 
 const tileClass = [
-  'relative flex size-8 items-center justify-center rounded-(--shell-radius) border border-(--shell-accent-line) text-sidebar-foreground outline-hidden',
+  'relative flex size-8 items-center justify-center rounded-(--nav-radius) border border-(--shell-accent-line) text-sidebar-foreground outline-hidden',
   'transition-colors duration-150 hover:bg-(--shell-accent-wash) focus-visible:ring-2 focus-visible:ring-sidebar-ring',
   'data-[active=true]:border-primary/60 data-[active=true]:bg-(--sidebar-active-bg) data-[active=true]:text-primary',
 ].join(' ')
@@ -74,7 +74,7 @@ function handleNavigate() {
               />
               <span
                 v-if="tile.signal?.failed"
-                class="pointer-events-none absolute end-[5px] bottom-[5px] size-[7px] rounded-full bg-destructive ring-2 ring-(--shell-surface)"
+                class="pointer-events-none absolute end-[5px] bottom-[5px] size-[7px] rounded-full bg-destructive ring-2 ring-(--nav-fill)"
                 aria-hidden="true"
               />
               <span

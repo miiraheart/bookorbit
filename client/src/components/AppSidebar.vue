@@ -188,12 +188,12 @@ async function onLibrarySaved(library: Library) {
       <div class="flex min-w-0 items-center gap-1.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1.5">
         <RouterLink
           to="/"
-          class="flex h-9 min-w-0 flex-1 items-center gap-3 rounded-(--shell-radius) outline-hidden group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          class="flex h-9 min-w-0 flex-1 items-center gap-3 rounded-(--nav-radius) outline-hidden group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           :aria-label="t('components.sidebar.dashboard')"
           @click="handleNavigate"
         >
           <div
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-(--shell-radius) bg-primary ring-1 ring-(--shell-accent-line)"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-(--nav-radius) bg-primary ring-1 ring-(--shell-accent-line)"
             aria-hidden="true"
           >
             <Orbit :size="21" class="text-primary-foreground" />
