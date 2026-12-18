@@ -123,9 +123,17 @@ describe('Words (e2e)', { timeout: 120_000 }, () => {
     expect((await call(outsider, 'GET', `/words/lemmas?bookId=${book.bookId}`)).statusCode).toBe(404);
   });
 
-  it('removes the highlight with the word', async () => {
+  it('exports CSV, lists the books words were saved in, and removes the highlight with the word', async () => {
     const list = (await call(owner, 'GET', '/words')).json() as { items: Word[] };
     const word = list.items[0]!;
+    expect(word.occurrenceCount).toBeGreaterThanOrEqual(word.occurrences.length);
+    const csv = await call(owner, 'GET', '/words/export.csv?scope=all');
+    expect(csv.statusCode).toBe(200);
+    expect(csv.body).toContain('"chuchoter"');
+    expect((await call(owner, 'GET', '/words/export.csv?scope=book')).statusCode).toBe(404);
+    const books = (await call(owner, 'GET', '/words/books')).json() as { bookId: number; wordCount: number }[];
+    expect(books).toContainEqual(expect.objectContaining({ bookId: book.bookId }));
+    expect((await call(peer, 'GET', '/words/books')).json()).toEqual([]);
 
     const annotationId = word.occurrences.find((o) => o.annotationId !== null)!.annotationId!;
     expect((await call(owner, 'DELETE', `/words/${word.id}`)).statusCode).toBe(204);

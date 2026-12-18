@@ -10,6 +10,7 @@ import { ReversoClient } from './reverso/reverso.client';
 import { WordsAiService } from './words-ai.service';
 import { WordsAudioService } from './words-audio.service';
 import { WordsCacheRepository } from './words-cache.repository';
+import { WordsExportService } from './words-export.service';
 import { WordsUpkeepJobSource } from './words-upkeep-job-source';
 import { WordsUpkeepRepository } from './words-upkeep.repository';
 import { WordsUpkeepService } from './words-upkeep.service';
@@ -29,6 +30,7 @@ import { WordsService } from './words.service';
     WordsService,
     WordsAiService,
     WordsAudioService,
+    WordsExportService,
     WordsUpkeepRepository,
     WordsUpkeepService,
     WordsUpkeepJobSource,

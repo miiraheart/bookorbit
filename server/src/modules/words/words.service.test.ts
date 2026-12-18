@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { WORD_OCCURRENCES_SHOWN } from '@bookorbit/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -37,6 +38,13 @@ function setup() {
     insertOccurrence: vi.fn(() => Promise.resolve({})),
     activeSession: vi.fn(() => Promise.resolve({ id: 12, userId: 3, title: 'Lesson', startedAt: now, endedAt: null })),
     occurrencesOf: vi.fn(() => Promise.resolve([])),
+    occurrenceCounts: vi.fn((_userId: number, ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, 7])))),
+    bookCounts: vi.fn(() =>
+      Promise.resolve([
+        { bookId: 9, wordCount: 4 },
+        { bookId: 13, wordCount: 2 },
+      ]),
+    ),
     highlightsInUse: vi.fn(() => Promise.resolve(new Set<number>())),
     savingFor: vi.fn(<T>(_userId: number, work: (inside: unknown) => Promise<T>) => work(repo)),
     list: vi.fn(() => Promise.resolve({ rows: [], total: 0 })),
@@ -119,6 +127,19 @@ describe('WordsService', () => {
     await expect(ctx.service.update(reader, 5, { status: 'known' })).rejects.toBeInstanceOf(NotFoundException);
     ctx.repo.deleteWord.mockResolvedValueOnce(null);
     await expect(ctx.service.remove(reader, 5)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('loads a word with its first few places and how many there are, however often it was met', async () => {
+    const word = await ctx.service.get(reader, 5);
+    expect(ctx.repo.occurrencesOf).toHaveBeenCalledWith(3, [5], WORD_OCCURRENCES_SHOWN);
+    expect(word.occurrenceCount).toBe(7);
+  });
+
+  it('lists the books the reader saved words in, naming only those she may still open', async () => {
+    expect(await ctx.service.savedBooks(reader)).toEqual([
+      { bookId: 9, title: 'Book 9', wordCount: 4 },
+      { bookId: 13, title: null, wordCount: 2 },
+    ]);
   });
 
   it('names the book of each place a word was met, only for books the reader may still open', async () => {

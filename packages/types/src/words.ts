@@ -151,7 +151,9 @@ export interface Word {
   translations: string[];
   notes: string | null;
   definition: string | null;
+  /** The first places the word was met, oldest first, at most `WORD_OCCURRENCES_SHOWN`; `occurrenceCount` says how many there are. */
   occurrences: WordOccurrence[];
+  occurrenceCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -213,3 +215,18 @@ export interface WordSession {
 export interface StartWordSessionRequest {
   title?: string;
 }
+
+/** Places of a word shown with it: a word met a hundred times still loads as a short row. */
+export const WORD_OCCURRENCES_SHOWN = 5;
+/** The newest lessons listed for the lesson view. */
+export const WORD_SESSIONS_LISTED = 200;
+
+/** A book the reader saved words in, for the by-book view. */
+export interface WordBook {
+  bookId: number;
+  /** Null when the reader may no longer open the book. */
+  title: string | null;
+  wordCount: number;
+}
+
+export type WordExportScope = "all" | "book" | "session";

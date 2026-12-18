@@ -15,13 +15,14 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Permission } from '@bookorbit/types';
-import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo } from '@bookorbit/types';
+import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo, WordBook } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import {
   ClipQueryDto,
+  ExportQueryDto,
   SavedLemmasQueryDto,
   SaveWordDto,
   StartSessionDto,
@@ -33,6 +34,7 @@ import {
 } from './dto/words.dto';
 import { WordsAiService } from './words-ai.service';
 import { WordsAudioService } from './words-audio.service';
+import { WordsExportService } from './words-export.service';
 import { WordsLookupService } from './words-lookup.service';
 import { WordsService } from './words.service';
 
@@ -45,6 +47,7 @@ export class WordsController {
     private readonly lookups: WordsLookupService,
     private readonly ai: WordsAiService,
     private readonly audio: WordsAudioService,
+    private readonly exports: WordsExportService,
   ) {}
 
   @Get('info')
@@ -69,6 +72,22 @@ export class WordsController {
   @Get('lemmas')
   savedLemmas(@CurrentUser() user: RequestUser, @Query() query: SavedLemmasQueryDto): Promise<SavedLemma[]> {
     return this.words.savedLemmas(user, query.bookId);
+  }
+
+  @Get('books')
+  books(@CurrentUser() user: RequestUser): Promise<WordBook[]> {
+    return this.words.savedBooks(user);
+  }
+
+  @Get('export.csv')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async exportCsv(@CurrentUser() user: RequestUser, @Query() query: ExportQueryDto): Promise<StreamableFile> {
+    const text = Buffer.from(await this.exports.csv(user, { scope: query.scope, id: query.id }), 'utf8');
+    return new StreamableFile(text, {
+      type: 'text/csv; charset=utf-8',
+      disposition: 'attachment; filename="bookorbit-words.csv"',
+      length: text.length,
+    });
   }
 
   @Get('sessions')
