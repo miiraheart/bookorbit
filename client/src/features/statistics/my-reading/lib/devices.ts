@@ -11,6 +11,7 @@ export const DEVICE_HUES: Record<ReadingStatsDevice, number | null> = {
   ios: 265,
   android: 315,
   watchos: 100,
+  audiobookshelf: 15,
   manual: null,
   unknown: null,
 }
@@ -22,6 +23,7 @@ export const DEVICE_LABEL_KEYS: Record<ReadingStatsDevice, string> = {
   ios: 'statistics.myReading.devices.ios',
   android: 'statistics.myReading.devices.android',
   watchos: 'statistics.myReading.devices.watchos',
+  audiobookshelf: 'statistics.myReading.devices.audiobookshelf',
   manual: 'statistics.myReading.devices.manual',
   unknown: 'statistics.myReading.devices.unknown',
 }

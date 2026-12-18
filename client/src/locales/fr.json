@@ -8215,7 +8215,8 @@
             "watchos": "Apple Watch",
             "android": "Appli Android",
             "koreader": "KOReader",
-            "kobo": "Kobo"
+            "kobo": "Kobo",
+            "audiobookshelf": "Audiobookshelf"
           },
           "editDates": "Modifier les dates de lecture",
           "datesTitle": "Dates de lecture",
@@ -13336,6 +13337,8 @@
         "continueReading": "Les livres que vous avez en cours.",
         "continueListening": "Les livres audio que vous avez en cours.",
         "wantToRead": "Les livres que vous avez marqués à lire.",
+        "finished": "Les livres que vous avez terminés, du plus récent au plus ancien.",
+        "nextUp": "Les livres de votre file de lecture, dans l'ordre que vous avez choisi.",
         "upNextInSeries": "Le livre suivant de chaque série que vous lisez.",
         "random": "Une sélection au hasard dans vos bibliothèques.",
         "smartScope": "Les livres trouvés par l'une de vos listes intelligentes."
@@ -17660,6 +17663,7 @@
         "iosShort": "iPhone",
         "android": "Android",
         "watchos": "Apple Watch",
+        "audiobookshelf": "Audiobookshelf",
         "manual": "Ajouté à la main",
         "manualShort": "À la main",
         "unknown": "Appareil inconnu"

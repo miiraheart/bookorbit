@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ListOrdered } from '@lucide/vue'
 import type { BookCard, BooksPage } from '@bookorbit/types'
 import { api } from '@/lib/api'
-import { useDraggableList } from '@/features/dashboard/composables/useDraggableList'
+import { useDraggableList } from '../composables/useDraggableList'
 import { useRefreshOnBookChanges } from '@/features/book/composables/useRefreshOnBookChanges'
 import NextUpRow from '../components/NextUpRow.vue'
 import { useNextUp } from '../composables/useNextUp'
@@ -127,7 +127,11 @@ function handleRemove(bookId: number) {
 
     <p v-else-if="failed" class="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">{{ t('book.nextUpPage.loadFailed') }}</p>
 
-    <div v-else-if="cards.length === 0" class="flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center" data-testid="next-up-empty">
+    <div
+      v-else-if="cards.length === 0"
+      class="flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center"
+      data-testid="next-up-empty"
+    >
       <ListOrdered class="size-6 text-muted-foreground" />
       <p class="text-sm font-medium text-foreground">{{ t('book.nextUpPage.empty') }}</p>
       <p class="text-sm text-muted-foreground">{{ t('book.nextUpPage.emptyHint') }}</p>

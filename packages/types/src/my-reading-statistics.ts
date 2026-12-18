@@ -1,6 +1,6 @@
 import type { ActivityMediaBucket, ActivitySessionDurationBucket } from "./activity";
 import type { BookIssue } from "./periodical";
-import type { ReadingSessionSource } from "./reading-session";
+import type { ReadingSessionStatsSource } from "./reading-session-source-bucket";
 
 /**
  * The web's My Reading statistics tab. Every route takes `period` (a four-digit year, or
@@ -11,7 +11,7 @@ export const READING_STATS_ROLLING_PERIOD = "last-12-months" as const;
 export type ReadingStatsPeriodKey = string;
 
 /** A session's device. `unknown` covers sessions recorded before sources were kept. */
-export type ReadingStatsDevice = ReadingSessionSource | "unknown";
+export type ReadingStatsDevice = ReadingSessionStatsSource | "unknown";
 
 export interface ReadingStatsPeriod {
   /** The four-digit year or `last-12-months`. */

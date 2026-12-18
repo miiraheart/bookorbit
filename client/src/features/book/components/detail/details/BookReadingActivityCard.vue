@@ -166,6 +166,7 @@ const SOURCE_KEYS = {
   android: 'book.detail.details.reading.source.android',
   koreader: 'book.detail.details.reading.source.koreader',
   kobo: 'book.detail.details.reading.source.kobo',
+  audiobookshelf: 'book.detail.details.reading.source.audiobookshelf',
 } as const
 
 type Figure = { key: string; value: string; label: string; dot?: string }
