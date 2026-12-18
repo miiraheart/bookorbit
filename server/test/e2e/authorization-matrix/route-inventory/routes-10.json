@@ -2278,5 +2278,44 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "readSyncState",
+    "httpMethod": "GET",
+    "path": "/goodreads/read-sync",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "confirmReadSync",
+    "httpMethod": "POST",
+    "path": "/goodreads/read-sync/confirm",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/goodreads/goodreads.controller.ts",
+    "className": "GoodreadsController",
+    "methodName": "turnReadSyncOff",
+    "httpMethod": "POST",
+    "path": "/goodreads/read-sync/off",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

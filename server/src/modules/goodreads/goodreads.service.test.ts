@@ -4,6 +4,7 @@ import type { BookCard, GoodreadsShelfItem, GoodreadsStoredItem } from '@bookorb
 import type { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { pushVerdict } from './goodreads-push-verdict';
+import type { GoodreadsReadSyncService } from './goodreads-read-sync.service';
 import type { GoodreadsSyncService } from './goodreads-sync.service';
 import { GoodreadsService, parseGoodreadsSource } from './goodreads.service';
 import type { GoodreadsItemsRepository } from './goodreads-items.repository';
@@ -52,6 +53,7 @@ function sourceRow(overrides: Partial<GoodreadsSourceRow> = {}): GoodreadsSource
     lastErrorMessage: null,
     lastErrorAt: null,
     syncRequestedAt: null,
+    readSyncConfirmedAt: null,
     addedAt: at,
     updatedAt: at,
     ...overrides,
@@ -102,6 +104,7 @@ describe('GoodreadsService', () => {
   let books: { findCardsByIds: ReturnType<typeof vi.fn> };
   let scope: { visibleIdsOrAll: ReturnType<typeof vi.fn> };
   let sync: { request: ReturnType<typeof vi.fn>; latestRun: ReturnType<typeof vi.fn> };
+  let readSync: { afterOwnPush: ReturnType<typeof vi.fn> };
   let service: GoodreadsService;
 
   beforeEach(() => {
@@ -123,12 +126,14 @@ describe('GoodreadsService', () => {
     books = { findCardsByIds: vi.fn((_user: RequestUser, ids: number[]) => Promise.resolve(ids.map((id) => ({ id }) as BookCard))) };
     scope = { visibleIdsOrAll: vi.fn(() => Promise.resolve([3])) };
     sync = { request: vi.fn(() => Promise.resolve(null)), latestRun: vi.fn(() => Promise.resolve(null)) };
+    readSync = { afterOwnPush: vi.fn(() => Promise.resolve()) };
     service = new GoodreadsService(
       repo as unknown as GoodreadsRepository,
       repo as unknown as GoodreadsItemsRepository,
       books as never,
       scope as unknown as LibraryScopeService,
       sync as unknown as GoodreadsSyncService,
+      readSync as unknown as GoodreadsReadSyncService,
     );
     service.now = () => NOW;
   });
@@ -229,6 +234,17 @@ describe('GoodreadsService', () => {
     expect(repo.presentBookIds).toHaveBeenCalledWith([3, 99], [3]);
     const sent = repo.replaceSource.mock.calls[0]?.[2] as IncomingItem[];
     expect(sent).toEqual([expect.objectContaining({ key: 'a', bookIds: [3], shelves: ['read'], rating: null, readAt: '2024-05-01' })]);
+  });
+
+  it('runs the read sync after an accepted push of her own shelves only, never after a refused push or a member’s', async () => {
+    await service.replaceSnapshot(user, { items: [pushed({ key: 'a', bookIds: [3], shelves: ['read'] })] });
+    expect(readSync.afterOwnPush).toHaveBeenCalledWith(7);
+    readSync.afterOwnPush.mockClear();
+    repo.source.mockResolvedValue(sourceRow({ id: 2, slug: 'user-9', own: false }));
+    await service.replaceSnapshot(user, { source: 'user-9', items: [pushed({ key: 'b', bookIds: [], shelves: ['read'] })] });
+    repo.replaceSource.mockResolvedValue('refused');
+    await expect(service.replaceSnapshot(user, { items: [] })).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(readSync.afterOwnPush).not.toHaveBeenCalled();
   });
 
   it('records a failed sync without touching the books it had', async () => {

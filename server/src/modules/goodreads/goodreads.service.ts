@@ -17,6 +17,7 @@ import type { AddGoodreadsSourceDto, ListGoodreadsItemsDto, ReplaceGoodreadsSnap
 import { loadShelfCards } from './goodreads-cards';
 import { pushVerdict } from './goodreads-push-verdict';
 import { requestKey, shelfRow } from './goodreads-requests';
+import { GoodreadsReadSyncService } from './goodreads-read-sync.service';
 import { GoodreadsSyncService } from './goodreads-sync.service';
 import { GoodreadsItemsRepository, type ShelfCounts, type SourceCounts } from './goodreads-items.repository';
 import { GoodreadsRepository, type GoodreadsSourceRow, type IncomingItem } from './goodreads.repository';
@@ -90,6 +91,7 @@ function unsavedOwnSource(userId: number, now: Date): GoodreadsSourceRow {
     lastErrorMessage: null,
     lastErrorAt: null,
     syncRequestedAt: null,
+    readSyncConfirmedAt: null,
     addedAt: now,
     updatedAt: now,
   };
@@ -112,6 +114,7 @@ export class GoodreadsService {
     private readonly bookService: BookService,
     private readonly libraryScope: LibraryScopeService,
     private readonly sync: GoodreadsSyncService,
+    private readonly readSync: GoodreadsReadSyncService,
   ) {}
 
   private async sourceOf(userId: number, slug: string): Promise<GoodreadsSourceRow> {
@@ -234,6 +237,7 @@ export class GoodreadsService {
     this.logger.log(
       `[goodreads.replace_snapshot] [end] userId=${user.id} source=${sanitizeLogValue(slug)} durationMs=${this.now() - startedAt} items=${items.length} - goodreads shelves replaced`,
     );
+    if (source.own) await this.readSync.afterOwnPush(user.id);
     return this.getOverview(user.id);
   }
 

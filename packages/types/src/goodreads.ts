@@ -147,3 +147,44 @@ export interface AddGoodreadsSourcePayload {
   url: string;
   name?: string;
 }
+
+/** One library copy the Goodreads read sync would mark read, or left alone because its "unread" was set by hand. */
+export interface GoodreadsReadSyncCopy {
+  bookId: number;
+  /** The library book's own title. */
+  title: string;
+  /** Its title on the Goodreads read shelf. */
+  goodreadsTitle: string;
+  /** When its "unread" was set by hand; null for a copy with no status yet. */
+  setOn: string | null;
+}
+
+/** One status the read sync wrote, for the log on the Goodreads page. */
+export interface GoodreadsReadSyncChange {
+  bookId: number | null;
+  title: string;
+  from: string | null;
+  to: string;
+  trigger: "catch-up" | "sync";
+  at: string;
+}
+
+/**
+ * The read sync as the Goodreads page shows it: off until the first Confirm (`pending`), then on after each shelf
+ * sync until it is turned off; turning it on again goes through the preview and a Confirm.
+ */
+export interface GoodreadsReadSyncState {
+  state: "pending" | "on" | "off";
+  confirmedAt: string | null;
+  /** Copies with no status, or an "unread" nobody set by hand: marked on Confirm, and by each sync once on. */
+  toMark: GoodreadsReadSyncCopy[];
+  /** Copies whose "unread" was set by hand: marked only when ticked in the preview, never by the sync. */
+  setByHand: GoodreadsReadSyncCopy[];
+  /** The newest changes first. */
+  log: GoodreadsReadSyncChange[];
+}
+
+export interface GoodreadsReadSyncConfirmResult {
+  marked: number;
+  state: GoodreadsReadSyncState;
+}

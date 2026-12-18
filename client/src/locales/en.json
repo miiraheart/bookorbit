@@ -15845,6 +15845,10 @@
         "watches": {
           "label": "Followed authors and books",
           "description": "When an author you follow or a book you watch has news."
+        },
+        "goodreadsReads": {
+          "label": "Goodreads reads",
+          "description": "When a sync of your Goodreads shelves marks books on your read shelf as read in your library. Muting stops the alerts only; the marking goes on."
         }
       },
       "push": {

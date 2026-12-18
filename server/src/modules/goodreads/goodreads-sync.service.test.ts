@@ -36,6 +36,7 @@ function source(id: number, ref: string, overrides: Partial<GoodreadsSourceRow> 
     lastErrorMessage: null,
     lastErrorAt: null,
     syncRequestedAt: null,
+    readSyncConfirmedAt: null,
     addedAt: at,
     updatedAt: at,
     ...overrides,

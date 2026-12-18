@@ -1366,6 +1366,13 @@
       "when": 1797591360836,
       "tag": "0194_fork_goodreads_sync_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797596162473,
+      "tag": "0195_fork_goodreads_read_sync",
+      "breakpoints": true
     }
   ]
 }
