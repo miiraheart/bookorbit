@@ -49,6 +49,20 @@ describe('ReadAlongAutoBuildToggle', () => {
     expect(wrapper.get('[role="switch"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('keeps the switch off limits while Retry is still reading', async () => {
+    mocks.api.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const wrapper = await mountToggle()
+    let answer!: (value: Response) => void
+    mocks.api.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+
+    await wrapper.get('[data-testid="read-along-auto-build-retry"]').trigger('click')
+    expect(wrapper.get('[role="switch"]').attributes('disabled')).toBeDefined()
+
+    answer(settings(false))
+    await flushPromises()
+    expect(wrapper.get('[role="switch"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('treats a refused read as unknown too', async () => {
     mocks.api.mockResolvedValueOnce(new Response('{}', { status: 500 }))
     const wrapper = await mountToggle()

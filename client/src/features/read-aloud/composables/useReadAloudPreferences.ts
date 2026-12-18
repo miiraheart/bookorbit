@@ -19,7 +19,6 @@ export function useReadAloudPreferences() {
   const saving = ref(false)
 
   async function load(): Promise<void> {
-    loadFailed.value = false
     try {
       const response = await api(ENDPOINT)
       if (!response.ok) {
@@ -32,6 +31,7 @@ export function useReadAloudPreferences() {
       const highlighting = body.settings?.defaultGranularity
       defaultGranularity.value = highlighting === 'word' || highlighting === 'sentence' ? highlighting : null
       autoBuildPairs.value = body.settings?.autoBuildPairs === true
+      loadFailed.value = false
     } catch {
       // Without a saved default nothing is preselected, which the dialog already handles.
       loadFailed.value = true
