@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 
+import { loadFixture } from './adapters/fixtures/load-fixture';
+
 import type { ResolvedAiConnection } from './ai-connection.service';
 import { AiModelLevels } from './ai-model-levels.service';
 import type { AiHttpResponse, AiHttpService } from './ai-network';
@@ -80,6 +82,49 @@ describe('AiModelLevels', () => {
     const { levels, send } = setup([list([DEEPSEEK])]);
     await levels.levelsFor(connection(), DEEPSEEK.id);
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET' }), expect.objectContaining({ timeoutMs: 15_000 }));
+  });
+
+  it('gives the whole read one deadline, so a provider that pages slowly cannot hold a request past it', async () => {
+    let now = 0;
+    const timeouts: number[] = [];
+    const send = vi.fn((_request: unknown, options: { timeoutMs: number }) => {
+      timeouts.push(options.timeoutMs);
+      now += 9_000;
+      return Promise.resolve(loadFixture('anthropic-messages', timeouts.length === 1 ? 'models-page-1' : 'models-page-2'));
+    });
+    const levels = new AiModelLevels({ send } as unknown as AiHttpService);
+    levels.clock = () => now;
+    await levels.levelsFor(connection({ apiType: 'anthropic-messages', baseUrl: 'https://api.anthropic.com' }), 'claude-sonnet-5-5');
+    expect(timeouts).toEqual([15_000, 6_000]);
+
+    now = 0;
+    timeouts.length = 0;
+    send.mockImplementation((_request: unknown, options: { timeoutMs: number }) => {
+      timeouts.push(options.timeoutMs);
+      now += 16_000;
+      return Promise.resolve(loadFixture('anthropic-messages', 'models-page-1'));
+    });
+    const late = new AiModelLevels({ send } as unknown as AiHttpService);
+    late.clock = () => now;
+    await expect(
+      late.levelsFor(connection({ apiType: 'anthropic-messages', baseUrl: 'https://api.anthropic.com' }), 'claude-sonnet-5-5'),
+    ).resolves.toBeNull();
+    expect(timeouts).toEqual([15_000]);
+  });
+
+  it('never writes a key the provider echoed back into the log', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const echoed = {
+      status: 401,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: JSON.stringify({ error: { message: 'Invalid key sk-or-test-0000' } }),
+      durationMs: 5,
+    };
+    const { levels } = setup([echoed]);
+    await expect(levels.levelsFor(connection(), DEEPSEEK.id)).resolves.toBeNull();
+    const logged = warn.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(logged).toContain('Model levels could not be read');
+    expect(logged).not.toContain('sk-or-test-0000');
   });
 
   it('keeps the last good list when a later read fails', async () => {

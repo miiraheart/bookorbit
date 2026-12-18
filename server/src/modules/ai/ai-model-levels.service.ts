@@ -3,15 +3,16 @@ import { AI_EFFORTS, type AiEffort, type AiModelList } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AI_ADAPTERS } from './adapters';
-import type { ResolvedAiConnection } from './ai-connection.service';
+import { AiConnectionService, type ResolvedAiConnection } from './ai-connection.service';
 import { AiHttpService } from './ai-network';
 import { aiProviderTarget } from './ai-provider-target';
+import { scrubSecrets } from './ai-scrub';
 
 /** A model list read is kept this long. */
 export const AI_MODEL_LEVELS_TTL_MS = 6 * 60 * 60_000;
 /** A list that could not be read is not asked for again before this. */
 export const AI_MODEL_LEVELS_RETRY_MS = 10 * 60_000;
-/** A request waits on the read, so a list that hangs is given up on sooner than a request would be. */
+/** A request waits on the read, so the whole list, every page of it, is given up on sooner than a request would be. */
 export const AI_MODEL_LEVELS_TIMEOUT_MS = 15_000;
 
 interface Entry {
@@ -53,13 +54,16 @@ export class AiModelLevels {
 
   private async read(key: string, connection: ResolvedAiConnection & { id: number }): Promise<Map<string, AiEffort[] | null> | null> {
     const target = aiProviderTarget(connection);
+    const deadline = this.clock() + Math.min(connection.timeoutMs, AI_MODEL_LEVELS_TIMEOUT_MS);
     let list: AiModelList;
     try {
-      list = await AI_ADAPTERS[connection.apiType].listModels(target, (request) =>
-        this.http.send(request, { networkProfile: connection.networkProfile, timeoutMs: Math.min(connection.timeoutMs, AI_MODEL_LEVELS_TIMEOUT_MS) }),
-      );
+      list = await AI_ADAPTERS[connection.apiType].listModels(target, (request) => {
+        const left = deadline - this.clock();
+        if (left <= 0) return Promise.reject(new Error('The model list took too long'));
+        return this.http.send(request, { networkProfile: connection.networkProfile, timeoutMs: left });
+      });
     } catch (err) {
-      const error = err instanceof Error ? err.message : 'unknown';
+      const error = scrubSecrets(err instanceof Error ? err.message : 'unknown', AiConnectionService.secretsOf(target));
       this.logger.warn(
         `[ai.model_levels] [fail] connectionId=${connection.id} errorClass=${err instanceof Error ? err.name : 'unknown'} error="${sanitizeLogValue(error.slice(0, 200))}" - Model levels could not be read`,
       );
