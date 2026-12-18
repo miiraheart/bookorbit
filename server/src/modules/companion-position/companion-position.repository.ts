@@ -19,12 +19,6 @@ type Db = NodePgDatabase<typeof schema>;
 
 export interface CompanionReadStatus {
   status: ReadStatus;
-  /**
-   * When she last set the status herself (or it was imported), the time it was written; null for a
-   * status her reading set. A manual status is kept out of progress updates, so this moves only when
-   * a person changes it.
-   */
-  markedAt: Date | null;
   /** Where her latest read of the book came from; null when the status has no read behind it. */
   origin: ReadingAttemptOrigin | null;
 }
@@ -64,7 +58,7 @@ export class CompanionPositionRepository {
 
   async readStatus(userId: number, bookId: number): Promise<CompanionReadStatus | null> {
     const [status] = await this.db
-      .select({ status: userBookStatus.status, source: userBookStatus.source, updatedAt: userBookStatus.updatedAt })
+      .select({ status: userBookStatus.status })
       .from(userBookStatus)
       .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
       .limit(1);
@@ -75,7 +69,7 @@ export class CompanionPositionRepository {
       .where(and(eq(readingAttempts.userId, userId), eq(readingAttempts.bookId, bookId), isNull(readingAttempts.deletedAt)))
       .orderBy(desc(readingAttempts.id))
       .limit(1);
-    return { status: status.status, markedAt: status.source === 'manual' ? status.updatedAt : null, origin: attempt?.origin ?? null };
+    return { status: status.status, origin: attempt?.origin ?? null };
   }
 
   async progress(userId: number, fileId: number): Promise<CompanionFileProgress | null> {
@@ -119,16 +113,21 @@ export class CompanionPositionRepository {
     return Number(row?.seconds ?? 0);
   }
 
-  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
+  /** `status` is her read status as she sets it, so a later finish she marks herself can be told apart. */
+  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride, status: ReadStatus | null): Promise<void> {
     await this.write(userId, bookId, textKey, {
       overrideS: override.whole ? null : override.s,
       overrideWhole: override.whole,
       overrideSetAt: new Date(),
+      overrideStatus: status,
     });
   }
 
   async clearOverride(userId: number, bookId: number): Promise<void> {
-    await this.db.update(companionPositions).set({ overrideS: null, overrideWhole: false, overrideSetAt: null }).where(own(userId, bookId));
+    await this.db
+      .update(companionPositions)
+      .set({ overrideS: null, overrideWhole: false, overrideSetAt: null, overrideStatus: null })
+      .where(own(userId, bookId));
   }
 
   /** Moves the confirmed place to `s`, settling any pending jump. */
@@ -155,6 +154,7 @@ export class CompanionPositionRepository {
       overrideS: keep(companionPositions.overrideS, null),
       overrideWhole: keep(companionPositions.overrideWhole, false),
       overrideSetAt: keep(companionPositions.overrideSetAt, null),
+      overrideStatus: keep(companionPositions.overrideStatus, null),
       confirmedS: keep(companionPositions.confirmedS, null),
       confirmedAt: keep(companionPositions.confirmedAt, null),
       pendingJumpS: keep(companionPositions.pendingJumpS, null),

@@ -5,6 +5,7 @@ CREATE TABLE "companion_positions" (
 	"override_s" smallint,
 	"override_whole" boolean DEFAULT false NOT NULL,
 	"override_set_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"override_status" varchar(20),
 	CONSTRAINT "companion_positions_user_id_book_id_pk" PRIMARY KEY("user_id","book_id"),
 	CONSTRAINT "companion_positions_override_chk" CHECK (("companion_positions"."override_s" is null) = "companion_positions"."override_whole"),
 	CONSTRAINT "companion_positions_override_s_chk" CHECK ("companion_positions"."override_s" is null or "companion_positions"."override_s" >= 0)

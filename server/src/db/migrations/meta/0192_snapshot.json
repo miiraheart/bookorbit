@@ -1,6 +1,6 @@
 {
-  "id": "126a178d-17b8-4d93-8734-f16cc484d5c6",
-  "prevId": "ca7f35ef-b696-4464-a617-1ade313be3e8",
+  "id": "94b054b7-d210-4b82-85e1-9e30788537a5",
+  "prevId": "664a26c8-7d6f-4b2f-82d9-17c3db11ed83",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -32643,6 +32643,12 @@
         "override_set_at": {
           "name": "override_set_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "override_status": {
+          "name": "override_status",
+          "type": "varchar(20)",
           "primaryKey": false,
           "notNull": false
         },

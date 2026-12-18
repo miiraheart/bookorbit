@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, pgTable, primaryKey, smallint, timestamp, varchar } from 'drizzle-orm/pg-core';
+import type { ReadStatus } from '@bookorbit/types';
 
 import { users } from './auth';
 import { books } from './books';
@@ -25,6 +26,8 @@ export const companionPositions = pgTable(
     overrideS: smallint('override_s'),
     overrideWhole: boolean('override_whole').notNull().default(false),
     overrideSetAt: timestamp('override_set_at', { withTimezone: true }),
+    /** Her read status as she set the place: a finish she marks herself later replaces the place, one before it never. */
+    overrideStatus: varchar('override_status', { length: 20 }).$type<ReadStatus>(),
     confirmedS: smallint('confirmed_s'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     pendingJumpS: smallint('pending_jump_s'),

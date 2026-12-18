@@ -39,7 +39,7 @@ async function setup(override: { s: number; textKey?: string } | null, status: S
     bookTitle: vi.fn().mockResolvedValue('A Planted Tale'),
   };
   const positions = {
-    readStatus: vi.fn().mockResolvedValue({ status: 'reading', markedAt: null, origin: 'bookorbit' }),
+    readStatus: vi.fn().mockResolvedValue({ status: 'reading', origin: 'bookorbit' }),
     position: vi.fn().mockResolvedValue({
       userId: user.id,
       bookId: BOOK,
@@ -182,9 +182,9 @@ describe('StoryCompanionController', () => {
     const { controller, positions } = await setup(null);
     await expect(controller.setPosition(BOOK, { mode: 'section', s: 99 }, user)).rejects.toThrow('Unknown section');
     await controller.setPosition(BOOK, { mode: 'section', s: 3 }, user);
-    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 });
+    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 }, 'reading');
     await controller.setPosition(BOOK, { mode: 'whole' }, user);
-    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true });
+    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true }, 'reading');
     await controller.setPosition(BOOK, { mode: 'clear' }, user);
     expect(positions.clearOverride).toHaveBeenCalledWith(user.id, BOOK);
   });

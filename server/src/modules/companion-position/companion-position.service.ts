@@ -32,13 +32,15 @@ function finishedReason(origin: ReadingAttemptOrigin | null): CompanionCutReason
 }
 
 /**
- * Where she said she is holds until she marks the book read herself after saying it. A finish her
- * reader marked never replaces it (chosen as recommended; the owner may overrule).
+ * Where she said she is holds until she marks the book read herself, the book not being finished as
+ * she said it. A finish her reader marked never replaces it (chosen as recommended; the owner may
+ * overrule). The status is compared, never a time: an edit to a read rewrites the status row's time.
  */
 function overrideHolds(row: CompanionPositionRow | null, status: CompanionReadStatus | null): row is CompanionPositionRow & { overrideSetAt: Date } {
   if (!row?.overrideSetAt) return false;
   const finished = !!status && FINISHED.includes(status.status);
-  return !(finished && status.origin === 'manual' && status.markedAt !== null && status.markedAt > row.overrideSetAt);
+  const finishedWhenSet = row.overrideStatus !== null && FINISHED.includes(row.overrideStatus);
+  return !(finished && status.origin === 'manual' && !finishedWhenSet);
 }
 
 /** The spine index her readers last left her at in a file: the text place, or the narration when it moved later. */
@@ -92,7 +94,8 @@ export class CompanionPositionService {
   }
 
   async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
-    await this.repository.setOverride(userId, bookId, textKey, override);
+    const status = await this.repository.readStatus(userId, bookId);
+    await this.repository.setOverride(userId, bookId, textKey, override, status?.status ?? null);
   }
 
   async clearOverride(userId: number, bookId: number): Promise<void> {
