@@ -441,6 +441,7 @@
     "src/features/goodreads/components/GoodreadsOwnedItem.vue",
     "src/features/goodreads/components/GoodreadsOwnedSheet.vue",
     "src/features/goodreads/components/GoodreadsReadAlongAction.vue",
+    "src/features/goodreads/components/GoodreadsReadSyncSheet.vue",
     "src/features/goodreads/components/GoodreadsRemoteCard.vue",
     "src/features/goodreads/components/GoodreadsRemoteMenu.vue",
     "src/features/goodreads/components/GoodreadsRemoteRow.vue",

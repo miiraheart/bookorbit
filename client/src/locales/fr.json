@@ -15359,6 +15359,10 @@
         "watches": {
           "label": "Auteurs et livres suivis",
           "description": "Lorsqu'un auteur que vous suivez ou un livre que vous surveillez a du nouveau."
+        },
+        "goodreadsReads": {
+          "label": "Lectures Goodreads",
+          "description": "Quand une synchronisation de vos étagères Goodreads marque comme lus dans votre bibliothèque les livres de votre étagère « lu ». Couper ces alertes n’arrête pas le marquage."
         }
       },
       "push": {

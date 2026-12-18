@@ -495,6 +495,14 @@ export class BookConsolidationRepository {
       update goodreads_item_books g set book_id = ${k}
       where g.book_id = ${s} and not exists (select 1 from goodreads_item_books t where t.book_id = ${k} and t.item_id = g.item_id)
     `);
+
+    // What the Goodreads read sync wrote follows the kept book, so it is never marked twice; when both were written
+    // for the same reader, the kept book's line stands for both.
+    await tx.execute(sql`
+      update goodreads_reading_writes w set book_id = ${k}
+      where w.book_id = ${s} and not exists (select 1 from goodreads_reading_writes t where t.book_id = ${k} and t.user_id = w.user_id)
+    `);
+    await tx.execute(sql`delete from goodreads_reading_writes where book_id = ${s}`);
   }
 
   /** Both non-empty and different: joined when it fits the 10,000-character limit, else the source's goes to the journal. */

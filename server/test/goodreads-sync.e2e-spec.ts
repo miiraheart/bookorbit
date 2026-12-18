@@ -13,6 +13,7 @@ import { Pool } from 'pg';
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
 import { GoodreadsMatchingRepository } from '../src/modules/goodreads/goodreads-matching.repository';
+import { GoodreadsReadSyncRepository } from '../src/modules/goodreads/goodreads-read-sync.repository';
 import { GoodreadsSyncRunsRepository } from '../src/modules/goodreads/goodreads-sync-runs.repository';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -191,5 +192,68 @@ describe('Goodreads sync runs and matching (e2e)', { timeout: 60_000 }, () => {
     const everywhere = await matching.match(wanted, null);
     expect(everywhere.get(`gr${tag}2`)).toContain(elsewhere);
     expect(await matching.match(wanted, [])).toEqual(new Map());
+  });
+
+  it('finds the copies of her read-shelf books still unread and never marked, and claims each copy once', async () => {
+    const readSync = new GoodreadsReadSyncRepository(db as never);
+    const id = await user('reader');
+    const [lib] = await db
+      .insert(schema.libraries)
+      .values({ name: `gr-read-${tag}` })
+      .returning({ id: schema.libraries.id });
+    libraryIds.push(lib!.id);
+    const [folder] = await db
+      .insert(schema.libraryFolders)
+      .values({ libraryId: lib!.id, path: `/e2e/${tag}/read` })
+      .returning({ id: schema.libraryFolders.id });
+    const fresh = await book(lib!.id, folder!.id, 'Fresh', []);
+    const handSet = await book(lib!.id, folder!.id, 'Hand Set', []);
+    const already = await book(lib!.id, folder!.id, 'Already Read', []);
+    const toRead = await book(lib!.id, folder!.id, 'On To Read', []);
+    await db.insert(schema.userBookStatus).values([
+      { userId: id, bookId: handSet, status: 'unread', source: 'manual' },
+      { userId: id, bookId: already, status: 'read', source: 'manual' },
+    ]);
+    const [own] = await db.insert(schema.goodreadsSources).values({ userId: id, slug: 'me', kind: 'user', name: 'Mine', own: true }).returning();
+    const items = await db
+      .insert(schema.goodreadsItems)
+      .values([
+        { sourceId: own!.id, userId: id, itemKey: 'a', title: 'Fresh (Series #1)', authors: [], shelves: ['read'], searchText: 'Fresh' },
+        { sourceId: own!.id, userId: id, itemKey: 'b', title: 'Hand Set', authors: [], shelves: ['read', 'favourites'], searchText: 'Hand Set' },
+        { sourceId: own!.id, userId: id, itemKey: 'c', title: 'Already Read', authors: [], shelves: ['read'], searchText: 'Already' },
+        { sourceId: own!.id, userId: id, itemKey: 'd', title: 'On To Read', authors: [], shelves: ['to-read'], searchText: 'To Read' },
+      ])
+      .returning({ id: schema.goodreadsItems.id, key: schema.goodreadsItems.itemKey });
+    const itemOf = new Map(items.map((row) => [row.key, row.id]));
+    await db.insert(schema.goodreadsItemBooks).values([
+      { itemId: itemOf.get('a')!, bookId: fresh },
+      { itemId: itemOf.get('b')!, bookId: handSet },
+      { itemId: itemOf.get('c')!, bookId: already },
+      { itemId: itemOf.get('d')!, bookId: toRead },
+    ]);
+
+    const found = await readSync.candidates(id, [lib!.id]);
+    expect(found.map((row) => [row.bookId, row.status, row.source, row.goodreadsTitle])).toEqual([
+      [fresh, null, null, 'Fresh (Series #1)'],
+      [handSet, 'unread', 'manual', 'Hand Set'],
+    ]);
+    expect(await readSync.candidates(id, [])).toEqual([]);
+    expect(await readSync.ownSource(id)).toMatchObject({ id: own!.id, readSyncConfirmedAt: null });
+
+    const claimed = await readSync.claim(id, found[0]!, 'catch-up', null);
+    expect(claimed).toMatchObject({ bookId: fresh, trigger: 'catch-up', toStatus: 'read' });
+    expect(await readSync.claim(id, found[0]!, 'sync', null)).toBeNull();
+    expect((await readSync.candidates(id, null)).map((row) => row.bookId)).toEqual([handSet]);
+    expect((await readSync.log(id)).map((row) => row.bookId)).toEqual([fresh]);
+
+    expect(await readSync.latestReadFinished(id, handSet)).toBe(false);
+    await db
+      .insert(schema.readingAttempts)
+      .values({ userId: id, bookId: handSet, startedOn: '2025-01-01', endedOn: '2025-02-01', outcome: 'completed', origin: 'manual' });
+    expect(await readSync.latestReadFinished(id, handSet)).toBe(true);
+
+    await readSync.release(claimed!.id);
+    expect((await readSync.candidates(id, null)).map((row) => row.bookId)).toEqual([fresh, handSet]);
+    await db.delete(schema.users).where(eq(schema.users.id, id));
   });
 });

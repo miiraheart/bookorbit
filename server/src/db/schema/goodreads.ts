@@ -46,6 +46,8 @@ export const goodreadsSources = pgTable(
     lastErrorAt: timestamp('last_error_at', { withTimezone: true }),
     /** "Sync now" for the cron script, which polls for it. */
     syncRequestedAt: timestamp('sync_requested_at', { withTimezone: true }),
+    /** Her first Confirm of the read sync's preview, or the latest after it was turned off; null before. */
+    readSyncConfirmedAt: timestamp('read_sync_confirmed_at', { withTimezone: true }),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -164,3 +166,37 @@ export const goodreadsSyncRuns = pgTable(
 );
 
 export type GoodreadsSyncRun = typeof goodreadsSyncRuns.$inferSelect;
+
+export type GoodreadsReadSyncTrigger = 'catch-up' | 'sync';
+
+/**
+ * Every status the Goodreads read sync wrote: the log on the Goodreads page, and the rule that a copy is marked at
+ * most once, so a copy she sets back is never marked again.
+ */
+export const goodreadsReadingWrites = pgTable(
+  'goodreads_reading_writes',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bookId: integer('book_id').references(() => books.id, { onDelete: 'set null' }),
+    itemId: integer('item_id').references(() => goodreadsItems.id, { onDelete: 'set null' }),
+    goodreadsId: varchar('goodreads_id', { length: 64 }),
+    /** The library title when it was written, so the log still reads after the book is gone. */
+    title: varchar('title', { length: 500 }).notNull(),
+    trigger: varchar('trigger', { length: 10 }).$type<GoodreadsReadSyncTrigger>().notNull(),
+    fromStatus: varchar('from_status', { length: 20 }),
+    toStatus: varchar('to_status', { length: 20 }).notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('goodreads_reading_writes_user_book_uidx')
+      .on(t.userId, t.bookId)
+      .where(sql`${t.bookId} is not null`),
+    index('goodreads_reading_writes_user_at_idx').on(t.userId, sql`${t.at} desc`, sql`${t.id} desc`),
+    check('goodreads_reading_writes_trigger_chk', sql`${t.trigger} in ('catch-up', 'sync')`),
+  ],
+);
+
+export type GoodreadsReadingWrite = typeof goodreadsReadingWrites.$inferSelect;

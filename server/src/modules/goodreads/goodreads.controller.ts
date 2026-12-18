@@ -1,15 +1,25 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { AddGoodreadsSourceDto, ListGoodreadsItemsDto, RenameGoodreadsSourceDto, ReplaceGoodreadsSnapshotDto } from './dto';
+import {
+  AddGoodreadsSourceDto,
+  ConfirmGoodreadsReadSyncDto,
+  ListGoodreadsItemsDto,
+  RenameGoodreadsSourceDto,
+  ReplaceGoodreadsSnapshotDto,
+} from './dto';
+import { GoodreadsReadSyncService } from './goodreads-read-sync.service';
 import { GoodreadsService } from './goodreads.service';
 
 /** Every route is the caller's own shelves: nothing here reads or writes another user's data. */
 @Controller('goodreads')
 export class GoodreadsController {
-  constructor(private readonly service: GoodreadsService) {}
+  constructor(
+    private readonly service: GoodreadsService,
+    private readonly readSync: GoodreadsReadSyncService,
+  ) {}
 
   @Get()
   getOverview(@CurrentUser() user: RequestUser) {
@@ -46,6 +56,24 @@ export class GoodreadsController {
   @Patch('sources/:id')
   renameSource(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: RenameGoodreadsSourceDto) {
     return this.service.renameSource(user.id, id, dto.name);
+  }
+
+  /** Her read shelf against her copies: what a Confirm would mark, what it leaves alone, and what was marked. */
+  @Get('read-sync')
+  readSyncState(@CurrentUser() user: RequestUser) {
+    return this.readSync.state(user.id);
+  }
+
+  @Post('read-sync/confirm')
+  @HttpCode(HttpStatus.OK)
+  confirmReadSync(@CurrentUser() user: RequestUser, @Body() dto: ConfirmGoodreadsReadSyncDto) {
+    return this.readSync.confirm(user.id, dto.includeBookIds);
+  }
+
+  @Post('read-sync/off')
+  @HttpCode(HttpStatus.OK)
+  turnReadSyncOff(@CurrentUser() user: RequestUser) {
+    return this.readSync.turnOff(user.id);
   }
 
   @Delete('sources/:id')

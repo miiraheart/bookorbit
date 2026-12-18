@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { provide, ref, toRef } from 'vue'
-import { BookMarked, RefreshCw } from '@lucide/vue'
+import { BookCheck, BookMarked, RefreshCw } from '@lucide/vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import GoodreadsBookDialogs from '../components/GoodreadsBookDialogs.vue'
 import GoodreadsGrid from '../components/GoodreadsGrid.vue'
 import GoodreadsHeldRequests from '../components/GoodreadsHeldRequests.vue'
 import GoodreadsList from '../components/GoodreadsList.vue'
+import GoodreadsReadSyncSheet from '../components/GoodreadsReadSyncSheet.vue'
 import GoodreadsToolbar from '../components/GoodreadsToolbar.vue'
 import ReadAlongPairPanel from '../components/readalong/ReadAlongPairPanel.vue'
 import { useGoodreadsLibrary } from '../composables/useGoodreadsLibrary'
@@ -40,6 +41,16 @@ function handleReadAlongChanged() {
 function handleCancelConfirmClose() {
   page.setCancelConfirmOpen(false)
 }
+
+const readSyncOpen = ref(false)
+
+function handleReadSyncOpen() {
+  readSyncOpen.value = true
+}
+
+function handleReadSyncChanged() {
+  void page.loadRows(false)
+}
 </script>
 
 <template>
@@ -50,6 +61,10 @@ function handleCancelConfirmClose() {
           <span class="text-xs text-muted-foreground" :class="{ 'max-sm:hidden': !page.syncPending }" data-testid="goodreads-sync-label">{{
             page.syncPending ?? page.syncLabel
           }}</span>
+          <Button variant="outline" size="sm" data-testid="goodreads-read-sync-open" @click="handleReadSyncOpen">
+            <BookCheck class="size-3.5" aria-hidden="true" />
+            <span class="max-sm:hidden">{{ gt('readSync.open') }}</span>
+          </Button>
           <Button variant="outline" size="sm" :disabled="page.syncing || page.syncSpinning" data-testid="goodreads-sync" @click="page.handleSync">
             <RefreshCw class="size-3.5" :class="{ 'animate-spin': page.syncing || page.syncSpinning }" aria-hidden="true" />
             <span class="max-sm:hidden">{{ gt('syncNow') }}</span>
@@ -94,5 +109,6 @@ function handleCancelConfirmClose() {
       @update:open="handleReadAlongOpen"
       @changed="handleReadAlongChanged"
     />
+    <GoodreadsReadSyncSheet v-model:open="readSyncOpen" :gt="gt" @changed="handleReadSyncChanged" />
   </div>
 </template>

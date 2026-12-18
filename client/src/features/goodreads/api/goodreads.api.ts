@@ -1,4 +1,6 @@
 import {
+  type GoodreadsReadSyncConfirmResult,
+  type GoodreadsReadSyncState,
   GOODREADS_PROVIDER_KEY,
   type BookRequestBulkResult,
   type BookRequestMediaKind,
@@ -55,6 +57,19 @@ export async function lookupGoodreadsBook(goodreadsId: string): Promise<Metadata
 
 export function requestGoodreadsSync(): Promise<GoodreadsOverview> {
   return apiJson<GoodreadsOverview>(`${BASE}/sync`, { method: 'POST' }, 'goodreads.syncFailed')
+}
+
+export function fetchGoodreadsReadSync(): Promise<GoodreadsReadSyncState> {
+  return apiJson<GoodreadsReadSyncState>(`${BASE}/read-sync`, undefined, 'goodreads.readSync.loadFailed')
+}
+
+/** Marks the copies to mark, plus the ones set to "unread" by hand that she ticked, and turns the sync on. */
+export function confirmGoodreadsReadSync(includeBookIds: number[]): Promise<GoodreadsReadSyncConfirmResult> {
+  return apiJson<GoodreadsReadSyncConfirmResult>(`${BASE}/read-sync/confirm`, jsonBody('POST', { includeBookIds }), 'goodreads.readSync.confirmFailed')
+}
+
+export function turnOffGoodreadsReadSync(): Promise<GoodreadsReadSyncState> {
+  return apiJson<GoodreadsReadSyncState>(`${BASE}/read-sync/off`, { method: 'POST' }, 'goodreads.readSync.offFailed')
 }
 
 export function addGoodreadsSource(url: string): Promise<GoodreadsOverview> {

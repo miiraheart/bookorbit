@@ -16,7 +16,7 @@ describe('book merge rule registry', () => {
   });
 
   it('covers the 65 single columns and the composite file key', () => {
-    expect(bookForeignKeys).toHaveLength(66);
+    expect(bookForeignKeys).toHaveLength(67);
     expect(bookForeignKeys.filter((foreignKey) => foreignKey.key.includes('+'))).toEqual([
       { key: 'book_files.book_id+library_folder_id', onDelete: 'cascade' },
     ]);
