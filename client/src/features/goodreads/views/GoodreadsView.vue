@@ -50,7 +50,7 @@ function handleCancelConfirmClose() {
           <span class="text-xs text-muted-foreground" :class="{ 'max-sm:hidden': !page.syncPending }" data-testid="goodreads-sync-label">{{
             page.syncPending ?? page.syncLabel
           }}</span>
-          <Button variant="outline" size="sm" :disabled="page.syncing || !!page.syncPending" data-testid="goodreads-sync" @click="page.handleSync">
+          <Button variant="outline" size="sm" :disabled="page.syncing || page.syncSpinning" data-testid="goodreads-sync" @click="page.handleSync">
             <RefreshCw class="size-3.5" :class="{ 'animate-spin': page.syncing || page.syncSpinning }" aria-hidden="true" />
             <span class="max-sm:hidden">{{ gt('syncNow') }}</span>
           </Button>

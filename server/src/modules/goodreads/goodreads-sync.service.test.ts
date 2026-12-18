@@ -121,6 +121,15 @@ describe('GoodreadsSyncService', () => {
     expect(runs.finish).toHaveBeenCalledWith(expect.anything(), 'failed', 'all_sources_failed', { sourcesDone: 1, sourcesFailed: 1, itemsRead: 0 });
   });
 
+  it('keeps a list whose page parsed to no books, as a suspect read, not an emptied list', async () => {
+    const empty = LIST.replace(/<tr itemscope[\s\S]*<\/tr>/g, '');
+    const { service, sources, runs } = setup({ pages: { '/list/show/264': { status: 200, body: empty } } });
+    await service.request(7, 'manual');
+    await vi.waitFor(() => expect(runs.finish).toHaveBeenCalled());
+    expect(sources.replaceSource).not.toHaveBeenCalled();
+    expect(sources.updateSource).toHaveBeenCalledWith(1, expect.objectContaining({ lastErrorCode: 'parse_suspect' }));
+  });
+
   it('pauses every Goodreads caller on a bot check and parks the pass as paused, not failed', async () => {
     const { service, runs, pace } = setup({ pages: { '/list/show/264': { status: 200, body: CHALLENGE } } });
     await service.request(7, 'manual');

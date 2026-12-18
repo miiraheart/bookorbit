@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 import type { GoodreadsOverview, GoodreadsSourceSummary, GoodreadsSyncRunState } from '@bookorbit/types'
 
@@ -39,8 +39,9 @@ function setup(overview: GoodreadsOverview) {
   const sources = computed(() => state.value?.sources ?? [])
   const gt = (key: string, params: Record<string, unknown> = {}) => `${key}${Object.keys(params).length ? JSON.stringify(params) : ''}`
   const scope = effectScope()
-  const sync = scope.run(() => useGoodreadsSync({ overview: state, sources, gt, loadOverview: vi.fn(), loadRows: vi.fn() }))!
-  return { sync, scope }
+  const loadOverview = vi.fn(() => Promise.resolve())
+  const sync = scope.run(() => useGoodreadsSync({ overview: state, sources, gt, loadOverview, loadRows: vi.fn() }))!
+  return { sync, scope, loadOverview }
 }
 
 function overview(change: Partial<GoodreadsOverview>): GoodreadsOverview {
@@ -48,6 +49,10 @@ function overview(change: Partial<GoodreadsOverview>): GoodreadsOverview {
 }
 
 describe('useGoodreadsSync', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('shows an app pass in progress, spinning, with its lists done', () => {
     const { sync, scope } = setup(overview({ run: run({ status: 'running' }) }))
     expect(sync.syncPending.value).toBe('syncRunning{"done":1,"total":3}')
@@ -59,6 +64,18 @@ describe('useGoodreadsSync', () => {
     const { sync, scope } = setup(overview({ run: run({ status: 'paused', retryAt: '2026-12-18T16:00:00.000Z' }) }))
     expect(sync.syncPending.value).toBe('syncPaused{"time":"at 2026-12-18T16:00:00.000Z"}')
     expect(sync.syncSpinning.value).toBe(false)
+    scope.stop()
+  })
+
+  it('keeps Sync now usable while paused and looks again only a minute after the retry time, not every 10 s', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-18T12:00:00.000Z'))
+    const { sync, scope, loadOverview } = setup(overview({ run: run({ status: 'paused', retryAt: '2026-12-18T13:00:00.000Z' }) }))
+    expect(sync.syncSpinning.value).toBe(false)
+    vi.advanceTimersByTime(30 * 60_000)
+    expect(loadOverview).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(31 * 60_000)
+    expect(loadOverview).toHaveBeenCalledTimes(1)
     scope.stop()
   })
 

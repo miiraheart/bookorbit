@@ -168,6 +168,8 @@ export class GoodreadsSyncService implements OnModuleInit {
     try {
       const list = await readList(fetcher, source.ref ?? '');
       if (list === null) return await this.fail(source, 'not_found');
+      // A page that parsed to no books is far more likely a changed page than a list emptied on Goodreads.
+      if (list.books.length === 0) return await this.fail(source, 'parse_suspect');
       const copies = await this.matching.match(list.books, libraryIds);
       const items = list.books.map((book) => this.item(book, copies.get(book.goodreadsId) ?? []));
       const verdict = await this.sources.replaceSource(

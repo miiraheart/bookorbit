@@ -1,4 +1,4 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { GOODREADS_OWN_SOURCE_ID, type GoodreadsOverview, type GoodreadsSourceSummary } from '@bookorbit/types'
@@ -64,12 +64,13 @@ export function useGoodreadsSync({ overview, sources, gt, loadOverview, loadRows
     }
   }
 
-  /** Both readers write outside this page's requests, so the page polls until neither has work left. */
+  /** Both readers write outside this page's requests, so the page polls while either is working. */
   const syncPoll = useIntervalFn(
     async () => {
       const before = run.value
       await loadOverview()
-      if (syncPending.value) return
+      if (syncSpinning.value) return
+      if (run.value?.status === 'paused') return
       syncPoll.pause()
       await loadRows(false)
       const after = run.value
@@ -84,12 +85,33 @@ export function useGoodreadsSync({ overview, sources, gt, loadOverview, loadRows
     { immediate: false },
   )
   watch(
-    syncPending,
-    (pending) => {
-      if (pending) syncPoll.resume()
+    syncSpinning,
+    (spinning) => {
+      if (spinning) syncPoll.resume()
     },
     { immediate: true },
   )
+
+  /** A paused pass changes nothing for hours: the page looks again a minute after it is due, not every 10 s. */
+  let pausedWake: ReturnType<typeof setTimeout> | null = null
+  function clearPausedWake() {
+    if (pausedWake !== null) clearTimeout(pausedWake)
+    pausedWake = null
+  }
+  watch(
+    () => (run.value?.status === 'paused' ? run.value.retryAt : null),
+    (retryAt) => {
+      clearPausedWake()
+      if (!retryAt) return
+      const wait = Math.min(Math.max(Date.parse(retryAt) - Date.now(), 0) + 60_000, 2 ** 31 - 1)
+      pausedWake = setTimeout(() => {
+        pausedWake = null
+        void loadOverview()
+      }, wait)
+    },
+    { immediate: true },
+  )
+  onScopeDispose(clearPausedWake)
 
   return { syncing, syncLabel, syncPending, syncSpinning, sourceErrorText, handleSync }
 }
