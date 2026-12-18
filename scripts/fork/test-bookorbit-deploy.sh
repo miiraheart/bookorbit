@@ -42,10 +42,24 @@ check "clean worktree: its files moved back" "$([ -e "$WT/file" ] && echo presen
 
 move_live_branch "$SHA"
 echo changed > "$WT/file"
-check "worktree with a changed tracked file: refused" "$(live_branch_movable)" "$LIVE_BRANCH is checked out in $WT with uncommitted changes"
+check "worktree with a changed tracked file: refused" "$(live_branch_movable)" "$LIVE_BRANCH is checked out in $WT with uncommitted changes: commit them or put them aside"
 move_live_branch "$OLDSHA" 2> /dev/null
 check "worktree with a changed tracked file: branch not moved" "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" "$SHA"
 check "worktree with a changed tracked file: change kept" "$(cat "$WT/file")" changed
 
-echo "result failures=$failures (scratch $SCRATCH)"
+mv "$WT" "$SCRATCH/folder-removed"
+check "worktree folder removed but not pruned: refused" "$(live_branch_movable)" "$LIVE_BRANCH is checked out in $WT, which cannot be read (a removed folder needs git worktree prune)"
+
+# A compose configuration as `docker compose config --format json` writes it: every $ of a value doubled.
+CONFIG='{"services":{"bookorbit":{"image":"bookorbit-custom:3.12.0","networks":{"default":null,"t2_proxy":null},
+  "volumes":[{"type":"bind","source":"/srv/app/secrets/db-pass","target":"/run/secrets/db-pass"},{"type":"bind","source":"/srv/app/data","target":"/data"}],
+  "environment":{"POSTGRES_USER":"book","POSTGRES_PASSWORD":"pa$$word","POSTGRES_HOST":"bookorbit-db","POSTGRES_DB":null,"JWT_SECRET":"not-for-the-probe","DATABASE_URL_FILE":"/run/secrets/db-url"}}},
+  "networks":{"default":{"name":"bookorbit_internal"},"t2_proxy":{"name":"t2_proxy","external":true}}}'
+check "probe: image" "$(probe_image <<< "$CONFIG")" "bookorbit-custom:3.12.0"
+check "probe: the service networks and only its secret files" "$(probe_args <<< "$CONFIG" | paste -sd' ' -)" \
+  "--network bookorbit_internal --network t2_proxy -v /srv/app/secrets/db-pass:/run/secrets/db-pass:ro"
+check "probe: database settings only, doubled \$ undone, unset left out" "$(probe_env <<< "$CONFIG" | sort | paste -sd' ' -)" \
+  "DATABASE_URL_FILE=/run/secrets/db-url POSTGRES_HOST=bookorbit-db POSTGRES_PASSWORD=pa\$word POSTGRES_USER=book"
+
+echo "result failures=$failures"
 [ "$failures" = 0 ]
