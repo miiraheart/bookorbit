@@ -7,6 +7,7 @@ import { fakeReaderPreferencesRepository } from '../../../test/helpers/reader-pr
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
 import { ReaderPreferencesService } from './reader-preferences.service';
 import { CBX_READER_DEFAULTS, EMPTY_CONTENT_FILTER_RULES, EPUB_COMFORT_KEYS, EPUB_READER_DEFAULTS } from '@bookorbit/types';
+import { fakeCustomThemesService } from '../../../test/helpers/custom-themes-service.fake';
 
 const AT = { now: 1_800_000_000_000 };
 
@@ -66,7 +67,11 @@ describe('ReaderPreferencesService', () => {
     vi.clearAllMocks();
     mockBookService.verifyFileAccess.mockResolvedValue({ format: 'pdf' });
     fake = fakeReaderPreferencesRepository(() => AT.now - 60_000);
-    service = new ReaderPreferencesService(fake.repo as unknown as ReaderPreferencesRepository, mockBookService as unknown as BookService);
+    service = new ReaderPreferencesService(
+      fake.repo as unknown as ReaderPreferencesRepository,
+      mockBookService as unknown as BookService,
+      fakeCustomThemesService(),
+    );
   });
 
   it('verifies file access before loading a per-book preference', async () => {
@@ -187,16 +192,16 @@ describe('ReaderPreferencesService', () => {
   it('returns all defaults for a user', async () => {
     fake.seedDefault(55, 'pdf', validPdfDefaults);
 
-    const result = await service.getAllDefaults(55);
+    const result = await service.getAllDefaults(55, AT);
 
     expect(fake.repo.findAllDefaults).toHaveBeenCalledWith(55);
-    expect(result).toEqual([{ formatGroup: 'pdf', settings: validPdfDefaults }]);
+    expect(result).toEqual({ pdf: validPdfDefaults });
   });
 
   it('normalizes format group values when writing defaults', async () => {
     await service.upsertDefault(3, 'PDF', validPdfDefaults, AT);
 
-    expect(fake.repo.saveDefaultInOrder).toHaveBeenCalledWith(3, 'pdf', expect.any(Function));
+    expect(fake.repo.saveDefaultInOrder).toHaveBeenCalledWith(3, 'pdf', expect.any(Function), undefined);
     expect(fake.defaultSettings(3, 'pdf')).toEqual(validPdfDefaults);
   });
 
@@ -251,7 +256,7 @@ describe('ReaderPreferencesService', () => {
 
     await service.deleteDefault(9, 'AuDiO', undefined, AT);
 
-    expect(fake.repo.saveDefaultInOrder).toHaveBeenCalledWith(9, 'audio', expect.any(Function));
+    expect(fake.repo.saveDefaultInOrder).toHaveBeenCalledWith(9, 'audio', expect.any(Function), undefined);
     expect(fake.defaultSettings(9, 'audio')).toBeNull();
   });
 

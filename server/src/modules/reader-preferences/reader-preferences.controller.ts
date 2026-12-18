@@ -3,6 +3,8 @@ import type { FastifyReply } from 'fastify';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { CustomThemesService } from './custom-themes.service';
+import { CustomThemesSaveDto } from './dto/custom-themes-save.dto';
 import { PatchDefaultDto } from './dto/patch-default.dto';
 import { PatchPreferenceDto } from './dto/patch-preference.dto';
 import { UpsertPreferenceDto } from './dto/upsert-preference.dto';
@@ -11,7 +13,10 @@ import { ChangeTimePipe, SENT_AT_HEADER, answerSave, requestClock, sendServerTim
 
 @Controller('reader')
 export class ReaderPreferencesController {
-  constructor(private readonly readerPreferencesService: ReaderPreferencesService) {}
+  constructor(
+    private readonly readerPreferencesService: ReaderPreferencesService,
+    private readonly customThemesService: CustomThemesService,
+  ) {}
 
   @Get('preferences/:bookFileId')
   async getPreference(
@@ -62,11 +67,31 @@ export class ReaderPreferencesController {
     return answerSave(reply, request, changedAt !== undefined, settings);
   }
 
+  @Get('custom-themes')
+  async listCustomThemes(@CurrentUser() user: RequestUser, @Res({ passthrough: true }) reply: FastifyReply) {
+    const request = requestClock(undefined);
+    sendServerTime(reply, request);
+    return { themes: await this.customThemesService.list(user.id, request) };
+  }
+
+  @Patch('custom-themes')
+  async saveCustomThemes(
+    @Body() body: CustomThemesSaveDto,
+    @CurrentUser() user: RequestUser,
+    @Headers(SENT_AT_HEADER) sentAt: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const request = requestClock(sentAt);
+    const saved = await this.customThemesService.save(user.id, body, request);
+    sendServerTime(reply, request);
+    return saved;
+  }
+
   @Get('defaults')
   async getAllDefaults(@CurrentUser() user: RequestUser, @Res({ passthrough: true }) reply: FastifyReply) {
-    sendServerTime(reply, requestClock(undefined));
-    const rows = await this.readerPreferencesService.getAllDefaults(user.id);
-    return Object.fromEntries(rows.map((r) => [r.formatGroup, r.settings]));
+    const request = requestClock(undefined);
+    sendServerTime(reply, request);
+    return this.readerPreferencesService.getAllDefaults(user.id, request);
   }
 
   @Put('defaults/:formatGroup')

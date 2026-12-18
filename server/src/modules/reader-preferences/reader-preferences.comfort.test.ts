@@ -3,6 +3,7 @@ import { EMPTY_CONTENT_FILTER_RULES, EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { fakeCustomThemesService } from '../../../test/helpers/custom-themes-service.fake';
 import { fakeReaderPreferencesRepository } from '../../../test/helpers/reader-preferences-repository.fake';
 import { BookService } from '../book/book.service';
 import { ReaderPreferencesRepository } from './reader-preferences.repository';
@@ -42,7 +43,11 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     vi.clearAllMocks();
     books.verifyFileAccess.mockResolvedValue({ format: 'epub' });
     fake = fakeReaderPreferencesRepository(() => AT.now - 60_000);
-    service = new ReaderPreferencesService(fake.repo as unknown as ReaderPreferencesRepository, books as unknown as BookService);
+    service = new ReaderPreferencesService(
+      fake.repo as unknown as ReaderPreferencesRepository,
+      books as unknown as BookService,
+      fakeCustomThemesService(),
+    );
   });
 
   function expectDefaultPatched(set: Record<string, unknown>) {
@@ -50,9 +55,11 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     expect(Object.keys(fake.defaultClock(3, 'epub').keyTimes).sort()).toEqual(Object.keys(set).sort());
   }
 
-  it('stores every comfort default as given, so a full epub object round-trips unchanged', async () => {
+  it('stores every comfort default as given, and leaves the page colours to their own table', async () => {
     await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, customThemes: [calm] }, AT);
-    expect(fake.defaultSettings(3, 'epub')).toEqual({ ...EPUB_READER_DEFAULTS, customThemes: [calm] });
+    const expected: Record<string, unknown> = { ...EPUB_READER_DEFAULTS };
+    delete expected.customThemes;
+    expect(fake.defaultSettings(3, 'epub')).toEqual(expected);
   });
 
   it('keeps stored read-along settings and colour themes when an older client sends a full epub object without them', async () => {
@@ -92,11 +99,10 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     expect(fake.preference(3, 5)).toEqual({ fontSize: 22, lineHeight: 1.6, readingRuler: true, maxLineChars: 60 });
   });
 
-  it('lets a full PUT that carries the comfort keys replace them', async () => {
+  it('lets a full PUT replace the comfort keys it carries, and leaves the old page colour list as it was', async () => {
     fake.seedDefault(3, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 1.5, customThemes: [calm] });
     await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 2 }, AT);
-    expect(fake.defaultSettings(3, 'epub')).toMatchObject({ readAlongRate: 2, customThemes: [] });
-    expect(fake.defaultSettings(3, 'epub')).toEqual({ ...EPUB_READER_DEFAULTS, readAlongRate: 2 });
+    expect(fake.defaultSettings(3, 'epub')).toEqual({ ...EPUB_READER_DEFAULTS, readAlongRate: 2, customThemes: [calm] });
   });
 
   it('does not fold comfort defaults into a row on a one-key patch', async () => {
