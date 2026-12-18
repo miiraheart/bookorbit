@@ -129,3 +129,30 @@ describe('Anki package export', () => {
     expect(markedSentence('Elle <b>chuchotait</b>.', 'chuchotait')).toBe('Elle &lt;b&gt;<b>chuchotait</b>&lt;/b&gt;.');
   });
 });
+
+describe('Anki notes for AnkiConnect', () => {
+  it('gives each word its note, its content hash, its clip link, and says which ones Anki already has unchanged', async () => {
+    const { service, words, sync } = setupAnki();
+    const notes = await service.ankiPayloads(reader, [1, 2]);
+    expect(words.get).toHaveBeenCalledTimes(2);
+    expect(notes.map((n) => n.wordId)).toEqual([1, 2]);
+    expect(notes[0]!.fields.BookOrbitId).toBe('bookorbit-word-1');
+    expect(notes[0]!.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(notes[0]!.audio).toEqual({ filename: 'bookorbit-word-1.mp3', url: '/api/v1/words/occurrences/10/audio' });
+    expect(notes[1]!.audio).toBeNull();
+    sync.ankiStates.mockResolvedValueOnce(new Map([[1, notes[0]!.hash]]));
+    const again = await service.ankiPayloads(reader, [1, 2]);
+    expect(again.map((n) => n.unchanged)).toEqual([true, false]);
+  });
+});
+
+function setupAnki() {
+  const one = { ...word(1, 'chuchoter'), occurrences: [{ ...word(1, 'chuchoter').occurrences[0]!, id: 10, hasAudio: true }] };
+  const two = word(2, 'maison');
+  const words = { list: vi.fn(), get: vi.fn((_u: unknown, id: number) => Promise.resolve(id === 1 ? one : two)) };
+  const cache = { takeMany: vi.fn(() => Promise.resolve(new Map())) };
+  const lookups = { cachedConjugations: vi.fn(() => Promise.resolve(new Map())) };
+  const audio = { occurrenceClip: vi.fn() };
+  const sync = { ankiStates: vi.fn(() => Promise.resolve(new Map<number, string>())) };
+  return { service: new WordsExportService(words as never, cache as never, lookups as never, audio as never, sync as never), words, sync };
+}

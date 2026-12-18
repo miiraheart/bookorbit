@@ -15,12 +15,24 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ANKI_DEFAULT_DECK_NAME, Permission } from '@bookorbit/types';
-import type { SavedLemma, Word, WordAiAnswer, WordListResponse, WordLookupResult, WordSession, WordsInfo, WordBook } from '@bookorbit/types';
+import type {
+  AnkiNotePayload,
+  SavedLemma,
+  Word,
+  WordAiAnswer,
+  WordListResponse,
+  WordLookupResult,
+  WordSession,
+  WordsInfo,
+  WordBook,
+} from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import {
+  AnkiNotesQueryDto,
+  AnkiSyncedDto,
   ApkgExportQueryDto,
   ClipQueryDto,
   ExportQueryDto,
@@ -78,6 +90,18 @@ export class WordsController {
   @Get('books')
   books(@CurrentUser() user: RequestUser): Promise<WordBook[]> {
     return this.words.savedBooks(user);
+  }
+
+  @Get('anki/notes')
+  ankiNotes(@CurrentUser() user: RequestUser, @Query() query: AnkiNotesQueryDto): Promise<AnkiNotePayload[]> {
+    const ids = [...new Set(query.ids.split(',').map((id) => Number(id)))].filter((id) => Number.isInteger(id) && id > 0);
+    return this.exports.ankiPayloads(user, ids);
+  }
+
+  @Post('anki/synced')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  ankiSynced(@CurrentUser() user: RequestUser, @Body() dto: AnkiSyncedDto): Promise<void> {
+    return this.words.markAnkiSynced(user, dto);
   }
 
   @Get('export.apkg')

@@ -1,10 +1,13 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import {
   ANKI_DECK_ID,
   ANKI_NOTE_FIELDS,
   ANKI_NOTE_TYPE_ID,
   ANKI_NOTE_TYPE_NAME,
+  ANKI_NOTES_PER_REQUEST,
   type AnkiNoteField,
+  type AnkiNotePayload,
   type Word,
   type WordConjugation,
   type WordExportScope,
@@ -17,6 +20,7 @@ import type { ParsedTranslation } from './reverso/reverso.parse';
 import { WordsAudioService } from './words-audio.service';
 import { WordsCacheRepository } from './words-cache.repository';
 import { isPhrase, lookupKey, WordsLookupService } from './words-lookup.service';
+import { WordsRepository } from './words.repository';
 import { WordsService } from './words.service';
 
 const PAGE = 200;
@@ -137,7 +141,67 @@ export class WordsExportService {
     private readonly cache: WordsCacheRepository,
     private readonly lookups: WordsLookupService,
     private readonly audio: WordsAudioService,
+    private readonly sync: WordsRepository,
   ) {}
+
+  /**
+   * Notes for AnkiConnect on the reader's Mac, at most a request's worth. Each carries a hash of its
+   * content and whether Anki already has it as it is, so an unchanged note is not sent again.
+   */
+  async ankiPayloads(user: RequestUser, ids: readonly number[]): Promise<AnkiNotePayload[]> {
+    const words = await Promise.all([...new Set(ids)].slice(0, ANKI_NOTES_PER_REQUEST).map((id) => this.words.get(user, id)));
+    const [built, sent] = await Promise.all([
+      this.notesFor(words, () => false),
+      this.sync.ankiStates(
+        user.id,
+        words.map((word) => word.id),
+      ),
+    ]);
+    return built.map(({ word, fields }) => {
+      const first = word.occurrences[0];
+      const audio = first?.hasAudio ? { filename: audioFileName(word.id), url: `/api/v1/words/occurrences/${first.id}/audio` } : null;
+      const withAudio = { ...fields, Audio: audio ? `[sound:${audio.filename}]` : '' };
+      const hash = createHash('sha256')
+        .update(JSON.stringify(ANKI_NOTE_FIELDS.map((name) => withAudio[name])))
+        .digest('hex');
+      return { wordId: word.id, fields: withAudio, hash, audio, unchanged: sent.get(word.id) === hash };
+    });
+  }
+
+  /** Each word's note fields, from saved data and kept lookups read in batches: no new Reverso request. */
+  private async notesFor(
+    words: readonly Word[],
+    withAudio: (word: Word) => Promise<boolean> | boolean,
+  ): Promise<{ word: Word; fields: Record<AnkiNoteField, string> }[]> {
+    const keys = words.map((word) => {
+      const first = word.occurrences[0];
+      return first
+        ? {
+            kind: isPhrase(first.surface) ? ('segment' as const) : ('translate' as const),
+            key: lookupKey(first.surface, first.sentence || first.surface),
+          }
+        : null;
+    });
+    const [translations, segments, conjugations] = await Promise.all([
+      this.cache.takeMany<ParsedTranslation>(
+        'translate',
+        keys.flatMap((k) => (k?.kind === 'translate' ? [k.key] : [])),
+      ),
+      this.cache.takeMany<ParsedTranslation>(
+        'segment',
+        keys.flatMap((k) => (k?.kind === 'segment' ? [k.key] : [])),
+      ),
+      this.lookups.cachedConjugations(words.map((word) => word.lemma)),
+    ]);
+    const out: { word: Word; fields: Record<AnkiNoteField, string> }[] = [];
+    for (const [index, word] of words.entries()) {
+      const key = keys[index];
+      const lookup = key ? (key.kind === 'translate' ? translations : segments).get(key.key) : undefined;
+      const audio = await withAudio(word);
+      out.push({ word, fields: noteFields(word, { examples: lookup?.examples ?? [], conjugation: conjugations.get(word.lemma) ?? null, audio }) });
+    }
+    return out;
+  }
 
   /** An Anki package of the words in scope, each note built from saved data and kept lookups: no new Reverso request. */
   async apkg(user: RequestUser, scope: ExportScope, deckName: string): Promise<Buffer> {
@@ -146,39 +210,19 @@ export class WordsExportService {
     try {
       const words: Word[] = [];
       for await (const page of this.pages(user, scope)) words.push(...page);
-      const keyOf = (word: Word) => {
-        const first = word.occurrences[0];
-        return first
-          ? {
-              kind: isPhrase(first.surface) ? ('segment' as const) : ('translate' as const),
-              key: lookupKey(first.surface, first.sentence || first.surface),
-            }
-          : null;
-      };
-      const keys = words.map(keyOf);
-      const [translations, segments, conjugations] = await Promise.all([
-        this.cache.takeMany<ParsedTranslation>(
-          'translate',
-          keys.flatMap((k) => (k?.kind === 'translate' ? [k.key] : [])),
-        ),
-        this.cache.takeMany<ParsedTranslation>(
-          'segment',
-          keys.flatMap((k) => (k?.kind === 'segment' ? [k.key] : [])),
-        ),
-        this.lookups.cachedConjugations(words.map((word) => word.lemma)),
-      ]);
-      const notes: ApkgNote[] = [];
       const media: { name: string; bytes: Buffer }[] = [];
-      for (const [index, word] of words.entries()) {
-        const key = keys[index];
-        const lookup = key ? (key.kind === 'translate' ? translations : segments).get(key.key) : undefined;
+      const built = await this.notesFor(words, async (word) => {
         const first = word.occurrences[0];
-        const clip =
-          first?.hasAudio && media.length < MAX_AUDIO_PER_EXPORT ? await this.audio.occurrenceClip(user, first.id).catch(() => null) : null;
+        if (!first?.hasAudio || media.length >= MAX_AUDIO_PER_EXPORT) return false;
+        const clip = await this.audio.occurrenceClip(user, first.id).catch(() => null);
         if (clip) media.push({ name: audioFileName(word.id), bytes: clip });
-        const fields = noteFields(word, { examples: lookup?.examples ?? [], conjugation: conjugations.get(word.lemma) ?? null, audio: !!clip });
-        notes.push({ guid: ankiNoteId(word.id), fields: ANKI_NOTE_FIELDS.map((name) => fields[name]), tags: ['bookorbit', word.status] });
-      }
+        return !!clip;
+      });
+      const notes: ApkgNote[] = built.map(({ word, fields }) => ({
+        guid: ankiNoteId(word.id),
+        fields: ANKI_NOTE_FIELDS.map((name) => fields[name]),
+        tags: ['bookorbit', word.status],
+      }));
       const bytes = await writeApkg({ deck: { id: ANKI_DECK_ID, name: deckName }, model: ANKI_MODEL, notes, media });
       this.logger.log(
         `[words.export] [end] userId=${user.id} scope=${scope.scope} format=apkg notes=${notes.length} clips=${media.length} bytes=${bytes.length} durationMs=${Date.now() - startedAt} - words exported`,
