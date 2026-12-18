@@ -7,6 +7,7 @@ import { EN } from './en'
 import { FR } from './fr'
 
 export const WORDS_ROOT = 'vocab'
+export const WORDS_TITLE_KEY = `${WORDS_ROOT}.page.title`
 
 function catalogFor(locale: string) {
   return { [WORDS_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }
