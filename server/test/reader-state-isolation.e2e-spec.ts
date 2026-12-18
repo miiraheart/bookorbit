@@ -675,7 +675,9 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
       const t = now();
       await patchBook({ set: { lineHeight: 2 }, times: { lineHeight: t - 1_000 } });
       const older = await ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?changedAt=${t - 5_000}`, headers: authHeader(userA.accessToken) });
-      expect(older.statusCode).toBe(204);
+      // A timed reset is answered with what the server kept.
+      expect(older.statusCode).toBe(200);
+      expect(older.json()).toEqual({ settings: { lineHeight: 2 } });
       expect(await bookSettings()).toEqual({ lineHeight: 2 });
       await ctx.app.inject({ method: 'DELETE', url: `${bookUrl()}?changedAt=${t - 500}`, headers: authHeader(userA.accessToken) });
       expect(await bookSettings()).toBeNull();
