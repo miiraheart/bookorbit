@@ -197,7 +197,7 @@ describe('EbookSettings', () => {
       if (el.getAttribute('aria-label')) return el.getAttribute('aria-label')
       return el.id ? (document.querySelector(`label[for="${el.id}"]`)?.textContent?.trim() ?? '') : ''
     }
-    const unnamed = wrapper.findAll('[role="switch"], input[type="range"]').filter((control) => !nameOf(control.element))
+    const unnamed = wrapper.findAll('[role="switch"], input[type="range"], select').filter((control) => !nameOf(control.element))
     expect(unnamed.map((control) => control.html().slice(0, 80))).toEqual([])
 
     const pressed = (text: string) =>
