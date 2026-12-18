@@ -100,8 +100,29 @@ export type WordsUpkeepStatus = "running" | "completed" | "failed";
 export const WORDS_UPKEEP_ERROR_CODES = ["unavailable", "no-translation", "interrupted", "error"] as const;
 export type WordsUpkeepErrorCode = (typeof WORDS_UPKEEP_ERROR_CODES)[number];
 
-export interface WordsInfo {
+export interface WordsInfo extends WordAppInfo {
   provider: WordProviderStatus;
+}
+
+export const WORD_AI_KINDS = ["define", "explain"] as const;
+export type WordAiKind = (typeof WORD_AI_KINDS)[number];
+
+export interface WordAiRequest {
+  kind: WordAiKind;
+  word: string;
+  lemma: string;
+  sentence: string;
+}
+
+export interface WordAiAnswer {
+  kind: WordAiKind;
+  text: string;
+  cached: boolean;
+}
+
+export interface WordAppInfo {
+  /** Define in French and Explain in this sentence are offered (an admin enabled the AI feature). */
+  aiEnabled: boolean;
 }
 
 export interface WordOccurrence {

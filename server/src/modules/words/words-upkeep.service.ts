@@ -9,6 +9,7 @@ import { JobChangesService } from '../jobs/job-changes.service';
 import { NotificationService } from '../notification/notification.service';
 import { ReversoClient } from './reverso/reverso.client';
 import { ReversoUnavailableError } from './reverso/reverso.pacer';
+import { WordsAudioService } from './words-audio.service';
 import { WordsCacheRepository } from './words-cache.repository';
 import { LOOKUP_CACHE_DAYS } from './words-lookup.service';
 import { WordsUpkeepRepository } from './words-upkeep.repository';
@@ -45,6 +46,7 @@ export class WordsUpkeepService implements OnApplicationBootstrap {
   constructor(
     private readonly reverso: ReversoClient,
     private readonly cache: WordsCacheRepository,
+    private readonly audio: WordsAudioService,
     private readonly runs: WordsUpkeepRepository,
     private readonly changes: JobChangesService,
     private readonly notifications: NotificationService,
@@ -135,8 +137,10 @@ export class WordsUpkeepService implements OnApplicationBootstrap {
     return null;
   }
 
-  private sweepCache(): Promise<number> {
-    return this.cache.sweep(new Date(Date.now() - LOOKUP_CACHE_DAYS * 24 * 60 * 60 * 1000));
+  /** Lookups and sentence clips nobody used for as long go; what a saved word relies on stays. */
+  private async sweepCache(): Promise<number> {
+    const before = new Date(Date.now() - LOOKUP_CACHE_DAYS * 24 * 60 * 60 * 1000);
+    return (await this.cache.sweep(before)) + (await this.audio.sweepClips(before));
   }
 
   /** Those who manage the server hear of it through the bell and push, by their own notification settings. */

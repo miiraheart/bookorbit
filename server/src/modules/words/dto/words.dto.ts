@@ -5,10 +5,13 @@ import {
   WORD_NOTE_MAX_LENGTH,
   WORD_SENTENCE_MAX_LENGTH,
   WORD_SESSION_TITLE_MAX,
+  WORD_AI_KINDS,
   WORD_STATUSES,
   WORD_TRANSLATIONS_MAX,
   type SaveWordRequest,
   type UpdateWordRequest,
+  type WordAiKind,
+  type WordAiRequest,
   type WordLookupRequest,
   type WordStatus,
 } from '@bookorbit/types';
@@ -176,4 +179,40 @@ export class UpdateSessionDto {
   @IsOptional()
   @IsBoolean()
   end?: boolean;
+}
+
+export class WordAiDto implements WordAiRequest {
+  @IsIn(WORD_AI_KINDS)
+  kind!: WordAiKind;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(WORD_MAX_LENGTH)
+  word!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(WORD_MAX_LENGTH)
+  lemma!: string;
+
+  @IsString()
+  @MaxLength(WORD_SENTENCE_MAX_LENGTH)
+  sentence!: string;
+}
+
+export class ClipQueryDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  bookId!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  fileId!: number;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  fragment!: string;
 }
