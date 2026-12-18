@@ -16,7 +16,9 @@ const circeEntry: ReadAlongPairEntry = {
   language: 'en',
 };
 
-function setup(options: { files?: ReadAlongBookFile[]; outputs?: ReadAlongOutputFile[]; pairs?: Record<string, ReadAlongPairEntry> } = {}) {
+function setup(
+  options: { files?: ReadAlongBookFile[]; outputs?: ReadAlongOutputFile[]; pairs?: Record<string, ReadAlongPairEntry>; hidden?: number[] } = {},
+) {
   const store = emptyReadAlongPairsStore();
   Object.assign(store.pairs, options.pairs ?? {});
   const pairs = fakePairsRepository(store);
@@ -24,7 +26,8 @@ function setup(options: { files?: ReadAlongBookFile[]; outputs?: ReadAlongOutput
     findBookFiles: vi.fn(() => Promise.resolve(options.files ?? [audioFile(7749, 2238), epubFile(11728, 2614), epubFile(27120, 2712)])),
     findReadAlongOutputs: vi.fn(() => Promise.resolve(options.outputs ?? [])),
   };
-  const view = new ReadAlongIndexView(buildReadAlongCorpus(CORPUS), new Set(CORPUS.map((row) => row.id)));
+  const hidden = new Set(options.hidden ?? []);
+  const view = new ReadAlongIndexView(buildReadAlongCorpus(CORPUS), new Set(CORPUS.map((row) => row.id).filter((id) => !hidden.has(id))));
   const index = { forUser: vi.fn(() => Promise.resolve(view)), invalidate: vi.fn() };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
   const builds = { buildIfAutomatic: vi.fn(() => Promise.resolve()) };
@@ -176,5 +179,31 @@ describe('ReadAloudPairService dismissals', () => {
   it('refuses to dismiss the audiobook itself', async () => {
     const { service } = setup();
     await expect(service.dismiss(2238, 2238, EDITOR)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('ReadAloudPairService and ebooks the caller cannot open', () => {
+  it('unpairs without naming an ebook the caller cannot open', async () => {
+    const { service, pairs } = setup({ pairs: { '2238': circeEntry }, hidden: [2712] });
+    const result = await service.unpair(2238, EDITOR);
+    expect(pairs.state.store.pairs['2238']).toBeUndefined();
+    expect(result.removed).toBeNull();
+  });
+
+  it('answers a dismissal with only the dismissed ebooks the caller can open', async () => {
+    const { service, pairs } = setup({ hidden: [2712] });
+    pairs.state.store.dismissed['2238'] = [2712];
+    expect(await service.dismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [2614] });
+    expect(await service.undismiss(2238, 2614, EDITOR)).toEqual({ dismissedEbookBookIds: [] });
+    expect(pairs.state.store.dismissed['2238']).toEqual([2712]);
+  });
+
+  it('refuses to un-dismiss an ebook the caller cannot open, as if it did not exist', async () => {
+    const { service, pairs, books } = setup();
+    pairs.state.store.dismissed['2238'] = [2712];
+    books.verifyBookAccess.mockImplementation(((bookId: number) =>
+      bookId === 2712 ? Promise.reject(new NotFoundException()) : Promise.resolve(undefined)) as never);
+    await expect(service.undismiss(2238, 2712, EDITOR)).rejects.toBeInstanceOf(NotFoundException);
+    expect(pairs.state.store.dismissed['2238']).toEqual([2712]);
   });
 });

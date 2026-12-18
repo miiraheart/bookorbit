@@ -25,6 +25,7 @@ import {
   undismissReadAlongCandidate,
   type ReadAlongPairEntry,
 } from './read-aloud-pairs-store';
+import { visiblePair } from './read-aloud-pair-evaluate';
 import { ReadAlongPairBuildService } from './read-along-pair-build.service';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 
@@ -136,6 +137,7 @@ export class ReadAloudPairService {
   /** Removes the pair only. Read-alongs made from that EPUB are reported so the person can choose to delete them. */
   async unpair(bookId: number, user: RequestUser): Promise<UnpairEbookResponse> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
+    const view = await this.index.forUser(user);
     const removed = await this.pairs.update((store) => removeReadAlongPair(store, bookId));
     this.index.invalidate();
     const outputs = removed ? await this.files.findReadAlongOutputs([bookId]) : [];
@@ -143,7 +145,7 @@ export class ReadAloudPairService {
       `[read_along.unpair] [end] bookId=${bookId} ebookBookId=${removed?.ebookBookId ?? 'none'} userId=${user.id} removed=${removed !== null} - audiobook unpaired`,
     );
     return {
-      removed: removed ? toReadAlongPair(bookId, removed) : null,
+      removed: removed ? visiblePair(view, toReadAlongPair(bookId, removed)) : null,
       readAlongs: removed ? outputs.filter((output) => madeFromPair(output, removed)).map(({ fileId, filename }) => ({ fileId, filename })) : [],
       canDeleteReadAlong: canReplaceReadAlong(user),
     };
@@ -153,22 +155,25 @@ export class ReadAloudPairService {
     if (ebookBookId === bookId) throw new BadRequestException('An audiobook cannot be paired with itself');
     await this.books.verifyBookAccess(bookId, user, 'editor');
     await this.books.verifyBookAccess(ebookBookId, user);
+    const view = await this.index.forUser(user);
     const ids = await this.pairs.update((store) => {
       dismissReadAlongCandidate(store, bookId, ebookBookId);
       return dismissedFor(store, bookId);
     });
     this.index.invalidate();
-    return { dismissedEbookBookIds: ids };
+    return { dismissedEbookBookIds: ids.filter((id) => view.isVisible(id)) };
   }
 
   async undismiss(bookId: number, ebookBookId: number, user: RequestUser): Promise<ReadAlongDismissalsResponse> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
+    await this.books.verifyBookAccess(ebookBookId, user);
+    const view = await this.index.forUser(user);
     const ids = await this.pairs.update((store) => {
       undismissReadAlongCandidate(store, bookId, ebookBookId);
       return dismissedFor(store, bookId);
     });
     this.index.invalidate();
-    return { dismissedEbookBookIds: ids };
+    return { dismissedEbookBookIds: ids.filter((id) => view.isVisible(id)) };
   }
 
   private chosenLanguage(value: string | undefined): string | null {
