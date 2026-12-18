@@ -11,7 +11,7 @@ function makeService() {
     pause: vi.fn(() => Promise.resolve({ ...run, status: 'paused' })),
     pauseRun: vi.fn(() => Promise.resolve({ ...run, status: 'paused' } as unknown)),
     cancelUnfinished: vi.fn(() => Promise.resolve({ ...run, status: 'cancelled' } as unknown)),
-    pausedUserIds: vi.fn(() => Promise.resolve([7])),
+    pausedRuns: vi.fn(() => Promise.resolve([run])),
     cancelPaused: vi.fn(() => Promise.resolve({ ...run, status: 'cancelled' })),
     findByIds: vi.fn(() => Promise.resolve([])),
     dismiss: vi.fn(() => Promise.resolve({ ...run, status: 'failed' })),
@@ -65,8 +65,8 @@ describe('StorygraphSyncRunsService', () => {
 
   it('cancels a paused run with its reason', async () => {
     const { service, repo, changes } = makeService();
-    await service.cancelPaused(7, 'not-connected');
-    expect(repo.cancelPaused).toHaveBeenCalledWith(7, 'not-connected');
+    await service.cancelPaused(run, 'not-connected');
+    expect(repo.cancelPaused).toHaveBeenCalledWith(5, 'not-connected');
     expect(changes.notify).toHaveBeenCalledWith({ type: 'storygraph-sync', ownerId: 7, state: true });
   });
 
