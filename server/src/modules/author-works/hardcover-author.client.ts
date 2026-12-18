@@ -120,19 +120,34 @@ export class HardcoverAuthorClient {
 
   constructor(private readonly pace: HardcoverPace) {}
 
-  /** Author records matching a Hardcover filter, each with its works and their titles in `languages`. Null when the answer is unusable. */
-  async authors(where: Record<string, unknown>, languages: string[], apiKey: string): Promise<HardcoverAuthorCandidate[] | null> {
-    const data = await this.post<{ authors?: HardcoverAuthorCandidate[] }>('author-works', AUTHORS_QUERY, { where, langs: languages }, apiKey);
+  /**
+   * Author records matching a Hardcover filter, each with its works and their titles in `languages`. Null when the answer is unusable.
+   * Throws when `signal` aborts, so a page closed early never leaves an empty answer behind.
+   */
+  async authors(
+    where: Record<string, unknown>,
+    languages: string[],
+    apiKey: string,
+    signal?: AbortSignal,
+  ): Promise<HardcoverAuthorCandidate[] | null> {
+    const data = await this.post<{ authors?: HardcoverAuthorCandidate[] }>(
+      'author-works',
+      AUTHORS_QUERY,
+      { where, langs: languages },
+      apiKey,
+      signal,
+    );
     return Array.isArray(data?.authors) ? data.authors : null;
   }
 
   /** The Hardcover books behind owned ISBNs and slugs. Null when the answer is unusable. */
-  async ownedBooks(isbns: string[], slugs: string[], apiKey: string): Promise<HardcoverOwnedBook[] | null> {
+  async ownedBooks(isbns: string[], slugs: string[], apiKey: string, signal?: AbortSignal): Promise<HardcoverOwnedBook[] | null> {
     const data = await this.post<{ editions?: { isbn_13: string | null; book: OwnedBookRecord | null }[]; books?: OwnedBookRecord[] }>(
       'owned-books',
       OWNED_BOOKS_QUERY,
       { isbns, slugs },
       apiKey,
+      signal,
     );
     if (!Array.isArray(data?.editions) || !Array.isArray(data?.books)) return null;
     return [
@@ -141,16 +156,18 @@ export class HardcoverAuthorClient {
     ];
   }
 
-  private async post<T>(op: string, query: string, variables: Record<string, unknown>, apiKey: string): Promise<T | null> {
+  private async post<T>(op: string, query: string, variables: Record<string, unknown>, apiKey: string, signal?: AbortSignal): Promise<T | null> {
     const startedAt = Date.now();
     try {
-      const res = await this.pace.run(() =>
-        fetchWithThrottle(GRAPHQL_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
-          body: JSON.stringify({ query, variables }),
-          signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT),
-        }),
+      const res = await this.pace.run(
+        () =>
+          fetchWithThrottle(GRAPHQL_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
+            body: JSON.stringify({ query, variables }),
+            signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT, signal),
+          }),
+        signal,
       );
       this.pace.observe(res.headers);
       if (!res.ok) {
@@ -165,7 +182,7 @@ export class HardcoverAuthorClient {
       this.logger.log(`[hardcover] [end] op=${op} status=${res.status} durationMs=${Date.now() - startedAt}`);
       return body.data;
     } catch (err) {
-      if (err instanceof ProviderThrottleError) throw err;
+      if (err instanceof ProviderThrottleError || signal?.aborted) throw err;
       this.logger.warn(`[hardcover] [fail] op=${op} durationMs=${Date.now() - startedAt} message="${sanitizeLogError(err)}"`);
       return null;
     }

@@ -103,8 +103,8 @@ export class HardcoverPace {
     this.dispatching = true;
     try {
       while (this.queue.length > 0) {
-        const wait = this.nextSlotAt - this.now();
-        if (wait > 0) await this.sleep(wait);
+        // An answer read while asleep may have moved the next slot later, so the wait is checked again.
+        for (let wait = this.nextSlotAt - this.now(); wait > 0; wait = this.nextSlotAt - this.now()) await this.sleep(wait);
         const waiter = this.queue.shift();
         if (!waiter) break;
         waiter.detach();
@@ -113,7 +113,7 @@ export class HardcoverPace {
           waiter.reject(paused);
           continue;
         }
-        this.nextSlotAt = this.now() + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT;
+        this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT);
         waiter.resolve();
       }
     } finally {

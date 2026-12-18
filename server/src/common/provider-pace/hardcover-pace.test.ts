@@ -115,6 +115,41 @@ describe('HardcoverPace', () => {
   });
 });
 
+describe('HardcoverPace with a slow answer', () => {
+  it('holds a call already waiting when an answer arrives with no requests left', async () => {
+    const pace = new HardcoverPace();
+    let clock = 0;
+    const sent: { label: string; at: number }[] = [];
+    let wake!: () => void;
+    pace.now = () => clock;
+    pace.sleep = (ms: number) =>
+      new Promise<void>((resolve) => {
+        wake = () => {
+          clock += ms;
+          resolve();
+        };
+      });
+    const call = (label: string) =>
+      pace.run(() => {
+        sent.push({ label, at: clock });
+        return Promise.resolve(label);
+      });
+
+    await call('a');
+    const b = call('b');
+    await Promise.resolve();
+    clock += 500;
+    pace.observe(new Headers({ RateLimit: 'limit=60, remaining=0, reset=20' }));
+    wake();
+    await Promise.resolve();
+    await Promise.resolve();
+    wake();
+    await b;
+
+    expect(sent[1].at - sent[0].at).toBe(20_500);
+  });
+});
+
 describe('readRateLimitWait', () => {
   it.each([
     ['limit=60, remaining=0, reset=20', 20_000],

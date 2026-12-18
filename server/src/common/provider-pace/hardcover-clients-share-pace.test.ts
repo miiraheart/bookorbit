@@ -14,7 +14,7 @@ describe('Hardcover clients on the shared key', () => {
     vi.mocked(fetchWithThrottleModule.fetchWithThrottle).mockReset();
   });
 
-  it('stop Author Works without a request when metadata fetch was told to slow down, and the other way round', async () => {
+  it('stop Author Works without a request when metadata fetch was told to slow down', async () => {
     const fetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
     const pace = testHardcoverPace();
     const metadata = new HardcoverClient(pace);
@@ -23,6 +23,35 @@ describe('Hardcover clients on the shared key', () => {
     fetch.mockRejectedValueOnce(new ProviderThrottleError(45));
     await expect(metadata.searchByIsbn('9780441013593', 'key')).rejects.toBeInstanceOf(ProviderThrottleError);
     await expect(authorWorks.ownedBooks(['9780441013593'], [], 'key')).rejects.toBeInstanceOf(ProviderThrottleError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stop metadata fetch without a request when Author Works was told to slow down', async () => {
+    const fetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
+    const pace = testHardcoverPace();
+    const metadata = new HardcoverClient(pace);
+    const authorWorks = new HardcoverAuthorClient(pace);
+
+    fetch.mockRejectedValueOnce(new ProviderThrottleError(45));
+    await expect(authorWorks.ownedBooks(['9780441013593'], [], 'key')).rejects.toBeInstanceOf(ProviderThrottleError);
+    await expect(metadata.searchByIsbn('9780441013593', 'key')).rejects.toBeInstanceOf(ProviderThrottleError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('let an Author Works page that was closed leave the queue, with an error rather than an empty answer', async () => {
+    const fetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
+    fetch.mockResolvedValue(answer({ books: [], editions: [] }));
+    const pace = testHardcoverPace();
+    const metadata = new HardcoverClient(pace);
+    const authorWorks = new HardcoverAuthorClient(pace);
+    const closed = new AbortController();
+
+    const first = metadata.searchByIsbn('1', 'key');
+    const gone = authorWorks.ownedBooks(['9780441013593'], [], 'key', closed.signal);
+    closed.abort();
+
+    await expect(gone).rejects.toThrow();
+    await first;
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
