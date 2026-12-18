@@ -89,7 +89,13 @@ export class BookCompletionRepository {
       .select()
       .from(bookCompletions)
       .where(eq(bookCompletions.userId, userId))
-      .orderBy(sql`case when ${bookCompletions.state} in ('ready', 'attention', 'failed') then 1 else 0 end`, desc(bookCompletions.updatedAt))
+      .orderBy(
+        sql`case when ${bookCompletions.state} in (${sql.join(
+          BOOK_COMPLETION_TERMINAL_STATES.map((state) => sql`${state}`),
+          sql`, `,
+        )}) then 1 else 0 end`,
+        desc(bookCompletions.updatedAt),
+      )
       .limit(limit);
   }
 
@@ -125,7 +131,7 @@ export class BookCompletionRepository {
   async cancel(id: number): Promise<CompletionRow | null> {
     const [row] = await this.db
       .update(bookCompletions)
-      .set({ state: 'cancelled', updatedAt: new Date() })
+      .set({ state: 'cancelled', reason: null, updatedAt: new Date() })
       .where(and(eq(bookCompletions.id, id), notInArray(bookCompletions.state, ['ready', 'failed', 'cancelled'])))
       .returning();
     return row ?? null;
