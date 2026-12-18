@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { ReadingAttemptOrigin, ReadStatus } from '@bookorbit/types';
+import type { ReadingAttemptOrigin, ReadStatus, ReadStatusSource } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -113,21 +113,26 @@ export class CompanionPositionRepository {
     return Number(row?.seconds ?? 0);
   }
 
-  /** `status` is her read status as she sets it, so a later finish she marks herself can be told apart. */
-  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride, status: ReadStatus | null): Promise<void> {
+  async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
     await this.write(userId, bookId, textKey, {
       overrideS: override.whole ? null : override.s,
       overrideWhole: override.whole,
       overrideSetAt: new Date(),
-      overrideStatus: status,
     });
   }
 
+  /** Who last set her read status: herself ('manual') or her reading ('auto'); null when there is none. */
+  async statusSource(userId: number, bookId: number): Promise<ReadStatusSource | null> {
+    const [row] = await this.db
+      .select({ source: userBookStatus.source })
+      .from(userBookStatus)
+      .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
+      .limit(1);
+    return row?.source ?? null;
+  }
+
   async clearOverride(userId: number, bookId: number): Promise<void> {
-    await this.db
-      .update(companionPositions)
-      .set({ overrideS: null, overrideWhole: false, overrideSetAt: null, overrideStatus: null })
-      .where(own(userId, bookId));
+    await this.db.update(companionPositions).set({ overrideS: null, overrideWhole: false, overrideSetAt: null }).where(own(userId, bookId));
   }
 
   /** Moves the confirmed place to `s`, settling any pending jump. */
@@ -154,7 +159,6 @@ export class CompanionPositionRepository {
       overrideS: keep(companionPositions.overrideS, null),
       overrideWhole: keep(companionPositions.overrideWhole, false),
       overrideSetAt: keep(companionPositions.overrideSetAt, null),
-      overrideStatus: keep(companionPositions.overrideStatus, null),
       confirmedS: keep(companionPositions.confirmedS, null),
       confirmedAt: keep(companionPositions.confirmedAt, null),
       pendingJumpS: keep(companionPositions.pendingJumpS, null),

@@ -7,11 +7,10 @@ import {
   type CompanionFileProgress,
   type CompanionFileText,
   type CompanionOverride,
-  type CompanionReadStatus,
 } from './companion-position.repository';
 import { finishedAt, spineIndexOfCfi } from './reached';
 
-const FINISHED: readonly ReadStatus[] = ['read', 'skimmed', 'rereading'];
+export const FINISHED: readonly ReadStatus[] = ['read', 'skimmed', 'rereading'];
 const STARTED: readonly ReadStatus[] = ['reading', 'on_hold', 'abandoned'];
 const ON_DEVICE: readonly ReadingAttemptOrigin[] = ['bookorbit', 'kobo', 'koreader'];
 /**
@@ -29,18 +28,6 @@ function finishedReason(origin: ReadingAttemptOrigin | null): CompanionCutReason
   if (origin === 'manual') return 'marked-read';
   if (origin && ON_DEVICE.includes(origin)) return 'finished-on-device';
   return 'imported-read';
-}
-
-/**
- * Where she said she is holds until she marks the book read herself, the book not being finished as
- * she said it. A finish her reader marked never replaces it (chosen as recommended; the owner may
- * overrule). The status is compared, never a time: an edit to a read rewrites the status row's time.
- */
-function overrideHolds(row: CompanionPositionRow | null, status: CompanionReadStatus | null): row is CompanionPositionRow & { overrideSetAt: Date } {
-  if (!row?.overrideSetAt) return false;
-  const finished = !!status && FINISHED.includes(status.status);
-  const finishedWhenSet = row.overrideStatus !== null && FINISHED.includes(row.overrideStatus);
-  return !(finished && status.origin === 'manual' && !finishedWhenSet);
 }
 
 /** The spine index her readers last left her at in a file: the text place, or the narration when it moved later. */
@@ -78,7 +65,7 @@ export class CompanionPositionService {
       fileId === null ? Promise.resolve(null) : this.repository.fileText(fileId),
     ]);
     const row = stored && text && stored.textKey === text.textKey ? stored : null;
-    if (overrideHolds(row, status)) {
+    if (row?.overrideSetAt) {
       const cut: CompanionCut =
         row.overrideS === null ? { kind: 'whole', reason: 'set-by-you' } : { kind: 'section', s: row.overrideS, reason: 'set-by-you' };
       return { cut, pendingJump: null };
@@ -94,8 +81,7 @@ export class CompanionPositionService {
   }
 
   async setOverride(userId: number, bookId: number, textKey: string, override: CompanionOverride): Promise<void> {
-    const status = await this.repository.readStatus(userId, bookId);
-    await this.repository.setOverride(userId, bookId, textKey, override, status?.status ?? null);
+    await this.repository.setOverride(userId, bookId, textKey, override);
   }
 
   async clearOverride(userId: number, bookId: number): Promise<void> {

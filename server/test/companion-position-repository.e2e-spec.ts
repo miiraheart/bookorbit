@@ -79,12 +79,12 @@ describe('Companion positions (e2e)', { timeout: 90_000 }, () => {
     expect(await positions.readingSeconds(userId, fileId, null)).toBe((30 + 25 + 20) * 60);
   });
 
-  it('keeps a place for one text only, and records her status with a place she sets', async () => {
-    await positions.setOverride(userId, bookId, 'text-a', { whole: false, s: 4 }, 'reading');
+  it('keeps a place for one text only', async () => {
+    await positions.setOverride(userId, bookId, 'text-a', { whole: false, s: 4 });
     await positions.confirm(userId, bookId, 'text-a', 6);
     await positions.setPending(userId, bookId, 'text-a', 20);
     const kept = await positions.position(userId, bookId);
-    expect(kept).toMatchObject({ textKey: 'text-a', overrideS: 4, overrideStatus: 'reading', confirmedS: 6, pendingJumpS: 20 });
+    expect(kept).toMatchObject({ textKey: 'text-a', overrideS: 4, confirmedS: 6, pendingJumpS: 20 });
 
     await positions.confirm(userId, bookId, 'text-b', 3);
     const [row] = await ctx.db
@@ -96,7 +96,6 @@ describe('Companion positions (e2e)', { timeout: 90_000 }, () => {
       overrideS: null,
       overrideWhole: false,
       overrideSetAt: null,
-      overrideStatus: null,
       confirmedS: 3,
       pendingJumpS: null,
       refusedJumpS: null,

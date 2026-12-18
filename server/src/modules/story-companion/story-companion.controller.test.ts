@@ -182,9 +182,9 @@ describe('StoryCompanionController', () => {
     const { controller, positions } = await setup(null);
     await expect(controller.setPosition(BOOK, { mode: 'section', s: 99 }, user)).rejects.toThrow('Unknown section');
     await controller.setPosition(BOOK, { mode: 'section', s: 3 }, user);
-    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 }, 'reading');
+    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: false, s: 3 });
     await controller.setPosition(BOOK, { mode: 'whole' }, user);
-    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true }, 'reading');
+    expect(positions.setOverride).toHaveBeenCalledWith(user.id, BOOK, PLANTED_GUIDE.textKey, { whole: true });
     await controller.setPosition(BOOK, { mode: 'clear' }, user);
     expect(positions.clearOverride).toHaveBeenCalledWith(user.id, BOOK);
   });
