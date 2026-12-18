@@ -1,4 +1,6 @@
 import {
+  COMFORT_PRESET_ORDER_MAX,
+  COMFORT_PRESET_SETTING_KEYS,
   CUSTOM_THEME_ID_PATTERN,
   CUSTOM_THEME_NAME_MAX,
   CUSTOM_THEMES_MAX,
@@ -56,3 +58,22 @@ export const EPUB_COMFORT_SCHEMA_SHAPE = {
     .refine((themes) => new Set(themes.map((theme) => theme.id)).size === themes.length, { message: 'Custom theme ids must be unique' })
     .optional(),
 };
+
+function required(schema: z.ZodType): z.ZodType {
+  return schema instanceof z.ZodOptional ? (schema.unwrap() as z.ZodType) : schema;
+}
+
+/** Each value a preset recorded must pass its own key's rule, since turning the preset off writes it back. */
+export function comfortPresetRecordSchema(fields: Record<string, z.ZodType>) {
+  const keys = Object.fromEntries(
+    COMFORT_PRESET_SETTING_KEYS.map((key) => {
+      const value = required(fields[key]!);
+      return [key, z.object({ before: value, set: value }).strict().optional()];
+    }),
+  );
+  return z
+    .object({ order: z.number().int().min(1).max(COMFORT_PRESET_ORDER_MAX), keys: z.object(keys).strict() })
+    .strict()
+    .nullable()
+    .optional();
+}

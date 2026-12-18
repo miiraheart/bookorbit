@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS, type ComfortPresetId, type ComfortPresetValue } from '@bookorbit/types'
+import {
+  COMFORT_PRESET_SETTING_KEYS,
+  EPUB_COMFORT_DEFAULTS,
+  EPUB_READER_DEFAULTS,
+  type ComfortPresetId,
+  type ComfortPresetValue,
+} from '@bookorbit/types'
+import { sanitizeEpubComfortSettings } from '../../shared/lib/sanitize-epub-comfort'
+import { sanitizeBookDelta, sanitizeDefaultSettings } from '../../shared/lib/sanitize-reader-settings'
 import { comfortPreset } from '../lib/presets'
 import { activePresets, prunePresets, turnPresetOff, turnPresetOn, type PresetChange, type PresetState } from '../lib/preset-records'
 
@@ -183,5 +191,38 @@ describe('comfort preset records', () => {
     const { state } = run([{ on: 'adhd' }, { on: 'dyslexia' }])
     expect(activePresets(state)).toEqual(['adhd', 'dyslexia'])
     expect(prunePresets(state)).toEqual({ values: {}, records: {} })
+  })
+})
+
+describe('stored preset records', () => {
+  const record = { order: 2, keys: { fontFamily: { before: null, set: 'OpenDyslexic, sans-serif' }, maxLineChars: { before: null, set: 65 } } }
+
+  it('only records keys the server accepts in a record', () => {
+    for (const id of ['dyslexia', 'adhd'] as const) {
+      for (const key of Object.keys(presetValues(id, START))) expect(COMFORT_PRESET_SETTING_KEYS).toContain(key)
+    }
+  })
+
+  it('keeps a record and a removed record in the account defaults', () => {
+    expect(sanitizeEpubComfortSettings({ comfortPresetDyslexia: record, comfortPresetAdhd: null })).toEqual({
+      comfortPresetDyslexia: record,
+      comfortPresetAdhd: null,
+    })
+    expect(sanitizeDefaultSettings('epub', { comfortPresetAdhd: record })).toMatchObject({ comfortPresetAdhd: record, comfortPresetDyslexia: null })
+  })
+
+  it.each([
+    ['a key no preset sets', { ...record, keys: { themeName: { before: 'default', set: 'sepia' } } }],
+    ['a missing previous value', { ...record, keys: { lineHeight: { set: 1.8 } } }],
+    ['an object as a value', { ...record, keys: { lineHeight: { before: {}, set: 1.8 } } }],
+    ['an extra field', { ...record, note: 'x' }],
+    ['an order below one', { ...record, order: 0 }],
+    ['keys given as a list', { ...record, keys: [] }],
+  ])('drops a stored record with %s', (_label, broken) => {
+    expect(sanitizeEpubComfortSettings({ comfortPresetDyslexia: broken })).toEqual({})
+  })
+
+  it("never carries a record in a book's own settings", () => {
+    expect(sanitizeBookDelta('epub', { fontSize: 20, comfortPresetDyslexia: record, comfortPresetAdhd: null })).toEqual({ fontSize: 20 })
   })
 })

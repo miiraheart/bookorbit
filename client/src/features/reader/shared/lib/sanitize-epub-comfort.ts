@@ -1,4 +1,5 @@
 import {
+  COMFORT_PRESET_RECORD_KEY,
   CUSTOM_THEMES_MAX,
   MAX_LINE_CHARS_MAX,
   MAX_LINE_CHARS_MIN,
@@ -10,6 +11,7 @@ import {
   READ_ALONG_RATE_MAX,
   READ_ALONG_RATE_MIN,
   READ_ALONG_SLEEP_MAX_MINUTES,
+  isComfortPresetRecord,
   isCustomReaderTheme,
   isHexColor,
   type CustomReaderTheme,
@@ -76,6 +78,10 @@ export function sanitizeEpubComfortSettings(settings: Record<string, unknown>): 
   }
   const themes = sanitizeThemes(settings.customThemes)
   if (themes) out.customThemes = themes
+  for (const key of Object.values(COMFORT_PRESET_RECORD_KEY)) {
+    const record = settings[key]
+    if (record === null || isComfortPresetRecord(record)) out[key] = record
+  }
 
   return out
 }

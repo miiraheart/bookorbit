@@ -180,8 +180,15 @@ function sanitizePdfPartialSettings(settings: unknown): Partial<PdfReaderSetting
   return out
 }
 
+/** Preset records describe the account defaults only; the server refuses them on a book. */
+function withoutPresetRecords(delta: Partial<EpubReaderSettings> | null): Partial<EpubReaderSettings> | null {
+  if (!delta) return null
+  const { comfortPresetDyslexia: _dyslexia, comfortPresetAdhd: _adhd, ...rest } = delta
+  return rest
+}
+
 export function sanitizeBookDelta(group: ReaderFormatGroup, raw: unknown): Partial<ReaderSettings> | null {
-  if (group === 'epub') return sanitizeEpubPartialSettings(raw) as Partial<ReaderSettings> | null
+  if (group === 'epub') return withoutPresetRecords(sanitizeEpubPartialSettings(raw)) as Partial<ReaderSettings> | null
   if (group === 'pdf') return sanitizePdfPartialSettings(raw) as Partial<ReaderSettings> | null
   if (group !== 'cbx') return isRecord(raw) ? (raw as Partial<ReaderSettings>) : null
   const sanitized = sanitizeCbxPartialSettings(raw)
