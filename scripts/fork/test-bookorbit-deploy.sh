@@ -47,6 +47,23 @@ move_live_branch "$OLDSHA" 2> /dev/null
 check "worktree with a changed tracked file: branch not moved" "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" "$SHA"
 check "worktree with a changed tracked file: change kept" "$(cat "$WT/file")" changed
 
+echo one > "$WT/file"
+move_live_branch "$OLDSHA"
+printf 'cache.bin\n' > "$WT/.git-info-exclude-probe"
+git -C "$WT" config core.excludesFile "$WT/.git-info-exclude-probe"
+git -C "$REPO" switch -q -c with-cache "$SHA"
+echo tracked > "$REPO/cache.bin"
+git -C "$REPO" add cache.bin
+git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m cache
+CACHESHA=$(git -C "$REPO" rev-parse HEAD)
+echo operator-data > "$WT/cache.bin"
+check "an ignored file the move would overwrite: refused" "$(live_branch_movable "$CACHESHA")" \
+  "$LIVE_BRANCH is checked out in $WT, where moving to ${CACHESHA:0:9} would overwrite ignored files: cache.bin"
+move_live_branch "$CACHESHA" 2> /dev/null
+check "an ignored file the move would overwrite: branch not moved" "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" "$OLDSHA"
+check "an ignored file the move would overwrite: kept" "$(cat "$WT/cache.bin")" operator-data
+check "an ignored file the move does not touch: movable" "$(live_branch_movable "$SHA" && echo yes)" yes
+
 mv "$WT" "$SCRATCH/folder-removed"
 check "worktree folder removed but not pruned: refused" "$(live_branch_movable)" "$LIVE_BRANCH is checked out in $WT, which cannot be read (a removed folder needs git worktree prune)"
 
