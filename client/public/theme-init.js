@@ -37,6 +37,25 @@
   var systemDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
   var isDark = theme === 'dark' || (theme !== 'light' && systemDark)
   if (isDark) root.classList.add('dark')
+  // The reader's own accent: the store saved the --custom-* inputs it worked out; copy them as they are.
+  // Mirrors applyAccent in src/stores/theme.ts; theme-init.spec.ts keeps them equal.
+  if (accent === 'custom') {
+    var paint = null
+    try {
+      paint = JSON.parse(localStorage.getItem('customAccentPaint') || 'null')
+    } catch {
+      paint = null
+    }
+    var names = ['--custom-h', '--custom-light-primary', '--custom-light-ink', '--custom-dark-primary', '--custom-dark-ink']
+    var complete = paint !== null && typeof paint === 'object'
+    for (var n = 0; complete && n < names.length; n++) complete = typeof paint[names[n]] === 'string'
+    if (complete) {
+      for (var v = 0; v < names.length; v++) root.style.setProperty(names[v], paint[names[v]])
+      if (paint.neutral === true) root.classList.add('accent-custom-neutral')
+    } else {
+      accent = 'teal'
+    }
+  }
   root.classList.add('accent-' + accent)
   if (radius !== 'default') root.classList.add('radius-' + radius)
   var appliedStyle = isAppShellPath(window.location.pathname) ? style : 'bookorbit'

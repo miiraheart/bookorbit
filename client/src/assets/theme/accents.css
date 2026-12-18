@@ -6,6 +6,29 @@
    Yellow and yellow-green accents use dark foreground text where needed.
 ────────────────────────────────────────────────────────────── */
 
+/* The reader's own colour: the store (and theme-init.js before the app loads) sets the --custom-*
+   inputs for both modes, worked out in src/lib/custom-accent.ts; these rules pick the mode. */
+html.accent-custom {
+  --tint-h: var(--custom-h);
+  --accent-primary: var(--custom-light-primary);
+  --primary-foreground: var(--custom-light-ink);
+  --ring: var(--custom-light-primary);
+  --sidebar-primary: var(--custom-light-primary);
+  --sidebar-primary-foreground: var(--custom-light-ink);
+}
+html.accent-custom.dark {
+  --accent-primary: var(--custom-dark-primary);
+  --primary-foreground: var(--custom-dark-ink);
+  --ring: var(--custom-dark-primary);
+  --sidebar-primary: var(--custom-dark-primary);
+  --sidebar-primary-foreground: var(--custom-dark-ink);
+}
+/* A grey-ish colour keeps the surfaces neutral, as White and Grey do. */
+html.accent-custom.accent-custom-neutral,
+html.accent-custom.accent-custom-neutral.dark {
+  --tint-c: 0;
+}
+
 /* Vivid - 32 colors, neutral + rainbow order */
 
 html.accent-white {

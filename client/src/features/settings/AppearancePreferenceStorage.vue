@@ -5,14 +5,12 @@ import { toast } from 'vue-sonner'
 import { Cloud, Monitor } from '@lucide/vue'
 import { getDisplayPreferencesSnapshot } from '@/composables/useDisplaySettings'
 import { loadDisplaySettingsFromServer, seedDisplaySettingsToServer } from '@/composables/useDisplaySettingsSync'
-import { loadFromServer, seedToServer } from '@/composables/useThemeSync'
+import { currentThemePreferences, loadFromServer, seedToServer } from '@/composables/useThemeSync'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { api } from '@/lib/api'
-import { useThemeStore } from '@/stores/theme'
 
 const { t } = useI18n()
-const themeStore = useThemeStore()
 const { user } = useAuth()
 const { isDemoRestrictedAccount } = usePermissions()
 
@@ -49,13 +47,7 @@ async function handleSetStorageMode(sync: boolean) {
       if (themePrefsRes.ok) {
         const body = (await themePrefsRes.json()) as { settings: unknown }
         if (body.settings == null) {
-          await seedToServer({
-            theme: themeStore.theme,
-            accent: themeStore.accent,
-            radius: themeStore.radius,
-            background: themeStore.background,
-            brightness: themeStore.brightness,
-          })
+          await seedToServer(currentThemePreferences())
         } else {
           await loadFromServer()
         }
