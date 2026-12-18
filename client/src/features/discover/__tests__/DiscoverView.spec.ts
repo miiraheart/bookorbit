@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import type { WritableComputedRef } from 'vue'
+import type { Locale } from '@bookorbit/types'
 import { renderAt, stubs } from './discoverHarness'
 import { bookDetail, discoverItem, overview, tabPage } from './fixtures'
 
@@ -483,6 +485,7 @@ describe('DiscoverView', () => {
   it('says in her language that the hidden list is full, naming the limit', async () => {
     const { ApiError } = await import('@/lib/api-json')
     const { i18n } = await import('@/i18n')
+    const locale = i18n.global.locale as WritableComputedRef<Locale>
     const { formatNumber } = await import('@/i18n/formatters')
     const full = () => new ApiError('Could not change what Discover hides', 400, 'DISCOVER_HIDDEN_LIMIT', 'At most 2000', { limit: 2000 })
     mocks.hideEntry.mockRejectedValueOnce(full())
@@ -493,7 +496,7 @@ describe('DiscoverView', () => {
       `Discover already hides ${formatNumber(2000)} of these. Show some again in Settings, Discover, then try again.`,
     )
 
-    i18n.global.locale.value = 'fr'
+    locale.value = 'fr'
     try {
       mocks.hideEntry.mockRejectedValueOnce(full())
       await wrapper.findAll('[data-testid="discover-card"]')[0].find('[data-testid="discover-hide-book"]').trigger('click')
@@ -503,7 +506,7 @@ describe('DiscoverView', () => {
       )
       expect(formatNumber(2000)).not.toBe('2,000')
     } finally {
-      i18n.global.locale.value = 'en'
+      locale.value = 'en'
     }
   })
 
