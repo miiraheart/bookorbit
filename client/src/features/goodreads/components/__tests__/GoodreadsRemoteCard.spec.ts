@@ -166,12 +166,15 @@ describe('GoodreadsRemoteCard', () => {
       expect(event.defaultPrevented).toBe(true)
     })
 
-    it('never reveals the panel while selecting', async () => {
+    it('never reveals the panel while selecting, so it is not left open once selection ends', async () => {
       const wrapper = mountCard({ selectionMode: true })
 
       await longPress(wrapper)
-
       expect(wrapper.find('[data-testid="goodreads-remote-overlay"]').exists()).toBe(false)
+      await wrapper.setProps({ selectionMode: false })
+
+      expect(overlay(wrapper).classes()).toContain('pointer-events-none')
+      expect(overlay(wrapper).classes()).not.toContain('opacity-100')
     })
   })
 })
