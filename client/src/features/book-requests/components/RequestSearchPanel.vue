@@ -1672,6 +1672,6 @@ function mediaIconFor(kind: BookRequestMediaKind) {
         </div>
       </li>
     </ul>
-    <BulkRequestDock :selection="bulkSelection" :page-items="bulkPageItems" @sent="handleBulkSent" />
+    <BulkRequestDock :selection="bulkSelection" :page-items="bulkPageItems" @sent="handleBulkSent" @finished="handleBulkSent" />
   </div>
 </template>

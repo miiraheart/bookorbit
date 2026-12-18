@@ -724,6 +724,12 @@ describe('RequestSearchPanel bulk request', () => {
     wrapper.findComponent(BulkRequestDock).vm.$emit('sent')
     expect(wrapper.emitted('submitted')).toHaveLength(1)
   })
+
+  it('tells the page again once the batch is done, when every request of it exists', async () => {
+    const wrapper = await render()
+    wrapper.findComponent(BulkRequestDock).vm.$emit('finished')
+    expect(wrapper.emitted('submitted')).toHaveLength(1)
+  })
 })
 
 describe('RequestSearchPanel destination', () => {
