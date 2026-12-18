@@ -39,6 +39,9 @@ export const EN = {
     adhdHint: 'Atkinson Hyperlegible, paragraph focus, bold word starts',
     turnedOn: '{name} turned on',
     turnedOff: '{name} turned off',
+    oldImprint: 'This book still has the {name} look an earlier version saved on it, so it does not follow your account settings.',
+    useAccountForBook: 'Use my account settings for this book',
+    bookFollowsAccount: 'This book now follows your account settings',
   },
   aids: {
     title: 'Reading aids',

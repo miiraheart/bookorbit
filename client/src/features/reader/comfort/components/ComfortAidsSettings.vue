@@ -34,11 +34,14 @@ const props = defineProps<{
   turnOffAids?: () => Promise<() => void>
   /** In the reader: the page width keeps lines shorter than the limit asks. */
   lineLimitedByPage?: boolean
+  /** In the reader: the open book still holds the look an old version of this preset saved on it. */
+  oldPresetImprint?: ComfortPresetId | null
 }>()
 const emit = defineEmits<{
   updateComfort: [patch: Partial<EpubComfortSettings>]
   updateLook: [patch: Partial<EpubReaderSettings>]
   preset: [id: ComfortPresetId]
+  dropOldPreset: []
 }>()
 
 const { ct } = useComfortI18n()
@@ -101,6 +104,12 @@ const pinnedNote = computed(() => {
   const names = keys.map((key) => ct(`presets.keys.${key}`))
   return ct('presets.pinned', { keys: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names) })
 })
+
+const oldPresetNote = computed(() => (props.oldPresetImprint ? ct('presets.oldImprint', { name: ct(`presets.${props.oldPresetImprint}`) }) : null))
+
+function handleDropOldPreset() {
+  emit('dropOldPreset')
+}
 
 const anyAidOn = computed(
   () =>
@@ -173,6 +182,10 @@ const presets = computed(() =>
       </div>
       <p class="mt-2 text-xs text-muted-foreground">{{ presetHint }}</p>
       <p v-if="pinnedNote" :id="pinnedNoteId" data-preset-pinned class="mt-1 text-xs text-muted-foreground">{{ pinnedNote }}</p>
+      <div v-if="oldPresetNote" data-old-preset class="mt-2 space-y-2 rounded-lg border border-border p-2.5">
+        <p class="text-xs text-muted-foreground">{{ oldPresetNote }}</p>
+        <Button type="button" variant="outline" size="sm" @click="handleDropOldPreset">{{ ct('presets.useAccountForBook') }}</Button>
+      </div>
     </div>
 
     <div v-if="showFonts !== false">

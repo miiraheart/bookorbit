@@ -48,6 +48,8 @@ describe('read-along mini player display settings', () => {
       togglePreset,
       turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
       lineLimitedByPage: computed(() => false),
+      oldPresetImprint: computed(() => null),
+      dropOldPreset: vi.fn<() => void>(),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -75,6 +77,8 @@ describe('read-along mini player display settings', () => {
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
       turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
       lineLimitedByPage: computed(() => false),
+      oldPresetImprint: computed(() => null),
+      dropOldPreset: vi.fn<() => void>(),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
@@ -117,6 +121,8 @@ describe('read-along mini player display settings', () => {
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
       turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
       lineLimitedByPage: computed(() => false),
+      oldPresetImprint: computed(() => null),
+      dropOldPreset: vi.fn<() => void>(),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })

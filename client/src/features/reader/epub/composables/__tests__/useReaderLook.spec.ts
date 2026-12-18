@@ -97,6 +97,32 @@ describe('account look changes made from the open book', () => {
   })
 })
 
+describe('dropping keys from the open book', () => {
+  it('drops what an old preset saved there, page included, and shows the book as its account says', async () => {
+    const atkinson = COMFORT_FONTS.find((font) => font.id === 'atkinson-next')!.stack
+    saved(
+      { overrideBookFormatting: false },
+      {
+        fontFamily: atkinson,
+        fontWeight: 400,
+        fontStyle: 'normal',
+        lineHeight: 1.7,
+        justify: false,
+        themeName: 'pale-blue',
+        isDark: false,
+        footerDisplayMode: 1,
+      },
+    )
+    const reader = await open()
+    expect(reader.look.shouldApplyStyles.value).toBe(true)
+    reader.look.forgetBookKeys(['fontFamily', 'fontWeight', 'fontStyle', 'lineHeight', 'justify', 'themeName', 'isDark'])
+    expect(savedBookDelta()).toEqual({ footerDisplayMode: 1 })
+    expect(reader.look.shouldApplyStyles.value).toBe(false)
+    expect(reader.state.state.value.fontFamily).toBeNull()
+    reader.close()
+  })
+})
+
 describe('a preset on a book that keeps its own formatting', () => {
   const dyslexiaFont = COMFORT_FONTS.find((font) => font.id === 'opendyslexic')!.stack
   const record = {

@@ -146,10 +146,17 @@ export function useReaderLook(options: ReaderLookOptions) {
     seedSaved()
   }
 
+  /** Drops some of this book's own keys, so the book follows the account for them again. */
+  function forgetBookKeys(keys: string[]) {
+    bookSettings.updateBookSettings({}, keys)
+    shouldApplyStyles.value = readerStylesBook()
+    seedSaved()
+  }
+
   /** Footer mode is saved on the book only when the reader changes it, never by opening the book. */
   function saveFooterMode(mode: EpubReaderSettings['footerDisplayMode']) {
     if (mode !== effective().footerDisplayMode) bookSettings.updateBookSettings({ footerDisplayMode: mode })
   }
 
-  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, applyAccountLook, resetSettings, saveFooterMode }
+  return { shouldApplyStyles, pageColoured, styleRenderer, loadSaved, applyUpdate, applyAccountLook, forgetBookKeys, resetSettings, saveFooterMode }
 }

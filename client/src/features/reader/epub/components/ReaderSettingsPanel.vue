@@ -73,6 +73,7 @@ const props = defineProps<{
   presetPinnedKeys?: string[]
   turnOffAids?: () => Promise<() => void>
   lineLimitedByPage?: boolean
+  oldPresetImprint?: ComfortPresetId | null
 }>()
 
 const emit = defineEmits<{
@@ -82,6 +83,7 @@ const emit = defineEmits<{
   toggleToolbarPin: []
   updateComfort: [patch: Partial<EpubComfortSettings>]
   preset: [id: ComfortPresetId]
+  dropOldPreset: []
 }>()
 
 const COLUMN_MIN = 1
@@ -186,6 +188,10 @@ function updateComfort(patch: Partial<EpubComfortSettings>) {
 
 function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
   updateComfort({ customThemes })
+}
+
+function dropOldPreset() {
+  emit('dropOldPreset')
 }
 
 function togglePreset(id: ComfortPresetId) {
@@ -672,6 +678,8 @@ const stepperButtonClass =
             :preset-pinned-keys="presetPinnedKeys"
             :turn-off-aids="turnOffAids"
             :line-limited-by-page="lineLimitedByPage"
+            :old-preset-imprint="oldPresetImprint"
+            @drop-old-preset="dropOldPreset"
             @update-comfort="updateComfort"
             @update-look="selectTheme"
             @preset="togglePreset"

@@ -234,6 +234,18 @@ describe('preset switches in the reading aids', () => {
     expect(noLimit.find('[data-line-limited]').exists()).toBe(false)
   })
 
+  it('offers to drop what an old preset saved on this book', async () => {
+    const wrapper = mount(ComfortAidsSettings, {
+      props: { comfort: EPUB_COMFORT_DEFAULTS, look: EPUB_READER_DEFAULTS, oldPresetImprint: 'dyslexia' },
+    })
+    const offer = wrapper.get('[data-old-preset]')
+    expect(offer.text()).toContain('Dyslexia friendly')
+    await offer.get('button').trigger('click')
+    expect(wrapper.emitted('dropOldPreset')).toHaveLength(1)
+    const none = mount(ComfortAidsSettings, { props: { comfort: EPUB_COMFORT_DEFAULTS, look: EPUB_READER_DEFAULTS, oldPresetImprint: null } })
+    expect(none.find('[data-old-preset]').exists()).toBe(false)
+  })
+
   it('shows no pin note when the book keeps nothing a preset sets', () => {
     const wrapper = mountAids([], [])
     expect(wrapper.find('[data-preset-pinned]').exists()).toBe(false)

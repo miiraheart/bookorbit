@@ -17,6 +17,8 @@ export interface ReaderDisplayController {
   togglePreset: (id: ComfortPresetId) => Promise<void>
   turnOffAids: () => Promise<() => void>
   lineLimitedByPage: ComputedRef<boolean>
+  oldPresetImprint: ComputedRef<ComfortPresetId | null>
+  dropOldPreset: () => void
 }
 
 const controller = shallowRef<ReaderDisplayController | null>(null)

@@ -1008,6 +1008,7 @@ const readerComfort = useReaderComfort({
   redrawAnnotations,
   applyLook: (partial) => void applyUpdate(partial),
   applyAccountLook: look.applyAccountLook,
+  forgetBookKeys: look.forgetBookKeys,
   reapplyRenderer,
   goTo: (target) => goTo(target),
   speech: {
@@ -1487,6 +1488,8 @@ onUnmounted(() => {
             :preset-pinned-keys="readerComfort.presetPinnedKeys.value"
             :turn-off-aids="readerComfort.turnOffAids"
             :line-limited-by-page="readerComfort.lineLimitedByPage.value"
+            :old-preset-imprint="readerComfort.oldPresetImprint.value"
+            @drop-old-preset="readerComfort.dropOldPreset"
             :has-read-along="isMediaOverlayAvailable"
             @update-comfort="readerComfort.updateComfort"
             @preset="readerComfort.togglePreset"

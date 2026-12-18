@@ -40,6 +40,10 @@ export const FR: typeof EN = {
     adhdHint: 'Atkinson Hyperlegible, focus sur le paragraphe, début des mots en gras',
     turnedOn: 'Réglage « {name} » activé',
     turnedOff: 'Réglage « {name} » désactivé',
+    oldImprint:
+      'Ce livre garde encore l’apparence « {name} » qu’une version précédente y avait enregistrée : il ne suit donc pas les réglages de votre compte.',
+    useAccountForBook: 'Utiliser les réglages de mon compte pour ce livre',
+    bookFollowsAccount: 'Ce livre suit maintenant les réglages de votre compte',
   },
   aids: {
     title: 'Aides à la lecture',

@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
+import { toast } from 'vue-sonner'
 import { COMFORT_PRESET_SETTING_KEYS, type EpubComfortSettings, type EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import type { ApplyReaderStateOptions, ReaderState, useReaderState } from '../../epub/composables/useReaderState'
@@ -10,6 +11,8 @@ import { comfortCss } from '../lib/comfort-css'
 import { pickComfort } from '../lib/pick-comfort'
 import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/follow'
 import { inlineSizeForLine, measureLineWidth, pageWidthLimitsLine, type InlineSizeForLineInput } from '../lib/line-length'
+import { oldPresetImprint as findOldPresetImprint } from '../../epub/lib/book-look'
+import { useComfortI18n } from '../i18n'
 import { useComfortPresets } from './useComfortPresets'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
@@ -35,6 +38,8 @@ export interface ReaderComfortOptions {
   applyLook: (partial: Partial<ReaderState>) => void
   /** Saves a change on the account and shows it on the open book (a preset). */
   applyAccountLook: (patch: Partial<EpubReaderSettings>) => void
+  /** Drops some of the open book's own keys, so it follows the account for them. */
+  forgetBookKeys: (keys: string[]) => void
   /** Draws the saved highlights again after the chapter text was rewrapped. */
   redrawAnnotations: () => void
   /** Lays the renderer out again with `rendererOptions()`. */
@@ -267,6 +272,17 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     refresh: options.bookSettings.refreshDefaults,
     write: options.applyAccountLook,
   })
+  const { ct } = useComfortI18n()
+  const oldImprint = computed(() => findOldPresetImprint(options.bookSettings.bookDelta.value as Record<string, unknown> | null))
+  const oldPresetImprint = computed(() => oldImprint.value?.preset ?? null)
+
+  function dropOldPreset() {
+    const imprint = oldImprint.value
+    if (!imprint) return
+    options.forgetBookKeys(imprint.keys)
+    toast.success(ct('presets.bookFollowsAccount'))
+  }
+
   const presetKeys: readonly string[] = COMFORT_PRESET_SETTING_KEYS
   const presetPinnedKeys = computed(() => Object.keys(options.bookSettings.bookDelta.value ?? {}).filter((key) => presetKeys.includes(key)))
 
@@ -287,6 +303,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       togglePreset: presets.toggle,
       turnOffAids: presets.turnOffAids,
       lineLimitedByPage,
+      oldPresetImprint,
+      dropOldPreset,
     })
   })
   onUnmounted(() => {
@@ -305,6 +323,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     togglePreset: presets.toggle,
     turnOffAids: presets.turnOffAids,
     lineLimitedByPage,
+    oldPresetImprint,
+    dropOldPreset,
     rendererFlow,
     rendererOptions,
     beforeNarration,

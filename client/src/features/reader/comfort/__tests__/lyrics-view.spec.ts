@@ -580,6 +580,8 @@ describe('lyrics controls on a fixed layout book', () => {
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
       turnOffAids: vi.fn<() => Promise<() => void>>(async () => () => {}),
       lineLimitedByPage: computed(() => false),
+      oldPresetImprint: computed(() => null),
+      dropOldPreset: vi.fn<() => void>(),
     })
   }
 
