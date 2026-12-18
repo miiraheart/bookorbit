@@ -214,7 +214,7 @@ function handleStop() {
           >
             <button
               type="button"
-              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              class="hit-target p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
               :aria-label="t('reader.skip.back', { count: SKIP_SECONDS })"
               data-testid="narration-skip-back"
               @click="skipBack"
@@ -223,7 +223,7 @@ function handleStop() {
             </button>
             <button
               type="button"
-              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              class="hit-target p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
               :aria-label="t('reader.narration.previousSentence')"
               @click="prevSentence"
             >
@@ -231,7 +231,7 @@ function handleStop() {
             </button>
             <button
               type="button"
-              class="p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              class="hit-target p-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
               :aria-label="isPlaying ? t('reader.narration.pause') : t('reader.narration.play')"
               :disabled="hasEnded"
               @click="toggle"
@@ -241,7 +241,7 @@ function handleStop() {
             </button>
             <button
               type="button"
-              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              class="hit-target p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
               :aria-label="t('reader.narration.nextSentence')"
               @click="nextSentence"
             >
@@ -249,7 +249,7 @@ function handleStop() {
             </button>
             <button
               type="button"
-              class="p-1.5 rounded-md hover:bg-accent text-muted-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+              class="hit-target p-1.5 rounded-md hover:bg-accent text-muted-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
               :aria-label="t('reader.skip.forward', { count: SKIP_SECONDS })"
               :disabled="hasEnded"
               data-testid="narration-skip-forward"
@@ -262,7 +262,7 @@ function handleStop() {
           <button
             type="button"
             v-if="controller && !controller.isFixedLayout.value"
-            class="p-1.5 rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            class="hit-target p-1.5 rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :class="lyricsOn ? 'text-primary' : 'text-muted-foreground'"
             :aria-label="ct('readAlong.lyrics')"
             :aria-pressed="lyricsOn"
@@ -275,7 +275,7 @@ function handleStop() {
           <button
             type="button"
             v-if="controller"
-            class="p-1.5 rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            class="hit-target p-1.5 rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :class="showDisplay ? 'text-primary' : 'text-muted-foreground'"
             :aria-label="showDisplay ? ct('readAlong.closeDisplay') : ct('readAlong.display')"
             :aria-expanded="showDisplay"
@@ -286,7 +286,7 @@ function handleStop() {
           </button>
           <button
             type="button"
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            class="hit-target p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :class="controller ? 'max-sm:hidden' : undefined"
             :aria-label="showPanel ? t('reader.narration.hideControls') : t('reader.narration.showControls')"
             @click="togglePanel"
@@ -296,7 +296,7 @@ function handleStop() {
           </button>
           <button
             type="button"
-            class="p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+            class="hit-target p-1.5 rounded-md hover:bg-accent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
             :aria-label="t('reader.narration.stop')"
             @click="handleStop"
           >

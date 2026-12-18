@@ -30,7 +30,7 @@ describe('ToggleSwitch', () => {
 
   it('takes a tap anywhere in a 44 px square around it, at the same drawn size', () => {
     const control = mount(ToggleSwitch, { props: { modelValue: false } }).get('[role="switch"]')
-    expect(control.classes()).toEqual(expect.arrayContaining(['h-5', 'w-9', 'relative', 'after:size-11', 'after:absolute']))
+    expect(control.classes()).toEqual(expect.arrayContaining(['h-5', 'w-9', 'hit-target']))
     expect(control.classes()).not.toContain('overflow-hidden')
   })
 
