@@ -43,6 +43,11 @@ jobs:
           # shellcheck disable=SC2046
           git log --no-merges --format='%H%x1f%B%x1e' "$BASE_SHA..$HEAD_SHA" --not $(git tag -l 'upstream/v*') > "$RUNNER_TEMP/commits"
           echo "FORK_GATE_COMMITS=$RUNNER_TEMP/commits" >> "$GITHUB_ENV"
+          git diff -U0 "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/diff"
+          echo "FORK_GATE_DIFF=$RUNNER_TEMP/diff" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/checkers"
+          git archive "$BASE_SHA" scripts/fork | tar -x -C "$RUNNER_TEMP/checkers" --strip-components=2 --wildcards '*/check-*.mjs' || true
+          echo "FORK_GATE_TRUSTED_CHECKERS=$RUNNER_TEMP/checkers" >> "$GITHUB_ENV"
 
       - name: Run the gate
         shell: bash
