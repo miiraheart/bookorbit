@@ -965,6 +965,9 @@
     "src/features/whats-new/WhatsNewView.vue",
     "src/features/whats-new/components/HighlightIcon.vue",
     "src/features/whats-new/components/HighlightItem.vue",
-    "src/features/whats-new/components/ImageLightbox.vue"
+    "src/features/whats-new/components/ImageLightbox.vue",
+    "src/features/words/components/ReaderWordsMenu.vue",
+    "src/features/words/components/WordPopup.vue",
+    "src/features/words/components/WordPopupBody.vue"
   ]
 }
