@@ -128,23 +128,29 @@ assert_idle() {
 }
 # The local live branch follows what is live. When a worktree has it checked out, that worktree moves with it, and
 # only when it holds no uncommitted changes to tracked files, so nobody's work is lost (reset --keep also refuses
-# a move that would touch a changed file).
+# a move that would touch a changed file). An ignored file at a path the move brings in is refused too: reset --keep
+# would take it over without a word.
 live_branch_holder() {
   git -C "$REPO" worktree list --porcelain | awk -v b="branch refs/heads/$LIVE_BRANCH" '/^worktree /{w=substr($0,10)} $0==b{print w}'
 }
 live_branch_movable() {
-  local wt changes
+  local wt changes ignored
   wt=$(live_branch_holder)
   [ -n "$wt" ] || return 0
   changes=$(git -C "$wt" status --porcelain --untracked-files=no 2> /dev/null) \
     || { echo "$LIVE_BRANCH is checked out in $wt, which cannot be read (a removed folder needs git worktree prune)"; return 1; }
   [ -z "$changes" ] || { echo "$LIVE_BRANCH is checked out in $wt with uncommitted changes: commit them or put them aside"; return 1; }
+  [ -n "${1:-}" ] || return 0
+  ignored=$(git -C "$wt" diff --name-only -z HEAD "$1" | xargs -0 -r git -C "$wt" ls-files --others --ignored --exclude-standard -- | paste -sd' ' -)
+  [ -z "$ignored" ] || { echo "$LIVE_BRANCH is checked out in $wt, where moving to ${1:0:9} would overwrite ignored files: $ignored"; return 1; }
 }
 move_live_branch() {
-  local wt
+  local wt why
   [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$1" ] || return 0
   wt=$(live_branch_holder)
-  if [ -z "$wt" ]; then git -C "$REPO" branch -f "$LIVE_BRANCH" "$1"; else git -C "$wt" reset --quiet --keep "$1"; fi
+  if [ -z "$wt" ]; then git -C "$REPO" branch -f "$LIVE_BRANCH" "$1"; return; fi
+  why=$(live_branch_movable "$1") || { echo "$why" >&2; return 1; }
+  git -C "$wt" reset --quiet --keep "$1"
 }
 record() {
   echo "$(date -u +%FT%TZ) $1" >> "$LOGS/deploys.log"
@@ -254,7 +260,7 @@ git -C "$REPO" merge-base --is-ancestor "$OLDSHA" "$SHA" || refuse "commit $SHA 
 assert_window
 reason=$(same_database) || refuse "$reason"
 assert_idle
-why=$(live_branch_movable) || refuse "$why. Until then it cannot be moved to $SHA"
+why=$(live_branch_movable "$SHA") || refuse "$why. Until then it cannot be moved to $SHA"
 reason=$(same_database next) || refuse "$reason"
 echo "checks passed: image ${NEW:7:12} commit ${SHA:0:9} replaces ${OLD:7:12} commit ${OLDSHA:0:9}"
 [ "$MODE" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
