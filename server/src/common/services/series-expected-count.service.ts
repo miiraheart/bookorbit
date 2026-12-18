@@ -7,7 +7,7 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookSeries } from '../../db/schema';
 import { sanitizeLogValue } from '../utils/log-sanitize.utils';
-import { normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
+import { MANUAL_SERIES_TOTAL_SOURCE, normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
 import { SeriesIdentityService } from './series-identity.service';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -27,9 +27,6 @@ type CountEntry = {
 
 /** Source marker for a total the file declared itself, as opposed to a metadata provider. */
 export const EMBEDDED_SERIES_TOTAL_SOURCE = 'embedded';
-
-/** Source marker for a total a person typed in the metadata editor. */
-export const MANUAL_SERIES_TOTAL_SOURCE = 'manual';
 
 @Injectable()
 export class SeriesExpectedCountService {

@@ -144,6 +144,47 @@ describe('estimateStoryGuide', () => {
   });
 });
 
+describe('estimateStoryGuide with learned tokens', () => {
+  const sections = books[0].sections;
+
+  it("prices a step at the tokens its model was learned to bill per unit, reasoning included, at today's prices", () => {
+    const passages = estimatedPassages(sections);
+    const without = estimateStoryGuide({ sections, steps: ['names'], prices: PRICES, rates: {} });
+    const learned = estimateStoryGuide({
+      sections,
+      steps: ['names'],
+      prices: PRICES,
+      rates: {},
+      tokens: { names: { input: 3_000, output: 12_000 } },
+    });
+    expect(learned.cost).toBeCloseTo((passages * (3_000 * PRICES.fast.input + 12_000 * PRICES.fast.output)) / 1_000_000, 4);
+    expect(learned.cost!).toBeGreaterThan(without.cost!);
+  });
+
+  it('keeps the measured shape for a step its model has not been learned on', () => {
+    const plain = estimateStoryGuide({ sections, steps: ALL_STEPS, prices: PRICES, rates: {} });
+    expect(estimateStoryGuide({ sections, steps: ALL_STEPS, prices: PRICES, rates: {}, tokens: { names: null } })).toEqual(plain);
+  });
+});
+
+/**
+ * The Great Hunt (256,724 words) at the prices its slots hold: deepseek-v4.1-flash ($0.12 in, $0.48 out per million tokens) and deepseek-v4-pro-0813 ($0.55, $2), the
+ * book whose build ran past its estimate on 2026-12-17. The expected cost of a build once the model
+ * thinks at the fitted level, with the measured shape, is what the pull request quotes.
+ */
+describe('estimateStoryGuide for a 250,000-word book', () => {
+  it('costs about seventy cents once the model thinks as much as the measured shape allows', () => {
+    const sections = Array.from({ length: 53 }, () => ({ words: Math.round(256_724 / 53) }));
+    const estimate = estimateStoryGuide({
+      sections,
+      steps: ['names', 'review', 'ties', 'lines', 'profiles', 'summaries'],
+      prices: { fast: { input: 0.12, output: 0.48 }, careful: { input: 0.55, output: 2 } },
+      rates: {},
+    });
+    expect(estimate.cost).toBeCloseTo(0.69, 2);
+  });
+});
+
 describe('storyGuideMinutesLeft', () => {
   const sections = books[1].sections;
   const passages = estimatedPassages(sections);

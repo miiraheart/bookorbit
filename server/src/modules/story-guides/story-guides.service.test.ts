@@ -54,6 +54,8 @@ function learned(models: readonly string[], stepIds: readonly string[] = ['names
       units: 1,
       lanes: 1,
       durationMs: 60_000,
+      inputTokens: null,
+      outputTokens: null,
       jobId: null,
       createdAt: new Date('2026-11-10T00:00:00Z'),
     })),
@@ -685,12 +687,30 @@ describe('StoryGuideEstimator', () => {
     expect((await estimator(learned(['m', 'c'])).estimate(text, ['review'], { fast: models.fast })).minutes).toBeNull();
   });
 
+  it('prices a step at the tokens its model was learned to bill, thinking included', async () => {
+    const shape = await estimator().estimate(text, ['names'], models);
+    const row = { id: 9, feature: 'story-guides', step: 'names', connectionId: 1, model: 'm', effort: null, units: 1, lanes: 1, durationMs: 60_000 };
+    const heavy = [{ ...row, inputTokens: 3_000, outputTokens: 40_000, jobId: null, createdAt: new Date('2026-12-17T00:00:00Z') }];
+    const rates = { table: vi.fn().mockResolvedValue(new AiStepRateTable(heavy)) } as unknown as AiStepRates;
+    const learnedCost = (await estimator(rates).estimate(text, ['names'], models)).cost!;
+    expect(learnedCost).toBeGreaterThan(shape.cost! * 3);
+    expect((await estimator(rates).estimate(text, ['names'], { fast: { connectionId: 1, model: 'other' } })).cost).toBe(shape.cost);
+  });
+
+  it('totals several books at the same learned tokens a single build is estimated at', async () => {
+    const row = { id: 9, feature: 'story-guides', step: 'names', connectionId: 1, model: 'm', effort: null, units: 1, lanes: 1, durationMs: 60_000 };
+    const heavy = [{ ...row, inputTokens: 3_000, outputTokens: 40_000, jobId: null, createdAt: new Date('2026-12-17T00:00:00Z') }];
+    const rates = { table: vi.fn().mockResolvedValue(new AiStepRateTable(heavy)) } as unknown as AiStepRates;
+    const one = (await estimator(rates).estimate(text, ['names'], models)).cost!;
+    expect(await estimator(rates).totalCost([text, text], ['names'], models)).toBeCloseTo(one * 2, 4);
+  });
+
   it('lists each model it has learned, with its connection, newest first, steps in pipeline order', async () => {
     const rows = [
       { step: 'lines', model: 'm', durationMs: 12_000, units: 2, lanes: 1, createdAt: new Date('2026-11-10T00:00:00Z') },
       { step: 'names', model: 'm', durationMs: 10_000, units: 24, lanes: 12, createdAt: new Date('2026-11-09T00:00:00Z') },
       { step: 'review', model: 'c', durationMs: 40_000, units: 1, lanes: 1, createdAt: new Date('2026-11-08T00:00:00Z') },
-    ].map((row, id) => ({ id, feature: 'story-guides', connectionId: 1, effort: null, jobId: null, ...row }));
+    ].map((row, id) => ({ id, feature: 'story-guides', connectionId: 1, effort: null, inputTokens: null, outputTokens: null, jobId: null, ...row }));
     const rates = { table: vi.fn().mockResolvedValue(new AiStepRateTable(rows)) } as unknown as AiStepRates;
     expect(await estimator(rates).speeds()).toEqual({
       models: [
@@ -721,7 +741,19 @@ describe('StoryGuideEstimator', () => {
     const rows = [
       { effort: null, durationMs: 10_000, createdAt: new Date('2026-11-09T00:00:00Z') },
       { effort: 'high' as const, durationMs: 30_000, createdAt: new Date('2026-11-10T00:00:00Z') },
-    ].map((row, id) => ({ id, feature: 'story-guides', step: 'review', connectionId: 1, model: 'c', units: 1, lanes: 1, jobId: null, ...row }));
+    ].map((row, id) => ({
+      id,
+      feature: 'story-guides',
+      step: 'review',
+      connectionId: 1,
+      model: 'c',
+      units: 1,
+      lanes: 1,
+      inputTokens: null,
+      outputTokens: null,
+      jobId: null,
+      ...row,
+    }));
     const rates = { table: vi.fn().mockResolvedValue(new AiStepRateTable(rows)) } as unknown as AiStepRates;
     const { models } = await estimator(rates).speeds();
     expect(models.map((entry) => [entry.effort, entry.steps[0]!.secondsPerCall])).toEqual([

@@ -132,7 +132,7 @@ export function useFoliate(
   onRelocate?: (detail: RelocateDetail) => void,
   onApplyStyles?: (renderer: FoliateRenderer) => void,
   onMiddleTap?: () => void,
-  onChapterLoad?: (doc: Document, viewEl: HTMLElement) => void,
+  onChapterLoad?: (doc: Document, viewEl: HTMLElement, section: number) => void,
   canNavigate?: () => boolean,
 ) {
   const loading = ref(false)
@@ -246,7 +246,7 @@ export function useFoliate(
         if (detail?.doc) {
           if (!isFixedLayout.value) markBookAlignment(detail.doc as Document)
           input.attachIframeClicks(detail.doc)
-          onChapterLoad?.(detail.doc as Document, view as HTMLElement)
+          onChapterLoad?.(detail.doc as Document, view as HTMLElement, detail.index as number)
         }
       })
 

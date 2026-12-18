@@ -246,7 +246,7 @@ export class StoryGuidesService {
     if (!pending && pricedTexts.length > 0) {
       const models = await this.jobs.models(STORY_GUIDE_FEATURE);
       const steps = this.feature.stepsToRun({ kind: 'build', models, artifact: null });
-      preview.estimatedCost = await this.estimator.totalCost(pricedTexts, steps);
+      preview.estimatedCost = await this.estimator.totalCost(pricedTexts, steps, models);
     }
     return preview;
   }

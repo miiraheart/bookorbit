@@ -50,10 +50,11 @@ function groupRun<T extends SeriesVolumeMember>(
   members: T[],
   bookCount: number,
   expectedBookCount: number | null,
+  expectedBookCountSource: string | null,
 ): GroupedRun<T> {
   const indices = members.map((member) => member.seriesIndex).filter((index): index is string => index !== null);
-  const gaps = computeSeriesGaps(indices, bookCount, expectedBookCount);
-  const range = resolveLadderRange(indices, bookCount, expectedBookCount);
+  const gaps = computeSeriesGaps(indices, bookCount, expectedBookCount, expectedBookCountSource);
+  const range = resolveLadderRange(indices, bookCount, expectedBookCount, expectedBookCountSource);
   const byIndex = new Map<number, T>();
   const unnumbered: T[] = [];
 
@@ -81,6 +82,7 @@ function groupSeriesMembers<T extends SeriesVolumeMember>(params: {
   members: T[];
   bookCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
   /** Books counted with the line that never take part in its numbers. */
   unplaced?: T[];
 }): {
@@ -93,10 +95,10 @@ function groupSeriesMembers<T extends SeriesVolumeMember>(params: {
     : [];
   const split = splitSeriesRuns(params.members);
   if (split.length <= 1) {
-    const only = groupRun(split[0]?.run ?? null, params.members, params.bookCount, params.expectedBookCount);
+    const only = groupRun(split[0]?.run ?? null, params.members, params.bookCount, params.expectedBookCount, params.expectedBookCountSource);
     return { runs: [only, ...unplaced], gaps: only.gaps };
   }
-  return { runs: [...split.map(({ run, members }) => groupRun(run, members, members.length, null)), ...unplaced], gaps: [] };
+  return { runs: [...split.map(({ run, members }) => groupRun(run, members, members.length, null, null)), ...unplaced], gaps: [] };
 }
 
 function tallyVolumes(grouped: { runs: readonly GroupedRun<SeriesVolumeMember>[] }): SeriesVolumeCounts {
@@ -120,19 +122,26 @@ function ladderInput<T extends SeriesVolumeMember>(params: {
   members: T[];
   bookCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
 }): {
   members: T[];
   bookCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
   unplaced?: T[];
 } {
   const volumes = params.members.filter((member) => seriesUnitClass(member.unit) === 'volume');
   if (volumes.length === params.members.length) return params;
   if (hasOnlyChapters(params.members)) {
     const chapters = params.members.filter((member) => seriesUnitClass(member.unit) === 'chapter');
-    return { members: chapters, bookCount: chapters.length, expectedBookCount: null, unplaced: volumes };
+    return { members: chapters, bookCount: chapters.length, expectedBookCount: null, expectedBookCountSource: null, unplaced: volumes };
   }
-  return { members: volumes, bookCount: volumes.length, expectedBookCount: params.expectedBookCount };
+  return {
+    members: volumes,
+    bookCount: volumes.length,
+    expectedBookCount: params.expectedBookCount,
+    expectedBookCountSource: params.expectedBookCountSource,
+  };
 }
 
 /**
@@ -144,6 +153,7 @@ export function countSeriesVolumes(params: {
   members: SeriesVolumeMember[];
   bookCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
 }): SeriesVolumeCounts {
   return tallyVolumes(groupSeriesMembers(ladderInput(params)));
 }
@@ -161,9 +171,10 @@ export function buildVolumeLadder(params: {
   truncated: boolean;
   bookCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
   slotLimit?: number;
 }): SeriesLadder {
-  const { members, bookCount, expectedBookCount, slotLimit = SERIES_VOLUME_SLOT_LIMIT } = params;
+  const { members, bookCount, expectedBookCount, expectedBookCountSource, slotLimit = SERIES_VOLUME_SLOT_LIMIT } = params;
 
   if (members.length === 0) {
     return { volumes: [], truncated: params.truncated, gaps: [], chapterGaps: [], chapterGapPositions: [], next: null, counts: null };
@@ -175,8 +186,8 @@ export function buildVolumeLadder(params: {
     return { volumes: [], truncated: true, gaps: [], chapterGaps: [], chapterGapPositions: [], next: firstOpenMember(members), counts: null };
   }
 
-  const { chapterGaps, chapterGapPositions } = computeSeriesClassGaps(members, expectedBookCount);
-  const grouped = groupSeriesMembers(ladderInput({ members, bookCount, expectedBookCount }));
+  const { chapterGaps, chapterGapPositions } = computeSeriesClassGaps(members, expectedBookCount, expectedBookCountSource);
+  const grouped = groupSeriesMembers(ladderInput({ members, bookCount, expectedBookCount, expectedBookCountSource }));
 
   const volumes: SeriesVolumeSlot[] = [];
   let truncated = false;

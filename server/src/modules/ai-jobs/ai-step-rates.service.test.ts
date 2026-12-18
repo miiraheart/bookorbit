@@ -15,6 +15,8 @@ function row(overrides: Partial<AiStepTimingRow> = {}): AiStepTimingRow {
     units: 10,
     lanes: 1,
     durationMs: 10_000,
+    inputTokens: null,
+    outputTokens: null,
     jobId: null,
     createdAt: new Date('2026-11-10T00:00:00Z'),
     ...overrides,
@@ -60,6 +62,21 @@ describe('AiStepRateTable', () => {
     expect(table.msPerUnit('names', { connectionId: 1, model: 'fast', effort: 'low' })).toBe(500);
     expect(table.msPerUnit('names', { connectionId: 1, model: 'fast', effort: 'max' })).toBeNull();
     expect(table.list().map((rate) => rate.effort)).toEqual([null, 'high', 'low']);
+  });
+
+  it('reads the tokens a unit was billed as the median of the runs that counted them, per effort', () => {
+    const table = new AiStepRateTable([
+      row({ units: 10, inputTokens: 10_000, outputTokens: 30_000 }),
+      row({ units: 10, inputTokens: 20_000, outputTokens: 50_000 }),
+      row({ units: 5, inputTokens: 15_000, outputTokens: 100_000 }),
+      // Runs from before tokens were counted teach nothing about them.
+      row({ units: 10 }),
+      row({ effort: 'low', units: 4, inputTokens: 4_000, outputTokens: 2_000 }),
+    ]);
+    expect(table.tokensPerUnit('names', { connectionId: 1, model: 'fast' })).toEqual({ input: 2_000, output: 5_000 });
+    expect(table.tokensPerUnit('names', { connectionId: 1, model: 'fast', effort: 'low' })).toEqual({ input: 1_000, output: 500 });
+    expect(table.tokensPerUnit('ties', { connectionId: 1, model: 'fast' })).toBeNull();
+    expect(new AiStepRateTable([row()]).tokensPerUnit('names', { connectionId: 1, model: 'fast' })).toBeNull();
   });
 
   it('dates a rate by its newest run', () => {
