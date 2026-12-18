@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
+import { keyBelongsToTarget } from '@/lib/key-target'
 
 interface TtsKeyboardActions {
   togglePlayPause: () => void
@@ -9,22 +10,20 @@ interface TtsKeyboardActions {
 }
 
 export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActions) {
-  function handleKeydown(event: KeyboardEvent) {
-    if (!isActive()) return
-    const target = event.target as HTMLElement
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return
-
+  /**
+   * Runs the narration action for a key and returns whether it took the key. The page key handler
+   * calls this first, also for keys pressed inside the book's own frame, so a key is acted on once.
+   */
+  function handleKey(event: KeyboardEvent): boolean {
+    if (event.defaultPrevented || !isActive() || keyBelongsToTarget(event)) return false
     switch (event.key) {
       case ' ':
-        event.preventDefault()
         actions.togglePlayPause()
         break
       case 'ArrowLeft':
-        event.preventDefault()
         actions.prevBlock()
         break
       case 'ArrowRight':
-        event.preventDefault()
         actions.nextBlock()
         break
       case '+':
@@ -34,11 +33,19 @@ export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActi
       case '-':
         actions.decreaseSpeed()
         break
+      default:
+        return false
     }
+    event.preventDefault()
+    return true
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    handleKey(event)
   }
 
   onMounted(() => window.addEventListener('keydown', handleKeydown))
   onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
-  return {}
+  return { handleKey }
 }
