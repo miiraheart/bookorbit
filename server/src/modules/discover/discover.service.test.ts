@@ -153,6 +153,19 @@ describe('DiscoverPageService', () => {
     expect(shelf?.items.map((item) => item.key)).toEqual(['p1', 'p2', 'p3', 'p4']);
   });
 
+  it('shows what the Livraddict book club reads on the All tab once Livraddict is on, a reader list stored with the public lists', async () => {
+    const club = [1, 2, 3, 4].map((id) =>
+      discoverEntry(
+        { id: 950 + id, goodreadsId: `c${id}`, title: `Club ${id}`, language: 'fr' },
+        { feedKey: 'la:bookclub', shelf: 'list', tab: 'all', rank: id },
+      ),
+    );
+    const { pages } = setup({ entries: [...entries, ...club], sources: { disabled: [] } });
+    const page = await pages.page(user, 'all', 'all');
+    const shelf = page.shelves.find((entry) => entry.id === 'book-club');
+    expect(shelf?.items.map((item) => item.key)).toEqual(['c1', 'c2', 'c3', 'c4']);
+  });
+
   it('keeps blurbs off cards that do not draw them, while the hero keeps its own', async () => {
     const withBlurbs = entries.map((entry) => ({ ...entry, item: { ...entry.item, description: `About ${entry.item.title}` } }));
     const { pages } = setup({ entries: withBlurbs });
