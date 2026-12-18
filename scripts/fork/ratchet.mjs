@@ -5,6 +5,7 @@
 //        node scripts/fork/ratchet.mjs <tool> <report.json> --update  rewrite the baseline (a change of its own)
 // FORK_GATE_TRUSTED_BASELINES names a folder holding the live branch's baselines: a judged baseline that holds a
 // line the live one does not fails, so a change cannot excuse its own new finding by writing it down.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -29,6 +30,14 @@ const findings = {
       }
     }
     return lines;
+  },
+  jscpd(report) {
+    const root = `${process.cwd()}/`;
+    return report.duplicates.map((clone) => {
+      const files = [clone.firstFile.name, clone.secondFile.name].map((name) => name.replace(root, "")).sort();
+      const text = clone.fragment.replace(/\s+/g, " ").trim();
+      return `${files[0]} <-> ${files[1]} ${createHash("sha1").update(text).digest("hex").slice(0, 12)}`;
+    });
   },
   depcruise(report) {
     return report.summary.violations.map((v) => `${v.rule.name} ${v.from} -> ${v.to}`);

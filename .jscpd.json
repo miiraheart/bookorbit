@@ -1,0 +1,29 @@
+{
+  "path": [
+    "client/src",
+    "server/src",
+    "packages/types/src",
+    "packages/plugin-api/src"
+  ],
+  "format": ["typescript", "javascript", "vue"],
+  "minTokens": 70,
+  "minLines": 8,
+  "ignore": [
+    "**/node_modules/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/__tests__/**",
+    "**/testing/**",
+    "**/test-fixtures/**",
+    "**/locales/**",
+    "**/i18n/**",
+    "server/src/db/migrations/**",
+    "server/vendor/**",
+    "client/public/**"
+  ],
+  "reporters": ["json"],
+  "output": "node_modules/.cache/jscpd",
+  "silent": true,
+  "gitignore": true,
+  "absolute": true
+}
