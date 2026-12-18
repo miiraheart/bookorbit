@@ -108,6 +108,7 @@ const PATCHES: Patch[] = [
       'follower?.follow(el, true)',
     ],
   },
+  { file: 'view.js', marker: 'the reader’s text aids replace text nodes', anchors: ['redrawSearchResults() {'] },
 ]
 
 /**

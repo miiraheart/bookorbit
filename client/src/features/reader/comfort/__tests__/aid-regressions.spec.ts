@@ -139,3 +139,51 @@ describe('line length limit reaches the renderer', () => {
     expect(await pageWidth(null, 'paginated')).toBe('720px')
   })
 })
+
+describe('switching bold word starts on in the middle of a chapter', () => {
+  it('goes back to the place she was reading and redraws the search results on the new text', async () => {
+    localStorage.clear()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+    const chapter = document.implementation.createHTMLDocument('')
+    chapter.body.innerHTML = '<p>Several words to embolden here</p>'
+    const renderer = Object.assign(new EventTarget(), {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      getContents: () => [{ index: 2, doc: chapter }],
+    })
+    const view = Object.assign(new EventTarget(), { lastLocation: { cfi: 'epubcfi(/6/6!/4/2/1:9)' }, redrawSearchResults: vi.fn<() => void>() })
+    const goTo = vi.fn<(target: string) => undefined>()
+    const redrawAnnotations = vi.fn<() => void>()
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(45, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(view as never),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations,
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.onChapterLoad(chapter, 2)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    expect(chapter.querySelector('b')).not.toBeNull()
+    expect(goTo).toHaveBeenCalledWith('epubcfi(/6/6!/4/2/1:9)')
+    expect(redrawAnnotations).toHaveBeenCalled()
+    expect(view.redrawSearchResults).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})

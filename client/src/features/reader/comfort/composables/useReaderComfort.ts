@@ -154,7 +154,16 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     narrating: () => voice.leads(),
     narrated: (doc) => voice.current(doc),
     scrolled: () => rendererFlow.value === 'scrolled',
-    onTextChanged: options.redrawAnnotations,
+    onTextChanged: () => {
+      options.redrawAnnotations()
+      ;(options.foliateView.value as { redrawSearchResults?: () => void } | null)?.redrawSearchResults?.()
+    },
+    keepPlace: () => {
+      const cfi = (options.foliateView.value as { lastLocation?: { cfi?: string } } | null)?.lastLocation?.cfi
+      return () => {
+        if (cfi) void options.goTo(cfi)
+      }
+    },
   })
 
   const follow = useReadAlongFollow({
