@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgTable, primaryKey, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { check, date, index, integer, pgTable, primaryKey, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 
 import type { SeriesUnit } from '@bookorbit/types';
 
@@ -14,6 +14,12 @@ export const bookSeries = pgTable(
     expectedBookCount: integer('expected_book_count'),
     expectedBookCountSource: varchar('expected_book_count_source', { length: 50 }),
     expectedBookCountUpdatedAt: timestamp('expected_book_count_updated_at', { withTimezone: true }),
+    /** Written by the series catalogue job only; the gap code reads them once a series is linked. */
+    catalogLastReleasedPosition: varchar('catalog_last_released_position', { length: 20 }),
+    catalogReleasedMainCount: integer('catalog_released_main_count'),
+    catalogAnnouncedCount: integer('catalog_announced_count'),
+    catalogNextReleaseDate: date('catalog_next_release_date', { mode: 'string' }),
+    catalogRefreshedAt: timestamp('catalog_refreshed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

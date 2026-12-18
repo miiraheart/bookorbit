@@ -17,6 +17,7 @@ export * from './book-move';
 export * from './collections';
 export * from './smart-scopes';
 export * from './series';
+export * from './series-catalog';
 export * from './metadata';
 export * from './narrators';
 export * from './scanner';
