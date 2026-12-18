@@ -241,17 +241,17 @@ export function useMediaOverlay() {
   /**
    * Opens a session paused at a place, with no sound and without taking the speakers from another
    * player, so the player shows as soon as a book with narration opens. False when a session is
-   * already open, or nothing is narrated from there (the session closes again).
+   * already open or opened meanwhile, or nothing is narrated from there.
    */
   async function cue(mo: FoliateMediaOverlay, cueFn: () => Promise<boolean>, book: TtsCurrentBook, options: MediaOverlaySessionOptions = {}) {
     if (isActive.value) return false
-    stop()
+    // The player shows only once the place is known, and never over a session opened meanwhile.
+    const mark = transportCount
+    const cued = await cueFn()
+    if (!cued || isActive.value || transportCount !== mark) return false
     openSession(mo, book, options, false)
     mediaSession.setPlaybackState('paused')
-    const cued = await cueFn()
-    if (instance !== mo) return false
-    if (!cued) stop()
-    return cued
+    return true
   }
 
   function openSession(mo: FoliateMediaOverlay, book: TtsCurrentBook, options: MediaOverlaySessionOptions, playing: boolean) {

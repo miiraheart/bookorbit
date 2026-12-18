@@ -63,4 +63,34 @@ describe('useMediaOverlay: a session opened paused when the book opens', () => {
     expect(order).toEqual(['unlock', 'resume'])
     expect(player.isPlaying.value).toBe(true)
   })
+
+  it('shows the player only once the place is known', async () => {
+    const mo = makeFakeMediaOverlay()
+    let place!: (cued: boolean) => void
+    mo.cue.mockImplementation(() => new Promise<boolean>((resolve) => (place = resolve)))
+    const player = useMediaOverlay()
+
+    const cueing = player.cue(mo, () => mo.cue(3), book)
+    expect(player.isActive.value).toBe(false)
+    place(true)
+
+    expect(await cueing).toBe(true)
+    expect(player.isActive.value).toBe(true)
+  })
+
+  it('leaves a session started while the place was being found alone', async () => {
+    const mo = makeFakeMediaOverlay()
+    let place!: (cued: boolean) => void
+    mo.cue.mockImplementation(() => new Promise<boolean>((resolve) => (place = resolve)))
+    const player = useMediaOverlay()
+
+    const cueing = player.cue(mo, () => mo.cue(3), book)
+    player.start(mo, vi.fn<() => void>(), book)
+    place(false)
+
+    expect(await cueing).toBe(false)
+    expect(player.isActive.value).toBe(true)
+    expect(player.isPlaying.value).toBe(true)
+    expect(mo.stop).not.toHaveBeenCalled()
+  })
 })
