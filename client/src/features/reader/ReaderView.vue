@@ -35,7 +35,12 @@ import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
 import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
-import { injectMediaOverlayHighlightCss, MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from './media-overlay/lib/media-overlay-highlight'
+import {
+  injectMediaOverlayHighlightCss,
+  MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
+  releaseResumeMark,
+  type ResumeMark,
+} from './media-overlay/lib/media-overlay-highlight'
 import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
 import { mediaOverlayEntriesOverlapping } from './media-overlay/lib/media-overlay-range'
 import { showsNarrationPlayerOnOpen } from './media-overlay/lib/narration-on-open'
@@ -365,7 +370,7 @@ let currentChapterSection: number | null = null
 
 // The sentence statically highlighted to show where narration will resume from.
 // Tracked so it can be cleared once foliate takes over highlighting on play.
-let resumeNarrationHighlight: { el: Element; cls: string } | null = null
+let resumeNarrationHighlight: ResumeMark | null = null
 
 function clearResumeNarrationHighlight() {
   if (resumeNarrationHighlight) {
@@ -609,7 +614,8 @@ async function resolveSavedNarrationPos(): Promise<MediaOverlayResumePosition | 
 // Persist the exact narrated sentence so playback can resume there after reload.
 watch([mediaOverlay.currentFragment, mediaOverlay.currentSectionIndex], ([fragment, narratedSection]) => {
   if (!mediaOverlay.isActive.value || !fragment || narratedSection === null) return
-  clearResumeNarrationHighlight()
+  releaseResumeMark(resumeNarrationHighlight, fragmentId(fragment))
+  resumeNarrationHighlight = null
   relocationSource = 'narration'
   saveNarrationPos(narratedSection, fragment)
   progress.setMediaOverlayProgress(fragment, narratedSection)
