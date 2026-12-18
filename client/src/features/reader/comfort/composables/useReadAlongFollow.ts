@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
 import { followOffset, sameLine } from '../lib/follow'
 import { READ_ALONG_SENTENCE_CLASS } from '../lib/narration-highlight'
+import { closingListeners } from '../lib/closing-listeners'
 
 /** The parts of foliate's paginator the follower drives. */
 export interface FollowRenderer {
@@ -54,6 +55,8 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
   const listened = new WeakSet<EventTarget>()
+  // Aborted when the reader closes, so no chapter or view keeps calling into it.
+  const listening = closingListeners()
 
   /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
   function renderer(): FollowRenderer | null {
@@ -138,7 +141,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   function listen(target: EventTarget | null) {
     if (!target || listened.has(target)) return
     listened.add(target)
-    for (const type of SCROLL_INPUTS) target.addEventListener(type, handleUserScroll, { passive: true })
+    for (const type of SCROLL_INPUTS) target.addEventListener(type, handleUserScroll, { passive: true, signal: listening.signalFor(target) })
   }
 
   function install(next: FollowView | null) {
@@ -172,5 +175,10 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     ownScroll = null
   }
 
-  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll, onRelocate }
+  /** Stops listening to every chapter and view, when the reader closes. */
+  function stop() {
+    listening.closeAll()
+  }
+
+  return { paused, follower, install, listen, resume, recentre, reset, handleUserScroll, onRelocate, stop }
 }

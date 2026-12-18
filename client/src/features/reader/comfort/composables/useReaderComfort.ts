@@ -18,6 +18,7 @@ import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
 import { useVoiceLead, type SpokenText } from './useVoiceLead'
 import { useChapterVeil } from './useChapterVeil'
+import { closingListeners } from '../lib/closing-listeners'
 
 export type { SpokenText }
 
@@ -199,17 +200,27 @@ export function useReaderComfort(options: ReaderComfortOptions) {
 
   // Speed keys and the slider move in quick steps; only where the reader settles is saved.
   let rateSave: ReturnType<typeof setTimeout> | undefined
+  function saveRate() {
+    rateSave = undefined
+    if (mediaOverlay.rate.value !== comfort.value.readAlongRate)
+      options.bookSettings.updateAccountSettings({ readAlongRate: mediaOverlay.rate.value })
+  }
+  /** Saves a speed change still waiting, before the reader closes or narration starts again. */
+  function flushRateSave() {
+    if (rateSave === undefined) return
+    clearTimeout(rateSave)
+    saveRate()
+  }
   watch(mediaOverlay.rate, (rate) => {
     clearTimeout(rateSave)
+    rateSave = undefined
     if (!mediaOverlay.isActive.value || rate === comfort.value.readAlongRate) return
-    rateSave = setTimeout(() => {
-      if (mediaOverlay.rate.value !== comfort.value.readAlongRate)
-        options.bookSettings.updateAccountSettings({ readAlongRate: mediaOverlay.rate.value })
-    }, RATE_SAVE_DELAY_MS)
+    rateSave = setTimeout(saveRate, RATE_SAVE_DELAY_MS)
   })
 
-  /** Read-along starts at the saved speed. */
+  /** Read-along starts at the saved speed, a change she just made included. */
   function beforeNarration() {
+    flushRateSave()
     mediaOverlay.setRate(comfort.value.readAlongRate)
   }
 
@@ -219,7 +230,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     measureFrame = requestAnimationFrame(() => aids.measure())
   }
   const scrollWatched = new WeakSet<object>()
-  const fontWatch = new AbortController()
+  // Aborted when the reader closes, so no chapter, font set or renderer keeps calling into it.
+  const listening = closingListeners()
 
   const veil = useChapterVeil({
     pageColoured: () => (options.pageColoured ?? options.shouldApplyStyles).value,
@@ -237,12 +249,12 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     measureLine()
     void doc.fonts?.ready.then(measureLine)
     // A font picked later loads in this document after it was measured with the fallback.
-    doc.fonts?.addEventListener('loadingdone', measureLine, { signal: fontWatch.signal })
+    if (doc.fonts) doc.fonts.addEventListener('loadingdone', measureLine, { signal: listening.signalFor(doc.fonts, doc) })
     follow.listen(doc)
     const renderer = options.getRenderer() as (FoliateRenderer & EventTarget) | null
     if (renderer && !scrollWatched.has(renderer)) {
       scrollWatched.add(renderer)
-      renderer.addEventListener('scroll', onRendererScroll)
+      renderer.addEventListener('scroll', onRendererScroll, { signal: listening.signalFor(renderer) })
     }
     voice.chapterLoaded(doc)
   }
@@ -275,8 +287,10 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
   onUnmounted(() => {
-    fontWatch.abort()
-    clearTimeout(rateSave)
+    listening.closeAll()
+    aids.stop()
+    follow.stop()
+    flushRateSave()
     unregister?.()
     cancelAnimationFrame(measureFrame)
     follow.install(null)
