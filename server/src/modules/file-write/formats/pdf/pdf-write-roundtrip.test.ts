@@ -85,6 +85,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await rm(testRoot, { recursive: true, force: true });
 });
 
@@ -204,6 +205,10 @@ describe('PDF metadata round trip', () => {
   });
 
   it('reads every edit back, gives the same file again on the next save and keeps what it does not store', async () => {
+    // Each save stamps the modification time into compressed objects, so a second that turns between
+    // the two saves can change the file size by a byte. One frozen clock makes "the same file" exact.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05.678Z'));
     const filePath = await createPdf({ info: FULL_INFO, packet: FULL_PACKET });
     const edited: BookWritePayload = {
       ...(await scan(filePath)),
@@ -329,6 +334,24 @@ describe('PDF metadata round trip', () => {
     expect(await creationDateAfter(overwritten, {})).toBe(overwritten.CreationDate);
     expect(await creationDateAfter(overwritten, { publishedDate: '1992-08-09', publishedYear: 1992 })).toBe('D:19920809000000Z');
     expect(await creationDateAfter(overwritten, { publishedDate: null, publishedYear: null })).toBeUndefined();
+    expect(await creationDateAfter(overwritten, { publishedDate: '1928-07-01', publishedDatePrecision: 'month', publishedYear: 1928 })).toBe(
+      'D:19280701000000Z',
+    );
+  });
+
+  it('states a date known to the month without a day, once and the same on every save', async () => {
+    const filePath = await createPdf({ info: FULL_INFO, packet: FULL_PACKET });
+    const issue = { ...(await scan(filePath)), publishedDate: '1928-07-01', publishedDatePrecision: 'month' as const, publishedYear: 1928 };
+
+    await write(filePath, issue);
+    const first = await packetOf(filePath);
+    await write(filePath, issue);
+
+    for (const packet of [first, await packetOf(filePath)]) {
+      expect(packet).toContain('>1928-07<');
+      expect(packet).not.toContain('1928-07-01');
+    }
+    expect((await scan(filePath)).publishedYear).toBe(1928);
   });
 
   describe('packets in unusual shape', () => {

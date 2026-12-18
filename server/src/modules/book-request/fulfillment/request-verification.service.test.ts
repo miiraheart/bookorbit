@@ -523,6 +523,7 @@ describe('RequestVerificationService against the configured threshold', () => {
         expect.objectContaining({ id: 11 }),
         expect.objectContaining({ id: 7 }),
         expect.stringContaining('this second copy waits'),
+        {},
       );
       expect(requests.updateIf).not.toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ status: 'available' }));
       expect(pairing.pairImported).not.toHaveBeenCalled();
@@ -561,7 +562,9 @@ describe('RequestVerificationService against the configured threshold', () => {
     await ingest();
 
     expect(finalizeService.finalizeManagedFile).not.toHaveBeenCalled();
-    expect(fulfillment.holdForReview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 7 }), expect.stringContaining('scored'));
+    expect(fulfillment.holdForReview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 7 }), expect.stringContaining('scored'), {
+      notice: { reviewCode: expect.any(String) },
+    });
   });
 
   /**
@@ -593,6 +596,7 @@ describe('RequestVerificationService against the configured threshold', () => {
       expect.objectContaining({ id: 11 }),
       expect.objectContaining({ id: 7 }),
       expect.stringContaining('reviewed'),
+      { notice: { reviewCode: 'held_on_request' } },
     );
   });
 
@@ -606,6 +610,7 @@ describe('RequestVerificationService against the configured threshold', () => {
       expect.anything(),
       expect.objectContaining({ id: 7 }),
       expect.stringContaining('reviewed'),
+      { notice: { reviewCode: 'held_on_request' } },
     );
   });
 
@@ -615,7 +620,9 @@ describe('RequestVerificationService against the configured threshold', () => {
     await ingest();
 
     expect(fulfillment.holdForReview).toHaveBeenCalledTimes(1);
-    expect(fulfillment.holdForReview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 7 }), expect.stringContaining('scored'));
+    expect(fulfillment.holdForReview).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 7 }), expect.stringContaining('scored'), {
+      notice: { reviewCode: expect.any(String) },
+    });
   });
 });
 
@@ -687,6 +694,8 @@ describe('RequestVerificationService review surface', () => {
       requestRow?: Record<string, unknown>;
       downloadRow?: Record<string, unknown>;
       firstFolderId?: number | null;
+      /** The folder the instance default names inside the request's library, when it names one. */
+      defaultFolderId?: number | null;
       finalizeResult?: Record<string, unknown>;
       threshold?: number;
       verificationEnabled?: boolean;
@@ -739,6 +748,7 @@ describe('RequestVerificationService review surface', () => {
         verificationThreshold: overrides.threshold ?? 70,
       }),
       resolveDestinationFor: vi.fn(),
+      defaultFolderIn: vi.fn().mockResolvedValue(overrides.defaultFolderId ?? null),
     };
     const companions = { resolveJoin: vi.fn().mockResolvedValue(null), handOn: vi.fn().mockResolvedValue(false) };
     const pairing = { pairImported: vi.fn().mockResolvedValue({ kind: 'none' }) };
@@ -1033,6 +1043,60 @@ describe('RequestVerificationService review surface', () => {
     await expect(pairing.pairImported.mock.results[0]!.value).resolves.toEqual({ kind: 'failed' });
   });
 
+  describe('a request that names a library but no folder', () => {
+    it("files into the instance default's folder when the library is the default one", async () => {
+      const { service, finalizeService, settings, requests } = makeService({
+        requestRow: { targetFolderId: null, mediaKind: 'ebook' },
+        defaultFolderId: 21,
+      });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(settings.defaultFolderIn).toHaveBeenCalledWith('ebook', 2);
+      expect(requests.findFirstFolderId).not.toHaveBeenCalled();
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 21, identity: expect.any(Object) });
+    });
+
+    it('files into the first folder of a library the instance has no default for', async () => {
+      const { service, finalizeService, requests, settings } = makeService({
+        requestRow: { targetFolderId: null, mediaKind: 'ebook' },
+        defaultFolderId: null,
+      });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(settings.defaultFolderIn).toHaveBeenCalledWith('ebook', 2);
+      expect(requests.findFirstFolderId).toHaveBeenCalledWith(2);
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
+    });
+
+    it('never replaces a folder the request already carries', async () => {
+      const { service, finalizeService, settings } = makeService({ requestRow: { mediaKind: 'ebook' }, defaultFolderId: 21 });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(settings.defaultFolderIn).not.toHaveBeenCalled();
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
+    });
+
+    it('reads the default of the request own medium', async () => {
+      const { service, settings } = makeService({ requestRow: { targetFolderId: null, mediaKind: 'audiobook' }, defaultFolderId: 21 });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(settings.defaultFolderIn).toHaveBeenCalledWith('audiobook', 2);
+    });
+
+    it('goes straight to the first folder for a retired medium, which has no default', async () => {
+      const { service, finalizeService, settings } = makeService({ requestRow: { targetFolderId: null, mediaKind: 'comic' }, defaultFolderId: 21 });
+
+      await service.fileHeldImport(7, { id: 9 } as never);
+
+      expect(settings.defaultFolderIn).not.toHaveBeenCalled();
+      expect(finalizeService.finalizeManagedFile).toHaveBeenCalledWith(100, { libraryId: 2, folderId: 3, identity: expect.any(Object) });
+    });
+  });
+
   it("lands a second copy asked for from a book's page in a library that joins inside that book, as one more file of the same work", async () => {
     const { service, finalizeService, companions, requests } = makeService({
       requestRow: { mediaKind: 'audiobook', targetBookId: 42, sourceBookId: 42 },
@@ -1216,7 +1280,7 @@ describe('RequestVerificationService review surface', () => {
     expect(notifier.notifyResponsible).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7 }),
       NotificationType.BookRequestFailed,
-      expect.objectContaining({ meta: { requestId: 7, downloadId: 11, dockFileId: 100 } }),
+      expect.objectContaining({ actionUrl: '/requests/7?tab=all', meta: expect.objectContaining({ requestId: 7, downloadId: 11, dockFileId: 100 }) }),
     );
     expect(gateway.emitChanged).toHaveBeenCalledOnce();
   });
@@ -1316,7 +1380,11 @@ describe('RequestVerificationService when a held file leaves the Book Dock', () 
       statusReason: null,
     });
     expect(downloads.updateIf).toHaveBeenCalledExactlyOnceWith(11, ['needs_review'], { status: 'imported', importedAt: expect.any(Date) });
-    expect(notifier.notifyBookAvailable).toHaveBeenCalledWith(7, 55, expect.objectContaining({ meta: { requestId: 7, bookId: 55 } }));
+    expect(notifier.notifyBookAvailable).toHaveBeenCalledWith(
+      7,
+      55,
+      expect.objectContaining({ meta: expect.objectContaining({ requestId: 7, bookId: 55 }) }),
+    );
     expect(companions.handOn).toHaveBeenCalledWith(heldRequest, 55);
     expect(notifier.notifyResponsible).not.toHaveBeenCalled();
     expect(gateway.emitChanged).toHaveBeenCalledOnce();
@@ -1351,7 +1419,10 @@ describe('RequestVerificationService when a held file leaves the Book Dock', () 
     expect(notifier.notifyResponsible).toHaveBeenCalledWith(
       heldRequest,
       NotificationType.BookRequestFailed,
-      expect.objectContaining({ title: 'Book request import discarded', meta: { requestId: 7, downloadId: 11, dockFileId: 100 } }),
+      expect.objectContaining({
+        title: 'Book request import discarded',
+        meta: expect.objectContaining({ requestId: 7, downloadId: 11, dockFileId: 100, bookTitle: expect.any(String), discarded: true }),
+      }),
     );
     expect(notifier.notifyBookAvailable).not.toHaveBeenCalled();
     expect(companions.handOn).not.toHaveBeenCalled();

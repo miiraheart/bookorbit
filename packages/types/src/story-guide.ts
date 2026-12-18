@@ -1,6 +1,5 @@
 import type { AiEffort, AiSlotEffort } from "./ai";
 import type { AiJobKind, AiJobModels, AiJobQuotaWait } from "./ai-jobs";
-import type { StoryGuidePendingImport, StoryGuidePrevious } from "./story-guide-sharing";
 
 /** The AI feature id story guides run under. */
 export const STORY_GUIDE_FEATURE = "story-guides";
@@ -42,11 +41,27 @@ export interface StoryGuideSource {
   title: string | null;
 }
 
+export interface StoryGuideCounts {
+  people: number;
+  places: number;
+  /** Everything that is neither a person, a group nor a place. */
+  terms: number;
+  ties: number;
+  /** Chapters with a summary. */
+  summaries: number;
+}
+
 export interface StoryGuideInfo {
   builtAt: string;
   /** Managers only. */
   models?: AiJobModels | null;
   coverage: number;
+  /**
+   * What the guide holds, as numbers and nothing more: no name, line or tie. Counted from the guide as
+   * built, without the fixes made for everyone. Absent from servers without `story-guide-counts`, and
+   * when the guide could not be read.
+   */
+  counts?: StoryGuideCounts;
   format: number;
   /** Built under other text or pipeline rules; Update is offered. */
   outdated: boolean;
@@ -57,8 +72,8 @@ export interface StoryGuideInfo {
   /**
    * On servers with `story-guide-copies`, when the guide was not built for this file's text: `copy`
    * when it came from another copy of the book here. Update and Rebuild then act on that copy's guide,
-   * and this one follows; without `source` they build this file's own. `import`, on servers with
-   * `story-guide-files`, when it came from a file: it cannot be updated, only rebuilt.
+   * and this one follows; without `source` they build this file's own. `import` identifies a guide
+   * brought in by an earlier server version. It can be rebuilt.
    */
   origin?: "copy" | "import";
   /** With `origin: "import"`: when it was imported. */
@@ -134,10 +149,6 @@ export interface StoryGuideStatus {
   updateEstimate?: StoryGuideEstimate;
   /** On servers with `story-guide-copies`, when there is no guide: answer with `POST .../story-guide/match`. */
   offer?: StoryGuideOffer;
-  /** Managers only, on servers with `story-guide-files`. */
-  previous?: StoryGuidePrevious;
-  /** Managers only, on servers with `story-guide-files`. */
-  pendingImport?: StoryGuidePendingImport;
 }
 
 export type StoryGuideBuildKind = AiJobKind;

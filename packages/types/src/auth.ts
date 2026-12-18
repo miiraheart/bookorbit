@@ -73,6 +73,8 @@ export interface UserSettings {
   timezone?: string;
   /** Written by the server when the Next Up queue is first used; ownership is checked on every read. */
   nextUpCollectionId?: number;
+  /** Show CAWPILE scoring beside the stars. Absent means off; turning it off keeps saved scores. */
+  cawpileRatings?: boolean;
 }
 
 export interface AuthUser {

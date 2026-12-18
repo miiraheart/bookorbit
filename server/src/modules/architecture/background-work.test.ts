@@ -9,7 +9,7 @@ import { JOB_TYPES } from '@bookorbit/types';
  * or is named below with the reason it has none.
  */
 
-/** Upstream housekeeping and internals, as shipped in v3.12.0. Not ours to change; nothing is added here for fork code. */
+/** Upstream housekeeping and internals, as shipped in v3.12.0 and v3.13.0. Not ours to change; nothing is added here for fork code. */
 const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
   'src/modules/ai/ai-budget.service.ts': 'budget counters',
   'src/modules/ai/ai-connection-test.service.ts': 'connection probes',
@@ -25,6 +25,8 @@ const UPSTREAM_WITHOUT_JOB: Record<string, string> = {
   'src/modules/reading-help/reading-help.controller.ts': 'stream keep-alive',
   'src/modules/reading-help/reading-help.service.ts': 'cleanup',
   'src/modules/seed/cleanup.service.ts': 'cleanup',
+  'src/modules/story-guides/copies/story-guide-copies.service.ts': 'wakes story guide copies, whose AI jobs show through the story guide job source',
+  'src/modules/story-guides/fixes/story-guide-fixes.service.ts': 'tombstone cleanup',
   'src/modules/upload/upload-session.service.ts': 'cleanup',
   'src/modules/user-statistics/user-statistics-aggregation.job.ts': 'statistics roll-up',
 };

@@ -25,6 +25,7 @@ import {
   FolderInput,
   FolderPlus,
   FolderCog,
+  Galaxy,
   Image,
   Layers,
   Lock,
@@ -40,7 +41,7 @@ import {
   TriangleAlert,
 } from '@lucide/vue'
 import { useBookStatus, STATUS_ICONS, STATUS_COLORS } from '../composables/useBookStatus'
-import type { ReadStatus } from '@bookorbit/types'
+import type { ReadStatus, UserBookStatus } from '@bookorbit/types'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -67,9 +68,11 @@ import BookCoverSurface from './BookCoverSurface.vue'
 import { fetchAuthors } from '@/features/author/api/author'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { bookSeriesKind, seriesLocation } from '@/features/series/lib/series-location'
 import { seriesNameWithPosition, seriesPositionToken } from '@/features/series/lib/series-unit-label'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { useLongPress } from '../composables/useLongPress'
+import { regenerateCover } from '../api/regenerate-cover'
 
 const { t } = useI18n()
 
@@ -87,6 +90,17 @@ const props = defineProps<{
   allowMoveToLibrary?: boolean
   /** The medium the surrounding grid shows, such as a series' Audiobooks group. */
   mediaKind?: ConcreteBookMediaKind | null
+  /** The grid names the book itself in the `caption` slot, as a magazine does with its issues, so the series position stays off the cover. */
+  ownCaption?: boolean
+  /** Leaves the cover bare at rest but for its progress: the badges a person turned on wait for the hover panel. */
+  quiet?: boolean
+}>()
+
+defineSlots<{
+  /** Below the cover. `open` is what a click on the card does, for a link to `to`. */
+  caption?: (card: { to: RouteLocationRaw; open: () => void }) => unknown
+  /** Under the badges at the top of the cover's end edge. */
+  badge?: () => unknown
 }>()
 
 type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
@@ -94,6 +108,8 @@ const emit = defineEmits<{
   action: [type: BookActionType]
   select: [event: MouseEvent]
   'update:book': [updated: BookCard]
+  /** The reader set another reading status from the card's menu, and the server has it. */
+  'status-change': [status: UserBookStatus]
 }>()
 
 const authorLine = computed(() => props.book.authors.join(', ') || null)
@@ -148,14 +164,16 @@ const reExtractingCover = ref(false)
 
 async function reExtractCover() {
   if (reExtractingCover.value) return
+  const bookId = props.book.id
+  const kind = mediaView.value?.kind
+  const medium = kind === 'audiobook' ? 'audio' : kind ? 'ebook' : undefined
   reExtractingCover.value = true
   try {
-    const res = await fetch(`/api/v1/books/${props.book.id}/re-extract-cover`, { method: 'POST' })
-    if (!res.ok) {
-      toast.error(t('book.coverRegeneration.failed'))
+    if (!(await regenerateCover(bookId, medium))) {
+      toast.error(t('book.coverRegeneration.noUsableCover'))
       return
     }
-    bumpVersion(props.book.id)
+    bumpVersion(bookId)
   } catch {
     toast.error(t('book.coverRegeneration.failed'))
   } finally {
@@ -194,7 +212,8 @@ function openSendDialog() {
   showSendDialog.value = true
 }
 
-const { cardOverlays, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
+const { cardOverlays: chosenOverlays, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
+const cardOverlays = computed(() => (props.quiet ? chosenOverlays.value.filter((overlay) => overlay === 'progress-bar') : chosenOverlays.value))
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const effectiveCoverAspectRatio = computed<CoverAspectRatio>(() => props.coverAspectRatio ?? injectedCoverAspectRatio.value)
 const showSendDialog = ref(false)
@@ -206,12 +225,16 @@ const publicRatingScore = computed(() => {
   const rating = props.book.publicRating?.rating
   return props.book.rating == null && rating != null && rating > 0 ? rating.toFixed(1) : null
 })
+const showPanelFormats = computed(() => chosenOverlays.value.includes('format') && hasFormatBadges.value)
 const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && (props.book.rating != null || publicRatingScore.value != null))
+/** Only where the server says the book has a guide, and the person turned the mark on: it is off by default. */
+const showStoryGuideMark = computed(() => cardOverlays.value.includes('story-guide') && props.book.hasStoryGuide === true && !isMissing.value)
 const showLockStatusPill = computed(() => cardOverlays.value.includes('lock-status') && !props.selectionMode && !isMissing.value)
 const metadataLocked = computed(() => props.book.hasMetadataLocks)
 
 const showSeriesPositionBadge = computed(
-  () => cardOverlays.value.includes('series-position') && props.book.seriesIndex != null && !props.selectionMode && !isMissing.value,
+  () =>
+    cardOverlays.value.includes('series-position') && !props.ownCaption && props.book.seriesIndex != null && !props.selectionMode && !isMissing.value,
 )
 const seriesPositionLabel = computed(() => {
   const index = props.book.seriesIndex
@@ -221,7 +244,7 @@ const seriesPositionLabel = computed(() => {
 /** Other editions this viewer can see stand behind the card; the pill says how many in all. */
 const editionCount = computed(() => cardEditionCount(props.book))
 const menuLabel = computed(() => t('book.card.moreActions', { title: props.book.title?.trim() || t('book.untitled') }))
-const showEditionsPill = computed(() => editionCount.value > 0 && !props.selectionMode && !isMissing.value)
+const showEditionsPill = computed(() => !props.quiet && editionCount.value > 0 && !props.selectionMode && !isMissing.value)
 
 const ratingColor = computed(() => {
   const r = Math.round(props.book.rating ?? 0)
@@ -269,8 +292,8 @@ function handleArtworkError() {
 }
 
 const detailsLocation = computed<RouteLocationRaw>(() => ({ name: 'book-detail', params: { bookId: props.book.id } }))
-const seriesLocation = computed<RouteLocationRaw | null>(() =>
-  props.book.seriesId == null ? null : { name: 'series-detail', params: { seriesId: props.book.seriesId }, query: { from: route.fullPath } },
+const seriesPageLocation = computed<RouteLocationRaw | null>(() =>
+  props.book.seriesId == null ? null : seriesLocation(props.book.seriesId, bookSeriesKind(props.book), { from: route.fullPath }),
 )
 
 function readerLocation(file: BookFileRef, mode?: 'peek'): RouteLocationRaw {
@@ -299,8 +322,8 @@ function openBookDetailsInNewTab() {
 }
 
 function openSeriesDetails() {
-  if (seriesLocation.value == null) return
-  void router.push(seriesLocation.value)
+  if (seriesPageLocation.value == null) return
+  void router.push(seriesPageLocation.value)
 }
 
 async function openAuthorDetails() {
@@ -524,7 +547,9 @@ const { stateOf: readAlongStateOf } = useReadAlongBookStates()
 const readAlongReady = computed(() => readAlongStateOf(props.book.id) === 'ready' || hasBuiltInReadAlong(ownFormatKeys.value))
 const seriesPositionTooltip = computed(() => {
   const name = props.book.seriesName?.trim()
-  return name ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex) : seriesPositionLabel.value
+  return name
+    ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex)
+    : seriesPositionLabel.value
 })
 const ratingTooltip = computed(() =>
   props.book.rating != null
@@ -536,7 +561,7 @@ async function handleSetStatus(status: ReadStatus) {
   const prev = localReadStatus.value
   localReadStatus.value = status
   try {
-    await setStatus(props.book.id, status)
+    emit('status-change', await setStatus(props.book.id, status))
   } catch {
     localReadStatus.value = prev
   }
@@ -595,7 +620,7 @@ const secondaryLabelText = computed(() => resolveBookLabel(gridCardSecondaryLabe
 
 function resolveLabelLocation(field: GridCardLabelField): RouteLocationRaw | null {
   if (field === 'book-title') return detailsLocation.value
-  if (field === 'series-title' || field === 'series-title-position') return seriesLocation.value
+  if (field === 'series-title' || field === 'series-title-position') return seriesPageLocation.value
   return null
 }
 
@@ -707,26 +732,47 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                 </span>
               </CardBadgeTip>
             </div>
+
+            <div v-if="$slots.badge && !selectionMode && !isMissing" class="flex transition-opacity duration-150" :class="restFadeClass">
+              <slot name="badge" />
+            </div>
           </div>
 
-          <!-- Bottom-left overlay: rating -->
+          <!-- Bottom-left overlay: rating, and the story guide mark beside it -->
           <div
-            v-if="showRatingOverlay && !selectionMode"
-            class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 bg-black/60 rounded-full px-1.5 py-0.5 pointer-events-none transition-opacity duration-150"
-            :class="restFadeClass"
+            v-if="(showRatingOverlay || showStoryGuideMark) && !selectionMode"
+            class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-1 pointer-events-none"
           >
-            <CardBadgeTip :label="ratingTooltip">
-            <span class="flex items-center gap-0.5">
-            <template v-if="book.rating != null">
-              <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-              <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
-            </template>
-            <template v-else>
-              <Star class="size-3 text-white/80" />
-              <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
-            </template>
-            </span>
-            </CardBadgeTip>
+            <div
+              v-if="showRatingOverlay"
+              class="flex items-center gap-0.5 bg-black/60 rounded-full px-1.5 py-0.5 transition-opacity duration-150"
+              :class="restFadeClass"
+            >
+              <CardBadgeTip :label="ratingTooltip">
+                <span class="flex items-center gap-0.5">
+                  <template v-if="book.rating != null">
+                    <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
+                    <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{
+                      formatNumber(book.ratingExact ?? book.rating ?? 0)
+                    }}</span>
+                  </template>
+                  <template v-else>
+                    <Star class="size-3 text-white/80" />
+                    <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
+                  </template>
+                </span>
+              </CardBadgeTip>
+            </div>
+            <div
+              v-if="showStoryGuideMark"
+              data-testid="card-story-guide"
+              class="flex items-center justify-center rounded-full bg-black/60 p-1 transition-opacity duration-150"
+              :class="restFadeClass"
+              role="img"
+              :aria-label="t('book.card.storyGuide')"
+            >
+              <Galaxy :size="12" class="text-white" aria-hidden="true" />
+            </div>
           </div>
 
           <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->
@@ -796,7 +842,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               :action="dockAction"
               :own-keys="ownFormatKeys"
               :linked="book.linked"
-              :show-formats="showFormatOverlay"
+              :show-formats="showPanelFormats"
               :title="showHoverTitle ? (book.title ?? '-') : null"
               :author="authorLine"
               :show-menu="!showBelowCoverLabelArea"
@@ -946,6 +992,8 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
         </div>
       </BookCoverSurface>
     </div>
+
+    <slot name="caption" :to="detailsLocation" :open="openBookDetails" />
 
     <!-- Below-cover label row (below-cover mode only) -->
     <div v-if="showBelowCoverLabelArea" class="grid-card-label" data-testid="grid-card-label">

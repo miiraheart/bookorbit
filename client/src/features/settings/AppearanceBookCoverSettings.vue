@@ -19,15 +19,8 @@ import { useCoverSearchPreferences } from '@/features/book/composables/useCoverS
 
 const { t } = useI18n()
 
-const {
-  cardOverlays,
-  bookSpineOverlay,
-  showSpineOnComics,
-  bookShadowStrength,
-  bookCoverDisplayMode,
-  bookDetailCoverTint,
-  placeholderCoverStyle,
-} = useDisplaySettings()
+const { cardOverlays, bookSpineOverlay, showSpineOnComics, bookShadowStrength, bookCoverDisplayMode, bookDetailCoverTint, placeholderCoverStyle } =
+  useDisplaySettings()
 const {
   defaultProvider: defaultCoverSearchProvider,
   isLoading: isCoverSearchPreferenceLoading,
@@ -157,10 +150,12 @@ const overlayOptions = computed<{ key: CardOverlayKey; label: string; hint: stri
     label: t('settings.appearance.bookCovers.overlays.lockStatus.label'),
     hint: t('settings.appearance.bookCovers.overlays.lockStatus.hint'),
   },
+  {
+    key: 'story-guide',
+    label: t('settings.appearance.bookCovers.overlays.storyGuide.label'),
+    hint: t('settings.appearance.bookCovers.overlays.storyGuide.hint'),
+  },
 ])
-
-// One book in three formats, so every style has something to fold; sample data like the placeholder books.
-
 
 const bookSpineOptions = computed<{ id: BookSpineOverlay; label: string; hint: string }[]>(() => [
   {
@@ -234,7 +229,6 @@ function toggleOverlay(key: CardOverlayKey) {
   if (idx === -1) cardOverlays.value = [...cardOverlays.value, key]
   else cardOverlays.value = cardOverlays.value.filter((k) => k !== key)
 }
-
 
 function setBookSpineOverlay(mode: BookSpineOverlay) {
   bookSpineOverlay.value = mode

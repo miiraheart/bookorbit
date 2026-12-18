@@ -48,7 +48,7 @@ import { LibraryService } from '../../library/library.service';
 import { UploadValidatorService } from '../../upload/upload-validator.service';
 import { authorSurnames, sameWorkTitle, workTitleKey } from '../../work-match/work-match-keys';
 import { BookRequestGateway } from '../book-request.gateway';
-import { BookRequestNotifier } from '../book-request-notifier.service';
+import { BookRequestNotifier, requestLink } from '../book-request-notifier.service';
 import { BookRequestRepository } from '../book-request.repository';
 import { BookRequestDownloadRepository } from './book-request-download.repository';
 import { RequestAutomationSettingsService } from './request-automation-settings.service';
@@ -207,12 +207,15 @@ export class RequestVerificationService implements OnModuleInit {
     this.logger.log(
       `[book_request.verify] [end] requestId=${request.id} dockFileId=${fileId} holdForReview=true - held for the review the sender asked for`,
     );
-    await this.fulfillment.holdForReview(download, request, HELD_ON_REQUEST_REASON);
+    await this.fulfillment.holdForReview(download, request, HELD_ON_REQUEST_REASON, { notice: { reviewCode: 'held_on_request' } });
   }
 
   private async finalize(download: BookRequestDownloadRow, request: BookRequestRow, file: BookDockFileRow): Promise<void> {
     const filed = await this.fileIntoLibrary(download, request, file);
-    if (!filed.ok) await this.fulfillment.holdForReview(download, request, filed.reason);
+    if (!filed.ok) {
+      const extra = filed.code ? { notice: { reviewCode: filed.code } } : {};
+      await this.fulfillment.holdForReview(download, request, filed.reason, extra);
+    }
   }
 
   /**
@@ -224,7 +227,7 @@ export class RequestVerificationService implements OnModuleInit {
     download: BookRequestDownloadRow,
     request: BookRequestRow,
     file: BookDockFileRow,
-  ): Promise<{ ok: true; bookId: number | null } | { ok: false; reason: string }> {
+  ): Promise<{ ok: true; bookId: number | null } | { ok: false; reason: string; code?: 'no_destination_folder' }> {
     // The two halves of a pair can finish within moments of each other. Filed side by side, each
     // would find the other not yet landed and both would become books of their own; one after the
     // other, the second finds the first's book and joins it.
@@ -239,15 +242,16 @@ export class RequestVerificationService implements OnModuleInit {
     download: BookRequestDownloadRow,
     request: BookRequestRow,
     file: BookDockFileRow,
-  ): Promise<{ ok: true; bookId: number | null } | { ok: false; reason: string }> {
+  ): Promise<{ ok: true; bookId: number | null } | { ok: false; reason: string; code?: 'no_destination_folder' }> {
     const join = await this.companions.resolveJoin(request, file.fileName);
     const fallback = join ? null : await this.resolvePinnedFormatFallback(request, file.fileName);
     const libraryId = join?.libraryId ?? fallback?.libraryId ?? request.targetLibraryId;
 
-    // A request with no folder still has a library; take its first folder rather than falling
-    // through to the Book Dock's global default, which is usually unset and never the point here.
-    const folderId = join?.folderId ?? fallback?.folderId ?? request.targetFolderId ?? (await this.resolveFolder(libraryId));
-    if (folderId === null) return { ok: false, reason: 'the destination library has no folder to file the book into' };
+    // A request with no folder still has a library; take the instance default's folder when that is
+    // this library, and its first folder otherwise, rather than falling through to the Book Dock's
+    // global default, which is usually unset and never the point here.
+    const folderId = join?.folderId ?? fallback?.folderId ?? request.targetFolderId ?? (await this.resolveFolder(libraryId, request.mediaKind));
+    if (folderId === null) return { ok: false, reason: 'the destination library has no folder to file the book into', code: 'no_destination_folder' };
 
     // The book the request was made from, whose edition the lookup may have found instead of the file's.
     const sourceBookId = request.sourceBookId ?? request.targetBookId ?? null;
@@ -300,7 +304,7 @@ export class RequestVerificationService implements OnModuleInit {
     await this.notifier.notifyBookAvailable(request.id, result.bookId ?? null, {
       title: 'Your requested book is available',
       message: `"${request.title}" is ready`,
-      meta: { requestId: request.id, bookId: result.bookId ?? null },
+      meta: { requestId: request.id, bookId: result.bookId ?? null, bookTitle: request.title },
     });
     if (result.bookId != null) await this.companions.handOn(request, result.bookId);
     if (result.bookId != null && !join)
@@ -374,7 +378,7 @@ export class RequestVerificationService implements OnModuleInit {
     const { request, download, fileId } = await this.loadHeld(requestId);
 
     const row = fileId === null ? undefined : await this.dockRepo.findById(fileId);
-    const canFile = (request.targetFolderId ?? (await this.resolveFolder(request.targetLibraryId))) !== null;
+    const canFile = (request.targetFolderId ?? (await this.resolveFolder(request.targetLibraryId, request.mediaKind))) !== null;
 
     const heldOnRequest = download?.holdForReview ?? false;
     const heldAsSecondCopy = download?.errorMessage?.endsWith(SECOND_COPY_REASON) ?? false;
@@ -611,7 +615,7 @@ export class RequestVerificationService implements OnModuleInit {
       await this.notifier.notifyBookAvailable(request.id, bookId, {
         title: 'Your requested book is available',
         message: `"${request.title}" is ready`,
-        meta: { requestId: request.id, bookId },
+        meta: { requestId: request.id, bookId, bookTitle: request.title },
       });
       await this.companions.handOn(request, bookId);
       await this.pairing.pairImported(request, bookId, importedFileNames(download, null));
@@ -660,8 +664,8 @@ export class RequestVerificationService implements OnModuleInit {
     await this.notifier.notifyResponsible(request, NotificationType.BookRequestFailed, {
       title: 'Book request import discarded',
       message: `"${request.title}": ${HELD_IMPORT_DISCARDED_REASON}`,
-      actionUrl: '/requests',
-      meta: { requestId: request.id, downloadId, dockFileId: fileId },
+      actionUrl: requestLink(request.id, request.selfServe),
+      meta: { requestId: request.id, downloadId, dockFileId: fileId, bookTitle: request.title, discarded: true },
     });
   }
 
@@ -686,12 +690,13 @@ export class RequestVerificationService implements OnModuleInit {
 
   /** The file stays in the dock, so an approver can look at it and file it by hand. */
   private async holdForReview(download: BookRequestDownloadRow, request: BookRequestRow, outcome: VerificationOutcome): Promise<void> {
-    await this.fulfillment.holdForReview(download, request, outcome.reason);
+    await this.fulfillment.holdForReview(download, request, outcome.reason, { notice: { reviewCode: outcome.code } });
   }
 
-  private async resolveFolder(libraryId: number | null): Promise<number | null> {
+  private async resolveFolder(libraryId: number | null, mediaKind: string): Promise<number | null> {
     if (libraryId === null) return null;
-    return this.requests.findFirstFolderId(libraryId);
+    const preferred = isBookRequestMediaKind(mediaKind) ? await this.settings.defaultFolderIn(mediaKind, libraryId) : null;
+    return preferred ?? (await this.requests.findFirstFolderId(libraryId));
   }
 }
 

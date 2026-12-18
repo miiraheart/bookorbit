@@ -172,8 +172,9 @@ export function buildVolumeLadder(params: {
   bookCount: number;
   expectedBookCount: number | null;
   expectedBookCountSource: string | null;
+  slotLimit?: number;
 }): SeriesLadder {
-  const { members, bookCount, expectedBookCount, expectedBookCountSource } = params;
+  const { members, bookCount, expectedBookCount, expectedBookCountSource, slotLimit = SERIES_VOLUME_SLOT_LIMIT } = params;
 
   if (members.length === 0) {
     return { volumes: [], truncated: params.truncated, gaps: [], chapterGaps: [], chapterGapPositions: [], next: null, counts: null };
@@ -191,7 +192,7 @@ export function buildVolumeLadder(params: {
   const volumes: SeriesVolumeSlot[] = [];
   let truncated = false;
   const push = (slot: SeriesVolumeSlot): boolean => {
-    if (volumes.length >= SERIES_VOLUME_SLOT_LIMIT) {
+    if (volumes.length >= slotLimit) {
       truncated = true;
       return false;
     }

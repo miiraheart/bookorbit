@@ -1,18 +1,18 @@
 {
-  "totalRoutes": 823,
+  "totalRoutes": 818,
   "byPermission": {
-    "(none)": 305,
+    "(none)": 308,
     "Permission.ManageMetadataConfig": 54,
     "Permission.EmailSend": 34,
-    "Permission.LibraryEditMetadata": 69,
+    "Permission.LibraryEditMetadata": 71,
     "Permission.BookDockAccess": 19,
-    "Permission.ManageAppSettings": 95,
+    "Permission.ManageAppSettings": 96,
     "Permission.ManageLibraries": 36,
     "Permission.ManageUsers": 23,
     "Permission.ManageEmail": 8,
     "Permission.KoboSync": 13,
     "Permission.NotificationAccess": 10,
-    "Permission.DemoRestricted": 22,
+    "Permission.DemoRestricted": 25,
     "Permission.KoreaderSync": 11,
     "Permission.OpdsAccess": 4,
     "Permission.ViewAuditLog": 4,
@@ -28,10 +28,10 @@
     "Permission.BookRequestAccess": 39,
     "Permission.ManageBookRequests": 31,
     "Permission.BookRequestSelfFulfill": 19,
-    "Permission.LibraryGenerateReadAloud": 15,
+    "Permission.LibraryGenerateReadAloud": 16,
     "Permission.LibraryMergeBooks": 15,
     "Permission.ApiKeys": 2,
-    "Permission.LibraryGenerateStoryGuide": 26
+    "Permission.LibraryGenerateStoryGuide": 14
   },
   "byLibraryAccess": {
     "'viewer'": 6,

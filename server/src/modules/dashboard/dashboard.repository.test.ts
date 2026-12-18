@@ -273,7 +273,7 @@ describe('DashboardRepository', () => {
     expect(db.select).toHaveBeenCalledTimes(1);
     expect(db.execute).toHaveBeenCalledTimes(1);
     expect(query.params).toEqual(expect.arrayContaining(['reading', 'rereading', 'on_hold', 'read', 'skimmed', 'abandoned']));
-    // The forward and wrap probes each carry the progress, status and series subqueries, and every
+    // The forward and wrap probes each carry the progress, status, magazine and series subqueries, and every
     // one must reach PostgreSQL with its OFFSET 0 or it is flattened into a rescanning anti-join.
     expect(queryText).toMatch(
       /not exists \( select 1 from "reading_progress" where "reading_progress"\."book_file_id" = "books"\."primary_file_id" and .*? offset 0 \)/,
@@ -281,7 +281,10 @@ describe('DashboardRepository', () => {
     expect(queryText).toMatch(
       /not exists \( select 1 from "user_book_status" where "user_book_status"\."book_id" = "books"\."id" and .*? offset 0 \)/,
     );
-    expect(queryText.match(/offset 0/g)).toHaveLength(14);
+    expect(queryText).toMatch(
+      /case when exists \( select 1 from "book_metadata" issue_metadata inner join "book_series" issue_series on issue_series\.id = issue_metadata\.series_id where issue_metadata\.book_id = "books"\."id" and issue_series\.kind = 'periodical' offset 0 \) then false else not exists \( select 1 from "book_metadata" candidate_metadata .*? offset 0 \) end/,
+    );
+    expect(queryText.match(/offset 0/g)).toHaveLength(18);
     expect(queryText).toContain(
       'inner join "book_links" other_link on other_link.group_id = own_link.group_id and other_link.book_id < own_link.book_id',
     );
