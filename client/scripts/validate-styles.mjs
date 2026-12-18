@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { installedPaletteNames, palettePattern, paletteUtilities } from './palette-colours.mjs'
+import { rawStyleValues } from './raw-styles.mjs'
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url))
 const sourceDirectory = path.join(clientRoot, 'src')
@@ -73,6 +74,14 @@ const PALETTE_COLOUR_PATTERN = palettePattern(await installedPaletteNames(client
 const paletteBaseline = JSON.parse(await readFile(path.join(clientRoot, 'scripts/palette-colour-baseline.json'), 'utf8')).files
 const unseenPaletteFiles = new Set(Object.keys(paletteBaseline))
 
+/**
+ * Raw colours (hex, rgb(), oklch() ... outside the theme folder) and one-off spacing and radius (gap-[3px],
+ * rounded-[7px]) skip the tokens the same way. raw-style-baseline.json keeps today's per file (made by
+ * raw-style-baseline.mjs); each may only become rarer, and a file not listed may have none.
+ */
+const rawBaseline = JSON.parse(await readFile(path.join(clientRoot, 'scripts/raw-style-baseline.json'), 'utf8')).files
+const unseenRawFiles = new Set(Object.keys(rawBaseline))
+
 async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
   const files = await Promise.all(
@@ -131,6 +140,23 @@ for (const file of await sourceFiles(sourceDirectory)) {
     }
   }
 
+  const rawFound = rawStyleValues(source, relativePath)
+  const rawAllowed = rawBaseline[relativePath] ?? {}
+  unseenRawFiles.delete(relativePath)
+  for (const value of new Set([...Object.keys(rawFound), ...Object.keys(rawAllowed)])) {
+    const found = rawFound[value] ?? 0
+    const allowed = rawAllowed[value] ?? 0
+    if (found > allowed) {
+      errors.push(
+        `${relativePath}: ${value} - use a theme token for colour, the spacing scale (gap-1, p-3 ...) or a radius token (rounded-md ...), not a raw value.`,
+      )
+    } else if (found < allowed) {
+      errors.push(
+        `${relativePath}: ${value} now appears ${found} times, fewer than its ${allowed} in raw-style-baseline.json. Lower the entry (remove it at 0).`,
+      )
+    }
+  }
+
   for (const [index, line] of lines.entries()) {
     for (const match of line.matchAll(LEGACY_SETTINGS_BUTTON_PATTERN)) {
       errors.push(`${relativePath}:${index + 1}: ${match[0]} - use the shared Button component and its variants.`)
@@ -152,6 +178,10 @@ for (const stalePath of unseenPaletteFiles) {
   errors.push(`${stalePath}: listed in palette-colour-baseline.json but no longer exists. Remove the entry.`)
 }
 
+for (const stalePath of unseenRawFiles) {
+  errors.push(`${stalePath}: listed in raw-style-baseline.json but no longer exists. Remove the entry.`)
+}
+
 for (const stalePath of unusedAllowances) {
   errors.push(`${stalePath}: listed in the validate-styles allowlist but no longer has faded text. Remove the entry.`)
 }
@@ -160,4 +190,4 @@ if (errors.length > 0) {
   throw new Error(`Style validation failed:\n${errors.join('\n')}`)
 }
 
-console.log('Validated style tokens, palette colours, modal backdrops and shared settings buttons')
+console.log('Validated style tokens, palette colours, raw colours, spacing and radius, modal backdrops and shared settings buttons')
