@@ -21,27 +21,23 @@ export function usePairCandidates(bookId: Ref<number | null>) {
 
   let generation = 0
 
-  /** True when this answer is the one shown: false for a failure or one a newer load or a reset overtook. */
-  async function load(): Promise<boolean> {
+  async function load(): Promise<void> {
     const id = bookId.value
-    if (id === null) return false
+    if (id === null) return
     const current = ++generation
     loading.value = true
     error.value = null
     try {
       const next = await fetchCandidates(id, { q: query.value.trim() || undefined, showDismissed: true })
-      if (current !== generation) return false
-      result.value = next
-      return true
+      if (current === generation) result.value = next
     } catch (reason) {
       if (current === generation) error.value = errorMessage(reason, 'tools.readAlong.errors.candidates')
-      return false
     } finally {
       if (current === generation) loading.value = false
     }
   }
 
-  function search(next: string): Promise<boolean> {
+  function search(next: string): Promise<void> {
     query.value = next
     return load()
   }

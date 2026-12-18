@@ -194,6 +194,24 @@ describe('PairEbookSheet', () => {
     expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('drops a search typed just before closing, so the next opening starts on the stored pair with no filter', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok', candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+    await wrapper.get('[data-testid="pair-search"]').setValue('other')
+    await wrapper.setProps({ open: false })
+    let reopened!: (value: ReturnType<typeof candidates>) => void
+    api.fetchCandidates.mockReturnValueOnce(new Promise((resolve) => (reopened = resolve)))
+    await wrapper.setProps({ open: true })
+
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    reopened(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok', candidates: [candidate(), other()] }))
+    await flushPromises()
+
+    expect(api.fetchCandidates).toHaveBeenLastCalledWith(2238, { q: undefined, showDismissed: true })
+    expect((wrapper.get('[data-testid="pair-language"]').element as HTMLSelectElement).value).toBe('fr')
+    expect((wrapper.get('[data-testid="pair-candidate-select-11728"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
   it('names the new ebook in the header once a change leaves a read-along to rebuild, and drops that notice on unpair', async () => {
     api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', candidates: [candidate(), other()] }))
     api.pairEbook.mockResolvedValue({ pair: pair({ ebookBookId: 2699, ebookFileId: 12218 }), readAlongStale: true })
