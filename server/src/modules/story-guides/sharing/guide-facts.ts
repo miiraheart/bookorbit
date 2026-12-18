@@ -1,5 +1,6 @@
 import type { StoryGuideAnchor, StoryGuideComparedPerson, StoryGuideFacts, StoryGuidePayloadV1 } from '@bookorbit/types';
 
+import { nameAt } from '../guide-names';
 import { storyGuideKey } from '../pipeline/assemble-step';
 import type { GuideBody, GuideEntity, GuideLine } from '../print/guide-body';
 
@@ -56,12 +57,6 @@ export function sectionReached(percent: number, sections: readonly { s: number; 
 function saidBy(entity: GuideEntity<StoryGuideAnchor>, section: number): string | null {
   const last = (lines: readonly GuideLine<StoryGuideAnchor>[] | undefined) => lines?.filter((line) => line.through.s <= section).at(-1)?.text;
   return last(entity.profiles) ?? last(entity.lines) ?? null;
-}
-
-/** The name somebody goes by, unless the book only gives it later: then the last one it has given. Null before any. */
-function nameAt(entity: GuideEntity<StoryGuideAnchor>, known: readonly string[]): string | null {
-  const key = storyGuideKey(entity.name);
-  return known.some((name) => storyGuideKey(name) === key) ? entity.name : (known.at(-1) ?? null);
 }
 
 /**

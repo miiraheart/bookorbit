@@ -13,6 +13,7 @@ import { useBookDetail } from '../composables/useBookDetail'
 import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { useCoverVersions } from '../composables/useCoverVersions'
 import BookFormatChip from './BookFormatChip.vue'
+import CompanionEntry from '@/features/companion/components/CompanionEntry.vue'
 import { bookFormatEntries, fileFormatKey } from '../lib/book-formats'
 import { displayPublishedDate } from '../lib/published-date'
 import { FORMAT_TO_GROUP, getPrimaryBookFile, isComicFormat } from '@bookorbit/types'
@@ -161,6 +162,10 @@ function editMetadata() {
 function openDetails() {
   if (!detail.value) return
   router.push({ name: 'book-detail', params: { bookId: detail.value.id } })
+  emit('update:open', false)
+}
+
+function handleCompanionOpen() {
   emit('update:open', false)
 }
 
@@ -347,6 +352,8 @@ function handleDelete() {
                   </span>
                 </div>
               </div>
+
+              <CompanionEntry :book-id="detail.id" @open="handleCompanionOpen" />
 
               <!-- ISBN -->
               <dl v-if="detail.isbn13 || detail.isbn10" class="grid grid-cols-1 gap-y-2 border-t pt-4">

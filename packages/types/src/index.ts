@@ -129,6 +129,7 @@ export * from "./story-guide-payload";
 export * from "./story-guide-sharing";
 export * from "./story-guide";
 export * from "./story-guide-fixes";
+export * from "./story-companion";
 export * from "./setup-overview";
 export * from "./goodreads";
 export * from "./author-works";
