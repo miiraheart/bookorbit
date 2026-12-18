@@ -354,6 +354,27 @@ describe('foliate MediaOverlay engine: skipping by seconds', () => {
     expect(events.state.at(-1)).toBe('ended')
     expect(events.progress.at(-1)).toMatchObject({ sectionIndex: 1, position: expect.closeTo(4.9), duration: expect.closeTo(4.9) })
   })
+
+  it('goes on from the exact time a failed skip aimed at, not its word, on the next skip', async () => {
+    const { overlay, loadBlob } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [10, 10]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [30, 30]) },
+    ])
+    let offline = true
+    loadBlob.mockImplementation(async (src) => (offline && src === 'OPS/b.mp4' ? (null as unknown as Blob) : new Blob([src])))
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5.2)
+    overlay.pause()
+
+    await overlay.seekBy(10)
+    offline = false
+    await overlay.seekBy(10)
+    audio().loaded()
+
+    // The failed skip aimed at 5.3 s of c2 (inside the word starting at 5.0 s): the next one lands at 15.3 s.
+    expect(audio().currentTime).toBeCloseTo(15.3)
+  })
 })
 
 describe('foliate MediaOverlay engine: whether a section narrates a place', () => {

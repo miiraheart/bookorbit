@@ -100,4 +100,18 @@ describe('useMediaOverlay: 10 s skips and moves to a tapped place', () => {
     expect(otherPause).toHaveBeenCalledOnce()
     releaseAudioFocusOwner('tts')
   })
+
+  it('clears a load error once a later move reaches its place, even while paused', () => {
+    const mo = makeFakeMediaOverlay()
+    const player = useMediaOverlay()
+    player.start(mo, vi.fn<() => void>(), book)
+    player.pause()
+
+    mo.dispatchEvent(new CustomEvent('error', { detail: { code: 'load' } }))
+    expect(player.errorCode.value).toBe('load')
+
+    mo.dispatchEvent(new CustomEvent('highlight', { detail: { text: 'c.xhtml#w3', sentence: null, sectionIndex: 1 } }))
+    expect(player.errorCode.value).toBeNull()
+    expect(player.isPlaying.value).toBe(false)
+  })
 })

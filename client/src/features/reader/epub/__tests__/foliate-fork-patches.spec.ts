@@ -27,6 +27,11 @@ const PATCHES: Patch[] = [
     marker: 'the SMIL `narrates` read last, reused when the tap',
     anchors: ['#probed = null', 'if (this.#probed?.item === item) return this.#probed.entries'],
   },
+  {
+    file: 'epub.js',
+    marker: 'the exact time the last skip aimed at, kept even when',
+    anchors: ['#aimed = null', 'this.#aimed = at === null ? null : { sectionIndex: this.#sectionIndex, audioIndex, at }'],
+  },
   { file: 'epub.js', marker: 'parsing is separate from assigning, so the next', anchors: ['async #parseSMIL(item) {'] },
   { file: 'epub.js', marker: 'only the `<seq>` a par sits in directly, nested', anchors: ['const sentenceOf = ($par) => {'] },
   { file: 'epub.js', marker: 'the SMIL of a section, read (or reused) without', anchors: ['async #sectionEntries(section, playbackId) {'] },

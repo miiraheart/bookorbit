@@ -506,6 +506,9 @@ class MediaOverlay extends EventTarget {
   #moveEpoch = 0
   // BookOrbit: the SMIL `narrates` read last, reused when the tap it answered then moves narration.
   #probed = null
+  // BookOrbit: the exact time the last skip aimed at, kept even when its audio could not load, so the
+  // next skip goes on from it rather than from the start of its word. Any other move clears it.
+  #aimed = null
   #frame = null
   #reported = null
   constructor(book, loadXML) {
@@ -855,6 +858,7 @@ class MediaOverlay extends EventTarget {
       this.#unhighlight()
       this.#audioIndex = audioIndex
       this.#itemIndex = itemIndex
+      this.#aimed = at === null ? null : { sectionIndex: this.#sectionIndex, audioIndex, at }
       const entry = this.#activeAudio
       const item = this.#activeItem
       if (!entry?.src || !item) return await this.#nextSection(playbackId)
@@ -1245,7 +1249,9 @@ class MediaOverlay extends EventTarget {
     for (let i = 0; i < audioIndex; i++) position += spans[i]
     if (audioIndex !== this.#audioIndex) return position + spans[audioIndex]
     const entry = entries[audioIndex]
-    const time = entry.src === this.#source && this.#audio ? (this.#pendingSeek ?? this.#audio.currentTime) : (this.#activeItem?.begin ?? entry.begin)
+    const aimed = this.#aimed?.sectionIndex === this.#sectionIndex && this.#aimed.audioIndex === audioIndex ? this.#aimed.at : null
+    const time =
+      entry.src === this.#source && this.#audio ? (this.#pendingSeek ?? this.#audio.currentTime) : (aimed ?? this.#activeItem?.begin ?? entry.begin)
     return position + Math.min(spans[audioIndex], Math.max(0, time - entry.begin))
   }
   // The file, the item and the time of the file for a position in the chapter, picking the item the
