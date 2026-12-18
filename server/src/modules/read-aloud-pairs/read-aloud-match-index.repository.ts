@@ -124,6 +124,16 @@ export class ReadAloudMatchIndexRepository {
     return result.rows;
   }
 
+  /** The library of each of these books. */
+  async libraryIdsOf(bookIds: readonly number[]): Promise<Map<number, number>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: books.id, libraryId: books.libraryId })
+      .from(books)
+      .where(inArray(books.id, [...new Set(bookIds)]));
+    return new Map(rows.map((row) => [row.id, row.libraryId]));
+  }
+
   /** Which of these few books this user may open in these libraries, content filters included. */
   async visibleAmong(user: RequestUser, libraryIds: number[], bookIds: readonly number[]): Promise<Set<number>> {
     if (libraryIds.length === 0 || bookIds.length === 0) return new Set();

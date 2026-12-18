@@ -12,6 +12,7 @@ import { evaluateReadAlong } from './read-aloud-pair-evaluate';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 import { buildReadAlongBookStates, readAlongStatesForUser } from './read-along-book-states.builder';
 import { ReadAlongBookStatesRepository } from './read-along-book-states.repository';
+import type { ReadAlongBookStatesSnapshot } from './read-along-book-states.store';
 
 export const READ_ALONG_BOOK_STATES_BOOT_DELAY_MS = 30_000;
 
@@ -68,20 +69,22 @@ export class ReadAlongBookStatesService implements OnApplicationBootstrap, OnMod
     if (this.running) await this.running;
     const [libraryIds, editableIds] = await Promise.all([this.libraries.findAccessibleLibraryIds(user), this.libraries.findEditableLibraryIds(user)]);
     const [snapshot, visible] = await Promise.all([this.store.read(), this.files.visibleBookIds(user, libraryIds)]);
-    const states = readAlongStatesForUser(snapshot, visible);
-    return this.offerablePairs(states, new Set(editableIds));
+    const editable = await this.editableAudiobooks(snapshot, visible, new Set(editableIds));
+    return readAlongStatesForUser(snapshot, visible, (audiobookId) => editable.has(audiobookId));
   }
 
-  /** A book is offered for pairing only with an audiobook whose library this user may edit, as pairing needs. */
-  private async offerablePairs(states: ReadAlongBookStatesResponse, editableIds: ReadonlySet<number>): Promise<ReadAlongBookStatesResponse> {
-    const entries = Object.entries(states.pairWith);
-    if (entries.length === 0) return states;
-    const view = await this.index.forAll();
-    const editable = (audiobookId: number) => {
-      const libraryId = view.findAudio(audiobookId)?.libraryId;
-      return libraryId !== undefined && editableIds.has(libraryId);
-    };
-    return { ...states, pairWith: Object.fromEntries(entries.filter(([, audiobookId]) => editable(audiobookId))) };
+  /** The suggested audiobooks this user may pair, read from their libraries alone: pairing needs edit access. */
+  private async editableAudiobooks(
+    snapshot: ReadAlongBookStatesSnapshot | null,
+    visible: ReadonlySet<number>,
+    editableIds: ReadonlySet<number>,
+  ): Promise<Set<number>> {
+    const suggested = [
+      ...new Set((snapshot?.suggestions ?? []).filter(([audio, ebook]) => visible.has(audio) && visible.has(ebook)).map(([audio]) => audio)),
+    ];
+    if (suggested.length === 0) return new Set();
+    const libraries = await this.files.libraryIdsOf(suggested);
+    return new Set(suggested.filter((id) => editableIds.has(libraries.get(id) ?? -1)));
   }
 
   private async drain(): Promise<void> {

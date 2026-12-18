@@ -30,6 +30,9 @@ function setup(options: { visible?: number[]; editable?: number[] } = {}) {
     findNarratedBookIds: vi.fn(() => Promise.resolve([] as number[])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map<number, string>())),
     visibleBookIds: vi.fn(() => Promise.resolve(new Set(options.visible ?? ROWS.map((row) => row.id)))),
+    libraryIdsOf: vi.fn((ids: readonly number[]) =>
+      Promise.resolve(new Map(ids.flatMap((id) => ROWS.filter((row) => row.id === id).map((row) => [id, row.library_id] as const)))),
+    ),
   };
   const saved: { value: ReadAlongBookStatesSnapshot | null } = { value: null };
   const states = {
@@ -118,6 +121,15 @@ describe('ReadAlongBookStatesService', () => {
     const result = await viewer.service.forUser(EDITOR);
     expect(result.pairWith).toEqual({});
     expect(Object.values(result.states)).toContain('pairable');
+  });
+
+  it('reads the libraries of the suggested audiobooks only, never the whole library index, to answer a person', async () => {
+    const { service, index, files } = setup();
+    await service.refresh();
+    index.forAll.mockClear();
+    await service.forUser(EDITOR);
+    expect(index.forAll).not.toHaveBeenCalled();
+    expect(files.libraryIdsOf).toHaveBeenCalledWith([2238]);
   });
 
   it('refreshes after boot and on every pair write, without blocking startup', () => {
