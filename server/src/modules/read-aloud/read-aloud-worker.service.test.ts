@@ -6,6 +6,7 @@ import { Logger } from '@nestjs/common';
 import type { ReadAloudWorkerEvent, ReadAloudWorkerJob } from '@bookorbit/types';
 
 import { GeneratedFileError } from '../upload/generated-book-file.service';
+import { workHoldStub } from '../work-hold/testing/work-hold-stub';
 import { ReadAloudJobError } from './read-aloud-errors';
 import { READ_ALOUD_MAX_ATTEMPTS, READ_ALOUD_MAX_RESUBMITS } from './read-aloud.constants';
 import { ReadAloudWorkerService } from './read-aloud-worker.service';
@@ -75,6 +76,7 @@ function setup() {
   const workspace = { ensure: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined) };
   const activity = { record: vi.fn().mockResolvedValue(undefined), recordWorkerEvents: vi.fn().mockResolvedValue(undefined) };
   const notifier = { pushUpdate: vi.fn().mockResolvedValue(undefined), notify: vi.fn().mockResolvedValue(undefined) };
+  const hold = workHoldStub();
   const service = new ReadAloudWorkerService(
     { maxOutputBytes: 1e9 } as never,
     jobs as never,
@@ -84,9 +86,10 @@ function setup() {
     workspace as never,
     activity as never,
     notifier as never,
+    hold as never,
   );
   const run = () => (service as unknown as { process(job: unknown, device: string): Promise<void> }).process(claimed, 'cpu');
-  return { service, run, jobs, worker, readAloud, publisher, workspace, activity, notifier };
+  return { service, run, jobs, worker, readAloud, publisher, workspace, activity, notifier, hold };
 }
 
 async function drive(promise: Promise<unknown>, stepMs = 2_000, maxSteps = 5_000): Promise<void> {
@@ -604,6 +607,61 @@ describe('ReadAloudWorkerService', () => {
 
       expect(t.worker.cancel).not.toHaveBeenCalled();
       expect(t.jobs.claimNext).toHaveBeenCalled();
+    });
+  });
+
+  describe('while work is held for a deploy', () => {
+    const RUNNING = '00000000-0000-4000-8000-0000000000aa';
+
+    it('claims no new job', async () => {
+      const t = setup();
+      t.hold.held = true;
+      await t.service.tick();
+
+      expect(t.jobs.claimNext).not.toHaveBeenCalled();
+      expect(t.service.currentJobId).toBeNull();
+    });
+
+    it('still takes back the job the worker is already running', async () => {
+      const t = setup();
+      t.hold.held = true;
+      t.worker.healthState.mockResolvedValue(okHealth({ activeJobId: RUNNING }));
+      t.jobs.findById.mockResolvedValue(jobRow({ id: RUNNING, status: 'queued' }));
+      t.jobs.claimQueued.mockResolvedValue(null);
+      await t.service.tick();
+
+      expect(t.jobs.claimQueued).toHaveBeenCalledWith(RUNNING, { adopt: true });
+      expect(t.jobs.claimNext).not.toHaveBeenCalled();
+    });
+
+    it('claims nothing when the busy job was only in a stale health answer', async () => {
+      const t = setup();
+      t.hold.held = true;
+      t.worker.healthState.mockResolvedValueOnce(okHealth({ activeJobId: RUNNING })).mockResolvedValue(okHealth());
+      t.jobs.findById.mockResolvedValue(jobRow({ id: RUNNING, status: 'completed' }));
+      await t.service.tick();
+
+      expect(t.jobs.claimNext).not.toHaveBeenCalled();
+    });
+
+    it('lets a job already running finish and publish', async () => {
+      const t = setup();
+      t.hold.held = true;
+      t.worker.status.mockResolvedValue(workerJob({ status: 'completed', stage: 'validating', progress: 100, events: [] }));
+      await drive(t.run());
+
+      expect(t.publisher.publish).toHaveBeenCalled();
+      expect(t.jobs.complete).toHaveBeenCalled();
+    });
+
+    it('claims again once the hold is gone', async () => {
+      const t = setup();
+      t.hold.held = true;
+      await t.service.tick();
+      t.hold.held = false;
+      await t.service.tick();
+
+      expect(t.jobs.claimNext).toHaveBeenCalledTimes(1);
     });
   });
 });

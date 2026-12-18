@@ -2,7 +2,7 @@ import { ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { findGrabRefusal, releaseInspectionBlocksGrab } from '@bookorbit/types'
+import { findGrabRefusal, grabFailureCode, releaseInspectionBlocksGrab, WORK_HELD_ERROR_CODE } from '@bookorbit/types'
 import type {
   BookRequestFailureMeta,
   BookRequestItem,
@@ -13,6 +13,7 @@ import type {
   ReleaseCandidateItem,
   ReleaseFileInspection,
 } from '@bookorbit/types'
+import { localizedRequestActionFailure } from '../requestActionFailure'
 
 /**
  * Only the refusals that rule another release out get a note; the rest are about one row. A client
@@ -26,7 +27,7 @@ const REFUSAL_KEYS: Partial<Record<GrabFailureCode, string>> = {
 
 type ClientFailureCode = Extract<GrabFailureCode, 'GRAB_CLIENT_REFUSED' | 'GRAB_CLIENT_UNAVAILABLE'>
 
-function isClientFailure(code: GrabFailureCode | null): code is ClientFailureCode {
+function isClientFailure(code: string | null): code is ClientFailureCode {
   return code === 'GRAB_CLIENT_REFUSED' || code === 'GRAB_CLIENT_UNAVAILABLE'
 }
 
@@ -45,7 +46,7 @@ export interface ClientProblem {
 export interface ReleaseGrabOutcome {
   item: BookRequestItem | null
   reason: string | null
-  errorCode: GrabFailureCode | null
+  errorCode: GrabFailureCode | typeof WORK_HELD_ERROR_CODE | null
   errorMeta?: BookRequestFailureMeta | null
 }
 
@@ -123,7 +124,7 @@ export function useReleaseGrab(options: ReleaseGrabOptions) {
     if (!request.value) return
     const outcome = await grab(request.value.id, holdForReview.value ? { ...body, holdForReview: true } : body)
     if (!outcome.item) {
-      rememberRefusal(body, delivery, outcome.errorCode)
+      rememberRefusal(body, delivery, grabFailureCode(outcome.errorCode))
       const code = outcome.errorCode
       if (isClientFailure(code)) {
         const client = clientName(outcome.errorMeta)
@@ -132,7 +133,9 @@ export function useReleaseGrab(options: ReleaseGrabOptions) {
         toast.error(t('bookRequests.errors.grabFailed'), description ? { description } : undefined)
         return
       }
-      toast.error(t('bookRequests.errors.grabFailed'), outcome.reason ? { description: outcome.reason } : undefined)
+      const localized = localizedRequestActionFailure(outcome)
+      const description = localized ? t(localized.key, localized.params) : outcome.reason
+      toast.error(t('bookRequests.errors.grabFailed'), description ? { description } : undefined)
       return
     }
     clientProblem.value = null

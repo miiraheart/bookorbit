@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
   varchar,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -268,3 +269,28 @@ export const bookRequestDismissals = pgTable(
 
 export type BookRequestRow = typeof bookRequests.$inferSelect;
 export type NewBookRequestRow = typeof bookRequests.$inferInsert;
+
+export const REQUEST_AUTOMATION_TRIGGERS = ['approval', 'auto_approval', 'retry', 'periodic'] as const;
+export type RequestAutomationTrigger = (typeof REQUEST_AUTOMATION_TRIGGERS)[number];
+
+/**
+ * Automated attempts that came due while a deploy held new work, run once the hold ends. One row
+ * per request: the attempt re-runs every guard, so a second trigger adds nothing.
+ */
+export const requestAutomationDeferrals = pgTable(
+  'request_automation_deferrals',
+  {
+    requestId: integer('request_id')
+      .primaryKey()
+      .references(() => bookRequests.id, { onDelete: 'cascade' }),
+    trigger: varchar('trigger', { length: 20 }).$type<RequestAutomationTrigger>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set while a drain runs this attempt; the row is removed only under the same claim once it ran. */
+    claimId: uuid('claim_id'),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('request_automation_deferrals_created_idx').on(t.createdAt, t.requestId),
+    check('request_automation_deferrals_trigger_chk', sql`${t.trigger} in ('approval', 'auto_approval', 'retry', 'periodic')`),
+  ],
+);

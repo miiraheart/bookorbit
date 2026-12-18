@@ -9,6 +9,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { ReadAloudPairsDataModule } from '../read-aloud-pairs/read-aloud-pairs-data.module';
 import { UploadModule } from '../upload/upload.module';
 import { UserModule } from '../user/user.module';
+import { WorkHoldModule } from '../work-hold/work-hold.module';
 import { ReadAlongJobSource } from './read-along-job-source';
 import { ReadAloudActivityService } from './read-aloud-activity.service';
 import { ReadAloudEventRepository } from './read-aloud-event.repository';
@@ -36,6 +37,7 @@ import { ReadAloudWorkspace } from './read-aloud-workspace.service';
     ReadAloudPairsDataModule,
     UploadModule,
     UserModule,
+    WorkHoldModule,
   ],
   controllers: [ReadAloudController],
   providers: [

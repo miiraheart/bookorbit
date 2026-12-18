@@ -7,6 +7,8 @@ import { Permission, READ_ALOUD_LANGUAGE_REQUIRED_ERROR, READ_ALOUD_MAX_AUDIO_FI
 import { FORBIDDEN_PERMISSION_KEY } from '../../common/decorators/forbid-permission.decorator';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
 import { GeneratedFileError } from '../upload/generated-book-file.service';
+import { workHoldStub } from '../work-hold/testing/work-hold-stub';
+import { WorkHeldException } from '../work-hold/work-held.exception';
 import { CreateReadAloudJobDto } from './dto/create-read-aloud-job.dto';
 import { ResyncReadAloudJobDto } from './dto/resync-read-aloud-job.dto';
 import { ReadAloudController } from './read-aloud.controller';
@@ -68,6 +70,7 @@ function makeService(
     readReport: vi.fn().mockResolvedValue(null),
   };
   const presenter = new ReadAloudPresenter(jobs as never);
+  const hold = workHoldStub();
   const service = new ReadAloudService(
     jobs as never,
     worker as never,
@@ -79,8 +82,9 @@ function makeService(
     notifier as never,
     publisher as never,
     workspace as never,
+    hold as never,
   );
-  return { service, jobs, worker, books, activity, notifier, publisher, workspace };
+  return { service, jobs, worker, books, activity, notifier, publisher, workspace, hold };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -354,6 +358,24 @@ describe('ReadAloudService job actions', () => {
     await expect(service.cancel(JOB_ID, OWNER)).resolves.toMatchObject({ status: 'completed', outputFileId: 555, cancelRequested: false });
     expect(worker.cancel).not.toHaveBeenCalled();
     expect(activity.record).not.toHaveBeenCalled();
+  });
+
+  it('refuses a publish with 409 WORK_HELD while work is held, leaving the job in review', async () => {
+    const { service, jobs, activity, hold } = makeService();
+    hold.held = true;
+    jobs.findById.mockResolvedValue(jobRow({ status: 'awaiting_review', stage: 'awaiting_review' }));
+
+    await expect(service.publish(JOB_ID, OWNER)).rejects.toBeInstanceOf(WorkHeldException);
+    expect(jobs.claimForPublishing).not.toHaveBeenCalled();
+    expect(activity.record).not.toHaveBeenCalled();
+  });
+
+  it('still answers a publish someone may not make with 403, even while work is held', async () => {
+    const { service, jobs, hold } = makeService();
+    hold.held = true;
+    jobs.findById.mockResolvedValue(jobRow({ status: 'awaiting_review', stage: 'awaiting_review' }));
+
+    await expect(service.publish(JOB_ID, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('logs, rather than leaks, a publish failure it cannot record', async () => {

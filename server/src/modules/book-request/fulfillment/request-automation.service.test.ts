@@ -3,6 +3,7 @@ import { DEFAULT_BOOK_REQUEST_AUTOMATION_SETTINGS } from '@bookorbit/types';
 import type { BookRequestAutomationSettings, GrabFailureCode, IndexerSearchStatus, ReleaseCandidateItem } from '@bookorbit/types';
 
 import type { BookRequestDownloadRow, BookRequestRow } from '../../../db/schema';
+import { workHoldStub } from '../../work-hold/testing/work-hold-stub';
 import { BOOK_REQUEST_DOWNLOAD_FAILED } from '../book-request-events.service';
 import { HeldDownloadFailedException } from '../download-clients/download-client-adapter';
 import { RequestAlreadyClaimedException } from './request-fulfillment.service';
@@ -119,6 +120,8 @@ function makeService(
     events as never,
     notifier as never,
     searchDelay as never,
+    workHoldStub() as never,
+    { defer: vi.fn() } as never,
   );
 
   return { service, settings, requests, downloads, releases, fulfillment, events, notifier, searchDelay };

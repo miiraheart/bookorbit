@@ -1,5 +1,11 @@
 import { computed, onScopeDispose, ref } from 'vue'
-import { BOOK_REQUEST_BULK_LIMIT, bookRequestActionErrorCode, bookRequestSubmitErrorCode, grabFailureCode } from '@bookorbit/types'
+import {
+  BOOK_REQUEST_BULK_LIMIT,
+  bookRequestActionErrorCode,
+  bookRequestSubmitErrorCode,
+  grabFailureCode,
+  WORK_HELD_ERROR_CODE,
+} from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { fulfilmentBase } from '../fulfilmentBase'
 import type { RequestListState, RequestListView } from '../requestListQuery'
@@ -458,7 +464,9 @@ export function useBookRequestActions(canManage: () => boolean) {
     // admin path, and the UI only offers those to a moderator.
     grab: async (id: number, body: GrabBookRequestPayload) => {
       const outcome = await run(id, `${basePath()}/${id}/grab`, body)
-      return { ...outcome, errorCode: grabFailureCode(outcome.errorCode) }
+      // A held update is the one non-grab refusal the picker words for itself.
+      const errorCode = outcome.errorCode === WORK_HELD_ERROR_CODE ? WORK_HELD_ERROR_CODE : grabFailureCode(outcome.errorCode)
+      return { ...outcome, errorCode }
     },
     forceFile: (id: number) => run(id, `${basePath()}/${id}/force-file`),
     /** The other answer to a held import: the release was the wrong book, so throw it away. */

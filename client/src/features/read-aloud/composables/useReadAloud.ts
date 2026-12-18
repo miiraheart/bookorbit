@@ -4,6 +4,7 @@ import {
   READ_ALOUD_JOB_UPDATED_EVENT,
   READ_ALOUD_PAIR_CHANGED_ERROR,
   READ_ALOUD_SOCKET_NAMESPACE,
+  WORK_HELD_ERROR_CODE,
   type CreateReadAloudJobRequest,
   type ReadAloudCapability,
   type ReadAloudDecisions,
@@ -63,6 +64,7 @@ function mutationErrorKey(action: Exclude<ReadAloudAction, 'create'>, error: unk
   if (status === 403) return `${ERRORS}.forbidden`
   if (status === 404) return `${ERRORS}.gone`
   if (status === 409 && error instanceof HttpStatusError && error.errorCode === READ_ALOUD_PAIR_CHANGED_ERROR) return READ_ALOUD_PAIR_CHANGED_KEY
+  if (status === 409 && error instanceof HttpStatusError && error.errorCode === WORK_HELD_ERROR_CODE) return `${ERRORS}.workHeld`
   if (status === 409) return `${ERRORS}.conflict`
   return `${ERRORS}.${action}`
 }

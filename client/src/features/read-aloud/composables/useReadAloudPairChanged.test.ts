@@ -48,6 +48,13 @@ describe('useReadAloud publish after the pair changed', () => {
     expect(result.jobErrorKey.value).toBe(READ_ALOUD_PAIR_CHANGED_KEY)
   })
 
+  it('says the server is being updated when a publish is held', async () => {
+    const result = setup(() => jsonResponse({ errorCode: 'WORK_HELD', message: 'held' }, 409))
+    await flushPromises()
+    await expect(result.publish()).resolves.toBe(false)
+    expect(result.jobErrorKey.value).toBe('book.detail.files.readAloud.errors.workHeld')
+  })
+
   it('keeps the generic conflict message for any other 409', async () => {
     const result = setup(() => errorResponse(409))
     await flushPromises()

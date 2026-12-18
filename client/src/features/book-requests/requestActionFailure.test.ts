@@ -23,6 +23,13 @@ describe('localizedRequestActionFailure', () => {
     })
   })
 
+  it('words a refusal made while the server is being updated', () => {
+    expect(localizedRequestActionFailure({ errorCode: 'WORK_HELD', errorMeta: { until: '2026-12-18T10:30:00.000Z' }, reason: 'held' })).toEqual({
+      key: 'bookRequests.actionError.WORK_HELD',
+      params: { until: '2026-12-18T10:30:00.000Z' },
+    })
+  })
+
   it('leaves external grab refusals to their original prose', () => {
     expect(localizedRequestActionFailure({ errorCode: 'GRAB_SOURCE_REFUSED', errorMeta: null, reason: 'Tracker refused' })).toBeNull()
     expect(localizedRequestActionFailure({ errorCode: null, errorMeta: null, reason: null })).toBeNull()

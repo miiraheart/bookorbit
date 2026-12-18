@@ -1,5 +1,6 @@
 import type { BookRequestDownloadItem } from "./download-client";
 import { AUDIO_FORMAT_LIST, COMIC_FORMAT_LIST, EBOOK_FORMAT_LIST } from "./book";
+import { WORK_HELD_ERROR_CODE } from "./work-hold";
 
 /** What a book can be requested as: an ebook or an audiobook, alone or as a pair. */
 export const BOOK_REQUEST_MEDIA_KINDS = ["ebook", "audiobook"] as const;
@@ -365,6 +366,8 @@ export const BOOK_REQUEST_ACTION_ERROR_CODES = [
   "BOOK_REQUEST_ACTION_FORBIDDEN",
   /** Another transition committed after the action read the row. Carries `action` and `status`. */
   "BOOK_REQUEST_STALE_TRANSITION",
+  /** The server is being updated and holds new work; try again in a few minutes. May carry `until`. */
+  WORK_HELD_ERROR_CODE,
 ] as const;
 
 export type BookRequestActionErrorCode = (typeof BOOK_REQUEST_ACTION_ERROR_CODES)[number];
