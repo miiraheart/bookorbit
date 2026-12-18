@@ -43,6 +43,10 @@ describe('bulk request payloads', () => {
     expect(goodreadsItemPayload(row('/assets/nophoto.png'), null)).not.toHaveProperty('coverUrl')
     expect(goodreadsItemPayload(row('data:image/png;base64,AAAA'), null)).not.toHaveProperty('coverUrl')
     expect(goodreadsItemPayload(row('not a url'), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row(`https://img.example/${'a'.repeat(2048)}.jpg`), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row('https://img.example/a b.jpg'), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row('https://img.example/<b>.jpg'), null)).not.toHaveProperty('coverUrl')
+    expect(goodreadsItemPayload(row('https://img_cdn.example/d.jpg'), null)).not.toHaveProperty('coverUrl')
     expect(goodreadsItemPayload(row('http://img/d.jpg'), null)).toMatchObject({ coverUrl: 'http://img/d.jpg' })
   })
 
