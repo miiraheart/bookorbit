@@ -109,6 +109,7 @@ const PATCHES: Patch[] = [
     ],
   },
   { file: 'view.js', marker: 'the reader’s text aids replace text nodes', anchors: ['redrawSearchResults() {'] },
+  { file: 'paginator.js', marker: 'the reader’s text aids replace text nodes, which collapses', anchors: ['reanchor(anchor) {'] },
 ]
 
 /**

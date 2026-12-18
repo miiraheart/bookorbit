@@ -949,6 +949,11 @@ export class Paginator extends HTMLElement {
   async scrollToAnchor(anchor, select) {
     return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation')
   }
+  // BookOrbit: the reader’s text aids replace text nodes, which collapses the anchor range. It is set
+  // again where it was, with the reason of a reflow, so the move is not taken for the reader’s own.
+  reanchor(anchor) {
+    return this.#scrollToAnchor(anchor)
+  }
   async #scrollToAnchor(anchor, reason = 'anchor') {
     this.#anchor = anchor
     const rects = uncollapse(anchor)?.getClientRects?.()
