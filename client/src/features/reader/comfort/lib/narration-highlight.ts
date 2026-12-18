@@ -1,5 +1,4 @@
 import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
-import { BIONIC_CLASS } from './bionic'
 import { blend, cssAlpha, readableAlpha, rgba } from './contrast'
 import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 
@@ -69,6 +68,9 @@ function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tint
   return { color, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
 }
 
+/** Thick enough to read as bold at any size, thin enough to keep counters open. */
+const BOLD_STROKE = '0.035em'
+
 function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'], color: string, fill: string): string {
   const shape = 'border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone;'
   switch (style) {
@@ -77,7 +79,9 @@ function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'
     case 'outline':
       return `${shape} background-color: transparent !important; outline: 0.12em solid ${color} !important; outline-offset: 0.1em;`
     case 'bold':
-      return `${shape} background-color: transparent !important; font-weight: 700 !important;`
+      // A stroke in the text colour thickens the letters without changing their widths, so the lines
+      // of the paragraph do not re-wrap each time the highlight moves on (a heavier font weight would).
+      return `${shape} background-color: transparent !important; -webkit-text-stroke: ${BOLD_STROKE} currentColor !important; paint-order: stroke fill;`
     default:
       return `${shape} background-color: ${fill} !important;`
   }
@@ -105,7 +109,7 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     `${at(`:is(${active}, ${sentence}) :not(${word}):not(${active})`)} { background-color: transparent !important; }`,
     `${strong.join(', ')} { ${strongDeclarations(style, t.color, t.strong)} }`,
   ]
-  if (style === 'bold') rules.push(`${strong.map((s) => `${s} *:not(b.${BIONIC_CLASS})`).join(', ')} { font-weight: 700 !important; }`)
+  if (style === 'bold') rules.push(`${strong.map((s) => `${s} *`).join(', ')} { -webkit-text-stroke: inherit !important; }`)
   // Only the filled style has a strength to set, so only it tints the sentence around the word. The
   // other styles mark the sentence with a faint dotted line: no fill, so the text keeps its contrast.
   if (unit === 'sentence-word' && style === 'filled') {

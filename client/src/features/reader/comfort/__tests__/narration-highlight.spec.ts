@@ -10,6 +10,27 @@ import { narratedElementIn } from '../lib/lyrics'
 
 const ACTIVE = '-epub-media-overlay-active'
 const CLEAR = 'rgba(0, 0, 0, 0)'
+
+/** The bold style is a stroke in the text colour on the lit element, inherited by what is inside it. */
+function boldStroke(id: string): boolean {
+  let element: Element | null = document.getElementById(id)
+  while (element) {
+    const own = (element as HTMLElement).style.getPropertyValue('-webkit-text-stroke-width')
+    const sheet = Array.from(document.styleSheets).some((sheet) =>
+      Array.from(sheet.cssRules).some(
+        (rule) =>
+          rule instanceof CSSStyleRule &&
+          /-webkit-text-stroke/.test(rule.cssText) &&
+          !/inherit/.test(rule.style.getPropertyValue('-webkit-text-stroke')) &&
+          element!.matches(rule.selectorText),
+      ),
+    )
+    if (own || sheet) return true
+    element = element.parentElement
+    if (element?.tagName === 'P' || element?.tagName === 'BODY') break
+  }
+  return false
+}
 const units: ReadAlongHighlightUnit[] = ['sentence-word', 'sentence', 'word']
 
 /** Her books: punctuation and spaces sit between the word spans, inside the sentence span. */
@@ -145,7 +166,7 @@ describe('narration highlight', () => {
 
     render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'word' }, 'comfort-first')
     expect(bg('w0')).toBe(CLEAR)
-    expect(getComputedStyle(document.getElementById('w0')!).fontWeight).toBe('700')
+    expect(boldStroke('w0')).toBe(true)
   })
 
   it.each([
@@ -155,8 +176,8 @@ describe('narration highlight', () => {
   ] as const)('draws each style for the $unit unit on the right element', ({ unit, strong, otherWordBold, wordOutlined, sentenceTinted }) => {
     const style = (id: string) => getComputedStyle(document.getElementById(id)!)
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: unit })
-    expect(style(strong).fontWeight).toBe('700')
-    expect(style('w1').fontWeight === '700').toBe(otherWordBold)
+    expect(boldStroke(strong)).toBe(true)
+    expect(boldStroke('w1')).toBe(otherWordBold)
 
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'outline', readAlongHighlightUnit: unit })
     expect(style(strong).outlineStyle).toBe('solid')
@@ -165,6 +186,19 @@ describe('narration highlight', () => {
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'underline', readAlongHighlightUnit: unit })
     expect(style(strong).textDecoration).toContain('underline')
     expect(lit('s')).toBe(sentenceTinted)
+  })
+
+  it('draws the bold style without changing letter widths, so the lines of the paragraph never move', () => {
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence' })
+    const css = comfortCss({
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' },
+      activeClass: ACTIVE,
+      themeHighlight: null,
+      page: pageOf('cream', false),
+    })
+    expect(css).not.toMatch(/font-weight:\s*700/)
+    for (const id of ['s', 'w0', 'w1']) expect(getComputedStyle(document.getElementById(id)!).fontWeight).not.toBe('700')
+    expect(boldStroke('s')).toBe(true)
   })
 
   it('keeps bold word starts heavier than the rest of a word lit in bold', () => {
@@ -176,9 +210,9 @@ describe('narration highlight', () => {
         readAlongHighlightUnit: 'word',
       },
     )
-    const weight = (id: string) => getComputedStyle(document.getElementById(id)!).fontWeight
-    expect(weight('tail')).toBe('700')
-    expect(Number(weight('head'))).toBeGreaterThan(700)
+    const weight = (id: string) => Number(getComputedStyle(document.getElementById(id)!).fontWeight || 400)
+    expect(boldStroke('tail')).toBe(true)
+    expect(weight('head')).toBeGreaterThan(weight('tail'))
   })
 
   it('keeps text on the default highlight readable in every built-in theme', () => {
