@@ -22,7 +22,21 @@ const state = vi.hoisted(() => ({
   defaults: {} as Record<string, { libraryId: number | null; libraryName: string | null; folderId: number | null }>,
 }))
 
+const progressHolder = vi.hoisted(() => ({
+  ref: null as unknown as { value: Record<number, { status: string; progressPercent: number }> },
+  changed: [] as (() => void)[],
+}))
 vi.mock('@/lib/api', () => ({ api: state.api }))
+vi.mock('../composables/useBookRequestProgress', async () => {
+  const { ref } = await import('vue')
+  progressHolder.ref = ref({})
+  return {
+    useBookRequestProgress: () => ({
+      progressByRequest: progressHolder.ref,
+      onRequestsChanged: (listener: () => void) => progressHolder.changed.push(listener),
+    }),
+  }
+})
 vi.mock('vue-sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError, warning: state.toastWarning } }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -131,6 +145,10 @@ describe('BookMissingFormatRequest', () => {
     const wrapper = await render(['epub'])
 
     expect(wrapper.get('[data-test="missing-format-action"]').text()).toBe('Get audiobook')
+    const actions = wrapper
+      .findAll('[data-test="missing-format-action"], [data-test="missing-format-complete"]')
+      .map((node) => node.attributes('data-test'))
+    expect(actions).toEqual(['missing-format-action', 'missing-format-complete'])
     const [[, init]] = callsTo('/api/v1/book-requests/availability')
     expect(JSON.parse(init!.body as string).items[0]).toMatchObject({
       title: 'Dune',
@@ -218,6 +236,12 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Pending')
     expect(wrapper.get('[data-test="missing-format-destination"]').text()).toBe('Joins this book in Fiction')
     expect(wrapper.find('[data-test="missing-format-action"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="missing-format-complete"]').exists()).toBe(false)
+
+    progressHolder.ref.value = { 77: { status: 'downloading', progressPercent: 42 } }
+    await flushPromises()
+    expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Downloading 42%')
+    progressHolder.ref.value = {}
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'book-request-detail', params: { id: 77 } })
   })
 
@@ -261,6 +285,19 @@ describe('BookMissingFormatRequest', () => {
 
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Downloading')
     expect(wrapper.find('[data-test="missing-format-action"]').exists()).toBe(false)
+  })
+
+  it('reads the followed request again when requests change, so its status moves on without a reload', async () => {
+    server.availability = { ...NOTHING, existingRequestId: 77, existingRequestStatus: 'searching', alreadySubscribed: true }
+    server.detail = requestItem({ status: 'searching' })
+    const wrapper = await render(['epub'])
+    expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Searching')
+
+    server.detail = requestItem({ status: 'downloading' })
+    for (const listener of progressHolder.changed) listener()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook request: Downloading')
   })
 
   it('falls back to the availability status when the request cannot be read', async () => {
@@ -337,6 +374,7 @@ describe('BookMissingFormatRequest', () => {
     expect(wrapper.get('[data-test="missing-format-status"]').text()).toContain('Audiobook in your library, in Audiobooks')
     expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'book-detail', params: { bookId: 7 } })
     expect(wrapper.find('[data-test="missing-format-action"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="missing-format-complete"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="missing-format-hint"]').exists()).toBe(false)
   })
 

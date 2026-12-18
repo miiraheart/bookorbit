@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
@@ -6,6 +6,7 @@ import type { GoodreadsShelfRow } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 const bulk = vi.hoisted(() => ({
   create: vi.fn<(action: string, items: unknown[]) => Promise<unknown>>(),
+  preview: vi.fn<(action: string, items: unknown[]) => Promise<unknown>>(),
   permissions: { readAlong: true },
 }))
 
@@ -21,6 +22,7 @@ vi.mock('@/features/auth/composables/usePermissions', async () => {
 
 vi.mock('@/features/bulk-request/api/bulkRequest.api', () => ({
   createBulkRequest: bulk.create,
+  previewBulkRequest: bulk.preview,
   fetchBulkRequest: vi.fn<(id: number) => Promise<unknown>>(),
 }))
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', async (importOriginal) => ({
@@ -95,6 +97,10 @@ async function mountMenu(props: { row: GoodreadsShelfRow; canRequest?: boolean; 
 
 const has = (wrapper: Awaited<ReturnType<typeof mountMenu>>['wrapper'], id: string) => wrapper.find(`[data-testid="${id}"]`).exists()
 
+beforeEach(() => {
+  bulk.preview.mockResolvedValue({ books: 1, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 2, joined: 0, onShelf: [] })
+})
+
 describe('GoodreadsRemoteMenu', () => {
   it('offers both requests, Goodreads, book info and select for a book never requested', async () => {
     const { wrapper } = await mountMenu({ row: row() })
@@ -146,6 +152,8 @@ describe('GoodreadsRemoteMenu', () => {
 
     expect(wrapper.find('[data-testid="goodreads-menu-get-complete"]').text()).toContain(t('bulkRequest.getComplete.action'))
     await wrapper.find('[data-testid="goodreads-menu-get-complete"]').trigger('click')
+    await flushPromises()
+    wrapper.findComponent({ name: 'BulkRequestConfirm' }).vm.$emit('confirm')
     await flushPromises()
 
     expect(bulk.create).toHaveBeenCalledWith('complete', [expect.objectContaining({ key: '62335', title: 'Le Petit Prince', language: 'fr' })])

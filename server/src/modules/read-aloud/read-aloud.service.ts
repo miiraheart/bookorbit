@@ -287,7 +287,10 @@ export class ReadAloudService {
     }
     const locale = this.parseLocale(language);
     if (!QUARTZNET_LANGUAGES.has(locale.language)) {
-      throw new BadRequestException(`QuartzNet15x5 does not support language "${locale.language}"`);
+      throw new BadRequestException({
+        message: `QuartzNet15x5 does not support language "${locale.language}"`,
+        errorCode: 'unsupported_language' satisfies ReadAloudErrorCode,
+      });
     }
     const selectedIds = [epubFileId, ...audioFileIds];
     const epubBookId = fromPair?.pair.ebookBookId ?? null;

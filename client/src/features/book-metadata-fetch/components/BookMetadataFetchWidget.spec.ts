@@ -86,7 +86,7 @@ describe('BookMetadataFetchWidget', () => {
     expect(wrapper.find('.fixed').exists()).toBe(false)
   })
 
-  it('renders running author work above the mobile action bar with logical positioning', () => {
+  it('renders running author work above the mobile action bar and the activity orb with logical positioning', () => {
     authorStatus.value = idleAuthorStatus({ queued: 2, total: 2, sessionTotal: 2, currentItemName: 'Alice' })
 
     const wrapper = shallowMount(BookMetadataFetchWidget)
@@ -94,8 +94,8 @@ describe('BookMetadataFetchWidget', () => {
 
     expect(wrapper.text()).toContain('Enriching authors')
     expect(wrapper.text()).toContain('2 remaining')
-    expect(container.classes()).toContain('bottom-[calc(6rem+env(safe-area-inset-bottom))]')
-    expect(container.classes()).toContain('sm:bottom-6')
+    expect(container.classes()).toContain('bottom-[calc(10rem+env(safe-area-inset-bottom))]')
+    expect(container.classes()).toContain('sm:bottom-24')
     expect(container.classes()).toContain('end-3')
     expect(container.classes()).toContain('sm:end-6')
   })

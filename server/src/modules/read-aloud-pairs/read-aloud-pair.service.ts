@@ -118,7 +118,6 @@ export class ReadAloudPairService {
       undismissReadAlongCandidate(store, bookId, dto.ebookBookId);
       setReadAlongPair(store, bookId, entry);
     });
-    this.index.invalidate();
     this.logger.log(
       `[read_along.pair] [end] bookId=${bookId} ebookBookId=${dto.ebookBookId} ebookFileId=${file.id} userId=${user.id} changed=${isNew} - audiobook paired with an ebook`,
     );
@@ -141,7 +140,6 @@ export class ReadAloudPairService {
       const entry = removeReadAlongPair(store, bookId);
       return { removed: entry, shown: entry ? await this.index.visibleAmong(user, [entry.ebookBookId]) : new Set<number>() };
     });
-    this.index.invalidate();
     const outputs = removed ? await this.files.findReadAlongOutputs([bookId]) : [];
     this.logger.log(
       `[read_along.unpair] [end] bookId=${bookId} ebookBookId=${removed?.ebookBookId ?? 'none'} userId=${user.id} removed=${removed !== null} - audiobook unpaired`,
@@ -161,7 +159,6 @@ export class ReadAloudPairService {
       dismissReadAlongCandidate(store, bookId, ebookBookId);
       return dismissedFor(store, bookId);
     });
-    this.index.invalidate();
     return { dismissedEbookBookIds: await this.shownOf(ids, user) };
   }
 
@@ -172,7 +169,6 @@ export class ReadAloudPairService {
       undismissReadAlongCandidate(store, bookId, ebookBookId);
       return dismissedFor(store, bookId);
     });
-    this.index.invalidate();
     return { dismissedEbookBookIds: await this.shownOf(ids, user) };
   }
 

@@ -37,6 +37,9 @@ function page(change: Partial<RequestDownloadPageRow> = {}): RequestDownloadPage
     authors: ['Frank Herbert'],
     coverUrl: 'https://covers.example.org/dune.jpg',
     mediaKind: 'ebook',
+    source: 'magnet',
+    indexerName: null,
+    downloadClientName: null,
     key: { prefix: [0, 0], suffix: [1], id: 11 },
     ...change,
   };
@@ -141,6 +144,12 @@ describe('RequestDownloadJobSource', () => {
         finishedAt: null,
         extra: null,
       });
+    });
+
+    it('says where the release came from and which client holds it, as the request names them', async () => {
+      const row = await listed({ source: 'nzb_file', indexerName: 'DrunkenSlug', downloadClientName: 'SABnzbd' });
+
+      expect(row.item.extra).toEqual({ route: { source: 'DrunkenSlug', delivery: 'usenet', client: 'SABnzbd' } });
     });
 
     it.each<[BookRequestDownloadStatus, string, string | null]>([

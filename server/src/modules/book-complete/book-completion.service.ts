@@ -16,6 +16,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookService } from '../book/book.service';
 import { BookLinkService, canEditBookLinks, type SameWorkLinkOutcome } from '../book-link/book-link.service';
+import { JobChangesService } from '../jobs/job-changes.service';
 import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
@@ -75,6 +76,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     private readonly builds: ReadAlongPairBuildService,
     private readonly links: BookLinkService,
     private readonly books: BookService,
+    private readonly jobChanges: JobChangesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -106,6 +108,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     this.logger.log(
       `[book_completion.start] [end] completionId=${id} userId=${start.userId} durationMs=${Date.now() - startedAt} - book completion tracked`,
     );
+    this.jobChanges.notify({ type: 'book-complete', ownerId: start.userId, state: true });
     const row = await this.repository.findById(id);
     if (row) await this.advance(row);
     return id;
@@ -122,8 +125,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       const expired = await this.repository.expireStale(COMPLETION_EXPIRED);
       if (expired.length > 0) {
         this.logger.log(
-          `[book_completion.expire] [end] count=${expired.length} completionIds=${expired.join(',')} durationMs=${Date.now() - startedAt} - book completions given up after 30 days`,
+          `[book_completion.expire] [end] count=${expired.length} completionIds=${expired.map((row) => row.id).join(',')} durationMs=${Date.now() - startedAt} - book completions given up after 30 days`,
         );
+        for (const ownerId of new Set(expired.map((row) => row.userId))) this.jobChanges.notify({ type: 'book-complete', ownerId, state: true });
       }
       for (const row of await this.repository.findOpen()) await this.advance(row);
     })()
@@ -134,11 +138,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     return this.running;
   }
 
-  async advance(row: CompletionRow): Promise<void> {
+  /** `now`: a person asked to try again, so a refusal's few hours of rest are skipped. */
+  async advance(row: CompletionRow, now = false): Promise<void> {
     const startedAt = Date.now();
     this.advanceStarts.set(row, startedAt);
     try {
-      await this.step(row);
+      await this.step(row, now);
     } catch (error) {
       this.warn('advance', row.id, error, startedAt);
     }
@@ -148,7 +153,34 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     return Date.now() - (this.advanceStarts.get(row) ?? Date.now());
   }
 
-  private async step(row: CompletionRow): Promise<void> {
+  /** Stops following it, from the Jobs area. Its requests are left as they are. Null when it already ended. */
+  async cancel(id: number, actor: RequestUser): Promise<CompletionRow | null> {
+    const startedAt = Date.now();
+    const row = await this.repository.cancel(id);
+    if (!row) return null;
+    this.logger.log(
+      `[book_completion.cancel] [end] completionId=${id} userId=${row.userId} actorId=${actor.id} durationMs=${Date.now() - startedAt} - book completion cancelled`,
+    );
+    this.jobChanges.notify({ type: 'book-complete', ownerId: row.userId, state: true });
+    return row;
+  }
+
+  /** Takes a stopped one out of the Failed list. Null when it is not stopped, or was dismissed already. */
+  async dismiss(id: number): Promise<CompletionRow | null> {
+    const row = await this.repository.dismiss(id);
+    if (row) this.jobChanges.notify({ type: 'book-complete', ownerId: row.userId, state: true });
+    return row;
+  }
+
+  /** Tries a stop that needs a person again now, once they fixed its cause. Null when it does not need one. */
+  async retry(id: number): Promise<CompletionRow | null> {
+    const row = await this.repository.findById(id);
+    if (!row || row.state !== 'attention') return null;
+    await this.advance(row, true);
+    return (await this.repository.findById(id)) ?? row;
+  }
+
+  private async step(row: CompletionRow, now = false): Promise<void> {
     const user = await this.auth.findActingUser(row.userId);
     const snapshot = await this.snapshot(row, user);
     const step = nextCompletionStep(snapshot);
@@ -175,7 +207,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       await this.save(row, { state: 'attention', reason: 'USER_UNAVAILABLE' });
       return;
     }
-    if (this.refusedRecently(row, snapshot.now)) return;
+    if (!now && this.refusedRecently(row, snapshot.now)) return;
     const ids = { ebookBookId: step.ebookBookId, audiobookBookId: step.audiobookBookId };
     if (step.kind === 'link') {
       let outcome: SameWorkLinkOutcome;
@@ -299,6 +331,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       });
     if (!changed) return;
     await this.repository.update(row.id, patch);
+    this.jobChanges.notify({ type: 'book-complete', ownerId: row.userId, state: patch.state !== undefined && patch.state !== row.state });
     if (patch.state && patch.state !== row.state) {
       this.logger.log(
         `[book_completion.advance] [end] completionId=${row.id} from=${row.state} to=${patch.state} reason=${patch.reason ?? 'none'} durationMs=${this.advanceMs(row)} - book completion moved`,

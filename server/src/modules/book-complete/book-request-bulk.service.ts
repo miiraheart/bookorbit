@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
 import type {
+  BulkRequestPreview,
   BookRequestMediaKind,
+  BookRequestStatus,
   BulkRequestAction,
   BulkRequestBatch,
   BulkRequestHalfResult,
@@ -22,6 +24,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
+import { JobChangesService } from '../jobs/job-changes.service';
 import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { BookCompletionService } from './book-completion.service';
@@ -98,10 +101,13 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     private readonly auth: AuthService,
     private readonly completions: BookCompletionService,
     private readonly preferences: UserPreferencesService,
+    private readonly jobChanges: JobChangesService,
   ) {}
 
   onApplicationBootstrap(): void {
-    void this.kick();
+    void this.settle()
+      .catch((error: unknown) => this.warnSettle(null, error))
+      .then(() => this.kick());
   }
 
   onModuleDestroy(): void {
@@ -109,6 +115,90 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   async enqueue(payload: CreateBulkRequestPayload, user: RequestUser): Promise<BulkRequestBatch> {
+    this.assertSendable(payload, user);
+    const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
+    this.logger.log(
+      `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
+    );
+    this.jobChanges.notify({ type: 'bulk-request', ownerId: user.id, state: true });
+    void this.kick();
+    return this.getBatch(batchId, user);
+  }
+
+  /**
+   * Cancels a batch from the Jobs area: books not reached yet are closed as cancelled, the one being
+   * asked for now finishes, and requests already made stay. Null when it had already ended or stopped.
+   */
+  async cancel(batchId: number, actor: RequestUser): Promise<BulkBatchRow | null> {
+    const [batch] = await this.repository.findBatchesByIds([batchId]);
+    if (!batch) return null;
+    const stopped = await this.repository.stopBatch(batch.id, 'cancelled', () => stoppedHalves(batch.action, 'cancelled'));
+    if (!stopped) return null;
+    this.logger.log(
+      `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} actorId=${actor.id} reason=cancelled - bulk request cancelled`,
+    );
+    // The cancel stands once stopped; a batch that cannot be ended now is ended by the queue, woken to retry it.
+    await this.settle(batch.id).catch((error: unknown) => {
+      this.warnSettle(batch.id, error);
+      void this.kick();
+    });
+    this.jobChanges.notify({ type: 'bulk-request', ownerId: batch.userId, state: true });
+    const [after] = await this.repository.findBatchesByIds([batch.id]);
+    return after ?? null;
+  }
+
+  /** Ends the batches with nothing left to do, and says so on the Jobs page. */
+  private async settle(batchId?: number): Promise<void> {
+    const ended = await this.repository.settleBatches(batchId);
+    for (const batch of ended) {
+      this.logger.log(
+        `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} action=${batch.action} durationMs=${this.now() - batch.createdAt.getTime()} reason=${batch.stoppedReason ?? 'done'} status=${batch.status} - bulk request finished`,
+      );
+      this.jobChanges.notify({ type: 'bulk-request', ownerId: batch.userId, state: true });
+    }
+  }
+
+  private warnSettle(batchId: number | null, error: unknown): void {
+    this.logger.warn(
+      `[book_request.bulk_settle] [fail] batchId=${batchId ?? 'all'} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - bulk request states not settled`,
+    );
+  }
+
+  /**
+   * What sending these books would do, read with the same availability check the run makes and
+   * nothing sent: the confirm dialog says how many formats are asked for, which are already on the
+   * shelf (a "complete" links the book with that copy) and whether they skip approval.
+   */
+  async preview(payload: CreateBulkRequestPayload, user: RequestUser): Promise<BulkRequestPreview> {
+    this.assertSendable(payload, user);
+    const kinds = kindsFor(payload.action);
+    const items = await Promise.all(payload.items.map((item) => this.withDefaultLanguage(item, user)));
+    const availability = await this.requests.checkAvailability(
+      items.flatMap((item) => kinds.map((kind) => availabilityQuery(item, kind))),
+      user,
+    );
+    const preview: BulkRequestPreview = {
+      books: items.length,
+      formats: kinds,
+      autoApproved: this.requests.canAutoApprove(user),
+      toRequest: 0,
+      alreadyAsked: 0,
+      onShelf: [],
+    };
+    items.forEach((item, itemIndex) =>
+      kinds.forEach((mediaKind, kindIndex) => {
+        const skip = skipFromAvailability(mediaKind, availability[itemIndex * kinds.length + kindIndex]);
+        if (!skip) preview.toRequest += 1;
+        else if (skip.reason === 'requested') preview.alreadyAsked += 1;
+        else if (skip.bookId !== null) {
+          preview.onShelf.push({ key: item.key, title: item.title, mediaKind, bookId: skip.bookId, certain: skip.reason === 'owned' });
+        }
+      }),
+    );
+    return preview;
+  }
+
+  private assertSendable(payload: CreateBulkRequestPayload, user: RequestUser): void {
     if (payload.items.length === 0) throw new BadRequestException('Pick at least one book');
     if (payload.items.length > MAX_BULK_REQUEST_ITEMS) throw new BadRequestException(`At most ${MAX_BULK_REQUEST_ITEMS} books at a time`);
     if (payload.action === 'complete' && !canGenerateReadAlong(user)) {
@@ -117,17 +207,16 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         errorCode: GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
       });
     }
-    const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
-    this.logger.log(
-      `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
-    );
-    void this.kick();
-    return this.getBatch(batchId, user);
   }
 
   async getBatch(batchId: number, user: RequestUser): Promise<BulkRequestBatch> {
     const found = await this.repository.findBatch(batchId);
     if (!found || found.batch.userId !== user.id) throw new NotFoundException('Bulk request not found');
+    // Where each request the viewer may open stands now, read with the batch so the sheet follows it after the run.
+    const visible = found.items.flatMap((item) =>
+      item.halves.filter((half) => half.requestVisible && half.requestId !== null).map((half) => half.requestId!),
+    );
+    const statuses = await this.repository.findRequestStatuses([...new Set(visible)]);
     return {
       id: found.batch.id,
       action: found.batch.action,
@@ -137,7 +226,11 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         key: item.payload.key,
         title: item.payload.title,
         status: item.status,
-        halves: item.halves.map(presentHalf),
+        halves: item.halves.map((half) => ({
+          ...presentHalf(half),
+          requestStatus:
+            half.requestVisible && half.requestId !== null ? ((statuses.get(half.requestId) as BookRequestStatus | undefined) ?? null) : null,
+        })),
         completionId: item.completionId,
       })),
     };
@@ -167,10 +260,15 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private async drain(): Promise<void> {
     while (!this.stopped) {
       const next = await this.repository.nextItem();
-      if (!next) return;
+      if (!next) {
+        // Catches up any batch whose own settle failed after its last book.
+        await this.settle().catch((error: unknown) => this.warnSettle(null, error));
+        return;
+      }
       this.currentBatchId = next.batch.id;
       const requestIds = await this.process(next.batch, next.item);
-      await this.logBatchEnd(next.batch);
+      this.jobChanges.notify({ type: 'bulk-request', ownerId: next.batch.userId, state: false });
+      await this.settle(next.batch.id).catch((error: unknown) => this.warnSettle(next.batch.id, error));
       await this.pace(requestIds);
     }
   }
@@ -179,23 +277,6 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    * One line when the last item of a batch is closed, whether it ran to the end or stopped early.
    * Reading the progress for it may fail without stopping the queue or its wait between searches.
    */
-  private async logBatchEnd(batch: BulkBatchRow): Promise<void> {
-    let progress: Awaited<ReturnType<BookRequestBulkRepository['batchProgress']>>;
-    try {
-      progress = await this.repository.batchProgress(batch.id);
-    } catch (error) {
-      this.logger.warn(
-        `[book_request.bulk] [fail] batchId=${batch.id} durationMs=${this.now() - batch.createdAt.getTime()} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - batch progress not read, end of batch not logged`,
-      );
-      return;
-    }
-    const { open, stoppedReason } = progress;
-    if (open > 0) return;
-    this.logger.log(
-      `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} action=${batch.action} durationMs=${this.now() - batch.createdAt.getTime()} reason=${stoppedReason ?? 'done'} - bulk request finished`,
-    );
-  }
-
   /**
    * One book. A refusal from the request service closes it with that refusal. Anything else is
    * tried again through the queue's own retry, up to a few times, then closed with a plain message
@@ -204,7 +285,9 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const startedAt = this.now();
-    await this.repository.markRunning(item.id);
+    const { claimed, batchStarted } = await this.repository.markRunning(item.id, batch.id);
+    if (!claimed) return [];
+    this.jobChanges.notify({ type: 'bulk-request', ownerId: batch.userId, state: batchStarted });
     try {
       const requestIds = await this.processRunning(batch, item);
       this.forget(item.id);

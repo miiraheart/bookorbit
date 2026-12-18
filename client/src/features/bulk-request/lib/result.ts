@@ -26,7 +26,10 @@ export function halfLink(half: BulkRequestHalfResult): { kind: 'request'; id: nu
  * request for one format (never followed on their behalf), or anything else that left a format
  * neither on the shelf nor requested by this person.
  */
-export function completionNoticeKey(action: BulkRequestAction, item: BulkRequestItemState): string | null {
+export function completionNoticeKey(
+  action: BulkRequestAction,
+  item: Pick<BulkRequestItemState, 'status' | 'completionId'> & { halves: readonly BulkRequestHalfResult[] },
+): string | null {
   if (action !== 'complete' || item.status !== 'done' || item.completionId !== null) return null
   const foreign = item.halves.find((half) => half.reason === 'requested' && !half.requestVisible)
   if (foreign) return `sheet.notCompleted.foreignRequest.${foreign.mediaKind}`

@@ -12,7 +12,7 @@ interface CompletionRow {
   updated_at: Date;
 }
 
-const PROGRESS: readonly BookCompletionState[] = ['failed', 'attention', 'waiting', 'linking', 'pairing', 'building', 'review', 'ready'];
+const PROGRESS: readonly BookCompletionState[] = ['cancelled', 'failed', 'attention', 'waiting', 'linking', 'pairing', 'building', 'review', 'ready'];
 
 /** The more advanced of two "complete" rows: further along, then the one touched last, then the newer. */
 export function moreAdvanced<T extends Pick<CompletionRow, 'id' | 'state' | 'updated_at'>>(a: T, b: T): T {

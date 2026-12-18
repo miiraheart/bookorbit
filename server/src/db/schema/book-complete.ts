@@ -1,6 +1,7 @@
 import { index, integer, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 import type {
   BookCompletionState,
+  BulkBatchStatus,
   BulkItemStatus,
   BulkRequestAction,
   BulkRequestHalfResult,
@@ -22,9 +23,12 @@ export const bookRequestBulkBatches = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     action: varchar('action', { length: 16 }).$type<BulkRequestAction>().notNull(),
     stoppedReason: varchar('stopped_reason', { length: 32 }).$type<BulkSkipReason>(),
+    status: varchar('status', { length: 16 }).$type<BulkBatchStatus>().notNull().default('queued'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
-  (t) => [index('book_request_bulk_batches_user_idx').on(t.userId)],
+  (t) => [index('book_request_bulk_batches_user_idx').on(t.userId), index('book_request_bulk_batches_status_idx').on(t.status, t.createdAt)],
 );
 
 export const bookRequestBulkItems = pgTable(
@@ -61,6 +65,8 @@ export const bookCompletions = pgTable(
     reason: text('reason'),
     readAlongJobId: varchar('read_along_job_id', { length: 64 }),
     bothLandedAt: timestamp('both_landed_at', { withTimezone: true }),
+    /** Set when a person dismissed a stopped one from the Jobs area's Failed list. */
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

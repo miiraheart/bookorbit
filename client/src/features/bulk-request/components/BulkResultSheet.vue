@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { requestDetailRoute } from '@/features/goodreads/lib/requestToast'
 import { BULK_REQUEST_MESSAGE_ROOT, installBulkRequestMessages } from '../i18n'
 import { serverSentence } from '../lib/completion'
+import RequestStatusBadge from '@/features/book-requests/components/RequestStatusBadge.vue'
 import { batchDone, completionNoticeKey, doneCount, halfLabelKey, halfLink } from '../lib/result'
 
 installBulkRequestMessages()
@@ -24,6 +25,10 @@ function bt(key: string, params: Record<string, unknown> = {}): string {
 
 const finished = computed(() => batchDone(props.batch))
 const done = computed(() => doneCount(props.batch))
+const stoppedClass = computed(() =>
+  props.batch?.stoppedReason === 'cancelled' ? 'border-border text-muted-foreground' : 'border-destructive/40 text-destructive',
+)
+const stoppedText = computed(() => (props.batch?.stoppedReason === 'cancelled' ? bt('sheet.cancelled') : bt('sheet.stopped')))
 
 function icon(half: BulkRequestHalfResult) {
   if (half.outcome === 'requested') return Check
@@ -63,8 +68,8 @@ function handleOpenChange(value: boolean) {
           <Loader2 v-if="!finished" class="size-4 animate-spin" aria-hidden="true" />
           {{ finished ? bt('sheet.finished') : bt('sheet.progress', { done, total: batch.items.length }) }}
         </p>
-        <p v-if="batch?.stoppedReason" class="rounded-md border border-destructive/40 p-2 text-sm text-destructive" data-testid="bulk-result-stopped">
-          {{ bt('sheet.stopped') }}
+        <p v-if="batch?.stoppedReason" class="rounded-md border p-2 text-sm" :class="stoppedClass" data-testid="bulk-result-stopped">
+          {{ stoppedText }}
         </p>
         <RouterLink
           v-if="batch?.action === 'complete'"
@@ -96,7 +101,8 @@ function handleOpenChange(value: boolean) {
                 aria-hidden="true"
               />
               <span class="text-muted-foreground">{{ bt(`mediaKind.${half.mediaKind}`) }}:</span>
-              <span>{{ bt(halfLabelKey(half)) }}</span>
+              <RequestStatusBadge v-if="half.requestStatus" :status="half.requestStatus" />
+              <span v-else>{{ bt(halfLabelKey(half)) }}</span>
               <span v-if="failure(half)" class="w-full pl-5 text-xs text-muted-foreground">{{ failure(half) }}</span>
               <RouterLink
                 v-if="link(half)"

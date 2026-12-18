@@ -252,6 +252,16 @@ describe('ReadAloudService.create', () => {
     expect(jobs.create).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ language: 'en' }) }));
   });
 
+  it('refuses a language the model cannot read with a stable code, so callers never read the message', async () => {
+    const { service } = makeService({ book: bookDetail({ language: 'nl' }) });
+    const error = await service
+      .create(12, Object.assign(new CreateReadAloudJobDto(), { epubFileId: 101, audioFileIds: [102] }), OWNER)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ errorCode: 'unsupported_language' });
+  });
+
   it.each([
     ['no language at all', ''],
     ['a language marked undetermined', 'und'],

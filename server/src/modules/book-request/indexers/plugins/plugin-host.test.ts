@@ -552,6 +552,26 @@ describe('PluginIndexerAdapter', () => {
       });
     });
 
+    it('treats a refused or reset connection as unreachable, not as a failed sign-in or a plain error', async () => {
+      for (const code of ['ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH']) {
+        const { adapter } = makeAdapter({
+          search: () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('connect'), { code }) })),
+        });
+        await expect(adapter.search(query(), config(), AbortSignal.timeout(1000))).rejects.toMatchObject({
+          failure: 'unreachable',
+          message: 'Example Tracker: the source could not be reached',
+        });
+      }
+    });
+
+    it('keeps any other plugin error a plain failure with its reason', async () => {
+      const { adapter } = makeAdapter({ search: () => Promise.reject(new Error('unexpected markup')) });
+      await expect(adapter.search(query(), config(), AbortSignal.timeout(1000))).rejects.toMatchObject({
+        failure: 'error',
+        message: 'Example Tracker: unexpected markup',
+      });
+    });
+
     it('treats an unresolved download host as a temporary outage', async () => {
       vi.mocked(lookup).mockRejectedValueOnce(new Error('ENOTFOUND'));
       const { adapter } = makeAdapter({

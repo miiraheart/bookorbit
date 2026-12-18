@@ -1,4 +1,5 @@
 import type { AiJobQuotaWait } from "./ai-jobs";
+import type { DownloadDelivery } from "./download-client";
 import { Permission } from "./permissions";
 
 /**
@@ -24,6 +25,10 @@ export const JOB_TYPES = [
   "bulk-run",
   "story-guide-import",
   "storygraph-sync",
+  "book-complete",
+  "bulk-request",
+  "read-along-states",
+  "read-along-auto-build",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -101,6 +106,19 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** Dollars an AI job was estimated to cost, shown beside `cost` to the same viewers. */
   estimate?: number;
+  /** The language models an AI job was given, by name. */
+  aiModels?: string[];
+  /** An open "complete" book's requests, so the page can follow their downloads live. */
+  ebookRequestId?: number;
+  audiobookRequestId?: number;
+  /** A book request download: where its release came from and which client holds it. */
+  route?: JobDownloadRoute;
+}
+
+export interface JobDownloadRoute {
+  source: string | null;
+  delivery: DownloadDelivery;
+  client: string | null;
 }
 
 export interface JobListItem {

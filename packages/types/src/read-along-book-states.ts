@@ -31,3 +31,21 @@ function hasContentFormat(files: readonly MediaFile[], formats: ReadonlySet<stri
 export function recordMediaKinds(files: readonly MediaFile[]): { ebook: boolean; audiobook: boolean } {
   return { ebook: hasContentFormat(files, EBOOK_FORMATS), audiobook: hasContentFormat(files, AUDIO_FORMATS) };
 }
+
+/** A refresh of the read-along states as a run on the Jobs page. Only one waits while another runs. */
+export const READ_ALONG_STATES_REFRESH_STATUSES = ["queued", "running", "completed", "failed"] as const;
+export type ReadAlongStatesRefreshStatus = (typeof READ_ALONG_STATES_REFRESH_STATUSES)[number];
+
+/** What asked for a refresh: the server starting, the five-minute schedule, a pair written, or a person retrying a failed one. */
+export const READ_ALONG_STATES_REFRESH_TRIGGERS = ["boot", "schedule", "pair-write", "retry"] as const;
+export type ReadAlongStatesRefreshTrigger = (typeof READ_ALONG_STATES_REFRESH_TRIGGERS)[number];
+
+/** How long ended refreshes are kept. One runs every five minutes, so finished ones go after a day. */
+export const READ_ALONG_STATES_REFRESH_RETENTION = {
+  completedMs: 24 * 60 * 60 * 1000,
+  failedMs: 30 * 24 * 60 * 60 * 1000,
+} as const;
+
+/** One try of "build read-along automatically for new pairs": it queued the read-along, or was refused with a code. */
+export const READ_ALONG_AUTO_BUILD_STATUSES = ["running", "completed", "failed"] as const;
+export type ReadAlongAutoBuildStatus = (typeof READ_ALONG_AUTO_BUILD_STATUSES)[number];

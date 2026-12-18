@@ -188,7 +188,7 @@ describe('IndexerSearchService', () => {
     expect(result.releases.map((item) => item.indexerName)).toEqual(['archive']);
     expect(result.indexers.find((status) => status.indexerId === 1)).toMatchObject({
       ok: false,
-      failure: 'unauthorized',
+      failure: 'credentialUnreadable',
       error: expect.stringContaining('ENCRYPTION_KEY'),
     });
   });
@@ -728,7 +728,7 @@ describe('IndexerSearchService', () => {
     const result = await service.search(request({ mediaKind: 'audiobook' }));
 
     expect(result.uncoveredIndexerCount).toBe(0);
-    expect(result.indexers).toEqual([expect.objectContaining({ ok: false, failure: 'error' })]);
+    expect(result.indexers).toEqual([expect.objectContaining({ ok: false, failure: 'noAdapter' })]);
   });
 
   it('resolves a picked release from its own results rather than anything a client sent', async () => {
@@ -747,7 +747,7 @@ describe('IndexerSearchService', () => {
 
     const result = await service.search(request());
 
-    expect(result.indexers[0]).toMatchObject({ ok: false, failure: 'error' });
+    expect(result.indexers[0]).toMatchObject({ ok: false, failure: 'noAdapter' });
   });
 
   /**
