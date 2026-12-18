@@ -63,8 +63,14 @@ function makeService() {
       ],
     }),
   };
-  const service = new WatchDownloadService(jwt as never, auth as never, book as never, new PermissionService(), epub as never);
-  return { service, jwt, auth, book, epub, user };
+  const tickets = {
+    create: vi.fn<(values: { hrefs: string[] }, now: Date) => Promise<number>>(() => Promise.resolve(55)),
+    hrefs: vi.fn<(id: number, userId: number, now: Date) => Promise<string[] | null>>(() =>
+      Promise.resolve(['OEBPS/audio/ch1.mp3', 'OEBPS/audio/ch2.mp3']),
+    ),
+  };
+  const service = new WatchDownloadService(jwt as never, auth as never, book as never, new PermissionService(), epub as never, tickets as never);
+  return { service, jwt, auth, book, epub, user, tickets };
 }
 
 function makeEpubService() {
@@ -79,7 +85,7 @@ function makeEpubService() {
     bookId: 10,
     fileIds: [],
     purpose: 'watch-download',
-    overlay: { fileId: 31, hrefs: ['OEBPS/audio/ch1.mp3', 'OEBPS/audio/ch2.mp3'] },
+    overlay: { fileId: 31, ticketId: 55, count: 2 },
   });
   return made;
 }
@@ -124,9 +130,17 @@ describe('WatchDownloadService', () => {
   });
 
   it('lets a ticket minted before its book was merged fetch the cover of the book it was merged into', async () => {
-    const { jwt, auth, book, epub, user } = makeService();
+    const { jwt, auth, book, epub, user, tickets } = makeService();
     const bookAlias = { resolveOne: vi.fn((id: number) => Promise.resolve(id === 10 ? 40 : null)) };
-    const service = new WatchDownloadService(jwt as never, auth as never, book as never, new PermissionService(), epub as never, bookAlias as never);
+    const service = new WatchDownloadService(
+      jwt as never,
+      auth as never,
+      book as never,
+      new PermissionService(),
+      epub as never,
+      tickets as never,
+      bookAlias as never,
+    );
 
     await expect(service.authorize('Bearer ticket', 10)).resolves.toEqual(user);
     expect(bookAlias.resolveOne).not.toHaveBeenCalled();
@@ -162,9 +176,31 @@ describe('WatchDownloadService', () => {
         amr: 'password',
         fileIds: [],
         purpose: 'watch-download',
-        overlay: { fileId: 31, hrefs: ['OEBPS/audio/ch1.mp3', 'OEBPS/audio/ch2.mp3'] },
+        overlay: { fileId: 31, ticketId: 55, count: 2 },
       }),
       expect.objectContaining({ subject: '7', audience: 'bookorbit-watch-download' }),
+    );
+  });
+
+  it('keeps the hrefs out of the token, so a book with hundreds of narration files still fits the header limit', async () => {
+    const { service, jwt, epub, tickets, user } = makeEpubService();
+    const many = Array.from({ length: 900 }, (_, i) => ({
+      href: `OEBPS/audio/chapter-${String(i).padStart(4, '0')}-part.mp3`,
+      mediaType: 'audio/mpeg',
+      size: 1_000,
+    }));
+    epub.getMediaOverlayPlaylist.mockResolvedValue({ bookId: 10, fileId: 31, durationSeconds: 1, items: [], sections: [], resources: many });
+    await service.issueMediaOverlay(
+      10,
+      31,
+      many.map((resource) => resource.href),
+      user,
+    );
+    const claims = jwt.signAsync.mock.calls.at(-1)![0] as Record<string, unknown>;
+    expect(JSON.stringify(claims).length).toBeLessThan(400);
+    expect(tickets.create).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 7, bookId: 10, fileId: 31, hrefs: many.map((resource) => resource.href) }),
+      expect.any(Date),
     );
   });
 
@@ -192,6 +228,13 @@ describe('WatchDownloadService', () => {
     });
     await expect(service.authorizeMediaOverlay('Bearer ticket', 2)).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.authorizeMediaOverlay('Bearer ticket', -1)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('refuses an overlay ticket whose row expired or belongs to someone else', async () => {
+    const { service, tickets } = makeEpubService();
+    tickets.hrefs.mockResolvedValue(null);
+    await expect(service.authorizeMediaOverlay('Bearer ticket', 0)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(tickets.hrefs).toHaveBeenCalledWith(55, 7, expect.any(Date));
   });
 
   it('keeps the audiobook file route closed to media-overlay tickets', async () => {

@@ -10,6 +10,7 @@ import { BookModule } from '../book/book.module';
 import { EpubModule } from '../reader/epub/epub.module';
 import { WatchDownloadController } from './watch-download.controller';
 import { WatchDownloadService } from './watch-download.service';
+import { WatchOverlayTicketsRepository } from './watch-overlay-tickets.repository';
 
 @Module({
   imports: [
@@ -28,6 +29,6 @@ import { WatchDownloadService } from './watch-download.service';
     EpubModule,
   ],
   controllers: [WatchDownloadController],
-  providers: [WatchDownloadService],
+  providers: [WatchDownloadService, WatchOverlayTicketsRepository],
 })
 export class WatchDownloadModule {}
