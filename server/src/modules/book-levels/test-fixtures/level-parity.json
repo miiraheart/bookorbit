@@ -1,0 +1,242 @@
+{
+  "about": "Made-up word list and text recipes for measurer parity. 'expect' holds what book-level.py (load_lex, raw_tokens, measure) gives on the same inputs, before any rounding; it was generated once with a script kept outside this repository. No Lexique row is in here.",
+  "explicit": [
+    ["le", "le", "9000000"],
+    ["la", "le", "8000000"],
+    ["les", "le", "7000000"],
+    ["chat", "chat", "5000000"],
+    ["chats", "chat", "40"],
+    ["homme", "homme", "4000000"],
+    ["il", "il", "3900000"],
+    ["au", "au", "3800000"],
+    ["elle", "elle", "3700000"],
+    ["ami", "ami", "3600000"],
+    ["enfant", "enfant", "3500000"],
+    ["ai", "avoir", "3400000"],
+    ["est", "être", "3300000"],
+    ["aujourd'hui", "aujourd'hui", "3200000"],
+    ["quelqu'un", "quelqu'un", "3100000"],
+    ["noir", "noir", "3000000"],
+    ["lyon", "lyon", "2900000"],
+    ["été", "été", "2800000"],
+    ["tie-b", "tieb", "2000000"],
+    ["tieb", "tieb", "2000000"],
+    ["tiea", "tiea", "2000000"],
+    ["tiec", "tiec", "2000000"]
+  ],
+  "generated": {
+    "count": 31000,
+    "freqTop": 1000000
+  },
+  "cases": [
+    {
+      "name": "elisions",
+      "parts": [
+        ["l’homme qu’il jusqu’au lorsqu’elle d’l’ami l'enfant J’ai Qu’est s’T’ami.", 40],
+        ["le chat noir.", 500]
+      ],
+      "expect": {
+        "words": 1860,
+        "lemmas": 11,
+        "n95": 500,
+        "n98": 500,
+        "cov8k": 100.0,
+        "unk_per_page": 0.0,
+        "sentence_mean": 3.4444444444444446,
+        "cefr": "B1",
+        "pages": 7.44
+      }
+    },
+    {
+      "name": "apostrophes",
+      "parts": [
+        ["aujourd’hui aujourd'hui quelqu’un quelqu'un presqu’île.", 60],
+        ["la chat le.", 450]
+      ],
+      "expect": {
+        "words": 1650,
+        "lemmas": 7,
+        "n95": null,
+        "n98": null,
+        "cov8k": 89.0909090909091,
+        "unk_per_page": 27.272727272727266,
+        "sentence_mean": 3.235294117647059,
+        "cefr": "C1+",
+        "pages": 6.6
+      }
+    },
+    {
+      "name": "lemma tie",
+      "parts": [
+        ["tieb tiea tiec tieb!", 100],
+        ["le chat.", 600]
+      ],
+      "expect": {
+        "words": 1600,
+        "lemmas": 5,
+        "n95": 500,
+        "n98": 500,
+        "cov8k": 100.0,
+        "unk_per_page": 0.0,
+        "sentence_mean": 2.2857142857142856,
+        "cefr": "B1",
+        "pages": 6.4
+      }
+    },
+    {
+      "name": "names",
+      "parts": [
+        ["Paris Paris Paris Paris paris Nantes Nantes Nantes nantes Lyon Lyon Zorg Zorg zorg zorg.", 30],
+        ["Chat noir chat.", 400]
+      ],
+      "expect": {
+        "words": 1650,
+        "lemmas": 6,
+        "n95": null,
+        "n98": null,
+        "cov8k": 85.45454545454545,
+        "unk_per_page": 36.36363636363637,
+        "sentence_mean": 3.8372093023255816,
+        "cefr": "C1+",
+        "pages": 6.6
+      }
+    },
+    {
+      "name": "nfd and soft hyphen",
+      "parts": [
+        ["été eté cha­t chat… ", 120],
+        ["le la les.", 400]
+      ],
+      "expect": {
+        "words": 1800,
+        "lemmas": 6,
+        "n95": null,
+        "n98": null,
+        "cov8k": 80.0,
+        "unk_per_page": 50.0,
+        "sentence_mean": 3.4615384615384617,
+        "cefr": "C1+",
+        "pages": 7.2
+      }
+    },
+    {
+      "name": "too little",
+      "parts": [
+        ["le chat noir", 499],
+        ["la", 2]
+      ],
+      "expect": {
+        "error": "too-little-text",
+        "words": 1499
+      }
+    },
+    {
+      "name": "just enough",
+      "parts": [["le chat noir", 500]],
+      "expect": {
+        "words": 1500,
+        "lemmas": 3,
+        "n95": 500,
+        "n98": 500,
+        "cov8k": 100.0,
+        "unk_per_page": 0.0,
+        "sentence_mean": 1500.0,
+        "cefr": "B1",
+        "pages": 6.0
+      }
+    },
+    {
+      "name": "n95 on a step",
+      "parts": [
+        ["{g:0..969}", 2],
+        ["{g:1000..1059}", 1],
+        ["{g:1970..1999}", 1],
+        ["{g:3000..3099}", 1]
+      ],
+      "expect": {
+        "words": 2130,
+        "lemmas": 1160,
+        "n95": 2250,
+        "n98": 3250,
+        "cov8k": 100.0,
+        "unk_per_page": 0.0,
+        "sentence_mean": 2130.0,
+        "cefr": "B1",
+        "pages": 8.52
+      }
+    },
+    {
+      "name": "exactly 95 at a step",
+      "parts": [
+        ["{g:0..18}", 100],
+        ["zzqx", 100]
+      ],
+      "expect": {
+        "words": 2000,
+        "lemmas": 20,
+        "n95": 500,
+        "n98": null,
+        "cov8k": 95.0,
+        "unk_per_page": 12.5,
+        "sentence_mean": 2000.0,
+        "cefr": "B1",
+        "pages": 8.0
+      }
+    },
+    {
+      "name": "never 95",
+      "parts": [
+        ["{g:0..1999}", 1],
+        ["{g:29000..29999}", 1],
+        ["{g:30500..30999}", 1],
+        ["zzqx zzqy zzqz.", 100]
+      ],
+      "expect": {
+        "words": 3800,
+        "lemmas": 3503,
+        "n95": null,
+        "n98": null,
+        "cov8k": 52.63157894736842,
+        "unk_per_page": 118.42105263157896,
+        "sentence_mean": 38.0,
+        "cefr": "C1+",
+        "pages": 15.2
+      }
+    },
+    {
+      "name": "95 before 8000, 98 after",
+      "parts": [
+        ["{g:0..2899}", 1],
+        ["{g:9000..9099}", 1],
+        ["{g:20000..20039}", 1],
+        ["{g:100..1099}", 1]
+      ],
+      "expect": {
+        "words": 4040,
+        "lemmas": 3040,
+        "n95": 3000,
+        "n98": 9250,
+        "cov8k": 96.53465346534654,
+        "unk_per_page": 8.663366336633658,
+        "sentence_mean": 4040.0,
+        "cefr": "B1",
+        "pages": 16.16
+      }
+    },
+    {
+      "name": "sentences",
+      "parts": [["Il est là. Ai! Est-ce ? Oui… non!! le chat noir est là.", 200]],
+      "expect": {
+        "words": 2600,
+        "lemmas": 10,
+        "n95": null,
+        "n98": null,
+        "cov8k": 69.23076923076923,
+        "unk_per_page": 76.92307692307693,
+        "sentence_mean": 4.0,
+        "cefr": "C1+",
+        "pages": 10.4
+      }
+    }
+  ]
+}
