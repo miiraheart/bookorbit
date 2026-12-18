@@ -1,5 +1,5 @@
 {
-  "id": "6fa463bc-8742-4ec5-a936-d3c15308b349",
+  "id": "5f73ebb9-4ea6-49e8-a093-78a360b8eecc",
   "prevId": "979fd95c-125b-46b8-b46d-28f1e84f1a6b",
   "version": "7",
   "dialect": "postgresql",
@@ -29695,6 +29695,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "job_id": {
           "name": "job_id",
           "type": "uuid",
@@ -32313,111 +32325,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.companion_positions": {
-      "name": "companion_positions",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "override_s": {
-          "name": "override_s",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "override_whole": {
-          "name": "override_whole",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "override_set_at": {
-          "name": "override_set_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "companion_positions_book_id_idx": {
-          "name": "companion_positions_book_id_idx",
-          "columns": [
-            {
-              "expression": "book_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "companion_positions_user_id_users_id_fk": {
-          "name": "companion_positions_user_id_users_id_fk",
-          "tableFrom": "companion_positions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "companion_positions_book_id_books_id_fk": {
-          "name": "companion_positions_book_id_books_id_fk",
-          "tableFrom": "companion_positions",
-          "tableTo": "books",
-          "columnsFrom": [
-            "book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "companion_positions_user_id_book_id_pk": {
-          "name": "companion_positions_user_id_book_id_pk",
-          "columns": [
-            "user_id",
-            "book_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "companion_positions_override_chk": {
-          "name": "companion_positions_override_chk",
-          "value": "(\"companion_positions\".\"override_s\" is null) = \"companion_positions\".\"override_whole\""
-        },
-        "companion_positions_override_s_chk": {
-          "name": "companion_positions_override_s_chk",
-          "value": "\"companion_positions\".\"override_s\" is null or \"companion_positions\".\"override_s\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     }
   },
