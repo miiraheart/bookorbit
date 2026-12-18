@@ -426,6 +426,16 @@ describe('an older change one tab could not store, and a newer one another tab s
     b.reset()
   })
 
+  it('keeps a change made right after a reset in the same millisecond, as the reader made it after', async () => {
+    const saver = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)
+    apiMock.mockResolvedValue(json({}))
+    vi.setSystemTime(1_000)
+    saver.remove()
+    saver.patch({ lineHeight: 2 })
+    await saver.flush()
+    expect(serverAfterSends()).toEqual({ lineHeight: 2 })
+  })
+
   it('does not let an older reset wipe the newer change', async () => {
     const b = await secondTab(6, DEFAULTS_PATH)
     const a = readerSettingsSaver(readerSettingsStorage(6, true), DEFAULTS_PATH)

@@ -86,6 +86,12 @@ describe('ReaderPreferencesService comfort and read-along keys', () => {
     expect(fake.defaultSettings(3, 'epub')).toEqual({ ...EPUB_READER_DEFAULTS, fontSize: 21, readAlongHighlightUnit: 'word' });
   });
 
+  it("keeps a book's own comfort keys when an older client saves that book in full without them", async () => {
+    fake.seedPreference(3, 5, { fontSize: 20, readingRuler: true, maxLineChars: 60 });
+    await service.upsertPreference(user, 5, { fontSize: 22, lineHeight: 1.6 }, AT);
+    expect(fake.preference(3, 5)).toEqual({ fontSize: 22, lineHeight: 1.6, readingRuler: true, maxLineChars: 60 });
+  });
+
   it('lets a full PUT that carries the comfort keys replace them', async () => {
     fake.seedDefault(3, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 1.5, customThemes: [calm] });
     await service.upsertDefault(user.id, 'epub', { ...EPUB_READER_DEFAULTS, readAlongRate: 2 }, AT);
