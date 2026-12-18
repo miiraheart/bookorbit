@@ -95,6 +95,8 @@ function setFlow(value: string) {
       v-if="!controller.isFixedLayout.value"
       :comfort="comfort"
       :look="state"
+      :active-presets="controller.activePresets.value"
+      :preset-pinned-keys="controller.presetPinnedKeys.value"
       @update-comfort="controller.updateComfort"
       @update-look="look"
       @preset="controller.togglePreset"

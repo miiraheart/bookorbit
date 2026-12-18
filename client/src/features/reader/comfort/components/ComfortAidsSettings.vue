@@ -1,24 +1,35 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   COMFORT_FONTS,
   MAX_LINE_CHARS_MAX,
   MAX_LINE_CHARS_MIN,
   findComfortFont,
+  type ComfortPresetId,
   type EpubComfortSettings,
   type EpubReaderSettings,
 } from '@bookorbit/types'
-import { Brain, Glasses } from '@lucide/vue'
+import { Brain, Check, Glasses } from '@lucide/vue'
+import { useAuth } from '@/features/auth/composables/useAuth'
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
 import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSegmentedControl.vue'
 import { declareComfortFontInDocument } from '@/lib/comfort-fonts'
 import ComfortToggleRow from './ComfortToggleRow.vue'
-import { activeSpacingPreset, SPACING_PRESETS, type ComfortPresetId, type SpacingPresetId } from '../lib/presets'
+import { activeSpacingPreset, SPACING_PRESETS, type SpacingPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
 
 type LookFields = Pick<EpubReaderSettings, 'fontFamily' | 'letterSpacing' | 'wordSpacing'>
 
-const props = defineProps<{ comfort: EpubComfortSettings; look: LookFields; showFonts?: boolean }>()
+const props = defineProps<{
+  comfort: EpubComfortSettings
+  look: LookFields
+  showFonts?: boolean
+  /** Presets turned on in the account defaults. */
+  activePresets?: ComfortPresetId[]
+  /** Settings a preset sets that the open book keeps for itself, so the preset does not show there. */
+  presetPinnedKeys?: string[]
+}>()
 const emit = defineEmits<{
   updateComfort: [patch: Partial<EpubComfortSettings>]
   updateLook: [patch: Partial<EpubReaderSettings>]
@@ -72,10 +83,34 @@ function setPlainAlignment(plainAlignment: boolean) {
   emit('updateComfort', { plainAlignment })
 }
 
-const presets = computed(() => [
-  { id: 'dyslexia' as const, icon: Glasses, label: ct('presets.dyslexia'), hint: ct('presets.dyslexiaHint') },
-  { id: 'adhd' as const, icon: Brain, label: ct('presets.adhd'), hint: ct('presets.adhdHint') },
-])
+const { locale } = useI18n()
+const { user } = useAuth()
+const idPrefix = useId()
+const pinnedNoteId = `${idPrefix}-preset-pinned`
+
+const presetHint = computed(() => (user.value?.settings?.syncReaderPreferences === true ? ct('presets.hint') : ct('presets.hintDevice')))
+
+const pinnedNote = computed(() => {
+  const keys = props.presetPinnedKeys ?? []
+  if (keys.length === 0) return null
+  const names = keys.map((key) => ct(`presets.keys.${key}`))
+  return ct('presets.pinned', { keys: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names) })
+})
+
+const presets = computed(() =>
+  [
+    { id: 'dyslexia' as const, icon: Glasses, label: ct('presets.dyslexia'), hint: ct('presets.dyslexiaHint') },
+    { id: 'adhd' as const, icon: Brain, label: ct('presets.adhd'), hint: ct('presets.adhdHint') },
+  ].map((preset) => {
+    const hintId = `${idPrefix}-preset-${preset.id}`
+    return {
+      ...preset,
+      hintId,
+      pressed: props.activePresets?.includes(preset.id) ?? false,
+      describedBy: pinnedNote.value ? `${hintId} ${pinnedNoteId}` : hintId,
+    }
+  }),
+)
 </script>
 
 <template>
@@ -87,18 +122,24 @@ const presets = computed(() => [
           v-for="preset in presets"
           :key="preset.id"
           type="button"
-          class="flex items-start gap-2.5 rounded-lg border border-border p-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+          class="flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+          :class="preset.pressed ? 'border-primary bg-accent' : 'border-border'"
           :data-preset="preset.id"
+          :aria-label="preset.label"
+          :aria-pressed="preset.pressed"
+          :aria-describedby="preset.describedBy"
           @click="emit('preset', preset.id)"
         >
           <component :is="preset.icon" :size="18" class="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-          <span class="min-w-0">
+          <span class="min-w-0 flex-1">
             <span class="block text-[13px] font-semibold text-foreground">{{ preset.label }}</span>
-            <span class="mt-0.5 block text-xs leading-snug text-muted-foreground">{{ preset.hint }}</span>
+            <span :id="preset.hintId" class="mt-0.5 block text-xs leading-snug text-muted-foreground">{{ preset.hint }}</span>
           </span>
+          <Check v-if="preset.pressed" data-pressed-mark :size="16" class="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
         </button>
       </div>
-      <p class="mt-2 text-xs text-muted-foreground">{{ ct('presets.hint') }}</p>
+      <p class="mt-2 text-xs text-muted-foreground">{{ presetHint }}</p>
+      <p v-if="pinnedNote" :id="pinnedNoteId" data-preset-pinned class="mt-1 text-xs text-muted-foreground">{{ pinnedNote }}</p>
     </div>
 
     <div v-if="showFonts !== false">

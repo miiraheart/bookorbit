@@ -133,7 +133,11 @@ function setGap(event: Event) {
   update({ gap: inputNumber(event) })
 }
 
-const presets = useComfortPresets({ current: () => effective.value, refresh: () => refresh(false), write: update })
+const { active: activePresets, toggle: togglePreset } = useComfortPresets({
+  current: () => effective.value,
+  refresh: () => refresh(false),
+  write: update,
+})
 
 const customFontOptions = computed(() =>
   customFonts.families.value.map((f) => ({
@@ -600,7 +604,14 @@ function setFixedLayoutSpreadNone() {
     <div class="mb-6">
       <p class="settings-group-label">{{ ct('aids.title') }}</p>
       <div class="border border-border rounded-lg overflow-hidden bg-card px-4 py-3.5 md:px-5 md:py-4" data-testid="ebook-comfort-settings">
-        <ComfortAidsSettings :comfort="comfort" :look="effective" @update-comfort="updateComfort" @update-look="update" @preset="presets.toggle" />
+        <ComfortAidsSettings
+          :comfort="comfort"
+          :look="effective"
+          :active-presets="activePresets"
+          @update-comfort="updateComfort"
+          @update-look="update"
+          @preset="togglePreset"
+        />
       </div>
     </div>
 

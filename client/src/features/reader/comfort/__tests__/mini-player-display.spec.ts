@@ -35,6 +35,29 @@ describe('read-along mini player display settings', () => {
     unregister?.()
   })
 
+  it('shows the presets turned on and the settings this book keeps, and toggles a preset from the mini player', async () => {
+    const togglePreset = vi.fn<() => Promise<void>>(async () => {})
+    unregister = useReaderDisplayBridge().register({
+      state: computed(() => ({ ...EPUB_READER_DEFAULTS }) as unknown as ReaderState),
+      comfort: computed(() => ({ ...EPUB_COMFORT_DEFAULTS })),
+      isFixedLayout: ref(false),
+      updateLook: vi.fn<() => void>(),
+      updateComfort: vi.fn<() => void>(),
+      activePresets: computed(() => ['adhd' as const]),
+      presetPinnedKeys: computed(() => ['fontSize']),
+      togglePreset,
+    })
+    overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
+    await wrapper.get('[data-testid="mini-player-display"]').trigger('click')
+    const panel = wrapper.get('[data-testid="read-along-display-panel"]')
+    expect(panel.get('[data-preset="adhd"]').attributes('aria-pressed')).toBe('true')
+    expect(panel.get('[data-preset-pinned]').text()).toContain('text size')
+    await panel.get('[data-preset="dyslexia"]').trigger('click')
+    expect(togglePreset).toHaveBeenCalledWith('dyslexia')
+    wrapper.unmount()
+  })
+
   it('opens page layout, theme and read-along settings from the mini player, and saves what changes', async () => {
     const comfort = ref<EpubComfortSettings>({ ...EPUB_COMFORT_DEFAULTS })
     const updateComfort = vi.fn<(patch: Partial<EpubComfortSettings>) => void>((patch) => (comfort.value = { ...comfort.value, ...patch }))
@@ -46,6 +69,7 @@ describe('read-along mini player display settings', () => {
       updateLook,
       updateComfort,
       activePresets: computed(() => []),
+      presetPinnedKeys: computed(() => []),
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
@@ -85,6 +109,7 @@ describe('read-along mini player display settings', () => {
       updateLook: vi.fn<() => void>(),
       updateComfort,
       activePresets: computed(() => []),
+      presetPinnedKeys: computed(() => []),
       togglePreset: vi.fn<() => Promise<void>>(async () => {}),
     })
     overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)

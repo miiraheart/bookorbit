@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import type { EpubComfortSettings, EpubReaderSettings } from '@bookorbit/types'
+import { COMFORT_PRESET_SETTING_KEYS, type EpubComfortSettings, type EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import type { ApplyReaderStateOptions, ReaderState, useReaderState } from '../../epub/composables/useReaderState'
 import type { FoliateRenderer } from '../../epub/composables/useFoliate'
@@ -264,6 +264,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     refresh: options.bookSettings.refreshDefaults,
     write: options.applyAccountLook,
   })
+  const presetKeys: readonly string[] = COMFORT_PRESET_SETTING_KEYS
+  const presetPinnedKeys = computed(() => Object.keys(options.bookSettings.bookDelta.value ?? {}).filter((key) => presetKeys.includes(key)))
 
   const lyricsActive = computed(() => mediaOverlay.isActive.value && comfort.value.readAlongLyrics && !options.isFixedLayout.value)
   const showBackToNarration = computed(() => follow.paused.value && following() && !lyricsActive.value)
@@ -278,6 +280,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
       updateLook: options.applyLook,
       updateComfort,
       activePresets: presets.active,
+      presetPinnedKeys,
       togglePreset: presets.toggle,
     })
   })
@@ -293,6 +296,7 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     comfort,
     updateComfort,
     activePresets: presets.active,
+    presetPinnedKeys,
     togglePreset: presets.toggle,
     rendererFlow,
     rendererOptions,

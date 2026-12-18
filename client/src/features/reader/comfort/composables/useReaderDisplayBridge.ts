@@ -13,6 +13,7 @@ export interface ReaderDisplayController {
   updateLook: (patch: Partial<ReaderState>) => void
   updateComfort: (patch: Partial<EpubComfortSettings>) => void
   activePresets: ComputedRef<ComfortPresetId[]>
+  presetPinnedKeys: ComputedRef<string[]>
   togglePreset: (id: ComfortPresetId) => Promise<void>
 }
 

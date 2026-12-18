@@ -69,6 +69,8 @@ const props = defineProps<{
   comfort?: EpubComfortSettings
   /** Only books with narration show the read-along section. */
   hasReadAlong?: boolean
+  activePresets?: ComfortPresetId[]
+  presetPinnedKeys?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -184,7 +186,7 @@ function saveCustomThemes(customThemes: EpubComfortSettings['customThemes']) {
   updateComfort({ customThemes })
 }
 
-function applyPreset(id: ComfortPresetId) {
+function togglePreset(id: ComfortPresetId) {
   emit('preset', id)
 }
 
@@ -661,7 +663,15 @@ const stepperButtonClass =
         </div>
 
         <div v-if="comfort" class="border-b border-border px-4 py-3.5" data-testid="reader-comfort-settings">
-          <ComfortAidsSettings :comfort="comfort" :look="state" @update-comfort="updateComfort" @update-look="selectTheme" @preset="applyPreset" />
+          <ComfortAidsSettings
+            :comfort="comfort"
+            :look="state"
+            :active-presets="activePresets"
+            :preset-pinned-keys="presetPinnedKeys"
+            @update-comfort="updateComfort"
+            @update-look="selectTheme"
+            @preset="togglePreset"
+          />
         </div>
       </template>
 
