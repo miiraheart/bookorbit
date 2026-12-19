@@ -21,7 +21,7 @@ function select(theme: Theme) {
 }
 
 const cardClass =
-  'group rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 focus-visible:ring-offset-1 focus-visible:ring-offset-card'
+  'group rounded-lg transition-all motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 focus-visible:ring-offset-1 focus-visible:ring-offset-card'
 </script>
 
 <template>
@@ -38,7 +38,7 @@ const cardClass =
     >
       <span
         aria-hidden="true"
-        class="relative flex h-9 w-full items-center justify-center overflow-hidden rounded-md font-serif text-[13px] ring-2 ring-offset-2 ring-offset-card transition-all"
+        class="relative flex h-9 w-full items-center justify-center overflow-hidden rounded-md font-serif text-[13px] ring-2 ring-offset-2 ring-offset-card transition-all motion-reduce:transition-none"
         :class="themeName === theme.name ? 'ring-primary' : 'ring-transparent group-hover:ring-border'"
         :style="{ background: isDark ? theme.dark.bg : theme.light.bg, color: isDark ? theme.dark.fg : theme.light.fg }"
       >

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { applyBionic, bionicLength, BIONIC_CLASS, removeBionic } from '../lib/bionic'
+import { applyBionic, bionicLength, bionicParts, BIONIC_CLASS, removeBionic } from '../lib/bionic'
 
 type Cfi = {
   fromRange: (range: Range) => string
@@ -43,6 +43,22 @@ function textRange(doc: Document, id: string, start: number, end: number): Range
   range.setEnd(...locate(end))
   return range
 }
+
+describe('bold word starts in a piece of text', () => {
+  it('cuts each word the way the page does, and leaves spaces, punctuation and joined scripts alone', () => {
+    expect(bionicParts('A wonderful day, l\u2019homme.')).toEqual([
+      { text: 'A', bold: true },
+      { text: ' ', bold: false },
+      { text: 'wond', bold: true },
+      { text: 'erful ', bold: false },
+      { text: 'd', bold: true },
+      { text: 'ay, ', bold: false },
+      { text: 'l\u2019ho', bold: true },
+      { text: 'mme.', bold: false },
+    ])
+    expect(bionicParts('\u65e5\u672c\u8a9e')).toEqual([{ text: '\u65e5\u672c\u8a9e', bold: false }])
+  })
+})
 
 describe('bionic emphasis', () => {
   it('bolds the first part of each word', () => {

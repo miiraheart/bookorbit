@@ -476,6 +476,21 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('bolds word starts in the lyrics when the reader bolds them on the page, and not otherwise', async () => {
+    const token = (text: string) => ({ text, fragment: null, id: null, italic: false, bold: false })
+    const props = {
+      line: { fragment: `${HREF}#s0`, text: 'Wonderful day', tokens: [token('Wonderful day')], wordLevel: false, paragraphStart: true } as never,
+      current: true,
+      spokenId: null,
+      color: '#000000',
+    }
+    const plain = mount(ReadAlongLyricsLine, { props })
+    expect(plain.findAll('b.bo-bionic')).toHaveLength(0)
+    const bold = mount(ReadAlongLyricsLine, { props: { ...props, bionic: true } })
+    expect(bold.findAll('b.bo-bionic').map((head) => head.text())).toEqual(['Wond', 'd'])
+    expect(bold.get('.lyrics-text').text()).toBe('Wonderful day')
+  })
+
   it('keeps Arabic-script words joined: they never take the letter spacing of the page', () => {
     const token = (text: string) => ({ text, fragment: null, id: null, italic: false, bold: false })
     const wrapper = mount(ReadAlongLyricsLine, {

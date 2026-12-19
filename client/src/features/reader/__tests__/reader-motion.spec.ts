@@ -35,4 +35,20 @@ describe('reduced motion in the reader', () => {
     })
     expect(unguarded).toEqual([])
   })
+
+  it('keeps every moving transition of the reading aids and the narration player still when motion is reduced', () => {
+    const files = [
+      '../comfort/components/ReaderThemeGrid.vue',
+      '../comfort/components/HighlightColorPicker.vue',
+      '../comfort/components/ComfortAidsSettings.vue',
+      '../media-overlay/components/MediaOverlayMiniPlayer.vue',
+    ]
+    const offenders: string[] = []
+    for (const file of files) {
+      const source = readFileSync(join(__dirname, file), 'utf8')
+      const moving = [...source.matchAll(/class="([^"]*\btransition(?:-all|-transform|-\[[^\]]*\])?(?![-\w])[^"]*)"/g)].map((match) => match[1]!)
+      for (const classes of moving) if (!classes.includes('motion-reduce:transition-none')) offenders.push(`${file}: ${classes}`)
+    }
+    expect(offenders).toEqual([])
+  })
 })
