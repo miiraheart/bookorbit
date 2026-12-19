@@ -1,7 +1,12 @@
 import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+
+import { LibraryService } from '../library/library.service';
 
 import { buildReadAlongCorpus, ReadAlongIndexView, ReadAlongMatchIndex } from './read-aloud-match-index';
-import type { ReadAlongCorpusRow } from './read-aloud-match-index.repository';
+import { ReadAloudMatchIndexRepository, type ReadAlongCorpusRow } from './read-aloud-match-index.repository';
+import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
+import { ReadAlongBookStatesRepository } from './read-along-book-states.repository';
 import { audioRow, CORPUS, EDITOR, epubRow, fakePairsRepository } from './read-aloud-pairs.fixtures';
 import { emptyReadAlongPairsStore } from './read-aloud-pairs-store';
 import { READ_ALONG_BOOK_STATES_BOOT_DELAY_MS, ReadAlongBookStatesService } from './read-along-book-states.service';
@@ -19,7 +24,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup(options: { visible?: number[] } = {}) {
+async function setup(options: { visible?: number[] } = {}) {
   const store = emptyReadAlongPairsStore();
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 7 };
   const pairs = fakePairsRepository(store);
@@ -40,7 +45,17 @@ function setup(options: { visible?: number[] } = {}) {
     }),
   };
   const libraries = { findAccessibleLibraryIds: vi.fn(() => Promise.resolve([14, 15, 16, 17, 18])) };
-  const service = new ReadAlongBookStatesService(pairs.repo as never, index as never, files as never, states as never, libraries as never);
+  const module = await Test.createTestingModule({
+    providers: [
+      ReadAlongBookStatesService,
+      { provide: ReadAloudPairsRepository, useValue: pairs.repo },
+      { provide: ReadAlongMatchIndex, useValue: index },
+      { provide: ReadAloudMatchIndexRepository, useValue: files },
+      { provide: ReadAlongBookStatesRepository, useValue: states },
+      { provide: LibraryService, useValue: libraries },
+    ],
+  }).compile();
+  const service = module.get(ReadAlongBookStatesService);
   return { service, pairs, index, files, states, saved, libraries };
 }
 
@@ -51,13 +66,13 @@ afterEach(() => {
 
 describe('ReadAlongBookStatesService', () => {
   it('writes the snapshot for every library', async () => {
-    const { service, saved } = setup();
+    const { service, saved } = await setup();
     await service.refresh();
     expect(saved.value).toMatchObject({ version: 2, pairs: [[2254, 2699, true]], suggestions: [[2238, 2614, true]], built: [] });
   });
 
   it('collapses refreshes asked for while one runs into a single rerun', async () => {
-    const { service, index, states } = setup();
+    const { service, index, states } = await setup();
     const gate = deferred();
     const view = await index.forAll();
     index.forAll.mockImplementationOnce(() => gate.promise.then(() => view));
@@ -72,7 +87,7 @@ describe('ReadAlongBookStatesService', () => {
   });
 
   it('keeps the last snapshot and warns when a refresh fails', async () => {
-    const { service, index, states, saved } = setup();
+    const { service, index, states, saved } = await setup();
     await service.refresh();
     const kept = saved.value;
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -84,7 +99,7 @@ describe('ReadAlongBookStatesService', () => {
   });
 
   it('answers a read after a pair write with the refreshed states', async () => {
-    const { service, pairs, saved } = setup();
+    const { service, pairs, saved } = await setup();
     await service.refresh();
     await pairs.repo.update((store) => {
       store.pairs['2238'] = { ebookBookId: 2614, ebookFileId: 26140, fileHash: null, pairedAt: '2026-11-28T10:00:00.000Z', pairedBy: 7 };
@@ -96,7 +111,7 @@ describe('ReadAlongBookStatesService', () => {
   });
 
   it('restricts the answer to the books this user may open', async () => {
-    const { service, files, libraries } = setup({ visible: [2254, 2238] });
+    const { service, files, libraries } = await setup({ visible: [2254, 2238] });
     await service.refresh();
     const result = await service.forUser(EDITOR);
     expect(libraries.findAccessibleLibraryIds).toHaveBeenCalledWith(EDITOR);
@@ -123,7 +138,7 @@ describe('ReadAlongBookStatesService', () => {
 
 describe('ReadAlongBookStatesService pruning', () => {
   it('drops the pair of an audiobook whose record was deleted before it builds the states', async () => {
-    const { service, pairs, saved, index } = setup();
+    const { service, pairs, saved, index } = await setup();
     pairs.state.fates.set(2254, { exists: false, mergedInto: null });
 
     await service.refresh();
@@ -134,14 +149,14 @@ describe('ReadAlongBookStatesService pruning', () => {
   });
 
   it('writes nothing when every audiobook is still there', async () => {
-    const { service, pairs } = setup();
+    const { service, pairs } = await setup();
     await service.refresh();
     expect(pairs.state.store.pairs['2254']).toBeDefined();
     expect(pairs.state.writes).toBe(0);
   });
 
   it('still refreshes the states when pruning fails, and says so', async () => {
-    const { service, pairs, saved } = setup();
+    const { service, pairs, saved } = await setup();
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     pairs.repo.pruneGoneAudiobooks = () => Promise.reject(new Error('lock wait timeout'));
 

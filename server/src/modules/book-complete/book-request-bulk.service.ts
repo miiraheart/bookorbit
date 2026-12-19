@@ -8,7 +8,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
+import { canGenerateReadAlong, GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
   BulkRequestAction,
@@ -22,7 +22,6 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
-import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { BookCompletionService } from './book-completion.service';
 import { BookRequestBulkRepository, type BulkBatchRow, type BulkItemRow } from './book-request-bulk.repository';

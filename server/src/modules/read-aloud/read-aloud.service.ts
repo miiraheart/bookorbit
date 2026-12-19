@@ -31,6 +31,7 @@ import {
   READ_ALOUD_MAX_AUDIO_FILES,
   READ_ALOUD_LANGUAGE_REQUIRED_ERROR,
   READ_ALOUD_QUARTZNET_LANGUAGES,
+  readAlongBuildLanguage,
   type ReadAloudErrorCode,
 } from '@bookorbit/types';
 
@@ -39,7 +40,6 @@ import type { RequestUser } from '../../common/types/request-user';
 import type { ReadAloudJobRow } from '../../db/schema';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
-import { readAlongBuildLanguage } from '../read-aloud-pairs/read-aloud-match-index.repository';
 import { UserService } from '../user/user.service';
 import { CreateReadAloudJobDto } from './dto/create-read-aloud-job.dto';
 import { ResyncReadAloudJobDto } from './dto/resync-read-aloud-job.dto';
