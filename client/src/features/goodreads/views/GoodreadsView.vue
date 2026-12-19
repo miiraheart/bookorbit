@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { provide, ref, toRef } from 'vue'
 import { BookMarked, RefreshCw } from '@lucide/vue'
+import EmptyState from '@/components/EmptyState.vue'
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { Button } from '@/components/ui/button'
+import BookCoverSkeleton from '@/features/book/components/BookCoverSkeleton.vue'
 import { COVER_ASPECT_RATIO_KEY } from '@/features/book/lib/cover-aspect-ratio'
 import type { CoverAspectRatio } from '@bookorbit/types'
 import GoodreadsBookDialogs from '../components/GoodreadsBookDialogs.vue'
@@ -65,10 +68,14 @@ function handleCancelConfirmClose() {
       @dismiss="page.dismissHeld"
     />
 
-    <p v-if="page.error && !page.overview" class="rounded-xl border border-border bg-card p-6 text-sm text-destructive">{{ gt('loadFailed') }}</p>
+    <LoadErrorPanel v-if="page.error && !page.overview" class="rounded-xl border border-border bg-card" :message="gt('loadFailed')" @retry="page.handleRetry" />
 
     <GoodreadsToolbar v-else-if="page.overview" :page="page">
-      <p v-if="!page.loading && page.rows.length === 0" class="p-6 text-sm text-muted-foreground">{{ page.emptyText }}</p>
+      <LoadErrorPanel v-if="page.error && page.rows.length === 0" :message="gt('loadFailed')" @retry="page.handleRetry" />
+      <div v-else-if="page.loading && page.rows.length === 0" class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-4 p-3" aria-busy="true" data-testid="goodreads-rows-loading">
+        <BookCoverSkeleton v-for="n in 12" :key="n" cover-aspect-ratio="2/3" />
+      </div>
+      <EmptyState v-else-if="page.rows.length === 0" :title="page.emptyText" data-testid="goodreads-empty" />
       <GoodreadsGrid v-else-if="page.viewMode === 'grid'" :page="page" :library="library" />
       <GoodreadsList v-else :page="page" :library="library" />
 
