@@ -118,7 +118,7 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     return Promise.resolve();
   };
   service.now = () => clock;
-  return { service, repository, requests, completions, preferences, items, batches, searches, sleeps, clock: () => clock };
+  return { service, repository, requests, completions, preferences, auth, items, batches, searches, sleeps, clock: () => clock };
 }
 
 const book = (title: string, extra: Partial<BulkRequestItemPayload> = {}): BulkRequestItemPayload => ({ key: title, title, ...extra });
@@ -331,6 +331,27 @@ describe('BookRequestBulkService', () => {
       ['requested', 500],
       ['requested', 501],
     ]);
+    expect(sleeps).toContain(BULK_MIN_GAP_MS);
+  });
+
+  it('keeps the requests a restarted item had made when its requester can no longer sign in, and waits for their search', async () => {
+    const { service, items, sleeps, auth } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    Object.assign(items[0]!, {
+      status: 'running',
+      halves: [{ mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 500, requestVisible: true, bookId: null, message: null }],
+    });
+    auth.findActingUser.mockReturnValue(null as never);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(items[0]!.status).toBe('done');
+    expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.requestId])).toEqual([
+      ['ebook', 'requested', 500],
+      ['audiobook', 'failed', null],
+    ]);
+    expect(items[0]!.halves[1]!.message).toBe('The requester can no longer sign in');
     expect(sleeps).toContain(BULK_MIN_GAP_MS);
   });
 

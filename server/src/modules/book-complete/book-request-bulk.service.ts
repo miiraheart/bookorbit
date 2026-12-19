@@ -267,11 +267,15 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private async processRunning(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const user = await this.auth.findActingUser(batch.userId);
     if (!user) {
-      const halves = kindsFor(batch.action).map((mediaKind) =>
-        half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
+      // What an earlier try already asked for stays the item's record, and its search is still waited for.
+      const earlier = this.earlierHalves(item);
+      const halves = kindsFor(batch.action).map(
+        (mediaKind) =>
+          earlier.find((made) => made.mediaKind === mediaKind && made.outcome === 'requested') ??
+          half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
       );
       await this.repository.finishItem(item.id, halves, null);
-      return [];
+      return requestedIds(halves);
     }
 
     const outcome = await this.submitItem(batch.action, item.payload, user, this.earlierHalves(item), async (halves) => {
