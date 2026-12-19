@@ -497,6 +497,39 @@ describe('useFoliateInput', () => {
     input.cleanup()
   })
 
+  it('offers the key to narration first, from the page and from the book frame, and neither turns nor warns when it is taken', () => {
+    const next = vi.fn<() => void>()
+    const canNavigate = vi.fn<() => boolean>(() => false)
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const narration = vi.fn<(event: KeyboardEvent) => boolean>((event) => event.key === 'ArrowRight')
+    const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>(), canNavigate, undefined, undefined, narration)
+    const doc = makeDocTarget()
+    input.attachIframeClicks(doc)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(narration).toHaveBeenCalledTimes(2)
+    expect(canNavigate).not.toHaveBeenCalled()
+    expect(next).not.toHaveBeenCalled()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+    expect(canNavigate).toHaveBeenCalledTimes(1)
+    input.cleanup()
+  })
+
+  it('leaves Space to a focused button instead of turning the page', () => {
+    const next = vi.fn<() => void>()
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>())
+    document.body.innerHTML = '<button>Bookmark</button>'
+    const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    document.body.querySelector('button')!.dispatchEvent(event)
+    expect(next).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+    document.body.innerHTML = ''
+    input.cleanup()
+  })
+
   it('blocks keyboard paging when canNavigate returns false', () => {
     const prev = vi.fn<() => void>()
     const next = vi.fn<() => void>()

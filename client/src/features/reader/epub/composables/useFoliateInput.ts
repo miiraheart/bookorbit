@@ -1,3 +1,5 @@
+import { keyBelongsToTarget } from '@/lib/key-target'
+
 const LEFT_ZONE = 0.3
 const RIGHT_ZONE = 0.7
 const DOUBLE_CLICK_MS = 300
@@ -35,6 +37,8 @@ export function useFoliateInput(
   canNavigate: (() => boolean) | undefined = undefined,
   handleSelectionInteractionStart: ((doc: Document) => void) | undefined = undefined,
   handleSelectionInteractionEnd: ((doc: Document) => void) | undefined = undefined,
+  /** Offered every page key first (narration keys); a key it takes neither turns the page nor warns. */
+  takeKeyFirst: ((event: KeyboardEvent) => boolean) | undefined = undefined,
 ) {
   const clickedDocs = new WeakSet<Document>()
 
@@ -404,10 +408,9 @@ export function useFoliateInput(
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    const target = (e.composedPath?.()[0] || e.target) as HTMLElement | null
-    if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) return
-    // A view laid over the page (the lyrics view) handles its own keys; the page under it must not turn.
-    if (target?.closest?.('[data-reader-own-keys]')) return
+    // Fields, focused controls and a view laid over the page (the lyrics view) keep their own keys.
+    if (keyBelongsToTarget(e)) return
+    if (takeKeyFirst?.(e)) return
     const view = getViewEl()
     if (!view) return
     if (e.key === 'ArrowLeft') {

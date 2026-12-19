@@ -143,6 +143,7 @@ export function useFoliate(
   onMiddleTap?: () => void,
   onChapterLoad?: (doc: Document, viewEl: HTMLElement, section: number) => void,
   canNavigate?: () => boolean,
+  takeKeyFirst?: (event: KeyboardEvent) => boolean,
 ) {
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -170,6 +171,7 @@ export function useFoliate(
     canNavigate,
     selection.handleInteractionStart,
     selection.handleInteractionEnd,
+    takeKeyFirst,
   )
 
   async function loadScript() {

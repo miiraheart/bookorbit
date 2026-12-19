@@ -10,6 +10,27 @@ import { narratedElementIn } from '../lib/lyrics'
 
 const ACTIVE = '-epub-media-overlay-active'
 const CLEAR = 'rgba(0, 0, 0, 0)'
+
+/** The bold style is a stroke in the text colour on the lit element, inherited by what is inside it. */
+function boldStroke(id: string): boolean {
+  let element: Element | null = document.getElementById(id)
+  while (element) {
+    const own = (element as HTMLElement).style.getPropertyValue('-webkit-text-stroke-width')
+    const sheet = Array.from(document.styleSheets).some((sheet) =>
+      Array.from(sheet.cssRules).some(
+        (rule) =>
+          rule instanceof CSSStyleRule &&
+          /-webkit-text-stroke/.test(rule.cssText) &&
+          !/inherit/.test(rule.style.getPropertyValue('-webkit-text-stroke')) &&
+          element!.matches(rule.selectorText),
+      ),
+    )
+    if (own || sheet) return true
+    element = element.parentElement
+    if (element?.tagName === 'P' || element?.tagName === 'BODY') break
+  }
+  return false
+}
 const units: ReadAlongHighlightUnit[] = ['sentence-word', 'sentence', 'word']
 
 /** Her books: punctuation and spaces sit between the word spans, inside the sentence span. */
@@ -145,7 +166,7 @@ describe('narration highlight', () => {
 
     render(WORD_BOOK, pageOf('default', true), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'word' }, 'comfort-first')
     expect(bg('w0')).toBe(CLEAR)
-    expect(getComputedStyle(document.getElementById('w0')!).fontWeight).toBe('700')
+    expect(boldStroke('w0')).toBe(true)
   })
 
   it.each([
@@ -155,8 +176,8 @@ describe('narration highlight', () => {
   ] as const)('draws each style for the $unit unit on the right element', ({ unit, strong, otherWordBold, wordOutlined, sentenceTinted }) => {
     const style = (id: string) => getComputedStyle(document.getElementById(id)!)
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: unit })
-    expect(style(strong).fontWeight).toBe('700')
-    expect(style('w1').fontWeight === '700').toBe(otherWordBold)
+    expect(boldStroke(strong)).toBe(true)
+    expect(boldStroke('w1')).toBe(otherWordBold)
 
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'outline', readAlongHighlightUnit: unit })
     expect(style(strong).outlineStyle).toBe('solid')
@@ -165,6 +186,19 @@ describe('narration highlight', () => {
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'underline', readAlongHighlightUnit: unit })
     expect(style(strong).textDecoration).toContain('underline')
     expect(lit('s')).toBe(sentenceTinted)
+  })
+
+  it('draws the bold style without changing letter widths, so the lines of the paragraph never move', () => {
+    render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightStyle: 'bold', readAlongHighlightUnit: 'sentence' })
+    const css = comfortCss({
+      comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' },
+      activeClass: ACTIVE,
+      themeHighlight: null,
+      page: pageOf('cream', false),
+    })
+    expect(css).not.toMatch(/font-weight:\s*700/)
+    for (const id of ['s', 'w0', 'w1']) expect(getComputedStyle(document.getElementById(id)!).fontWeight).not.toBe('700')
+    expect(boldStroke('s')).toBe(true)
   })
 
   it('keeps bold word starts heavier than the rest of a word lit in bold', () => {
@@ -176,9 +210,9 @@ describe('narration highlight', () => {
         readAlongHighlightUnit: 'word',
       },
     )
-    const weight = (id: string) => getComputedStyle(document.getElementById(id)!).fontWeight
-    expect(weight('tail')).toBe('700')
-    expect(Number(weight('head'))).toBeGreaterThan(700)
+    const weight = (id: string) => Number(getComputedStyle(document.getElementById(id)!).fontWeight || 400)
+    expect(boldStroke('tail')).toBe(true)
+    expect(weight('head')).toBeGreaterThan(weight('tail'))
   })
 
   it('keeps text on the default highlight readable in every built-in theme', () => {
@@ -295,6 +329,42 @@ describe('narration highlight', () => {
     })
     expect(css).toContain('border-block-end:')
     expect(css).not.toContain('border-bottom:')
+  })
+
+  it.each(themes.flatMap((theme) => [`${theme.name}:light`, `${theme.name}:dark`]))(
+    'draws every highlight mark at least 3:1 from the page in %s, whatever colour was chosen',
+    (key) => {
+      const [name, mode] = key.split(':') as [string, 'light' | 'dark']
+      const page = pageOf(name, mode === 'dark')
+      const hex = (rgb: string) =>
+        '#' +
+        (rgb.match(/\d+/g) ?? [])
+          .slice(0, 3)
+          .map((n) => Number(n).toString(16).padStart(2, '0'))
+          .join('')
+      for (const swatch of ['#ffd54f', '#a5d6a7', '#ce93d8']) {
+        for (const style of ['filled', 'underline', 'outline', 'bold'] as const) {
+          render(WORD_BOOK, page, { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: swatch })
+          const sentence = getComputedStyle(document.getElementById('s')!)
+          const word = getComputedStyle(document.getElementById('w0')!)
+          const wordMark = { filled: [], bold: [], underline: [word.textDecorationColor], outline: [word.outlineColor] }[style] as string[]
+          const marks = [sentence.borderBottomColor, ...wordMark.filter(Boolean)]
+          expect(sentence.borderBottomStyle, `${style} ${swatch}`).toBe('dotted')
+          for (const mark of marks) expect(contrastRatio(hex(mark), page.bg), `${style} ${swatch} ${mark}`).toBeGreaterThanOrEqual(3)
+        }
+      }
+    },
+  )
+
+  it('keeps the chosen fill strength while marking the filled sentence', () => {
+    render(WORD_BOOK, pageOf('cream', false), {
+      readAlongHighlightStyle: 'filled',
+      readAlongHighlightUnit: 'sentence',
+      readAlongHighlightColor: '#ffd54f',
+      readAlongHighlightOpacity: 0.6,
+    })
+    expect(getComputedStyle(document.getElementById('s')!).backgroundColor).toBe('rgba(255, 213, 79, 0.6)')
+    expect(getComputedStyle(document.getElementById('s')!).borderBottomStyle).not.toBe('none')
   })
 
   it('keeps the sentence mark in the highlight colour on a page the reader colours', () => {

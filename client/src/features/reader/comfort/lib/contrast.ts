@@ -1,5 +1,7 @@
 /** WCAG 2 contrast, for hex colours like `#1a2b3c`. */
 export const AA_TEXT_CONTRAST = 4.5
+/** WCAG 1.4.11: what a mark that shows the state needs against what is around it. */
+export const NON_TEXT_CONTRAST = 3
 
 function channel(value: number): number {
   const c = value / 255
@@ -74,4 +76,16 @@ export function readableAlpha(
   let alpha = Math.round(wanted * 100) / 100
   while (alpha > 0 && !readable(alpha)) alpha = Math.round((alpha - 0.01) * 100) / 100
   return Math.max(0, alpha)
+}
+
+/**
+ * The colour moved toward the page text colour, step by step, until it stands `floor` apart from the
+ * page: a pale chosen colour stays recognisable and still shows on a light page.
+ */
+export function visibleOn(color: string, fg: string, bg: string, floor = NON_TEXT_CONTRAST): string {
+  for (let step = 0; step <= 20; step++) {
+    const candidate = step === 0 ? color : blend(fg, color, step / 20)
+    if (contrastRatio(candidate, bg) >= floor) return candidate
+  }
+  return fg
 }

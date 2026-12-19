@@ -318,7 +318,7 @@ const isNavigationLocked = computed(
     (mediaOverlay.isActive.value && mediaOverlay.isPlaying.value),
 )
 
-useTtsKeyboard(() => mediaOverlay.isActive.value, {
+const narrationKeys = useTtsKeyboard(() => mediaOverlay.isActive.value, {
   togglePlayPause: mediaOverlay.toggle,
   prevBlock: mediaOverlay.prevSentence,
   nextBlock: mediaOverlay.nextSentence,
@@ -992,7 +992,15 @@ const {
   mediaActiveClass,
   redrawAnnotations,
   setTextTapHandler,
-} = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
+} = useFoliate(
+  () => containerRef.value,
+  onRelocateHandler,
+  onApplyStylesHandler,
+  onMiddleTapHandler,
+  onChapterLoadHandler,
+  canRunManualNavigation,
+  narrationKeys.handleKey,
+)
 
 const readerComfort = useReaderComfort({
   bookSettings,
