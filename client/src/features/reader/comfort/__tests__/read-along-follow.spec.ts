@@ -176,6 +176,35 @@ describe('read-along following', () => {
     now.mockRestore()
   })
 
+  it('pauses for a scrollbar drag that ends on the way of a smooth centring, once the reader took hold of the scroll area', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    view.dispatchEvent(new Event('pointerdown'))
+    view.renderer!.start = Math.round(target / 2)
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    now.mockRestore()
+  })
+
+  it('keeps a smooth centring its own when the press was on the text, not on the scroll area', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    follow.listen(document)
+    document.dispatchEvent(new Event('pointerdown'))
+    view.renderer!.start = Math.round(target / 2)
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
+  })
+
   it("forgets an interrupted centring once a tap releases following, so the reader's next scroll counts as theirs", () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
     const { follow, view } = setup()
