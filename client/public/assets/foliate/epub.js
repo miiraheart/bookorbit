@@ -463,6 +463,13 @@ const getSilentClipURL = () => {
 const GAP_HOLD_SECONDS = 0.25
 // BookOrbit: the next chapter is played on without a seek when it starts this close to where the file is.
 const CONTIGUOUS_SECONDS = 0.5
+// BookOrbit: a file whose playback stops moving this close to its end, for this long, has ended. Some
+// browsers stop short of a file's stated length (estimated lengths of variable bit rate audio, a stalled
+// audio sink) and never send 'ended', and narration would wait there for good.
+const END_SLACK_SECONDS = 1
+const END_STALL_MS = 1500
+// BookOrbit: how often the narration clock is checked without animation frames (page hidden).
+const WATCH_MS = 500
 
 // BookOrbit: a SMIL or audio file that could not be read (not one that was read and is empty).
 class MediaOverlayLoadError extends Error {}
@@ -510,6 +517,8 @@ class MediaOverlay extends EventTarget {
   // next skip goes on from it rather than from the start of its word. Any other move clears it.
   #aimed = null
   #frame = null
+  #watch = null
+  #progress = null
   #reported = null
   constructor(book, loadXML) {
     super()
@@ -729,11 +738,30 @@ class MediaOverlay extends EventTarget {
       this.#highlight()
     }
     const item = items[index]
+    if (this.#stalledNearEnd(t, items.at(-1))) return void this.#advance()
     if (!(t > item.end)) return
     if (index === items.length - 1) this.#advance()
     else if (t > item.end + GAP_HOLD_SECONDS) this.#unhighlight(true)
   }
+  // BookOrbit: whether the audio has stood still for END_STALL_MS within END_SLACK_SECONDS of the end of
+  // its file or of the file's last clip. Any movement, or another file, starts the wait again.
+  #stalledNearEnd(t, last) {
+    const now = performance.now()
+    const progress = this.#progress
+    if (!progress || progress.time !== t || progress.source !== this.#source) {
+      this.#progress = { time: t, at: now, source: this.#source }
+      return false
+    }
+    if (now - progress.at < END_STALL_MS) return false
+    const duration = this.#audio.duration
+    const nearFileEnd = Number.isFinite(duration) && duration - t <= END_SLACK_SECONDS
+    const nearLastClip = Number.isFinite(last?.end) && last.end - t <= END_SLACK_SECONDS
+    return nearFileEnd || nearLastClip
+  }
   #startFrames() {
+    // BookOrbit: a slow check as well, so a stop at the end is noticed on a hidden page, where neither
+    // animation frames nor 'timeupdate' (the audio stands still) drive the clock.
+    if (this.#watch === null && typeof setInterval === 'function') this.#watch = setInterval(() => this.#tick(), WATCH_MS)
     if (this.#frame !== null || typeof requestAnimationFrame !== 'function') return
     const step = () => {
       this.#frame = null
@@ -746,6 +774,9 @@ class MediaOverlay extends EventTarget {
   #stopFrames() {
     if (this.#frame !== null) cancelAnimationFrame(this.#frame)
     this.#frame = null
+    if (this.#watch !== null) clearInterval(this.#watch)
+    this.#watch = null
+    this.#progress = null
   }
   async #advance() {
     if (this.#advancing === this.#playbackId) return
