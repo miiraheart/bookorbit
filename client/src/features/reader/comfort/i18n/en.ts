@@ -15,9 +15,9 @@ export const EN = {
     title: 'One-tap presets',
     hint: 'Presets only set values. You can change any of them afterwards.',
     dyslexia: 'Dyslexia friendly',
-    dyslexiaHint: 'OpenDyslexic, larger text, extra spacing, left aligned',
+    dyslexiaHint: 'OpenDyslexic, text at least 20 px, taller lines, extra spacing, left aligned with no hyphens, lines up to 65 characters',
     adhd: 'ADHD focus',
-    adhdHint: 'Atkinson Hyperlegible, paragraph focus, bold word starts',
+    adhdHint: 'Atkinson Hyperlegible, taller lines, not justified, paragraph focus, bold word starts, lines up to 70 characters',
     applied: '{name} applied',
   },
   aids: {

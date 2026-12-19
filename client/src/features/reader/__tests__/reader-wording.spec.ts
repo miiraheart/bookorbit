@@ -5,6 +5,7 @@ import en from '@/locales/en.json'
 import fr from '@/locales/fr.json'
 import { EN } from '../comfort/i18n/en'
 import { FR } from '../comfort/i18n/fr'
+import { comfortPreset } from '../comfort/lib/presets'
 
 type Catalog = { [key: string]: string | Catalog }
 
@@ -33,6 +34,33 @@ describe('reader wording', () => {
       ].map((match) => `${file}: ${match[0]}`)
     })
     expect(literals).toEqual([])
+  })
+
+  it('puts a no-break space, never a plain one, before a French colon, semicolon, question or exclamation mark', () => {
+    const strings = (catalog: Catalog, prefix: string): [string, string][] =>
+      Object.entries(catalog).flatMap(([key, value]) => (typeof value === 'string' ? [[prefix + key, value]] : strings(value, `${prefix}${key}.`)))
+    const loose = [...strings(FR as unknown as Catalog, 'comfort.'), ...strings(fr.reader as Catalog, 'reader.')]
+      .filter(([, value]) => / [:;?!]/.test(value))
+      .map(([key]) => key)
+    expect(loose).toEqual([])
+  })
+
+  it('says in each preset hint every value the preset sets, in both languages', () => {
+    const dyslexia = comfortPreset('dyslexia', { fontSize: 16 })
+    const adhd = comfortPreset('adhd', { fontSize: 16 })
+    for (const words of [EN, FR]) {
+      expect(words.presets.dyslexiaHint).toContain('OpenDyslexic')
+      expect(words.presets.dyslexiaHint).toContain(String(dyslexia.look.fontSize))
+      expect(words.presets.dyslexiaHint).toContain(String(dyslexia.comfort.maxLineChars))
+      expect(words.presets.adhdHint).toContain('Atkinson Hyperlegible')
+      expect(words.presets.adhdHint).toContain(String(adhd.comfort.maxLineChars))
+    }
+    expect(EN.presets.dyslexiaHint).toMatch(/taller lines/)
+    expect(EN.presets.dyslexiaHint).toMatch(/no hyphens/)
+    expect(EN.presets.adhdHint).toMatch(/taller lines/)
+    expect(EN.presets.adhdHint).toMatch(/not justified/)
+    expect(FR.presets.dyslexiaHint).toMatch(/sans césure/)
+    expect(FR.presets.adhdHint).toMatch(/non justifié/)
   })
 
   it('names a preset in French with a sentence that agrees with any preset name', () => {

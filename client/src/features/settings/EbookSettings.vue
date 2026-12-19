@@ -55,6 +55,8 @@ const props = withDefaults(
 )
 
 const { t } = useI18n()
+const fontLabelId = `ebook-font-label-${useId()}`
+const fontHintId = `ebook-font-hint-${useId()}`
 const fontStyleSelectId = `ebook-font-style-${useId()}`
 const paragraphSpacingInputId = `ebook-paragraph-spacing-${useId()}`
 const letterSpacingSourceId = `ebook-letter-spacing-source-${useId()}`
@@ -624,12 +626,14 @@ function setFixedLayoutSpreadNone() {
         <!-- Font family -->
         <div class="settings-row">
           <div>
-            <p class="settings-label">{{ t('settings.reader.ebook.font') }}</p>
-            <p class="settings-hint">
+            <p :id="fontLabelId" class="settings-label">{{ t('settings.reader.ebook.font') }}</p>
+            <p :id="fontHintId" class="settings-hint">
               {{ t('settings.reader.ebook.fontHint') }}
             </p>
           </div>
           <select
+            :aria-labelledby="fontLabelId"
+            :aria-describedby="fontHintId"
             class="text-xs border border-border rounded-md px-2 py-2 md:py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary self-start min-w-40"
             :value="effective.fontFamily ?? ''"
             @change="selectFontFamily"
