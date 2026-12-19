@@ -19,7 +19,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function setup(options: { visible?: number[] } = {}) {
+function setup(options: { visible?: number[]; editable?: number[] } = {}) {
   const store = emptyReadAlongPairsStore();
   store.pairs['2254'] = { ebookBookId: 2699, ebookFileId: 26990, fileHash: null, pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 7 };
   const pairs = fakePairsRepository(store);
@@ -30,6 +30,9 @@ function setup(options: { visible?: number[] } = {}) {
     findNarratedBookIds: vi.fn(() => Promise.resolve([] as number[])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map<number, string>())),
     visibleBookIds: vi.fn(() => Promise.resolve(new Set(options.visible ?? ROWS.map((row) => row.id)))),
+    libraryIdsOf: vi.fn((ids: readonly number[]) =>
+      Promise.resolve(new Map(ids.flatMap((id) => ROWS.filter((row) => row.id === id).map((row) => [id, row.library_id] as const)))),
+    ),
   };
   const saved: { value: ReadAlongBookStatesSnapshot | null } = { value: null };
   const states = {
@@ -39,7 +42,10 @@ function setup(options: { visible?: number[] } = {}) {
       return Promise.resolve();
     }),
   };
-  const libraries = { findAccessibleLibraryIds: vi.fn(() => Promise.resolve([14, 15, 16, 17, 18])) };
+  const libraries = {
+    findAccessibleLibraryIds: vi.fn(() => Promise.resolve([14, 15, 16, 17, 18])),
+    findEditableLibraryIds: vi.fn(() => Promise.resolve(options.editable ?? [14, 15, 16, 17, 18])),
+  };
   const service = new ReadAlongBookStatesService(pairs.repo as never, index as never, files as never, states as never, libraries as never);
   return { service, pairs, index, files, states, saved, libraries };
 }
@@ -102,6 +108,28 @@ describe('ReadAlongBookStatesService', () => {
     expect(libraries.findAccessibleLibraryIds).toHaveBeenCalledWith(EDITOR);
     expect(files.visibleBookIds).toHaveBeenCalledWith(EDITOR, [14, 15, 16, 17, 18]);
     expect(result).toEqual({ states: { 2254: 'paired' }, both: [], pairWith: {} });
+  });
+
+  it('offers to pair a book only with an audiobook in a library this user may edit', async () => {
+    const editor = setup();
+    await editor.service.refresh();
+    const offered = (await editor.service.forUser(EDITOR)).pairWith;
+    expect(Object.keys(offered).length).toBeGreaterThan(0);
+
+    const viewer = setup({ editable: [] });
+    await viewer.service.refresh();
+    const result = await viewer.service.forUser(EDITOR);
+    expect(result.pairWith).toEqual({});
+    expect(Object.values(result.states)).toContain('pairable');
+  });
+
+  it('reads the libraries of the suggested audiobooks only, never the whole library index, to answer a person', async () => {
+    const { service, index, files } = setup();
+    await service.refresh();
+    index.forAll.mockClear();
+    await service.forUser(EDITOR);
+    expect(index.forAll).not.toHaveBeenCalled();
+    expect(files.libraryIdsOf).toHaveBeenCalledWith([2238]);
   });
 
   it('refreshes after boot and on every pair write, without blocking startup', () => {

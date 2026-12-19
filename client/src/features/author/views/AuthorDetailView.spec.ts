@@ -78,6 +78,10 @@ vi.mock('@/features/library/composables/useLibraryPermissions', () => ({
   useLibraryPermissions: () => ({ hasLibraryPermission: () => true, hasPermissionInAnyLibrary: () => true }),
 }))
 
+vi.mock('@/features/book-requests/composables/useBookRequestVisibility', async () => {
+  const { computed } = await import('vue')
+  return { useBookRequestVisibility: () => ({ showBookRequests: computed(() => true) }) }
+})
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, isSuperuser: ref(false) }),
 }))

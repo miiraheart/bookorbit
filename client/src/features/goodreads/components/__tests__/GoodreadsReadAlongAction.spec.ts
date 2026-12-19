@@ -77,6 +77,16 @@ describe('GoodreadsReadAlongAction', () => {
     expect(sheet.props('preselect')).toEqual({ ebookBookId: 2611, ebookFileId: 601 })
   })
 
+  it('offers nothing to pair or create when the audiobook is in a library the person may only view', async () => {
+    for (const answer of [candidates({ canEdit: false }), candidates({ pair: pair(), canEdit: false })]) {
+      api.fetchCandidates.mockResolvedValue(answer)
+      const wrapper = await mountAction()
+      expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="goodreads-create-read-along"]').exists()).toBe(false)
+      wrapper.unmount()
+    }
+  })
+
   it('routes a pair without a read-along to the audiobook Files tab to create one', async () => {
     api.fetchCandidates.mockResolvedValue(candidates({ pair: pair({ audiobookBookId: 2444, ebookBookId: 2611, ebookFileId: 601 }) }))
     const wrapper = await mountAction()

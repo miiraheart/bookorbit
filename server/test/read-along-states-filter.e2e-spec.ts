@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import type { GroupRule } from '@bookorbit/types';
+import { Permission, type GroupRule } from '@bookorbit/types';
 
 import * as schema from '../src/db/schema';
 import { createPostgresClientConfig } from '../src/db/postgres-connection-config';
@@ -28,6 +28,22 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
   const run = randomUUID().slice(0, 8);
   const libraryIds: number[] = [];
   const bookIds: number[] = [];
+  const userIds: number[] = [];
+  let reader = 0;
+  let plainUser = 0;
+  let demoUser = 0;
+  let superuser = 0;
+
+  async function user(permissions: Permission[], isSuperuser = false) {
+    const [row] = await db
+      .insert(schema.users)
+      .values({ username: `ras-${run}-${userIds.length}`, name: 'Read-along filter case', passwordHash: 'x', isSuperuser })
+      .returning({ id: schema.users.id });
+    userIds.push(row!.id);
+    if (permissions.length)
+      await db.insert(schema.userPermissions).values(permissions.map((permissionName) => ({ userId: row!.id, permissionName })));
+    return row!.id;
+  }
 
   async function library() {
     const [row] = await db
@@ -51,9 +67,15 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     return row!.id;
   }
 
-  async function matching(field: 'readAlongState' | 'mediaKinds', value: string, accessibleLibraryIds: number[]): Promise<number[]> {
-    const filter: GroupRule = { type: 'group', join: 'AND', rules: [{ type: 'rule', field, operator: 'includesAny', value: [value] } as never] };
-    const where = builder.buildWhere(filter, { accessibleLibraryIds, userId: 1 });
+  async function matching(
+    field: 'readAlongState' | 'mediaKinds',
+    value: string,
+    accessibleLibraryIds: number[],
+    userId = reader,
+    operator = 'includesAny',
+  ): Promise<number[]> {
+    const filter: GroupRule = { type: 'group', join: 'AND', rules: [{ type: 'rule', field, operator, value: [value] } as never] };
+    const where = builder.buildWhere(filter, { accessibleLibraryIds, userId });
     const rows = await db
       .select({ id: schema.books.id })
       .from(schema.books)
@@ -67,6 +89,10 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     builder = new BookQueryBuilder(db as never, {} as never);
     const [stored] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, READ_ALONG_BOOK_STATES_SETTING_KEY));
     previous = stored?.value ?? null;
+    reader = await user([Permission.LibraryGenerateReadAloud]);
+    plainUser = await user([]);
+    demoUser = await user([Permission.LibraryGenerateReadAloud, Permission.DemoRestricted]);
+    superuser = await user([], true);
   });
 
   afterAll(async () => {
@@ -74,6 +100,7 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     else await db.update(schema.appSettings).set({ value: previous }).where(eq(schema.appSettings.key, READ_ALONG_BOOK_STATES_SETTING_KEY));
     if (bookIds.length) await db.delete(schema.books).where(inArray(schema.books.id, bookIds));
     if (libraryIds.length) await db.delete(schema.libraries).where(inArray(schema.libraries.id, libraryIds));
+    if (userIds.length) await db.delete(schema.users).where(inArray(schema.users.id, userIds));
     await pool.end();
   });
 
@@ -122,6 +149,32 @@ describe('Read-along state filters (e2e)', { timeout: 60_000 }, () => {
     const everything = [open.libraryId, hidden.libraryId];
     expect(await matching('readAlongState', 'paired', everything)).toContain(ebookOfHidden);
     expect(await matching('readAlongState', 'pairable', everything)).toContain(lonelyAudio);
+  });
+
+  it('gives every book no read-along state for someone without the read-along right', async () => {
+    const open = await library();
+    const audio = await book(open);
+    const ebook = await book(open);
+    const value = JSON.stringify({
+      version: READ_ALONG_BOOK_STATES_VERSION,
+      computedAt: new Date().toISOString(),
+      pairs: [[audio, ebook, true]],
+      suggestions: [],
+      built: [audio],
+    } satisfies ReadAlongBookStatesSnapshot);
+    await db
+      .insert(schema.appSettings)
+      .values({ key: READ_ALONG_BOOK_STATES_SETTING_KEY, value })
+      .onConflictDoUpdate({ target: schema.appSettings.key, set: { value } });
+
+    const scope = [open.libraryId];
+    expect(await matching('readAlongState', 'ready', scope)).toEqual([audio]);
+    expect(await matching('readAlongState', 'ready', scope, plainUser)).toEqual([]);
+    expect(await matching('readAlongState', 'paired', scope, plainUser)).toEqual([]);
+    expect(await matching('readAlongState', 'ready', scope, plainUser, 'excludesAll')).toEqual([audio, ebook].sort((a, b) => a - b));
+    expect(await matching('mediaKinds', 'both', scope, plainUser)).toEqual([]);
+    expect(await matching('readAlongState', 'ready', scope, demoUser)).toEqual([]);
+    expect(await matching('readAlongState', 'ready', scope, superuser)).toEqual([audio]);
   });
 
   it('matches nothing from a snapshot of the first version, whose sets meant something else', async () => {

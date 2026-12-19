@@ -29,6 +29,10 @@ const staleNotice = ref(false)
 const unpaired = ref<UnpairEbookResponse | null>(null)
 
 const result = computed(() => candidates.result.value)
+/** Someone who may only view the audiobook's library sees the pair and nothing the server would refuse. */
+const viewOnly = computed(() => result.value?.canEdit === false)
+/** Edit controls show only once the answer says the person may change the pair. */
+const canChange = computed(() => result.value?.canEdit === true)
 const pair = computed(() => result.value?.pair ?? null)
 const list = computed(() => result.value?.candidates ?? [])
 const dismissed = computed(() => result.value?.dismissed ?? [])
@@ -173,61 +177,71 @@ function handleClose(): void {
               t('tools.readAlong.sheet.needsAttention')
             }}</span>
           </p>
-          <Button size="sm" variant="destructive-outline" :disabled="candidates.busy.value" data-testid="pair-unpair" @click="handleUnpair">
+          <Button
+            v-if="canChange"
+            size="sm"
+            variant="destructive-outline"
+            :disabled="candidates.busy.value"
+            data-testid="pair-unpair"
+            @click="handleUnpair"
+          >
             {{ t('tools.readAlong.actions.unpair') }}
           </Button>
         </div>
         <UnpairReadAlongOffer v-if="unpaired" :result="unpaired" @done="handleUnpairDone" />
 
-        <label class="relative block">
-          <Search class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <span class="sr-only">{{ t('tools.readAlong.sheet.search') }}</span>
-          <Input
-            class="ps-8"
-            :model-value="searchText"
-            :placeholder="t('tools.readAlong.sheet.search')"
-            data-testid="pair-search"
-            @update:model-value="handleSearch"
-          />
-        </label>
-
-        <div v-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
+        <p v-if="viewOnly" class="text-sm text-muted-foreground" data-testid="pair-view-only">{{ t('tools.readAlong.sheet.viewOnly') }}</p>
+        <div v-else-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
           <Loader2 class="size-5 animate-spin text-muted-foreground" aria-hidden="true" /><span class="sr-only">{{ t('common.loading') }}</span>
         </div>
-        <p v-else-if="list.length === 0" class="text-sm text-muted-foreground">{{ t('tools.readAlong.sheet.empty') }}</p>
-        <p v-if="!preselectListed" class="text-xs text-muted-foreground" data-testid="pair-preselected">
-          {{ t('tools.readAlong.sheet.preselected') }}
-        </p>
-        <ul class="space-y-2" data-testid="pair-candidates">
-          <PairCandidateItem
-            v-for="candidate in list"
-            :key="candidate.ebookFileId"
-            :candidate="candidate"
-            :selected-file-id="selected?.ebookFileId ?? null"
-            :busy="candidates.busy.value"
-            @select="handleSelect"
-            @dismiss="handleDismiss"
-          />
-        </ul>
+        <template v-else-if="canChange">
+          <label class="relative block">
+            <Search class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <span class="sr-only">{{ t('tools.readAlong.sheet.search') }}</span>
+            <Input
+              class="ps-8"
+              :model-value="searchText"
+              :placeholder="t('tools.readAlong.sheet.search')"
+              data-testid="pair-search"
+              @update:model-value="handleSearch"
+            />
+          </label>
 
-        <label v-if="dismissed.length > 0 || (result?.dismissedEbookBookIds.length ?? 0) > 0" class="flex items-center gap-2 text-sm">
-          <input v-model="showDismissed" type="checkbox" class="size-4 accent-primary" data-testid="pair-show-dismissed" />
-          {{ t('tools.readAlong.sheet.showDismissed', { count: result?.dismissedEbookBookIds.length ?? 0 }) }}
-        </label>
-        <ul v-if="showDismissed" class="space-y-2" data-testid="pair-dismissed">
-          <PairCandidateItem
-            v-for="candidate in dismissed"
-            :key="candidate.ebookFileId"
-            :candidate="candidate"
-            :selected-file-id="null"
-            dismissed
-            :busy="candidates.busy.value"
-            @undismiss="candidates.undismiss"
-          />
-        </ul>
+          <p v-if="list.length === 0" class="text-sm text-muted-foreground">{{ t('tools.readAlong.sheet.empty') }}</p>
+          <p v-if="!preselectListed" class="text-xs text-muted-foreground" data-testid="pair-preselected">
+            {{ t('tools.readAlong.sheet.preselected') }}
+          </p>
+          <ul class="space-y-2" data-testid="pair-candidates">
+            <PairCandidateItem
+              v-for="candidate in list"
+              :key="candidate.ebookFileId"
+              :candidate="candidate"
+              :selected-file-id="selected?.ebookFileId ?? null"
+              :busy="candidates.busy.value"
+              @select="handleSelect"
+              @dismiss="handleDismiss"
+            />
+          </ul>
+
+          <label v-if="dismissed.length > 0 || (result?.dismissedEbookBookIds.length ?? 0) > 0" class="flex items-center gap-2 text-sm">
+            <input v-model="showDismissed" type="checkbox" class="size-4 accent-primary" data-testid="pair-show-dismissed" />
+            {{ t('tools.readAlong.sheet.showDismissed', { count: result?.dismissedEbookBookIds.length ?? 0 }) }}
+          </label>
+          <ul v-if="showDismissed" class="space-y-2" data-testid="pair-dismissed">
+            <PairCandidateItem
+              v-for="candidate in dismissed"
+              :key="candidate.ebookFileId"
+              :candidate="candidate"
+              :selected-file-id="null"
+              dismissed
+              :busy="candidates.busy.value"
+              @undismiss="candidates.undismiss"
+            />
+          </ul>
+        </template>
       </div>
 
-      <div class="space-y-2 border-t border-border bg-background px-4 py-3">
+      <div v-if="canChange" class="space-y-2 border-t border-border bg-background px-4 py-3">
         <div v-if="staleNotice" class="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="pair-stale">
           <p class="min-w-0 flex-1">{{ t('tools.readAlong.sheet.stale') }}</p>
           <Button size="sm" data-testid="pair-regenerate" @click="handleRegenerate">{{ t('tools.readAlong.actions.regenerate') }}</Button>

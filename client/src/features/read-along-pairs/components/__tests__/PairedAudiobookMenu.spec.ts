@@ -29,7 +29,7 @@ beforeEach(() => {
 
 describe('PairedAudiobookMenu', () => {
   it('offers the paired audiobook and its read-along', async () => {
-    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe (Unabridged)', readAlongFileId: 9001 }] })
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe (Unabridged)', readAlongFileId: 9001, canEdit: true }] })
     const wrapper = mountMenu()
     await flushPromises()
     expect(api.fetchPairedAudiobooks).toHaveBeenCalledWith(2614)
@@ -42,7 +42,7 @@ describe('PairedAudiobookMenu', () => {
   })
 
   it('shows only the audiobook when no read-along exists yet', async () => {
-    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe', readAlongFileId: null }] })
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 2238, title: 'Circe', readAlongFileId: null, canEdit: true }] })
     const wrapper = mountMenu()
     await flushPromises()
     expect(wrapper.find('[data-testid="paired-audiobook-open"]').exists()).toBe(true)

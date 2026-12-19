@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { and, not, or, sql, type SQL } from 'drizzle-orm';
-import { AUDIO_FORMAT_LIST, EBOOK_FORMAT_LIST, type MediaKindFilterValue, type ReadAlongBookState } from '@bookorbit/types';
+import { AUDIO_FORMAT_LIST, EBOOK_FORMAT_LIST, Permission, type MediaKindFilterValue, type ReadAlongBookState } from '@bookorbit/types';
 
 import { books } from '../../db/schema';
 import { READ_ALONG_BOOK_STATES_SETTING_KEY, READ_ALONG_BOOK_STATES_VERSION } from '../read-aloud-pairs/read-along-book-states.store';
@@ -10,6 +10,37 @@ import { READ_ALONG_BOOK_STATES_SETTING_KEY, READ_ALONG_BOOK_STATES_VERSION } fr
  * read-along state names a counterpart only when this user may open it, as the cards do.
  */
 export type VisibleBooksSql = SQL;
+
+/**
+ * Whether this query's user may see read-along states, as a boolean SQL expression: the cards need
+ * the read-along right and no demo restriction, so the filters do too. Taken from the request's own
+ * rights when the caller has them (an API key holds fewer than its owner), else read from the user's
+ * stored rights, so callers that hold only a user id (Kobo sync, OPDS) need nothing more.
+ */
+export type ReadAlongAllowedSql = SQL;
+
+/** The rights a request holds, which for an API key are narrower than its owner's. */
+export type ReadAlongViewer = { isSuperuser: boolean; permissions?: readonly string[] | null };
+
+export function readAlongAllowedSql(userId: number | undefined, viewer?: ReadAlongViewer): ReadAlongAllowedSql {
+  if (viewer) {
+    const permissions = viewer.permissions ?? [];
+    const allowed =
+      (viewer.isSuperuser || permissions.includes(Permission.LibraryGenerateReadAloud)) && !permissions.includes(Permission.DemoRestricted);
+    return allowed ? sql`true` : sql`false`;
+  }
+  if (userId === undefined) return sql`false`;
+  return sql`(exists (
+    SELECT 1 FROM users ra_user
+    WHERE ra_user.id = ${userId}
+      AND (ra_user.is_superuser OR exists (
+        SELECT 1 FROM user_permissions ra_right WHERE ra_right.user_id = ra_user.id AND ra_right.permission_name = ${Permission.LibraryGenerateReadAloud}
+      ))
+      AND NOT exists (
+        SELECT 1 FROM user_permissions ra_demo WHERE ra_demo.user_id = ra_user.id AND ra_demo.permission_name = ${Permission.DemoRestricted}
+      )
+  ))`;
+}
 
 /** One relation of the snapshot as rows (a, b, flag), read only from a snapshot of this version. */
 function snapshotRelation(field: 'pairs' | 'suggestions'): SQL {
@@ -68,7 +99,12 @@ function setRuleToSql<T extends string>(field: string, operator: string, values:
 }
 
 /** `both` is one record holding both kinds, or one side of a read-along pair or exact match. */
-export function mediaKindsRuleToSql(operator: string, values: readonly string[] | undefined, visible: VisibleBooksSql): SQL {
+export function mediaKindsRuleToSql(
+  operator: string,
+  values: readonly string[] | undefined,
+  visible: VisibleBooksSql,
+  readAlongAllowed: ReadAlongAllowedSql,
+): SQL {
   return setRuleToSql<MediaKindFilterValue>('mediaKinds', operator, values, (value) => {
     switch (value) {
       case 'ebook':
@@ -76,25 +112,35 @@ export function mediaKindsRuleToSql(operator: string, values: readonly string[] 
       case 'audiobook':
         return hasContentFormat(AUDIO_FORMAT_LIST);
       case 'both':
-        return or(and(hasContentFormat(EBOOK_FORMAT_LIST), hasContentFormat(AUDIO_FORMAT_LIST))!, inIds(bothIds(visible)))!;
+        return or(and(hasContentFormat(EBOOK_FORMAT_LIST), hasContentFormat(AUDIO_FORMAT_LIST))!, and(readAlongAllowed, inIds(bothIds(visible)))!)!;
       default:
         throw new BadRequestException(`Unknown mediaKinds value '${String(value)}'`);
     }
   });
 }
 
-/** The states the cards show (`readAlongStatesForUser`), one exclusive state per book: ready, then paired, then pairable. */
-export function readAlongStateRuleToSql(operator: string, values: readonly string[] | undefined, visible: VisibleBooksSql): SQL {
-  return setRuleToSql<ReadAlongBookState>('readAlongState', operator, values, (value) => {
-    switch (value) {
-      case 'ready':
-        return inIds(builtIds());
-      case 'paired':
-        return and(inIds(pairedIds(visible)), not(inIds(builtIds())))!;
-      case 'pairable':
-        return and(inIds(pairableIds(visible)), not(inIds(pairedIds(visible))), not(inIds(builtIds())))!;
-      default:
-        throw new BadRequestException(`Unknown readAlongState value '${String(value)}'`);
-    }
-  });
+/**
+ * The states the cards show (`readAlongStatesForUser`), one exclusive state per book: ready, then
+ * paired, then pairable. Without the read-along right every book has no state, as on the cards.
+ */
+export function readAlongStateRuleToSql(
+  operator: string,
+  values: readonly string[] | undefined,
+  visible: VisibleBooksSql,
+  readAlongAllowed: ReadAlongAllowedSql,
+): SQL {
+  return setRuleToSql<ReadAlongBookState>('readAlongState', operator, values, (value) => and(readAlongAllowed, stateClause(value, visible))!);
+}
+
+function stateClause(value: ReadAlongBookState, visible: VisibleBooksSql): SQL {
+  switch (value) {
+    case 'ready':
+      return inIds(builtIds());
+    case 'paired':
+      return and(inIds(pairedIds(visible)), not(inIds(builtIds())))!;
+    case 'pairable':
+      return and(inIds(pairableIds(visible)), not(inIds(pairedIds(visible))), not(inIds(builtIds())))!;
+    default:
+      throw new BadRequestException(`Unknown readAlongState value '${String(value)}'`);
+  }
 }

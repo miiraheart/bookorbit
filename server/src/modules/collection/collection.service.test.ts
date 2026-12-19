@@ -119,6 +119,7 @@ describe('CollectionService', () => {
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, {
         accessibleLibraryIds: [100],
         userId: 8,
+        viewer: expect.objectContaining({ id: 8 }),
         timeZone: 'UTC',
         contentFilters: EMPTY_CONTENT_FILTER_RULES,
       });
@@ -557,6 +558,7 @@ describe('CollectionService', () => {
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, {
         accessibleLibraryIds: [100],
         userId: 1,
+        viewer: expect.objectContaining({ id: 1 }),
         q: undefined,
         timeZone: 'UTC',
         contentFilters: EMPTY_CONTENT_FILTER_RULES,
@@ -594,6 +596,7 @@ describe('CollectionService', () => {
         {
           accessibleLibraryIds: [100, 101],
           userId: 1,
+          viewer: expect.objectContaining({ id: 1 }),
           q: 'science',
           timeZone: 'UTC',
           contentFilters: EMPTY_CONTENT_FILTER_RULES,
@@ -636,6 +639,7 @@ describe('CollectionService', () => {
         expect.objectContaining({
           accessibleLibraryIds: [100],
           userId: 8,
+          viewer: expect.objectContaining({ id: 8 }),
           contentFilters: EMPTY_CONTENT_FILTER_RULES,
         }),
       );

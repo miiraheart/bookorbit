@@ -18020,7 +18020,8 @@
         "dismissPrevious": "Don't suggest the previous ebook again",
         "language": "Language",
         "languageAuto": "Automatic",
-        "hiddenEbook": "an ebook you can't open"
+        "hiddenEbook": "an ebook you can't open",
+        "viewOnly": "You can see this pair. Changing it needs edit access to the audiobook's library."
       },
       "actions": {
         "pair": "Pair",

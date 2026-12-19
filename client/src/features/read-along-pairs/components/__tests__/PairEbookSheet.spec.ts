@@ -274,6 +274,25 @@ describe('PairEbookSheet', () => {
     expect(api.deleteReadAlongFile).not.toHaveBeenCalled()
   })
 
+  it('only shows the pair to someone who may not change it, with no action the server would refuse', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', canEdit: false }))
+    const wrapper = await mountSheet()
+
+    expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="pair-view-only"]').text()).toContain('edit access to the audiobook')
+    for (const id of ['pair-unpair', 'pair-save', 'pair-search', 'pair-candidates', 'pair-language', 'pair-dismiss-2614']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
+  })
+
+  it('shows no edit control before it knows the person may change the pair', async () => {
+    api.fetchCandidates.mockReturnValue(new Promise(() => undefined))
+    const wrapper = await mountSheet()
+    for (const id of ['pair-save', 'pair-search', 'pair-language', 'pair-unpair']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
+  })
+
   it('starts on a preselected ebook the matcher did not list', async () => {
     api.fetchCandidates.mockResolvedValue(candidates({ candidates: [] }))
     const wrapper = await mountSheet({ preselect: { ebookBookId: 4000, ebookFileId: 4001 } })

@@ -38,7 +38,16 @@ export function pair(overrides: Partial<ReadAlongPair> = {}): ReadAlongPair {
 }
 
 export function candidates(overrides: Partial<ReadAlongCandidatesResponse> = {}): ReadAlongCandidatesResponse {
-  return { pair: null, pairState: null, pairAutoLanguage: null, candidates: [candidate()], dismissedEbookBookIds: [], dismissed: [], ...overrides }
+  return {
+    pair: null,
+    pairState: null,
+    pairAutoLanguage: null,
+    candidates: [candidate()],
+    dismissedEbookBookIds: [],
+    dismissed: [],
+    canEdit: true,
+    ...overrides,
+  }
 }
 
 export function row(overrides: Partial<ReadAlongRow> = {}): ReadAlongRow {
