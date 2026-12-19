@@ -71,17 +71,14 @@ function mountCard(book: BookCard, coverAspectRatio: '2/3' | '1/1' = '2/3', cove
   })
 }
 
-const { cardOverlays, formatBadgeStyle, bookSpineOverlay, bookShadowStrength, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } =
-  useDisplaySettings()
+const { cardOverlays, bookSpineOverlay, bookShadowStrength, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
 
 beforeEach(() => {
   routerPushMock.mockClear()
-  formatBadgeStyle.value = 'primary'
 })
 
 afterEach(() => {
   cardOverlays.value = ['progress-bar', 'format', 'rating', 'read-status']
-  formatBadgeStyle.value = 'primary'
   bookSpineOverlay.value = 'off'
   bookShadowStrength.value = 'default'
   gridCardPrimaryLabel.value = 'hidden'
@@ -246,9 +243,8 @@ describe('BookCoverCard - present state', () => {
     ],
   }
 
-  it('shows one chip per kind the book owns whatever the stored badge style, the extra type counted', () => {
+  it('shows one chip per kind the book owns, the extra type counted', () => {
     cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'underline'
     const wrapper = mountCard(multiFormatBook)
 
     const chips = wrapper.findAll('[data-testid="card-format-chip"]')
@@ -302,9 +298,8 @@ describe('BookCoverCard - present state', () => {
     expect(linked.find('[data-testid="card-editions-pill"]').exists()).toBe(false)
   })
 
-  it.each(['primary', 'seal'] as const)('lists every format in the hover panel in the %s badge style', (style) => {
+  it('lists every format in the hover panel', () => {
     cardOverlays.value = ['format']
-    formatBadgeStyle.value = style
     const wrapper = mountCard(multiFormatBook)
 
     const stripes = wrapper.findAll('[data-testid="card-format-stripe"]')

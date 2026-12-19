@@ -20,7 +20,6 @@ import {
   RETIRED_BOOK_REQUEST_PREFERENCE_FIELDS,
   DEFAULT_COVER_SEARCH_PROVIDER,
   FONT_FAMILY_NAME_MAX_LENGTH,
-  FORMAT_BADGE_STYLES,
   GLASS_PANEL_BLUR_MAX,
   GLASS_PANEL_BLUR_MIN,
   GLASS_PANEL_OPACITY_MAX,
@@ -94,7 +93,6 @@ const DISPLAY_PREFERENCES_SCHEMA = z
     squareGridGap: z.number().int().min(1).max(80),
     viewMode: z.enum(BOOK_VIEW_MODES),
     cardOverlays: z.array(z.enum(CARD_OVERLAY_KEYS)),
-    formatBadgeStyle: z.enum(FORMAT_BADGE_STYLES).default('underline'),
     showJumpRails: z.boolean().default(true),
     smartScopeFilterExpanded: z.boolean(),
     authorCoverSize: z.number().int().min(100).max(400),
@@ -126,6 +124,19 @@ const DISPLAY_PREFERENCES_SCHEMA = z
       });
     }
   }) satisfies z.ZodType<DisplayPreferences>;
+
+/**
+ * Display settings no longer offered. Saved rows and pages opened before the change still carry them,
+ * so they are dropped instead of failing the strict schema.
+ */
+const RETIRED_DISPLAY_KEYS = ['formatBadgeStyle'] as const;
+
+function withoutRetiredDisplayKeys(data: Record<string, unknown>): Record<string, unknown> {
+  if (!data || typeof data !== 'object') return data;
+  const kept = { ...data };
+  for (const key of RETIRED_DISPLAY_KEYS) delete kept[key];
+  return kept;
+}
 
 const COVER_SEARCH_PREFERENCES_SCHEMA = z
   .object({
@@ -393,7 +404,7 @@ export class UserPreferencesService {
 
   async getDisplayPreferences(userId: number): Promise<DisplayPreferences | null> {
     const row = await this.repo.findByCategory(userId, 'display');
-    return row ? (row.data as DisplayPreferences) : null;
+    return row ? (withoutRetiredDisplayKeys(row.data as Record<string, unknown>) as unknown as DisplayPreferences) : null;
   }
 
   async getCoverSearchPreferences(userId: number): Promise<CoverSearchPreferences> {
@@ -487,7 +498,7 @@ export class UserPreferencesService {
     const start = Date.now();
     this.logger.log(`[user_preferences.upsert_display] [start] userId=${userId} - upsert display preferences started`);
 
-    const result = DISPLAY_PREFERENCES_SCHEMA.safeParse(data);
+    const result = DISPLAY_PREFERENCES_SCHEMA.safeParse(withoutRetiredDisplayKeys(data));
     if (!result.success) {
       const firstIssue = result.error.issues[0];
       const issuePath = firstIssue?.path.length ? firstIssue.path.join('.') : 'settings';
