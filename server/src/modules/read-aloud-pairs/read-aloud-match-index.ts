@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { normalizeWorkToken, type ReadAlongCandidate } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -13,6 +13,7 @@ import {
   type ReadAlongMatchBook,
 } from './read-aloud-match-score';
 import { ReadAloudMatchIndexRepository, type ReadAlongCorpusRow } from './read-aloud-match-index.repository';
+import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
 
 export const READ_ALONG_INDEX_TTL_MS = 5 * 60 * 1000;
 const SEARCH_LIMIT = 40;
@@ -200,14 +201,26 @@ export class ReadAlongIndexView {
  * every pair or dismissal write. Visibility is applied per request and nothing per user is cached.
  */
 @Injectable()
-export class ReadAlongMatchIndex {
+export class ReadAlongMatchIndex implements OnModuleInit, OnModuleDestroy {
   private cached: { at: number; corpus: Promise<Corpus> } | null = null;
   private readonly listeners = new Set<() => void>();
+  private stopListening: (() => void) | null = null;
 
   constructor(
     private readonly repo: ReadAloudMatchIndexRepository,
     private readonly libraries: LibraryService,
+    private readonly pairs: ReadAloudPairsRepository,
   ) {}
+
+  /** Every write to the pairs store counts, the ones other modules make included (a request import's suggestions). */
+  onModuleInit(): void {
+    this.stopListening = this.pairs.onWrite(() => this.invalidate());
+  }
+
+  onModuleDestroy(): void {
+    this.stopListening?.();
+    this.stopListening = null;
+  }
 
   invalidate(): void {
     this.cached = null;

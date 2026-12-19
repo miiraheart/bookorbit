@@ -6,6 +6,7 @@ import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_ACTIVE_JOB_STATUSES } from 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookCompletions } from '../../db/schema';
+import { COMPLETION_STOPPED } from './completion-job-states';
 import type { RequestSnapshot } from './completion-steps';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -48,7 +49,7 @@ export class BookCompletionRepository {
       .from(bookCompletions)
       .where(
         and(
-          ne(bookCompletions.state, 'ready'),
+          notInArray(bookCompletions.state, ['ready', 'cancelled']),
           or(
             gt(bookCompletions.createdAt, sql`now() - interval '30 days'`),
             and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), jobFollowed()),
@@ -62,7 +63,7 @@ export class BookCompletionRepository {
    * which `findOpen` no longer looks at it, so none is left showing as under way forever. One whose
    * read-along job still runs, waits for review or ended well is left for `findOpen` to settle.
    */
-  async expireStale(reason: string): Promise<number[]> {
+  async expireStale(reason: string): Promise<{ id: number; userId: number }[]> {
     const rows = await this.db
       .update(bookCompletions)
       .set({ state: 'failed', reason, updatedAt: new Date() })
@@ -73,8 +74,8 @@ export class BookCompletionRepository {
           not(jobFollowed()),
         ),
       )
-      .returning({ id: bookCompletions.id });
-    return rows.map((row) => row.id);
+      .returning({ id: bookCompletions.id, userId: bookCompletions.userId });
+    return rows;
   }
 
   async findById(id: number): Promise<CompletionRow | null> {
@@ -88,7 +89,13 @@ export class BookCompletionRepository {
       .select()
       .from(bookCompletions)
       .where(eq(bookCompletions.userId, userId))
-      .orderBy(sql`case when ${bookCompletions.state} in ('ready', 'attention', 'failed') then 1 else 0 end`, desc(bookCompletions.updatedAt))
+      .orderBy(
+        sql`case when ${bookCompletions.state} in (${sql.join(
+          BOOK_COMPLETION_TERMINAL_STATES.map((state) => sql`${state}`),
+          sql`, `,
+        )}) then 1 else 0 end`,
+        desc(bookCompletions.updatedAt),
+      )
       .limit(limit);
   }
 
@@ -112,11 +119,32 @@ export class BookCompletionRepository {
     return row ?? null;
   }
 
+  /** A pass that was under way when a person cancelled never brings the "complete" back. */
   async update(id: number, patch: Partial<NewCompletionRow>): Promise<void> {
     await this.db
       .update(bookCompletions)
       .set({ ...patch, updatedAt: new Date() })
-      .where(eq(bookCompletions.id, id));
+      .where(and(eq(bookCompletions.id, id), ne(bookCompletions.state, 'cancelled')));
+  }
+
+  /** Stops following a "complete" that has not ended. Its requests are left as they are. Null when it already ended. */
+  async cancel(id: number): Promise<CompletionRow | null> {
+    const [row] = await this.db
+      .update(bookCompletions)
+      .set({ state: 'cancelled', reason: null, updatedAt: new Date() })
+      .where(and(eq(bookCompletions.id, id), notInArray(bookCompletions.state, ['ready', 'failed', 'cancelled'])))
+      .returning();
+    return row ?? null;
+  }
+
+  /** Takes a stopped "complete" out of the Failed list. Null when it is not one, or was dismissed already. */
+  async dismiss(id: number): Promise<CompletionRow | null> {
+    const [row] = await this.db
+      .update(bookCompletions)
+      .set({ dismissedAt: new Date() })
+      .where(and(eq(bookCompletions.id, id), sql`${bookCompletions.dismissedAt} is null`, COMPLETION_STOPPED))
+      .returning();
+    return row ?? null;
   }
 
   async findRequests(requestIds: number[]): Promise<Map<number, RequestSnapshot>> {

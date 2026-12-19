@@ -25,6 +25,10 @@ export const JOB_TYPES = [
   "story-guide-import",
   "storygraph-sync",
   "discover-refresh",
+  "book-complete",
+  "bulk-request",
+  "read-along-states",
+  "read-along-auto-build",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -102,6 +106,9 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** Dollars an AI job was estimated to cost, shown beside `cost` to the same viewers. */
   estimate?: number;
+  /** An open "complete" book's requests, so the page can follow their downloads live. */
+  ebookRequestId?: number;
+  audiobookRequestId?: number;
 }
 
 export interface JobListItem {

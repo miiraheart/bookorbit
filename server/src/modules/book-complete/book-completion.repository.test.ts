@@ -49,3 +49,34 @@ describe('BookCompletionRepository and the read-along job of a completion', () =
     expect(open).not.toMatch(/"book_completions"\."state" in \(\$\d+, \$\d+\)/);
   });
 });
+
+describe('BookCompletionRepository and an ended "complete"', () => {
+  it('lists every ended one after the open ones, a cancelled one included', async () => {
+    const orders: string[] = [];
+    const chain = {
+      from: () => chain,
+      where: () => chain,
+      orderBy: (...parts: SQL[]) => {
+        orders.push(...parts.map((part) => dialect.sqlToQuery(part).params.join(',')));
+        return chain;
+      },
+      limit: () => Promise.resolve([]),
+    };
+    await new BookCompletionRepository({ select: () => chain } as never).findRecent(7, 5);
+    expect(orders[0]!.split(',').sort()).toEqual(['attention', 'cancelled', 'failed', 'ready']);
+  });
+
+  it('clears the reason of a "complete" a person cancelled: a cancel is not a refusal', async () => {
+    const sets: Record<string, unknown>[] = [];
+    const db = {
+      update: () => ({
+        set: (values: Record<string, unknown>) => {
+          sets.push(values);
+          return { where: () => ({ returning: () => Promise.resolve([]) }) };
+        },
+      }),
+    };
+    await new BookCompletionRepository(db as never).cancel(3);
+    expect(sets[0]).toMatchObject({ state: 'cancelled', reason: null });
+  });
+});

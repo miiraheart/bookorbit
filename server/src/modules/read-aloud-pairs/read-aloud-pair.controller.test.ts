@@ -3,6 +3,8 @@ import { Permission } from '@bookorbit/types';
 
 import { FORBIDDEN_PERMISSION_KEY } from '../../common/decorators/forbid-permission.decorator';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
+import { BookJobSubjects } from '../book/book-job-subjects.service';
+import { JobsModule } from '../jobs/jobs.module';
 import { DB } from '../../db';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
@@ -70,6 +72,8 @@ describe('ReadAloudPairController', () => {
         { provide: LibraryService, useValue: libraries },
         { provide: ReadAloudService, useValue: {} },
         { provide: UserPreferencesService, useValue: {} },
+        { provide: BookJobSubjects, useValue: {} },
+        ...Reflect.getMetadata('exports', JobsModule),
       ],
     }).compile();
     const list = moduleRef.get(ReadAloudPairListService) as unknown as Record<string, unknown>;

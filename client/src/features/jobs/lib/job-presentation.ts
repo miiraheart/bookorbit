@@ -2,6 +2,7 @@ import type { Component } from 'vue'
 import {
   ArrowUpToLine,
   AudioLines,
+  BookCheck,
   BookSearch,
   Compass,
   Copy,
@@ -11,6 +12,7 @@ import {
   Import,
   Layers,
   ListOrdered,
+  ListPlus,
   ListStart,
   ListTodo,
   Merge,
@@ -22,6 +24,7 @@ import {
   Sparkles,
   StepForward,
   UserSearch,
+  WandSparkles,
   X,
 } from '@lucide/vue'
 import type { JobActionKind, JobListItem, JobType } from '@bookorbit/types'
@@ -55,6 +58,10 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
   'discover-refresh': Compass,
+  'book-complete': BookCheck,
+  'bulk-request': ListPlus,
+  'read-along-states': RefreshCw,
+  'read-along-auto-build': WandSparkles,
 }
 
 /** A type this page does not know yet still gets an icon. */

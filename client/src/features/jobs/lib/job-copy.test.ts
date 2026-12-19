@@ -97,6 +97,44 @@ describe('job copy', () => {
     expect(jobNoteText('chapter-edit-requester')).toBe('Only the person who started it can try it again.')
   })
 
+  it('words a book asked for complete by its step, and says why it needs a person or stopped', () => {
+    expect(jobTypeLabel('book-complete')).toBe('Get complete')
+    expect(jobTypeIcon('book-complete')).not.toBe(jobTypeIcon('time-machine' as JobListItem['type']))
+    expect(jobPhaseText(job({ type: 'book-complete', status: 'running', phase: 'building' }))).toBe('Building the read-along')
+    expect(jobReasonText(job({ type: 'book-complete', status: 'needs-you', reason: 'review' }))).toBe('The read-along is ready for your review.')
+    expect(jobReasonText(job({ type: 'book-complete', status: 'needs-you', reason: 'NO_PLAIN_EPUB' }))).toBe(
+      'The ebook has no plain EPUB to make a read-along from.',
+    )
+    expect(jobReasonText(job({ type: 'book-complete', status: 'failed', reason: 'NO_SUCH_CODE' }))).toBe('Stopped before the read-along was made.')
+    expect(jobOutcomeText(job({ type: 'book-complete', status: 'completed' }))).toBe('Book complete: ebook, audiobook and read-along.')
+    expect(jobSubjectLabel(job({ type: 'book-complete', status: 'running' }))).toBe('Book asked for complete')
+  })
+
+  it('words a bulk request by what it asked for, how far it got and how it ended', () => {
+    expect(jobTypeLabel('bulk-request')).toBe('Bulk request')
+    expect(jobSubjectLabel(job({ type: 'bulk-request', status: 'running', kind: 'complete' }))).toBe('Get books complete')
+    expect(jobPhaseText(job({ type: 'bulk-request', status: 'running', done: 3, total: 10 }))).toBe('3 of 10 books')
+    expect(jobPhaseText(job({ type: 'bulk-request', status: 'running', phase: 'cancelling', done: 3, total: 10 }))).toBe(
+      'Cancelling after the book being asked for now',
+    )
+    expect(jobOutcomeText(job({ type: 'bulk-request', status: 'completed', extra: { failed: 2 } }))).toBe('Finished, 2 books could not be asked for.')
+    expect(jobOutcomeText(job({ type: 'bulk-request', status: 'cancelled', done: 3, total: 10 }))).toBe(
+      'Cancelled after 3 of 10 books. Requests already made stay.',
+    )
+    expect(jobReasonText(job({ type: 'bulk-request', status: 'failed', reason: 'selfServeLimit' }))).toContain('too many downloads')
+  })
+
+  it('words the read-along marks refresh and the automatic read-along of a new pair', () => {
+    expect(jobTypeLabel('read-along-states')).toBe('Read-along marks')
+    expect(jobSubjectLabel(job({ type: 'read-along-states', status: 'running', kind: 'pair-write' }))).toBe('Read-along marks after a pair changed')
+    expect(jobPhaseText(job({ type: 'read-along-states', status: 'running' }))).toBe('Reading pairs and suggestions')
+    expect(jobReasonText(job({ type: 'read-along-states', status: 'failed', reason: 'interrupted' }))).toContain('server restarted')
+    expect(jobTypeLabel('read-along-auto-build')).toBe('Automatic read-along')
+    expect(jobReasonText(job({ type: 'read-along-auto-build', status: 'failed', reason: 'job-active' }))).toContain('already under way')
+    expect(jobReasonText(job({ type: 'read-along-auto-build', status: 'failed', reason: 'NEW_CODE' }))).toBe('The read-along was not queued.')
+    expect(jobOutcomeText(job({ type: 'read-along-auto-build', status: 'completed' }))).toBe('Read-along queued. It shows as its own read-along job.')
+  })
+
   it('names a summary row after its queue and counts what it stands for', () => {
     const lookups = { type: 'chapter-lookup' as const, shape: 'queue' as const }
     expect(jobSubjectLabel(job({ ...lookups, status: 'running' }))).toBe('Chapter lookups')

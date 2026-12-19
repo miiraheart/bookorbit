@@ -22,6 +22,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
+import { JobChangesService } from '../jobs/job-changes.service';
 import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { BookCompletionService } from './book-completion.service';
@@ -98,10 +99,13 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     private readonly auth: AuthService,
     private readonly completions: BookCompletionService,
     private readonly preferences: UserPreferencesService,
+    private readonly jobChanges: JobChangesService,
   ) {}
 
   onApplicationBootstrap(): void {
-    void this.kick();
+    void this.settle()
+      .catch((error: unknown) => this.warnSettle(null, error))
+      .then(() => this.kick());
   }
 
   onModuleDestroy(): void {
@@ -121,8 +125,48 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     this.logger.log(
       `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
     );
+    this.jobChanges.notify({ type: 'bulk-request', ownerId: user.id, state: true });
     void this.kick();
     return this.getBatch(batchId, user);
+  }
+
+  /**
+   * Cancels a batch from the Jobs area: books not reached yet are closed as cancelled, the one being
+   * asked for now finishes, and requests already made stay. Null when it had already ended or stopped.
+   */
+  async cancel(batchId: number, actor: RequestUser): Promise<BulkBatchRow | null> {
+    const [batch] = await this.repository.findBatchesByIds([batchId]);
+    if (!batch) return null;
+    const stopped = await this.repository.stopBatch(batch.id, 'cancelled', () => stoppedHalves(batch.action, 'cancelled'));
+    if (!stopped) return null;
+    this.logger.log(
+      `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} actorId=${actor.id} reason=cancelled - bulk request cancelled`,
+    );
+    // The cancel stands once stopped; a batch that cannot be ended now is ended by the queue, woken to retry it.
+    await this.settle(batch.id).catch((error: unknown) => {
+      this.warnSettle(batch.id, error);
+      void this.kick();
+    });
+    this.jobChanges.notify({ type: 'bulk-request', ownerId: batch.userId, state: true });
+    const [after] = await this.repository.findBatchesByIds([batch.id]);
+    return after ?? null;
+  }
+
+  /** Ends the batches with nothing left to do, and says so on the Jobs page. */
+  private async settle(batchId?: number): Promise<void> {
+    const ended = await this.repository.settleBatches(batchId);
+    for (const batch of ended) {
+      this.logger.log(
+        `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} action=${batch.action} durationMs=${this.now() - batch.createdAt.getTime()} reason=${batch.stoppedReason ?? 'done'} status=${batch.status} - bulk request finished`,
+      );
+      this.jobChanges.notify({ type: 'bulk-request', ownerId: batch.userId, state: true });
+    }
+  }
+
+  private warnSettle(batchId: number | null, error: unknown): void {
+    this.logger.warn(
+      `[book_request.bulk_settle] [fail] batchId=${batchId ?? 'all'} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - bulk request states not settled`,
+    );
   }
 
   async getBatch(batchId: number, user: RequestUser): Promise<BulkRequestBatch> {
@@ -167,10 +211,15 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private async drain(): Promise<void> {
     while (!this.stopped) {
       const next = await this.repository.nextItem();
-      if (!next) return;
+      if (!next) {
+        // Catches up any batch whose own settle failed after its last book.
+        await this.settle().catch((error: unknown) => this.warnSettle(null, error));
+        return;
+      }
       this.currentBatchId = next.batch.id;
       const requestIds = await this.process(next.batch, next.item);
-      await this.logBatchEnd(next.batch);
+      this.jobChanges.notify({ type: 'bulk-request', ownerId: next.batch.userId, state: false });
+      await this.settle(next.batch.id).catch((error: unknown) => this.warnSettle(next.batch.id, error));
       await this.pace(requestIds);
     }
   }
@@ -179,23 +228,6 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    * One line when the last item of a batch is closed, whether it ran to the end or stopped early.
    * Reading the progress for it may fail without stopping the queue or its wait between searches.
    */
-  private async logBatchEnd(batch: BulkBatchRow): Promise<void> {
-    let progress: Awaited<ReturnType<BookRequestBulkRepository['batchProgress']>>;
-    try {
-      progress = await this.repository.batchProgress(batch.id);
-    } catch (error) {
-      this.logger.warn(
-        `[book_request.bulk] [fail] batchId=${batch.id} durationMs=${this.now() - batch.createdAt.getTime()} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - batch progress not read, end of batch not logged`,
-      );
-      return;
-    }
-    const { open, stoppedReason } = progress;
-    if (open > 0) return;
-    this.logger.log(
-      `[book_request.bulk] [end] batchId=${batch.id} userId=${batch.userId} action=${batch.action} durationMs=${this.now() - batch.createdAt.getTime()} reason=${stoppedReason ?? 'done'} - bulk request finished`,
-    );
-  }
-
   /**
    * One book. A refusal from the request service closes it with that refusal. Anything else is
    * tried again through the queue's own retry, up to a few times, then closed with a plain message
@@ -204,7 +236,9 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const startedAt = this.now();
-    await this.repository.markRunning(item.id);
+    const { claimed, batchStarted } = await this.repository.markRunning(item.id, batch.id);
+    if (!claimed) return [];
+    this.jobChanges.notify({ type: 'bulk-request', ownerId: batch.userId, state: batchStarted });
     try {
       const requestIds = await this.processRunning(batch, item);
       this.forget(item.id);
