@@ -40,7 +40,7 @@ const book = useDiscoverBook(
   () => props.goodreadsId,
   () => queryLang(route.query.lang),
 )
-const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
+const { item, candidate, cards, libraryCopy, owned, series, loading, lookingUp, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
 const canGetComplete = useGetCompleteAccess()
 const { payloadFor } = useGoodreadsBulkPayloads()
@@ -116,7 +116,7 @@ function handleReload() {
             <GoodreadsDetailMain
               :row="item"
               :candidate="candidate"
-              :looking-up="loading"
+              :looking-up="loading || lookingUp"
               :cards="cards"
               :series-label="series"
               :author-to="authorTo"

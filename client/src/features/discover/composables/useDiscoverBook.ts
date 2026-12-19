@@ -1,9 +1,16 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { BOOK_REQUEST_MEDIA_KINDS, type BookCard, type BookRequestMediaKind, type DiscoverBookDetail, type DiscoverLanguageFilter, type MetadataCandidate } from '@bookorbit/types'
+import {
+  BOOK_REQUEST_MEDIA_KINDS,
+  type BookCard,
+  type BookRequestMediaKind,
+  type DiscoverBookDetail,
+  type DiscoverLanguageFilter,
+  type MetadataCandidate,
+} from '@bookorbit/types'
 import { isLiveRequest } from '@/features/goodreads/lib/bulk'
 import { ownedFormats } from '@/features/goodreads/lib/copies'
 import { titleSeries } from '@/features/goodreads/lib/related'
-import { fetchDiscoverBook } from '../api/discover.api'
+import { fetchDiscoverBook, fetchDiscoverBookDetails } from '../api/discover.api'
 import { useDiscoverRequest } from './useDiscoverRequest'
 
 /**
@@ -13,6 +20,8 @@ import { useDiscoverRequest } from './useDiscoverRequest'
 export function useDiscoverBook(goodreadsId: () => string | null, lang: () => DiscoverLanguageFilter = () => 'all') {
   const detail = shallowRef<DiscoverBookDetail | null>(null)
   const loading = ref(false)
+  /** The details lookup after the stored book is shown. */
+  const lookingUp = ref(false)
   const failed = ref(false)
   let generation = 0
 
@@ -23,7 +32,12 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
     if (!current) return null
     if (current.candidate) return current.candidate
     return current.item.description
-      ? { provider: 'goodreads', providerId: current.item.key, title: current.item.title, description: current.item.description } as MetadataCandidate
+      ? ({
+          provider: 'goodreads',
+          providerId: current.item.key,
+          title: current.item.title,
+          description: current.item.description,
+        } as MetadataCandidate)
       : null
   })
   const cards = computed<BookCard[]>(() => detail.value?.cards ?? [])
@@ -42,6 +56,8 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
   async function load(): Promise<void> {
     const id = goodreadsId()
     const mine = ++generation
+    // A lookup still running for an earlier book or read is no longer this sheet's.
+    lookingUp.value = false
     if (!id) {
       detail.value = null
       return
@@ -52,10 +68,24 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
       if (mine !== generation) return
       detail.value = next
       failed.value = false
+      if (next.detailStatus === 'pending') void lookUp(mine, id)
     } catch {
       if (mine === generation) failed.value = true
     } finally {
       if (mine === generation) loading.value = false
+    }
+  }
+
+  /** The book shows at once; its details arrive when the lookup (Goodreads, else Google Books or Open Library) answers. */
+  async function lookUp(mine: number, id: string): Promise<void> {
+    lookingUp.value = true
+    try {
+      const found = await fetchDiscoverBookDetails(id, lang())
+      if (mine === generation && detail.value) detail.value = { ...detail.value, candidate: found.candidate, detailStatus: found.detailStatus }
+    } catch {
+      if (mine === generation && detail.value) detail.value = { ...detail.value, detailStatus: 'unavailable' }
+    } finally {
+      if (mine === generation) lookingUp.value = false
     }
   }
 
@@ -79,5 +109,5 @@ export function useDiscoverBook(goodreadsId: () => string | null, lang: () => Di
 
   watch(goodreadsId, () => void load(), { immediate: true })
 
-  return { detail, item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting, request, load }
+  return { detail, item, candidate, cards, libraryCopy, owned, series, loading, lookingUp, failed, requestableKinds, requesting, request, load }
 }

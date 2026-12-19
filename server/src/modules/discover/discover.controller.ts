@@ -59,6 +59,12 @@ export class DiscoverController {
     return this.books.book(user, goodreadsId, query.lang === 'fr');
   }
 
+  /** The book's details, looked up after the sheet already shows it: Goodreads, else Google Books or Open Library. */
+  @Get('books/:goodreadsId/details')
+  bookDetails(@CurrentUser() user: RequestUser, @Param('goodreadsId') goodreadsId: string, @Query() query: DiscoverTabQueryDto) {
+    return this.books.details(user, goodreadsId, query.lang === 'fr');
+  }
+
   @Get('preferences')
   preferences(@CurrentUser() user: RequestUser) {
     return this.discover.preferences(user);
