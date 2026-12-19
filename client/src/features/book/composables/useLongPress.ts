@@ -43,7 +43,17 @@ export function useLongPress(onLongPress: () => void, delayMs = DEFAULT_DELAY_MS
     return swallowed
   }
 
+  /**
+   * The browser's own menu (Android opens one on a held image) would cover what the hold reveals. It stays on
+   * links, where it is what offers "Open link in new tab".
+   */
+  function onContextMenu(event: MouseEvent) {
+    const target = event.target
+    if (target instanceof Element && target.closest('a[href]')) return
+    event.preventDefault()
+  }
+
   onBeforeUnmount(cancel)
 
-  return { onPointerDown, onPointerMove, onPointerUp: cancel, onPointerCancel: cancel, consumeClick }
+  return { onPointerDown, onPointerMove, onPointerUp: cancel, onPointerCancel: cancel, onContextMenu, consumeClick }
 }

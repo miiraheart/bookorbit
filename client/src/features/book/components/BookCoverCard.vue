@@ -379,6 +379,7 @@ const {
   onPointerMove: handleCoverPointerMove,
   onPointerUp: handleCoverPointerUp,
   onPointerCancel: handleCoverPointerCancel,
+  onContextMenu: handleContextMenu,
   consumeClick: consumeLongPressClick,
 } = useLongPress(revealTouchOverlay)
 
@@ -408,13 +409,6 @@ function handleCardAuxClick(event: MouseEvent) {
   if (target instanceof Element && target.closest('button')) return
   if (props.selectionMode) return
   openInNewTabIfRequested(event, detailsLocation.value)
-}
-
-/** The browser's own menu is what offers "Open link in new tab", so it stays on links and is suppressed elsewhere on the card. */
-function handleContextMenu(event: MouseEvent) {
-  const target = event.target
-  if (target instanceof Element && target.closest('a[href]')) return
-  event.preventDefault()
 }
 
 function handleClickOutside(event: MouseEvent) {
