@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useTtsMediaSession } from './useTtsMediaSession'
+
+type Handler = MediaSessionActionHandler | null
+
+function stubMediaSession() {
+  const handlers = new Map<MediaSessionAction, Handler>()
+  const session = {
+    metadata: null as MediaMetadataInit | null,
+    playbackState: 'none' as MediaSessionPlaybackState,
+    setActionHandler: vi.fn<(action: MediaSessionAction, handler: Handler) => void>((action, handler) => void handlers.set(action, handler)),
+    setPositionState: vi.fn<() => void>(),
+  }
+  vi.stubGlobal(
+    'MediaMetadata',
+    class {
+      constructor(init: MediaMetadataInit) {
+        Object.assign(this, init)
+      }
+    },
+  )
+  Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: session })
+  return { session, handlers }
+}
+
+const book = { title: 'The Long Orbit', author: 'Ada Vance', coverUrl: null }
+const noop = () => {}
+
+describe('useTtsMediaSession: one media session shared by the players', () => {
+  let media: ReturnType<typeof stubMediaSession>
+  const opened: ReturnType<typeof useTtsMediaSession>[] = []
+  const open = () => {
+    const player = useTtsMediaSession()
+    opened.push(player)
+    return player
+  }
+
+  beforeEach(() => {
+    media = stubMediaSession()
+  })
+
+  afterEach(() => {
+    for (const player of opened.splice(0)) player.clearHandlers()
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(navigator, 'mediaSession')
+  })
+
+  it('sets the seek actions a player has, and clears the ones a player without them would inherit', () => {
+    const audiobook = open()
+    const back = vi.fn<() => void>()
+    audiobook.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop, seekbackward: back, seekforward: noop })
+    audiobook.setPlaybackState('playing')
+    expect(media.handlers.get('seekbackward')).toBe(back)
+    audiobook.clearHandlers()
+
+    const narration = open()
+    narration.setMetadata(book)
+    narration.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop, stop: noop })
+
+    expect(media.handlers.get('seekbackward')).toBeNull()
+    expect(media.handlers.get('seekforward')).toBeNull()
+  })
+
+  it('keeps the controls of the player that is playing when another one opens, until that one plays', () => {
+    const tts = open()
+    const ttsPlay = vi.fn<() => void>()
+    tts.setMetadata(book)
+    tts.registerHandlers({ play: ttsPlay, pause: noop, previoustrack: noop, nexttrack: noop, stop: noop })
+    tts.setPlaybackState('playing')
+
+    const audiobook = open()
+    const audiobookPlay = vi.fn<() => void>()
+    audiobook.offerMetadata({ ...book, title: 'Another Book' })
+    audiobook.registerHandlers({ play: audiobookPlay, pause: noop, previoustrack: noop, nexttrack: noop, seekbackward: noop, seekforward: noop })
+
+    expect(media.handlers.get('play')).toBe(ttsPlay)
+    expect(media.handlers.get('seekbackward')).toBeNull()
+    expect(media.session.metadata).toMatchObject({ title: 'The Long Orbit' })
+
+    audiobook.setPlaybackState('playing')
+    expect(media.handlers.get('play')).toBe(audiobookPlay)
+    expect(media.session.metadata).toMatchObject({ title: 'Another Book' })
+  })
+
+  it('leaves the controls of the playing player alone when another player closes', () => {
+    const tts = open()
+    const ttsPlay = vi.fn<() => void>()
+    tts.setMetadata(book)
+    tts.registerHandlers({ play: ttsPlay, pause: noop, previoustrack: noop, nexttrack: noop, stop: noop })
+    tts.setPlaybackState('playing')
+    const audiobook = open()
+    audiobook.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop })
+
+    audiobook.clearHandlers()
+
+    expect(media.handlers.get('play')).toBe(ttsPlay)
+  })
+
+  it("shows a player's book at once when nothing else holds the media session", () => {
+    const audiobook = open()
+
+    audiobook.offerMetadata(book)
+
+    expect(media.session.metadata).toMatchObject({ title: 'The Long Orbit', artist: 'Ada Vance' })
+  })
+})

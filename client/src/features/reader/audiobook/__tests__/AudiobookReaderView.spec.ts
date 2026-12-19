@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AudiobookManifest, BookDetail } from '@bookorbit/types'
 import type { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
+import { useTtsMediaSession } from '@/features/tts/composables/useTtsMediaSession'
 import AudiobookReaderView from '../AudiobookReaderView.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import CoverFill from '@/features/book/components/CoverFill.vue'
@@ -343,5 +344,24 @@ describe('AudiobookReaderView', () => {
     const names = view.findAll('button').map((button) => button.attributes('aria-label'))
     expect(names).toContain('reader.skip.back {"count":15}')
     expect(names).toContain('reader.skip.forward {"count":30}')
+  })
+
+  it('leaves a running read-aloud session its lock screen controls when the audiobook opens and closes', async () => {
+    const session = stubMediaSession()
+    const tts = useTtsMediaSession()
+    tts.setMetadata({ title: 'Read Aloud Book', author: null, coverUrl: null })
+    tts.registerHandlers({ play: () => {}, pause: () => {}, previoustrack: () => {}, nexttrack: () => {}, stop: () => {} })
+    tts.setPlaybackState('playing')
+    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
+    setActionHandler.mockClear()
+
+    serve(bookDetail())
+    await mountView()
+    wrapper?.unmount()
+    wrapper = null
+
+    expect(setActionHandler).not.toHaveBeenCalled()
+    expect(session.metadata).toMatchObject({ title: 'Read Aloud Book' })
+    tts.clearHandlers()
   })
 })
