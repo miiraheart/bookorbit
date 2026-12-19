@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { BookRequestMediaKind, DiscoverItem, DiscoverPeriod, DiscoverShelfData } from '@bookorbit/types'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import { canRequestItem } from '../lib/discoverItem'
 import { basisText } from '../lib/discoverLabels'
 import GoodreadsRemoteMenu from '@/features/goodreads/components/GoodreadsRemoteMenu.vue'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
@@ -64,7 +65,14 @@ function handleOpen(item: DiscoverItem) {
         >
           <span class="w-6 shrink-0 text-right text-lg font-bold text-muted-foreground tabular-nums">{{ item.rank }}</span>
           <div class="relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded-sm">
-            <BookCoverArtwork :src="item.coverUrl" :has-cover="item.coverUrl !== null" :title="item.title" :authors="item.authors" :seed="item.key" frame-aspect-ratio="2/3" />
+            <BookCoverArtwork
+              :src="item.coverUrl"
+              :has-cover="item.coverUrl !== null"
+              :title="item.title"
+              :authors="item.authors"
+              :seed="item.key"
+              frame-aspect-ratio="2/3"
+            />
           </div>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-sm font-medium">{{ item.title }}</span>
@@ -76,7 +84,7 @@ function handleOpen(item: DiscoverItem) {
           variant="row"
           plain
           :row="item"
-          :can-request="canRequest && item.bookIds.length === 0 && item.matched"
+          :can-request="canRequest && item.bookIds.length === 0 && canRequestItem(item)"
           :busy="requestingKey !== null"
           @request="emit('request', item, $event)"
           @info="handleOpen(item)"

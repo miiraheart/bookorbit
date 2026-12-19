@@ -38,6 +38,25 @@ describe('bulk request payloads', () => {
     })
   })
 
+  it('names no provider for a row no provider knows: it is asked for by its ISBN, title and author', () => {
+    const item = {
+      key: 't:abc',
+      goodreadsId: null,
+      providerKey: null,
+      title: 'Fury Bound',
+      authors: ['A. Writer'],
+      isbn13: '9782017349563',
+      coverUrl: null,
+    } as GoodreadsShelfItem
+    expect(goodreadsItemPayload(item, 'fr')).toEqual({
+      key: 't:abc',
+      title: 'Fury Bound',
+      authors: ['A. Writer'],
+      isbn13: '9782017349563',
+      language: 'fr',
+    })
+  })
+
   it('asks for a library book from that book, with a whole series position only', () => {
     expect(
       libraryBookPayload({

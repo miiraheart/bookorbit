@@ -1,5 +1,6 @@
 import type {
   DiscoverBookDetail,
+  DiscoverBookDetails,
   DiscoverGridSort,
   DiscoverHiddenKind,
   DiscoverLanguageFilter,
@@ -55,6 +56,15 @@ export function loadMoreDiscoverList(id: string, lang: DiscoverLanguageFilter = 
 export function fetchDiscoverBook(goodreadsId: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverBookDetail> {
   return apiJson<DiscoverBookDetail>(
     `${BASE}/books/${encodeURIComponent(goodreadsId)}?${new URLSearchParams({ lang })}`,
+    undefined,
+    'discover.sheet.failed',
+  )
+}
+
+/** The book's details, looked up after the sheet already shows the stored book. */
+export function fetchDiscoverBookDetails(goodreadsId: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverBookDetails> {
+  return apiJson<DiscoverBookDetails>(
+    `${BASE}/books/${encodeURIComponent(goodreadsId)}/details?${new URLSearchParams({ lang })}`,
     undefined,
     'discover.sheet.failed',
   )

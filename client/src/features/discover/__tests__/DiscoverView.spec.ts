@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { WritableComputedRef } from 'vue'
 import type { Locale } from '@bookorbit/types'
+import { i18n } from '@/i18n'
 import { renderAt, stubs } from './discoverHarness'
 import { bookDetail, discoverItem, overview, tabPage } from './fixtures'
 
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   fetchOverview: vi.fn<() => Promise<unknown>>(),
   fetchTab: vi.fn<(tab: string, lang: string) => Promise<unknown>>(),
   fetchBook: vi.fn<(id: string) => Promise<unknown>>(),
+  fetchBookDetails: vi.fn<(id: string, lang: string) => Promise<unknown>>(),
   savePreferences: vi.fn<(preferences: unknown) => Promise<unknown>>(),
   fetchPreferences: vi.fn<() => Promise<unknown>>(),
   hideEntry: vi.fn<(kind: string, entry: { key: string; label: string }) => Promise<unknown>>(),
@@ -26,6 +28,7 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverOverview: mocks.fetchOverview,
   fetchDiscoverTab: mocks.fetchTab,
   fetchDiscoverBook: mocks.fetchBook,
+  fetchDiscoverBookDetails: mocks.fetchBookDetails,
   saveDiscoverPreferences: mocks.savePreferences,
   fetchDiscoverPreferences: mocks.fetchPreferences,
   hideDiscoverEntry: mocks.hideEntry,
@@ -168,6 +171,46 @@ describe('DiscoverView', () => {
     expect(mocks.fetchTab).toHaveBeenCalledTimes(2)
   })
 
+  it('offers no request from the hero for a prize winner known by title only, which has no Goodreads book to ask for', async () => {
+    const winner = discoverItem('t:abc', { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'] })
+    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [{ reason: 'top-week', params: { rank: 1 }, item: winner }] }))
+    const { wrapper } = await render()
+    expect(wrapper.find('[data-testid="discover-hero-open"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="discover-hero-request-ebook"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discover-hero-request-audiobook"]').exists()).toBe(false)
+  })
+
+  it('asks for a store book with no Goodreads book by its ISBN, from the hero and from its card; a title-only winner still only searches', async () => {
+    const apple = discoverItem('t:abc', {
+      goodreadsId: null,
+      matched: false,
+      providerKey: null,
+      isbn13: '9782017349563',
+      title: 'Fury Bound',
+      authors: ['A. Writer'],
+      language: 'fr',
+    })
+    const winner = discoverItem('t:def', { goodreadsId: null, matched: false, providerKey: null, title: 'Un printemps de sang' })
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        hero: [{ reason: 'top-week', params: { rank: 1 }, item: apple }],
+        shelves: [{ ...tabPage().shelves[4], items: [apple, winner, discoverItem('1001'), discoverItem('1003')] }],
+      }),
+    )
+    const { wrapper } = await render()
+    await wrapper.find('[data-testid="discover-hero-request-ebook"]').trigger('click')
+    await flushPromises()
+    expect(mocks.request).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 't:abc', isbn13: '9782017349563', providerKey: null }),
+      'fr',
+      'ebook',
+      false,
+    )
+    const [appleCard, winnerCard] = wrapper.findAll('[data-testid="discover-card"]')
+    expect(appleCard!.text()).toContain('Request ebook')
+    expect(winnerCard!.text()).not.toContain('Request ebook')
+  })
+
   it('offers to open the request a press joined', async () => {
     mocks.request.mockResolvedValue({ request: { id: 151, status: 'pending' }, subscribed: true })
     const { wrapper, router } = await render()
@@ -244,6 +287,38 @@ describe('DiscoverView', () => {
     sheetStub!.vm.$emit('update:open', false)
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ tab: 'fantasy' })
+  })
+
+  it('shows the book at once, then fills in the details looked up after it', async () => {
+    let answer!: (details: unknown) => void
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'pending' }))
+    mocks.fetchBookDetails.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await render('/discover?book=1001')
+    const sheet = () => wrapper.find('[data-testid="discover-book-sheet"]')
+    expect(sheet().find('[data-testid="goodreads-detail-title"]').exists()).toBe(true)
+    expect(mocks.fetchBookDetails).toHaveBeenCalledWith('1001', 'all')
+
+    answer({
+      candidate: { provider: 'google', providerId: 'g1', title: 'Iron Flame', description: '<p>From Google</p>', pageCount: 600 },
+      detailStatus: 'fallback',
+    })
+    await flushPromises()
+    expect(sheet().find('[data-testid="goodreads-detail-facts"]').text()).toContain('600')
+    expect(sheet().html()).toContain('From Google')
+  })
+
+  it('stops saying it is searching when another book opens while the first lookup still runs', async () => {
+    mocks.fetchBook
+      .mockResolvedValueOnce(bookDetail({ candidate: null, detailStatus: 'pending' }))
+      .mockResolvedValue(bookDetail({ detailStatus: 'cached' }))
+    mocks.fetchBookDetails.mockImplementation(() => new Promise(() => {}))
+    const { wrapper, router } = await render('/discover?book=1001')
+    expect(wrapper.find('[data-testid="discover-book-sheet"]').text()).toContain(i18n.global.t('goodreads.detail.searching'))
+
+    await router.push('/discover?book=1002')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="discover-book-sheet"]').text()).not.toContain(i18n.global.t('goodreads.detail.searching'))
   })
 
   it('says plainly when Goodreads gave no details, and tries again on asking', async () => {

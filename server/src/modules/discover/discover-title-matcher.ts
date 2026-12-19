@@ -118,7 +118,11 @@ export class TitleMatcher {
     for (const book of books) {
       const found = await this.lookup(isbnKey(book), known.get(isbnKey(book)), book.isbn13, () => true);
       const own: ParsedBook = { ...unmatchedBook(book), coverUrl: book.coverUrl, publishedYear: book.publishedYear };
-      resolved.push(found ? { ...own, ...found, title: book.title, coverUrl: book.coverUrl ?? found.coverUrl ?? null, source: 'goodreads' } : own);
+      resolved.push(
+        found
+          ? { ...own, ...found, title: book.title, coverUrl: book.coverUrl ?? found.coverUrl ?? null, source: 'goodreads' }
+          : { ...own, isbn13: book.isbn13 },
+      );
     }
     return resolved;
   }

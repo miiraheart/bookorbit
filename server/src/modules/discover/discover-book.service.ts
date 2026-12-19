@@ -2,12 +2,16 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import {
   MetadataProviderKey,
   type DiscoverBookDetail,
+  type DiscoverBookDetails,
   type DiscoverDetailStatus,
   type GoodreadsShelfItem,
   type MetadataCandidate,
 } from '@bookorbit/types';
 
+import { lastValueFrom, toArray } from 'rxjs';
+
 import type { RequestUser } from '../../common/types/request-user';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { MetadataFetchService } from '../metadata-fetch/metadata-fetch.service';
 import { DISCOVER_POLITENESS } from './discover.config';
@@ -85,37 +89,96 @@ export class DiscoverBookService {
     }
   }
 
-  private async details(user: RequestUser, goodreadsId: string): Promise<{ candidate: MetadataCandidate | null; status: DiscoverDetailStatus }> {
-    const now = this.clock.now();
+  /** What is kept for this book: its details if fresh, else what a lookup would start from. */
+  private async kept(goodreadsId: string): Promise<{ candidate: MetadataCandidate | null; fresh: boolean }> {
     const cached = await this.users.bookDetail(goodreadsId);
-    if (cached && now - cached.fetchedAt.getTime() < DISCOVER_DETAIL.maxAgeMs) return { candidate: cached.candidate, status: 'cached' };
-    const stale = cached?.candidate ?? null;
-    if ((this.failedUntil.get(goodreadsId) ?? 0) > now || this.pace.isPaused(now))
-      return { candidate: stale, status: stale ? 'cached' : 'unavailable' };
-    if (!this.everyone.canTake(EVERYONE) || !this.perUser.tryTake(user.id)) return { candidate: stale, status: 'rate-limited' };
-    this.everyone.tryTake(EVERYONE);
-    const candidate = await this.lookup(goodreadsId);
-    if (candidate) {
-      this.failedUntil.delete(goodreadsId);
-      await this.users.saveBookDetail(goodreadsId, candidate, new Date(this.clock.now()));
-      return { candidate, status: 'fetched' };
-    }
-    this.failedUntil.set(goodreadsId, this.clock.now() + DISCOVER_DETAIL.failureTtlMs);
-    return { candidate: stale, status: stale ? 'cached' : 'unavailable' };
+    const fresh = cached !== null && this.clock.now() - cached.fetchedAt.getTime() < DISCOVER_DETAIL.maxAgeMs;
+    return { candidate: cached?.candidate ?? null, fresh };
   }
 
-  async book(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetail> {
+  /** The stored book, or the shelf row of a book on her own Goodreads shelves; nothing else opens. */
+  private async storedItem(user: RequestUser, goodreadsId: string): Promise<StoredDiscoverItem> {
     if (!GOODREADS_ID_RE.test(goodreadsId)) throw new BadRequestException('A Goodreads book id is digits only');
     const [[stored], snapshot] = await Promise.all([this.repo.itemsByGoodreadsIds([goodreadsId]), this.goodreads.findSnapshot(user.id)]);
     const rows = (Array.isArray(snapshot?.items) ? snapshot.items : []) as Partial<GoodreadsShelfItem>[];
     const shelfRow = rows.find((row) => row.goodreadsId === goodreadsId);
     if (!stored && !shelfRow) throw new NotFoundException(`No Discover book ${goodreadsId}`);
-    const item = stored ?? fromShelf(shelfRow!, new Date(this.clock.now()));
-    const [{ candidate, status }, decorated, authorId] = await Promise.all([
-      this.details(user, goodreadsId),
+    return stored ?? fromShelf(shelfRow!, new Date(this.clock.now()));
+  }
+
+  /**
+   * The book as stored, answered at once: the sheet never waits on a lookup to show it. Details kept
+   * less than 30 days come with it; otherwise it says `pending` and the sheet asks `details`.
+   */
+  async book(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetail> {
+    const item = await this.storedItem(user, goodreadsId);
+    const [kept, decorated, authorId] = await Promise.all([
+      this.kept(goodreadsId),
       this.items.prepare(user, [item], 'all', french),
       item.authors[0] ? this.users.authorIdByName(item.authors[0]) : Promise.resolve(null),
     ]);
-    return { item: decorated.toItem(pick(item)), candidate, detailStatus: status, authorId, cards: decorated.cards };
+    return {
+      item: decorated.toItem(pick(item)),
+      candidate: kept.candidate,
+      detailStatus: kept.fresh ? 'cached' : 'pending',
+      authorId,
+      cards: decorated.cards,
+    };
+  }
+
+  /**
+   * The book's details: the Goodreads lookup, on the shared Discover pace, kept 30 days when it
+   * succeeds, a failure remembered 6 hours, within an allowance per user and a ceiling for everyone.
+   * When Goodreads has nothing, Google Books and Open Library are asked (by ISBN when one is known,
+   * else by title and author); what they give is shown but not kept, so Goodreads is tried again later.
+   */
+  async details(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetails> {
+    const item = await this.storedItem(user, goodreadsId);
+    const now = this.clock.now();
+    const kept = await this.kept(goodreadsId);
+    if (kept.fresh) return { candidate: kept.candidate, detailStatus: 'cached' };
+    const stale = kept.candidate;
+    if ((this.failedUntil.get(goodreadsId) ?? 0) > now || this.pace.isPaused(now)) return this.orFallback(item, stale, 'unavailable', french);
+    if (!this.everyone.canTake(EVERYONE) || !this.perUser.tryTake(user.id)) return this.orFallback(item, stale, 'rate-limited', french);
+    this.everyone.tryTake(EVERYONE);
+    const candidate = await this.lookup(goodreadsId);
+    if (candidate) {
+      this.failedUntil.delete(goodreadsId);
+      await this.users.saveBookDetail(goodreadsId, candidate, new Date(this.clock.now()));
+      return { candidate, detailStatus: 'fetched' };
+    }
+    this.failedUntil.set(goodreadsId, this.clock.now() + DISCOVER_DETAIL.failureTtlMs);
+    return this.orFallback(item, stale, 'unavailable', french);
+  }
+
+  private async orFallback(
+    item: StoredDiscoverItem,
+    stale: MetadataCandidate | null,
+    status: DiscoverDetailStatus,
+    french: boolean,
+  ): Promise<DiscoverBookDetails> {
+    if (stale) return { candidate: stale, detailStatus: 'cached' };
+    const found = await this.fallback(item, french);
+    return found ? { candidate: found, detailStatus: 'fallback' } : { candidate: null, detailStatus: status };
+  }
+
+  /** The first candidate Google Books or Open Library return for the book, or null. The French edition's ISBN only on a French sheet. */
+  private async fallback(item: StoredDiscoverItem, french: boolean): Promise<MetadataCandidate | null> {
+    try {
+      const found = await lastValueFrom(
+        this.metadata
+          .searchCandidates({ title: item.title, author: item.authors[0], isbn: french ? (item.frIsbn13 ?? undefined) : undefined }, [
+            MetadataProviderKey.GOOGLE,
+            MetadataProviderKey.OPEN_LIBRARY,
+          ])
+          .pipe(toArray()),
+      );
+      return found[0] ?? null;
+    } catch (err) {
+      this.logger.warn(
+        `[discover.book] [fail] goodreadsId=${item.goodreadsId} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - fallback lookup failed`,
+      );
+      return null;
+    }
   }
 }
