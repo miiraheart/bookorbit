@@ -13,6 +13,8 @@ export interface FollowRenderer {
   viewSize?: number
   getContents?: () => { index: number; doc: Document }[]
   scrollToOffset?: (offset: number, smooth?: boolean) => boolean
+  /** Shows an element the way the page does for its own anchors: where the follower cannot centre. */
+  scrollToAnchor?: (anchor: Element) => unknown
   /** The paginator element; in a scrolled view its scrolling area covers it from the top. */
   getBoundingClientRect?: () => DOMRect
 }
@@ -155,7 +157,9 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     if (!el) el = await options.reopenCurrent()
     if (el) {
       lastSentence = el
-      centre(el, false)
+      // A vertical chapter cannot be held at a height: the page shows the sentence instead.
+      if (renderer()) centre(el, false)
+      else void view?.renderer?.scrollToAnchor?.(el)
     }
   }
 
