@@ -4,7 +4,7 @@ import { toast } from 'vue-sonner'
 import type { EpubComfortSettings, EpubReaderSettings } from '@bookorbit/types'
 import type { useReaderSettings } from '../../shared/composables/useReaderSettings'
 import type { ApplyReaderStateOptions, ReaderState, useReaderState } from '../../epub/composables/useReaderState'
-import type { FoliateRenderer } from '../../epub/composables/useFoliate'
+import type { FoliateNarratedChapter, FoliateRenderer } from '../../epub/composables/useFoliate'
 import type { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import { MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from '../../media-overlay/lib/media-overlay-highlight'
 import { comfortCss } from '../lib/comfort-css'
@@ -13,6 +13,7 @@ import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/fol
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
+import { sentenceGroupHook } from '../lib/lyrics-sentences'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
@@ -40,6 +41,8 @@ export interface ReaderComfortOptions {
   /** Lays the renderer out again with `rendererOptions()`. */
   reapplyRenderer: () => void
   goTo: (target: string) => Promise<unknown> | undefined
+  /** The chapter the overlay narrates, so a book that tags no sentences can light a printed sentence. */
+  narratedChapter?: () => FoliateNarratedChapter | null
   /** Generated speech of a book without narration, followed by the aids like narration. */
   speech?: SpokenText
 }
@@ -171,7 +174,15 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     },
   })
 
-  watch(options.foliateView, (view) => follow.install((view as FollowView | null) ?? null), { immediate: true })
+  const sentenceOf = sentenceGroupHook(() => options.narratedChapter?.() ?? null)
+  watch(
+    options.foliateView,
+    (view) => {
+      follow.install((view as FollowView | null) ?? null)
+      if (view) (view as { mediaOverlaySentenceOf?: typeof sentenceOf }).mediaOverlaySentenceOf = sentenceOf
+    },
+    { immediate: true },
+  )
   watch(() => readerState.state.value, measureLine, { flush: 'post' })
   watch([css, activeComfort], () => {
     measureLine()
