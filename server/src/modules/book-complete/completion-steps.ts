@@ -80,6 +80,9 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
 
   let note: string | null = null;
   if (!snapshot.linked && !snapshot.ebookRequest && !snapshot.audiobookRequest) {
+    // Already paired with each other: linking was only ever a step towards that, so shelf editions an
+    // editor has since unlinked are never linked again.
+    if (snapshot.pairedEbookBookId === ebookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId, snapshot.linkSkip);
     if (!snapshot.mayReadAlong && snapshot.pairedEbookBookId !== ebookBookId) {
       return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
     }
