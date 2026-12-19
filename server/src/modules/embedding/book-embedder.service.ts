@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { BookEmbeddingVectorizerService } from './book-embedding-vectorizer.service';
 import { BookEmbedderRepository } from './book-embedder.repository';
+import type { BookEmbeddingSourceData } from './book-embedding.types';
 
 const EMBEDDING_EVENT = 'book.embedding';
 
@@ -13,6 +14,11 @@ export class BookEmbedderService {
     private readonly embedderRepository: BookEmbedderRepository,
     private readonly vectorizer: BookEmbeddingVectorizerService,
   ) {}
+
+  /** The vector of book data that is not stored, such as a book outside the library; nothing is saved. */
+  vectorFor(source: BookEmbeddingSourceData): number[] {
+    return this.vectorizer.buildVector(source);
+  }
 
   async embedBook(bookId: number): Promise<number[] | null> {
     const startedAt = Date.now();

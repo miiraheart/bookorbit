@@ -43,6 +43,7 @@ function makeService() {
   };
   const embedder = {
     embedBook: vi.fn(),
+    vectorFor: vi.fn().mockReturnValue([0.4, 0.6]),
   };
   const userBookStatusService = {
     findByBookIds: vi.fn().mockResolvedValue(new Map()),
@@ -712,6 +713,40 @@ describe('RecommendationService', () => {
       await service.getAuthorBooks(1, user);
 
       expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], undefined, { userId: user.id, openBookId: 1 });
+    });
+  });
+
+  describe('getSimilarToOutside', () => {
+    const source = { title: 'Iron Flame', authors: ['Rebecca Yarros'], genres: ['Fantasy', 'Romance'] };
+
+    it('offers nothing for a book known without genres, and asks nothing', async () => {
+      const { service, embedder, recRepo } = makeService();
+      await expect(service.getSimilarToOutside({ ...source, genres: [] }, makeUser())).resolves.toEqual([]);
+      expect(embedder.vectorFor).not.toHaveBeenCalled();
+      expect(recRepo.findAnnCandidates).not.toHaveBeenCalled();
+    });
+
+    it("ranks the reader's library books near its title, authors and genres, with no book left out and her content filters", async () => {
+      const { service, embedder, recRepo, bookRepo } = makeService();
+      recRepo.findAnnCandidates.mockResolvedValue([
+        { bookId: 30, workKey: 'w30', cosineSim: 0.6, seriesId: null, seriesName: null, rating: null },
+        { bookId: 31, workKey: 'w31', cosineSim: 0.5, seriesId: null, seriesName: null, rating: null },
+      ]);
+      recRepo.getCandidateMetadata.mockResolvedValue([
+        { bookId: 30, authorNames: ['Someone'], genreTagNames: ['History'] },
+        { bookId: 31, authorNames: ['Rebecca Yarros'], genreTagNames: ['Fantasy', 'Romance'] },
+      ]);
+      bookRepo.findRecommendationTitlesByBookIds.mockResolvedValue([
+        { id: 30, title: 'A', coverAspectRatio: '2/3' },
+        { id: 31, title: 'B', coverAspectRatio: '2/3' },
+      ]);
+      const user = makeUser();
+      const result = await service.getSimilarToOutside(source, user);
+      expect(embedder.vectorFor).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Iron Flame', authors: ['Rebecca Yarros'], genres: ['Fantasy', 'Romance'] }),
+      );
+      expect(recRepo.findAnnCandidates).toHaveBeenCalledWith([0.4, 0.6], null, [7], user.contentFilters);
+      expect(result.map((book) => book.id)).toEqual([31, 30]);
     });
   });
 });

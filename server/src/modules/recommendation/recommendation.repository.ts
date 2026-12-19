@@ -21,6 +21,12 @@ export interface ShelfViewer {
   openBookId: number;
 }
 const ANN_CANDIDATE_FETCH_LIMIT = 100;
+/**
+ * pgvector's HNSW scan returns at most `hnsw.ef_search` rows (40 by default) and drops filtered rows after the
+ * scan, so the library, content and edition filters left far fewer than 100 candidates. A wider search list and
+ * the iterative scan (pgvector 0.8) keep scanning until enough rows pass the filters; the service reorders by score.
+ */
+const ANN_SEARCH_SETTINGS = [sql.raw('SET LOCAL hnsw.ef_search = 200'), sql.raw(`SET LOCAL hnsw.iterative_scan = 'relaxed_order'`)];
 const SERIES_BOOKS_LIMIT = 50;
 const AUTHOR_BOOKS_LIMIT = 25;
 
@@ -118,9 +124,10 @@ export class RecommendationRepository {
     return { id: row.seriesId, name: row.seriesName?.trim() || null };
   }
 
+  /** The library books nearest a vector; `targetBookId` (a library book) and its linked editions are left out when given. */
   async findAnnCandidates(
     embedding: number[],
-    targetBookId: number,
+    targetBookId: number | null,
     libraryIds: number[],
     contentFilters?: ContentFilterRules,
   ): Promise<AnnCandidate[]> {
@@ -128,33 +135,35 @@ export class RecommendationRepository {
 
     const vecStr = `[${embedding.join(',')}]`;
     const filterClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
-
-    return this.db
-      .select({
-        bookId: bookMetadata.bookId,
-        workKey: sql<string>`${workKeySql(books.id)}`,
-        cosineSim: sql<number>`(1 - (${bookMetadata.embedding} <=> ${vecStr}::vector))::float`,
-        seriesId: bookMetadata.seriesId,
-        seriesName: bookMetadata.seriesName,
-        rating: bookMetadata.rating,
-      })
-      .from(bookMetadata)
-      .innerJoin(books, eq(books.id, bookMetadata.bookId))
-      .where(
-        and(
-          inArray(books.libraryId, libraryIds),
-          ne(bookMetadata.bookId, targetBookId),
-          sql`NOT EXISTS (
+    const notTheTarget =
+      targetBookId === null
+        ? []
+        : [
+            ne(bookMetadata.bookId, targetBookId),
+            sql`NOT EXISTS (
             SELECT 1 FROM book_links target_link
             INNER JOIN book_links sibling ON sibling.group_id = target_link.group_id
             WHERE target_link.book_id = ${targetBookId} AND sibling.book_id = ${books.id}
           )`,
-          isNotNull(bookMetadata.embedding),
-          ...filterClauses,
-        ),
-      )
-      .orderBy(sql`${bookMetadata.embedding} <=> ${vecStr}::vector`)
-      .limit(ANN_CANDIDATE_FETCH_LIMIT);
+          ];
+
+    return this.db.transaction(async (tx) => {
+      for (const setting of ANN_SEARCH_SETTINGS) await tx.execute(setting);
+      return tx
+        .select({
+          bookId: bookMetadata.bookId,
+          workKey: sql<string>`${workKeySql(books.id)}`,
+          cosineSim: sql<number>`(1 - (${bookMetadata.embedding} <=> ${vecStr}::vector))::float`,
+          seriesId: bookMetadata.seriesId,
+          seriesName: bookMetadata.seriesName,
+          rating: bookMetadata.rating,
+        })
+        .from(bookMetadata)
+        .innerJoin(books, eq(books.id, bookMetadata.bookId))
+        .where(and(inArray(books.libraryId, libraryIds), ...notTheTarget, isNotNull(bookMetadata.embedding), ...filterClauses))
+        .orderBy(sql`${bookMetadata.embedding} <=> ${vecStr}::vector`)
+        .limit(ANN_CANDIDATE_FETCH_LIMIT);
+    });
   }
 
   async getCandidateMetadata(bookIds: number[]): Promise<CandidateMetadata[]> {

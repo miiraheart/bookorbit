@@ -9,11 +9,19 @@ import { BookReadService } from '../book/book-read.service';
 import { LibraryService } from '../library/library.service';
 import { UserBookStatusService } from '../user-book-status/user-book-status.service';
 import { AnnCandidate, CandidateMetadata, RecommendationRepository, TargetBookData } from './recommendation.repository';
+
+/** What a book outside the library is known by, for finding library books like it. */
+export interface OutsideBookSource {
+  title: string;
+  authors: string[];
+  genres: string[];
+}
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 
 const RECOMMENDATION_EVENT = 'book.recommendations';
 const SERIES_BOOKS_EVENT = 'book.series_books';
 const AUTHOR_BOOKS_EVENT = 'book.author_books';
+const OUTSIDE_EVENT = 'book.outside_recommendations';
 const MAX_RECOMMENDATIONS = 25;
 const DEFAULT_RATING_PROXIMITY = 0.5;
 const RATING_PROXIMITY_RANGE = 4;
@@ -68,57 +76,9 @@ export class RecommendationService {
         return [];
       }
 
-      const accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user);
-
-      const candidates = await this.recRepo.findAnnCandidates(
-        embedding,
-        bookId,
-        accessibleLibraryIds,
-        user.isSuperuser ? undefined : user.contentFilters,
-      );
-      if (candidates.length === 0) {
-        this.logger.log(
-          `[${RECOMMENDATION_EVENT}] [end] bookId=${bookId} userId=${user.id} libraryId=${libraryId} durationMs=${Date.now() - startedAt} accessibleLibraryCount=${accessibleLibraryIds.length} candidateCount=0 resultCount=0 - recommendation lookup completed`,
-        );
-        return [];
-      }
-
-      const candidateMetadata = await this.recRepo.getCandidateMetadata(candidates.map((c) => c.bookId));
-      const metaMap = new Map(candidateMetadata.map((m) => [m.bookId, m]));
-
-      const seenWorks = new Set<string>();
-      const rescored = candidates
-        .map((candidate) => ({
-          bookId: candidate.bookId,
-          workKey: candidate.workKey,
-          score: this.rescore(candidate, target, metaMap.get(candidate.bookId) ?? null),
-        }))
-        .sort((a, b) => b.score - a.score)
-        .filter((candidate) => {
-          if (!candidate.workKey) return true;
-          if (seenWorks.has(candidate.workKey)) return false;
-          seenWorks.add(candidate.workKey);
-          return true;
-        })
-        .slice(0, MAX_RECOMMENDATIONS);
-
-      if (rescored.length === 0) {
-        this.logger.log(
-          `[${RECOMMENDATION_EVENT}] [end] bookId=${bookId} userId=${user.id} libraryId=${libraryId} durationMs=${Date.now() - startedAt} accessibleLibraryCount=${accessibleLibraryIds.length} candidateCount=${candidates.length} rescoredCount=0 resultCount=0 - recommendation lookup completed`,
-        );
-        return [];
-      }
-
-      const topIds = rescored.map((row) => row.bookId);
-      const rows = await this.bookReadService.findRecommendationTitlesByBookIds(topIds);
-      const rowMap = new Map(rows.map((row) => [row.id, row]));
-      const ordered = rescored
-        .map((rescoredCandidate) => rowMap.get(rescoredCandidate.bookId))
-        .filter((row): row is UnscopedBookRecommendation => row != null);
-      const recommendations = await this.withCoverAndReadStatus(ordered, user.id);
-
+      const { recommendations, accessibleLibraryCount, candidateCount, rescoredCount } = await this.nearest(embedding, target, bookId, user);
       this.logger.log(
-        `[${RECOMMENDATION_EVENT}] [end] bookId=${bookId} userId=${user.id} libraryId=${libraryId} durationMs=${Date.now() - startedAt} accessibleLibraryCount=${accessibleLibraryIds.length} candidateCount=${candidates.length} rescoredCount=${rescored.length} resultCount=${recommendations.length} - recommendation lookup completed`,
+        `[${RECOMMENDATION_EVENT}] [end] bookId=${bookId} userId=${user.id} libraryId=${libraryId} durationMs=${Date.now() - startedAt} accessibleLibraryCount=${accessibleLibraryCount} candidateCount=${candidateCount} rescoredCount=${rescoredCount} resultCount=${recommendations.length} - recommendation lookup completed`,
       );
 
       return recommendations;
@@ -129,6 +89,76 @@ export class RecommendationService {
       );
       throw err;
     }
+  }
+
+  /**
+   * Library books like a book that is not in the library (a Goodreads or Discover book), from its title, authors
+   * and genres through the same vector and scoring as a library book. Without genres the match is too loose, so
+   * none are offered.
+   */
+  async getSimilarToOutside(source: OutsideBookSource, user: RequestUser): Promise<BookRecommendation[]> {
+    const startedAt = Date.now();
+    if (source.genres.length === 0) return [];
+    try {
+      const embedding = this.embedder.vectorFor({
+        title: source.title,
+        authors: source.authors,
+        genres: source.genres,
+        tags: [],
+        seriesName: null,
+        publisher: null,
+        description: null,
+      });
+      const target: TargetBookData = { ...this.createFallbackTarget(), embedding, authorNames: source.authors, genreTagNames: source.genres };
+      const { recommendations, candidateCount } = await this.nearest(embedding, target, null, user);
+      this.logger.log(
+        `[${OUTSIDE_EVENT}] [end] userId=${user.id} genreCount=${source.genres.length} durationMs=${Date.now() - startedAt} candidateCount=${candidateCount} resultCount=${recommendations.length} - outside book lookup completed`,
+      );
+      return recommendations;
+    } catch (err) {
+      const { errorClass, errorMessage } = this.parseError(err);
+      this.logger.error(
+        `[${OUTSIDE_EVENT}] [fail] userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - outside book lookup failed`,
+      );
+      throw err;
+    }
+  }
+
+  /** The library books nearest a vector that this reader may open, scored, one per work, best first. */
+  private async nearest(embedding: number[], target: TargetBookData, excludeBookId: number | null, user: RequestUser) {
+    const accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const candidates = await this.recRepo.findAnnCandidates(
+      embedding,
+      excludeBookId,
+      accessibleLibraryIds,
+      user.isSuperuser ? undefined : user.contentFilters,
+    );
+    const counts = { accessibleLibraryCount: accessibleLibraryIds.length, candidateCount: candidates.length };
+    if (candidates.length === 0) return { ...counts, rescoredCount: 0, recommendations: [] };
+
+    const candidateMetadata = await this.recRepo.getCandidateMetadata(candidates.map((c) => c.bookId));
+    const metaMap = new Map(candidateMetadata.map((m) => [m.bookId, m]));
+    const seenWorks = new Set<string>();
+    const rescored = candidates
+      .map((candidate) => ({
+        bookId: candidate.bookId,
+        workKey: candidate.workKey,
+        score: this.rescore(candidate, target, metaMap.get(candidate.bookId) ?? null),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .filter((candidate) => {
+        if (!candidate.workKey) return true;
+        if (seenWorks.has(candidate.workKey)) return false;
+        seenWorks.add(candidate.workKey);
+        return true;
+      })
+      .slice(0, MAX_RECOMMENDATIONS);
+    if (rescored.length === 0) return { ...counts, rescoredCount: 0, recommendations: [] };
+
+    const rows = await this.bookReadService.findRecommendationTitlesByBookIds(rescored.map((row) => row.bookId));
+    const rowMap = new Map(rows.map((row) => [row.id, row]));
+    const ordered = rescored.map((candidate) => rowMap.get(candidate.bookId)).filter((row): row is UnscopedBookRecommendation => row != null);
+    return { ...counts, rescoredCount: rescored.length, recommendations: await this.withCoverAndReadStatus(ordered, user.id) };
   }
 
   async getSeriesBooks(bookId: number, user: RequestUser): Promise<SeriesBookRecommendation[]> {

@@ -5,6 +5,7 @@ import { BookOpen, ExternalLink, Eye, Folder, FolderPlus, Headphones, ListEnd, L
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import RecommendedBooksRow from '@/features/book/components/detail/RecommendedBooksRow.vue'
 import { DialogRoot, DialogContent, DialogPortal, DialogOverlay, DialogClose, DialogTitle, DialogDescription } from 'reka-ui'
 import { formatBytes } from '@/lib/formatting'
 import { getProviderColor } from '@/lib/provider-colors'
@@ -408,6 +409,7 @@ function handleDelete() {
                 </div>
                 <p v-else class="text-xs text-muted-foreground italic">{{ t('book.quickView.noDescription') }}</p>
               </div>
+              <RecommendedBooksRow :book-id="detail.id" />
             </template>
           </div>
 
