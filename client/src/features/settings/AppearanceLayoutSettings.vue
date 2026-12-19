@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Circle, Square } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+import PhoneTabsSettings from './PhoneTabsSettings.vue'
 import {
   useDisplaySettings,
   type AuthorCoverShape,
@@ -83,11 +84,9 @@ function handlePortraitCoverSizeInput(event: Event) {
   portraitCoverSize.value = Number((event.target as HTMLInputElement).value)
 }
 
-
 function handlePortraitGridGapInput(event: Event) {
   portraitGridGap.value = Number((event.target as HTMLInputElement).value)
 }
-
 
 function handleAuthorCoverSizeInput(event: Event) {
   authorCoverSize.value = Number((event.target as HTMLInputElement).value)
@@ -406,6 +405,7 @@ function handleAuthorCoverSizeInput(event: Event) {
         </div>
       </div>
     </div>
+    <PhoneTabsSettings />
   </div>
 </template>
 

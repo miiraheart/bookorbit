@@ -65,6 +65,8 @@ export interface UserSettings {
   sidebarConfig?: import("./sidebar").SidebarConfig;
   /** Separate from sidebarConfig so an older client rewriting that key cannot wipe the layout. */
   sidebarLayout?: import("./sidebar").SidebarLayout | null;
+  /** The phone tab bar: whether it shows, and the tabs she chose (sidebar entry ids, `search`, section index pages). */
+  phoneNav?: { enabled?: boolean; tabs?: string[] } | null;
   /** Separate key so an older client rewriting dashboardConfig cannot wipe it. */
   libraryVisibility?: import("./library-visibility").LibraryVisibilitySettings;
   achievementPreferences?: {
