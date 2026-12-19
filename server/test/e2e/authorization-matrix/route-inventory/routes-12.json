@@ -1,0 +1,41 @@
+[
+  {
+    "file": "server/src/modules/series/series.controller.ts",
+    "className": "SeriesController",
+    "methodName": "suggestIndexes",
+    "httpMethod": "GET",
+    "path": "/series/index-suggestions",
+    "permissions": ["Permission.LibraryEditMetadata"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series/series.controller.ts",
+    "className": "SeriesController",
+    "methodName": "findUnnumbered",
+    "httpMethod": "GET",
+    "path": "/series/:seriesId/unnumbered",
+    "permissions": ["Permission.LibraryEditMetadata"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series/series.controller.ts",
+    "className": "SeriesController",
+    "methodName": "setIndexes",
+    "httpMethod": "PATCH",
+    "path": "/series/:seriesId/members/index",
+    "permissions": ["Permission.LibraryEditMetadata"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  }
+]

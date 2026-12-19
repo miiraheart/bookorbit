@@ -1236,6 +1236,7 @@ function handleCoverChanged(medium: CoverMedium | null) {
                   :model-value="form.seriesMemberships"
                   :search-fn="searchSeriesName"
                   :disabled="isSeriesLocked"
+                  :book-id="book.id"
                   unit-editable
                   @update:model-value="handleSeriesMembershipsUpdate"
                 />

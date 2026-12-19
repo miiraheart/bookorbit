@@ -851,6 +851,27 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "series-index-suggestions": {
+    id: "series-index-suggestions",
+    name: "Series Index Suggestions",
+    timeout: 60,
+    lane: "full",
+    description: "Series positions read from titles and folders: editor scope, unnumbered list, writes only where no position is set",
+    vitestTarget: "test/series-index-suggestions.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/series-index-suggestions-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/series/**",
+      "server/src/common/services/series-membership.service.ts",
+      "server/test/series-index-suggestions.e2e-spec.ts",
+      "server/test/e2e/authorization-matrix/**",
+      ".github/workflows/e2e-runner.yml",
+      "packages/types/src/series.ts",
+      "packages/types/src/series-index-suggestions.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "series-units": {
     id: "series-units",
     name: "Series Units",
@@ -2059,11 +2080,7 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/discover-hide-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: [
-      "server/src/modules/discover/**",
-      "server/test/discover-hide.e2e-spec.ts",
-      ...SHARED_DB_AND_HELPER_PATHS,
-    ],
+    changedPaths: ["server/src/modules/discover/**", "server/test/discover-hide.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
   },
   "discover-repository": {
     id: "discover-repository",
@@ -2076,11 +2093,7 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/discover-repository-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: [
-      "server/src/modules/discover/**",
-      "server/test/discover-repository.e2e-spec.ts",
-      ...SHARED_DB_AND_HELPER_PATHS,
-    ],
+    changedPaths: ["server/src/modules/discover/**", "server/test/discover-repository.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
   },
   "push-repository": {
     id: "push-repository",
@@ -2093,11 +2106,7 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/push-repository-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: [
-      "server/src/modules/push/**",
-      "server/test/push-repository.e2e-spec.ts",
-      ...SHARED_DB_AND_HELPER_PATHS,
-    ],
+    changedPaths: ["server/src/modules/push/**", "server/test/push-repository.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
   },
   "discover-history-repository": {
     id: "discover-history-repository",
@@ -2110,11 +2119,7 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/discover-history-repository-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: [
-      "server/src/modules/discover/**",
-      "server/test/discover-history-repository.e2e-spec.ts",
-      ...SHARED_DB_AND_HELPER_PATHS,
-    ],
+    changedPaths: ["server/src/modules/discover/**", "server/test/discover-history-repository.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
   },
   "discover-french-repository": {
     id: "discover-french-repository",
@@ -2127,11 +2132,7 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/discover-french-repository-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: [
-      "server/src/modules/discover/**",
-      "server/test/discover-french-repository.e2e-spec.ts",
-      ...SHARED_DB_AND_HELPER_PATHS,
-    ],
+    changedPaths: ["server/src/modules/discover/**", "server/test/discover-french-repository.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
   },
   "discover-holdings-repository": {
     id: "discover-holdings-repository",
@@ -2144,11 +2145,7 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/discover-holdings-repository-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: [
-      "server/src/modules/discover/**",
-      "server/test/discover-holdings-repository.e2e-spec.ts",
-      ...SHARED_DB_AND_HELPER_PATHS,
-    ],
+    changedPaths: ["server/src/modules/discover/**", "server/test/discover-holdings-repository.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
   },
   "discover-refresh-runs-repository": {
     id: "discover-refresh-runs-repository",

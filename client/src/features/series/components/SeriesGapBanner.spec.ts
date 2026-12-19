@@ -33,3 +33,21 @@ describe('SeriesGapBanner', () => {
     expect(wrapper.html()).toBe('<!--v-if-->')
   })
 })
+
+describe('SeriesGapBanner unnumbered books', () => {
+  it('says how many books have no position and offers the list to an editor', async () => {
+    const wrapper = mount(SeriesGapBanner, { props: { gaps: [], unnumberedCount: 3, canReview: true } })
+
+    expect(wrapper.get('[data-testid="series-unnumbered"]').text()).toContain('3 books here have no position in the series')
+    await wrapper.get('[data-testid="series-unnumbered-review"]').trigger('click')
+    expect(wrapper.emitted('review')).toHaveLength(1)
+  })
+
+  it('hides the button from a reader who cannot edit', () => {
+    const wrapper = mount(SeriesGapBanner, { props: { gaps: [5], unnumberedCount: 1, canReview: false } })
+
+    expect(wrapper.text()).toContain('Possible gaps: #5')
+    expect(wrapper.text()).toContain('1 book here has no position in the series')
+    expect(wrapper.find('[data-testid="series-unnumbered-review"]').exists()).toBe(false)
+  })
+})

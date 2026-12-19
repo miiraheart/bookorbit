@@ -22,7 +22,7 @@ import { FindNextSeriesBookDto } from './dto/find-next-series-book.dto';
 import { ListSeriesBooksDto } from './dto/list-series-books.dto';
 import { ListSeriesDto } from './dto/list-series.dto';
 import { SeriesRepository, type SeriesVolumeMember } from './series.repository';
-import { computeSeriesClassGaps, computeSeriesGaps } from './utils/series-gaps.utils';
+import { computeSeriesClassGaps, computeSeriesGaps, hasOnlyChapters } from './utils/series-gaps.utils';
 import { buildVolumeLadder, countSeriesVolumes } from './utils/series-ladder.utils';
 
 @Injectable()
@@ -186,6 +186,7 @@ export class SeriesService {
             chapterGaps: [],
             chapterGapPositions: [],
             chapterReadCount: 0,
+            unnumberedCount: 0,
           };
           return { items: [], total: 0, page, size, seriesInfo: emptyInfo };
         }
@@ -269,6 +270,7 @@ export class SeriesService {
       ...countMemberUnits(detail.bookCount, members),
       chapterGaps,
       chapterGapPositions,
+      unnumberedCount: countUnnumbered(members),
     };
 
     return {
@@ -359,4 +361,10 @@ function countMemberUnits(bookCount: number, members: readonly SeriesVolumeMembe
     chapterRead: chapters.filter((member) => member.status === 'read').length,
     unplacedRead: unplaced.filter((member) => member.status === 'read').length,
   });
+}
+
+/** Volumes and unclassified books with no position. A series of chapters keeps its specials unnumbered. */
+function countUnnumbered(members: readonly SeriesVolumeMember[]): number {
+  if (hasOnlyChapters(members)) return 0;
+  return members.filter((member) => member.seriesIndex === null && seriesUnitClass(member.unit) === 'volume').length;
 }
