@@ -43,6 +43,20 @@ flock -n 7 || { echo "a gate of $SHA is already running"; exit 2; }
 git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUSTED" || { echo "cannot read $LIVE_BRANCH from GitHub"; exit 2; }
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
+DB_LIST="$LOGS/$SHA.database-failures.txt"
+git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
+# The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
+# image is the one the live database runs, pinned, so a gate never pulls a moved tag. Names are per commit, so the
+# leftovers of a killed run of the same commit are removed before this one starts.
+DB_IMAGE="${BOOKORBIT_GATE_DB_IMAGE:-pgvector/pgvector@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782}"
+DB="gate-db-${SHA:0:9}"
+NET="gate-net-${SHA:0:9}"
+drop_database() {
+  docker rm -f -v "gate-${SHA:0:9}" "$DB" > /dev/null 2>&1
+  docker network rm "$NET" > /dev/null 2>&1
+  return 0
+}
+drop_database
 
 # The listed upstream failures this runner may skip or waive: those whose file in the judged commit is the file of
 # the upstream release tag. The mode column says which; an entry with any other mode gets nothing.
@@ -83,7 +97,8 @@ drop_snapshot() {
 drop_snapshot
 [ ! -e "$SNAP" ] || { echo "cannot clear the old copy at $SNAP"; exit 2; }
 git -C "$REPO" worktree add --detach "$SNAP" "$SHA" > /dev/null 2>&1 || { echo "cannot check out $SHA into $SNAP"; exit 2; }
-trap drop_snapshot EXIT
+trap 'drop_snapshot; drop_database' EXIT
+trap 'exit 130' INT TERM HUP
 # Read now, before the judged code runs: afterwards git is only pointed at this folder, never at the copy's own .git
 # file, which the judged code could have rewritten.
 SNAP_GIT=$(git -C "$SNAP" rev-parse --absolute-git-dir) || { echo "cannot read the git folder of $SNAP"; exit 2; }
@@ -103,10 +118,23 @@ docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_
   exit 1
 }
 echo "[PASS] install from the lockfile"
-docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
+password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d " \n")
+docker network create --label bookorbit-gate=1 "$NET" > /dev/null || { echo "[FAIL] cannot create the database network"; exit 1; }
+# On tmpfs, capped, with no host port: nothing of it outlives the run, even an anonymous volume.
+docker run -d --name "$DB" --label bookorbit-gate=1 --network "$NET" --memory 4g --shm-size 256m \
+  --tmpfs /var/lib/postgresql:size=2g -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD="$password" \
+  -e POSTGRES_DB=bookorbit "$DB_IMAGE" > /dev/null || { echo "[FAIL] cannot start the throwaway database"; exit 1; }
+# Over TCP: the image first runs a socket-only server to initialise, which a socket check would take for ready.
+ready=0
+for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit > /dev/null 2>&1 && { ready=1; break; }; sleep 2; done
+[ "$ready" = 1 ] || { docker logs --tail 20 "$DB"; echo "[FAIL] the throwaway database did not come up in 2 minutes"; exit 1; }
+docker run --rm --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
+  -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
+  -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
+export DB NET DB_LIST DB_IMAGE
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
@@ -123,6 +151,6 @@ docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_G
   fi
   echo "GATE $verdict $SHA $(date -u +%FT%TZ)"
 } > "$LOG" 2>&1
-grep -E "^\[(PASS|FAIL|LISTED|SKIPPED)\]|^GATE|^note" "$LOG" | cut -c1-240
+grep -E "^\[(PASS|FAIL|LISTED|SKIPPED|NOT RUN|NOTE)\]|^GATE|^note" "$LOG" | cut -c1-240
 echo "log: $LOG"
 tail -1 "$LOG" | grep -q "^GATE PASS $SHA"
