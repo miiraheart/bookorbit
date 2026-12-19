@@ -360,7 +360,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         ebook,
         audiobook,
         paired: ebook.bookId !== null && (ebook.bookId === audiobook.bookId || pairedEbook === ebook.bookId),
-        readAlong: readAlongProgress(row.state, jobStatus),
+        readAlong: readAlongProgress(row.state, jobStatus, row.reason),
         readAlongJobId: row.readAlongJobId,
         reason: row.reason,
         updatedAt: row.updatedAt.toISOString(),

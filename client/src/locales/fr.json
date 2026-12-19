@@ -8888,6 +8888,7 @@
               "worker_crashed": "Le worker de lecture synchronisée s'est arrêté de façon inattendue.",
               "library_not_mounted": "Le worker de lecture synchronisée n'a pas accès au dossier de cette bibliothèque.",
               "source_missing": "Un fichier sélectionné n'est plus disponible.",
+              "requester_not_permitted": "Le compte qui a demandé cette lecture synchronisée n'a plus le droit d'en créer.",
               "source_changed": "Un fichier sélectionné a changé après le démarrage de la tâche.",
               "invalid_source": "Impossible de lire l'EPUB ou le livre audio sélectionné.",
               "unsupported_language": "Le modèle vocal ne prend pas en charge la langue sélectionnée.",

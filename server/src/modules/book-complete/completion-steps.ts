@@ -1,4 +1,4 @@
-import type { BookCompletionState, ReadAlongProgress } from '@bookorbit/types';
+import type { BookCompletionState, ReadAlongProgress, ReadAloudErrorCode } from '@bookorbit/types';
 
 /** What a request says, for one half of a "complete". */
 export interface RequestSnapshot {
@@ -17,7 +17,7 @@ export interface CompletionSnapshot {
   /** The ebook the audiobook is paired with for read-along, if any. */
   pairedEbookBookId: number | null;
   /** The newest read-along job for the audiobook started since this "complete" was asked for, if any. */
-  job: { id: string; status: string } | null;
+  job: { id: string; status: string; errorCode: string | null } | null;
   /** A read-along the audiobook already has, made from the ebook's EPUB. */
   readAlongMade: boolean;
   /** When both books were first seen on the shelf. */
@@ -53,6 +53,8 @@ export const LINK_SKIPPED_NO_PERMISSION: LinkSkip = 'LINK_SKIPPED_NO_PERMISSION'
 export const LINK_SKIPPED_NO_ACCESS: LinkSkip = 'LINK_SKIPPED_NO_ACCESS';
 /** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
+/** The job code the read-along worker leaves when it refused a job for that same reason. */
+const REQUESTER_NOT_PERMITTED: ReadAloudErrorCode = 'requester_not_permitted';
 
 function landed(bookId: number | null, request: RequestSnapshot | null): number | null {
   if (bookId !== null) return bookId;
@@ -122,13 +124,22 @@ function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audioboo
     case 'queued':
     case 'processing':
       return { kind: 'settle', state: 'building', reason: note, jobId: job.id };
+    case 'failed':
+      // The worker refuses a queued job whose requester lost the right: that is a pause, not the end,
+      // and the read-along is queued again once the right comes back. Any other failure ends it.
+      if (job.errorCode === REQUESTER_NOT_PERMITTED) {
+        if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: job.id };
+        return { kind: 'build', ebookBookId, audiobookBookId, note };
+      }
+      return { kind: 'settle', state: 'failed', reason: 'READ_ALONG_FAILED', jobId: job.id };
     default:
       return { kind: 'settle', state: 'failed', reason: `READ_ALONG_${job.status.toUpperCase()}`, jobId: job.id };
   }
 }
 
 /** The read-along column of the progress line. */
-export function readAlongProgress(state: BookCompletionState, jobStatus: string | null): ReadAlongProgress {
+export function readAlongProgress(state: BookCompletionState, jobStatus: string | null, reason: string | null = null): ReadAlongProgress {
+  if (state === 'attention' && reason === NO_PERMISSION_READ_ALONG) return 'none';
   if (jobStatus === null) return state === 'ready' ? 'ready' : 'none';
   if (jobStatus === 'queued') return 'queued';
   if (jobStatus === 'processing') return 'building';
