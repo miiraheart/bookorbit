@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 export interface ReleaseCoverItem {
   key: string
@@ -63,14 +64,14 @@ function handleKeydown(event: KeyboardEvent) {
         <DialogDescription class="sr-only">{{ t('bookRequests.releases.coverLightbox.description') }}</DialogDescription>
 
         <div v-if="current" class="relative grid min-h-0 place-items-center">
-          <img
+          <CoverCandidateImage
             v-show="!largeLoaded"
             :src="current.smallSrc"
             :alt="current.title"
             data-cover-small
             class="max-h-[calc(94vh-6rem)] w-[min(92vw,40rem)] rounded-md object-contain shadow-2xl"
           />
-          <img
+          <CoverCandidateImage
             v-if="!largeFailed"
             v-show="largeLoaded"
             :key="current.key"

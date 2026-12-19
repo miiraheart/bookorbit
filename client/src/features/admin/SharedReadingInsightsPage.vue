@@ -8,6 +8,7 @@ import type { BroadReadingGenre } from '@bookorbit/types'
 
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { useSharedReadingInsights } from './composables/useSharedReadingInsights'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 const props = defineProps<{ userId: number }>()
 const { t } = useI18n()
@@ -95,7 +96,11 @@ function trendWidth(readingSeconds: number): string {
       </Button>
 
       <div class="min-w-0">
-        <h1 class="truncate text-xl font-semibold text-foreground">{{ insights.account.value?.name ?? t('adminFeature.sharedInsights.title') }}</h1>
+        <PageTitleRow
+          hero
+          class="truncate text-xl font-semibold text-foreground"
+          :title="insights.account.value?.name ?? t('adminFeature.sharedInsights.title')"
+        />
         <p class="mt-1 text-sm text-muted-foreground">{{ t('adminFeature.sharedInsights.subtitle') }}</p>
         <div
           class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs text-muted-foreground"

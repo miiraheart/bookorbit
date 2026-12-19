@@ -43,7 +43,7 @@ function handleRemove() {
     :data-status="item.status"
   >
     <div class="flex min-w-0 items-center gap-2.5">
-      <AiJobCover :src="view.image" class="h-9 w-6 rounded-[3px]" :icon-size="12" />
+      <AiJobCover :src="view.image" class="h-9 w-6 rounded-[3px]" />
       <div class="min-w-0">
         <RouterLink
           v-if="view.bookId !== null"

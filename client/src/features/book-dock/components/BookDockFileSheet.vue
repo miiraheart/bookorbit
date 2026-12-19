@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/i18n/formatters'
-import { X, BookOpen, Check, Trash2, Sparkles, ArrowLeft, Wand2, AlertCircle } from '@lucide/vue'
+import { X, Check, Trash2, Sparkles, ArrowLeft, Wand2, AlertCircle } from '@lucide/vue'
 import {
   getBookMediaKind,
   resolveBookDockSearchTitle,
@@ -32,6 +32,7 @@ import type { MetadataDiffApply } from '@/features/book/composables/useMetadataD
 import { formatBytes } from '@/lib/formatting'
 import { toDisplayCoverUrl } from '@/features/book/lib/metadata-fetch'
 import { effectiveMetadata, isAwaitingMetadataExtraction } from '../lib/file-display'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const { t } = useI18n()
 
@@ -421,22 +422,18 @@ const displaySelectedCoverUrl = computed(() => toDisplayCoverUrl(selectedCoverUr
 const currentBookDockCoverUrl = computed(() => displaySelectedCoverUrl.value || backendBookDockCoverUrl.value)
 const currentBookDockCoverFallbackUrl = computed(() => (displaySelectedCoverUrl.value ? backendBookDockCoverUrl.value : null))
 
-function onCurrentBookDockCoverError(event: Event) {
-  const img = event.target as HTMLImageElement
-  const fallback = currentBookDockCoverFallbackUrl.value
-  if (!fallback) {
-    img.style.display = 'none'
-    return
-  }
+// A picked cover that fails to load falls back to the one the server holds; when that fails too the
+// placeholder shows.
+const bookDockCoverFellBack = ref(false)
+const shownBookDockCoverUrl = computed(() =>
+  bookDockCoverFellBack.value && currentBookDockCoverFallbackUrl.value ? currentBookDockCoverFallbackUrl.value : currentBookDockCoverUrl.value,
+)
+watch(currentBookDockCoverUrl, () => {
+  bookDockCoverFellBack.value = false
+})
 
-  const resolvedFallback = new URL(fallback, window.location.origin).href
-  const currentSrc = img.currentSrc || img.src
-  if (currentSrc !== resolvedFallback) {
-    img.src = fallback
-    return
-  }
-
-  img.style.display = 'none'
+function onCurrentBookDockCoverError() {
+  if (currentBookDockCoverFallbackUrl.value) bookDockCoverFellBack.value = true
 }
 
 function openFetchedDiff() {
@@ -496,15 +493,15 @@ onMounted(() => {
       </button>
 
       <div class="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0 pr-12">
-        <div class="relative size-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
-          <img
-            :src="currentBookDockCoverUrl"
-            alt=""
-            class="size-full object-cover"
-            @load="($event.target as HTMLImageElement).style.display = ''"
+        <div class="relative size-12 rounded-lg bg-muted shrink-0 overflow-hidden" aria-hidden="true">
+          <BookCoverArtwork
+            :src="shownBookDockCoverUrl"
+            :has-cover="true"
+            :title="null"
+            :seed="`dock-${file.id}`"
+            :spine="false"
             @error="onCurrentBookDockCoverError"
           />
-          <BookOpen class="size-5 text-muted-foreground absolute" />
         </div>
         <div class="flex-1 min-w-0">
           <p class="text-sm font-semibold truncate">{{ file.fileName }}</p>

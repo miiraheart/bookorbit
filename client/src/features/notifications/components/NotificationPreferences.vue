@@ -169,7 +169,7 @@ async function handleSave() {
     :subtitle="t('notifications.preferences.subtitle')"
   />
   <div v-if="!props.embedded" class="md:hidden px-1">
-    <h1 class="text-xl font-semibold tracking-tight text-foreground">{{ t('notifications.preferences.title') }}</h1>
+    <h2 class="text-xl font-semibold tracking-tight text-foreground">{{ t('notifications.preferences.title') }}</h2>
     <p
       class="mt-1 overflow-hidden text-ellipsis text-sm leading-5 text-muted-foreground [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]"
     >

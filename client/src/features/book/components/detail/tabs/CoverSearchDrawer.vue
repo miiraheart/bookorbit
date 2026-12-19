@@ -5,6 +5,7 @@ import { Search, Loader2, Image as ImageIcon, Check } from '@lucide/vue'
 import type { CoverSearchDefaultProvider, CoverSearchResult } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useCoverSearchPreferences } from '@/features/book/composables/useCoverSearchPreferences'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   open: boolean
@@ -208,7 +209,11 @@ function handleOpenChange(val: boolean) {
             ]"
             @click="handleSelect(String(res.url))"
           >
-            <img :src="res.previewUrl" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+            <CoverCandidateImage
+              :src="res.previewUrl"
+              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              loading="lazy"
+            />
             <div
               class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2"
             >

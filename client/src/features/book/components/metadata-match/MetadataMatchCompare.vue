@@ -19,6 +19,7 @@ import {
 import MetadataMatchTier from './MetadataMatchTier.vue'
 import MetadataMatchFieldRow from './MetadataMatchFieldRow.vue'
 import MetadataMatchCoverCard from './MetadataMatchCoverCard.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 export interface CoverCardModel {
   id: 'main' | 'second'
@@ -220,7 +221,7 @@ function handleCoverPick(id: CoverCardModel['id'], candidate: MetadataCandidate 
           :class="hasRail ? 'hidden @5xl/match:block' : 'block'"
           :style="{ aspectRatio: coverRatio }"
         >
-          <img v-if="coverUrl" :src="coverUrl" alt="" class="size-full object-contain" @error="hideOnError" />
+          <CoverCandidateImage v-if="coverUrl" :src="coverUrl" alt="" class="size-full object-contain" @error="hideOnError" />
         </span>
         <div class="min-w-0">
           <h3 class="text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]">

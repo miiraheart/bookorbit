@@ -6,6 +6,7 @@ import type { MetadataProviderInfo, MetadataProviderKey } from '@bookorbit/types
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { StagedChange } from '../../composables/useMetadataDiff'
 import { getProviderColor, getProviderLabel, hideOnError, providerBadgeStyle } from '../../lib/metadata-fetch'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   staged: StagedChange[]
@@ -91,11 +92,11 @@ function handleClearAll() {
               </span>
               <span v-if="change.isCover" class="flex items-center gap-2">
                 <span class="block h-10 w-7 overflow-hidden rounded-sm bg-muted ring-1 ring-border">
-                  <img v-if="change.before" :src="change.before" alt="" class="size-full object-cover" @error="hideOnError" />
+                  <CoverCandidateImage v-if="change.before" :src="change.before" alt="" class="size-full object-cover" @error="hideOnError" />
                 </span>
                 <ArrowRight class="size-3 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
                 <span class="block h-10 w-7 overflow-hidden rounded-sm bg-muted ring-1 ring-border">
-                  <img :src="change.after" alt="" class="size-full object-cover" @error="hideOnError" />
+                  <CoverCandidateImage :src="change.after" alt="" class="size-full object-cover" @error="hideOnError" />
                 </span>
               </span>
               <span v-else class="grid min-w-0 gap-0.5">

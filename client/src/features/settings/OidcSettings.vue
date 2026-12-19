@@ -10,6 +10,7 @@ import { ArrowLeft, Plus, ShieldCheck, Trash2 } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import SettingsPageHeader from './SettingsPageHeader.vue'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), {
   embedded: false,
@@ -394,9 +395,9 @@ async function deleteGroupMapping(id: number) {
   <template v-if="viewMode === 'list'">
     <SettingsPageHeader v-if="!props.embedded" class="hidden md:flex" :title="t('settings.oidc.title')" :subtitle="t('settings.oidc.subtitle')" />
     <div v-if="!props.embedded" class="md:hidden px-1">
-      <h1 class="text-xl font-semibold tracking-tight text-foreground">
+      <h2 class="text-xl font-semibold tracking-tight text-foreground">
         {{ t('settings.oidc.title') }}
-      </h1>
+      </h2>
       <p
         class="mt-1 text-sm text-muted-foreground leading-5 overflow-hidden text-ellipsis [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
       >
@@ -431,8 +432,9 @@ async function deleteGroupMapping(id: number) {
               <div
                 class="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-muted-foreground shrink-0 border border-border overflow-hidden"
               >
-                <img v-if="provider.iconUrl" :src="provider.iconUrl" alt="" class="h-5 w-5 object-contain" />
-                <ShieldCheck v-else :size="16" />
+                <ProviderIcon :src="provider.iconUrl" class="h-5 w-5 object-contain">
+                  <template #fallback><ShieldCheck :size="16" /></template>
+                </ProviderIcon>
               </div>
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-medium text-foreground truncate">
@@ -474,7 +476,7 @@ async function deleteGroupMapping(id: number) {
         v-if="viewMode === 'edit' && form.iconUrl"
         class="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0 border border-border overflow-hidden"
       >
-        <img :src="form.iconUrl" alt="" class="h-7 w-7 object-contain" />
+        <ProviderIcon :src="form.iconUrl" class="h-7 w-7 object-contain" />
       </div>
       <div>
         <h2 class="text-lg font-semibold text-foreground">
@@ -490,9 +492,9 @@ async function deleteGroupMapping(id: number) {
         <ArrowLeft class="w-4 h-4" />
         {{ t('common.back') }}
       </Button>
-      <h1 class="text-xl font-semibold tracking-tight text-foreground">
+      <h2 class="text-xl font-semibold tracking-tight text-foreground">
         {{ viewMode === 'create' ? t('settings.oidc.addProvider') : form.displayName || t('settings.oidc.editProvider') }}
-      </h1>
+      </h2>
     </div>
 
     <div v-if="loading" class="settings-loading-state">
@@ -557,12 +559,7 @@ async function deleteGroupMapping(id: number) {
               </p>
             </div>
             <div class="flex w-full items-center gap-2 md:w-72">
-              <img
-                v-if="form.iconUrl"
-                :src="form.iconUrl"
-                :alt="t('settings.oidc.form.iconPreviewAlt')"
-                class="h-5 w-5 shrink-0 rounded-xs object-contain"
-              />
+              <ProviderIcon :src="form.iconUrl" :alt="t('settings.oidc.form.iconPreviewAlt')" class="h-5 w-5 shrink-0 rounded-xs object-contain" />
               <input v-model="form.iconUrl" type="url" placeholder="https://example.com/logo.svg" class="input-field min-w-0 flex-1" />
             </div>
           </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { BookOpen, Check, Crown, EllipsisVertical, TriangleAlert, Unlink } from '@lucide/vue'
@@ -10,6 +10,7 @@ import { formatKeyCode } from '@/features/book/lib/book-formats'
 import type { EditionEntry } from '@/features/book/lib/book-editions'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import { formatConjunctionList, formatDate, formatList, formatPercent } from '@/i18n/formatters'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -87,13 +88,6 @@ const rows = computed(() =>
 
 type Row = (typeof rows.value)[number]
 
-/** Editions whose cover did not load; a book without a cover has no thumbnail to show. */
-const missingCovers = ref(new Set<number>())
-
-function handleCoverError(row: Row): void {
-  missingCovers.value = new Set(missingCovers.value).add(row.bookId)
-}
-
 function handleMakeMain(row: Row): void {
   emit('make-main', row.bookId)
 }
@@ -129,18 +123,10 @@ function handleRemove(row: Row): void {
         >
           <span v-if="row.current" class="absolute inset-y-1.5 start-0 w-[3px] rounded-e-[3px] bg-primary" aria-hidden="true"></span>
           <span
-            class="flex h-[51px] w-[34px] items-center justify-center overflow-hidden rounded-[3px] bg-muted shadow-(--book-cover-mini-shadow)"
+            class="relative block h-[51px] w-[34px] overflow-hidden rounded-[3px] bg-muted shadow-(--book-cover-mini-shadow)"
             data-testid="edition-row-cover"
           >
-            <img
-              v-if="!missingCovers.has(row.bookId)"
-              :src="row.cover"
-              alt=""
-              class="size-full object-cover"
-              loading="lazy"
-              @error="handleCoverError(row)"
-            />
-            <BookOpen v-else class="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <BookCoverArtwork :src="row.cover" :has-cover="true" :title="row.label" :seed="String(row.bookId)" :spine="false" />
           </span>
 
           <div class="min-w-0">

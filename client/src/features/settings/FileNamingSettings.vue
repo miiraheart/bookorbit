@@ -213,7 +213,7 @@ function handleSanitize(value: boolean) {
       :subtitle="t('settings.reader.fileNaming.subtitle')"
     />
     <div v-if="!props.embedded" class="px-1 md:hidden">
-      <h1 class="text-xl font-semibold tracking-tight text-foreground">{{ t('settings.reader.fileNaming.title') }}</h1>
+      <h2 class="text-xl font-semibold tracking-tight text-foreground">{{ t('settings.reader.fileNaming.title') }}</h2>
       <p class="mt-1 text-sm leading-5 text-muted-foreground">{{ t('settings.reader.fileNaming.subtitleShort') }}</p>
     </div>
 

@@ -168,7 +168,7 @@ describe('CollapsedSeriesCard', () => {
 
     expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="series-cover-fallback"]')).toHaveLength(0)
-    expect(wrapper.findAll('.book-cover-placeholder')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="series-cover-tile"] img')).toHaveLength(1)
   })
 
   it('shows a single fallback tile when coverBookIds is empty', () => {
@@ -291,7 +291,10 @@ describe('CollapsedSeriesCard', () => {
     await firstImg.trigger('error')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.findAll('.book-cover-placeholder')).toHaveLength(2)
+    const [failedTile, loadingTile] = wrapper.findAll('[data-testid="series-cover-tile"]')
+    expect(failedTile!.find('img').exists()).toBe(false)
+    expect(failedTile!.find('.book-cover-placeholder').exists()).toBe(true)
+    expect(loadingTile!.find('img').exists()).toBe(true)
   })
 
   it('uses at most 4 cover tiles even if more are provided', () => {

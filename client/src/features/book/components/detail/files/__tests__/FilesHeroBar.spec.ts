@@ -129,8 +129,10 @@ function stubLayout(heroWidth: { value: number }) {
 
 class ImmediateResizeObserver {
   constructor(private readonly callback: ResizeObserverCallback) {}
-  observe() {
-    this.callback([], this as unknown as ResizeObserver)
+  observe(target: Element) {
+    const size = [{ inlineSize: 0, blockSize: 0 }]
+    const entry = { target, contentRect: target.getBoundingClientRect(), contentBoxSize: size, borderBoxSize: size, devicePixelContentBoxSize: size }
+    this.callback([entry as unknown as ResizeObserverEntry], this as unknown as ResizeObserver)
   }
   unobserve() {}
   disconnect() {}

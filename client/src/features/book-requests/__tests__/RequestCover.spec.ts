@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import RequestCover from '../components/RequestCover.vue'
 
 describe('RequestCover', () => {
@@ -10,11 +11,11 @@ describe('RequestCover', () => {
     expect(wrapper.find('img').attributes('src')).toBe('https://example.test/cover.jpg')
   })
 
-  it('falls back to the media icon when there is no cover url', () => {
+  it('falls back to the placeholder cover when there is no cover url', () => {
     const wrapper = mount(RequestCover, { props: { src: null, mediaKind: 'audiobook' } })
 
     expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.find('svg').exists()).toBe(true)
+    expect(wrapper.findComponent(BookCoverPlaceholder).exists()).toBe(true)
   })
 
   /**
@@ -27,7 +28,7 @@ describe('RequestCover', () => {
     await wrapper.find('img').trigger('error')
 
     expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.find('svg').exists()).toBe(true)
+    expect(wrapper.findComponent(BookCoverPlaceholder).exists()).toBe(true)
   })
 
   it('retries the next cover rather than staying broken for the rest of the session', async () => {
@@ -86,6 +87,6 @@ describe('RequestCover', () => {
     const withoutCover = mount(RequestCover, { props: { src: null, mediaKind: 'ebook' } })
 
     expect(withCover.find('img').attributes('alt')).toBe('')
-    expect(withoutCover.find('div').attributes('aria-hidden')).toBe('true')
+    expect(withoutCover.attributes('aria-hidden')).toBe('true')
   })
 })

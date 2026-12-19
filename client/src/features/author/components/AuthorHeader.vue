@@ -12,6 +12,7 @@ import SearchFreshButton from '@/features/metadata-cache/components/SearchFreshB
 import type { MetadataCacheSummary } from '@/features/metadata-cache/lib/metadata-cache'
 import { isSafeWebsite, lifeDateLabel } from '../lib/author-facts'
 import { authorProviderLabel, authorProviderSourceUrl } from '../lib/author-metadata-match'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 const props = defineProps<{
   author: AuthorDetail
@@ -144,7 +145,7 @@ watch(resolvedBio, () => {
         <div class="min-w-0 flex-1">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h1 class="truncate text-2xl font-semibold tracking-tight text-foreground">{{ author.name }}</h1>
+              <PageTitleRow hero class="truncate text-2xl font-semibold tracking-tight text-foreground" :title="author.name" />
               <p v-if="author.sortName && author.sortName !== author.name" class="text-sm text-muted-foreground">{{ author.sortName }}</p>
             </div>
 
