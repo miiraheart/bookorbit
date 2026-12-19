@@ -15516,7 +15516,9 @@
       "ttsClearPositionFailed": "Impossible d'effacer la position de synthèse vocale enregistrée",
       "pauseNarrationToNavigate": "Mettez la narration en pause pour tourner les pages.",
       "pauseTtsToNavigate": "Mettez la synthèse vocale en pause pour tourner les pages.",
-      "settingsReset": "Réglages rétablis par défaut"
+      "settingsReset": "Réglages rétablis par défaut",
+      "settingsLoadFailed": "Impossible de charger vos réglages de lecture : ceux enregistrés sur cet appareil sont utilisés",
+      "settingsSaveFailed": "Impossible d'enregistrer vos réglages de lecture sur votre compte. Ils restent sur cet appareil"
     },
     "newerPositionDialog": {
       "title": "Reprendre depuis un autre appareil ?",

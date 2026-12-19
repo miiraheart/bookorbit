@@ -7,6 +7,7 @@ vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<unknown>>(async () => ({ 
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: {} }) }) }))
 
 import { useReaderSettings } from '../../../shared/composables/useReaderSettings'
+import { resetReaderSettingsSavers } from '../../../shared/lib/reader-settings-saver'
 import { comfortPreset } from '../../../comfort/lib/presets'
 import type { FoliateRenderer } from '../useFoliate'
 import { useReaderLook } from '../useReaderLook'
@@ -17,12 +18,12 @@ const DARK_DEFAULT_BG = '#222222'
 
 /** Saved settings as the reader finds them on open: the account defaults and this book's own changes. */
 function saved(account: Partial<EpubReaderSettings>, book: Partial<EpubReaderSettings> | null = null) {
-  localStorage.setItem('reader:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, ...account }))
-  if (book) localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify(book))
+  localStorage.setItem('reader:u1:default:epub', JSON.stringify({ ...EPUB_READER_DEFAULTS, ...account }))
+  if (book) localStorage.setItem(`reader:u1:book:${BOOK}`, JSON.stringify(book))
 }
 
 function savedBookDelta(): Record<string, unknown> | null {
-  const raw = localStorage.getItem(`reader:book:${BOOK}`)
+  const raw = localStorage.getItem(`reader:u1:book:${BOOK}`)
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : null
 }
 
@@ -60,7 +61,10 @@ async function open() {
 }
 
 beforeEach(() => localStorage.clear())
-afterEach(() => localStorage.clear())
+afterEach(() => {
+  resetReaderSettingsSavers()
+  localStorage.clear()
+})
 
 describe('the reader keeps the account dark mode whatever "keep book formatting" says', () => {
   it('opens a book that keeps its formatting dark, with the book typography and the dark page', async () => {

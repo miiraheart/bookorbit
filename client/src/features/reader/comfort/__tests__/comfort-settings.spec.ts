@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { EPUB_COMFORT_DEFAULTS, EPUB_FONT_SIZE_MAX, EPUB_READER_DEFAULTS, type CustomReaderTheme, type EpubReaderSettings } from '@bookorbit/types'
 
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>() } }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 const user = vi.hoisted(() => ({ value: { id: 1, settings: { syncReaderPreferences: true } } as unknown }))
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref(user.value) }) }))
 
 import { useReaderSettings } from '../../shared/composables/useReaderSettings'
+import { flushReaderSettingsSaves, resetReaderSettingsSavers } from '../../shared/lib/reader-settings-saver'
 import { sanitizeEpubComfortSettings } from '../../shared/lib/sanitize-epub-comfort'
 import { useReaderState } from '../../epub/composables/useReaderState'
 import { pickComfort } from '../lib/pick-comfort'
@@ -29,18 +30,24 @@ beforeEach(() => {
   apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
 })
 
+afterEach(async () => {
+  await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
+})
+
 describe('read-along settings persistence', () => {
   it('saves a read-along change for the account, on the server and on this device, and reads it back in another book', async () => {
     const first = useReaderSettings(10, 'epub')
     await first.load()
     first.updateAccountSettings({ readAlongRate: 1.75, readAlongLyrics: true, readAlongHighlightStyle: 'underline', customThemes: [calm] })
 
+    await flushReaderSettingsSaves()
     expect(patchCalls('/api/v1/reader/defaults/epub')).toEqual([
       { set: { readAlongRate: 1.75, readAlongLyrics: true, readAlongHighlightStyle: 'underline', customThemes: [calm] } },
     ])
     expect(first.bookDelta.value).toBeNull()
 
-    const stored = JSON.parse(localStorage.getItem('reader:default:epub') ?? '{}')
+    const stored = JSON.parse(localStorage.getItem('reader:u1:default:epub') ?? '{}')
     apiMock.mockImplementation(async (url: unknown) =>
       url === '/api/v1/reader/defaults' ? { ok: true, json: async () => ({ epub: stored }) } : { ok: false, json: async () => ({}) },
     )
@@ -56,12 +63,13 @@ describe('read-along settings persistence', () => {
   })
 
   it('also updates a book that pins the key, so the change shows there', async () => {
-    localStorage.setItem('reader:book:12', JSON.stringify({ lineFocus: false, fontSize: 20 }))
+    localStorage.setItem('reader:u1:book:12', JSON.stringify({ lineFocus: false, fontSize: 20 }))
     const settings = useReaderSettings(12, 'epub')
     await settings.load()
     settings.updateAccountSettings({ lineFocus: true, bionicReading: true })
 
     expect(settings.bookDelta.value).toEqual({ lineFocus: true, fontSize: 20 })
+    await flushReaderSettingsSaves()
     expect(patchCalls('/api/v1/reader/preferences/12')).toEqual([{ set: { lineFocus: true } }])
     expect(pickComfort(epub(settings))).toMatchObject({ lineFocus: true, bionicReading: true })
   })
@@ -82,7 +90,7 @@ describe('read-along settings persistence', () => {
   })
 
   it('walks every epub default through the client sanitizer unchanged', async () => {
-    localStorage.setItem('reader:default:epub', JSON.stringify(EPUB_READER_DEFAULTS))
+    localStorage.setItem('reader:u1:default:epub', JSON.stringify(EPUB_READER_DEFAULTS))
     const settings = useReaderSettings(13, 'epub')
     await settings.load()
     expect(settings.effective.value).toEqual(EPUB_READER_DEFAULTS)
@@ -91,12 +99,12 @@ describe('read-along settings persistence', () => {
 
 describe('font family safety', () => {
   it('keeps family names and stacks, and drops anything that could break out of the stylesheet', async () => {
-    localStorage.setItem('reader:book:16', JSON.stringify({ fontFamily: 'serif; } body { display: none' }))
+    localStorage.setItem('reader:u1:book:16', JSON.stringify({ fontFamily: 'serif; } body { display: none' }))
     const unsafe = useReaderSettings(16, 'epub')
     await unsafe.load()
     expect(epub(unsafe).fontFamily).toBeNull()
 
-    localStorage.setItem('reader:book:17', JSON.stringify({ fontFamily: '__userfont_my_font' }))
+    localStorage.setItem('reader:u1:book:17', JSON.stringify({ fontFamily: '__userfont_my_font' }))
     const safe = useReaderSettings(17, 'epub')
     await safe.load()
     expect(epub(safe).fontFamily).toBe('__userfont_my_font')
@@ -122,12 +130,12 @@ describe('font size 72', () => {
   })
 
   it('keeps a stored 72 and drops a stored 73', async () => {
-    localStorage.setItem('reader:book:14', JSON.stringify({ fontSize: 72 }))
+    localStorage.setItem('reader:u1:book:14', JSON.stringify({ fontSize: 72 }))
     const kept = useReaderSettings(14, 'epub')
     await kept.load()
     expect(epub(kept).fontSize).toBe(72)
 
-    localStorage.setItem('reader:book:15', JSON.stringify({ fontSize: 73 }))
+    localStorage.setItem('reader:u1:book:15', JSON.stringify({ fontSize: 73 }))
     const dropped = useReaderSettings(15, 'epub')
     await dropped.load()
     expect(epub(dropped).fontSize).toBe(EPUB_READER_DEFAULTS.fontSize)

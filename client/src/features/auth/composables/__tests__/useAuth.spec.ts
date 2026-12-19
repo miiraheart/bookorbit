@@ -11,6 +11,7 @@ const resetLibrariesMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetSmartScopesMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetCollectionsMock = vi.hoisted(() => vi.fn<VoidFn>())
 const resetWhatsNewMock = vi.hoisted(() => vi.fn<VoidFn>())
+const resetReaderSettingsSaversMock = vi.hoisted(() => vi.fn<VoidFn>())
 const cancelPendingThemeSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
 const forgetCustomWallpaperMock = vi.hoisted(() => vi.fn<VoidFn>())
 const cancelPendingDisplaySettingsSyncMock = vi.hoisted(() => vi.fn<VoidFn>())
@@ -76,6 +77,10 @@ vi.mock('@/features/whats-new/composables/useWhatsNew', () => ({
   resetWhatsNew: resetWhatsNewMock,
 }))
 
+vi.mock('@/features/reader/shared/lib/reader-settings-saver', () => ({
+  resetReaderSettingsSavers: resetReaderSettingsSaversMock,
+}))
+
 vi.mock('@/features/library/composables/useLibraries', () => ({
   resetLibraries: resetLibrariesMock,
 }))
@@ -104,6 +109,7 @@ describe('useAuth', () => {
     resetSmartScopesMock.mockReset()
     resetCollectionsMock.mockReset()
     resetWhatsNewMock.mockReset()
+    resetReaderSettingsSaversMock.mockReset()
     cancelPendingThemeSyncMock.mockReset()
     cancelPendingDisplaySettingsSyncMock.mockReset()
     disconnectAuthorEnrichmentSocketMock.mockReset()
@@ -138,6 +144,52 @@ describe('useAuth', () => {
     expect(error).toBeInstanceOf(LoginError)
     expect((error as InstanceType<typeof LoginError>).errorCode).toBe('account_locked')
     expect((error as InstanceType<typeof LoginError>).retryAfterSeconds).toBe(540)
+  })
+
+  it('stops the reader settings saves of the account that signs out', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => ({ ok: true, json: async () => ({ accessToken: 'token', user: { id: 1 } }) }) as Response),
+    )
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => ({ id: 1 }) }) as Response)
+    const { useAuth } = await import('../useAuth')
+    await useAuth().login('ada', 'correct-horse')
+
+    await useAuth().logout()
+
+    expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the reader settings saves of one account when another signs in over it', async () => {
+    let signedIn = { id: 1 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => ({ ok: true, json: async () => ({ accessToken: 'token', user: signedIn }) }) as Response),
+    )
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => signedIn }) as Response)
+    const { useAuth } = await import('../useAuth')
+
+    await useAuth().login('ada', 'correct-horse')
+    expect(resetReaderSettingsSaversMock).not.toHaveBeenCalled()
+    signedIn = { id: 2 }
+    await useAuth().login('grace', 'battery-staple')
+    expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the reader settings saves when the account switches to keeping them on this device only', async () => {
+    const signedIn = { id: 1, settings: { syncReaderPreferences: true } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => ({ ok: true, json: async () => ({ accessToken: 'token', user: signedIn }) }) as Response),
+    )
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => signedIn }) as Response)
+    const { useAuth } = await import('../useAuth')
+    await useAuth().login('ada', 'correct-horse')
+    expect(resetReaderSettingsSaversMock).not.toHaveBeenCalled()
+
+    const { user } = useAuth()
+    user.value = { ...user.value!, settings: { ...user.value!.settings, syncReaderPreferences: false } }
+    expect(resetReaderSettingsSaversMock).toHaveBeenCalledTimes(1)
   })
 
   it('clears user-scoped sidebar caches on logout', async () => {

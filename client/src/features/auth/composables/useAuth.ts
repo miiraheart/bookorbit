@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { AuthUser, AuthResponse } from '@bookorbit/types'
 import {
   api,
@@ -30,6 +30,7 @@ import { resetNextUp } from '@/features/next-up/composables/useNextUp'
 import { resetBrowseCounts } from '@/composables/useBrowseCounts'
 import { resetBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { clearReleaseSearchCache } from '@/features/book-requests/composables/useReleasePicker'
+import { resetReaderSettingsSavers } from '@/features/reader/shared/lib/reader-settings-saver'
 
 const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
@@ -37,6 +38,18 @@ const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 export type SessionOutcome = 'authenticated' | 'anonymous' | 'unreachable'
 
 const user = ref<AuthUser | null>(null)
+
+// Reader saves are queued per account: after a sign-out, a sign-in over another account, or a switch
+// to keeping reader settings on this device only, nothing queued before is sent. Unsent changes stay
+// stored and go out when that account syncs again.
+watch(
+  () => [user.value?.id, user.value?.settings?.syncReaderPreferences === true] as const,
+  ([id, sync], [previousId, previousSync]) => {
+    const switchedAccount = previousId !== undefined && id !== previousId
+    if (switchedAccount || (previousSync && !sync)) resetReaderSettingsSavers()
+  },
+  { flush: 'sync' },
+)
 const isLoading = ref(false)
 let sessionRefreshTimer: number | null = null
 

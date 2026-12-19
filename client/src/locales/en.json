@@ -16014,7 +16014,9 @@
       "ttsClearPositionFailed": "Failed to clear saved TTS position",
       "pauseNarrationToNavigate": "Pause narration to navigate pages.",
       "pauseTtsToNavigate": "Pause TTS playback to navigate pages.",
-      "settingsReset": "Settings reset to defaults"
+      "settingsReset": "Settings reset to defaults",
+      "settingsLoadFailed": "Could not load your reading settings, so the ones saved on this device are used",
+      "settingsSaveFailed": "Could not save your reading settings to your account. They stay on this device"
     },
     "newerPositionDialog": {
       "title": "Continue from another device?",
