@@ -1,5 +1,5 @@
 import fastifyCompress from '@fastify/compress';
-import { CanActivate, ExecutionContext, Injectable, Module, NotFoundException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Logger, Module, NotFoundException } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -7,6 +7,7 @@ import { ZipArchive } from 'archiver';
 import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import * as unzipper from 'unzipper';
 
 import type { EpubMediaOverlayPlaylist } from '@bookorbit/types';
 import type { RequestUser } from '../../../common/types/request-user';
@@ -147,7 +148,8 @@ describe('media-overlay audio over HTTP', () => {
     expect(response.headers['content-length']).toBe(String(audio.bytes.length));
     expect(response.headers['x-content-length-full']).toBe(String(audio.bytes.length));
     expect(response.headers['accept-ranges']).toBe('bytes');
-    expect(response.headers['cache-control']).toBe('private, max-age=3600');
+    // The browser never keeps it, so on a shared browser another account never gets it without the access check.
+    expect(response.headers['cache-control']).toBe('private, no-store');
     expect(response.headers['content-type']).toBe(audio.inManifest ? 'audio/mp4' : 'application/octet-stream');
     expect(response.rawPayload.equals(audio.bytes)).toBe(true);
   });
@@ -163,6 +165,55 @@ describe('media-overlay audio over HTTP', () => {
     expect(response.headers['content-length']).toBe('4000');
     expect(response.headers['x-content-length-full']).toBeUndefined();
     expect(response.rawPayload.equals(audio.bytes.subarray(12000, 16000))).toBe(true);
+  });
+
+  it('reads the archive once per copy of a book, for every range of every audio file', async () => {
+    const otherPath = join(root, 'narrated-again.epub');
+    await writeNarratedEpub(otherPath);
+    bookReadService.findPrimaryFilesByBookIds.mockResolvedValue([{ format: 'epub', absolutePath: otherPath, sizeBytes: null }]);
+    try {
+      await app.inject({ method: 'GET', url: '/epub/1/media-overlay' });
+      const open = vi.spyOn(unzipper.Open, 'file');
+      try {
+        for (const audio of AUDIO) {
+          for (const range of ['bytes=0-1', 'bytes=100-', 'bytes=5000-5999']) {
+            const response = await app.inject({ method: 'GET', url: requestPath(audio.entry), headers: { range } });
+            expect(response.statusCode).toBe(206);
+            expect(
+              response.rawPayload.equals(
+                audio.bytes.subarray(Number(range.slice(6).split('-')[0]), range.endsWith('-') ? undefined : Number(range.split('-')[1]) + 1),
+              ),
+            ).toBe(true);
+          }
+        }
+        expect(open).toHaveBeenCalledTimes(1);
+      } finally {
+        open.mockRestore();
+      }
+    } finally {
+      bookReadService.findPrimaryFilesByBookIds.mockResolvedValue([{ format: 'epub', absolutePath: join(root, 'narrated.epub'), sizeBytes: null }]);
+    }
+  });
+
+  it('logs a range whose first byte was slow, with its Range header, so what a player asks can be measured', async () => {
+    const service = app.get(EpubService);
+    const threshold = service.slowRangeMs;
+    const lines: string[] = [];
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
+    service.slowRangeMs = 0;
+    try {
+      const response = await app.inject({ method: 'GET', url: requestPath(AUDIO[1].entry), headers: { range: 'bytes=12000-15999' } });
+      expect(response.statusCode).toBe(206);
+      const ours = (item: string) => item.startsWith('[epub.media_overlay_range] [end]') && item.includes('range="bytes=12000-15999"');
+      await vi.waitFor(() => expect(lines.some(ours)).toBe(true));
+      const line = lines.find(ours)!;
+      expect(line).toMatch(
+        /^\[epub\.media_overlay_range\] \[end\] bookId=1 fileId=none range="bytes=12000-15999" bytes=4000 size=20000 stored=false firstByteMs=\d+ - slow media-overlay range request$/,
+      );
+    } finally {
+      service.slowRangeMs = threshold;
+      log.mockRestore();
+    }
   });
 
   it('answers 404 with no audio for a book the content filters hide', async () => {

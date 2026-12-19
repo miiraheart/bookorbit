@@ -99,7 +99,7 @@ describe('EpubController', () => {
     expect(reply.header).toHaveBeenCalledWith('Accept-Ranges', 'bytes');
     expect(reply.header).toHaveBeenCalledWith('Content-Length', 4);
     expect(reply.header).toHaveBeenCalledWith('Content-Range', 'bytes 2-5/10');
-    expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'private, max-age=3600');
+    expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
     expect(reply.header).not.toHaveBeenCalledWith('X-Content-Length-Full', expect.anything());
     expect(reply.send).toHaveBeenCalledWith(body);
   });

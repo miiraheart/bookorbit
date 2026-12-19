@@ -78,24 +78,24 @@ function zipDir(path: string): string {
   return path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
 }
 
-interface EpubZipEntryIndex {
-  exact: Map<string, unzipper.File>;
-  decoded: Map<string, unzipper.File>;
-  caseless: Map<string, unzipper.File>;
+interface EpubZipEntryIndex<T> {
+  exact: Map<string, T>;
+  decoded: Map<string, T>;
+  caseless: Map<string, T>;
 }
 
 // Every manifest item is looked up in one archive, and a page-image EPUB has tens of thousands of
 // entries, so each opened archive's entry list, which never changes, is indexed once.
-const zipEntryIndexes = new WeakMap<unzipper.File[], EpubZipEntryIndex>();
+const zipEntryIndexes = new WeakMap<readonly { path: string }[], EpubZipEntryIndex<{ path: string }>>();
 
-function setFirst(map: Map<string, unzipper.File>, key: string, file: unzipper.File): void {
+function setFirst<T>(map: Map<string, T>, key: string, file: T): void {
   if (!map.has(key)) map.set(key, file);
 }
 
-function zipEntryIndex(files: unzipper.File[]): EpubZipEntryIndex {
-  const cached = zipEntryIndexes.get(files);
+function zipEntryIndex<T extends { path: string }>(files: readonly T[]): EpubZipEntryIndex<T> {
+  const cached = zipEntryIndexes.get(files) as EpubZipEntryIndex<T> | undefined;
   if (cached) return cached;
-  const index: EpubZipEntryIndex = { exact: new Map(), decoded: new Map(), caseless: new Map() };
+  const index: EpubZipEntryIndex<T> = { exact: new Map(), decoded: new Map(), caseless: new Map() };
   for (const file of files) {
     setFirst(index.exact, cleanEpubZipPath(file.path), file);
     const decoded = normalizeEpubZipPath(file.path);
@@ -111,7 +111,7 @@ function zipEntryIndex(files: unzipper.File[]): EpubZipEntryIndex {
  * decoded, so an entry whose name holds a literal escape such as `%20` is found only that way, but
  * it must not answer for the entry its escape decodes to. Within each tier the first entry wins.
  */
-export function findEpubZipEntry(files: unzipper.File[], path: string): unzipper.File | undefined {
+export function findEpubZipEntry<T extends { path: string }>(files: readonly T[], path: string): T | undefined {
   const index = zipEntryIndex(files);
   const clean = normalizeEpubZipPath(path);
   return index.exact.get(cleanEpubZipPath(path)) ?? index.decoded.get(clean) ?? index.caseless.get(clean.toLowerCase());

@@ -1,8 +1,12 @@
 vi.mock('fs/promises', () => ({ stat: vi.fn() }));
 vi.mock('unzipper', () => ({ Open: { file: vi.fn() } }));
-vi.mock('./epub-zip-entry-stream', () => ({ openEpubZipEntryRange: vi.fn() }));
+vi.mock('./epub-zip-entry-stream', () => ({
+  openEpubZipEntryRange: vi.fn(),
+  epubZipEntryDataOffset: vi.fn(() => Promise.resolve(0)),
+  epubZipEntryRecord: vi.fn((file: unknown) => file),
+}));
 
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { BOOK_FILE_MISSING_ERROR_CODE } from '@bookorbit/types';
 import { Test } from '@nestjs/testing';
 import { stat } from 'fs/promises';
@@ -463,7 +467,7 @@ describe('EpubService', () => {
     expect(result.contentType).toBe('audio/mpeg');
     expect(result.size).toBe(10);
     expect(result.length).toBe(4);
-    expect(mockOpenRange).toHaveBeenCalledWith('/books/book.epub', expect.objectContaining({ path: 'OPS/audio/ch1.mp3' }), 2, 5);
+    expect(mockOpenRange).toHaveBeenCalledWith('/books/book.epub', expect.objectContaining({ path: 'OPS/audio/ch1.mp3' }), 2, 5, 0);
     expect(await readStream(result.body as Readable)).toEqual(Buffer.from('2345'));
   });
 
@@ -477,7 +481,7 @@ describe('EpubService', () => {
     expect(result.status).toBe(200);
     expect(result.contentRange).toBeNull();
     expect(result.length).toBe(10);
-    expect(mockOpenRange).toHaveBeenCalledWith('/books/book.epub', expect.objectContaining({ path: 'OPS/audio/ch1.mp3' }), 0, 9);
+    expect(mockOpenRange).toHaveBeenCalledWith('/books/book.epub', expect.objectContaining({ path: 'OPS/audio/ch1.mp3' }), 0, 9, 0);
     expect(archive.files.find((file) => file.path === 'OPS/audio/ch1.mp3')!.buffer).not.toHaveBeenCalled();
   });
 
@@ -514,14 +518,14 @@ describe('EpubService', () => {
   });
 
   // A player asks for many ranges of one clip. Each used to parse every SMIL in the book again.
-  it('builds the playlist once for every range of a clip', async () => {
+  it('builds the playlist and opens the archive once for every range of a clip', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
 
     await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
     const opensForFirst = mockOpenFile.mock.calls.length;
     const second = await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=2-3', user);
 
-    expect(mockOpenFile.mock.calls.length - opensForFirst).toBe(1);
+    expect(mockOpenFile.mock.calls.length - opensForFirst).toBe(0);
     expect(await readStream(second.body as Readable)).toEqual(Buffer.from('23'));
   });
 
@@ -585,6 +589,43 @@ describe('EpubService', () => {
 
     await expect(service.streamFile(1, 'OPS/text/missing.xhtml', undefined, user)).rejects.toThrow(NotFoundException);
     expect(mockOpenFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a file again when it was replaced with the same mtime, by its size or inode', async () => {
+    const archive = () =>
+      makeArchive([
+        { path: 'META-INF/container.xml', content: CONTAINER_XML },
+        { path: 'OPS/content.opf', content: OPF_XML },
+        { path: 'OPS/nav.xhtml', content: NAV_XHTML },
+        { path: 'OPS/toc.ncx', content: NCX_XML },
+      ]) as any;
+    mockOpenFile.mockImplementation(() => Promise.resolve(archive()));
+    mockStat
+      .mockResolvedValueOnce({ mtimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>)
+      .mockResolvedValueOnce({ mtimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>)
+      .mockResolvedValueOnce({ mtimeMs: 500, size: 11, ino: 1 } as Awaited<ReturnType<typeof stat>>)
+      .mockResolvedValueOnce({ mtimeMs: 500, size: 11, ino: 2 } as Awaited<ReturnType<typeof stat>>);
+
+    for (let read = 0; read < 4; read++) await service.getBookInfo(1, undefined, user);
+    expect(mockOpenFile).toHaveBeenCalledTimes(3);
+  });
+
+  it('logs a range that fails while it is sent', async () => {
+    mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
+    const broken = new Readable({ read() {} });
+    mockOpenRange.mockResolvedValueOnce(broken);
+    const warnings: string[] = [];
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void warnings.push(String(line)));
+    try {
+      await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=2-5', user);
+      broken.destroy(new Error('Zip entry ended before the requested range'));
+      await vi.waitFor(() => expect(warnings.some((line) => line.startsWith('[epub.media_overlay_range] [fail]'))).toBe(true));
+      expect(warnings.find((line) => line.startsWith('[epub.media_overlay_range] [fail]'))).toMatch(
+        /bookId=99 fileId=none range="bytes=2-5" bytes=4 size=10 stored=\w+ durationMs=\d+ errorClass=Error error="Zip entry ended before the requested range"/,
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('throws when parsed path exists but archive entry cannot be found at stream time', async () => {
