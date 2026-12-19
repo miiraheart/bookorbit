@@ -142,7 +142,7 @@ describe('GoodreadsView', () => {
     expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
     expect(wrapper.findAll('[data-testid="goodreads-owned"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="goodreads-unavailable"]')).toHaveLength(1)
-    expect(wrapper.find('[data-testid="goodreads-grid"]').attributes('style')).toContain('minmax(min(100%,')
+    expect(wrapper.find('[data-testid="goodreads-grid"]').attributes('style')).toContain('repeat(auto-fill, min(100%, ')
   })
 
   it('puts a selected owned row into the library selection', async () => {

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Star } from '@lucide/vue'
 import type { AuthorWork, BookCard, BookRequestMediaKind } from '@bookorbit/types'
-import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { useBookGridStyle } from '@/features/book/composables/useBookGridStyle'
 import GoodreadsRemoteCard from '@/features/goodreads/components/GoodreadsRemoteCard.vue'
 import ReadAlongPairPanel from '@/features/goodreads/components/readalong/ReadAlongPairPanel.vue'
 import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
@@ -33,16 +33,12 @@ function at(key: string, params: Record<string, unknown> = {}): string {
 }
 
 const NO_CARDS: BookCard[] = []
-const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
+const gridStyle = useBookGridStyle()
 const entries = computed(() => props.state.visible.map((work) => ({ work, row: toShelfRow(work) })))
 const selection = useBulkSelection()
 const { payloadFor } = useGoodreadsBulkPayloads()
 const pageItems = computed(() => entries.value.map((entry) => payloadFor(entry.row)))
-const listStyle = computed(() =>
-  props.layout === 'grid'
-    ? { gap: `${portraitGridGap.value}px`, gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${portraitCoverSize.value}px), 1fr))` }
-    : undefined,
-)
+const listStyle = computed(() => (props.layout === 'grid' ? gridStyle.value : undefined))
 const itemWidth = computed(() => (props.layout === 'grid' ? '' : props.size === 'lg' ? 'w-31 shrink-0' : 'w-30 shrink-0'))
 
 function ratingText(work: AuthorWork): string {
@@ -96,8 +92,19 @@ function handleSelect(row: ReturnType<typeof toShelfRow>) {
       </button>
     </div>
     <ul :class="layout === 'grid' ? 'grid w-full items-start' : 'flex items-start gap-6 overflow-x-auto pb-2'" :style="listStyle">
-      <li v-for="entry in entries" :key="entry.work.slug" class="author-work flex min-w-0 flex-col gap-1" :class="itemWidth" data-testid="author-work">
-        <BulkSelectable :selecting="selection.selecting.value" :selected="selection.isSelected(entry.row.key)" :title="entry.work.title" @toggle="handleSelect(entry.row)">
+      <li
+        v-for="entry in entries"
+        :key="entry.work.slug"
+        class="author-work flex min-w-0 flex-col gap-1"
+        :class="itemWidth"
+        data-testid="author-work"
+      >
+        <BulkSelectable
+          :selecting="selection.selecting.value"
+          :selected="selection.isSelected(entry.row.key)"
+          :title="entry.work.title"
+          @toggle="handleSelect(entry.row)"
+        >
           <GoodreadsRemoteCard
             plain
             :row="entry.row"

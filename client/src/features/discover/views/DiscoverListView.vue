@@ -9,6 +9,7 @@ import { formatRelativeTimeFromNow } from '@/i18n/formatters'
 import { ApiError } from '@/lib/api-json'
 import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
 import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
+import { useBookGridStyle } from '@/features/book/composables/useBookGridStyle'
 import { fetchDiscoverList, loadMoreDiscoverList } from '../api/discover.api'
 import DiscoverBookSheet from '../components/DiscoverBookSheet.vue'
 import DiscoverCard from '../components/DiscoverCard.vue'
@@ -24,6 +25,7 @@ installDiscoverMessages()
 /** A public Goodreads list inside BookOrbit: its ranked books with their votes, 100 at a time. */
 const route = useRoute()
 const { t } = useI18n()
+const gridStyle = useBookGridStyle()
 function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
@@ -97,7 +99,10 @@ watch(useDiscoverHidden().version, () => void load(true))
 <template>
   <div class="mx-auto flex w-full max-w-7xl flex-col gap-5 pt-2 pb-10" data-testid="discover-list-view">
     <header class="flex flex-col gap-2">
-      <RouterLink :to="{ name: 'discover' }" class="inline-flex w-fit items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground hover:text-foreground">
+      <RouterLink
+        :to="{ name: 'discover' }"
+        class="inline-flex w-fit items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft class="size-4" aria-hidden="true" />{{ dt('title') }}
       </RouterLink>
       <PageTitleRow :title="page?.list.title ?? dt('title')" :icon="ListOrdered" />
@@ -108,21 +113,38 @@ watch(useDiscoverHidden().version, () => void load(true))
         <a :href="goodreadsUrl" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs hover:text-foreground">
           <ExternalLink class="size-3.5" aria-hidden="true" />{{ dt('list.openOnGoodreads') }}
         </a>
-        <BulkSelectToggle v-if="requests.canRequest.value && page.items.length > 0" class="ml-auto" :selecting="selection.selecting.value" @start="selection.start" @stop="selection.stop" />
+        <BulkSelectToggle
+          v-if="requests.canRequest.value && page.items.length > 0"
+          class="ml-auto"
+          :selecting="selection.selecting.value"
+          @start="selection.start"
+          @stop="selection.stop"
+        />
       </p>
     </header>
 
-    <p v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('list.loading') }}</p>
-    <p v-else-if="error" class="rounded-lg border border-destructive/40 p-4 text-sm text-destructive" data-testid="discover-list-error">{{ error }}</p>
+    <p v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground">
+      <Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ dt('list.loading') }}
+    </p>
+    <p v-else-if="error" class="rounded-lg border border-destructive/40 p-4 text-sm text-destructive" data-testid="discover-list-error">
+      {{ error }}
+    </p>
     <p v-else-if="page && page.items.length === 0" class="text-sm text-muted-foreground">{{ dt('list.empty') }}</p>
     <template v-else-if="page">
-      <ol class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-6">
+      <ol class="grid" :style="gridStyle" data-testid="discover-list-grid">
         <li v-for="item in page.items" :key="item.key" class="flex flex-col gap-1" data-testid="discover-list-item">
           <p class="flex items-baseline justify-between text-xs text-muted-foreground">
             <span class="text-base font-bold text-foreground tabular-nums">{{ item.rank }}</span>
             <span v-if="item.votes !== null">{{ dt('list.votes', { count: item.votes }) }}</span>
           </p>
-          <DiscoverCard :item="item" :can-request="requests.canRequest.value" :busy="requests.requestingKey.value !== null" hide-rank @open="handleOpen(item)" @request="handleRequest(item, $event)" />
+          <DiscoverCard
+            :item="item"
+            :can-request="requests.canRequest.value"
+            :busy="requests.requestingKey.value !== null"
+            hide-rank
+            @open="handleOpen(item)"
+            @request="handleRequest(item, $event)"
+          />
         </li>
       </ol>
       <div class="flex flex-col items-center gap-2">
