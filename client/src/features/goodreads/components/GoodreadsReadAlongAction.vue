@@ -79,7 +79,9 @@ function handleRegenerate(): void {
 </script>
 
 <template>
-  <p v-if="!canPair || state === 'failed'" class="text-xs text-muted-foreground" data-testid="goodreads-read-along-note">{{ gt('readAlongNote') }}</p>
+  <p v-if="!canPair || state === 'failed'" class="text-xs text-muted-foreground" data-testid="goodreads-read-along-note">
+    {{ canPair ? gt('readAlongUnread') : gt('readAlongNoRight') }}
+  </p>
   <template v-else-if="state === 'ready'">
     <Button v-if="pair && createLink" as-child size="sm" variant="outline" class="self-start">
       <RouterLink :to="createLink" data-testid="goodreads-create-read-along"

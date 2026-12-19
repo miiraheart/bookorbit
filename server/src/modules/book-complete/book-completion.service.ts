@@ -153,6 +153,11 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const snapshot = await this.snapshot(row, user);
     const step = nextCompletionStep(snapshot);
 
+    // The ebook and the audiobook became one book: what to make of it is a person's call. Only a
+    // read-along a person made by hand moves it on; nothing else overwrites or retries it.
+    const merged = row.state === 'attention' && row.reason === 'EDITIONS_MERGED';
+    if (merged && (step.kind !== 'settle' || step.state === 'attention')) return;
+
     if (step.kind === 'wait') {
       const both = step.ebookBookId !== null && step.audiobookBookId !== null;
       await this.save(row, {
