@@ -53,6 +53,8 @@ export const LINK_SKIPPED_NO_PERMISSION: LinkSkip = 'LINK_SKIPPED_NO_PERMISSION'
 export const LINK_SKIPPED_NO_ACCESS: LinkSkip = 'LINK_SKIPPED_NO_ACCESS';
 /** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
+/** The audiobook is already paired with another ebook: that pair is never replaced, a person decides. */
+export const PAIRED_ELSEWHERE = 'PAIRED_ELSEWHERE';
 
 function landed(bookId: number | null, request: RequestSnapshot | null): number | null {
   if (bookId !== null) return bookId;
@@ -61,8 +63,10 @@ function landed(bookId: number | null, request: RequestSnapshot | null): number 
 
 /**
  * The next thing to do for one "complete": wait for the requests, wait for import pairing to link
- * the editions (it does the linking; this never links on its own), pair them, queue the
- * read-along, follow the job. Pure, so every transition is tested without a database.
+ * editions that arrived through a request (this links only two books that were both on the shelf
+ * before anything was asked, when the requester may), pair them unless the audiobook is paired
+ * with another ebook, queue the read-along, follow the job. Pure, so every transition is tested
+ * without a database.
  */
 export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep {
   for (const request of [snapshot.ebookRequest, snapshot.audiobookRequest]) {
@@ -77,6 +81,11 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
 
   // The missing format landed beside the other one in the same book: nothing to link or pair.
   if (ebookBookId === audiobookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId, null);
+
+  // Checked before anything is linked, so two shelf books are never linked only to stop on the pair after.
+  if (snapshot.pairedEbookBookId !== null && snapshot.pairedEbookBookId !== ebookBookId) {
+    return { kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE, jobId: null };
+  }
 
   let note: string | null = null;
   if (!snapshot.linked && !snapshot.ebookRequest && !snapshot.audiobookRequest) {

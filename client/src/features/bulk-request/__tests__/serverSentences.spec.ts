@@ -4,6 +4,7 @@ import type { BookCompletion, BulkRequestBatch, Locale } from '@bookorbit/types'
 import type { WritableComputedRef } from 'vue'
 import { i18n } from '@/i18n'
 import { fetchBookCompletions } from '../api/bulkRequest.api'
+import { mergeBulkRequestMessages } from '../i18n'
 import BookCompletionPanel from '../components/BookCompletionPanel.vue'
 import BulkResultSheet from '../components/BulkResultSheet.vue'
 
@@ -82,5 +83,27 @@ describe('sentences written by the server', () => {
   it('show under a failed request on an English page only', () => {
     expect(sheetText('en')).toContain(SENTENCE)
     expect(sheetText('fr')).not.toContain(SENTENCE)
+  })
+})
+
+describe('a complete book whose audiobook is already paired with another ebook', () => {
+  afterEach(() => {
+    locale.value = 'en'
+  })
+
+  async function reasonText(lang: Locale): Promise<string> {
+    mergeBulkRequestMessages(lang)
+    locale.value = lang
+    vi.mocked(fetchBookCompletions).mockResolvedValue([{ ...completion, reason: 'PAIRED_ELSEWHERE' }])
+    const wrapper = mount(BookCompletionPanel, { global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    const text = wrapper.get('[data-testid="book-completion-reason"]').text()
+    wrapper.unmount()
+    return text
+  }
+
+  it('says the existing pair is kept and where to change it, in English and French', async () => {
+    expect(await reasonText('en')).toContain('the audiobook is already paired with another ebook, and that pair is kept')
+    expect(await reasonText('fr')).toContain('le livre audio est déjà associé à un autre livre numérique, et cette association est gardée')
   })
 })

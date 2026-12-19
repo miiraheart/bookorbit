@@ -28,6 +28,7 @@ import {
   NO_PERMISSION_READ_ALONG,
   readAlongProgress,
   type CompletionSnapshot,
+  PAIRED_ELSEWHERE,
 } from './completion-steps';
 
 const TICK_MS = 60_000;
@@ -232,6 +233,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
   }
 
+  /** The ebook the audiobook is paired with, when that book is still there: a pair to a book deleted or merged away is no pair to keep. */
+  private async livePairedEbook(ebookBookId: number | null): Promise<number | null> {
+    if (ebookBookId === null) return null;
+    return (await this.repository.bookExists(ebookBookId)) ? ebookBookId : null;
+  }
+
   private async snapshot(row: CompletionRow, user: RequestUser | null): Promise<CompletionSnapshot & { epubFileId: number | null }> {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
@@ -254,7 +261,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       ebookRequest,
       audiobookRequest,
       linked,
-      pairedEbookBookId: audiobookBookId !== null ? (store?.pairs[String(audiobookBookId)]?.ebookBookId ?? null) : null,
+      pairedEbookBookId: await this.livePairedEbook(store?.pairs[String(audiobookBookId ?? '')]?.ebookBookId ?? null),
       job,
       readAlongMade,
       epubFileId,
@@ -285,7 +292,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private refusedRecently(row: CompletionRow, now: Date): boolean {
     if (row.state !== 'attention') return false;
     const fromImport = row.reason?.startsWith('NOT_LINKED') && !LINK_REFUSALS_OF_THIS_SERVICE.has(row.reason);
-    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE';
+    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE' || row.reason === PAIRED_ELSEWHERE;
     return !everyPass && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
   }
 

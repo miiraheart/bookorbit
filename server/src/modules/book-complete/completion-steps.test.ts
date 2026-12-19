@@ -7,6 +7,7 @@ import {
   readAlongProgress,
   type CompletionSnapshot,
   type RequestSnapshot,
+  PAIRED_ELSEWHERE,
 } from './completion-steps';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
@@ -169,14 +170,30 @@ describe('nextCompletionStep', () => {
     expect(nextCompletionStep(snapshot({ ...landed, bothLandedAt: recent }))).toMatchObject({ kind: 'wait', state: 'linking' });
   });
 
-  it('pairs linked editions, and pairs again when the audiobook is paired with another ebook', () => {
+  it('pairs linked editions, but never replaces a pair the audiobook already has with another ebook: it stops and asks', () => {
     expect(nextCompletionStep(snapshot({ ...landed, linked: true }))).toEqual({ kind: 'pair', ebookBookId: 10, audiobookBookId: 20, note: null });
     expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 99 }))).toEqual({
-      kind: 'pair',
-      ebookBookId: 10,
-      audiobookBookId: 20,
-      note: null,
+      kind: 'settle',
+      state: 'attention',
+      reason: PAIRED_ELSEWHERE,
+      jobId: null,
     });
+    expect(
+      nextCompletionStep(
+        snapshot({
+          ebookRequest: null,
+          audiobookRequest: null,
+          ebookBookId: 10,
+          audiobookBookId: 20,
+          linkSkip: LINK_SKIPPED_NO_PERMISSION,
+          pairedEbookBookId: 99,
+        }),
+      ),
+    ).toMatchObject({ kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE });
+    // Never links two shelf books first only to stop on the pair after.
+    expect(
+      nextCompletionStep(snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99 })),
+    ).toMatchObject({ kind: 'settle', state: 'attention', reason: PAIRED_ELSEWHERE });
   });
 
   it('builds straight away when the missing format landed in the same book', () => {
