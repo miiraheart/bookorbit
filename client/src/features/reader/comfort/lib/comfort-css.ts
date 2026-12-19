@@ -56,14 +56,17 @@ export function comfortCss(input: ComfortCssInput): string {
 
 /** Writes the rules into a chapter, replacing what an earlier call wrote. */
 export function applyComfortStyle(doc: Document, css: string): void {
-  if (!doc.head) return
+  // A chapter without a head gets the sheet after its body: an element put before the body would
+  // move every location in the chapter, because CFIs count the root's element children.
+  const parent = doc.head ?? doc.documentElement
+  if (!parent) return
   let style = doc.getElementById(COMFORT_STYLE_ID)
   if (!style) {
     style = doc.createElement('style')
     style.id = COMFORT_STYLE_ID
   }
   if (style.textContent !== css) style.textContent = css
-  if (style !== doc.head.lastElementChild) doc.head.appendChild(style)
+  if (style !== parent.lastElementChild) parent.appendChild(style)
 }
 
 /** The first block the visible range reaches into, for the line focus after a page turn. */

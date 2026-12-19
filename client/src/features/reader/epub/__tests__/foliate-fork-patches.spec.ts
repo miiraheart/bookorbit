@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { INERT_ATTRIBUTE } from '../../comfort/lib/bionic'
 
 /**
  * Every edit this fork made to the vendored foliate files carries a `// BookOrbit:` comment. Each one
@@ -163,6 +164,11 @@ function markerLines(file: FoliateFile): { line: number; text: string }[] {
 }
 
 describe('fork patches in the vendored foliate files', () => {
+  it('names the reader wrappers the location code skips as the reader does', () => {
+    const declared = source['epubcfi.js'].join('\n').match(/READER_INERT_ATTRIBUTE = '([^']+)'/)?.[1]
+    expect(declared).toBe(INERT_ATTRIBUTE)
+  })
+
   it.each(FILES)('lists every BookOrbit patch of %s, and no listed patch is missing', (file) => {
     const found = markerLines(file).map(({ text }) => text)
     const listed = PATCHES.filter((patch) => patch.file === file).map((patch) => patch.marker)
