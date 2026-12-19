@@ -110,19 +110,3 @@
   --surface-card: oklch(calc(0.232 + var(--bg-lift) + var(--surface-l)) var(--surface-c) var(--surface-h));
   --surface-edge: oklch(calc(0.402 + var(--bg-lift) + var(--surface-l)) calc(var(--surface-c) * 1.4) var(--surface-h));
 }
-
-/* Picker tile: a small window, ground behind a card panel. */
-.surface-tile {
-  position: relative;
-  overflow: hidden;
-  background-color: var(--surface-ground);
-  border: 1px solid var(--surface-edge);
-}
-.surface-tile::before {
-  content: '';
-  position: absolute;
-  inset: 34% -1px -1px 26%;
-  border: 1px solid var(--surface-edge);
-  border-top-left-radius: 4px;
-  background-color: var(--surface-card);
-}
