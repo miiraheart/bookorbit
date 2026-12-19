@@ -64,7 +64,8 @@ export class EpubController {
 
     reply.header('Content-Type', contentType);
     if (size > 0) reply.header('Content-Length', size);
-    reply.header('Cache-Control', 'public, max-age=3600');
+    // The book is behind an access check, so only the reader's own browser may keep it, never a shared cache.
+    reply.header('Cache-Control', 'private, max-age=3600');
     reply.send(stream);
   }
 
