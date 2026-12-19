@@ -8408,8 +8408,6 @@
         "sourceReleases": "{count, plural, other {# 個釋出}}",
         "sourceNone": "沒有匹配結果",
         "sourceFiltered": "{count} 個被過濾",
-        "sourcesSearched": "{count, plural, other {已搜尋 # 個來源}}",
-        "showEachSource": "逐個顯示",
         "uncovered": "{count, plural, other {# 個已啟用的源}}不收錄這類書籍",
         "fixSource": "在設定中修復",
         "searchInstead": "改搜這個",

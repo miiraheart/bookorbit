@@ -8406,8 +8406,6 @@
         "sourceReleases": "{count, plural, one {# julkaisu} other {# julkaisua}}",
         "sourceNone": "ei osumia",
         "sourceFiltered": "{count} suodatettu ulos",
-        "sourcesSearched": "{count, plural, one {# lähdettä haettu} other {# lähdettä haettu}}",
-        "showEachSource": "Näytä jokainen",
         "uncovered": "{count, plural, one {# käytössä oleva lähde tekee} other {# käytössä olevaa lähdettä tekee}} ei kanna tällaista kirjaa",
         "fixSource": "Korjaa asetukset",
         "searchInstead": "Etsi tästä",

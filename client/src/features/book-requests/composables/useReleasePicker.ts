@@ -9,6 +9,7 @@ import type {
   ReleaseSearchCriteria,
   ReleaseSearchOverrides,
   ReleaseSearchResult,
+  ReleaseSendTargets,
 } from '@bookorbit/types'
 
 /** A title and author search has no ISBN to key an attempt by, so it gets a reserved name. */
@@ -114,6 +115,8 @@ export function useReleasePicker(canManage: () => boolean) {
   const enabledIndexerCount = ref(0)
   const configuredIndexerCount = ref(0)
   const profileActive = ref(false)
+  /** The client each kind of release goes to when sent, as the server would choose it. */
+  const sendTargets = ref<ReleaseSendTargets | undefined>(undefined)
   const cached = ref(false)
   const loading = ref(false)
   const loadFailed = ref(false)
@@ -150,6 +153,7 @@ export function useReleasePicker(canManage: () => boolean) {
     enabledIndexerCount.value = result.enabledIndexerCount
     configuredIndexerCount.value = result.configuredIndexerCount
     profileActive.value = result.profileActive
+    sendTargets.value = result.sendTargets
     cached.value = result.cached
     searched.value = true
     attempts.value = new Map(attempts.value).set(searchAttemptKey(result.criteria.activeIsbn), result.releases.length)
@@ -256,6 +260,7 @@ export function useReleasePicker(canManage: () => boolean) {
     enabledIndexerCount.value = 0
     configuredIndexerCount.value = 0
     profileActive.value = false
+    sendTargets.value = undefined
     cached.value = false
     loadFailed.value = false
     searched.value = false
@@ -279,6 +284,7 @@ export function useReleasePicker(canManage: () => boolean) {
     enabledIndexerCount,
     configuredIndexerCount,
     profileActive,
+    sendTargets,
     cached,
     loading,
     loadFailed,

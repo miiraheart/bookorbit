@@ -8408,8 +8408,6 @@
         "sourceReleases": "{count, plural, one {# lansare} other {# lansări} few {# lansări}}",
         "sourceNone": "nicio potrivire",
         "sourceFiltered": "{count} filtrate",
-        "sourcesSearched": "{count, plural, one {# sursă căutată} other {# surse căutate} few {# surse căutate}}",
-        "showEachSource": "Arată fiecare",
         "uncovered": "{count, plural, one {# sursa activată face} other {# surse activate fac} few {# surse activate fac}} nu poartă acest tip de carte",
         "fixSource": "Repară în setări",
         "searchInstead": "Caută în schimb",

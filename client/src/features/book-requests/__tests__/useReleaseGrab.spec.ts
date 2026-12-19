@@ -82,6 +82,15 @@ describe('useReleaseGrab', () => {
     expect(toastMock.success).toHaveBeenCalledWith('bookRequests.toasts.grabbed')
   })
 
+  it('says where a sent release came from and which client took it', async () => {
+    const sent = { ...request, download: { source: 'magnet', indexerName: 'C411', downloadClientName: 'qBittorrent' } } as BookRequestItem
+    const picker = makeGrab({ grab: vi.fn<() => Promise<ReleaseGrabOutcome>>().mockResolvedValue({ item: sent, reason: null, errorCode: null }) })
+
+    await picker.handleGrab(release())
+
+    expect(toastMock.success).toHaveBeenCalledWith('bookRequests.toasts.grabbedFrom')
+  })
+
   it('inspects a release and sends it', async () => {
     const picker = makeGrab()
 

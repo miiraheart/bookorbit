@@ -11367,8 +11367,6 @@
         "sourceReleases": "{count, plural, one {# релиз} other {# релизов} few {# релизов} many {# релизов}}",
         "sourceNone": "нет совпадений",
         "sourceFiltered": "{count} отфильтрован",
-        "sourcesSearched": "{count, plural, one {# поиск по исходному коду} other {# Поиск по источникам} few {# Поиск по источникам} many {# Поиск по источникам}}",
-        "showEachSource": "Показать каждый",
         "uncovered": "{count, plural, one {# исходный код включен} other {# включенные исходники} few {# включенные исходники} many {# включенные исходники}} Не носите такую книгу",
         "fixSource": "Исправить настройки",
         "searchInstead": "Искать вместо этого",

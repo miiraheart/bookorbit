@@ -2,8 +2,10 @@ import { ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { findGrabRefusal, releaseInspectionBlocksGrab } from '@bookorbit/types'
+import { DELIVERY_BY_DOWNLOAD_SOURCE, findGrabRefusal, releaseInspectionBlocksGrab } from '@bookorbit/types'
+import { releaseRouteParts } from '../releaseRoute'
 import type {
+  BookRequestDownloadItem,
   BookRequestFailureMeta,
   BookRequestItem,
   DownloadDelivery,
@@ -118,6 +120,17 @@ export function useReleaseGrab(options: ReleaseGrabOptions) {
     return client ? t('bookRequests.releases.clientProblem.unavailable', { client }) : t('bookRequests.releases.clientProblem.unavailableUnnamed')
   }
 
+  /** Names where it came from and where it went, in the words the request itself uses. */
+  function grabbedText(download: BookRequestDownloadItem | null): string {
+    if (!download) return t('bookRequests.toasts.grabbed')
+    const route = releaseRouteParts(t, {
+      source: download.indexerName,
+      delivery: DELIVERY_BY_DOWNLOAD_SOURCE[download.source],
+      client: download.downloadClientName,
+    }).join(' · ')
+    return t('bookRequests.toasts.grabbedFrom', { route })
+  }
+
   /** A sent release leaves nothing to pick, so the drawer pops back to the request it belongs to, unless told otherwise. */
   async function sendGrab(body: GrabBookRequestPayload, delivery: DownloadDelivery) {
     if (!request.value) return
@@ -138,7 +151,7 @@ export function useReleaseGrab(options: ReleaseGrabOptions) {
     clientProblem.value = null
     setRequest(outcome.item)
     manualOpen.value = false
-    toast.success(t('bookRequests.toasts.grabbed'))
+    toast.success(grabbedText(outcome.item.download))
     if (afterGrab) afterGrab(outcome.item)
     else void router.push({ name: 'book-request-detail', params: { id: request.value.id }, query: route.query })
   }

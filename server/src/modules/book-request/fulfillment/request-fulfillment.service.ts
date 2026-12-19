@@ -34,6 +34,7 @@ import type {
   BookRequestHandbackCode,
   BookRequestItem,
   BookRequestStatus,
+  DownloadDelivery,
   GrabFailureCode,
   IndexerSearchFailure,
   ReleaseFileInspection,
@@ -41,6 +42,7 @@ import type {
   ReleaseManifestFile,
   ReleaseSearchOverrides,
   ReleaseSearchResult,
+  ReleaseSendTargets,
   ReleaseUnitChoice,
   ReleaseUnitSummary,
 } from '@bookorbit/types';
@@ -176,10 +178,23 @@ export class RequestFulfillmentService {
       throw new BadRequestException(`A request that is ${joined.request.status} is not searched for releases`);
     }
 
-    return this.releases.search(joined.request, {
+    const result = await this.releases.search(joined.request, {
       refresh: options.refresh,
       overrides: options.overrides ? normalizeReleaseSearchOverrides(options.overrides) : undefined,
     });
+    return { ...result, sendTargets: await this.sendTargets() };
+  }
+
+  /**
+   * The client a release goes to when the picker names none, read by the same rule as the grab
+   * (`resolveClient`), so the picker can say where a release lands without copying that rule. Read
+   * on every answer rather than cached with the releases: a client switched off since is not named.
+   */
+  private async sendTargets(): Promise<ReleaseSendTargets> {
+    const preferred = async (delivery: Exclude<DownloadDelivery, 'file'>) =>
+      (await this.clients.findPreferredEnabled(DOWNLOAD_CLIENT_TYPES.filter((type) => DOWNLOAD_CLIENT_DELIVERY[type] === delivery)))?.name ?? null;
+    const [torrent, usenet] = await Promise.all([preferred('torrent'), preferred('usenet')]);
+    return { torrent, usenet };
   }
 
   /**

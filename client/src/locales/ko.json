@@ -7535,8 +7535,6 @@
         "sourceReleases": "{count, plural, other {# 출시}}",
         "sourceNone": "일치하는 항목이 없습니다.",
         "sourceFiltered": "{count} 필터링됨",
-        "sourcesSearched": "{count, plural, other {# 소스가 검색되었습니다.}}",
-        "showEachSource": "각각 표시",
         "uncovered": "{count, plural, other {# 활성화된 소스는 다음을 수행합니다.}} 이런 종류의 책을 가지고 다니지 마세요.",
         "fixSource": "설정에서 수정",
         "searchInstead": "대신 이것을 검색해 보세요",

@@ -8408,8 +8408,6 @@
         "sourceReleases": "{count,plural,one{# sprostitev} two{# izpusti} few{# izpusti} other{# izpusti}}",
         "sourceNone": "brez ujemanja",
         "sourceFiltered": "{count} filtriran",
-        "sourcesSearched": "{count,plural,one{# iskanje vira} two{# Viri, ki so bili preiskani} few{# Viri, ki so bili preiskani} other{# Viri, ki so bili preiskani}}",
-        "showEachSource": "Prikaži vsako",
         "uncovered": "{count,plural,one{# omogočen vir naredi} two{# omogočeni viri delajo} few{# omogočeni viri delajo} other{# omogočeni viri delajo}} ne nosite takšne knjige",
         "fixSource": "Popravi v nastavitvah",
         "searchInstead": "Namesto tega išči to",

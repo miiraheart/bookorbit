@@ -11475,7 +11475,8 @@
       "bulkLeft": "{count, plural, one {# demande quittée} other {# demandes quittées} many {# demandes quittées}}",
       "bulkCancelled": "{count, plural, one {# demande annulée} other {# demandes annulées} many {# demandes annulées}}",
       "bulkDeleted": "{count, plural, one {# demande supprimée} other {# demandes supprimées} many {# demandes supprimées}}",
-      "uploadCancelled": "Envoi annulé"
+      "uploadCancelled": "Envoi annulé",
+      "grabbedFrom": "Téléchargement lancé : {route}"
     },
     "errors": {
       "loadFailed": "Impossible de charger les demandes",
@@ -11590,8 +11591,6 @@
         "sourceReleases": "{count, plural, one {# release} other {# releases} many {# releases}}",
         "sourceNone": "aucun résultat",
         "sourceFiltered": "{count} écartées",
-        "sourcesSearched": "{count, plural, one {# source interrogée} other {# sources interrogées} many {# sources interrogées}}",
-        "showEachSource": "Afficher le détail",
         "uncovered": "{count, plural, one {# source active ne propose pas} other {# sources actives ne proposent pas} many {# sources actives ne proposent pas}} ce type de livre",
         "fixSource": "Corriger dans les paramètres",
         "searchInstead": "Chercher plutôt ceci",
@@ -11835,6 +11834,22 @@
         "usenet": "Usenet",
         "direct": "Téléchargement direct",
         "directPill": "Direct"
+      },
+      "route": {
+        "send": "Envoyer la version de {source}",
+        "sendTo": "Envoyer la version de {source} à {client}",
+        "sendNoClient": "Envoyer la version de {source} : aucun client {protocol} n'est activé",
+        "downloadDirect": "Envoyer la version de {source} : le serveur la télécharge directement",
+        "lineLabel": "Où va une version envoyée",
+        "toClient": "{protocol} vers {client}",
+        "noClient": "{protocol} : aucun client activé",
+        "direct": "Direct : enregistré par le serveur",
+        "noClientReason": "Aucun client {protocol} n'est activé. Ajoutez-en ou activez-en un dans Paramètres, Système, Demandes.",
+        "showOnly": "Afficher seulement les versions de {source}",
+        "showAll": "Afficher les versions de toutes les sources",
+        "emptySources": "{count, plural, one {# source sans résultat} other {# sources sans résultat}}",
+        "filtered": "{shown} sur {total} affichées, de {source}",
+        "clearFilter": "Tout afficher"
       }
     },
     "seed": {

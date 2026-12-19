@@ -67,6 +67,7 @@ import { REQUEST_DRAWER } from '../requestDrawerContext'
 import { requestFailureText } from '../requestOutcome'
 import { scoreStyle } from '../releaseScoreColor'
 import { protocolChipClass, sourceChipClass, sourceDotClass } from '../sourceColors'
+import { canFilterBySource, groupEmptySources, protocolLabel, sendAccessibleName, sendTargetFor } from '../releaseRoute'
 import type { FacetGroup } from '../composables/useReleaseFacetGroups'
 import { useBookRequestActions } from '../composables/useBookRequests'
 import { useBookRequestDetail } from '../composables/useBookRequestDetail'
@@ -95,6 +96,7 @@ const {
   enabledIndexerCount,
   configuredIndexerCount,
   profileActive,
+  sendTargets,
   cached,
   loading,
   loadFailed,
@@ -121,8 +123,6 @@ const actions = useBookRequestActions(canManage)
 
 /** Near-universal for spoken audio, so stating it on every row would be noise, not information. */
 const COMMON_SAMPLING_RATE_HZ = 44100
-/** How many clean sources are listed one by one before they collapse into their total. */
-const MAX_LISTED_SOURCES = 4
 /** Seeders from which a swarm reads as healthy rather than thin. */
 const HEALTHY_SWARM = 20
 
@@ -186,7 +186,6 @@ const expandedFiles = ref(new Set<string>())
  * re-search never changes the panel's height under the pointer that started it.
  */
 const searchPanelChoice = ref<boolean | null>(null)
-const showEachSource = ref(false)
 
 const {
   searchEditing,
@@ -303,16 +302,28 @@ const sourceRows = computed<SourceRow[]>(() =>
     failure: indexer.failure ?? null,
   })),
 )
-const failedSourceRows = computed(() => sourceRows.value.filter((row) => !row.ok))
-const cleanSourceRows = computed(() => sourceRows.value.filter((row) => row.ok))
-/**
- * Past a handful of sources the transcript is what pushes the releases off the screen, so the ones
- * with nothing to explain collapse into their total. Failures never collapse: they are the reason
- * the list is worth reading at all.
- */
-const sourcesCondensed = computed(() => !showEachSource.value && cleanSourceRows.value.length > MAX_LISTED_SOURCES)
-const listedSourceRows = computed(() => (sourcesCondensed.value ? failedSourceRows.value : sourceRows.value))
-const condensedReleaseCount = computed(() => cleanSourceRows.value.reduce((total, row) => total + row.count, 0))
+/** Sources that found nothing share one chip until asked for; see `groupEmptySources`. */
+const emptySourcesShown = ref(false)
+const groupedSources = computed(() => groupEmptySources(sourceRows.value, loading.value))
+const stripRows = computed(() => (emptySourcesShown.value ? sourceRows.value : groupedSources.value.listed))
+const hiddenEmptySources = computed(() => (emptySourcesShown.value ? [] : groupedSources.value.empty))
+const hiddenEmptySourceNames = computed(() => hiddenEmptySources.value.map((row) => row.name).join(', '))
+const activeSourceName = computed(() => sourceRows.value.find((row) => row.id === filters.source.value)?.name ?? null)
+/** Where a sent release goes, once per kind present in the list rather than on every row. */
+const routeLines = computed(() => {
+  if (!sendTargets.value) return []
+  const deliveries = new Set(releases.value.map(deliveryFor))
+  return (['torrent', 'usenet', 'file'] as const)
+    .filter((delivery) => deliveries.has(delivery))
+    .map((delivery) => {
+      const target = sendTargetFor(delivery, sendTargets.value)
+      const protocol = protocolLabel(t, delivery)
+      if (target.kind === 'client')
+        return { delivery, text: t('bookRequests.releases.route.toClient', { protocol, client: target.client }), warn: false }
+      if (target.kind === 'none') return { delivery, text: t('bookRequests.releases.route.noClient', { protocol }), warn: true }
+      return { delivery, text: t('bookRequests.releases.route.direct'), warn: false }
+    })
+})
 /** Nothing was searched at all, because nothing configured carries this medium. */
 const nothingCoversMedium = computed(() => indexers.value.length === 0 && uncoveredIndexerCount.value > 0)
 /**
@@ -558,7 +569,7 @@ watch(requestId, (id) => {
   reset()
   resetSearchEditorState()
   searchPanelChoice.value = null
-  showEachSource.value = false
+  emptySourcesShown.value = false
   expandedFiles.value = new Set()
   resetFilters()
   finished.value = false
@@ -1026,8 +1037,29 @@ function toggleSearchPanel(): void {
   searchPanelChoice.value = !searchPanelOpen.value
 }
 
-function showEverySource(): void {
-  showEachSource.value = true
+function sourceFilterLabel(row: SourceRow): string {
+  return filters.source.value === row.id ? t('bookRequests.releases.route.showAll') : t('bookRequests.releases.route.showOnly', { source: row.name })
+}
+
+function handleSourceFilter(row: SourceRow): void {
+  if (canFilterBySource(row, loading.value)) filters.selectSource(row.id)
+}
+
+function showEmptySources(): void {
+  emptySourcesShown.value = true
+}
+
+function clearSourceFilter(): void {
+  if (filters.source.value !== null) filters.selectSource(filters.source.value)
+}
+
+function sendName(release: ReleaseCandidateItem): string {
+  return sendAccessibleName(t, release.indexerName, deliveryFor(release), sendTargets.value)
+}
+
+/** The server refuses a send with no client for its delivery, so the button says so first. */
+function noClientFor(release: ReleaseCandidateItem): boolean {
+  return sendTargetFor(deliveryFor(release), sendTargets.value).kind === 'none'
 }
 </script>
 
@@ -1111,32 +1143,31 @@ function showEverySource(): void {
       -->
       <ul v-if="sourceRows.length" class="contents" :aria-label="t('bookRequests.releases.criteria.sources')">
         <li
-          v-if="sourcesCondensed"
-          class="order-2 inline-flex flex-wrap items-center gap-1.5 @min-[35rem]:order-none @min-[35rem]:border-s @min-[35rem]:border-border @min-[35rem]:ps-3"
-        >
-          <CircleCheck :size="13" class="flex-none text-success" aria-hidden="true" />
-          <span class="text-foreground">{{ t('bookRequests.releases.criteria.sourcesSearched', { count: cleanSourceRows.length }) }}</span>
-          <span class="font-semibold text-foreground tabular-nums">
-            {{ t('bookRequests.releases.criteria.sourceReleases', { count: condensedReleaseCount }) }}
-          </span>
-          <button
-            type="button"
-            class="rounded-xs text-foreground underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            @click="showEverySource"
-          >
-            {{ t('bookRequests.releases.criteria.showEachSource') }}
-          </button>
-        </li>
-
-        <li
-          v-for="row in listedSourceRows"
+          v-for="row in stripRows"
           :key="row.id"
+          data-source-row
           class="order-2 inline-flex min-w-0 flex-wrap items-center gap-1.5 @min-[35rem]:order-none @min-[35rem]:border-s @min-[35rem]:border-border @min-[35rem]:ps-3"
         >
-          <Loader2 v-if="loading" class="size-3 flex-none animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
-          <TriangleAlert v-else-if="!row.ok" :size="13" class="flex-none text-warning" aria-hidden="true" />
-          <span v-else class="size-2 flex-none rounded-full" :class="row.dotClass" aria-hidden="true" />
-          <span class="text-foreground">{{ row.name }}</span>
+          <!-- Always the same button, disabled until it can filter, so nothing moves when the results land. -->
+          <button
+            type="button"
+            data-source-filter
+            class="inline-flex h-6 items-center gap-1.5 rounded-full border px-2 font-medium text-foreground enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
+            :class="filters.source.value === row.id ? 'border-primary bg-primary/10' : 'border-border bg-background'"
+            :disabled="!canFilterBySource(row, loading)"
+            :aria-pressed="filters.source.value === row.id"
+            :aria-label="canFilterBySource(row, loading) ? sourceFilterLabel(row) : undefined"
+            @click="handleSourceFilter(row)"
+          >
+            <Loader2 v-if="loading" class="size-3 flex-none animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
+            <TriangleAlert v-else-if="!row.ok" :size="13" class="flex-none text-warning" aria-hidden="true" />
+            <span v-else class="size-2 flex-none rounded-full" :class="row.dotClass" aria-hidden="true" />
+            {{ row.name }}
+            <template v-if="!loading && row.ok && row.count > 0">
+              <b class="font-semibold tabular-nums" aria-hidden="true">{{ formatNumber(row.count) }}</b>
+              <span class="sr-only">{{ t('bookRequests.releases.criteria.sourceReleases', { count: row.count }) }}</span>
+            </template>
+          </button>
           <!--
             Silent where it was handed the key stated above. A source that could not take the ISBN
             says it searched the title and author, with the exact string it was sent on hover.
@@ -1162,11 +1193,7 @@ function showEverySource(): void {
             </RouterLink>
           </template>
           <template v-else>
-            <template v-if="row.count > 0">
-              <b class="font-semibold text-foreground tabular-nums" aria-hidden="true">{{ formatNumber(row.count) }}</b>
-              <span class="sr-only">{{ t('bookRequests.releases.criteria.sourceReleases', { count: row.count }) }}</span>
-            </template>
-            <span v-else class="text-muted-foreground">{{ t('bookRequests.releases.criteria.sourceNone') }}</span>
+            <span v-if="row.count === 0" class="text-muted-foreground">{{ t('bookRequests.releases.criteria.sourceNone') }}</span>
             <span v-if="row.filtered" class="text-muted-foreground">{{
               t('bookRequests.releases.criteria.sourceFiltered', { count: row.filtered })
             }}</span>
@@ -1179,7 +1206,46 @@ function showEverySource(): void {
         >
           {{ t('bookRequests.releases.criteria.uncovered', { count: uncoveredIndexerCount }) }}
         </li>
+        <li
+          v-if="hiddenEmptySources.length"
+          class="order-2 inline-flex items-center @min-[35rem]:order-none @min-[35rem]:border-s @min-[35rem]:border-border @min-[35rem]:ps-3"
+        >
+          <button
+            type="button"
+            data-empty-sources
+            class="inline-flex h-6 items-center rounded-full border border-dashed border-border px-2 text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :title="hiddenEmptySourceNames"
+            @click="showEmptySources"
+          >
+            {{ t('bookRequests.releases.route.emptySources', { count: hiddenEmptySources.length }) }}
+          </button>
+        </li>
       </ul>
+
+      <p
+        v-if="routeLines.length"
+        data-route-line
+        class="order-3 basis-full text-xs text-muted-foreground"
+        :aria-label="t('bookRequests.releases.route.lineLabel')"
+      >
+        <template v-for="(line, i) in routeLines" :key="line.delivery">
+          <span v-if="i > 0" aria-hidden="true"> · </span>
+          <span :class="line.warn ? 'text-warning' : ''">{{ line.text }}</span>
+        </template>
+      </p>
+
+      <p v-if="activeSourceName" data-active-source class="order-3 flex basis-full flex-wrap items-center gap-x-2 text-xs text-foreground">
+        {{
+          t('bookRequests.releases.route.filtered', { shown: filters.visibleReleases.value.length, total: releases.length, source: activeSourceName })
+        }}
+        <button
+          type="button"
+          class="rounded-xs underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          @click="clearSourceFilter"
+        >
+          {{ t('bookRequests.releases.route.clearFilter') }}
+        </button>
+      </p>
 
       <Button
         type="button"
@@ -1783,7 +1849,8 @@ function showEverySource(): void {
                         :variant="isBest(index) ? 'default' : 'outline'"
                         size="sm"
                         class="h-7 min-w-[52px] gap-1 px-2.5 text-[13px]"
-                        :disabled="busy || isInspecting(release) || inspectionBlocksSend(release) || isRefused(release)"
+                        :aria-label="isInspecting(release) ? undefined : sendName(release)"
+                        :disabled="busy || isInspecting(release) || inspectionBlocksSend(release) || isRefused(release) || noClientFor(release)"
                         @click="handleGrab(release)"
                       >
                         <template v-if="isInspecting(release)">
@@ -1803,13 +1870,15 @@ function showEverySource(): void {
                       class="contents @min-[35rem]:col-start-2 @min-[35rem]:row-start-2 @min-[35rem]:flex @min-[35rem]:h-5 @min-[35rem]:min-w-0 @min-[35rem]:items-center @min-[35rem]:gap-1.5 @min-[35rem]:overflow-hidden"
                     >
                       <div class="col-[2/-1] row-start-2 flex h-5 min-w-0 items-center gap-1.5 overflow-hidden @min-[35rem]:contents">
+                        <span data-release-source :class="[CHIP, indexerChipClass(release), '@min-[35rem]:order-first']">{{
+                          release.indexerName
+                        }}</span>
                         <span :class="[CHIP, protocolChipClass(deliveryFor(release))]">
                           <Magnet v-if="deliveryFor(release) === 'torrent'" :size="12" class="flex-none" aria-hidden="true" />
                           <Newspaper v-else-if="deliveryFor(release) === 'usenet'" :size="12" class="flex-none" aria-hidden="true" />
                           <Globe v-else :size="12" class="flex-none" aria-hidden="true" />
                           <span class="sr-only @min-[35rem]:not-sr-only">{{ protocolText(release) }}</span>
                         </span>
-                        <span v-if="!sharedIndexer" :class="[CHIP, indexerChipClass(release)]">{{ release.indexerName }}</span>
                         <!--
                           Who reads it, beside where it comes from: the one thing that tells two
                           recordings of the same book apart. Two names on a wide box and one on a

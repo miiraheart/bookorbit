@@ -11568,8 +11568,6 @@
         "sourceReleases": "{count, plural, one {# Veröffentlichung} other {# Veröffentlichungen}}",
         "sourceNone": "keine Übereinstimmungen",
         "sourceFiltered": "{count} herausgefiltert",
-        "sourcesSearched": "{count, plural, one {# Quelle durchsucht} other {# Quellen durchsucht}}",
-        "showEachSource": "Alle anzeigen",
         "uncovered": "{count, plural, one {# aktivierte Quelle funktioniert} other {# aktivierte Quellen tun dies}} führen diese Art von Buch nicht",
         "fixSource": "Korrektur in den Einstellungen",
         "searchInstead": "Suchen Sie stattdessen hier",
