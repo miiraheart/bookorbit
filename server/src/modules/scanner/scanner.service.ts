@@ -102,6 +102,14 @@ function createFileByPathMap(entries?: Iterable<readonly [string, FileByPathEntr
   return new IndexedMap<string, FileByPathEntry, 'id' | 'hash'>({ id: (entry) => entry.id, hash: (entry) => entry.fileHash }, entries);
 }
 
+/**
+ * A file found by its inode is the same file only when its size and modification time match too: a move keeps both,
+ * while ext4 and tmpfs give a deleted file's inode to the next new file at once.
+ */
+function sameFileByInode(known: { sizeBytes: number | null; mtime: Date | null }, found: Pick<FileStat, 'sizeBytes' | 'mtime'>): boolean {
+  return known.sizeBytes === found.sizeBytes && known.mtime !== null && known.mtime.getTime() === found.mtime.getTime();
+}
+
 function createFileByInoMap(entries?: Iterable<readonly [bigint, FileByInoEntry]>): FileByInoMap {
   return new IndexedMap<bigint, FileByInoEntry, 'id'>({ id: (entry) => entry.id }, entries);
 }
@@ -3089,7 +3097,8 @@ export class ScannerService implements OnApplicationBootstrap {
       for (const file of contentFiles) {
         if (file.ino === 0n) continue;
         const byIno = await this.scannerRepo.findMissingBookFileWithContextByIno(file.ino);
-        if (!byIno || (await this.pathExistsAsDistinctEntry(byIno.file.absolutePath, file.absolutePath))) continue;
+        if (!byIno || !sameFileByInode(byIno.file, file) || (await this.pathExistsAsDistinctEntry(byIno.file.absolutePath, file.absolutePath)))
+          continue;
         sourceBookId = byIno.file.bookId;
         sourceLibraryId = byIno.libraryId;
         break;
@@ -3099,7 +3108,7 @@ export class ScannerService implements OnApplicationBootstrap {
         for (const file of contentFiles) {
           if (file.ino === 0n) continue;
           const byIno = await this.scannerRepo.findBookFileWithContextByIno(file.ino);
-          if (!byIno || byIno.file.absolutePath === file.absolutePath) continue;
+          if (!byIno || byIno.file.absolutePath === file.absolutePath || !sameFileByInode(byIno.file, file)) continue;
           if (await this.fileExistsAsDistinctEntry(byIno.file.absolutePath, file.absolutePath)) continue;
           sourceBookId = byIno.file.bookId;
           sourceLibraryId = byIno.libraryId;
@@ -3434,7 +3443,9 @@ export class ScannerService implements OnApplicationBootstrap {
     if (
       !globalByIno ||
       globalByIno.file.absolutePath === fileStat.absolutePath ||
-      !(globalByIno.file.bookId === bookId || globalByIno.bookStatus === 'missing')
+      !(globalByIno.file.bookId === bookId || globalByIno.bookStatus === 'missing') ||
+      // Another book's file is only this one when it was moved, not when a new file reuses its inode.
+      (globalByIno.file.bookId !== bookId && !sameFileByInode(globalByIno.file, fileStat))
     ) {
       return null;
     }
