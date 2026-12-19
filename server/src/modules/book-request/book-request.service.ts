@@ -335,7 +335,8 @@ export class BookRequestService {
     return user.isSuperuser || user.permissions.includes(Permission.ManageBookRequests);
   }
 
-  private canAutoApprove(user: RequestUser): boolean {
+  /** Whether this account's requests skip approval and go straight to search and download. */
+  canAutoApprove(user: RequestUser): boolean {
     return user.isSuperuser || user.permissions.includes(Permission.BookRequestAutoApprove);
   }
 

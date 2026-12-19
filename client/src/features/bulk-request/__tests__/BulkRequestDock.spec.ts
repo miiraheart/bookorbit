@@ -16,6 +16,7 @@ import { useBulkSelection } from '../composables/useBulkSelection'
 
 vi.mock('../api/bulkRequest.api', () => ({
   createBulkRequest: vi.fn<(action: BulkRequestAction, items: BulkRequestItemPayload[]) => Promise<BulkRequestBatch>>(),
+  previewBulkRequest: vi.fn<(action: BulkRequestAction, items: BulkRequestItemPayload[]) => Promise<unknown>>(),
   fetchBulkRequest: vi.fn<(id: number) => Promise<BulkRequestBatch>>(),
   fetchBookCompletions: vi.fn<() => Promise<BookCompletion[]>>(),
 }))
@@ -33,9 +34,10 @@ vi.mock('@/features/auth/composables/usePermissions', async () => {
   }
 })
 
-import { createBulkRequest, fetchBulkRequest } from '../api/bulkRequest.api'
+import { createBulkRequest, fetchBulkRequest, previewBulkRequest } from '../api/bulkRequest.api'
 
 const mockCreate = vi.mocked(createBulkRequest)
+const mockPreview = vi.mocked(previewBulkRequest)
 const mockFetch = vi.mocked(fetchBulkRequest)
 const Empty = defineComponent({ render: () => null })
 const t = i18n.global.t
@@ -93,6 +95,7 @@ function setup() {
 
 describe('BulkRequestDock', () => {
   beforeEach(() => {
+    mockPreview.mockResolvedValue({ books: 2, formats: ['ebook', 'audiobook'], autoApproved: false, toRequest: 4, alreadyAsked: 0, onShelf: [] })
     vi.useFakeTimers()
     mockCreate.mockReset()
     mockFetch.mockReset()
@@ -108,6 +111,8 @@ describe('BulkRequestDock', () => {
     const { wrapper } = setup()
     await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
     await wrapper.find('[data-testid="bulk-action-complete"]').trigger('click')
+    await flushPromises()
+    wrapper.findComponent({ name: 'BulkRequestConfirm' }).vm.$emit('confirm')
     await flushPromises()
     expect(toasts.error).toHaveBeenCalledWith(t('bulkRequest.getComplete.needsReadAlong'))
     expect(t('bulkRequest.getComplete.needsReadAlong')).toContain('cannot make read-alongs')
@@ -132,6 +137,8 @@ describe('BulkRequestDock', () => {
 
     await wrapper.find('[data-testid="bulk-action-complete"]').trigger('click')
     await flushPromises()
+    wrapper.findComponent({ name: 'BulkRequestConfirm' }).vm.$emit('confirm')
+    await flushPromises()
     expect(mockCreate).toHaveBeenCalledWith('complete', items)
     expect(selection().selecting.value).toBe(false)
     expect(document.body.querySelector('[data-testid="bulk-result-sheet"]')).not.toBeNull()
@@ -144,6 +151,8 @@ describe('BulkRequestDock', () => {
     const { wrapper } = setup()
     await wrapper.find('[data-testid="bulk-select-page"]').trigger('click')
     await wrapper.find('[data-testid="bulk-action-ebook"]').trigger('click')
+    await flushPromises()
+    wrapper.findComponent({ name: 'BulkRequestConfirm' }).vm.$emit('confirm')
     await flushPromises()
     await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()

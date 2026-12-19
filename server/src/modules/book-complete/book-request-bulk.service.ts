@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
 import type {
+  BulkRequestPreview,
   BookRequestMediaKind,
   BulkRequestAction,
   BulkRequestBatch,
@@ -109,6 +110,50 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   async enqueue(payload: CreateBulkRequestPayload, user: RequestUser): Promise<BulkRequestBatch> {
+    this.assertSendable(payload, user);
+    const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
+    this.logger.log(
+      `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
+    );
+    void this.kick();
+    return this.getBatch(batchId, user);
+  }
+
+  /**
+   * What sending these books would do, read with the same availability check the run makes and
+   * nothing sent: the confirm dialog says how many formats are asked for, which are already on the
+   * shelf (a "complete" links the book with that copy) and whether they skip approval.
+   */
+  async preview(payload: CreateBulkRequestPayload, user: RequestUser): Promise<BulkRequestPreview> {
+    this.assertSendable(payload, user);
+    const kinds = kindsFor(payload.action);
+    const items = await Promise.all(payload.items.map((item) => this.withDefaultLanguage(item, user)));
+    const availability = await this.requests.checkAvailability(
+      items.flatMap((item) => kinds.map((kind) => availabilityQuery(item, kind))),
+      user,
+    );
+    const preview: BulkRequestPreview = {
+      books: items.length,
+      formats: kinds,
+      autoApproved: this.requests.canAutoApprove(user),
+      toRequest: 0,
+      alreadyAsked: 0,
+      onShelf: [],
+    };
+    items.forEach((item, itemIndex) =>
+      kinds.forEach((mediaKind, kindIndex) => {
+        const skip = skipFromAvailability(mediaKind, availability[itemIndex * kinds.length + kindIndex]);
+        if (!skip) preview.toRequest += 1;
+        else if (skip.reason === 'requested') preview.alreadyAsked += 1;
+        else if (skip.bookId !== null) {
+          preview.onShelf.push({ key: item.key, title: item.title, mediaKind, bookId: skip.bookId, certain: skip.reason === 'owned' });
+        }
+      }),
+    );
+    return preview;
+  }
+
+  private assertSendable(payload: CreateBulkRequestPayload, user: RequestUser): void {
     if (payload.items.length === 0) throw new BadRequestException('Pick at least one book');
     if (payload.items.length > MAX_BULK_REQUEST_ITEMS) throw new BadRequestException(`At most ${MAX_BULK_REQUEST_ITEMS} books at a time`);
     if (payload.action === 'complete' && !canGenerateReadAlong(user)) {
@@ -117,12 +162,6 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         errorCode: GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
       });
     }
-    const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
-    this.logger.log(
-      `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
-    );
-    void this.kick();
-    return this.getBatch(batchId, user);
   }
 
   async getBatch(batchId: number, user: RequestUser): Promise<BulkRequestBatch> {
