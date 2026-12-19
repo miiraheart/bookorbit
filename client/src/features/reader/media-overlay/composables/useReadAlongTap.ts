@@ -1,4 +1,5 @@
 import type { FoliateMediaOverlay, FoliateMediaOverlayItem, FoliateRenderer } from '@/features/reader/epub/composables/useFoliate'
+import { sectionOfDocument } from '@/features/reader/epub/lib/section-of-document'
 import { mediaOverlaySentenceTouching } from '../lib/media-overlay-range'
 import { readAlongMayTakeTap, textTapRange } from '../lib/read-along-tap'
 import { useMediaOverlay } from './useMediaOverlay'
@@ -72,8 +73,8 @@ export function useReadAlongTap(options: ReadAlongTapOptions) {
       sinceScrollMs: now - scrolledAt,
     })
     if (!mayTake) return null
-    const sectionIndex = contents().find((content) => content.doc === doc)?.index
-    if (sectionIndex === undefined) return null
+    const sectionIndex = sectionOfDocument(options.getRenderer()?.getContents?.(), doc)
+    if (sectionIndex === null) return null
     const range = textTapRange(doc, x, y)
     if (!range) return null
     // Still inside the tap: a phone only lets audio play later if it was unlocked from one.

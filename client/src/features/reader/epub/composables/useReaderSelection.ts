@@ -7,6 +7,7 @@ export function useReaderSelection() {
   const text = ref('')
   const cfi = ref<string | null>(null)
   const selectionRange = ref<Range | null>(null)
+  const sectionIndex = ref<number | null>(null)
   const overlappingAnnotationId = ref<number | null>(null)
   const showNoteDialog = ref(false)
   const noteText = ref('')
@@ -15,6 +16,7 @@ export function useReaderSelection() {
     text.value = detail.text
     cfi.value = detail.cfi ?? null
     selectionRange.value = detail.range ?? null
+    sectionIndex.value = detail.sectionIndex ?? null
     getAnchor.value = detail.getAnchor
     overlappingAnnotationId.value = overlappingId
     visible.value = true
@@ -31,5 +33,18 @@ export function useReaderSelection() {
     dismiss()
   }
 
-  return { visible, getAnchor, text, cfi, selectionRange, overlappingAnnotationId, showNoteDialog, noteText, show, dismiss, openNoteDialog }
+  return {
+    visible,
+    getAnchor,
+    text,
+    cfi,
+    selectionRange,
+    sectionIndex,
+    overlappingAnnotationId,
+    showNoteDialog,
+    noteText,
+    show,
+    dismiss,
+    openNoteDialog,
+  }
 }
